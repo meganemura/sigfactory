@@ -2342,6 +2342,11 @@ module Sigfactory
     # : (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
     def self.callback: (Symbol, Symbol, untyped, String, String?) -> Hash[Symbol, untyped]?
 
+    # Methods copied by alias_method or define_method retain the name
+    # of the original def, even if the source and target share a line.
+    # : (untyped, Array[String]) -> Array[String]
+    def self.original_actions: (untyped, Array[String]) -> Array[String]
+
     # The controllers and mailers the app defines, each with the actions
     # Rails runs on it, its before_action callbacks in the order the chain
     # runs them, and where each instance method is written in the app's

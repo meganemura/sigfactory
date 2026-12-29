@@ -1012,7 +1012,8 @@ end
       :arounds, #: Array[ActionCallback]
       :defined, #: Hash[String, Place]
       :after_raise, #: bool
-      :named #: Array[String]
+      :named, #: Array[String]
+      :original_actions #: Array[String]
     )
 
     class Controller
@@ -1023,8 +1024,9 @@ end
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
       # @rbs named: Array[String]
-      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String]) -> void
-      def initialize(name:, actions:, callbacks:, defined:, arounds: [], after_raise: true, named: []) = super
+      # @rbs original_actions: Array[String]
+      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String], ?original_actions: Array[String]) -> void
+      def initialize(name:, actions:, callbacks:, defined:, arounds: [], after_raise: true, named: [], original_actions: []) = super
     end
 
     # A template of the app, as its handler compiled it in the booted app:
@@ -1796,7 +1798,8 @@ end
           arounds: each("arounds", &:action_callback),
           defined: places,
           after_raise: boolean("after_raise"),
-          named: each("named") { _1.as(String) }
+          named: each("named") { _1.as(String) },
+          original_actions: self["original_actions"].value.nil? ? [] : names("original_actions")
         )
       end
 

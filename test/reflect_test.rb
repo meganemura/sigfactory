@@ -226,6 +226,19 @@ class ReflectTest < Minitest::Test
     assert_equal %w[asked broken framed last refused sent shown], Sigfactory::Reflect.named_methods(klass)
   end
 
+  def test_copied_actions_keep_the_name_of_the_original_def
+    parent = Class.new do
+      def show = 1
+      def index = 2
+    end
+    actions = %w[show index missing]
+    assert_equal %w[show index], Sigfactory::Reflect.original_actions(parent, actions)
+    child = Class.new(parent) { define_method :index, instance_method(:show) }
+    assert_equal ["show"], Sigfactory::Reflect.original_actions(child, actions)
+    child = Class.new(parent) { alias_method(*%i[index show]) }
+    assert_equal ["show"], Sigfactory::Reflect.original_actions(child, actions)
+  end
+
   # Rails autoloads and loads code from any folder, so every Ruby file of
   # the app is read. The gems it carries and what tools write are not its.
   def test_the_texts_of_an_app_are_in_every_folder_of_its_own

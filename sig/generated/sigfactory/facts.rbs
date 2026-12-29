@@ -1547,12 +1547,14 @@ module Sigfactory
 
       attr_reader named(): Array[String]
 
-      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Array[ActionCallback] arounds, Hash[String, Place] defined, bool after_raise, Array[String] named) -> instance
-                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], arounds: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool, named: Array[String]) -> instance
+      attr_reader original_actions(): Array[String]
 
-      def self.members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise, :named ]
+      def self.new: (String name, Array[String] actions, Array[ActionCallback] callbacks, Array[ActionCallback] arounds, Hash[String, Place] defined, bool after_raise, Array[String] named, Array[String] original_actions) -> instance
+                  | (name: String, actions: Array[String], callbacks: Array[ActionCallback], arounds: Array[ActionCallback], defined: Hash[String, Place], after_raise: bool, named: Array[String], original_actions: Array[String]) -> instance
 
-      def members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise, :named ]
+      def self.members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise, :named, :original_actions ]
+
+      def members: () -> [ :name, :actions, :callbacks, :arounds, :defined, :after_raise, :named, :original_actions ]
     end
 
     class Controller
@@ -1563,8 +1565,9 @@ module Sigfactory
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
       # @rbs named: Array[String]
-      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String]) -> void
-      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String]) -> void
+      # @rbs original_actions: Array[String]
+      # : (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String], ?original_actions: Array[String]) -> void
+      def initialize: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String], ?original_actions: Array[String]) -> void
     end
 
     # A template of the app, as its handler compiled it in the booted app:

@@ -5918,6 +5918,17 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # Methods copied by alias_method or define_method retain the name
+    # of the original def, even if the source and target share a line.
+    #: (untyped, Array[String]) -> Array[String]
+    def self.original_actions(klass, actions)
+      actions.select do |name|
+        Reflect.ask(klass, :instance_method, name).original_name.to_s == name
+      rescue NameError
+        false
+      end
+    end
+
     # The controllers and mailers the app defines, each with the actions
     # Rails runs on it, its before_action callbacks in the order the chain
     # runs them, and where each instance method is written in the app's
@@ -5930,7 +5941,7 @@ def self.check_scripts = @check_scripts
 
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
-        { name: "::#{klass.name}", actions:,
+        { name: "::#{klass.name}", actions:, original_actions: original_actions(klass, actions),
           callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root), named: named_methods(klass) }
       end
     end

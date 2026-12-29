@@ -1518,11 +1518,11 @@ module Sigfactory
           controller.actions.select do |action|
             next false unless controller.defined[action] == place
 
-            # A second def on this line has its own callbacks. When the
-            # name may have been rebound (even in a subclass), the
-            # source line from Rails cannot distinguish it from an alias.
-            aliases = @strays&.aliases
-            next true if aliases && (aliases.key?(action.to_sym) || aliases.key?(nil))
+            # A line alone cannot distinguish aliases or copied methods.
+            # Exclude a neighbor only when Ruby confirms its original name.
+            # Older facts leave every possible route in the check.
+            next true unless controller.original_actions.include?(action)
+
             other = @code.find(controller.name, action.to_sym)&.last
             @typing || !other || other.path != found.path || other.node.location.start_line != place.line ||
               other.node.location.start_offset == found.node.location.start_offset
