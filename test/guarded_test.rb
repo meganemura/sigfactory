@@ -210,6 +210,9 @@ class GuardedTest < Minitest::Test
     refute held.("before_action { ENV.fetch('PATH', self).reset_parcel }")
     receiver = "before_action { @tags.reset_parcel }; def setup; @tags = []; end"
     assert held.(receiver)
+    set = "before_action { @tags.clear }; def clear = @parcel = nil; def setup; @tags = Set.new; end"
+    assert held.(set)
+    refute held.("Set = Other; #{set}")
     %w[@tags tags].each do |target|
       setup = "def clear = @parcel = nil; def tags = @tags; def setup; @tags = []; @tags << self; end"
       assert held.("before_action { #{target}.clear }; #{setup}")
@@ -222,6 +225,9 @@ class GuardedTest < Minitest::Test
     assert held.(receiver.sub("@tags.reset_parcel", '@tags.join(",").reset_parcel'))
     ["(@tags ||= []) << actor", "(@tags = []) << actor", "list = (@tags = []); list << actor"].each do |setup|
       refute held.("before_action { #{setup}; @tags.each { |x| x.reset_parcel } }; def actor = self"), setup
+    end
+    ["tags << self", "alias_list = tags; alias_list.push(self)", "self.tags.unshift(self)"].each do |write|
+      refute held.("before_action { @tags.each { |x| x.reset_parcel } }; def tags = @tags ||= []; def fill; #{write}; end"), write
     end
     assert held.("before_action { (@tags ||= %w[a]).map(&:reset_parcel) }")
     assert held.("TAGS = %w[a].freeze; before_action { TAGS.map(&:reset_parcel) }")

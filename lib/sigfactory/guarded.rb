@@ -977,6 +977,22 @@ module Sigfactory
             next
           end
           case node
+          when Prism::DefNode
+            # The final assignment can return the field, including
+            # through a branch. A caller can store or mutate that alias.
+            if !container && (body = node.body).is_a?(Prism::StatementsNode) && (last = body.body.last)
+              returns_field = last.breadth_first_search do |part|
+                (part.is_a?(Prism::InstanceVariableWriteNode) || part.is_a?(Prism::InstanceVariableOrWriteNode)) && part.name == name
+              end
+              if returns_field
+                reader = node.name
+                return false if texts.any? do |source|
+                  source.include?(reader.to_s) && Trees.parse(source).value.breadth_first_search do |use|
+                    (use.is_a?(Prism::CallNode) && use.name == reader) || (use.is_a?(Prism::SymbolNode) && use.unescaped == reader.to_s)
+                  end
+                end
+              end
+            end
           when Prism::ParenthesesNode
             # Preserve the consumer of an assignment through grouping.
             # Parentheses do not discard the assigned object.
@@ -1011,7 +1027,11 @@ module Sigfactory
           when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
             if node.name == name
               if container
-                return false unless node.value.is_a?(Prism::ArrayNode) || node.value.is_a?(Prism::HashNode)
+                value = node.value
+                empty_set = value.is_a?(Prism::CallNode) && value.name == :new && !value.arguments && !value.block &&
+                            (constant = value.receiver).is_a?(Prism::ConstantReadNode) && constant.name == :Set &&
+                            texts.none? { _1.match?(/\b(?:(?:class|module)\s+(?:::)?(?:\w+::)*Set\b|Set\s*(?:=|\.new\s*=)|def\s+Set\.new\b)/) }
+                return false unless empty_set || value.is_a?(Prism::ArrayNode) || value.is_a?(Prism::HashNode)
                 written = true
                 pending << [node.value, node, parent]
                 next
