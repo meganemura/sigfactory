@@ -7032,3 +7032,20 @@ This bound excludes the 826 root values themselves and says nothing
 about new edges. Defer downstream reuse below 40. After three flat
 rounds, switch to evidence for the roots themselves, starting with
 the 249 complex calls. No waiver or guard credit.
+
+### 397 — Shared self dispatch across recorded callback hosts
+
+Run callback_hosts.rb with source, graph project, probe directory and
+audit project per app. For each unpaid complex method return, inspect
+implicit and explicit self calls across both instance and singleton
+chains containing the lexical owner marker. Require agreement on owner,
+name and source location across recorded hosts and all stopped calls.
+A missing first definition, alias mismatch or opaque entry leaves a gap.
+
+Of 249/197/79 targets, 135/130/57 need other receiver evidence and
+37/37/5 have gaps. Recorded agreement covers 62/15/11 gem and 15/15/6
+app targets. The 14 app-scoped definition groups have sizes 2x7, 3x2,
+4x2, 5, 18 and 26. A subclass override can split a group. Unrecorded
+hosts, dynamic definitions and block exits remain unknown. No waiver
+or inferred type. Next examine the two largest groups together (44)
+for common normal-return conditions and exceptional callback exits.
