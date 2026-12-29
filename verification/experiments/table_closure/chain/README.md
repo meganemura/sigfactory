@@ -9207,3 +9207,18 @@ keeping review fees and reserving four decisions. The fixed replay gives
 cohort, so the net gain of one does not imply one new concrete label.
 No production types enter the matcher and no new concrete labels are
 published. Official A remains 1347.
+
+### 543 — Reflected scalar column readers (separate trial)
+
+Use the reflected attribute type class after Reflect.unwrap, assuming
+transparent wrappers and ordinary scalar casts on normal return. Ignore
+reads, writes and null. Require an exact generated attribute reader on
+the model, no late name, and a pinned Active Model code generator batch.
+Leave time converters, arrays and custom types unknown. Each result admits
+nil even when the schema does not. Supply availability as in 542, without
+waiving dispatch reviews. Of 28 inputs (17 string, 8 integer, 3 boolean),
+12 were already paid. Columns alone yield 412 + 947 = 1359, 1087 excluding
+actions and 267 currently untyped (132 external, 174 slot, 83 review, 4 A).
+Union with 542 yields 412 + 948 = 1360, 1088 and 262 respectively (127,
+168, 94, 4). Neither trial publishes concrete labels or changes A. The
+increase in the combined count comes with fewer currently untyped targets.
