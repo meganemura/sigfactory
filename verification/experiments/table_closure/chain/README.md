@@ -6263,3 +6263,16 @@ packaging, 58 methods have one affected formal. Another 47 methods
 group 123 affected formals (123 excluding actions, 66 untyped):
 27 pairs, 15 triples, three groups of four and two of six. A common
 caller may expose several values. Charges unchanged.
+
+### 338. Whole-call argument binding
+
+Run formal_tuples.rb with four pairs. For 47 methods require an
+ordinary Binding.match over all positional and keyword parameters.
+Include constant new calls with matching final class spelling for
+initialize. Among indexed app Ruby calls, 16 methods have all shapes
+matching (39/39/26 formals), two partial (10/10/8), eight rejected
+(18/18/14) and 21 absent (56/56/18). Across matches eight formals
+have only literal-shaped actuals or defaults. Unmatched sends,
+receiver identity and invocation coverage remain unresolved. The
+56 absent split into 33 other instance, 10 initializer, 5 perform
+and 8 singleton formals. No credit.
