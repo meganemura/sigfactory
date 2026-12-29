@@ -104,6 +104,14 @@ class DashboardTest < Minitest::Test
       assert_equal "40%", JSON.parse(File.read("#{dir}/badge-rename.json"))["message"]
       assert_equal "12", JSON.parse(File.read("#{dir}/badge-theorems.json"))["message"]
       assert File.file?("#{dir}/index.html")
+      assert_includes File.read("#{dir}/ja/index.html"), %q{href="./timeline/"}
+      refute_includes File.read("#{dir}/index.html"), "timeline/"
+      timeline = File.read("#{dir}/ja/timeline/index.html")
+      assert_includes timeline, "新しい取り組み"
+      assert_includes timeline, "docs/research/"
+      days = timeline.scan(/id="day-([0-9-]+)"/).flatten
+      assert_equal days.sort.reverse, days
+      %w[avatar.png manager.png style.css].each { |asset| assert File.size?("#{dir}/ja/timeline/#{asset}") }
     end
   end
 

@@ -13,3 +13,6 @@
  .site-nav .language {order:1;padding-left:0;border:0}
  .site-nav>a {order:2}
 }
+@media(max-width:420px){
+ html:lang(ja) .site-nav {column-gap:8px;font-size:13px}
+}

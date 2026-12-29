@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sigfactory 開発タイムライン</title>
+  <link rel="icon" href="../../sigfactory.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<header><nav>
+  <a href="../"><img src="../../sigfactory.svg" width="30" height="30" alt="">sigfactory</a>
+  <a href="../../learn/ja/">会話で学ぶ</a>
+  <a href="https://github.com/meganemura/sigfactory">GitHub ↗</a>
+</nav></header>
+<main>
+  <aside>
+    <i aria-hidden="true"></i>
+    <h1><span>sigfactory</span>開発タイムライン</h1>
+    <p>工場長です！<br>型づくりの進み具合や、<br>工場での発見をお届けします。</p>
+  </aside>
+  <div>
+    <div class="tools" hidden>
+      <label>話題 <select id="topic"><option value="">すべて</option>
+        <% days.values.flatten.map(&:tag).uniq.each do |tag| %>
+          <option><%= CGI.escapeHTML(tag) %></option>
+        <% end %>
+      </select></label>
+      <small>日本時間・新しい順</small>
+    </div>
+    <% days.each do |day, posts| %>
+      <section id="day-<%= day %>">
+        <h2><a href="#day-<%= day %>"><%= Date.iso8601(day).strftime("%Y年%-m月%-d日") %></a></h2>
+        <div class="feed">
+          <% posts.each do |post| %>
+            <article data-topic="<%= CGI.escapeHTML(post.tag) %>">
+              <img src="avatar.png" alt="" width="50" height="50">
+              <div class="copy">
+                <div class="who"><strong>工場長</strong><span>@sigfactory</span>
+                  <% if post.clock %><time datetime="<%= day %>T<%= post.clock %>+09:00"><%= post.clock %></time><% end %>
+                </div>
+                <h3><%= CGI.escapeHTML(post.title) %></h3>
+                <p><%= CGI.escapeHTML(post.body) %></p>
+                <footer>
+                  <b><%= CGI.escapeHTML(post.tag) %></b>
+                  <a href="https://github.com/meganemura/sigfactory/<%= post.source %>"><%= post.label %> ↗</a>
+                </footer>
+              </div>
+            </article>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+    <small>時刻は main に入った日本時間です。研究日誌は調査日で掲載しています。リリース前の変更も含みます。</small>
+    <p><a href="#top">先頭に戻る ↑</a></p>
+  </div>
+</main>
+<script>
+  const topic = document.querySelector('#topic');
+  function filterPosts() {
+    for (const section of document.querySelectorAll('section')) {
+      for (const post of section.querySelectorAll('article')) {
+        post.hidden = !!topic.value && post.dataset.topic !== topic.value;
+      }
+      section.hidden = !section.querySelector('article:not([hidden])');
+    }
+  }
+  topic.addEventListener('change', filterPosts);
+  window.addEventListener('pageshow', filterPosts);
+  document.querySelector('.tools').hidden = false;
+</script>
+</body>
+</html>
