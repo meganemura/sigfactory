@@ -4,7 +4,17 @@ require "minitest/autorun"
 require_relative "nominal_arguments"
 
 class NominalArgumentsTest < Minitest::Test
+  def test_literal_message
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("send(:take, value)").facts[id]
+    assert_equal Set["::Integer"],infer('public_send("take", x: value)',formal: "x:").facts[id]
+    assert_nil infer("send(name, value)").facts[id]
+    assert_nil infer("send(:take, value)",Set[["Kernel","send"]]).facts[id]
+    assert_nil infer("send(:take, external); take(value)").facts[id]
+  end
+
   def test_static_splats
+
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer"],infer("take(*[value])").facts[id]
     assert_equal Set["::Integer"],infer("take(*[], **{x: value})",formal: "x:").facts[id]
@@ -123,6 +133,8 @@ class NominalArgumentsTest < Minitest::Test
     assert tree.success?
     methods = %W[#{method} run value].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
+    table["modules"]["Shop"]["objects"] << "Kernel"
+    table["modules"]["Kernel"] = {"methods"=>{"send"=>0,"public_send"=>0}}
     if ctor
       table["modules"]["Shop"].merge!("itself"=>["<Shop>","Class"],"own"=>override ? {"new"=>["custom",1,"new"]} : {})
       table["modules"]["Shop"]["own"]["run"] = methods.delete("run") if factory

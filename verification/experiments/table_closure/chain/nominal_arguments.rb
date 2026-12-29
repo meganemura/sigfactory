@@ -98,10 +98,26 @@ module Chain
           @contexts[call] = [key,writes.keys.to_set,local]
         end
       end
+      # Keep the original sites too. A literal message is a candidate,
+      # never proof of native dispatch.
+      @reflectors = {}
+      %i[send public_send __send__].flat_map { |name| @sites.fetch(name,[]) }.each do |call|
+        first,*rest = call.arguments&.arguments
+        next unless Prism::SymbolNode === first || Prism::StringNode === first
+        name = first.unescaped.to_sym
+        site = call.copy(name: name,arguments: rest.empty? ? nil : call.arguments.copy(arguments: rest))
+        (@sites[name] ||= []) << site
+        @contexts[site] = @contexts[call] if @contexts.key?(call)
+        @reflectors[site] = call.name
+      end
     end
 
     def destination(type,call,key,d)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
+      if (message = @reflectors&.[](call))
+        owner = message == :__send__ ? "BasicObject" : "Kernel"
+        return false unless lookup(name,type.start_with?("singleton("),message.to_s) == [owner,false,0]
+      end
       if key.last == "initialize"
         return false unless type == "singleton(#{key.first})" && lookup(name,true,"new") == ["Class",false,0]
         owner,eigen,info = lookup(name,false,"initialize")

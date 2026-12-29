@@ -8879,3 +8879,15 @@ Of 217 remaining parameter-shape stops, the nominal pass actually stopped
 at absent candidate lists 87, receiver 55, context 32, dynamic construction
 16, lookup 10, shape 9, argument 5 and other 3. These are first blockers,
 not independent gains. Shift to recovering missing call sites.
+
+### 521 — literal indirect calls
+
+Index literal string and symbol messages sent via send, public_send or
+`__send__`, retaining the original sites. Require native dispatcher lookup
+and the ordinary destination and argument checks. Computed names supply
+no evidence. Shop checks positional and keyword calls, late replacement,
+unknown names and a conflicting unknown argument. Four inputs added one
+candidate call and recovered none of the 87 absent parameter sites.
+The 395 base and 949 followers stayed identical (1072 excluding actions,
+266 currently untyped), with 12 contracts and no changed concrete types.
+Legacy 1300.
