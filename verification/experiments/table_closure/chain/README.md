@@ -8863,3 +8863,19 @@ Across four inputs the same 395 base and 949 followers remain, including
 types or new contracts (12 signatures). Legacy 1300. Three flat rounds
 after the one discarded-call gain: relaxing these guards supplies no new
 typed exits. Leave blocks and address parameter shape (217 stops).
+
+### 520 — fixed arguments outside a dynamic positional expansion
+
+For calls with positional rest, require enough explicit arguments on both
+sides to bind every leading, optional and trailing slot even for an empty
+expansion. Remove only the region absorbed by rest and reuse the ordinary
+keyword and arity checks. Never type the expansion itself. Shop includes
+multiple expansions, missing boundary slots and keyword separation.
+Four inputs retain 395 + 949, 1072 excluding actions, 266 currently
+untyped, 12 contracts and identical concrete results. Legacy 1300.
+
+Rounds 511–520 gained one base via discarded calls and no followers.
+Of 217 remaining parameter-shape stops, the nominal pass actually stopped
+at absent candidate lists 87, receiver 55, context 32, dynamic construction
+16, lookup 10, shape 9, argument 5 and other 3. These are first blockers,
+not independent gains. Shift to recovering missing call sites.

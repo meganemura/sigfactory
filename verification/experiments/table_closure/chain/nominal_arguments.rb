@@ -146,6 +146,22 @@ module Chain
       calls
     end
 
+    # Only bind explicit slots outside the expansion. The rest must absorb
+    # every possible expansion length, including zero.
+    def boundary_bindings(params,call)
+      return unless Prism::RestParameterNode === params.rest
+      args = call.arguments&.arguments || []
+      return if args.any? { |a| Prism::ForwardingArgumentsNode === a }
+      splats = args.each_index.select { |i| Prism::SplatNode === args[i] }
+      return if splats.empty?
+      first,last = splats.minmax
+      return if first < params.requireds.size + params.optionals.size
+      kw = Prism::KeywordHashNode === args.last ? 1 : 0
+      return if args.size - last - 1 - kw < params.posts.size
+      fixed = args.take(first) + args.drop(last + 1)
+      nominal_bindings(params,call.copy(arguments: call.arguments.copy(arguments: fixed)))
+    end
+
     def argument_batch(graph,tree,rbs)
       index_calls(tree) unless @sites
       @barriers = {}
@@ -193,7 +209,9 @@ module Chain
               @barriers[id] = :shape
               # A block occupies no positional slot. Keep splat and keyword checks.
               throw :unknown if call.attribute_write? || p == params.block
-              bindings = nominal_bindings(params,call.copy(block: nil,flags: 0))
+              plain = call.copy(block: nil,flags: 0)
+              bindings = nominal_bindings(params,plain)
+              bindings = boundary_bindings(params,plain) if bindings == :forwarded
               throw :unknown unless Hash === bindings && bindings.key?(p.name)
               @barriers[id] = :argument
               mode,value = bindings.fetch(p.name)

@@ -15,7 +15,18 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("take(*[value, false])").facts[id]
   end
 
+  def test_dynamic_rest_boundaries
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("take(value, *more)",formal: "x, *r").facts[id]
+    assert_equal Set["::Integer"],infer("take(*more, *other, value)",formal: "*r, x").facts[id]
+    assert_equal Set["::Integer"],infer("take(*more, x: value)",formal: "*r, x:").facts[id]
+    assert_nil infer("take(*more, value)",formal: "x, *r").facts[id]
+    assert_nil infer("take(value, *more)",formal: "*r, x").facts[id]
+    assert_nil infer("take(*more, x: value)",formal: "*r, x").facts[id]
+  end
+
   def test_rest_boundaries
+
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer"],infer("take(value, false)",formal: "x, *r").facts[id]
     assert_equal Set["::Integer"],infer("take(false, nil, value)",formal: "a, *r, x").facts[id]
