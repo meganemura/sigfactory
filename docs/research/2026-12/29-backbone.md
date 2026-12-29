@@ -922,3 +922,63 @@ shape assumptions are experimental. No application type was accepted.
 Next, test the independence premise. When two sources share a choice,
 can a marker expand to a label whose originating branch is incompatible
 with the return path? Compare separate domains with paired alternatives.
+
+## When does a shared choice defeat source-only expansion?
+
+Use the same four private roots.
+
+```sh
+ruby -Ilib "$b/paired_test.rb"
+ruby -Ilib "$b/paired.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Let R be the possible argument pairs for a || b. Work with exact
+labels. Take the union of truthy first components and second components
+from rows with a falsey first component. Each member is realized by its
+own row, and every row contributes exactly one such result. Thus a
+nonempty relation is fixed at T precisely when all those labels are T.
+The independent forward pass additionally admits every second component
+whenever some left label is falsey. An extra requires a falsey left
+and some different second label paired only with truthy left labels.
+
+A marker for the right source must expand using rows compatible with
+the falsey guard. With (Integer, String) and (nil, Integer), the only
+result is Integer. Expanding the right truthy marker from all right
+labels adds String. A single row cannot exhibit this failure.
+
+Enumerate every subset of the 16 pairs over nil, false, Integer and
+String and check against direct operand selection. Across 65,536
+relations (a,b,c,d) = (48,84,65403,1 empty). Source-only expansion
+added labels in 768 cases and lost 48 of the 84 extras. For every
+extra, adding (T, Fresh) preserved T. Adding (nil, Fresh) or taking
+the product of the two marginals admitted an alternative. No cutoff.
+
+### Are complementary keyword arguments enough?
+
+For rows (x,nil) and (nil,y) with x and y ranging over two nonempty
+domains, an extra requires both domains to be the same truthy singleton.
+A falsey x would contribute nil, already available in the local fallback.
+Check all 225 domain pairs over the same labels. Counts are (3,2,220,0).
+Both extras survive an arbitrary hidden second label paired with the
+fixed truthy first label. Both disappear on adding (false,nil).
+Shop with two nil defaults and calls supplying just one Integer each
+has (0,1,0,0). An unknown caller gives (0,0,1,0).
+
+### Static coverage
+
+Of 315 logical OR nodes in 239 unique non-initializer bodies, two
+read two distinct depth-zero locals directly. Both pairs are formal
+parameters. Use Chain::Binding.match to retain the tuple per lexical
+call, including defaults. One expression has a visible reassignment
+and its only call has forwarding. Admit all pairs. At the other,
+all seven matched calls supplied nil on one side. Six opposite sides
+read fields without a closed label and one reads self. Model self as
+truthy under ordinary object dispatch. Neither result narrowed.
+Expression counts (0,0,2,0) stayed unchanged with an unknown caller.
+These are lexical candidates only. Applying the condition to executions
+requires complete caller coverage, correct binding and field summaries,
+and preservation of both parameter values until the reads.
+
+Next, which labels must the unresolved field writes exclude to rule
+out the nil fallback? Compare closed writer coverage, an uninitialized
+read and a write from an unlisted producer.
