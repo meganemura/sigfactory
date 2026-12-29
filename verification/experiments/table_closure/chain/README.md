@@ -285,3 +285,24 @@ the named entry and one reached another implementation. The fallback test
 checks only the recorded owner and native marker. It cannot establish that
 a missing send always raises, or exclude later changes and singleton
 methods. The no-normal-result branch still needs an explicit proof.
+
+## Parameter cache and single-key reads
+
+Run params.rb with the source and generated project. Of the 32 inputs,
+27 used a single string or symbol literal key, four used the reader
+directly and one had a different origin. For the first 31, the lexical
+class's first recorded reader and writer were both in the expected
+framework module on the earlier snapshots. This checks owner names only.
+No explicit setter calls, cache stores, reader or writer definitions or
+literal reflection markers were found by this scan of application Ruby.
+It cannot see generated code, all reflection, framework writes or
+receiver changes inside blocks.
+
+Params.safeWrite characterizes the abstract cache invariant after a
+writer call. Hashes are wrapped. Nil and false trigger fresh allocation
+on the next read. Passing an unrelated truthy value through the setter
+breaks the invariant. Params.chain handles conversion and a normal
+outer send under a closed lookup domain and the absence of normal sends
+for all non-parameter alternatives. The scalar and array categories
+require independent evidence for that absence. The source observations
+do not establish these premises or certify an application type.
