@@ -5,6 +5,20 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
 
+## Definitions on individual objects
+
+In the isolated target environment, run `ruby verification/targets/object_definitions.rb TARGET`
+to count explicit receivers other than `self`, such as `def client.ready? = true`.
+The reader parses Ruby files under app, lib, test and spec without loading them.
+It prints only totals and stops on missing sources or invalid Ruby.
+
+These counts describe source occurrences. A named class in the receiver position
+also counts. Two occurrences can define a method on the same object, and a
+definition in a loop can reach many objects. Keep this inventory separate from
+declaration coverage. Each parameter form counts once, including forwarding
+and destructuring. The prohibition `**nil` takes no argument. Body categories
+describe syntax only. A call still needs evidence for its return type.
+
 ## The patch of a target
 
 A target is measured at its pinned commit, with one exception.
@@ -295,3 +309,19 @@ Each narrower and each different line is printed in full: one of the two types i
 Wider and narrower are read from the members of the two unions, with `untyped` inside a type holding anything, a class holding its literals, and `Array[X]` holding a tuple of X; a subclass against its class prints as different.
 It then counts the ten most common reasons for untyped, with the code and places taken out, and the fields of the records the gem defines with literal members, with how many of them every call of `new` fills.
 A parameter that the key writes with no name, as a `#:` comment does, has no key.
+
+## Comparing typed places
+
+Run `ruby verification/targets/declaration_coverage.rb --changes TARGET BEFORE_SIG AFTER_SIG`
+in the isolated environment. Use two generated signature directories for
+the same source tree. The tool uses the folders of declaration coverage.
+
+A delegate can exchange one positional parameter for rest parameters.
+The report counts removed and added places separately, including how many
+were typed on their respective side. Only shared places can lose or gain
+a type. Among places typed in both runs, the report compares the sorted
+set of type spellings for each place. A change to void is a subset of
+changed spellings. As in the ordinary count, only concrete results
+decide whether the result is void. An untyped overload can change
+the spelling without changing that decision. Equal spelling does not establish equal meaning or
+dependencies, and the comparison does not check overload correlations.

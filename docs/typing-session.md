@@ -151,6 +151,11 @@ A test can disprove a signature. Values observed in tests cannot justify it.
 Check `possible_replacements` in the preview or inventory. In Shop, a
 test can define `def @item.price = nil` on a single item. Follow that
 object to the call and check whether the replacement is still active.
+A `receive_without_response` entry flags a call such as
+`expect(cart).to receive(:items)` with no explicit response. Check for
+an earlier stub. If the call can return nil, follow that value to the
+next argument as well as checking the result type.
+
 These sites match by name across the checked Ruby files, including the
 tests added by `check_tests`. Search separately for stubs and dynamic
 definitions even when the field is absent.
@@ -238,18 +243,23 @@ a promise or change the app's diagnostic count. Inspect excluded callers
 manually, including any tests the checker could not add.
 
 With `check_tests` enabled, look for `Review` lines about RSpec stubs.
-For example, a spec may stub a method that a draft says returns `String`.
+For example, suppose a spec contains these two lines.
 
 ```ruby
 allow(ParcelSource).to receive(:label).and_return(nil)
-expect(ParcelSource.label).to be_nil
+ParcelProbe.render(value: ParcelSource.label)
 ```
 
-The draft checker can flag the stub when it identifies the RSpec methods
-and the immediate call in the same example. Check whether the application
-can return nil and whether the replacement is intentional. A stub alone
-cannot establish the return type. Inspect hooks, computed replacements
-and intervening calls separately.
+Check both the result of `ParcelSource.label` and the `value:` parameter
+of `ParcelProbe.render`. If both drafts require `String`, the same stub
+can raise two questions. Allowing nil in one declaration only resolves
+that question. Review each declaration against its own contract.
+
+The draft check follows a literal replacement to an immediate call in
+the same example when the checker identifies the methods. It can also
+follow the result through a local variable into the next call. Inspect
+hooks, computed replacements and intervening calls separately. A stub
+can expose a conflict with a draft but cannot establish the app's type.
 
 For a handwritten instance variable, check test calls to
 `instance_variable_set` that use the same literal symbol or string.
@@ -317,6 +327,56 @@ verified coverage. Compare `types` with `after` from the same run.
 ```sh
 time bundle exec sigfactory stats --json > "$work/after.stats"
 ```
+
+### Separate the sources of coverage
+
+Keep a copy of the complete `sig/` from an independent run without
+handwritten declarations in `$work/generated-only`. Use the same Ruby
+sources, configuration, tool versions and dependencies in both runs.
+After regenerating with the handwritten signatures, run
+
+```sh
+bundle exec ruby "$tools/typing-origins" "$work/generated-only" > "$work/origins.json"
+```
+
+The report counts positions in application and test Ruby files separately.
+A null test section means there were no separate checked test files.
+Seven counts add up to each total, including results declared `void`.
+
+The inventory counts instance variables written in method definitions.
+Inspect `possible_test_block_write_lines` separately. It counts distinct
+lines per file flagged by `BlockSelf.test_writes` in setup, teardown and
+test blocks. Check the receiver and deduplicate by class and variable
+against the inventory before extending the total. Multiple assignments
+can share a line or write the same variable. Other DSLs and ambiguous
+lines can escape this scan.
+
+`defs_on_other_receivers` counts each explicit `def` on a receiver other
+than `self`, including nested definitions. For example, two tests can
+both define `def cart.price` with different results. Review these sites
+individually. The parameter count is a syntax count of direct parameter
+nodes, including anonymous rest arguments and block parameters. Neither
+count measures coverage or adds to the total.
+
+- `handwritten` and `generated_*` count positions supplied by one side
+  alone. Of the handwritten positions, `handwritten_previously_typed`
+  counts those already typed in the independent run. This includes
+  parameters copied to keep a method's shape.
+- `both` means either side by itself supplies a type. `combined_only`
+  requires the two sets of declarations together. `untyped` remains open.
+- `generated_also_typed_before` means the same position had a type in
+  the independent run. Its type may have changed. Inspect the declarations
+  before attributing the current type to code alone.
+- `generated_newly_typed` counts previously untyped positions. Keep them
+  separate as potentially dependent on promises. `generated_new_place`
+  counts generated positions absent from the independent run, for example
+  a delegated parameter that appeared only after regeneration.
+
+Check `added_places`, `removed_places` and `lost_types` even when the
+total stays the same. The last counts positions still present that lost
+their type. This comparison does not check dispatch or close leaks.
+
+### Compare diagnostics
 
 Compare diagnostics on every run, including intermediate batches.
 

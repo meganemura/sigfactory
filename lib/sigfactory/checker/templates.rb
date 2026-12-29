@@ -141,7 +141,8 @@ module Sigfactory
     # value wherever the page renders (ViewVariables::Decision#pages), so no
     # local of theirs is nil. The loaded ones hold a record of the class given
     # there that a query loaded, though another page of the view gets a new one,
-    # so their locals take what such a query gives.
+    # so give the checker their class directly. The app can redefine any
+    # query method, even first!, to return a different type.
     # @rbs read: Read
     # @rbs names: Array[String]
     # @rbs held: Array[String]
@@ -161,8 +162,10 @@ module Sigfactory
         local = locals[node.name.to_s] or next
         text[node.location.start_offset, node.location.length] = local.b
       end
-      text.insert(read.start, found.map { |local, name| "#{local} = #{loaded.key?(name) ? "#{loaded.fetch(name)}.first!" : name}#{" || ::Kernel.raise" if held.include?(name) && !loaded.key?(name)}; " }.join.b)
-      read.with(text: text.force_encoding(read.text.encoding), named: found)
+      annotations = loaded.filter_map { |name, type| "# @type ivar #{name}: #{type}\n" if locals.key?(name) }.join
+      assignments = found.map { |local, name| "#{local} = #{name}#{" || ::Kernel.raise" if held.include?(name) && !loaded.key?(name)}; " }.join
+      text.insert(read.start, annotations.b + assignments.b)
+      read.with(text: text.force_encoding(read.text.encoding), named: found, start: read.start + annotations.bytesize)
     end
 
     # The local that stands for the variable in the code of a template, nil
@@ -251,10 +254,13 @@ module Sigfactory
     def self.written(read, source, line, column, argument: false)
       return :line if read.checked.start_with?(ROUTES)
 
+      original = line - extra_lines(read)
+      return :handler if original < 1
+
       name = read.text.lines[line - 1]&.[](column..)&.[](NAME) || (caller_of(read.text, line, column) if argument) or return :handler
       name = read.named.fetch(name, name)
       word = /(?<![A-Za-z0-9_@$])#{Regexp.escape(name)}(?![A-Za-z0-9_])/
-      return :line if source.lines[line - 1]&.match?(word)
+      return :line if source.lines[original - 1]&.match?(word)
 
       source.match?(word) ? :file : :handler
     end
@@ -298,7 +304,12 @@ module Sigfactory
     # @rbs line: Integer
     #: (Read, Integer) -> [Integer, Integer]
     def self.place(read, line)
-      [[line, read.lines].min, 0]
+      [(line - extra_lines(read)).clamp(1, read.lines), 0]
     end
+
+    # Only the notes for loaded records add lines before the template.
+    #: (Read) -> Integer
+    def self.extra_lines(read) = read.text.byteslice(0, read.start).to_s.count("\n")
+    private_class_method :extra_lines
   end
 end

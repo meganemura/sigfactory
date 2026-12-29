@@ -136,7 +136,20 @@ class ChangelogTest < Minitest::Test
     assert_includes workflow, "-gt #{Changelog::NOTES_LIMIT} ]"
   end
 
+  def test_check_entries_needs_no_release_notes_and_rejects_a_paragraph
+    Dir.mktmpdir do |root|
+      dir = File.join(root, "changelog/unreleased")
+      FileUtils.mkdir_p(dir)
+      path = File.join(dir, "change.md")
+      File.write(path, "Loose paragraph\n")
+      _, errors = capture_io { assert_equal 1, Changelog.main(["check-entries"], root) }
+      assert_includes errors, "change.md:1"
+      File.write(path, "- An entry\n  with a continuation.\n")
+      assert_equal ["", ""], capture_io { assert_equal 0, Changelog.main(["check-entries"], root) }
+    end
+  end
+
   def test_the_entries_in_this_repository_are_lists
-    assert_empty Changelog.entries.flat_map { Changelog.problems(_1) }
+    assert_empty Changelog.entries(release_order: false).flat_map { Changelog.problems(_1) }
   end
 end

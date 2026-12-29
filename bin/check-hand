@@ -1052,20 +1052,25 @@ module CheckHand
         # The physical id and the primary key can have different types.
         # Only these readers delegate to the key. A dirty change tuple,
         # for instance, can still belong to the physical column.
+        attribute = model.attributes.find { _1.name == name }
         if %w[id id_was id_in_database].include?(name) && model.primary_key != "id"
           key = model.key_attribute
           next unless key && !model.replaced.key?(name)
 
           actual = key.reads.to_s.delete_prefix("::")
           draft = claim.type.delete_prefix("::").delete_suffix("?")
-          next unless [actual, draft].sort == %w[Integer String]
+          if [actual, draft].sort == %w[Integer String]
+            next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+                 "Rails reads primary key `#{key.name}` (#{key.reads})."
+          end
 
-          next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
-               "Rails reads primary key `#{key.name}` (#{key.reads})."
+          # A matching id declaration can still hide nil in a validation.
+          next unless name == "id"
+
+          attribute = key
         end
 
         association = model.associations.find { _1.macro == "belongs_to" && _1.name == name && _1.model }
-        attribute = model.attributes.find { _1.name == name }
         expected = association&.model || attribute&.reads
         next unless expected && expected != "untyped" && claim.type.delete_prefix("::") == expected.delete_prefix("::")
         next if claim.type.match?(/[?|]/)
@@ -1478,14 +1483,36 @@ module CheckHand
   def stub_argument(call)
     return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
 
-    dynamic = call.arguments&.arguments&.reject { stub_literal?(_1) }
-    dynamic.first if dynamic&.one?
+    args = call.arguments&.arguments or return
+    dynamic = []
+    args.each_with_index do |arg, index|
+      unless arg.is_a?(Prism::KeywordHashNode)
+        dynamic << [arg, index] unless stub_literal?(arg)
+        next
+      end
+
+      # A later keyword or splat can overwrite the replacement.
+      names = Set.new
+      arg.elements.each do |pair|
+        return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+        name = pair.key.unescaped
+        return unless names.add?(name)
+
+        value = pair.value
+        if value.is_a?(Prism::ImplicitNode)
+          value = value.value
+          return unless value.is_a?(Prism::LocalVariableReadNode)
+        end
+        dynamic << [value, name] unless stub_literal?(value)
+      end
+    end
+    dynamic.first if dynamic.one?
   end
 
   def saved_consumer(write, call)
     return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
 
-    arg = stub_argument(call)
+    arg, = stub_argument(call)
     call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
   end
 
@@ -1511,8 +1538,7 @@ module CheckHand
       destination = "::#{receiver}.#{consumer.name}"
       return if key == destination
 
-      arguments = consumer.arguments.arguments
-      position = arguments.index(stub_argument(consumer))
+      argument, position = stub_argument(consumer)
       return unless position
 
       claim = claims[[destination, "argument", position]] or return
@@ -1594,7 +1620,7 @@ module CheckHand
       next unless actual && excludes_stub?(type, actual)
 
       if consumer
-        return "#{path}:#{arguments.fetch(position).location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
+        return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
       end
       return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
     end
@@ -1629,38 +1655,42 @@ module CheckHand
       # The sole argument can itself be metadata such as skip: true.
       next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
 
-      stub_examples(group).filter_map do |example|
-        next unless example.block.is_a?(Prism::BlockNode)
+      stub_examples(group).flat_map do |example|
+        next [] unless example.block.is_a?(Prism::BlockNode)
         args = example.arguments&.arguments
-        next if args && !(args.one? && args.first.is_a?(Prism::StringNode))
-        next if example.block.parameters
+        next [] if args && !(args.one? && args.first.is_a?(Prism::StringNode))
+        next [] if example.block.parameters
 
         statements = example.block.body
-        next unless statements.is_a?(Prism::StatementsNode)
+        next [] unless statements.is_a?(Prism::StatementsNode)
         body = statements.body
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         setup, read, *following = body.drop(local ? 1 : 0)
         # The right side runs immediately, even if assertions on the
         # saved result follow. Do not descend into conditional writes.
         value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
-        argument = stub_argument(value)
+        argument, = stub_argument(value)
         if argument.is_a?(Prism::CallNode)
           # A computed receiver can change the stub before arguments run.
-          next unless Sigfactory::Specs.constant(value.receiver)
+          next [] unless Sigfactory::Specs.constant(value.receiver)
 
-          next stub_review(path, setup, argument, claims, sites, local, [], value) ||
-               stub_review(path, setup, argument, claims, sites, local, [])
+          consumer = value
+          value = argument
+        else
+          consumer = saved_consumer(read, following.first)
         end
-        consumer = saved_consumer(read, following.first)
-        review = stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
-        review || stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        # A result and the parameter it flows into can both need review.
+        reviews = []
+        reviews << stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
+        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        reviews.compact
       end
     end
   end
 
   def draft_sources(root, dir, project, files, check_tests, claims, types: {})
-    relevant = claims.select { _1.kind == "result" || (_1.kind == "argument" && !_1.number.nil? && _1.singleton) }
-    results = relevant.group_by { ["::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}", _1.kind, _1.number] }
+    relevant = claims.select { _1.kind == "result" || (_1.kind == "argument" && _1.singleton) }
+    results = relevant.group_by { ["::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}", _1.kind, _1.number || _1.parameter] }
                       .select { |_, rows| rows.one? }.transform_values(&:first)
     stubs = {}
     helpers = {}
