@@ -1372,3 +1372,58 @@ No such stability assumption was established for the application
 callbacks. Next, let a transition intervene between tests. Compare
 an identity transition with a state update that preserves labels,
 and determine what information about the successor must be retained.
+
+### Moving the second guard across a state update
+
+Run `ruby verification/experiments/keystone_backbone/guard_updates.rb`.
+One synthetic input, binary states and labels, all 16 relations and
+ordered guard pairs from 16 tables, nine total label-preserving state
+relations including nondeterministic updates. Compare real paths with
+paths from the rectangular forward summary using the same update.
+Require both guards separately to preserve the label set, either
+checking both before the update (stale) or each at its own time.
+The combined query always checks the second guard after the update.
+
+| filter | a | b | c | d empty | masked empty | b if intersecting separate exact label sets |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| identity control | 1162 | 0 | 225 | 1911 | 0 | 60 |
+| stale | 10954 | 84 | 2019 | 16625 | 114 | 224 |
+| timed | 11826 | 0 | 2579 | 16831 | 0 | 264 |
+
+No cutoffs. Filters select different populations. Take (0,String)
+and (1,Integer), swap states, allow everything first and reject only
+(1,String) second. Both checks pass separately before the swap.
+Only Integer survives the actual sequence. Across all stale b cases
+adding one missing edge at a time preserved 36 and destroyed 84.
+Loss requires and suffices that the excluded type occurs at the new
+source passing the first guard and passes the second at the destination.
+
+For a shared update, pull the second predicate back to starting rows
+by existentially testing successors. The previous two-state proof
+applies directly. Retaining only the two label sets loses the shared
+start even with identity. For input-dependent updates the proof can
+fail. Input one has the two rows above and always sets state 1.
+Input two has only (1,String) and sets state 0. Reject (0,String)
+at each time. Both individual tests preserve both labels globally.
+The invented (1,String) at input one survives both, while each real
+String fails once. Integer alone is fixed.
+
+For each label view paths as edges from start to end, with real
+edges contained in summary edges. For every summary edge, keep each
+endpoint occurring on its respective side in the real graph. Replace
+any missing endpoint by every real endpoint on that side. All
+individually exact pre/post tests compose exactly iff every resulting
+pair is real. Empty real graphs impose no condition.
+
+Indeed, if a summary edge passes both tests, individual exactness
+supplies a passing real endpoint on each missing side. The condition
+joins these witnesses. Conversely, given a missing resulting pair,
+accept on each side just the original and chosen endpoint for this
+label. Each side has a real witness but the only possible real pair
+is missing. Accept all other labels freely. With one other surviving
+label this is b, with none it is a masked contradiction. Checked
+against all 81 nested binary graphs and 16 subset test pairs each.
+
+These are finite synthetic results. Next, find the largest safe
+summary for three successive tests and check whether pairwise path
+information suffices when the update depends on hidden input.
