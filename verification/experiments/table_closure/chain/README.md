@@ -5960,3 +5960,15 @@ argument or invoke different overrides.
 | unknown only |19|18|11|
 
 These are proof dependencies, not independent value origins.
+
+### 313. Unpaid external contract ceiling
+
+Run unpaid_bodies.rb with four root/project/probe-directory/mounted-gems
+tuples. Replay fixed payment and grant contracts in each group together.
+Of 221 unpaid external contracts, 77 match an explicit Ruby definition
+at owner/name/line. Granting all 77 adds at most 33 (excluding actions
+33, currently untyped 11). Separately, call tails 29 add 15, complex
+37 add 13, reads 4 add 2, literal-shaped 1 adds 1 and explicit return
+6 add 1. The 144 unresolved add 13 alone. All 221 together add 50/50/15
+including four requiring both groups. No credit. This ceiling concerns
+these matched definitions at fixed payment only. Defer the 33.
