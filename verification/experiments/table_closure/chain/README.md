@@ -8297,3 +8297,19 @@ same-name sends in the index to bind to the same definition and the
 values to agree. This does not prove coverage of dynamic callers.
 The four-app replay found 49 return links already present and 184
 candidate formal slots, with no newly scored slots. A remains at 1,299.
+
+### Fixed core contracts (479)
+
+Run nominal_contracts.rb with the same inputs as nominal_calls.rb.
+Read core declarations from the exact Gemfile.lock RBS versions (4.0.3
+and 4.2.0) using the installed parser. Only native entries with matching
+owners are admitted. Signature identity is owner, side, name and resolved
+method type, independent of the app. This pass excludes blocks, keyword
+arguments, argument expansion and untyped overloads. It filters by arity
+and disjoint literal classes, retaining the union of ambiguous returns.
+Multi-type outputs remain pending outside the single-type score.
+One shared signature supports one new String result, matching the audit.
+An arithmetic chain has a wider numeric union than the product Float:
+the arguments include sends whose dispatch this pass cannot establish.
+Neither a narrower guarantee nor a product error follows from that union.
+At 393 decisions the A column moves from 1,299 to 1,300 (350 + 950).
