@@ -4833,3 +4833,17 @@ indexed owner and five match a locked gem body and line. Defer the
 Lookup remains conditional. In particular the selected response
 callback may supply the normal result, independent of the return of
 the outer registration block.
+
+### 223. Selected responses versus registration results
+
+Run response_arms.rb. In 50 pinned format targets, 22 have only
+render tails and 11 mix standard response tails (render, head,
+redirect_to). Nine more include bare or empty registrations with
+no other tail outside that list. Eight include other expressions
+or sends. These are syntactic tails only. For example, selecting
+a bare HTML arm can yield nil even when a JSON arm renders a value.
+The return of the outer registration block cannot represent both.
+A selected callback can also exit early. Keep unknown. Three passes
+without gain end the complex-call route. Next examine whether
+parameter-shape stops can share evidence from defaults and explicit
+actuals without assuming that a default is always used.
