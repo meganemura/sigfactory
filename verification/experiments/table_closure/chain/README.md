@@ -6604,3 +6604,16 @@ last stop on 52/41/6 and adds at most 46/35/3 after closure, unchanged by
 also waiving the reviews. Keep other stops, gates and payments intact.
 No type compatibility is asserted. End the constructor series after three
 flat rounds. Next examine entry arguments across the residual population.
+
+### 367 — Application-side argument supply for entry-dependent targets
+
+Across the 575 entry-dependent targets, match lexical destinations in app
+method bodies to unique definitions and bind actual arguments. Rank evidence
+per formal by boundary syntax, other expression, literal, default, unsupported
+shape, then absence. Require the same rank across entry roots. Counts are
+7/7/2 with params, request, cookies, session or ENV syntax, 56/56/16 other
+expressions, zero literal rank, 3/3/1 defaults, 44/44/26 unsupported,
+460/460/206 absent and 5/5/4 mixed. A matched call need not dispatch there.
+Absent includes unknown receivers and ambiguous bodies and cannot establish
+external origin. Next look for compatible app calls beyond lexical resolution.
+No credit.
