@@ -6979,3 +6979,21 @@ conditional roots plus intermediate steps and one mixes all three states.
 No waiver. Rounds 391–393 did not move the score. End this A screen.
 Next quantify which existing structural gains actually carry complete
 value evidence and what is missing when paid inputs are left symbolic.
+
+### 394 — Value expressions inside the paid closure
+
+Replay the unchanged 393 payments. Deduplicate repeated occurrences of
+the same paid value within each expression. Skip review gates and stop
+at each free result edge, whose receiver does not supply its return type.
+Counts in all/action-excluded/current-untyped order after selection:
+
+* Exact graph tags only 343/295/39 (all base, still subject to premises).
+* One contract 381/229/37 or one paid slot 228/224/107.
+* One symbol with nil 137/120/25 or other literals 17/12/3.
+* Several paid symbols 68/26/11.
+* At least one unknown conversion result 122/118/40.
+
+The 140 contract, 172 slot and 69 result tokens occur in at most 85,
+29 and 30 locations per token respectively, including joins. Tokens are
+local to each app. These are structural dependencies, not verified types.
+No added credit. Next inspect which result tokens need multiple inputs.
