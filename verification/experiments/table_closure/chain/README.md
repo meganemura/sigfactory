@@ -733,3 +733,32 @@ collect necessary conditions. Family.transfer uses the common tag and
 a separately verified continuation contract at each site. Family.varying
 shows why separate witnesses are insufficient. Family.dropSingle checks
 the cost inequality used in pruning.
+
+### Limits of enabling existing rules
+
+Run `ruby "$d/chain/barriers.rb" ROOT...` on the combined graph without
+reference decisions. Granting a barrier supplies every stopped edge of
+that kind for free, including the entire send result for a receiver.
+This is stronger than learning its receiver class. Inputs stay fixed.
+For each acyclic target, union its own barrier kinds with the recursively
+required kinds of every input. A subset sum counts all supports included
+in each of the 16,384 grants. Cycles and their dependents are outside
+this no-decision closure.
+
+Of 3,934 targets, 302 require no grants, 3,422 require one kind and 207
+require multiple kinds. Three stay open even with every grant. The
+largest exact pair is receiver plus external call (43). Receiver alone
+raises structural closure to 1,155 and leaves 2,518 decisions and 261
+followers. Adding external calls raises closure to 1,848. Adding parameter
+shape gives 2,254. These counts are structural, with no typed claims.
+
+Even allowing different grants at every row, only 427 rows have any
+input and only 407 have an input outside the original closure. One has
+a self-loop. Thus at most 406 can follow decisions. The bound is attained
+by granting blocked rows with a fresh input, deciding the self-loop and
+the other unresolved rows with no fresh input. This uses 3,226 decisions,
+far above a ten percent budget. The four follower counts are 97, 128,
+47 and 134. Getting 1,574 followers would require changing dependencies
+or the model. Grants.candidate extends Reach.incoming across all such
+grants. Grants.cycleSeed shows why the loop cannot count as a follower.
+The Ruby replay checks the numeric witness separately.
