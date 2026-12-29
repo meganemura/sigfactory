@@ -64,11 +64,11 @@ class GuardedTest < Minitest::Test
   end
 
   def test_a_helper_must_reach_its_response
-    ["response.set_header('X-Test', 'ok'); head :ok", "return if blank?; head :ok"].each_with_index do |body, index|
+    ["response.set_header('X-Test', 'ok'); head :ok", "return if blank?; head :ok", "return head(:ok)", "return if blank?; return head(:ok)"].each_with_index do |body, index|
       source = "class Pages; def show = finish; private; def finish; #{body}; end; end"
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => source })
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
-      assert_equal index.zero?, walk.response?(code.find("::Pages", :show).last.node.body)
+      assert_equal index.even?, walk.response?(code.find("::Pages", :show).last.node.body)
     end
   end
 
@@ -87,6 +87,8 @@ class GuardedTest < Minitest::Test
     end
     assert_equal "::Item", loaded.("new\n    done = response_body", "!done.nil?")
     assert_nil loaded.("new\n    done = performed?", "!done.nil?")
+    assert_equal "::Item", loaded.("new\n    done = performed?", "done && params[:stop]")
+    assert_nil loaded.("new\n    done = performed?", "done || params[:stop]")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done")
     assert_nil loaded.("new\n    done = blank?", "done")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done.present?")

@@ -614,6 +614,9 @@ module Sigfactory
       # : (Prism::Node?) -> bool
       def response_body_read?: (Prism::Node?) -> bool
 
+      # : (Prism::Node) -> Prism::Node
+      def first_required: (Prism::Node) -> Prism::Node
+
       # A local bound immediately before the test still has the result
       # of performed?, or the method object about to be called. Do not
       # substitute through a block or across intervening assignments.

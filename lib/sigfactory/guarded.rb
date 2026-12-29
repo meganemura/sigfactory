@@ -1250,6 +1250,11 @@ module Sigfactory
           (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && !@code.may_define?(:response_body)
       end
 
+      #: (Prism::Node) -> Prism::Node
+      def first_required(test)
+        test.is_a?(Prism::AndNode) ? first_required(positive_test(test.left)) : test
+      end
+
       # A local bound immediately before the test still has the result
       # of performed?, or the method object about to be called. Do not
       # substitute through a block or across intervening assignments.
@@ -1267,7 +1272,8 @@ module Sigfactory
         exit_node = body.body.first
         return false unless exit_node.is_a?(Prism::ReturnNode)
         test = positive_test(part.predicate)
-        if test.is_a?(Prism::LocalVariableReadNode) && test.name == previous.name
+        left = first_required(test)
+        if left.is_a?(Prism::LocalVariableReadNode) && left.name == previous.name
           return responded_on?(previous.value, true)
         end
 
@@ -1605,12 +1611,16 @@ module Sigfactory
         return false unless body.is_a?(Prism::StatementsNode)
 
         call = body.body.last
+        final_return = call if call.is_a?(Prism::ReturnNode)
+        if final_return && (values = final_return.arguments) && values.arguments.one?
+          call = values.arguments.first
+        end
         return false unless call.is_a?(Prism::CallNode) && !call.block && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
         return false unless ends?(call.name, true)
 
         pending = body.compact_child_nodes.dup
         while (node = pending.pop)
-          return false if node.is_a?(Prism::ReturnNode)
+          return false if node.is_a?(Prism::ReturnNode) && !node.equal?(final_return)
           pending.concat(node.compact_child_nodes)
         end
         true
