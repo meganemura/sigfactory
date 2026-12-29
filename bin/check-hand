@@ -1804,18 +1804,10 @@ module CheckHand
 
       owner = claim.owner
       sites = created[["::#{owner}.new"]]
-      next [] unless sites&.one? && !sites.first.keywords.empty?
+      next [] unless sites && sites.all? { !_1.keywords.empty? }
 
-      site = sites.first
-      text = sources.fetch(site.path)
-      chained = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).select do |node|
-        node.is_a?(Prism::CallNode) && node.name == claim.name.to_sym && node.location.start_line == site.line &&
-          node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :new &&
-          node.receiver.receiver&.slice&.delete_prefix("::") == owner
-      end
-      next [] unless chained.one? && calls.any? do |call|
-        call.path == site.path && call.line == site.line && call.kind == "typed" && call.reached == ["::#{owner}##{claim.name}"]
-      end
+      keys = shared_keywords(sites, sources, calls, owner, claim.name)
+      next [] if keys.empty?
 
       file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
       next [] unless original[file] && draft_sig[file] && draft_names(file => original[file]).include?(["::#{owner}", :instance, claim.name.to_sym])
@@ -1833,12 +1825,32 @@ module CheckHand
       end
       next [] unless body&.body.is_a?(Prism::StatementsNode)
 
-      literals = Sigfactory::LiteralArguments.passed(chained.first.receiver).last
-      keys = site.keywords.keys - literals.keys
-      why = "#{claim.path}:#{claim.line} declares #{owner}##{claim.name}. The #{other} may answer the call at #{site.path}:#{site.line}. " \
+      places = sites.map { "#{_1.path}:#{_1.line}" }.join(", ")
+      why = "#{claim.path}:#{claim.line} declares #{owner}##{claim.name}. The #{other} may answer #{owner}##{claim.name} at #{places}. " \
             "Try removing that declaration and compare after regeneration."
       constructor_stores(owner, source, body, keys, file, draft_sig[file]).map { "At risk: #{_1}. #{why}" }
     end.uniq
+  end
+
+  # A literal or an independent caller can preserve evidence. Only
+  # report keywords that lose support at every observed construction.
+  def shared_keywords(sites, sources, calls, owner, name)
+    return [] unless sites.uniq { [_1.path, _1.line] }.size == sites.size
+
+    sites.map do |site|
+      text = sources.fetch(site.path)
+      chained = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).select do |node|
+        node.is_a?(Prism::CallNode) && node.name == name.to_sym && node.location.start_line == site.line &&
+          node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :new &&
+          node.receiver.receiver&.slice&.delete_prefix("::") == owner
+      end
+      return [] unless chained.one? && calls.any? do |call|
+        call.path == site.path && call.line == site.line && call.kind == "typed" && call.reached == ["::#{owner}##{name}"]
+      end
+
+      literals = Sigfactory::LiteralArguments.passed(chained.first.receiver).last
+      site.keywords.keys - literals.keys
+    end.reduce(:&) || []
   end
 
   def constructor_answers(root, dir, facts)
@@ -1868,11 +1880,18 @@ module CheckHand
     readers = Sigfactory::Outline.attribute_readers(source)
     nodes = Sigfactory::Trees.nodes(body)
     statements = body.body.body
-    statements.grep(Prism::InstanceVariableWriteNode).flat_map do |write|
+    aliases = {}
+    statements.flat_map do |write|
+      if write.is_a?(Prism::LocalVariableWriteNode) && write.value.is_a?(Prism::LocalVariableReadNode)
+        aliases[write.name] = write if nodes.count { _1.respond_to?(:name) && _1.name == write.name } == 2
+      end
+      next [] unless write.is_a?(Prism::InstanceVariableWriteNode)
       value = write.value
       read = value.is_a?(Prism::CallNode) ? value.receiver : value
       next [] unless read.is_a?(Prism::LocalVariableReadNode)
 
+      direct = read == value
+      read = aliases.fetch(read.name).value if aliases.key?(read.name)
       next [] unless nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == read.name } == 1
       next [] if nodes.any? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == read.name }
 
@@ -1881,7 +1900,7 @@ module CheckHand
       next [] unless arg && type && arg.type == type.to_s
 
       risks = ["#{owner} #{write.name} (#{type})"]
-      risks << "#{owner}#initialize parameter #{arg.parameter} (#{type})" if read == value
+      risks << "#{owner}#initialize parameter #{arg.parameter} (#{type})" if direct
       readers.each do |klass, name, variable|
         next unless klass == "::#{owner}" && variable == write.name.to_s && generated[[klass, :instance, name.to_sym]] == type
 
@@ -2271,7 +2290,7 @@ module CheckHand
         err.puts "Numeric risks cover unresolved writes with untyped arguments and skip constructor assignments." unless numeric.empty?
         risks.concat(numeric)
         chained = constructor_calls(root, dir, snapshot, claims, original, draft_sig, sources, calls, results)
-        err.puts "Constructor call estimates cover a single observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
+        err.puts "Constructor call estimates cover matching chains at every observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
         risks.concat(chained)
         risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
         err.puts "Constructor interface estimates need matching .sigfactory/results.json and cover only a single public instance method."
