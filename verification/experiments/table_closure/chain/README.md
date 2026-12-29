@@ -8140,3 +8140,27 @@ Use direct_summary.rb with the same four tuples as round 442. The full
 source replay agrees with the cached extraction. Candidate application
 locations are grouped only after all recorded same-name definitions
 agree. Unknown receivers are retained for dispatch. No score change.
+
+### 445. Definition keys versus return contracts
+
+RailSourceAudit.report(raw,tables,projects) retains the round 444
+ranking. The top ten recorded Rails keys touch 112/53/17 rows with
+all stopped sources present. 73/25/13 are block calls whose indexed
+hosts agree per call (respond_to 50, transaction 20, create 2, set 1).
+Agreement does not establish block behavior or rule out late changes.
+
+39/28/4 use new. The extractor records initialize for constructor
+lookup. Its return value does not specify the result of new.
+Looking up the class-side new instead yields 20/16/1 rows with
+gem definitions and 19/12/3 unresolved. The other four Rails rows
+contain one more unresolved constructor and three block calls.
+Both recorded ActiveRecord::Inheritance::ClassMethods#new versions
+can select a subclass from attributes, scope or defaults, then
+delegate to subclass.new or super. Do not assume exact identity.
+
+Thus 14 Rails keys in the census are candidate lookup groups only.
+Three initialize groups cover 40 places. The remaining 11 block
+groups cover 76. The number of sufficient contracts is unknown.
+No waiver or type credit. Next measure whether information about
+the consumer of a block result can eliminate the need for a
+uniform callback return contract across those 76.
