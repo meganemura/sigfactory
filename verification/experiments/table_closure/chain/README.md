@@ -4319,3 +4319,21 @@ The application group consists of external tokens with app locations.
 Only the first group gains at least 40. The controller grant changes
 343 + 953 into 610 + 707. Counting the increase in base alone would
 overstate the net gain of 21. No new contract is assumed.
+
+Run terminal_bodies.rb to split the 82 remaining gem tokens by
+packaged signature and body evidence. Favor a concrete signature
+candidate. For a nil tail require a statements body without explicit
+return, yield or listed reflection. The screen is conditional on
+actual dispatch and ordinary control. An early return in a block
+can bypass a nil tail. A signature does not confirm the callee.
+
+| Evidence | Tokens | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Expression, explicit exit or compound | 42 | 1330 | 1058 | 283 |
+| Final call | 27 | 1320 | 1048 | 277 |
+| Read or indirect | 10 | 1304 | 1032 | 266 |
+| Packaged signature candidate | 2 | 1298 | 1026 | 262 |
+| Nil tail candidate | 1 | 1297 | 1025 | 262 |
+
+No group reaches a gain of 40. These are result-only sensitivities.
+Keep the same type and lookup obligations in the accepted graph.
