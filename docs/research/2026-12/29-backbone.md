@@ -2363,3 +2363,75 @@ Next, trace the 139 other stops and 23 upstream references to the
 first missing source facts. Check whether static constructor and
 local-binding evidence can expose a real multi-label choice on
 the same demanded fields while retaining all unknown alternatives.
+
+### One joint-only field projection under a negative nil constraint
+
+No new ticket comments at start. Run on the same four pinned roots.
+
+```sh
+ruby "$b/field_origins_test.rb"
+ruby "$b/field_origins.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Reuse the same 227 demanded fields, checking both identities and
+method sets after Chain::Locals substitution. Align all four runs
+on the wide RBS inventory plus all external constructor names in
+either scan. Retain opaque alternatives. The ordinary constructor
+experiment assumes lexical constants resolve as spelled and a normal
+new returns an instance of that class, even where the initializer
+is external. The control leaves these unknown. Locals require a
+single dominating assignment, stable binding and no hidden writes.
+
+Among the 139 stopped fields, first unresolved causes were receiver
+41, external call 25, complex store 14, local 12, constructor 8,
+complex call 8, dispatch 1, control flow 1 and mixed 29. The 23
+upstream cases led to missing calls 7, receiver 5, local 3, dispatch,
+missing write, expression and external call one each, and mixed 4.
+Four direct local substitutions still reach two receiver barriers,
+one external call and one dispatch. Substitution changes no counts.
+
+Two distinct successful-call models are compared. Closed names use
+the previous inventory. The negative test assumes only that nil
+cannot receive an ordinary call absent from the RBS NilClass method
+set. It retains every other label as possible, including unknown
+classes. In both models the call requirements apply to the queried
+receiver value. F alone does not require successful receiver calls.
+
+| constructor | evidence | a | b | c | d empty | joint only |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| opaque | F | 13 | 0 | 214 | 0 | 0 |
+| ordinary | F | 20 | 0 | 207 | 0 | 0 |
+| either | closed R | 0 | 26 | 67 | 134 | 0 |
+| opaque | F and closed R | 10 | 24 | 59 | 134 | 0 |
+| ordinary | F and closed R | 11 | 23 | 58 | 135 | 0 |
+| either | negative R | 0 | 0 | 227 | 0 | 0 |
+| opaque | F and negative R | 13 | 0 | 214 | 0 | 0 |
+| ordinary | F and negative R | 20 | 1 | 206 | 0 | 1 |
+
+No cutoffs. The negative test rejects nil at 213 sites. Adding two
+outside implementations leaves the one negative joint answer intact,
+while all closed-name b labels lose uniqueness. Permitting dynamic
+support on nil or reopening the factory removes the negative result.
+The extra is an intersection gain over the field-wide forward domain.
+Ordinary local filtering with both constraints computes it too.
+
+Seven constructor domains became singletons. The eighth was exactly
+nil or a named database class. The recorded inventory lacked a
+required method even on that class, so closed lookup gave no model.
+Under the negative premise nil fails and excluding the class leaves
+no witness. This is conditional on a successful receiver lookup.
+Shop reproduces the distinction with Product.new and shop_price.
+An override returning another object, a second writer returning
+Alternate, or method_missing on nil can break the conclusion.
+
+The actual source also resets the field to nil. It therefore cannot
+be called globally non-nil. A guard of the form condition or !field
+precedes the ordinary call. On the taken branch the final field
+store constructs the instance. On fallthrough the field was truthy.
+With ordinary truth tests, normal completion and no intervening
+mutation, a path-sensitive forward analysis should recover the
+same receiver without assuming the final call succeeds.
+
+Next, test this stronger forward control mechanically across the same
+sites. Separate the guard, overwrite order and intervening calls,
+and keep the success assumption out of the control.

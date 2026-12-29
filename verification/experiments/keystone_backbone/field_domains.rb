@@ -3,7 +3,7 @@
 require_relative "message_intersection"
 
 class FieldDomains < MessageIntersection
-  class Source < Chain::Source
+  module Containers
     def containers = @containers ||= {}.compare_by_identity
 
     def edge(target, kind, key, expr, requires = [])
@@ -17,8 +17,12 @@ class FieldDomains < MessageIntersection
     end
   end
 
-  def initialize(source)
-    super(source, scanner: Source.new)
+  class Source < Chain::Source
+    include Containers
+  end
+
+  def initialize(source, scanner: Source.new)
+    super(source, scanner: scanner)
     @tables = {}
   end
 
