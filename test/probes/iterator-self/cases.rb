@@ -56,7 +56,37 @@ def self.together(title, first, second, receiver = "Q.new")
   [title, text, "Route.new.first", "::Route#first"]
 end
 
+# A member is a method even when there is no def. A single argument to
+# yield can then be two arguments to a block with two parameters.
+def self.pair(title, header)
+  source = <<~RUBY
+    #{header}
+      def initialize
+        super([5, 6])
+        @items = [1]
+        @items << "parcel"
+      end
+      def walk
+        @items.each { |item| @here = item; yield self; @here = nil }
+      end
+    end
+    class Delivery
+      def first
+        PackingList.new.walk { |left, right| return left }
+        nil
+      end
+    end
+  RUBY
+  [title, source, "Delivery.new.first", "::Delivery#first"]
+end
+
 CASES = [
+  pair("An ordinary field leaves self whole", 'class PackingList < Struct.new(:labels)'),
+  pair("An octal escape in a member", 'class PackingList < Struct.new(:"to_\141ry")'),
+  pair("An inherited member takes self apart", 'Pair = Struct.new(:"to_\x61ry"); class PackingList < Pair'),
+  pair("An inline parent takes self apart", 'class PackingList < Struct.new(:"to_\x61ry")'),
+  pair("An inline parent builds the name", 'class PackingList < Struct.new([:to, :ary].join("_").to_sym)'),
+  pair("An alias builds the parent", 'Maker = Struct; class PackingList < Maker.new([:to, :ary].join("_").to_sym)'),
   together("Separate owners share a line and a name", FIRST, SECOND),
   together("Read the first owner", "class P; def walk; yield 5; end; end;", SECOND, "P.new"),
   together("Both names stand for one class", "class P; def walk; yield 5; end; end; Q = P;", SECOND, "P.new"),

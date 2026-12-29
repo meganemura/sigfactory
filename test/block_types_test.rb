@@ -258,6 +258,8 @@ class BlockTypesTest < Minitest::Test
       "class Pair\n  define_method(:to_ary) { [1, 2] }\nend\n",
       "class Pair < Array\nend\n",
       "Pair = Struct.new(:to_ary)\n",
+      'Pair = Struct.new(:"to_\x61ry")' + "\n",
+      'class Pair < Struct.new(:"to_\u0061ry"); end' + "\n",
       "class Pair\n  attr_reader :to_ary\nend\n"
     ].each do |pair|
       found = blocks_of("#{pair}class Desk\n  def one = yield(Pair.new)\n  def two = yield(Pair.new, 1)\nend\n")

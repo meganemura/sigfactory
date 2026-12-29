@@ -8384,8 +8384,11 @@ module Sigfactory
         definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_in(texts.fetch(one.path), [name]).to_set } }
       end #: ^(String) -> Array[Redefined::Definition]
       # A Struct, a reader, and a forwarder define it by its name, so any
-      # text that spells the name counts.
-      open = texts.merge(other_texts(texts.keys)).each_value.any? { _1.include?("to_ary") }
+      # text that spells the name counts. A field of a Struct can spell
+      # it with escapes, including when the Struct is an unnamed parent.
+      open = texts.merge(other_texts(texts.keys)).each_value.any? do |text|
+        text.include?("to_ary") || (text.include?("\\") && Outline.words(Trees.of(text).value, ["to_ary"]).any?)
+      end
       # An object that answers names it does not define may answer this one,
       # and so may one whose class takes a module that the text does not show.
       missing = answering.flat_map { gives.call(_1) }
