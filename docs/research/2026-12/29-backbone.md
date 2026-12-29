@@ -606,3 +606,64 @@ Next, classify the 96 methods by where reuse disappears. In particular,
 can a value read as a predicate also occur inside the receiver of a
 tail call? Compare a free receiver result with an explicitly supported
 identity transfer and a replacement implementation.
+
+## Where do the 96 repeated reads disappear?
+
+Use the previous 96 methods, the same stability filter and the same
+four pinned source roots. Count a method once per comparison.
+
+```sh
+ruby -Ilib "$b/read_sites.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Five methods stopped at unsupported returns. In the other 91, record
+read sites under expressions visited by the evaluator, including the
+syntax under a free call. Take the maximum visited count per repeated
+name in each method. Twelve methods had zero, seven had one and 72
+had at least two. These are syntax visits across paths. They do not
+imply two reads in one execution.
+
+Of 328 repeated occurrences in those 91 methods, 111 were inside
+receiver expressions, 75 inside argument lists, 25 under other
+opaque expressions, 106 unvisited and 11 direct. Six methods had
+both a direct read and a receiver use of the same name. In 39 a name
+occurred at least twice under receivers. The groups can overlap.
+
+All five passes gave (a,b,c,d) = (2,0,94,0). Apply each change
+independently to simple explicit receivers without arguments, blocks,
+safe navigation or assignment.
+
+- Free call results gave no shared read on a path.
+- Receiver identity for itself and freeze applied in one method and
+  recovered no repeated read. The hypothesis needs ordinary lookup.
+- Conventional nil? and ! semantics applied in 15 and recovered one.
+- Sharing the result of the same message sent to the same stable
+  local recovered no repeated call. This would require determinism.
+- Pretending every eligible call returns its receiver applied in 43
+  and recovered six. This intentionally unrealistic control measures
+  sensitivity. No additional result was fixed even then.
+
+## Which receiver behavior actually suffices?
+
+For Shop evaluate `(x && 1) || (x.tag ? "bad" : 2)`. The method
+call is reached only for nil and false. With truthy inputs also
+present, Integer is fixed exactly when both reachable receivers
+produce only falsey outcomes. A local evaluation that forgets x
+additionally admits String exactly when some receiver can return a
+truthy value. This needs no identity on truthy receivers.
+
+Enumerate every total function on nil, false, true and 1. Compare
+independent and shared receiver selections over the same table.
+Of 256 functions, (a,b,c,d) = (16,48,192,0). There are four choices
+for the two falsey rows together and twelve ways for at least one
+other row to be truthy. All 48 survive adding a fresh truthy receiver
+with a truthy result. Replacing the nil row with true loses all 48.
+An unconstrained replacement also loses the synthetic itself result.
+This is a finite normal-result model. It assumes stable reads and
+complete dispatch behavior for the receivers actually reached.
+
+Next, do opaque calls on these paths obscure a fixed result even
+when the receiver is known? Track the six repeated reads in the
+last control and vary one result relation at a time. Separate
+missing correlations from unrelated free tail alternatives.
