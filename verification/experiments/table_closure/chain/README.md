@@ -1812,3 +1812,13 @@ Their seven lexical targets include two nominal matches, three matches
 after unsaved-state projection and two untyped fields. This compares normal
 expression outcomes only. It does not cover other assignments or guarantee
 that the indexed paths exhaust the actual callers.
+
+### Alternate stores on untyped finder targets
+
+Two untyped fields have nine visible assignments across their recorded
+ancestries. Two path-supported writes leave seven obligations. One field
+also uses a constructor outside the expected inheritance lookup and a
+creation call requiring argument shape evidence. The other uses three
+helper results and two predicate queries. No indexed competing show path
+missing id was found. Neither field is covered by path evidence alone.
+Lookup categories describe review obligations and do not establish results.

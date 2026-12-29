@@ -47,6 +47,7 @@ module Chain
           next unless path == :supported && model.is_a?(String) && !call.safe_navigation?
           id = field(key, write.name)
           (sites[id] ||= Set.new) << model
+          yield id, model, write if block_given?
         end
       end
       { sites: rows.tally, target_checks: sites.map { |id, tags| QueryAudit.compare(tags.map { _1.delete_prefix("::") }, reference[id]) }.tally }
