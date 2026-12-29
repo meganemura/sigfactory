@@ -2142,3 +2142,65 @@ For n >= 9 the general lower bound improves to n + 4. The previous
 upper bound is floor(3n/2) + 2. Next, test whether more than four
 extra rows can be forced by replacing the two end pairs or prove
 that the four end columns exhaust the possible surplus.
+
+### Sharp general bound by grouping private requirements
+
+Run `ruby verification/experiments/keystone_backbone/core_groups_test.rb`.
+In the same unique-solution three-table model the maximum is
+exactly n+4 for every n >= 9. The path supplies the lower bound.
+Here is an upper bound independent of template enumeration.
+
+Restrict to a minimal set of t impossible rows and the s surviving
+invalid columns. Assign each row one requirement it alone supplies.
+A column has zero, one or two assignments. Start a group for each
+doubly assigned column with both owners. If a singly assigned
+column's other requirement has all its suppliers in one group,
+attach the column and its owner there. If both requirements of an
+unassigned column each have all their suppliers within a single
+group (possibly different groups), join the groups and attach the
+column. Repeat to exhaustion. Discard from consideration any group
+containing every supplier of one requirement of a remaining
+unassigned column.
+
+This leaves at least t-s groups. Initially the count is t-s plus
+the number of unassigned columns. Each such column costs at most
+one group, either by joining or by disqualifying one group. Rows
+outside a retained group see only base colors in its columns.
+Deleting one group leaves every outside column fully supplied by
+outside rows. For pending columns this follows from exhaustion and
+the discard rule. For grouped columns it follows by construction.
+
+Suppose t > s+4. There are at least five retained groups. Each
+group must contain a base color found in at most two groups.
+Otherwise deleting it leaves each outside row seeing every lost
+color in another group outside its own, contradicting minimality.
+Three colors therefore give at most six groups and all colors must
+be rare. Their group occurrence counts are 2,2,2 or 2,2,1.
+
+With 2,2,2 select one column per color per occurrence. Choose two
+providers per selected column. Every chosen row sees every color
+outside its own group. These at most twelve rows suffice.
+
+With 2,2,1 each group is monochromatic. Choose one column in each
+group, choosing an original doubly assigned column in the unique
+C group. Its two owners are the only rows lacking C there. Select
+two providers per column, at most ten rows. All see A and B in
+other groups. If either C owner still needs C, include a column
+witnessing it. One common witness costs at most two more rows.
+If both need separate witnesses, each witness already has two
+different colors from the owners, so costs at most one more row.
+All new rows see C at the chosen C column. Again twelve suffice.
+Thus t <= max(12,s+4), proving the claim since s <= n.
+
+Tests cover joins, discards, separate C witnesses, 729 variations
+of an additional column and the path family. The eighteen path
+controls give (a,b,c,d) = (0,18,0,0). As in the preceding entry,
+each single relaxation preserves fixation precisely in the true row.
+This theorem is limited to the synthetic support model.
+
+Before every new round read all new ticket comments, including
+non-report comments. Next prioritize the coordinator's proposal on
+sigfactory-1689. Compare forward evidence alone, required methods
+alone and their intersection on identical sites and candidates.
+Separate the successful-call assumption, count new joint-only
+fixations and record dynamic dispatch and method_missing controls.
