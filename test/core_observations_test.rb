@@ -162,4 +162,16 @@ class CoreObservationsTest < Minitest::Test
     assert Sigfactory::CoreObservations.same_arms?("::String | bool | nil", "bool? | ::String | bool")
     refute Sigfactory::CoreObservations.same_arms?("::Array[::Integer]?", "nil | ::Array[::Integer]")
   end
+
+  def test_skipped_writer_and_dynamic_namespace_do_not_prove_a_literal_result
+    field = Item.new("Cart", "@x", "::Integer", false)
+    method = Item.new("Cart", "read", "::Integer", false)
+    ["@x = (obj&.x = 1)", "@x = (obj&.x = 1); @x", "obj&.x = 1.5", "obj&.x = /x/",
+     "@x = 1.5; (@x = Cart)::N; @x", "@x = 1; (@x = Cart)::N; @x"].each do |body|
+      source = "class Cart; N = 0; attr_writer :x; def read(obj = nil); #{body}; end; end"
+      variable, result = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source })
+      assert_nil result.derived, body
+      assert_nil variable.derived, body if body.include?("@x =")
+    end
+  end
 end

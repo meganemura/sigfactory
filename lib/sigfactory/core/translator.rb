@@ -459,8 +459,12 @@ module Sigfactory
           Seq.new(exprs: [translate_node(node.left, nesting), translate_node(node.right, nesting), Lit.new(ty: :range)])
         when Prism::RegularExpressionNode
           Lit.new(ty: :Regexp)
-        when Prism::LocalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::SelfNode
+        when Prism::LocalVariableReadNode, Prism::ConstantReadNode, Prism::SelfNode
           Lit.new(ty: :unknown)
+        when Prism::ConstantPathNode
+          # The namespace expression runs before lookup and can write fields.
+          value = Lit.new(ty: :unknown)
+          node.parent ? Seq.new(exprs: [translate_node(node.parent, nesting), value]) : value
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode,
              Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
           translate_node(node.value, nesting)
@@ -645,7 +649,7 @@ module Sigfactory
       def value_exact?(node)
         return true if node.nil?
         return false unless VALUE_EXACT_NODES.include?(node.class)
-        return false if node.is_a?(Prism::CallNode) && (VALUE_INEXACT_CALLS.include?(node.name) || node.block)
+        return false if node.is_a?(Prism::CallNode) && (node.safe_navigation? || VALUE_INEXACT_CALLS.include?(node.name) || node.block)
 
         node.compact_child_nodes.all? { |child| value_exact?(child) }
       end
@@ -836,7 +840,16 @@ module Sigfactory
               return effect
             else
               @foreign_attr_writes[base] << write
-              return Seq.new(exprs: [recv, rhs].compact)
+              # A skipped setter yields nil. Keep argument effects on the
+              # taken path without treating the RHS as the call result.
+              result = if node.safe_navigation?
+                         Branch.new(cond: Lit.new(ty: :bool), then_branch: rhs, else_branch: Lit.new(ty: :nil))
+                       elsif node.attribute_write?
+                         rhs
+                       else
+                         Seq.new(exprs: [rhs, Lit.new(ty: :unknown)])
+                       end
+              return Seq.new(exprs: [recv, result].compact)
             end
           end
         end

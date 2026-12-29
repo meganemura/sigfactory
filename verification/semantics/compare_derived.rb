@@ -88,10 +88,11 @@ module CompareDerived
   end
 
   def read_plans
-    prelude = "class Cart; attr_writer :x; def x=(value); @x = :other; end;"
+    prelude = "class Cart; N = 0; attr_writer :x; def x=(value); @x = :other; end;"
     { "@x = 1; @x" => "::Integer", "@x = nil; @x" => "nil",
       "@x = 1; @x = nil; @x" => "nil", "@x = :ok; @y" => "nil",
       "@x ||= 1; @x" => nil, "self.x = 1; @x" => "nil | ::Symbol | ::Integer",
+      "nil&.x = 1.5" => nil, "@x = (nil&.x = 1)" => nil, "@x = 1.5; (@x = Cart)::N; @x" => nil,
       "self.x = 1" => "::Integer", "self.x = nil" => "nil", 'self.x = "s"' => "::String" }.flat_map do |body, expected|
       plans = plans_for("#{prelude} def read; #{body}; end; end")
       plan = plans.last

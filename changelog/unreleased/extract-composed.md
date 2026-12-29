@@ -4,3 +4,4 @@
 - Include writes in optional parameter defaults when comparing instance variable types.
 - Recognize the result of reading a field immediately after a direct literal assignment. Keep the initial nil in the field type.
 - Flag different spellings with the same union members in derived evidence. Keep the exact-match count unchanged.
+- Keep skipped setter results and writes in constant namespace expressions from giving a false literal type in the derived comparison.
