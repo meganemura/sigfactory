@@ -2085,6 +2085,22 @@ class CheckHandTest < Minitest::Test
     assert_equal "Symbol", parameter.call(3, "1, 'item', nil, source")
   end
 
+  def test_fixed_neighbors_do_not_hide_the_only_replacement_argument
+    argument = lambda do |source|
+      call = Prism.parse("Parcel.render(#{source})").value.statements.body.first
+      node, position = CheckHand.stub_argument(call)
+      [node.slice, position] if node
+    end
+    assert_equal ["Parcel.label", 1], argument.call('{tags: ["sale"]}, Parcel.label')
+    assert_equal ["label", "value"], argument.call('value: label, tags: ["sale"]')
+    assert_equal ["Parcel.label", 0], argument.call("Parcel.label, 1.5")
+    assert_nil argument.call("{tags: [reset]}, Parcel.label")
+    assert_nil argument.call("value: label, tags: [*tags]")
+    assert_nil argument.call("{**options}, Parcel.label")
+    assert_nil argument.call("*items, Parcel.label")
+    assert_nil argument.call("value: label, **options")
+  end
+
   def test_keyword_syntax_can_supply_a_positional_hash_after_an_optional_argument
     hand = { "hand.rbs" => "class Parcel\n  def self.label: (?String?, Hash[Symbol, String]) -> String\nend\n" }
     trailing = {}

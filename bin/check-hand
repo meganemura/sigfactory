@@ -1576,7 +1576,7 @@ module CheckHand
     dynamic = []
     args.each_with_index do |arg, index|
       unless arg.is_a?(Prism::KeywordHashNode)
-        dynamic << [arg, index] unless stub_literal?(arg)
+        dynamic << [arg, index] unless stub_value(arg)
         next
       end
 
@@ -1592,7 +1592,7 @@ module CheckHand
           value = value.value
           return unless value.is_a?(Prism::LocalVariableReadNode)
         end
-        dynamic << [value, name] unless stub_literal?(value)
+        dynamic << [value, name] unless stub_value(value)
       end
     end
     dynamic.first if dynamic.one?
