@@ -543,3 +543,66 @@ coverage limitation of this fragment. The 20 extras above are synthetic.
 Next, include short-circuit expressions. Can the truthiness of a value
 that reaches the right operand also constrain a later local read?
 Retain false and nil separately until after testing reachability.
+
+## Can a short-circuit result depend on reading the same local twice?
+
+Run on the same pinned source roots.
+
+```sh
+ruby -Ilib "$b/short_circuit_test.rb"
+ruby -Ilib "$b/short_circuit.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+For Shop use `(x && a) || (x ? b : c)`. Let T map true and false
+to bool and keep nil separate. Follow Ruby's operand selection before
+applying T. Include both truthy and falsey inputs. For a truthy a,
+truthy x yields a and falsey x yields c. Independent reads additionally
+permit b. For a falsey a the right operand of || always runs and both
+models admit b and c. Thus the exact condition for an extra fixed
+result is truthy a, T(a) = T(c) and T(b) different from T(c).
+
+Exhaust all 125 triples of false, nil, true, 1 and a String. Check
+the path evaluator against Cartesian selection with one input and
+with separate inputs. This checks the finite semantics. No application
+code runs. Counting one result per triple, (a,b,c,d) = (20,14,91,0).
+Every extra survives adding a fresh truthy input label and replacing
+b by a free label. Independent reads lose all 14. In the minimal
+counterexample x is false first and true second. Replacing a truthy
+Integer with false also makes the previously excluded String reachable.
+
+The input domain itself matters. For x && true, restricting x to
+Boolean values gives bool by ordinary propagation. Adding nil admits
+nil. For x || 1 both false and nil select the Integer. Collapsing
+false into bool before operand selection loses the distinction
+between returning the left value and evaluating the right side.
+
+### Source coverage and early returns
+
+Use unique non-initializer bodies containing && or || anywhere.
+Evaluate tail expressions, parentheses, branch predicates and simple
+top-level guarded returns. Other expressions are free. Unhandled return
+sites make the result free. The local pass forgets read bindings.
+The exact pass carries the same depth-zero local on the evaluated
+path under the preceding stability checks. Results are conditional
+on ordinary control flow, unmodified bindings and complete label
+abstraction. Only the result position counts.
+
+| Fragment | a Forward | b Extra | c Alternative | d Empty or cut |
+|---|---:|---:|---:|---:|
+| No explicit returns | 3 | 0 | 323 | 0 |
+| Simple guarded returns | 2 | 0 | 62 | 0 |
+| Remaining opaque returns | 0 | 0 | 39 | 0 |
+| Total | 5 | 0 | 424 | 0 |
+
+Treating all 103 methods with returns as opaque gave (3,0,426,0).
+Of 429 methods, 216 repeated a depth-zero local name somewhere and
+96 repeated a syntactically eligible name. None reached a second
+shared read along an evaluated result path. The zero gain therefore
+does not test the precision of correlation on a live application pair.
+Shop controls with an early return and a subsequent short circuit
+did reach such pairs. Reassignment disabled sharing.
+
+Next, classify the 96 methods by where reuse disappears. In particular,
+can a value read as a predicate also occur inside the receiver of a
+tail call? Compare a free receiver result with an explicitly supported
+identity transfer and a replacement implementation.
