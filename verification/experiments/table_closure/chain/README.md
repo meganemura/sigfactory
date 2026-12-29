@@ -4915,3 +4915,14 @@ all x the lower bounds are 611 targets benefiting from waivers
 and 739 waived checks. These bounds only apply if bundled signatures
 do not themselves replace required reviews. Retire the alternative
 accounting experiment after three unchanged passes.
+
+### 228. Single memo stores at method exits
+
+Run memo_pairs.rb. Of 61 remaining complex field stores, eight lack
+a unique lexical write and 18 have another write form. Of 35 unique
+or-writes, 29 are the exact method tail and also have an unresolved
+memoization result. These 29 pair 58 distinct targets. RHS families
+are 13 chains, ten constructors, two calls with blocks and four other
+expressions. Stored truthy values bypass the RHS. Test whether a
+complete field contract can instead supply the normal expression
+result while preserving every field and dispatch obligation.
