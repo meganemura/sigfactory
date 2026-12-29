@@ -5871,3 +5871,16 @@ entries throughout those chains, four have a different first entry
 somewhere and 12 have no recorded receiver chain in this screen.
 An override need not change the result type. Anonymous receivers,
 dynamic definitions and unobserved loads remain unknown. No waiver.
+
+### 308. Lexical read order for base fields
+
+Run base_fields.rb. The 68 targets comprise 67 fields and one
+dependent result. 15 fields have a top-level assignment in the
+indexed initializer, nine with a read lacking an earlier direct
+store in its own method. Of the remaining 52, 41 lack indexed
+explicit reads, five have only reads after a direct same-method
+store, six have potentially earlier reads. The dependent result
+also falls in this last group. None of these seven includes nil
+in its current candidate tags. Order is lexical, not reachability.
+A constructor may return early, and templates or generated readers
+may access a field absent from this scan.
