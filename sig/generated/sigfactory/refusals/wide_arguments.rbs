@@ -35,8 +35,6 @@ module Sigfactory
 
     @listed: Hash[String, String]
 
-    @defines: ^(String, String?) -> bool
-
     @writers: Hash[String, Array[String]]?
 
     @programs: Hash[String, Prism::Node]
@@ -47,10 +45,9 @@ module Sigfactory
 
     # text gives the text of a file by its path from the root.
     # @rbs facts: Facts
-    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    # : (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
-    def initialize: (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
+    # : (Facts) { (String) -> String? } -> void
+    def initialize: (Facts) { (String) -> String? } -> void
 
     # The diagnostic with the call as it stands without the arguments that
     # are only wide, or nil where nothing else is wrong with it.
@@ -162,19 +159,10 @@ module Sigfactory
     # : (Facts::Model) -> Hash[String, String]
     def listed: (Facts::Model) -> Hash[String, String]
 
-    # PredicateBuilder#build asks a single record for its id. A create
-    # path may also pass the record to a writer that expects the id itself.
-    # Keep the raw type here so an unsaved intersection or nil stays visible.
-    # @rbs method: String
-    # @rbs type: String
-    # @rbs accepted: String
-    # @rbs name: String
-    # @rbs hash: Prism::Node?
-    # : (String, String, String, String, Prism::Node?) -> bool
-    def single_record?: (String, String, String, String, Prism::Node?) -> bool
-
-    # In a list each record stands for its id. Keep the refusal for an
-    # unrelated model even if its id has the same underlying type.
+    # Whether the type is a list of records whose id the column holds, beside
+    # values that it takes. Rails reads the id of each record in a list, and
+    # of none that stands alone. One of another model has the id of another
+    # table.
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String

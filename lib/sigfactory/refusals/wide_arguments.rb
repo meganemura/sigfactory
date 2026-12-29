@@ -44,16 +44,13 @@ module Sigfactory
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
     # @rbs @writers: Hash[String, Array[String]]?
-    # @rbs @defines: ^(String, String?) -> bool
     # @rbs @listed: Hash[String, String]
 
     # text gives the text of a file by its path from the root.
     # @rbs facts: Facts
-    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    #: (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
-    def initialize(facts, defines, &text)
-      @defines = defines
+    #: (Facts) { (String) -> String? } -> void
+    def initialize(facts, &text)
       @facts = facts
       @text = text
       @programs = {}
@@ -269,8 +266,7 @@ module Sigfactory
       accepted = taken[key.unescaped.to_s]
       return unless argument && accepted
 
-      kind(argument.type, accepted, path + [pair.value]) ||
-        (:wide if records?(argument.type, accepted, key.unescaped.to_s) || single_record?(call.method, argument.type, accepted, key.unescaped.to_s, path[-2]))
+      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
     end
 
     # The model whose id each column of the model holds.
@@ -287,45 +283,10 @@ module Sigfactory
       found
     end
 
-    # PredicateBuilder#build asks a single record for its id. A create
-    # path may also pass the record to a writer that expects the id itself.
-    # Keep the raw type here so an unsaved intersection or nil stays visible.
-    # @rbs method: String
-    # @rbs type: String
-    # @rbs accepted: String
-    # @rbs name: String
-    # @rbs hash: Prism::Node?
-    #: (String, String, String, String, Prism::Node?) -> bool
-    def single_record?(method, type, accepted, name, hash)
-      return false unless %w[where not].include?(method)
-      return false unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
-
-      # A duplicate key or a splat can replace the value seen by the checker.
-      keys = hash.elements.filter_map { |pair| pair.key.unescaped if pair.is_a?(Prism::AssocNode) && (_ = pair.key).is_a?(Prism::SymbolNode) }
-      return false unless keys.uniq.size == hash.elements.size
-
-      model = @listed[name]
-      return false unless model && type == "::#{model}"
-
-      record = @facts.model(model)
-      return false unless record && record.primary_key == "id"
-
-      # A subclass may change its primary key without defining id.
-      # A singleton method can also replace a step of the read.
-      return false if @facts.models.any? { _1.superclass.delete_prefix("::") == model }
-      return false if %w[id respond_to? _read_attribute read_attribute primary_key primary_key=].any? { @defines.call(_1, nil) }
-
-      own = Signatures.own_names(@facts, record)
-      return false if own.include?("id") || own.include?("respond_to?")
-
-      reads = record.key_attribute&.reads
-      return false if !reads || %w[untyped bot nil].include?(reads)
-
-      Diagnosis.members(accepted).include?(reads)
-    end
-
-    # In a list each record stands for its id. Keep the refusal for an
-    # unrelated model even if its id has the same underlying type.
+    # Whether the type is a list of records whose id the column holds, beside
+    # values that it takes. Rails reads the id of each record in a list, and
+    # of none that stands alone. One of another model has the id of another
+    # table.
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String

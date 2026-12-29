@@ -94,18 +94,7 @@ class WideArgumentsTest < Minitest::Test
     "Order.where(id: [Customer.first!])" => "Order.id takes",
     "Order.where(id: [Order.first!, Customer.first!])" => "Order.id takes",
     "Order.where(id: [Order.first])" => nil,
-    "Order.where(id: Order.first!)" => nil,
-    "Order.where(coupon_id: Coupon.first!)" => "Order.coupon_id takes",
-    "Coupon.where(id: Coupon.first!)" => "Coupon.id takes",
-    "Order.where.not(id: Order.first!)" => nil,
-    "Order.where(customer_id: Customer.first!)" => "Order.customer_id takes",
-    "Order.where(customer_id: Order.first!)" => "Order.customer_id takes",
-    "Order.where(id: Customer.first!)" => "Order.id takes",
-    "Order.where(id: Order.new)" => "Order.id takes",
-    "Order.where(id: Order.first!, totl: 5)" => "Order has no column totl.",
-    "Order.where(id: Order.first!, customer_id: Order.first!)" => "Order.customer_id takes",
-    "Order.new(customer_id: Customer.first!)" => "Order.customer_id takes",
-    "Order.find_or_create_by(customer_id: Customer.first!)" => "Order.customer_id takes",
+    "Order.where(id: Order.first!)" => "Order.id takes",
     "Order.where(customer_id: [Order.first!])" => "Order.customer_id takes",
     "Order.where(note: [Order.first!])" => "Order.note takes",
     "Order.new(customer_id: [Customer.first!])" => "Order.customer_id takes"
@@ -132,21 +121,23 @@ class WideArgumentsTest < Minitest::Test
 
   def test_a_hash_from_a_variable_is_refused_only_for_a_name_the_text_shows = assert_said(HASHES)
 
-  def test_a_computed_reader_can_replace_the_id
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "app/models"))
-      File.write(File.join(dir, "app/models/gift_coupon.rb"), 'class GiftCoupon < Coupon; define_method("i" + "d") { code }; end')
-      defines = Sigfactory::CLI.new(root: dir).send(:writers, Shop.facts, readers: true)
-      assert defines.call("id", nil)
-    end
-  end
-
   def test_a_record_of_the_parent_can_supply_an_id_of_another_type
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.cp_r(File.join(__dir__, "probes/library-values/record_id/app/."), File.join(dir, "app"))
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
       assert_equal 4, out.lines.count { _1.start_with?("app/models/look.rb:") }, out + err
+    end
+  end
+
+  def test_the_primary_key_can_change_after_boot
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = "app/models/look.rb"
+      FileUtils.cp(File.join(__dir__, "probes/library-values/record_id_after_boot", path), File.join(dir, path))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      found = out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):.*Order\.id takes}, 1] }
+      assert_equal %w[8 9], found, out + err
     end
   end
 
