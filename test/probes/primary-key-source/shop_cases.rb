@@ -31,6 +31,10 @@ SHOP = {
         alias_attribute :physical, :id
         def actual_column = physical
         def bad_conversion = physical.upcase
+        def bad_write = self.physical = []
+        def invalid_key = id.fetch(:name)
+        def invalid_previous = id_was.fetch(:name)
+        def invalid_stored = id_in_database.fetch(:name)
 
         def fresh = Ticket.new.id.downcase
         def typo = id.to_intt
