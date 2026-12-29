@@ -20,6 +20,9 @@ module Sigfactory
 
     RESULTS: String
 
+    # The decisions of the last run without the memos under a condition.
+    WITHOUT_CONDITIONS: String
+
     # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
     # (Ledger), and the untyped rows where a type is first lost.
     LEDGER: String
@@ -70,8 +73,7 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    # the pages, as the last rounds read them
-    @page_views: ViewVariables::Decision?
+    @file_pages: Set[String]
 
     @code_texts: [ Hash[String, String], Set[String] ]?
 
@@ -106,6 +108,12 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
+    # where the decisions are kept, but for a run of another kind (without_conditions)
+    @results_file: String
+
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
+
     # what the last rounds read of the controllers
     @written_first: WrittenFirst?
 
@@ -137,8 +145,6 @@ module Sigfactory
     @closed_world_unread: Hash[String, String]?
 
     @other_texts: Hash[String, String]?
-
-    @file_pages: Set[String]
 
     # The contracts given, with those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
@@ -2108,8 +2114,21 @@ module Sigfactory
     # memory, as a check reads them (KeptInMemory).
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
-    # : (Facts, Hash[String, String]) -> Hash[String, String]
-    def loaded_signatures: (Facts, Hash[String, String]) -> Hash[String, String]
+    # @rbs told: Hash[String, String] -- the files that the check reads otherwise than they are, for another reason
+    # : (Facts, Hash[String, String], ?Hash[String, String]) -> Hash[String, String]
+    def loaded_signatures: (Facts, Hash[String, String], ?Hash[String, String]) -> Hash[String, String]
+
+    # The signature files that say another thing under other decisions, each
+    # with what it says then. Nothing is written.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    # @rbs written: Hash[String, String]
+    # @rbs calls: Hash[String, Array[String]?]?
+    # @rbs project: Project?
+    # : (Facts, Declarations, Array[Outline::Namespace], Results::Decisions, written: Hash[String, String], calls: Hash[String, Array[String]?]?, project: Project?) -> Hash[String, String]
+    def signatures_as: (Facts, Declarations, Array[Outline::Namespace], Results::Decisions, written: Hash[String, String], calls: Hash[String, Array[String]?]?, project: Project?) -> Hash[String, String]
 
     # The first signature file that differs from what the facts and the
     # outlines give, that is missing, or that they no longer give.
@@ -2122,6 +2141,16 @@ module Sigfactory
     # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
     def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
+
+    # What the rounds decide where no memo under a condition has a type
+    # (MemoEnds.alone). The block runs them, unless the last such run was for
+    # the same project. Every file and the decisions of the run before stand
+    # afterwards as they did.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs &: () -> Results::Decisions
+    # : (Project, Facts) { () -> Results::Decisions } -> Results::Decisions
+    def without_conditions: (Project, Facts) { () -> Results::Decisions } -> Results::Decisions
 
     # Runs the block, which may write the signatures, and gives the first
     # file it left otherwise than it was. Where there is one, or the block
@@ -3403,13 +3432,14 @@ module Sigfactory
     STATIC_HYPOTHESIS: String
 
     # For each def whose body ends with `@x ||= value`, by "path:line" and
-    # its name, the variable and the type the checker gave the value written
-    # there, or untyped where it reported no such write. A write is known by
-    # its line, so every write of the variable on that line counts.
+    # its name, what it may end with (Results::Memo). A write's value has the
+    # type the checker gave it, or untyped where it reported no such write. A
+    # write is known by its line, so every write of the variable on that line
+    # counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
-    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[[ String, String ], [ String, String ]]
+    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], Results::Memo]
+    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[[ String, String ], Results::Memo]
 
     KEYED_SWITCHES: Array[String]
 

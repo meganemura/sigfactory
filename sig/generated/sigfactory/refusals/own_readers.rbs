@@ -62,8 +62,9 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs variables: Array[[String, String]]
-    # : (Hash[String, String], Hash[String, String], Array[[String, String]]) -> Hash[String, Array[FilteredLists::place]]
-    def self.edits: (Hash[String, String], Hash[String, String], Array[[ String, String ]]) -> Hash[String, Array[FilteredLists::place]]
+    # @rbs conditional: bool -- whether a memo that a condition may pass by counts, which gives nil then: for a count alone, and never to leave a refusal out
+    # : (Hash[String, String], Hash[String, String], Array[[String, String]], ?conditional: bool) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits: (Hash[String, String], Hash[String, String], Array[[ String, String ]], ?conditional: bool) -> Hash[String, Array[FilteredLists::place]]
 
     # Writes the text over each call of the name on an object of the class.
     # @rbs code: Assigned::Code
@@ -91,6 +92,13 @@ module Sigfactory
     # @rbs variable: String
     # : (Prism::DefNode, String) -> bool
     def self.reads?: (Prism::DefNode, String) -> bool
+
+    # Whether each way through the def ends with a memo of the variable, or
+    # with nil.
+    # @rbs node: Prism::DefNode
+    # @rbs variable: String
+    # : (Prism::DefNode, String) -> bool
+    def self.passed?: (Prism::DefNode, String) -> bool
 
     # Whether one of the places alone gives the method to an object of the
     # class.

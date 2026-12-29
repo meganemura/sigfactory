@@ -2,14 +2,20 @@
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose body ends with a memo of an
-  # instance variable (`@x ||= value`) out, each with the variable and the
-  # line of the write. It knows Prism and nothing of Steep or files.
+  # instance variable (`@x ||= value`) out, each with the writes it may end
+  # with. It knows Prism and nothing of Steep or files.
   #
   # The checker types such a body from the write alone and leaves the old
   # value out, so Results gives it the type decided for the variable
   # instead. Only a body that is a list of
   # statements counts: a def with rescue or ensure can end with another
   # value, which the checker types on its own.
+  #
+  # A memo under a condition counts too, as in
+  # `@user ||= User.find_by(id: session[:id]) if session[:id]`, where every
+  # way the conditions at the end can go gives such a memo, a write of an
+  # instance variable, or nil. One way that ends otherwise leaves the def
+  # out, since no place says the type of that way alone.
   #
   # Anywhere else that code reads the value of a `||=` or a `&&=` on a
   # variable, as in `(@x ||= "all").downcase`, there is no place to hand the
@@ -22,26 +28,61 @@ module Sigfactory
     # The nodes whose own value is the value of their last statement.
     PASSING: Array[singleton(Prism::Node)]
 
+    # A write that a body may end with.
+    # @rbs line: Integer -- the line of the write
+    # @rbs name: String -- the variable, as `@x`
+    # @rbs memo: bool -- whether it is a `||=`, which may give the old value
+    class End < Data
+      attr_reader line(): untyped
+
+      attr_reader name(): untyped
+
+      attr_reader memo(): untyped
+
+      def self.new: (untyped line, untyped name, untyped memo) -> instance
+                  | (line: untyped, name: untyped, memo: untyped) -> instance
+
+      def self.members: () -> [ :line, :name, :memo ]
+
+      def members: () -> [ :line, :name, :memo ]
+    end
+
     # @rbs line: Integer -- the line of the def
     # @rbs method: String -- the name of the def
-    # @rbs write: Integer -- the line of the `||=`
-    # @rbs name: String -- the variable, as `@x`
+    # @rbs ends: Array[End] -- the writes the body may end with
+    # @rbs empty: bool -- whether a condition may leave it with nil
+    # @rbs returned: bool -- whether a `return` in it gives another value than nil
     class Found < Data
       attr_reader line(): untyped
 
       attr_reader method(): untyped
 
-      attr_reader write(): untyped
+      attr_reader ends(): untyped
 
-      attr_reader name(): untyped
+      attr_reader empty(): untyped
 
-      def self.new: (untyped line, untyped method, untyped write, untyped name) -> instance
-                  | (line: untyped, method: untyped, write: untyped, name: untyped) -> instance
+      attr_reader returned(): untyped
 
-      def self.members: () -> [ :line, :method, :write, :name ]
+      def self.new: (untyped line, untyped method, untyped ends, untyped empty, untyped returned) -> instance
+                  | (line: untyped, method: untyped, ends: untyped, empty: untyped, returned: untyped) -> instance
 
-      def members: () -> [ :line, :method, :write, :name ]
+      def self.members: () -> [ :line, :method, :ends, :empty, :returned ]
+
+      def members: () -> [ :line, :method, :ends, :empty, :returned ]
     end
+
+    self.@alone: bool?
+
+    # Yields while a memo counts only where nothing but it ends the body: no
+    # condition, no other way, and no `return`. The decisions of such a run
+    # say which types stand on the rule for the others (CLI#beyond_conditions).
+    # @rbs [T] () { () -> T } -> T
+    def self.alone: [T] () { () -> T } -> T
+
+    # Whether a run of memos that stand alone finds other ones in the text.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.conditional?: (String) -> bool
 
     # @rbs text: String
     # : (String) -> Array[Found]
@@ -64,10 +105,29 @@ module Sigfactory
     # : (Prism::Node?, bool, Array[Prism::DefNode], Array[[Prism::Node, Array[Prism::DefNode]]]) { (Prism::Node) -> boolish } -> void
     def self.read: (Prism::Node?, bool, Array[Prism::DefNode], Array[[ Prism::Node, Array[Prism::DefNode] ]]) { (Prism::Node) -> boolish } -> void
 
-    # The `@x ||= value` a body ends with, through parentheses that hold
-    # one statement, or nil.
+    # The memos a body may end with, where scan finds it.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::InstanceVariableOrWriteNode]
+    def self.memos: (Prism::Node?) -> Array[Prism::InstanceVariableOrWriteNode]
+
+    # The writes of instance variables a body may end with, a memo among
+    # them, and nil for a way that gives nil. nil where it ends with no memo
+    # or may end with another value.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[(Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableWriteNode)?]?
+    def self.ends_of: (Prism::Node?) -> Array[(Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableWriteNode)?]?
+
+    # What each way through the conditions at the end of a node gives, as
+    # ends_of says it, through parentheses that hold one statement.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> Prism::InstanceVariableOrWriteNode?
-    def self.last_of: (Prism::Node?) -> Prism::InstanceVariableOrWriteNode?
+    # : (Prism::Node?) -> Array[(Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableWriteNode)?]?
+    def self.ways: (Prism::Node?) -> Array[(Prism::InstanceVariableOrWriteNode | Prism::InstanceVariableWriteNode)?]?
+
+    # Whether a `return` in the def, a block of it included, gives a value
+    # that the text does not show to be nil. A run of memos that stand alone
+    # takes none.
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.returned?: (Prism::DefNode) -> bool
   end
 end

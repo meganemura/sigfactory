@@ -5,6 +5,7 @@ require "prism"
 require_relative "../trees"
 require_relative "../assigned"
 require_relative "../filtered_lists"
+require_relative "../ends/memo_ends"
 
 module Sigfactory
   # The calls of a reader that a class writes for its own variable:
@@ -60,8 +61,9 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs variables: Array[[String, String]]
-    #: (Hash[String, String], Hash[String, String], Array[[String, String]]) -> Hash[String, Array[FilteredLists::place]]
-    def self.edits(files, others, variables)
+    # @rbs conditional: bool -- whether a memo that a condition may pass by counts, which gives nil then: for a count alone, and never to leave a refusal out
+    #: (Hash[String, String], Hash[String, String], Array[[String, String]], ?conditional: bool) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits(files, others, variables, conditional: false)
       code = Assigned::Code.new(files)
       found = {} #: Hash[String, Array[FilteredLists::place]]
       return found if variables.empty?
@@ -71,7 +73,7 @@ module Sigfactory
       outside = {} #: Hash[String, Array[Given]]
       others.each_value { gather(_1, outside) }
       variables.each do |owner, variable|
-        written = (code.classes[owner]&.defs || {}).select { |_, own| reads?(own.node, variable) }.keys
+        written = (code.classes[owner]&.defs || {}).select { |_, own| reads?(own.node, variable) || (conditional && passed?(own.node, variable)) }.keys
         plain = variable.delete_prefix("@")
         written << plain.to_sym if given.fetch(plain, []).any? { _1.attribute && _1.classes.include?(owner) } && !code.classes[owner]&.defs&.key?(plain.to_sym)
         known = written.select { |name| !outside.key?(name.to_s) && alone?(given.fetch(name.to_s, []), code, owner) }
@@ -148,6 +150,18 @@ module Sigfactory
       (only.is_a?(Prism::InstanceVariableReadNode) || only.is_a?(Prism::InstanceVariableOrWriteNode)) && only.name.to_s == variable
     end
     private_class_method :reads?
+
+    # Whether each way through the def ends with a memo of the variable, or
+    # with nil.
+    # @rbs node: Prism::DefNode
+    # @rbs variable: String
+    #: (Prism::DefNode, String) -> bool
+    def self.passed?(node, variable)
+      return false unless node.parameters.nil? && node.receiver.nil?
+
+      (MemoEnds.ends_of(node.body) || []).compact.any? && MemoEnds.memos(node.body).all? { _1.name.to_s == variable }
+    end
+    private_class_method :passed?
 
     # Whether one of the places alone gives the method to an object of the
     # class.

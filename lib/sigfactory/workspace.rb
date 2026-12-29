@@ -185,6 +185,8 @@ module Sigfactory
     TEXT
     BASELINE = ".sigfactory/baseline.json" #: String
     RESULTS = ".sigfactory/results.json" #: String
+    # The decisions of the last run without the memos under a condition.
+    WITHOUT_CONDITIONS = ".sigfactory/cache/without-conditions.json" #: String
     # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
     # (Ledger), and the untyped rows where a type is first lost.
     LEDGER = ".sigfactory/ledger.tsv" #: String
@@ -232,6 +234,7 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader :replaceable #: Set[[String, Integer]]
 
+    # @rbs @results_file: String -- where the decisions are kept, but for a run of another kind (without_conditions)
     # @rbs @page_views: ViewVariables::Decision? -- the pages, as the last rounds read them
     # @rbs @written_first: WrittenFirst? -- what the last rounds read of the controllers
     # @rbs @program: Reading::Program?
@@ -287,6 +290,7 @@ module Sigfactory
       @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
+      @results_file = RESULTS #: String
       @replaceable = Set.new
       @class_named = {}
       @written_first = nil
@@ -5148,12 +5152,28 @@ module Sigfactory
     # memory, as a check reads them (KeptInMemory).
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
-    #: (Facts, Hash[String, String]) -> Hash[String, String]
-    def loaded_signatures(facts, written)
+    # @rbs told: Hash[String, String] -- the files that the check reads otherwise than they are, for another reason
+    #: (Facts, Hash[String, String], ?Hash[String, String]) -> Hash[String, String]
+    def loaded_signatures(facts, written, told = {})
       held = Signatures.loaded_reads(facts, written)
-      return {} if held.empty? && Signatures.memory_associations(written).empty?
+      return told if held.empty? && Signatures.memory_associations(written).empty?
 
-      written_signatures.filter_map { |path| (text = KeptInMemory.loaded(held_text(path).to_s, held)) && [path, text] }.to_h
+      told.merge(written_signatures.filter_map { |path| (text = KeptInMemory.loaded((told[path] || held_text(path)).to_s, held)) && [path, text] }.to_h)
+    end
+
+    # The signature files that say another thing under other decisions, each
+    # with what it says then. Nothing is written.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    # @rbs written: Hash[String, String]
+    # @rbs calls: Hash[String, Array[String]?]?
+    # @rbs project: Project?
+    #: (Facts, Declarations, Array[Outline::Namespace], Results::Decisions, written: Hash[String, String], calls: Hash[String, Array[String]?]?, project: Project?) -> Hash[String, String]
+    def signatures_as(facts, declared, outlines, decisions, written:, calls:, project:)
+      wanted = needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, declared, outlines, decisions, written, project)
+      wanted.transform_keys { File.join(SIGNATURES, _1) }.select { |path, text| (held = held_text(path)) && held != text }
     end
 
     # The first signature file that differs from what the facts and the
@@ -5171,6 +5191,33 @@ module Sigfactory
       (wanted.keys | written_signatures).sort.find do |path|
         full = File.join(@root, path)
         !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]
+      end
+    end
+
+    # What the rounds decide where no memo under a condition has a type
+    # (MemoEnds.alone). The block runs them, unless the last such run was for
+    # the same project. Every file and the decisions of the run before stand
+    # afterwards as they did.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs &: () -> Results::Decisions
+    #: (Project, Facts) { () -> Results::Decisions } -> Results::Decisions
+    def without_conditions(project, facts)
+      hypotheses = @hypotheses
+      views = @page_views
+      observed = @core_observations
+      begin
+        @results_file = WITHOUT_CONDITIONS
+        decisions(decisions_key(project, facts)) || begin
+          found = Results::NONE
+          holding_signatures { found = MemoEnds.alone { yield } }
+          found
+        end
+      ensure
+        @results_file = RESULTS
+        @hypotheses = hypotheses
+        @page_views = views
+        @core_observations = observed
       end
     end
 
@@ -6284,7 +6331,8 @@ module Sigfactory
       end
       # How a model's defs read the super that Rails generates (SuperReads).
       supers = facts.models.any? { !_1.supers.empty? } ? texts.flat_map { |path, text| SuperReads.scan(text).map { [[path, _1.line, _1.method], _1] } }.to_h : {} #: Hash[[String, Integer, String], SuperReads::Found]
-      # The defs whose body ends with `@x ||= value` (MemoEnds), which
+      # The defs whose body ends with `@x ||= value`, under a condition or
+      # not (MemoEnds), which
       # Results types from the variable's decision.
       memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "0" ? [] : texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } #: Array[[String, MemoEnds::Found]]
       # The checkers solve a block's type from the value its body ends with
@@ -9448,7 +9496,7 @@ module Sigfactory
     # @rbs key: String
     #: (String) -> Results::Decisions?
     def decisions(key)
-      path = File.join(@root, RESULTS)
+      path = File.join(@root, @results_file)
       return nil unless File.file?(path)
 
       found = JSON.parse(File.read(path, encoding: "UTF-8"))
@@ -9485,19 +9533,23 @@ module Sigfactory
     STATIC_HYPOTHESIS = "H_static" #: String
 
     # For each def whose body ends with `@x ||= value`, by "path:line" and
-    # its name, the variable and the type the checker gave the value written
-    # there, or untyped where it reported no such write. A write is known by
-    # its line, so every write of the variable on that line counts.
+    # its name, what it may end with (Results::Memo). A write's value has the
+    # type the checker gave it, or untyped where it reported no such write. A
+    # write is known by its line, so every write of the variable on that line
+    # counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    #: (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
+    #: (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], Results::Memo]
     def self.memos(found, assignments)
       return {} if found.empty?
-    
+
       written = assignments.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.type || "untyped" } }
       found.to_h do |path, memo|
-        types = written.fetch([path, memo.write, memo.name], ["untyped"])
-        [["#{path}:#{memo.line}", memo.method], [memo.name, types.include?("untyped") ? "untyped" : Results.union(types)]]
+        ends = memo.ends.map do |write|
+          types = written.fetch([path, write.line, write.name], ["untyped"])
+          [write.memo ? write.name : nil, types.include?("untyped") ? "untyped" : Results.union(types)] #: [String?, String]
+        end
+        [["#{path}:#{memo.line}", memo.method], Results::Memo.new(ends:, empty: memo.empty, returned: memo.returned)]
       end
     end
 
@@ -9850,7 +9902,7 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     #: (String, Results::Decisions) -> void
     def write_decisions(key, decisions)
-      path = File.join(@root, RESULTS)
+      path = File.join(@root, @results_file)
       FileUtils.mkdir_p(File.dirname(path))
       names = Interfaces.names(decisions.interfaces, Declarations.held_interfaces(@root))
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]

@@ -8,57 +8,72 @@ module Sigfactory
 
     COMMANDS: Array[String]
 
-    @in: IO
+    @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
 
-    @out: IO
-
-    @err: IO
-
-    @workspace: Workspace
-
-    @project: Project?
-
-    @round_checks: ScarpProject::reports?
-
-    @guards: Array[Guards::Guard]?
-
-    @queried: Set[String]?
-
-    @pure_results: Array[String]?
-
-    @steady_results: Hash[String, bool]?
-
-    @decisions: Results::Decisions?
-
-    @test_classes: TestHelperSelf::Known?
-
-    @built: Set[[ String, String ]]?
-
-    @unanswered: Hash[String, String]
+    @left_to_readers: Array[Diagnostic]
 
     @left_to_tests: Array[Diagnostic]
 
-    @said: Array[[ Diagnostic, (Call | Read)? ]]
+    @unanswered: Hash[String, String]
 
-    @said_anew: Hash[String, String]
+    @built: Set[[ String, String ]]?
 
-    @page_texts: Hash[String, String]
+    @test_classes: TestHelperSelf::Known?
 
-    @read_as: Hash[String, String]
+    @decisions: Results::Decisions?
 
-    @held: Hash[String, Hash[Integer, [ String, String ]]]?
+    @steady_results: Hash[String, bool]?
 
-    @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
+    @pure_results: Array[String]?
 
-    @loaded: Hash[String, Hash[String, String]]?
+    @queried: Set[String]?
 
-    @roomless: Array[Guarded::Note]?
+    @guards: Array[Guards::Guard]?
 
-    @own_reads: Hash[String, Array[FilteredLists::place]]?
+    @round_checks: ScarpProject::reports?
+
+    @project: Project?
+
+    @workspace: Workspace
+
+    @err: IO
+
+    @out: IO
+
+    @in: IO
 
     @own_texts: Hash[String, String]?
 
-    @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
+    @own_reads: Hash[String, Array[FilteredLists::place]]?
+
+    @roomless: Array[Guarded::Note]?
+
+    @loaded: Hash[String, Hash[String, String]]?
+
+    @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @held: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @read_as: Hash[String, String]
+
+    @page_texts: Hash[String, String]
+
+    @said_anew: Hash[String, String]
+
+    @said: Array[[ Diagnostic, (Call | Read)? ]]
+
+    @note_as: (^(bool) -> void)?
+
+    # whether the notes are for the types as they are written
+    @noting_conditions: bool
+
+    @conditions: bool
+
+    @with_none: Hash[String, String]
+
+    @without_conditions: Hash[String, String]
+
+    @behind_conditions: Array[[ Diagnostic, (Call | Read)? ]]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String
@@ -361,6 +376,8 @@ module Sigfactory
     # @rbs json: bool
     # Before those stand the types written by hand that meet a value with no
     # type (HandLines): there the writer alone says what it is.
+    # The same goes for a call on what a method keeps under a condition
+    # (MemoEnds.conditional?), as a login does.
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
@@ -532,6 +549,41 @@ module Sigfactory
     # A signature diff needs this checker pass only if callers can see a new result.
     # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
     def prepare_calls: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+
+    # The decisions as the check reads them: without the nil of a method that
+    # keeps a value under a condition alone (MemoEnds.conditional?), wherever it
+    # goes. The rounds run once more with no type for such a method, and each
+    # row that they decide otherwise then stands on one, so its type loses
+    # every nil here (ConditionalNils). What the check says without those
+    # types stays said (with_conditions). An app with no such method costs
+    # nothing here.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Results::Decisions
+    def beyond_conditions: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Results::Decisions
+
+    # The decisions of a run by a project of its own, since the rounds leave
+    # their notes in the one that ran them.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Facts, Declarations, Array[Outline::Namespace]) -> Results::Decisions
+    def decided_apart: (Facts, Declarations, Array[Outline::Namespace]) -> Results::Decisions
+
+    # What the check says of an app with a method that keeps a value under a
+    # condition. The signatures it read leave that nil out. What it says with
+    # no type for such a method is said as well, so the types hide no finding.
+    # What it would say of the types as they are written, and says in neither
+    # way, is what it left out (@behind_conditions).
+    # @rbs project: Project
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs told: ^(Hash[String, String]) -> Hash[String, String]
+    # @rbs &again: () -> Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], ^(Hash[String, String]) -> Hash[String, String]) { () -> Array[[Diagnostic, (Call | Read)?]] } -> Array[[Diagnostic, (Call | Read)?]]
+    def with_conditions: (Project, Array[[ Diagnostic, (Call | Read)? ]], ^(Hash[String, String]) -> Hash[String, String]) { () -> Array[[ Diagnostic, (Call | Read)? ]] } -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Gives the project what sigfactory writes into the code for the
     # checker, and returns the lines of the code that runs before a row is
@@ -763,6 +815,15 @@ module Sigfactory
     # @rbs untyped: bool
     # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
+
+    # What the last check left out for a method that keeps a value under a
+    # condition, in the words the check would have said it in.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
+    def left_to_readers: (Project, Facts, Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
 
     # What the checker says of the files, without the refusals of a call on an
     # element of `Array(value)` with an untyped value (WrappedLists), of a

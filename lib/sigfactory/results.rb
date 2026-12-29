@@ -55,6 +55,16 @@ module Sigfactory
       def initialize(path:, line:, owner:, name:, singleton:, body:, body_text:, returns:, input: nil, built: false) = super
     end
 
+    # What a body that ends with memos (MemoEnds) may end with. ends holds
+    # each write, as the variable of a `||=`, or nil for a plain write, with
+    # the type of the value. empty is true where a condition may leave the
+    # body with nil, and returned where a `return` may give another value.
+    Memo = Data.define(
+      :ends, #: Array[[String?, String]]
+      :empty, #: bool
+      :returned #: bool
+    )
+
     # A write of an instance variable, with the type of the value. within
     # is the def the write is in, nil at class level; it is not named
     # method, which would hide Object#method. built is true when the value
@@ -292,7 +302,7 @@ module Sigfactory
     # memos holds the defs ("path:line" and the name) whose body ends with
     # `@x ||= value`, each with the variable and the type the checker gave
     # that write's value.
-    # @rbs memos: Hash[[String, String], [String, String]]
+    # @rbs memos: Hash[[String, String], Memo]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -325,7 +335,7 @@ module Sigfactory
     # viewed gives what a view answers under a name, where a delegate's
     # target is a view that the code hands on as one of its helper modules.
     # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], Memo], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
     def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [], viewed: ->(_klass, _name, _decisions) {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
@@ -605,13 +615,13 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
-    # @rbs memos: Hash[[String, String], [String, String]]
+    # @rbs memos: Hash[[String, String], Memo]
     # @rbs writers: Set[[String, String, bool]]
     # @rbs away: Set[String]
     # @rbs supers: Set[String]
     # @rbs under: Set[String]
     # @rbs early: Set[String]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], Memo], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, supers: Set.new, under: Set.new, early: Set.new)
       left = "so sigfactory leaves its result untyped"
       return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
@@ -660,9 +670,10 @@ module Sigfactory
       # which holds every value its writes store wherever they are, without
       # nil and false, joined with the write's own type. A variable with no
       # decided type, as one another class or a reflective write may change,
-      # leaves the body untyped.
-      if found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
-        kept = memo_type(variables[[method.owner, method.singleton ? "self.#{memo[0]}" : memo[0]]]&.type, memo[1])
+      # leaves the body untyped. A memo under a condition gives nil too
+      # where the condition does not hold, and so does a bare `return`.
+      if found.body == "untyped" && (memo = memos[[place, method.name]]) && (found.returns.empty? || (!memo.returned && found.returns.all?("nil")))
+        kept = memo_ends(memo, !found.returns.empty?) { |name| variables[[method.owner, method.singleton ? "self.#{name}" : name]]&.type }
         return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end
 
@@ -684,6 +695,23 @@ module Sigfactory
       return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)
 
       typed(type, "its result", " (the def at #{place}), #{left}")
+    end
+
+    # The type of a body that ends with memos (MemoEnds): the union of what
+    # each way gives, or nil where one of them has no type. The block gives
+    # the type decided for a variable.
+    # @rbs memo: Memo
+    # @rbs left: bool -- whether a `return` may give nil
+    # @rbs &decided: (String) -> String?
+    #: (Memo, bool) { (String) -> String? } -> String?
+    def self.memo_ends(memo, left, &decided)
+      types = memo.ends.map do |name, value|
+        name ? memo_type(yield(name), value) : (value unless unwritten(value))
+      end
+      return nil if types.include?(nil)
+
+      types << "nil" if memo.empty || left
+      types.size == 1 ? types.first : union(types.compact.flat_map { spelled(_1) }.uniq)
     end
 
     # The type of `@x ||= value` from the variable's decided type and the
