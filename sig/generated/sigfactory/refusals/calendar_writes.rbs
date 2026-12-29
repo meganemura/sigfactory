@@ -26,6 +26,12 @@ module Sigfactory
     # : (Prism::Node, String) -> bool
     def self.may_replace?: (Prism::Node, String) -> bool
 
+    # Replacing a hash value retains the first insertion slot. Rails
+    # applies distinct keys in that order, even if both call the same
+    # setter. A prior splat may already have inserted this exact key.
+    # : (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, String) -> bool
+    def self.earlier_slot?: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, String) -> bool
+
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]

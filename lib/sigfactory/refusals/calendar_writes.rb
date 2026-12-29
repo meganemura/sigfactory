@@ -101,6 +101,37 @@ module Sigfactory
       !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, field) }
     end
 
+    # Replacing a hash value retains the first insertion slot. Rails
+    # applies distinct keys in that order, even if both call the same
+    # setter. A prior splat may already have inserted this exact key.
+    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, String) -> bool
+    def self.earlier_slot?(pairs, label, target)
+      field = label.unescaped
+      inserted = false
+      pending = pairs.dup
+      while (pair = pending.shift)
+        if pair.is_a?(Prism::AssocSplatNode) && (nested = pair.value).is_a?(Prism::HashNode)
+          pending.unshift(*nested.elements)
+          next
+        end
+        if pair.is_a?(Prism::AssocNode)
+          key = pair.key
+          if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
+            if key.class == label.class && key.unescaped == field
+              inserted = true
+            elsif inserted && (key.unescaped == field || key.unescaped == target)
+              return true
+            end
+            next
+          end
+        end
+        return true if inserted && (may_replace?(pair, field) || may_replace?(pair, target))
+
+        inserted ||= may_replace?(pair, field)
+      end
+      false
+    end
+
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
@@ -146,6 +177,7 @@ module Sigfactory
             field = label.unescaped
             target = destination(model, field, call.name) or next
             if target != field
+              next if earlier_slot?(pairs.take(index), label, target)
               next if pairs.drop(index + 1).any? { may_replace?(_1, field) || may_replace?(_1, target) }
             end
 

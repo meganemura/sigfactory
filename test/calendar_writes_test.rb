@@ -84,6 +84,24 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [5, 6, 11, 13, 14, 15, 16], diagnostics(body, Shop.facts.with(models: models)).map(&:line).sort
   end
 
+  def test_replacing_a_hash_value_preserves_the_first_assignment_slot
+    body = <<~RUBY
+      safe = { id: Time.now }
+      order.attributes = { **safe, "id" => Time.now, id: 46 }
+      order.attributes = { **{id: Time.now}, "id" => Time.now, id: 46 }
+      order.attributes = { **safe, placed_at: Time.now, id: 46 }
+      order.attributes = { **safe, id: 46 }
+      order.attributes = { id: 46, **safe }
+      order.attributes = { id: 46 }
+      order.attributes = { "id" => Time.now, id: 46 }
+      order.attributes = { placed_at: Time.now, id: 46 }
+      order.attributes = { **{}, placed_at: Time.now, id: 46 }
+      order.attributes = { **{id: Time.now, placed_at: Time.now}, id: 46 }
+    RUBY
+    models = Shop.facts.models.map { |m| m.name == "Order" ? m.with(primary_key: "placed_at") : m }
+    assert_equal [7, 9, 10, 11, 12], diagnostics(body, Shop.facts.with(models: models)).map(&:line).sort
+  end
+
   def test_dates_and_times_retain_numbers_from_writes_and_projections
     found = diagnostics(<<~RUBY)
       c = Coupon.new
