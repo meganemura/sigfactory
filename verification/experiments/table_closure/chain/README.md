@@ -2548,3 +2548,27 @@ For comparison, excluding the 11 bridge slots from both choices and
 targets yields 3,923 slots and a minimum of 1,981 decisions, leaving
 1,942 non-manual results as before. Including them raises that count
 to 1,952. The two conventions should not be mixed.
+
+### Which stop categories must change?
+
+Run chain/category_cut.rb on the same inputs. This sensitivity analysis
+holds all external contracts and receiver assumptions fixed. Replace a
+granted stop with a free producer, preserving every other input. For
+each row collect its required category mask. Charge one decision for
+every unresolved row plus one for each cycle whose members are all
+released. Check that each cyclic component is a simple cycle. Compute
+baseline masks by transitive union on acyclic rows. Sum subset counts
+and replay extremal cases by direct closure.
+
+Across all 65,536 subsets of 16 categories, seven grants still require
+at least 447 decisions. Six eight-category sets fit 393. All six include
+complex calls, external calls, local binding, no visible call, parameter
+shape and receiver. The best eight-category set needs 349 decisions,
+including seven cycle cuts. Its conditional baseline is 3,453 with 132
+followers. Those six categories are necessary only at minimum cardinality.
+
+Across all 1,502 budget-feasible sets, followers at minimum complete
+cost range from 10 to 260. Across every subset the maximum is 559.
+Granting producers for free mainly shifts work into the baseline.
+It cannot demonstrate a 40% cascade in this model. Real fixes may
+introduce new dependencies, which this relaxation deliberately omits.
