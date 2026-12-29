@@ -5593,3 +5593,18 @@ nil-only. One previously supported slot is lost at nominal width one,
 none with unrestricted unions. Only 15 non-nil-only additions remain.
 A nil fallback is compatible with a non-nil input and cannot justify
 rejecting that input. No actual checks or new derivations.
+
+### 283. Components lacking even optimistic type evidence
+
+Run anchor_components.rb. Credit every structurally known slot,
+including the fixed paid decisions, as if it had a checkable type.
+Also credit any exact literal and allow bidirectional propagation
+through all joins and shared external value tokens, never through
+a receiver-to-result conversion. Exclude missing targets. Even so
+2052 slots in 1890 components lack a seed (1760 singles, 103 pairs,
+22 triples, five fours). At most 393 slots can remain outside the
+goal. The fixed 174 paid targets already consume 174 of these, so
+at least 1890 - (393 - 174) = 1671 components need new evidence.
+This bounds components touched, not decisions. A single new rule
+could touch many components. Giving even all 393 omissions to these
+components still requires touching 1497. No check or type is granted.
