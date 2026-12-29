@@ -1,0 +1,1 @@
+- `where`, `find_by`, and `find_by!` take a `String` for an integer foreign key also on a model whose own `id` has a type of its own: `Order.find_by(coupon_id: params[:id])` is no longer refused with `Order.coupon_id takes Integer, not String.` An assignment still takes `Integer` only.

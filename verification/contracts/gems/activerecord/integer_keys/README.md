@@ -6,11 +6,16 @@ A String as the value of a model's integer primary key: `Parcel.where(id: params
 
 Where a model has the implicit id column and its class body does not set the primary key, the id takes a String where it takes an Integer.
 Active Record hands the value to the key's type, whose `serialize` reads a numeric String as its `to_i` and any other String as no value.
+Numeric is Active Model's word for a String that starts with a number, after spaces and a sign if any: `"12-blue"` is 12 too.
 So a String finds the record an Integer finds, or no row, and the result has the same type: `find` gives the record or raises `RecordNotFound`, `find_by` gives the record or nil, and `where` gives the relation.
 
 The contract writes no signature itself.
 It says on each such model's sheet that the key takes `::String` (`key_strings`), and the [where conditions](../query_conditions/) add `::String | ::Array[::String]` to the id key of `query_attributes`.
 A model whose id another contract typed, such as a [typed id](../typed_ids/), keeps that type.
+
+In the gem's own signatures the same evidence gives a `::String` to the integer foreign key of a `belongs_to` as well, in `where`, `find_by`, and `find_by!` of the model and its relations: `Order.find_by(coupon_id: params[:id])`.
+The type of the column decides, so a model whose id has a type of its own gives it too, and a foreign key with a type of its own does not.
+An assignment, `order.coupon_id = "12"`, takes what the column's type says, and a condition on a collection, `coupon.orders.where(...)`, takes no String.
 
 It leaves out:
 
@@ -26,7 +31,7 @@ Its report, `models`, lists each model and whether its key takes a String.
 - The model's `find` with one id runs `cached_find_by` on the primary key, whose cached statement binds the id through the key's type (`StatementCache::BindMap#bind`, `QueryAttribute#with_cast_value` and `#value_for_database`, `Attribute#_value_for_database`), and gives no records when binding raises RangeError (`StatementCache#execute`).
 - A relation's `find` (`FinderMethods#find`, `#find_with_ids`, `#find_one`) is a where on the primary key, which binds the value with the column's type (`PredicateBuilder#build_bind_attribute`, `BasicObjectHandler#call`). Several ids are a where with the list (`#find_some`, `#find_some_ordered`), whose IN list serializes each value with the column's type and leaves out the ones that give nil (`Arel::Nodes::HomogeneousIn#casted_values`), and the records are ordered by the ids cast with the key's type (`#cast_primary_key`).
 - A collection's `find` is its association's, which is the scope's find, or, for a loaded association with `inverse_of`, a scan that compares the `to_s` of each id (`CollectionProxy#find`, `CollectionAssociation#find`, `#find_by_scan`).
-- `integer_keys_conformance.rb` runs in the bundle the conformances share, on tables of its own in memory with the implicit id. It finds records by numeric Strings on the model, a relation, a collection loaded and not, with several ids and a list, with find_by, and with where. It sees that a String that is no number, and one out of the key's range, find no row: find raises RecordNotFound, find_by gives nil, and where gives no records. It hands over what held, and the contract writes only when all of it did.
+- `integer_keys_conformance.rb` runs in the bundle the conformances share, on tables of its own in memory with the implicit id. It finds records by numeric Strings on the model, a relation, a collection loaded and not, with several ids and a list, with find_by, and with where. It sees that a String that is no number, and one out of the key's range, find no row: find raises RecordNotFound, find_by gives nil, and where gives no records. It sees the same of `where`, `find_by`, and `find_by!` on an integer foreign key, where an empty String finds no row either, one with no key included. It hands over what held, and the contract writes only when all of it did.
 
 ## What it assumes
 
@@ -39,6 +44,7 @@ Its report, `models`, lists each model and whether its key takes a String.
 
 - `text_of_an_id_finds_the_same` and `several_texts_find_the_same`: for every app, the text of an id finds what the id finds, one or several, where the text of an Integer is numeric and reads back as it, as Ruby's `to_s` and `to_i` give.
 - `non_numeric_finds_none` and `out_of_range_finds_none`: any other String finds no row, so the result is the record an Integer gives, or none.
+- `text_keeps_the_same_rows` and `non_numeric_keeps_no_row`: a condition on any integer column, a foreign key among them, keeps the rows for the text of an Integer that it keeps for the Integer, and none for a String that is not numeric.
 - `agrees_sound`: the checker that `certify` asks about one run holds what the conformance saw on each way to the query to the model.
 
 What the contract writes is one more arm of a key that the where conditions certify.

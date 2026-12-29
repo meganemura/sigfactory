@@ -5218,12 +5218,13 @@ module Sigfactory
       # scan (scans), and one id in an Array that no record has gives
       # [nil]: the scan puts the record it did not find in the Array, and
       # the count it checks is the Array's.
+      # text_keys names the integer columns that take text in a condition.
       # @rbs entry: Registry::Entry
-      # @rbs string_id: bool
       # @rbs relation: String
+      # @rbs text_keys: Array[String]
       # @rbs scans: bool
-      # : (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
-      def overloads_of: (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
+      # : (Registry::Entry, String, ?text_keys: Array[String], ?scans: bool) -> Array[String]
+      def overloads_of: (Registry::Entry, String, ?text_keys: Array[String], ?scans: bool) -> Array[String]
 
       # The arms that name each key: as keywords, and as one braced Hash.
       # @rbs types: Hash[String, String]
