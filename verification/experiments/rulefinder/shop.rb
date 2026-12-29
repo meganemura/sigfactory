@@ -23,3 +23,16 @@ raise unless Names[1].join == 42
 raise unless [1].map { break Shop.new }.join == 42
 raise unless [].map { break Shop.new }.join == ""
 puts "18 ordinary calls, 3 adverse probes and 1 empty control passed"
+
+class Restocked < Array
+  def map(&block)
+    self << :tea
+    super(&block)
+  end
+end
+
+stock = Restocked.new
+raise unless stock.empty?
+raise unless stock.map { break Shop.new }.join == 42
+raise unless [].select { break Shop.new }.length.zero?
+puts "Restock counterexample and empty select passed"
