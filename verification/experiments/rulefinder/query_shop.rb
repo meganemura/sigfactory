@@ -259,3 +259,8 @@ raise if [false].uniq { :a }.one?
 raise if [false].uniq { :b }.one?
 raise if [false, tea].uniq { :a }.one?
 raise unless [false, tea].uniq { |x| x ? :a : :b }.one?
+
+raise unless [tea, nil].uniq { :a }.all?
+raise if [tea, nil].uniq { |x| x ? :b : :a }.all?
+raise unless [false, tea].uniq { :a }.none?
+raise if [false, tea].uniq { |x| x ? :a : :b }.none?
