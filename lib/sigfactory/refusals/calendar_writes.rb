@@ -67,7 +67,11 @@ module Sigfactory
     #: (Facts::Model, String, String) -> String?
     def self.destination(model, field, writer)
       return field if writer == "_write_attribute"
-      return model.aliases.fetch(field, field) if writer == "update_column"
+      if writer == "update_column"
+        return field if %w[update_column update_columns].any? { |name| model.replaced.key?(name) || model.unsaved.defined.key?(name) }
+
+        return model.aliases.fetch(field, field)
+      end
 
       # A compound assignment gives the checker a read, not the setter.
       # Check the full write path before attributing a new redirect to
@@ -138,15 +142,25 @@ module Sigfactory
       return unless scope
 
       nodes = Trees.nodes(scope)
-      # An intervening call can reach a binding indirectly. Only cross
-      # other assignments of this form and simple clock reads.
-      nodes.each do |node|
-        next unless node.is_a?(Prism::CallNode)
-        next if node.location.start_offset < assignment.location.end_offset || node.location.start_offset >= read.location.start_offset
-        next if node == call || %i[attributes= assign_attributes].include?(node.name)
-        next if node.name == :now && node.receiver&.slice == "Time" && !node.arguments && !node.block
+      # A binding can escape before assignment. Even yield or super
+      # could then change the hash without another local read.
+      return if nodes.any? { _1.is_a?(Prism::CallNode) && %i[binding eval send __send__ public_send].include?(_1.name) }
 
-        return
+      between = earlier.drop_while { _1 != assignment }.drop(1)
+      return unless between.all? { _1.is_a?(Prism::CallNode) && %i[attributes= assign_attributes].include?(_1.name) }
+
+      (between + [call]).each do |statement|
+        Trees.nodes(statement).each do |node|
+          next if node == statement || node.location.start_offset >= read.location.start_offset
+          case node
+          when Prism::ArgumentsNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::AssocSplatNode,
+               Prism::LocalVariableReadNode, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::ConstantReadNode
+            next
+          when Prism::CallNode
+            next if node.name == :now && node.receiver&.slice == "Time" && !node.arguments && !node.block
+          end
+          return
+        end
       end
 
       splats = nodes.filter_map { _1.value if _1.is_a?(Prism::AssocSplatNode) }

@@ -36,6 +36,9 @@ class CalendarWritesTest < Minitest::Test
     writer = Sigfactory::CalendarWrites
     assert_equal "placed_at", writer.destination(model, "legacy", "write_attribute")
     assert_equal "id", writer.destination(model, "legacy", "update_column")
+    custom = model.with(replaced: { "update_columns" => "Custom" })
+    assert_equal "legacy", writer.destination(custom, "legacy", "update_column")
+    assert_equal "placed_at", writer.destination(custom, "placed_at", "update_column")
     assert_equal "id", writer.destination(model, "id", "_write_attribute")
     assert_equal "placed_at", writer.destination(model, "id", "assign_attributes")
     assert_equal "id", writer.destination(model.with(replaced: { "id=" => "Custom" }), "id", "assign_attributes")
@@ -134,6 +137,18 @@ class CalendarWritesTest < Minitest::Test
     RUBY
     order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "stamp" => "placed_at" })
     assert_equal [7, 13, 20], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
+  end
+
+  def test_a_yield_can_modify_a_local_using_an_earlier_binding
+    body = <<~RUBY
+      ctx = binding
+      parts = {}
+      yield ctx
+      order.attributes = { **parts, id: 46 }
+      order.attributes = { id: 47 }
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at")
+    assert_equal [7], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
   end
 
   def test_binding_can_change_a_hash_through_its_local_name
