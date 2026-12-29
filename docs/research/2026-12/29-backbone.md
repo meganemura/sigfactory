@@ -117,3 +117,43 @@ and a nil branch can coexist in Ruby. A shared lexical slot alone proves
 neither a single runtime value nor a monomorphic type. No type is proposed
 for release. Next, allow distinct inputs and their exact union at the
 output. Can cycles or shared inputs force a union without monomorphism?
+
+## Can exact unions rescue the 81?
+
+Run on the same private roots.
+
+```sh
+ruby "$b/unions_test.rb"
+ruby "$b/unions.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Each slot ranges over subsets of the project's literal labels.
+The empty set means no normal outcome. Each complete row takes
+the union of its inputs. Opaque slots are free. Forward evaluation
+waits for every input to be known. Count (a,b,c,d) = (211,0,3773,0),
+including 11 forward unions of multiple tags. The same counts hold
+with a fresh tag. All 81 equality extras vary under union semantics.
+
+Iterate from empty everywhere and separately from the full set
+everywhere, leaving free slots at their initial bounds. Monotonicity
+preserves both bounds on every solution. Each changing sweep moves
+at least one bit in one direction on a finite lattice. At convergence
+both bounds are models. Equality decides invariance and unequal
+bounds give two actual witnesses.
+
+More precisely, the lower set consists of reachable literals along
+input edges. For an unresolved slot, following unresolved inputs
+reaches a free slot or repeats a vertex. The greatest solution keeps
+the full set there and propagates it back along that path. Thus an
+unresolved slot is fixed exactly when reachable literals exhaust
+the domain. One fresh tag destroys every such extra.
+
+For x = x union {A,B} and y = x, enumeration gives (0,2,0,0)
+over A,B and (0,0,2,0) after adding C. The two models then assign
+both positions either {A,B} or {A,B,C}. This concerns all fixed
+points. A semantics requiring a least fixed point would change the
+question. Actual branch coverage and dispatch remain open.
+
+Next, can a dispatch table map multiple receiver tags, including
+a residual unknown tag, to one result under explicit coverage
+conditions? Compare known targets with an unconstrained residual.
