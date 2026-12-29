@@ -697,6 +697,14 @@ class CheckHandTest < Minitest::Test
     assert_empty check.call(saved, shifted.take(3))
     assert_empty check.call(saved.sub("render(text)", "render(other)"), shifted)
     assert_empty check.call(saved.sub("render(text)", "render(text.to_s)"), shifted)
+    overwritten = source.sub("render(Parcel.label)", 'render(value: Parcel.label, **{value: "paid"})')
+    rows = calls.take(3) + [calls.last.merge("start" => { "line" => 4, "column" => 25 })]
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\n  def self.render: (value: String) -> String\nend\n" }
+    claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), {})
+    notes = CheckHand.stub_reviews("test/parcel_test.rb", overwritten, rows, claims)
+    assert_equal 1, notes.size
+    assert_match(/:3: Review ::Parcel.label.*nil/, notes.first)
+    assert_empty CheckHand.stub_reviews("test/parcel_test.rb", overwritten, rows.take(3), claims)
     assert_equal 2, review.call("String", "String").size
     assert_match(/:4: Review ::Parcel.render.*nil/, review.call("String?", "String").fetch(0))
     assert_match(/:3: Review ::Parcel.label.*nil/, review.call("String", "String?").fetch(0))

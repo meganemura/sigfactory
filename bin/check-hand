@@ -2045,6 +2045,8 @@ module CheckHand
           consumer = read
           required << [read, destination]
           read = input
+        elsif !input && (first = first_stub_input(read))
+          read = first
         elsif read.equal?(outer) && (consumer = saved_consumer(write, assertion_value(following)))
           receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::")
           if receiver
