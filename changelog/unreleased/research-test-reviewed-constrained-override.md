@@ -1,0 +1,1 @@
+- Check an RSpec replacement constrained by `with` after a literal default for the same method when the call matches.

@@ -2200,7 +2200,7 @@ module CheckHand
 
   # RSpec selects the newest matching stub. Only skip a previous
   # unconditional literal replacement of the very same method.
-  def literal_allow(setup, read, sites, instance: nil)
+  def literal_allow(setup, read, sites, instance: nil, override: false)
     return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation? && !setup.block
     entry = setup.receiver
     return unless entry.is_a?(Prism::CallNode) && entry.name == (instance ? :allow_any_instance_of : :allow) && !entry.receiver && !entry.block
@@ -2218,6 +2218,11 @@ module CheckHand
     values = action.arguments&.arguments
     return unless values&.one? && stub_value(values.first)
     receive = action.receiver
+    # Only the second replacement may narrow the default. stub_review
+    # checks its literal arguments against the actual call before reporting.
+    if override && receive.is_a?(Prism::CallNode) && receive.name == :with
+      receive = receive.receiver
+    end
     return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
     names = receive.arguments&.arguments
     return unless names&.one? && names.first.is_a?(Prism::SymbolNode)
@@ -2288,7 +2293,7 @@ module CheckHand
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         setup, read, *following = body.drop(local ? 1 : 0)
         if !local && following.first.is_a?(Prism::CallNode) && Sigfactory::Specs.constant(following.first.receiver) &&
-           literal_allow(setup, following.first, sites) && literal_allow(read, following.first, sites)
+           literal_allow(setup, following.first, sites) && literal_allow(read, following.first, sites, override: true)
           setup, read, *following = body.drop(1)
         end
         # The right side runs immediately, even if assertions on the
