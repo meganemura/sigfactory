@@ -333,6 +333,11 @@ module Sigfactory
     # : (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
     def self.literal_receiver?: (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
 
+    # A direct send to the sole element parameter is the block form
+    # of map(&:name). Only skip that send, never its siblings.
+    # : (Prism::BlockNode) -> Prism::CallNode?
+    def self.element_send: (Prism::BlockNode) -> Prism::CallNode?
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
