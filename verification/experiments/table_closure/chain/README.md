@@ -6893,3 +6893,15 @@ logical checks 408 to 407, leaks 525 to 524, support 448 to 447. Losing a
 candidate explains the lower count, not a waiver. No baseline changes.
 Next test whether unresolved left inputs can reject legitimate falsey
 values when right-hand anchors are the only evidence.
+
+### 388 — Falsey exposure on right-only anchors
+
+Pair the two operands by emission occurrence. Require an unresolved left
+input, every anchor or transfer on the matching right, and no outer truthy
+filter on that left path. In the 789-candidate sensitivity table four
+guards (4/3/2) exclude nil and none exclude false under this screen.
+Their combined dependency footprint is 5/4/2, including the guards.
+This is possible exposure, not evidence that the left returns nil. The
+screen omits mixed anchors and is narrower than the exit audit in 386.
+Defer below 40. Next examine the other direction: falsey left alternatives
+discarded by || and whether right-side fallbacks have independent anchors.
