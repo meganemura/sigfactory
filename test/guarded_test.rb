@@ -16,6 +16,12 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
+    ["head(:ok).tap { return }", "begin; return; ensure; head :ok; end", "return if response_body",
+     "return if 2 > 3", %q{return if "x" == "y"}, "return method(:head).curry(1).call(:ok)",
+     %q{return send(["he", "ad"].join, :ok)},
+     "return if ready? && (return head(:ok))"].each { refute returns.(_1), _1 }
+    ["return if ready? && (return)", "begin; return; ensure; return if ready?; head :ok; end",
+     "return unless response_body", "return if 3 > 2", "wrap { return }.tap { head :ok }"].each { assert returns.(_1), _1 }
     ["return if 1 == 2", "return send('he' << 'ad', :ok)", "return method(:head).curry.call(:ok)"].each { refute returns.(_1), _1 }
     ["return if 1 == 1", "return method(:head).curry(2).call(:ok)", "return method(:head).curry.call"].each { assert returns.(_1), _1 }
     ["return (self).head(:ok)", "return (method(:head)).call(:ok)", "return 1, head(:ok)",
@@ -62,6 +68,8 @@ class GuardedTest < Minitest::Test
     end
     assert_equal "::Item", loaded.("find(1)")
     assert_equal "::Item", loaded.("new\n    return head(:ok) if params[:go]", "params[:go]")
+    assert_equal "::Item", loaded.("new\n    return head(:ok) if params[:go]", "(params[:go])")
+    assert_nil loaded.("new\n    return head(:ok) if params[:go]", "(params[:go] = true; params[:go])")
     assert_nil loaded.("new\n    return head(:ok) if params[:go]", "params[:other]")
     assert_nil loaded.("new\n    return head(:ok) if blank?")
     assert_nil loaded.("new\n    return head(:ok) if params[key]", "params[key]")

@@ -599,6 +599,9 @@ module Sigfactory
       # : (ViewVariables::Page, Array[Results::Assignment]) -> String?
       def page_type: (ViewVariables::Page, Array[Results::Assignment]) -> String?
 
+      # : (Prism::Node) -> Prism::Node
+      def ungrouped_test: (Prism::Node) -> Prism::Node
+
       # After a conditional return, a bare return under the same test
       # cannot run. Only repeat an unchanged local or a literal key of
       # Rails' params, never an arbitrary predicate or a computed key.
