@@ -2,6 +2,20 @@
 # and a key change, Rails reads the new number and remembers the old one.
 SHOP = {
   "write" => {
+    "app/models/cast_ticket.rb" => <<~RUBY,
+      class CastTicket < ApplicationRecord
+        self.table_name = "tracking_shipments"
+        self.primary_key = "number"
+        def current_key = id
+        def old_key = id_was
+        def database_key = id_in_database
+      end
+    RUBY
+    "app/models/cast_child.rb" => <<~RUBY,
+      class CastChild < CastTicket
+        attribute :number, :integer
+      end
+    RUBY
     "app/models/label_ticket.rb" => <<~RUBY,
       class LabelTicket < ApplicationRecord
         self.table_name = "tracking_shipments"
@@ -60,6 +74,10 @@ SHOP = {
   }
 }.freeze
 CASES = [
+  ["child casts key", nil, "1", "CastTicket#current_key"],
+  ["child casts old key", nil, "1", "CastTicket#old_key"],
+  ["child casts stored key", nil, "1", "CastTicket#database_key"],
+  ["parent keeps string key", nil, '"1"', "CastTicket#current_key"],
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],

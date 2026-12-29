@@ -4771,9 +4771,9 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @string_id: bool
-
       @key_reads: String
+
+      @divergent_key: bool?
 
       @extended: ExtendedRelations
 
@@ -4796,6 +4796,8 @@ module Sigfactory
       @model: Facts::Model
 
       @on_proxy: Array[String]?
+
+      @string_id: bool
 
       @string_keys: Array[String]
 
@@ -5019,8 +5021,8 @@ module Sigfactory
       # : () -> Array[String?]
       def attribute_methods: () -> Array[String?]
 
-      # An inherited body sees the key of the actual record. A child
-      # changing it invalidates the parent's single-column assumption.
+      # A subclass can change the cast without changing the key name.
+      # Walk the descendants once for both the readers and mass assignment.
       # : () -> bool
       def divergent_key?: () -> bool
 

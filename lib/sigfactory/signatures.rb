@@ -9116,6 +9116,7 @@ module Sigfactory
       # @rbs @either: String
       # @rbs @joinless: bool
       # @rbs @extended: ExtendedRelations
+      # @rbs @divergent_key: bool?
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @string_keys: Array[String]
@@ -9737,12 +9738,26 @@ module Sigfactory
         end
       end
 
-      # An inherited body sees the key of the actual record. A child
-      # changing it invalidates the parent's single-column assumption.
+      # A subclass can change the cast without changing the key name.
+      # Walk the descendants once for both the readers and mass assignment.
       #: () -> bool
       def divergent_key?
-        @facts.models.any? do |other|
-          other.primary_key != @model.primary_key && @facts.model_line(other.name).include?(@model)
+        cached = @divergent_key
+        return cached unless cached.nil?
+
+        key = @model.key_attribute
+        children = @facts.models.group_by(&:superclass)
+        seen = Set[@model.name]
+        family = [@model]
+        family.each do |parent|
+          children.fetch(parent.name, []).each do |child|
+            family << child if seen.add?(child.name)
+          end
+        end
+        @divergent_key = family.any? do |other|
+          source = other.key_attribute
+          other.primary_key != @model.primary_key || source&.reads != key&.reads || source&.writes != key&.writes ||
+            source&.null != key&.null || source&.type != key&.type
         end
       end
 
