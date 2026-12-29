@@ -13,6 +13,7 @@ module Chain
       end
       return :gap if visible.empty?
       return :ambiguous unless visible.one?
+      yield visible.first if block_given?
       classes.one? ? :unique : :narrowed
     end
 
@@ -27,7 +28,10 @@ module Chain
           next unless param.respond_to?(:name) && param.name
           matches = classes.fetch(param.name.to_s,[])
           uses = EntryRoles.messages(nodes.first,param)
-          states[parameter_id(key,param.name)] = SingletonNames.match(index,matches,uses)
+          id = parameter_id(key,param.name)
+          states[id] = SingletonNames.match(index,matches,uses) do |klass|
+            yield id,klass,nodes.first,param if block_given?
+          end
         end
       end
       states

@@ -5686,3 +5686,14 @@ Rounds 281-290 left 2245 to go. Optimistic transfers still leave
 screens give 33 and 25 hypotheses respectively. The 62 parameter
 hypotheses above merit checking argument shapes and overlap with
 the existing model-name screen before extending the approach.
+
+### 291. Layout checks and overlap with the model screen
+
+Run singleton_layouts.rb with eager triples. Keep every direct call
+occurrence, including repeated names with different layouts. Of 62
+hypotheses, 56 slots already had a visible model candidate in 248.
+27 of those pass every screened layout, 26 have an unavailable body
+and three unsupported syntax or binding. Of six additional slots,
+three pass and three have unknown bodies. A passing layout does not
+prove the parameter type, and an unsupported layout is not necessarily
+invalid Ruby. Defer the three new matches.
