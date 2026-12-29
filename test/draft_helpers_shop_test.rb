@@ -136,6 +136,30 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:46: Review ::ParcelProbe#label.*nil.*String/, findings[3])
         assert_match(/parcel_probe_spec\.rb:55: Review ::ParcelProbe\.status.*nil.*String/, findings.last)
         assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe#label.*nil.*String/, findings.first)
+
+        File.write("spec/parcel_probe_spec.rb", <<~SPEC)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "reads a class replacement" do
+              allow(ParcelProbe).to receive_messages(status: nil, summary: "paid")
+              ParcelProbe.status
+            end
+            it "reads an instance replacement" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive_messages(format_label: "paid", label: nil)
+              parcel.label
+            end
+            it "ignores unused values" do
+              allow(ParcelProbe).to receive_messages(status: "paid", summary: nil)
+              ParcelProbe.status
+            end
+          end
+        SPEC
+        assert_empty check.call("String?")
+        findings = check.call("String")
+        assert_equal 2, findings.size, findings.join
+        assert_match(/Review ::ParcelProbe\.status.*nil.*String/, findings.first)
+        assert_match(/Review ::ParcelProbe#label.*nil.*String/, findings.last)
       end
     end
   end

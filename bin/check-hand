@@ -1600,6 +1600,24 @@ module CheckHand
     call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
   end
 
+  def grouped_stub_value(action, read)
+    args = action.arguments&.arguments
+    return unless args&.one?
+    hash = args.first
+    return unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
+
+    values = {}
+    hash.elements.each do |pair|
+      return unless pair.is_a?(Prism::AssocNode) && stub_value(pair.value)
+      return unless pair.key.is_a?(Prism::SymbolNode) || pair.key.is_a?(Prism::StringNode)
+      name = pair.key.unescaped
+      return if values.key?(name)
+
+      values[name] = pair.value
+    end
+    values[read.name.to_s]
+  end
+
   # Use the selected FactoryBot overload, never a class guessed from
   # the factory name. The subsequent send must agree on the receiver.
   def stub_factory_owner(call, read, sites)
@@ -1661,7 +1679,13 @@ module CheckHand
     return unless args&.one?
     action = args.first
     return unless action.is_a?(Prism::CallNode) && !action.safe_navigation?
-    if action.name == :receive
+    grouped = action.name == :receive_messages
+    if grouped
+      return if action.receiver || action.block || setup.block || consumer || saved
+      value = grouped_stub_value(action, read) or return
+      values = [value]
+      receive = action
+    elsif action.name == :receive
       # Braces bind to receive, while do/end binds to the outer to.
       return if action.block && setup.block
 
@@ -1707,16 +1731,18 @@ module CheckHand
 
       receive = receive.receiver
     end
-    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
-    names = receive.arguments&.arguments
-    return unless names&.one?
+    unless grouped
+      return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
+      names = receive.arguments&.arguments
+      return unless names&.one?
 
-    name = names.first
-    return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+      name = names.first
+      return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+    end
     # A wrapper can transform the replacement before returning it. Only
     # check the replaced method's result, never the wrapper's caller.
     read_key = key
-    indirect = name.unescaped != read.name.to_s
+    indirect = !grouped && name.unescaped != read.name.to_s
     if indirect
       return if consumer || read.arguments || !values.one? || !block_given?
       return if target.is_a?(Prism::CallNode)
@@ -1728,7 +1754,7 @@ module CheckHand
     claim = claims[[key, "result", nil]] unless consumer
     return unless claim
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
-    required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
+    required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods##{receive.name}"]]
     required << [consumer, destination] if consumer
     return unless stub_declarations?(sites, required + [[read, read_key]])
     return if indirect && !yield("::#{owner}", read.name, name.unescaped, singleton)

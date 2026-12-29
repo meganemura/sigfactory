@@ -406,6 +406,29 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_grouped_replacements_require_unique_literal_names_and_confirmed_declarations
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n" }
+    claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+    row = ->(name) { [{ "kind" => "typed", "method_decls" => [name] }] }
+    sites = {
+      [1, 0, "allow"] => row.call("::RSpec::Mocks::ExampleMethods#allow"),
+      [1, 17, "receive_messages"] => row.call("::RSpec::Mocks::ExampleMethods#receive_messages"),
+      [2, 0, "label"] => row.call("::Parcel.label")
+    }
+    review = lambda do |pairs|
+      source = "allow(Parcel).to receive_messages(#{pairs})\nParcel.label"
+      setup, read = Prism.parse(source).value.statements.body
+      CheckHand.stub_review("spec/parcel_spec.rb", setup, read, claims, sites, nil, [])
+    end
+    assert_match(/returns nil/, review.call('{ "label" => nil, :other => true }'))
+    assert_nil review.call('"label" => nil, label: "paid"')
+    assert_nil review.call("label: nil, other: compute")
+    assert_nil review.call("label: nil, **rest")
+    assert_nil review.call("other: nil")
+    sites.delete([1, 17, "receive_messages"])
+    assert_nil review.call("label: nil")
+  end
+
   def test_an_unresolved_later_send_does_not_hide_a_confirmed_stub_result
     hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n" }
     claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
