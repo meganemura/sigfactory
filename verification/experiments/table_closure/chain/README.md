@@ -8033,3 +8033,31 @@ distinct conversion edges. These are neither additional decisions
 nor physical check counts. No guard, waiver or score change.
 Next compare this requirement to recurring terminal operations and
 separate plausible output checks from unknown results.
+
+### 440. Retrospective and terminal operation ceilings
+
+Rounds 431–440 left 1,296 unchanged. Even the 70 structural gains
+from the broad Parameters grant all require conversion evidence.
+Across all potential gains at least 395 targets need such evidence.
+Shift the question from receiver agreement to whether result checks
+are compatible with the implementations and all incoming alternatives.
+
+TerminalProposals.report(data,runs,projects) matches the projected
+source within its row. Accept a terminal name only when all matching
+paths agree. Affected counts overlap. Complete means every conversion
+on that target belongs to the row, ignoring other gaps and checks.
+
+| Terminal screen | Edges | Affected all / excluding actions / untyped | Complete |
+|---|---:|---|---|
+| Boolean proposal |133|116 / 116 / 38|112 / 112 / 36|
+| Six scalar conversion names from AuxiliaryGuards |0|0 / 0 / 0|0 / 0 / 0|
+| Other mapped names |473|459 / 441 / 190|457 / 439 / 189|
+| Missing or ambiguous |39|23 / 22 / 15|21 / 20 / 14|
+
+Among 200 names only [] reaches 40 targets (41). The boolean proposal
+covers question-mark names, comparisons and negation. Ruby permits
+a predicate to return a truthy object. A strict check could reject it.
+Even granting all proposals, 283 further targets require evidence
+for at least 252 remaining conversion edges by the fractional bound.
+No check placed, waiver or credit. Next split the 133 by operator
+and inspect actual return paths for counterexamples to Boolean checks.

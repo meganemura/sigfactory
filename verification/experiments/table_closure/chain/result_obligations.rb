@@ -46,6 +46,7 @@ module Chain
           groups[calls.size == gaps.size ? :conversion_only : :additional_gaps] << target
           groups[calls.any? { |_,key,_| key == id } ? :direct : :forwarded] << target
         end
+        yield conversions,needs.size-(3541-score) if block_given?
         masks = CohortCurve.masks(needs.keys.to_set,projects)
         groups.each { |k,v| p [k,CohortCurve.counts(v,masks)] }
         ids,required,count,bound = JointInputFloor.floor(conversions,needs.size-(3541-score))
