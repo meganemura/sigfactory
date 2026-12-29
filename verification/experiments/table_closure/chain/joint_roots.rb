@@ -40,6 +40,7 @@ module Chain
           queue.each do |key|
             model.inputs.fetch(key).each { |dep| queue << dep if !known.include?(dep) && seen.add?(dep) }
           end
+          yield i,id,seen,model,known if block_given?
           category = classify(seen,extra,fees,runs[i])
           groups[category] << [i,id]
           sizes[[(seen & extra).size,(seen & fees).size]] += 1

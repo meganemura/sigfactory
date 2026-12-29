@@ -5983,3 +5983,15 @@ memo source. Two have partial overlap and three only matching memo
 reviews. Even crediting every overlap gives five candidates under the
 recorded names. Aliases and delegation could relate distinct calls.
 No name match proves identity. Defer direct merging.
+
+### 315. Missing contracts upstream of review paths
+
+Run upstream_contracts.rb with four root/project pairs. Stop upstream
+traversal at the paid closure. Of the 296 joint gaps, 162/155/40 have
+all outstanding reviews at step zero with a missing external contract
+as the receiver root. Five more (5/5/3) need indirect dependencies.
+119/115/42 involve later steps, 5/5/3 have partial links and 5/5/4
+have none recorded. Indirect links include proof requirements and
+cannot establish value transfer. The five biggest direct groups by
+root message name cover 29, 21, 8, 6 and 5 targets. Investigate common
+implementation shapes across names. No credit.
