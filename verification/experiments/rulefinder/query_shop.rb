@@ -226,3 +226,9 @@ raise unless varying == [true, :a]
 
 raise unless [false, tea, :stop].any? { |x| break :hit if x == :stop; x } == true
 raise unless [false, nil, :stop].any? { |x| break :hit if x == :stop; x } == :hit
+
+raise if [nil, tea].select(&:nil?).empty?
+raise if [nil, tea].select(&:nil?).all?
+raise unless [nil, tea].select(&:nil?).none?
+raise unless [nil, tea].select { |x| x }.one?
+raise unless [nil, tea].select { break [0] }.all?
