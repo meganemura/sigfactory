@@ -5972,3 +5972,14 @@ at owner/name/line. Granting all 77 adds at most 33 (excluding actions
 6 add 1. The 144 unresolved add 13 alone. All 221 together add 50/50/15
 including four requiring both groups. No credit. This ceiling concerns
 these matched definitions at fixed payment only. Defer the 33.
+
+### 314. Do external and review gaps describe the same call?
+
+Run joint_roots.rb with four root/project pairs. Traverse unpaid inputs
+until the fixed paid closure. Of 296 targets needing both, 149 need one
+contract and one review. For 291/280/87 (all/excluding actions/untyped)
+no review message matches any missing contract name or corresponding
+memo source. Two have partial overlap and three only matching memo
+reviews. Even crediting every overlap gives five candidates under the
+recorded names. Aliases and delegation could relate distinct calls.
+No name match proves identity. Defer direct merging.
