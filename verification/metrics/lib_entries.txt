@@ -20,6 +20,7 @@ PlanReader semantics/compare_derived.rb
 PlanReader semantics/compare_library.rb
 PlanReader semantics/control_derived.rb
 PlanReader semantics/shop_guards.rb
+PlanReader semantics/shop_parent.rb
 PremiseRoots inference/review_evidence.rb
 Receivers contracts/shipped.rb
 Receivers inference/memo_receivers.rb
@@ -34,5 +35,6 @@ TreeDigest contracts/shipped.rb
 TreeDigest dependencies/tree_digest.rb
 Trees semantics/argument_inventory.rb
 Trees semantics/shop_arguments.rb
+Trees semantics/shop_parent.rb
 TypeBreakdown targets/declaration_coverage.rb
 TypeBreakdown targets/pages_sample.rb

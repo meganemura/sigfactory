@@ -250,3 +250,19 @@ The optional `--literal-parent-control` replaces the dynamic superclass
 expression in an in-memory copy of Parcel with Data. This changes the
 program, including which methods it inherits. The control isolates a
 translation obstacle. Its answers never count as evidence for Shop.
+
+### A parent premise on the original Shop sources
+
+Run `bundle exec ruby verification/semantics/shop_parent.rb`. Only the
+fixture's exact Parcel parent expression is eligible. The experiment
+assumes it builds a fresh external class and that the reach and dispatch
+tables and type invariants remain valid. It retains the parent spelling
+and explicitly requires that assumption as an external step. Neither the
+ordinary check nor the line comparison in the gem grants this premise.
+
+The first controls remove one name at a time from the checker inputs
+without rebuilding the translation. The last controls translate the same
+sources again with fewer library premises. Removing a name from a fixed
+plan alone cannot show that the translator no longer needs it. Every run
+compares Lean and the generated checker. Answers are conditional plan
+results, not counts of matches with inferred application signatures.
