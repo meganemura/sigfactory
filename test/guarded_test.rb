@@ -16,6 +16,9 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
+    ["performed? and return", "return if performed? && blocked?", "return unless !performed?", "return [head(:ok)]",
+     "return public_method(:head).call(:ok)", "return if false || performed?"].each { refute returns.(_1), _1 }
+    ["performed? or return", "return if performed? || blocked?", "return unless performed? && ready?", "return if !performed?"].each { assert returns.(_1), _1 }
     ["return head(:ok) && true", "return (head(:ok) || head(:gone))", "return head(:ok).tap { }",
      "return self.method(:head).call(:ok)", "return method(:head)[:ok]", "return if nil",
      "return if self.performed?", "return if (performed?)", "return wrap(head(:ok))"].each { refute returns.(_1), _1 }

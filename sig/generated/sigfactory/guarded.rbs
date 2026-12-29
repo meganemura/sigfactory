@@ -604,6 +604,11 @@ module Sigfactory
       # : (Prism::Node) -> bool
       def returns_to_page?: (Prism::Node) -> bool
 
+      # Whether this outcome excludes an implicit render. For a
+      # short-circuit expression, rule out every path to that outcome.
+      # : (Prism::Node, bool) -> bool
+      def responded_on?: (Prism::Node, bool) -> bool
+
       # : (Prism::Node) -> bool
       def response?: (Prism::Node) -> bool
 

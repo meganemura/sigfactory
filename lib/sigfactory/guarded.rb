@@ -1205,24 +1205,17 @@ module Sigfactory
         when Prism::DefNode, Prism::LambdaNode then false
         when Prism::IfNode, Prism::UnlessNode
           predicate = node.predicate
-          while predicate.is_a?(Prism::ParenthesesNode) && (body = predicate.body).is_a?(Prism::StatementsNode) && body.body.one?
-            predicate = body.body.fetch(0)
-          end
           return true if returns_to_page?(predicate)
-          return false if response?(predicate)
-          if predicate.is_a?(Prism::CallNode) && predicate.name == :performed? && (predicate.receiver.nil? || predicate.receiver.is_a?(Prism::SelfNode)) &&
-             !predicate.arguments && !predicate.block && !@code.may_define?(:performed?)
-            remaining = node.is_a?(Prism::IfNode) ? node.subsequent : node.statements
-            return remaining ? returns_to_page?(remaining) : false
-          end
 
           yes, no = node.is_a?(Prism::IfNode) ? [node.statements, node.subsequent] : [node.else_clause, node.statements]
-          (yes && !predicate.is_a?(Prism::NilNode) && !predicate.is_a?(Prism::FalseNode) && returns_to_page?(yes)) ||
-            (no && !predicate.is_a?(Prism::TrueNode) && returns_to_page?(no)) || false
+          (yes && !responded_on?(predicate, true) && returns_to_page?(yes)) ||
+            (no && !responded_on?(predicate, false) && returns_to_page?(no)) || false
         when Prism::ReturnNode
           value = node.arguments&.arguments&.first
           !value || !response?(value) || returns_to_page?(value)
-        when Prism::StatementsNode, Prism::AndNode, Prism::OrNode
+        when Prism::AndNode, Prism::OrNode
+          returns_to_page?(node.left) || (!responded_on?(node.left, node.is_a?(Prism::AndNode)) && returns_to_page?(node.right))
+        when Prism::StatementsNode
           node.compact_child_nodes.each do |part|
             return true if returns_to_page?(part)
             return false if response?(part)
@@ -1239,9 +1232,38 @@ module Sigfactory
         end
       end
 
+      # Whether this outcome excludes an implicit render. For a
+      # short-circuit expression, rule out every path to that outcome.
+      #: (Prism::Node, bool) -> bool
+      def responded_on?(node, truth)
+        case node
+        when Prism::TrueNode then !truth
+        when Prism::NilNode, Prism::FalseNode then truth
+        when Prism::ParenthesesNode then (body = node.body) ? responded_on?(body, truth) : truth
+        when Prism::StatementsNode
+          return truth if node.body.empty?
+
+          node.body.take(node.body.size - 1).any? { response?(_1) } || responded_on?(node.body.fetch(-1), truth)
+        when Prism::AndNode, Prism::OrNode
+          runs_right = node.is_a?(Prism::AndNode)
+          (truth == runs_right || responded_on?(node.left, truth)) &&
+            (responded_on?(node.left, runs_right) || responded_on?(node.right, truth))
+        when Prism::CallNode
+          receiver = node.receiver
+          return responded_on?(receiver, !truth) if receiver && node.name == :! && !node.safe_navigation? && !@code.may_define?(:!)
+          return truth if node.name == :performed? && (receiver.nil? || receiver.is_a?(Prism::SelfNode)) &&
+                          !node.arguments && !node.block && !@code.may_define?(:performed?)
+
+          response?(node)
+        else response?(node)
+        end
+      end
+
       #: (Prism::Node) -> bool
       def response?(node)
+
         case node
+        when Prism::ArrayNode then node.elements.any? { response?(_1) }
         when Prism::AndNode, Prism::OrNode then response?(node.left)
         when Prism::CallNode
           receiver = node.receiver
@@ -1256,9 +1278,9 @@ module Sigfactory
               return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
             end
           end
-          if %i[call []].include?(node.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :method &&
+          if %i[call []].include?(node.name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name) &&
              (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
-             !@code.may_define?(:method) && !@code.may_define?(node.name)
+             !@code.may_define?(receiver.name) && !@code.may_define?(node.name)
             first = receiver.arguments&.arguments&.first
             return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
           end
