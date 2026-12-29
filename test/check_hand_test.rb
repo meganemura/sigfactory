@@ -596,6 +596,14 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(saved.sub("value = nil", 'value = "paid"'), shifted)
     assert_empty review.call(saved.sub("returns(value)", "returns(other)"), shifted)
     assert_empty review.call(saved.sub("value = nil", "value = fetch"), shifted)
+    keyed = source.sub(".returns", ".with('box', 0x10).returns").sub("Parcel.label", 'Parcel.label("box", 16)')
+    assert_equal 1, review.call(keyed, calls).size
+    assert_equal 1, review.call(keyed.sub(".with('box', 0x10)", ""), calls).size
+    assert_empty review.call(keyed.sub("16", "17"), calls)
+    assert_empty review.call(keyed.sub('"box"', ":box"), calls)
+    assert_empty review.call(keyed.sub("16", "number"), calls)
+    assert_empty review.call(keyed.sub("0x10", "number"), calls)
+    assert_empty review.call(keyed.sub(".returns", " { false }.returns"), calls)
     messages = review.call(source, calls)
     assert_equal 1, messages.size
     assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"
