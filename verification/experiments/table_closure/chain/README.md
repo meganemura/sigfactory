@@ -5835,3 +5835,16 @@ implementation with compatible call layout and a syntactic nil exit,
 application and pinned gem definitions using recorded source positions.
 The screen does not prove that any particular implementation runs or
 that a syntactic exit is reachable. No guard is certified safe.
+
+### 305. Evidence audit of the current structural score
+
+Run score_provenance.rb with current audit projects. Traverse every
+dependency until a paid token or literal, without carrying a receiver
+type across a result transformation. Every scored row has a recorded
+premise. The decision-free 343 have 300 single literal tags, 20
+boolean pairs, 21 nullable pairs and two other pairs. Among 953
+followers, 538 depend on external decisions alone, 281 slot decisions
+alone, seven both and 127 require reviews (122 include free_result).
+All four categories retain structural premises. Availability under
+a review is not a concrete result signature. The score and decision
+prices are unchanged. No unconditional claim follows.
