@@ -7625,3 +7625,23 @@ lookup remain unknown in all 58. Zero finite sets, checks or waivers.
 Defer the small singleton subset. Next measure how much recorded
 ambiguity survives when calls with the right name but incompatible
 argument lists are distinguished, without eliminating opaque bodies.
+
+### 425 — Argument compatibility within recorded receiver masks
+
+Run protocol_shapes.rb with the entry_dispatch arguments. Keep the
+14 empty prefixes out of the class comparison. For the other 44,
+check every prefix call against the first recorded definition and
+require an exact application body or pinned gem body. Reject a
+recorded class only on a supported arity or keyword mismatch.
+Keep unverified bodies and unsupported layouts unresolved.
+
+Of 29131 parameter-class pairs, 7705 accept the screened layouts,
+21404 are unresolved and 22 have a mismatch. All 22 occur on five
+targets that still have multiple candidates. Of the 34 ambiguous
+targets, 30 include unresolved bodies or layouts and four have only
+accepted candidates. Of ten recorded singletons, seven have accepted
+layouts and three are unresolved. No new singleton. All 58 still
+have unknown external or dynamic possibilities. No finite set,
+waiver, guard or credit. Next compare the benefit of multi-selector
+requirements across the full open parameter cohort, keeping individual
+selectors separate from requirements on a single execution path.

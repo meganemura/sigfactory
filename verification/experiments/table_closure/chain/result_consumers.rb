@@ -11,6 +11,13 @@ module Chain
       scan(tree)
     end
 
+    def recorded_body(key,info)
+      rows = defs.fetch(key,[])
+      return unless rows.one? && info[2] == key.last
+      node = rows.first
+      node if @paths.fetch(node) == info[0] && node.location.start_line == info[1]
+    end
+
     def pairs(body,mode)
       nodes = ResponseRoute.nodes(body)
       calls = nodes.grep(Prism::CallNode)
