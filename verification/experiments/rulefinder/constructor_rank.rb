@@ -17,6 +17,7 @@ class ConstructorRank < FieldPairs
       targets << param if pool.include?(param)
       next if targets.empty?
       reached.merge(targets)
+      yield targets, node if block_given?
       loop do
         recv = resolve(node.receiver)
         break unless recv.is_a?(Prism::CallNode) && !recv.attribute_write?
