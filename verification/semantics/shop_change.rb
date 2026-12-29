@@ -60,7 +60,12 @@ module ShopChange
     raise "missing code type" unless result&.include?("::String")
     raise "wrong optionality" unless (result.include?("nil") || result.include?("::String?")) == changed
 
-    rows
+    assumptions, checked = Open3.capture2(env, RbConfig.ruby, "-I#{root}/lib", "#{root}/exe/sigfactory",
+      "assumed", "--json", TEST, chdir: dir)
+    raise "assumption check failed" unless checked.success?
+
+    risks = assumptions.lines.map { JSON.parse(_1) }.select { _1["path"] == TEST && _1["id"] == "Ruby::NoMethod" }
+    [rows, risks]
   end
 
   def report(rows)
@@ -81,8 +86,9 @@ if $PROGRAM_NAME == __FILE__
   Dir.mktmpdir do |root|
     outside = []
     before, after = [false, true].map do |changed|
-      rows = ShopChange.check(File.join(root, changed ? "after" : "before"), changed:)
-      summary = ShopChange.report(rows)
+      rows, risks = ShopChange.check(File.join(root, changed ? "after" : "before"), changed:)
+      summary = ShopChange.report(rows + risks)
+      summary[:test_premises] = risks.map { _1.fetch_values("path", "line", "message") }
       outside << rows.reject { [ShopChange::MODEL, ShopChange::TEST].include?(_1.fetch("path")) }.tally
       puts JSON.generate(changed:, **summary)
       summary

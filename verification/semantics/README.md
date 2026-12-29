@@ -150,3 +150,24 @@ types after replacing the opaque expression, and the remaining named
 premises. The replacement is a control in the invented fixture. It does
 not establish that the original expression was harmless. The result
 measures a dependency of the checker, not a runtime call graph.
+
+The Rails experiment also runs `sigfactory assumed --json` on the test
+file. A call left to the test is listed in `test_premises`. It is a risk
+that needs review, even if the usual check does not print it.
+
+For two completed runs on the same paths and stable line numbers, save
+the JSON lines from `sigfactory check --json --no-baseline` and
+`sigfactory assumed --json` in each copy. Enable test checking in both.
+Use the same scope and checker. Verify the exit statuses before comparing
+the files. An empty output cannot distinguish a failed process from a
+clean run. Then run:
+
+```sh
+bundle exec ruby verification/semantics/change_findings.rb \
+  before.check before.assumed after.check after.assumed
+```
+
+The two lists show ordinary diagnostics and NoMethod entries from the
+test premises separately. A moved line or changed message appears as a
+removal and an addition. The comparison cannot determine whether the
+application change caused an entry or whether a test will actually fail.
