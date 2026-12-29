@@ -2834,3 +2834,32 @@ has a same-name, same-kind read elsewhere in the conditional. This
 is a syntax screen only. Next test correlated uses with explicit
 binding and mutation checks. Distinguish a shared value within one
 execution from equal types across executions. No verified gain.
+
+### Round 7 — Does the tested value flow back unchanged?
+
+Run `ruby verification/experiments/keystone_backbone/guard_reuse.rb /tmp/backbone.r60xNv/*-src`.
+Retain the three common premises. Two trial premises are stable
+binding between reads and ordinary nil? semantics. Screen out nested
+local reads, intervening textual writes and intervening call starts
+for fields. This lexical screen cannot certify hidden effects or
+evaluation order. Only project a direct read as the sole statement
+of a binary arm under a bare truth or nil test. Restrict that arm
+and union with the other. A nil test returning the tested value on
+success and nil otherwise illustrates agreement without a fixed guard.
+
+Of 66 returns with matching reads, 52 pass the lexical screen for
+some pair, including 46 with locals. Only three return a matching
+variable directly. None fits the projection. F, projection alone
+and both on 4,042 widened slots give (282,0,3760,0), (0,0,4042,0)
+and (282,0,3760,0). No cutoff. Dropping either premise has no effect.
+
+Source review found two implicit nil alternatives, one after a
+presence and authorization check and one after a length check on
+a conversion. The third returns the original value on is_a?(String)
+and a string literal otherwise. Even ordinary class membership allows
+an unknown String subclass as the original value. A String upper
+bound would change the exact-label metric. No verified gain.
+
+Defer direct reuse below ten. Next move to the second ranked family
+of 40 shared-source gains. Separate returns of independent calls
+from multiple uses of a single stored value before enforcing identity.

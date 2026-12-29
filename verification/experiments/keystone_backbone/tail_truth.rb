@@ -55,6 +55,7 @@ class TailTruth < SiteRanking
         reads = ResponseRoute.nodes(pred).select { |n| n.is_a?(Prism::LocalVariableReadNode) || n.is_a?(Prism::InstanceVariableReadNode) }
         rest = ResponseRoute.nodes(tail) - ResponseRoute.nodes(pred)
         c[:reuse] += 1 if reads.any? { |r| rest.any? { |n| n.class == r.class && n.name == r.name } }
+        yield id, tail, reads, rest, edges if block_given?
       end
       rebound = ResponseRoute.nodes(bodies.first).filter_map do |n|
         n.name if n.class.name.match?(/LocalVariable.*(?:Write|Target)Node/)
