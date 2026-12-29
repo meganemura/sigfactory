@@ -50,6 +50,24 @@ class TypingOriginsTest < Minitest::Test
     assert_equal 2, counts[:total]
   end
 
+  def test_other_receivers_count_sites_including_nested_definitions
+    files = { "test/cart_test.rb" => <<~RUBY }
+      class CartTest
+        def self.price = 1
+        def prepare(cart)
+          def cart.price(*args)
+            def @item.price(*) = 2
+            3
+          end
+        end
+      end
+    RUBY
+    sig = { "sigfactory/cart_test.rbs" => "class CartTest\nend" }
+    counts = TypingOrigins.report(files, sig, sig)
+    assert_equal({ definitions: 2, parameter_nodes: 2 }, counts[:defs_on_other_receivers])
+    assert_equal 3, counts[:total]
+  end
+
   def test_no_promises
     sig = signatures("def read: () -> String")
     counts = TypingOrigins.report(FILES, sig, sig)

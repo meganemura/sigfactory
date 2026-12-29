@@ -341,6 +341,13 @@ against the inventory before extending the total. Multiple assignments
 can share a line or write the same variable. Other DSLs and ambiguous
 lines can escape this scan.
 
+`defs_on_other_receivers` counts each explicit `def` on a receiver other
+than `self`, including nested definitions. For example, two tests can
+both define `def cart.price` with different results. Review these sites
+individually. The parameter count is a syntax count of direct parameter
+nodes, including anonymous rest arguments and block parameters. Neither
+count measures coverage or adds to the total.
+
 - `handwritten` and `generated_*` count positions supplied by one side
   alone. Of the handwritten positions, `handwritten_previously_typed`
   counts those already typed in the independent run. This includes

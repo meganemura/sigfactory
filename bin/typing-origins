@@ -30,6 +30,23 @@ module TypingOrigins
 
   module_function
 
+  # A def on a particular object may use the same name as another def
+  # with a different body. Count sites, including nested definitions.
+  def other_receivers(files)
+    definitions = parameters = 0
+    files.each_value do |text|
+      nodes = [Sigfactory::Trees.of(text).value]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode) && node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+
+        definitions += 1
+        parameters += node.parameters.compact_child_nodes.size if node.parameters
+      end
+    end
+    { definitions: definitions, parameter_nodes: parameters }
+  end
+
   def report(files, before, after)
     raise ArgumentError, "No Ruby sources in scope" if files.empty?
     files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
@@ -72,7 +89,7 @@ module TypingOrigins
     breakdown = %i[results parameters instance_variables].to_h do |part|
       [part, groups.to_h { |kind| [kind, categories[kind].count { |_, slot| section(slot) == part }] }]
     end
-    { files: files.size, possible_test_block_write_lines: block_lines, total: places.size, **totals, breakdown: breakdown, handwritten_previously_typed: (categories[:handwritten] & prior).size,
+    { files: files.size, possible_test_block_write_lines: block_lines, defs_on_other_receivers: other_receivers(files), total: places.size, **totals, breakdown: breakdown, handwritten_previously_typed: (categories[:handwritten] & prior).size,
       lost_types: ((prior & places) - typed).size, removed_places: (old - places).size, added_places: (places - old).size }
   end
 
@@ -100,7 +117,7 @@ module TypingOrigins
     after = TypingLoss.read("sig")
     read = ->(group) { report(group.to_h { [_1, Sigfactory::Inputs.text(_1)] }, before, after) }
     { application: read.call(app), tests: tests.empty? ? nil : read.call(tests),
-      limits: "Counts positions, including void. Review possible test block writes separately. A previously typed position may have changed type. Newly generated types may depend on promises. No proof of causality, source identity or leak closure. Null means no separate test files checked." }
+      limits: "Counts positions, including void. Review possible test block writes and definitions on other receivers separately. A previously typed position may have changed type. Newly generated types may depend on promises. No proof of causality, source identity or leak closure. Null means no separate test files checked." }
   end
 end
 
