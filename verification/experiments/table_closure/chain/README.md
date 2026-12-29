@@ -3363,3 +3363,32 @@ filter 11 and view helper 10. Even the full paid trial gains only
 25. Subsets can decline because the all-target witness changes.
 No call identity follows from this trial. A method with the same
 name may return a different value or never invoke the block.
+
+### Parameter binding after direct reads
+
+Run formal_limits.rb and indirect_formals.rb with the same pairs.
+Among 243 blocked parameters, rest (16), keyword rest (12) and block
+(5) have a syntactic packaging constraint. Even granting complete
+types for these 33 adds only 33. An array wrapper alone does not
+identify the element type. Nineteen others fail an indexed call
+shape (+21). No fully matched direct call remains at this barrier.
+
+For the remaining 191 (+225), search all indexed bodies by spelling,
+including new for instance initialization. Use Binding.match to check
+argument layout. This deliberately overcounts unrelated constructors.
+The table gives total gains when resolving each group in isolation.
+
+| Candidate | Parameters | Free gain | One review per definition |
+| --- | ---: | ---: | ---: |
+| Possible explicit actual | 78 | 101 | 63 |
+| Only defaults among matches | 18 | 20 | |
+| No same-name call | 82 | 88 | 40 |
+| Incompatible syntax | 13 | 15 | |
+
+Granting values to both compatible groups with one review per
+definition reaches 1350 / 1077 / 299. Extending the same relaxation
+to all 210 non-packaging parameters reaches 1410 / 1139 / 324.
+A review is shared by all arguments and all sites for one destination,
+so these are optimistic limits under a separate confirmation requirement
+per destination. A default can be overridden by an unseen caller.
+No score change.
