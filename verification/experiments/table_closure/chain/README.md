@@ -1229,3 +1229,26 @@ memberships removed. Neither intervention proves the actual paths.
 AccessDemand.compression proves mask equality given exclusion coverage.
 AccessDemand.guarded permits absent values on a guarded read. The minimum
 counts requirements within each component, not trusted type decisions.
+
+### Outside writer routes
+
+Run chain/writer_routes.rb with the source and generated project roots.
+Freeze direct attribute assignments with names matching generated Ruby
+writers in unique method bodies outside nested scopes. Of 39 occurrences,
+12 are direct, one has a preceding single local constructor assignment,
+five are unresolved locals and 21 have a field or formal receiver without
+a usable simple reference type. The constructor case needs ordinary new,
+constant resolution, control flow and stable binding assumptions.
+
+Group the 21 by receiver slot under a single-owner hypothesis. Intersect
+declaration owners per group. With Ruby macros alone, three groups
+covering 12 sites have one candidate, one site is ambiguous and eight
+sites conflict. Adding direct symbol attribute declarations as possible
+writers gives four singleton groups covering 20 sites. Linking a formal
+to its only visible source field leaves four singleton groups covering
+all 21. Four nonempty name checks reproduce the four intersections.
+This is a minimum within separate groups, not four sufficient type
+decisions. WriterRoutes.shared requires the shared owner and coverage.
+WriterRoutes.outside shows how one additional compatible owner defeats
+uniqueness. Inheritance, custom writers, dynamic definitions and unseen
+calls are unverified. No actual class or type is inferred.
