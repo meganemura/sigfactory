@@ -2403,3 +2403,27 @@ Of 889 targets, ten remain decision-free, five blocked and 506 unmapped
 in the last model. At 42 decisions the untyped range is 45 to 57.
 The best singleton reaches 19, all outside the untyped set. These are
 receiver prerequisites only. Do not add these counts to type coverage.
+
+### Receiver readiness at unchanged type reach
+
+Run chain/joint_readiness.rb with the four pairs. First maximize the
+conditional type follower count, then minimize decisions. Compute the
+range of additional receiver-ready targets among those tied plans.
+These are disjoint populations. Condition on a high-frequency decision
+in larger components, then solve independent residual scopes separately.
+Include target identities in scopes to prevent credit for manual choices.
+
+| Budget | Type followers | Additional receivers ready |
+| ---: | ---: | ---: |
+| 2 | 107 | 0 |
+| 10 | 265 | 5 |
+| 42 | 459 | 26 |
+| 100 | 589 | 26–44 |
+| 247 | 764 | 41–61 |
+| 393 | 910 | 41–61 |
+| 476 | 963 | 55 |
+
+Fix the shared witness selection on flat stretches to reuse the cheapest
+earlier plan at equal gain. Previously a score could be correct while
+a representative spent extra decisions. Check the corrected cost and
+receiver range against a primary-only witness for every budget.

@@ -147,7 +147,7 @@ module Chain
       end
       exact = best.map { score(ways, _1.to_set) }
       exact.each_index do |k|
-        if k.positive? && exact[k] < exact[k - 1]
+        if k.positive? && exact[k] <= exact[k - 1]
           exact[k] = exact[k - 1]
           best[k] = best[k - 1]
         end
