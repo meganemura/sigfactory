@@ -452,6 +452,9 @@ module Sigfactory
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
                 register_method(n.to_sym, node) if node.name == :attr_accessor
+                # The generated setter can replace an explicit x= even
+                # when the declaration only names the field x.
+                @body_names[owner] << "#{n}="
                 @defined_methods << :"#{n}="
                 @attr_writers[owner] << n unless owner.empty?
                 @all_attr_writer_names << n

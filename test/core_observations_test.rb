@@ -664,4 +664,18 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_generated_setter_can_override_an_explicit_method
+    method = Item.new("Cart", "x=", "::Float", false)
+    ["attr_writer :x", "attr_accessor 'x'", "self.attr_writer :y, :x"].each do |writer|
+      ["class Cart; def x=(v); 1.5; end; #{writer}; end",
+       "class Cart; def x=(v); 1.5; end; end; class Child < Cart; #{writer}; end",
+       "module M; #{writer}; end; class Cart; prepend M; def x=(v); 1.5; end; end"].each do |source|
+        row = Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => source }).fetch(0)
+        assert_nil row.derived, source
+      end
+    end
+    safe = "class Cart; def x=(v); 1.5; end; attr_writer :y; end"
+    assert_equal "::Float", Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => safe }).fetch(0).derived
+  end
 end
