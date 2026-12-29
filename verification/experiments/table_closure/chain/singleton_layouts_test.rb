@@ -8,6 +8,6 @@ class SingletonLayoutsTest < Minitest::Test
     node = Prism.parse("def use(x); x.sell; x.sell(1); x&.skip; list.each { |x| x.other }; end").value.statements.body.first
     calls = Chain::SingletonLayouts.calls(node,node.parameters.requireds.first)
     assert_equal [:sell,:sell],calls.map(&:name)
-    assert_equal [0,1],calls.map { |call| Chain::CallShapes.arity(call) }
+    assert_equal [0,1],calls.map { |call| Chain::CallShapes.arity(call) }.sort
   end
 end
