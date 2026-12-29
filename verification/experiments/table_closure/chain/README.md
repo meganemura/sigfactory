@@ -1855,3 +1855,14 @@ Class#new directly and schema reload can remove it. The snapshot cannot
 prove that history. Rebinding Class#superclass under the same name gives
 the same owner and location marker with a different result. Original names
 separate this synthetic pair but are not a general identity proof.
+
+### Conditional allocation reach
+
+Assuming ordinary allocation for the opaque group, 12 of 17 new sites
+enter the lexical equations, targeting 11 results and seven fields.
+Relative to the branch and short-circuit baseline, 11 results and two
+fields close, with zero additional downstream slots. Twelve agree after
+projecting away unsaved state and one result is untyped. Standard creation
+with literal attributes adds one site. Assuming scalar attributes adds
+three more, with no additional closed slots. Explicit arrays are excluded.
+No constructor identity or application signature follows from this trial.
