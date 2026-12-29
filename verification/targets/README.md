@@ -298,7 +298,7 @@ A parameter that the key writes with no name, as a `#:` comment does, has no key
 
 ## Comparing typed places
 
-Run `ruby verification/targets/place_changes.rb TARGET BEFORE_SIG AFTER_SIG`
+Run `ruby verification/targets/declaration_coverage.rb --changes TARGET BEFORE_SIG AFTER_SIG`
 in the isolated environment. Use two generated signature directories for
 the same source tree. The tool uses the folders of declaration coverage.
 
