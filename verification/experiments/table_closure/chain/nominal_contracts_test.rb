@@ -35,6 +35,25 @@ class NominalContractsTest < Minitest::Test
     end
   end
 
+  def test_inherited_self_result
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    table = {"constants"=>["Shop"],"modules"=>{
+      "Shop"=>{"class"=>true,"objects"=>["Shop","Kernel"],"methods"=>{}},
+      "Kernel"=>{"methods"=>{"itself"=>0}}}}
+    call = Prism.parse("self.itself").value.statements.body.first
+    key = ["::Shop",false,"run"]
+    scan = Chain::NominalContracts.new(table,Set.new)
+    values,used = scan.contract(call,key,core)
+    assert_equal Set["::Shop"],values
+    assert_equal [["Kernel",false,"itself","() -> self"]],used
+    assert_nil core.resolve("Kernel",false,"itself",0)
+    assert_nil core.resolve("Kernel",false,"itself",0,receiver: "::Array")
+    assert_nil Chain::NominalContracts.new(table,Set[["Shop","itself"]]).contract(call,key,core)
+    optional = RBS::Parser.parse_method_type("() -> self?")
+    assert_equal Set["::Shop","nil"],core.select([optional],0,receiver: "::Shop").first
+    assert_nil core.select([optional],0,receiver: "untyped")
+  end
+
   def test_native_only
     methods = {"size"=>0}
     table = {"modules"=>{"String"=>{"objects"=>["String"],"methods"=>methods}},"constants"=>[]}

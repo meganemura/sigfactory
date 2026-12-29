@@ -19,7 +19,7 @@ module Chain
       @builder = RBS::DefinitionBuilder.new(env: @env)
     end
 
-    def select(types,argc,actual = [],block: false)
+    def select(types,argc,actual = [],block: false,receiver: nil)
       return unless types.all? { |m| RBS::Types::Function === m.type }
       matches = types.select do |m|
         f = m.type
@@ -37,17 +37,18 @@ module Chain
           name.end_with?("?") ? [name.delete_suffix("?"),"nil"] : [name]
         end
       end
+      values.map! { |value| value == "self" ? receiver : value }
       return unless values.all? { |value| Graph.exact?(value) }
       [values.to_set,matches.map(&:to_s)]
     end
 
-    def resolve(owner,eigen,message,argc,actual = [],block: false)
+    def resolve(owner,eigen,message,argc,actual = [],block: false,receiver: nil)
       name = RBS::TypeName.parse("::#{owner}")
       return unless @env.class_decls.key?(name)
       definition = eigen ? @builder.build_singleton(name) : @builder.build_instance(name)
       method = definition.methods[message.to_sym]
       return unless method && method.defined_in == name
-      values,used = select(method.method_types,argc,actual,block: block)
+      values,used = select(method.method_types,argc,actual,block: block,receiver: receiver)
       [values,used.map { |sig| [owner,eigen,message,sig] }] if values
     end
   end
@@ -81,7 +82,7 @@ module Chain
         name = {"nil"=>"NilClass","true"=>"TrueClass","false"=>"FalseClass"}.fetch(name,name)
         owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
         return unless info == 0
-        resolved,used = rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] })
+        resolved,used = rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },receiver: type)
         return unless resolved
         output.merge(resolved)
         inner |= used

@@ -27,7 +27,7 @@ module Chain
         end
         args = call.arguments&.arguments || []
         throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
-        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block)
+        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block,receiver: type)
         throw :unknown unless values
         @signatures |= used
         @needs << :rbs

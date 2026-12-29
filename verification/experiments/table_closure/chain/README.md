@@ -8546,3 +8546,18 @@ interval. Of 60 syntactic chains, one yielded a singleton result under
 the final table and none qualified for scoring. Four-app replay at 393
 remains original 1300/1028/262 and fixed 1338/1066/264. No new product
 comparisons or scored signatures.
+
+### 498 — Receiver substitution for RBS self
+
+Pass the concrete receiver separately from the method owner in native
+contract lookup and fixed-point dispatch. Substitute top-level self
+return arms after optional expansion. Preserve the declared signature
+for cross-app deduplication. Missing receivers and unsupported result
+types still fail the exact-type gate.
+
+Paired four-app replay at 393 decisions moved fixed 388+950 to 389+950
+(1338/1066/264 to 1339/1067/264). The new String result matched the
+product after inference. It depends on fixed definitions and a shared
+contract. No unconditional or follower change. Direct RBS usage rose
+from seven signatures at thirteen slots to eight at fourteen. Original
+1300/1028/262 remains unchanged.
