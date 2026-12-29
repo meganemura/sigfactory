@@ -7261,3 +7261,21 @@ outside Minimum.close at the same payments yields the following:
 Defer the eight. No guard installed or new credit. Next look for
 consumers outside the value graph where the result is used as a
 receiver, starting with the 499 and keeping lookup uncertainty.
+
+### 408 — Direct receiver consumers outside value links
+
+Run result_consumers.rb with source, graph project, probe directory
+and audit project per app. Scan indexed method bodies for an outer
+send whose receiver is itself a call. Of the 499 without another
+value user, 413/364/106 lack this name pattern and 48/28/13 have
+only an unconfirmed spelling. For self calls require agreement across
+recorded hosts. For constant calls use the spelled singleton owner,
+excluding constructor rewrites. Check owner, side, actual name,
+unique definition and exact probe file and line in both cases.
+
+30/30/18 have one distinct consumer selector and 8/8/6 have several.
+This conditional screen does not resolve block rebinding, constant
+lookup, aliases, missing hosts or runtime dispatch. A consumer name
+does not prove a class. Defer these 38 below threshold, with no new
+guards or credit. Next test whether local storage between production
+and use exposes additional consumers missed by direct nesting.
