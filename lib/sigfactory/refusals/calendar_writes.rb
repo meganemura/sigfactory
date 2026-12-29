@@ -54,16 +54,35 @@ module Sigfactory
           # The checker identifies a send by line and method, not column.
           next unless group && group.size == 1 && matches.size == 1
 
-          check(group.fetch(0), matches.fetch(0), columns)
+          check(group.fetch(0), matches.fetch(0), columns, facts)
         end
       end
+    end
+
+    # Public attribute writes redirect id to the primary key. The low-level
+    # writer and column updates instead address a physical column.
+    #: (Facts::Model, String, String) -> String?
+    def self.destination(model, field, writer)
+      return field if writer == "_write_attribute"
+      return model.aliases.fetch(field, field) if writer == "update_column"
+
+      if %w[[]= write_attribute].include?(writer)
+        return nil if writer == "[]=" && (model.replaced.key?("write_attribute") || model.unsaved.defined.key?("write_attribute"))
+
+        field = model.aliases.fetch(field, field)
+      elsif field == "id" && (model.replaced.key?("id=") || model.unsaved.defined.key?("id="))
+        return nil
+      end
+      return field unless field == "id" && model.primary_key
+
+      model.key_attribute&.name
     end
 
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
-    def self.check(call, node, columns)
+    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts) -> Diagnostic?
+    def self.check(call, node, columns, facts)
       args = node.arguments&.arguments || []
       type = call.receiver_type.to_s
       if %w[select reselect].include?(call.name)
@@ -77,12 +96,13 @@ module Sigfactory
         action = "projects a number into"
       else
         owner = type[/\A::([\w:]+)\z/, 1] || type[/\A\(::([\w:]+) & ::\1::_Unsaved\)\z/, 1] or return
+        model = facts.model(owner) or return
         unless node.is_a?(Prism::CallNode)
           field_name = args.first
           return unless field_name.is_a?(Prism::StringNode) || field_name.is_a?(Prism::SymbolNode)
           return unless node.value.is_a?(Prism::IntegerNode) || node.value.is_a?(Prism::FloatNode)
 
-          field = field_name.unescaped
+          field = destination(model, field_name.unescaped, "[]=") or return
           expected = columns.dig(owner, field) or return
           return diagnostic(call, node.value, owner, field, expected, "can write a number to")
         end
@@ -103,6 +123,7 @@ module Sigfactory
             given = call.keywords[field]
             given ||= "::Integer" if pair.value.is_a?(Prism::IntegerNode)
             given ||= "::Float" if pair.value.is_a?(Prism::FloatNode)
+            field = destination(model, field, call.name) or next
             next unless INCOMPATIBLE.include?(given.to_s) && (expected = columns.dig(owner, field))
 
             return diagnostic(call, pair.value, owner, field, expected, "writes #{given} to")
@@ -115,7 +136,7 @@ module Sigfactory
         name, value = args
         return unless args.size == 2 && value && (name.is_a?(Prism::StringNode) || name.is_a?(Prism::SymbolNode))
 
-        key = name.unescaped
+        key = destination(model, name.unescaped, call.name) or return
         given = call.arguments[1]&.last
         return if given == "::Object" && !(value.is_a?(Prism::CallNode) && value.name == :new && value.receiver&.slice == "Object")
 

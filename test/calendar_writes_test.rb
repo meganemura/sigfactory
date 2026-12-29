@@ -4,13 +4,42 @@ require "test_helper"
 require "sigfactory/refusals/calendar_writes"
 
 class CalendarWritesTest < Minitest::Test
-  def diagnostics(body)
+  def diagnostics(body, facts = Shop.facts)
     text = "class Probe\n  def run(order, number)\n#{body}  end\nend\n"
     rbs = "class Probe\n  def run: (Order, Integer) -> untyped\nend\n"
     Probe.project(text, rbs: rbs, facts: Shop.facts, app: Shop.app_signatures) do |project|
       project.diagnostics
-      Sigfactory::CalendarWrites.of({ "app/probe.rb" => text }, project.calls, Shop.facts)
+      Sigfactory::CalendarWrites.of({ "app/probe.rb" => text }, project.calls, facts)
     end
+  end
+
+  def test_public_id_writes_follow_the_key_but_direct_column_updates_do_not
+    models = Shop.facts.models.map { |m| m.name == "Order" ? m.with(primary_key: "placed_at") : m }
+    body = <<~RUBY
+      order[:id] = 23
+      order.write_attribute("id", number)
+      order.update_attribute(:id, 23)
+      order.update_attribute!(:id, 23)
+      order._write_attribute("id", 23)
+      order.update_column(:id, 23)
+      Order.select("23 AS id")
+      order[:id] ||= 23
+    RUBY
+    assert_empty diagnostics(body)
+    found = diagnostics(body, Shop.facts.with(models: models))
+    assert_equal [3, 4, 5, 6, 10], found.map(&:line).sort
+    assert found.all? { _1.message.include?("Order#placed_at") }
+  end
+
+  def test_a_public_alias_can_redirect_only_when_rails_writes_the_attribute
+    model = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "legacy" => "id" }, replaced: {})
+    writer = Sigfactory::CalendarWrites
+    assert_equal "placed_at", writer.destination(model, "legacy", "write_attribute")
+    assert_equal "id", writer.destination(model, "legacy", "update_column")
+    assert_equal "id", writer.destination(model, "id", "_write_attribute")
+    assert_equal "placed_at", writer.destination(model, "id", "assign_attributes")
+    assert_nil writer.destination(model.with(replaced: { "id=" => "Custom" }), "id", "assign_attributes")
+    assert_nil writer.destination(model.with(replaced: { "write_attribute" => "Custom" }), "id", "[]=")
   end
 
   def test_dates_and_times_retain_numbers_from_writes_and_projections

@@ -16,11 +16,16 @@ module Sigfactory
     # : (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
     def self.of: (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
 
+    # Public attribute writes redirect id to the primary key. The low-level
+    # writer and column updates instead address a physical column.
+    # : (Facts::Model, String, String) -> String?
+    def self.destination: (Facts::Model, String, String) -> String?
+
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    # : (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
-    def self.check: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    # : (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts) -> Diagnostic?
+    def self.check: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts) -> Diagnostic?
 
     # @rbs call: Parameters::Call
     # @rbs value: Prism::Node
