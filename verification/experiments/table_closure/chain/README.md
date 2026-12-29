@@ -7480,3 +7480,20 @@ guard installation, type assumption or waiver. Defer 25 nominal
 candidates. Next examine whether argument packing itself guarantees
 container classes for rest and keyword-rest entries independently of
 who called, separating shape from element evidence and block capture.
+
+### 418 — Captured values and ordinary formals in the same signature
+
+Run formal_capture.rb with the entry_stores arguments across all
+818 open parameters. Rest locals have array shape (16/16/10),
+keyword-rest locals hash shape (12/12/9), block locals Proc or nil
+(5/5/0). These do not specify rest element types, keyword values
+or block signatures. Keyword keys need not all be symbols. A packed
+array is not the type of each positional argument. Granting complete
+evidence for all 33 at fixed payments adds zero downstream targets.
+This extends the earlier 268 and 337 screens to the full open cohort.
+
+The same signatures contain 43/43/18 other open targets stopped at
+parameter shape: 37 required positional, three optional positional
+and three optional keyword. No new credit or guard. Defer the 33.
+Next test independent binding of those 43 without treating captured
+values as ordinary inputs or assuming every call omits optionals.
