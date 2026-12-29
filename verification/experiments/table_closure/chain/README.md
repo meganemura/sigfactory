@@ -3049,3 +3049,46 @@ selection reaches 910 / 687 / 206. Of the 910, 223 are action returns.
 The first decision alone reaches 58 / 5 / 1. External inputs cost 162
 of 393 and do not enter any population. Product status is a comparison
 only, never an input to a proof.
+
+### Missing inputs and one-class sensitivity
+
+Run link_gain.rb with the four pairs. This uses the input-cut topology
+that defined the 1977 blocked targets. It counts all 11 bridge slots,
+pre-supplies 364 external contracts and assumes intermediate send
+results available given their root. It starts at 1401 automatic outcomes
+and 551 followers at budget 393. Do not add gains to the 910 curve.
+
+Each row below has only the indicated missing kind. The final row
+needs multiple kinds. The trial retains all known dependencies and
+adds every other visible candidate slot recorded in each blocked
+expression, requiring at least one per missing producer. The last
+column instead grants the missing producer outright with no new
+dependency. Both are counterfactuals. A slot mentioned in an expression
+need not determine its value. Zero means the current occurrence scan
+gave no gain, not that another source cannot supply the missing link.
+
+| Needed information | Results | Parameters | Fields | Extra followers | Extra automatic + followers | Grant total delta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Block result, safe send or assignment value | 260 | 4 | 12 | 110 | 144 | 276 |
+| Receiver and dispatched return | 168 | 32 | 21 | 59 | 77 | 220 |
+| External method return contract | 150 | 6 | 10 | 57 | 81 | 166 |
+| Reaching local definitions | 23 | 139 | 36 | 48 | 50 | 197 |
+| Other expression operands and result | 71 | 19 | 2 | 30 | 32 | 92 |
+| Container elements and shape | 40 | 7 | 25 | 23 | 30 | 72 |
+| Actual argument value | 0 | 98 | 0 | 23 | 27 | 98 |
+| Memoized old and assigned values | 43 | 0 | 0 | 17 | 17 | 43 |
+| Normal and early exits | 23 | 0 | 0 | 16 | 18 | 23 |
+| Constructor identity and result | 27 | 2 | 23 | 13 | 23 | 52 |
+| Unseen call sites | 0 | 271 | 0 | 0 | 0 | 271 |
+| Formal, default and rest binding | 0 | 243 | 0 | 0 | 0 | 243 |
+| Compound stores | 0 | 0 | 68 | 0 | 0 | 68 |
+| Missing or recursive helper | 12 | 1 | 15 | 0 | 0 | 28 |
+| Argument expansion | 0 | 16 | 0 | 0 | 0 | 16 |
+| Unseen writes | 0 | 0 | 2 | 0 | 0 | 2 |
+| Multiple kinds | 66 | 19 | 23 | — | — | — |
+| Total blocked | 883 | 857 | 237 | — | — | — |
+
+The grant total includes moves from followers to automatic outcomes.
+For instance unseen calls add 389 automatic outcomes but remove 118
+followers. Each trial recomputes a label-blind selection and checks
+closure. Changes are net differences and cannot be added across rows.
