@@ -7901,3 +7901,30 @@ No actual confirmation shared, no score change.
 Close three flat prerequisite audits. Next switch to B and test what
 a class check on the receiver itself can establish at these paths,
 including subclass overrides that survive a nominal check.
+
+### 435. Can the current guard table supply receiver classes?
+
+GuardedDispatch.report takes the same inputs as FirstReviewReuse.
+Intersect its 607 slot reviews with the solved B table. For each
+candidate require original name and source line on every nominal base,
+then agreement over recorded object and singleton chains containing
+those bases. Include nil and both Boolean cases where applicable.
+A Shop check accepts Market < Shop even if Market overrides sell.
+Singleton methods and unknown definitions remain risks.
+
+| B status or source without candidate | Reviews | Affected all / excluding actions / untyped |
+|---|---:|---|
+| Non-nil evidence present |10|13 / 13 / 0|
+| Nil only |6|7 / 7 / 3|
+| External contract |332|335 / 325 / 116|
+| Parameter |85|84 / 84 / 40|
+| Field |114|117 / 100 / 60|
+| Return |60|61 / 60 / 32|
+
+All 16 candidates already lack complete lookup evidence on their
+bases. None reached the descendant comparison. Do not infer absence
+of overrides. The other 591 touch 547/522/224 distinct targets.
+External tokens are outside the B target table by construction.
+At least 94 of these 332 external-root reviews need evidence under
+the round 433 bound. No checks placed or waived. Defer the 16 and
+next measure candidate generation for external results separately.
