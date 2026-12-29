@@ -51,6 +51,21 @@ module Chain
         pure: rows.values.count { |keys, fixed| fixed.empty? && keys.all? { paths.key?(_1) } } }
     end
 
+    SAMPLE = [OWNER, *%w[FalseClass String Integer Float TrueClass Array Hash NilClass]].freeze
+
+    def self.route(modules, klass)
+      chain = modules.dig(klass, "objects")
+      return :unknown unless chain&.any?
+      fallback = nil
+      chain.each do |owner|
+        entries = modules.dig(owner, "methods")
+        return :unknown unless entries
+        return owner == OWNER ? :parameters : :alternative if entries.key?("permit")
+        fallback ||= [owner, entries["method_missing"]] if entries.key?("method_missing")
+      end
+      fallback == ["BasicObject", 0] ? :default_missing : :unknown
+    end
+
     def self.audit(project, source)
       revision = REVISIONS.fetch(Digest::SHA256.file(source).hexdigest)
       modules = JSON.parse(File.read(File.join(project, ".sigfactory/cache/lookup-5.json"))).fetch("modules")
@@ -70,7 +85,9 @@ module Chain
           loc[2] == name && lines.fetch(loc[1] - 1).strip.match?(/\Adef #{Regexp.escape(name)}(?:\(|\s|$)/)
         [name, !!ok]
       end
-      { revision: revision, lookup: checks }
+      classes = modules.select { |_, info| info["class"] }.keys
+      { revision: revision, lookup: checks, sample: SAMPLE.map { route(modules, _1) }.tally,
+        all: classes.map { route(modules, _1) }.tally }
     end
   end
 end

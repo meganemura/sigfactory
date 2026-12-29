@@ -36,6 +36,16 @@ theorem outer {m : Model Value State} {ok : Value → Prop} {exit : Exit}
     {r s u v} (h : inner r) (step : send r s u v) : ok v :=
   normal made identity (covers _ _ _ _ h step)
 
+theorem split {Receiver : Type} (eligible handles : Receiver → Prop)
+    (send : Receiver → Value → Prop) (ok : Value → Prop)
+    (onEntry : ∀ r v, eligible r → handles r → send r v → ok v)
+    (missing : ∀ r v, eligible r → ¬ handles r → ¬ send r v)
+    {r v} (e : eligible r) (step : send r v) : ok v := by
+  by_cases h : handles r
+  · exact onEntry r v e h step
+  · exact False.elim (missing r v e h step)
+
+#print axioms split
 namespace Shop
 inductive Item where | params | flag
 open Item

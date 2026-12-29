@@ -273,3 +273,15 @@ An inner require can return false. Assuming that every inner result is
 a parameter object would be unsound. The outer theorem instead requires
 coverage of every successful send, including alternative implementations.
 No receiver or return type is certified by these counts.
+
+Permit.split separates successful implementations from receivers with
+no normal result. On each earlier snapshot, a sample of nine named classes
+gave one framework entry and eight absent methods with the basic fallback.
+The sample includes both Boolean classes, nil,
+strings, integers, floats, arrays, hashes and the parameter class. This
+sample is not a bound on actual inputs. Across all four class inventories,
+24,390 rows had the basic fallback, 7,087 remained unknown, four reached
+the named entry and one reached another implementation. The fallback test
+checks only the recorded owner and native marker. It cannot establish that
+a missing send always raises, or exclude later changes and singleton
+methods. The no-normal-result branch still needs an explicit proof.
