@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [campfire]
+        target: [campfire, lobsters]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -62,9 +62,16 @@ jobs:
         with:
           repository: meganemura/tydy
           path: editor-loads
-          ref: c2b6afc0754af37bc61baf1ec205455385ce60cc
+          ref: a7727d521b9075ead35846cef5ee441ea299007b
           persist-credentials: false
       - run: BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle install --quiet
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: meganemura/tydy
+          path: editor-scopes
+          ref: 15b1f110342ef15b6c7e84b74907c3346a3c1dd5
+          persist-credentials: false
+      - run: BUNDLE_GEMFILE="$PWD/editor-scopes/Gemfile" bundle install --quiet
       - name: Measure the installed gem and retain only aggregate counts
         run: |
           source_dir=verification/targets/$TARGET
@@ -88,7 +95,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/app.env"
           out=()
-          for version in pinned loads; do
+          for version in pinned loads scopes; do
             dest="$RUNNER_TEMP/$version"
             mkdir -p "$dest"
             if [[ $version != pinned ]]; then cp "$RUNNER_TEMP/pinned/calls.json" "$dest/"; fi
