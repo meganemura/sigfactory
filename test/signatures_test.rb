@@ -260,6 +260,19 @@ class SignaturesTest < Minitest::Test
     selects.each { |columns, _| refute_includes columns, "::String" }
   end
 
+  def test_a_physical_id_does_not_type_the_primary_key_methods
+    models = Shop.facts.models.map { |m| m.name == "Coupon" ? m.with(primary_key: "code") : m }
+    rbs = Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines)
+    coupon = rbs.fetch("coupon.rbs")
+    %w[id id_was id_in_database].each { assert_includes coupon, "def #{_1}: () -> untyped" }
+    assert_includes coupon, "def id=: (untyped) -> untyped"
+    assert_includes coupon, "def assign_attributes: (?id: untyped"
+    assert_includes coupon, "def update_columns: (?id: ::Integer"
+    assert_includes coupon, "def id_change: () -> [::Integer?, ::Integer?]?"
+    refute_includes coupon, "def id: () -> ::Integer"
+    assert_includes rbs.fetch("comment.rbs"), "def id: () -> ::Integer"
+  end
+
   # One text that reads a value from before a change takes the type of the
   # model's select away, and leaves the other models alone.
   def test_a_value_from_before_a_change_keeps_the_select_untyped

@@ -1,0 +1,1 @@
+- When a model uses another primary key, stop giving its primary key methods and mass assignment the type of the physical `id` column.

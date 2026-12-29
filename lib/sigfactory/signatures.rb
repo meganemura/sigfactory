@@ -9067,6 +9067,7 @@ module Sigfactory
       attributes = model.attributes + model.virtual_attributes
       keywords = (attributes + aliased(model, attributes)).to_h do |attribute|
         writes = attribute.writes || "untyped"
+        writes = "untyped" if attribute.name == "id" && model.primary_key != "id"
         [attribute.name, attribute.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
       model.associations.each do |association|
@@ -9689,7 +9690,19 @@ module Sigfactory
             change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(reads)}, #{Signatures.optional(reads)}]?"
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
-            written = define(format(pattern, attribute.name), [format(type, **types)])
+            # PrimaryKey redirects only these typed methods. Dirty tracking
+            # such as id_change still describes the physical id column.
+            name = format(pattern, attribute.name)
+            if attribute.name == "id" && @model.primary_key != "id" && %w[id id= id_was id_in_database].include?(name)
+              signature = name == "id=" ? "(untyped) -> untyped" : "() -> untyped"
+              written = define(name, [signature])
+              if written
+                @skeleton.leave_on(@model.name, "method #{name}", "Rails directs this method to a primary key that differs from the physical id column")
+                @unsaved[name] = "untyped" if name == "id" && held
+              end
+              next written
+            end
+            written = define(name, [format(type, **types)])
             next written unless written && pattern == READER
 
             next written if answered_otherwise?(attribute.name)
