@@ -2841,3 +2841,26 @@ Thus even perfect reuse of all already repeated inputs leaves a floor
 of 833 one-target inputs under the shared pricing model. A repeated
 input may still be used only once in a particular selection. No new
 contract or cross-target type equality is inferred.
+
+### Which decisions work only together?
+
+Run joint_gain.rb with the four input pairs. For each closed set of at
+least two inputs appearing at two or more distinct targets, report
+size, possible support, mandatory support, total followers and joint
+followers. A joint follower disappears under every single deletion.
+This is equivalent to equality with a minimal proof. Every proof is a
+closed intent in the proof context, so tallying exact sets independently
+checks completeness for all repeated joint gains.
+
+Individual and shared pricing yield 230 and 305 frequent multi-input
+intents. Only 95 and 142 have two or more joint followers. With shared
+pricing the most frequent pair appears at 55 targets but reaches 11,
+seven jointly. The best total among frequent multi-input intents is
+106 from two external inputs, including 25 joint followers.
+
+Under both prices the maximum joint gain is 27. The original two writer
+inputs and an alternative triple (one slot, one external contract, one
+review) attain it on precisely the same 27 targets. Both sets appear
+in proofs for 46 targets and are mandatory as sets at zero. Filtering
+on mandatory support would discard both. Expanded witnesses replay
+on the source graph. These are conditional outcomes, not verified types.
