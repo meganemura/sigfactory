@@ -174,4 +174,17 @@ class CoreObservationsTest < Minitest::Test
       assert_nil variable.derived, body if body.include?("@x =")
     end
   end
+
+  def test_rescue_and_multiple_assignment_keep_every_possible_write
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    ["begin; Missing; rescue (@x = :bad; NameError); end",
+     "begin; Missing; rescue NameError => @x; end",
+     "begin; Missing; rescue NameError => self.x; end",
+     "self.x, y = :bad, 1", "y, self.x = 1, :bad", "y, *self.x = 1, :bad",
+     "other = self; other.x, y = :bad, 1"].each do |body|
+      source = "class Cart; attr_writer :x; def read; @x = 1.5; #{body}; @x; end; end"
+      row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
+      refute_equal field.type, row.derived, body
+    end
+  end
 end

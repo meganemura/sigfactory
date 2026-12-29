@@ -503,9 +503,9 @@ module Sigfactory
           exprs << translate_node(node.ensure_clause, nesting) if node.ensure_clause
           Seq.new(exprs: exprs)
         when Prism::RescueNode
-          exprs = [translate_node(node.statements, nesting)]
-          exprs << translate_node(node.subsequent, nesting) if node.subsequent
-          Seq.new(exprs: exprs)
+          # Exception expressions run before binding the caught value.
+          # Keep every clause, including writes in the matcher and target.
+          Seq.new(exprs: node.compact_child_nodes.map { |child| translate_node(child, nesting) })
         when Prism::EnsureNode
           translate_node(node.statements, nesting)
         when Prism::RescueModifierNode
@@ -538,7 +538,17 @@ module Sigfactory
         when Prism::LocalVariableTargetNode
           Lit.new(ty: :nil)
         when Prism::CallTargetNode
-          translate_node(node.receiver, nesting)
+          # Multiple assignment and rescue binding invoke a setter with
+          # an extracted value whose type we have not established.
+          receiver = translate_node(node.receiver, nesting)
+          base = node.name.to_s.delete_suffix("=")
+          return receiver unless @all_attr_writer_names.include?(base)
+
+          write = IvarWrite.new(name: "@#{base}", rhs: Lit.new(ty: :unknown))
+          return Seq.new(exprs: [receiver, write]) if node.receiver.is_a?(Prism::SelfNode)
+
+          @foreign_attr_writes[base] << write
+          receiver
         when Prism::BlockArgumentNode
           node.expression ? translate_node(node.expression, nesting) : Lit.new(ty: :nil)
         when Prism::LambdaNode
