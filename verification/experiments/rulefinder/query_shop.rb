@@ -64,3 +64,10 @@ raise unless [tea].fetch(-2) { |j| break 42 if j < 0; tea } == 42
 raise unless [tea].fetch(-2) { |j| break 42 if j == -1; tea } == tea
 raise unless [tea].fetch(-2) { |j| break 42 if j + 1 == -1; tea } == 42
 puts "Three fallback argument controls passed"
+
+matches = stock.where(name: "tea")
+raise unless matches.values_at(0, -1, 1, 0) == [tea, tea, nil, tea]
+raise unless matches.values_at == []
+raise unless stock.where(name: "coffee").values_at(0, -1) == [nil, nil]
+raise unless [false, nil].values_at(1, 0, 2) == [nil, false, nil]
+puts "Four multiple-index controls passed"
