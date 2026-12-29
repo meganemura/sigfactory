@@ -24,6 +24,7 @@ facts = %w[typed populated scalar zero]
 cubes = [true, false, nil].repeated_permutation(facts.size).to_a
 # Group tags by observable outer shape. Keep unions within a shape family.
 families = [%i[absent row], %i[empty rows]]
+families = [worlds.map(&:last).uniq.sort] if ARGV == ["--all"]
 puts File.read(File.join(__dir__, "QueryModel.txt"))
 warn "#{worlds.size} inputs, #{worlds.uniq.size} feature/tag rows"
 rows = worlds.uniq

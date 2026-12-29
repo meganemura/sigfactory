@@ -63,7 +63,6 @@ theorem filter_bridge {V : Type} (source : List V) (keep belongs : V → Bool)
   exact typed ht x (List.mem_filter.mp hx).1
 
 #print axioms filter_bridge
-
 theorem query_absent_0 (typed populated scalar zero : Bool)
     (hpopulated : populated = false) (hscalar : scalar = true) (answer : Tag)
     (run : Run typed populated scalar zero answer) : answer = .absent := by

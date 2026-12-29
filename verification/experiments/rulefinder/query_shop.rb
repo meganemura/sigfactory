@@ -24,3 +24,9 @@ class OddStock < Stock
 end
 raise unless OddStock.new([tea]).where(name: "tea").first(0) == 42
 puts "Seven synthetic query probes passed"
+
+[[], [0], [1], [4]].each do |args|
+  value = stock.where(name: "coffee").first(*args)
+  raise unless [nil, []].include?(value)
+end
+puts "Four unknown-arity empty-result controls passed"
