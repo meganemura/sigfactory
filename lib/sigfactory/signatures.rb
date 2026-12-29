@@ -5364,7 +5364,7 @@ module Sigfactory
 
         entry = outside.fetch(0)
         outside.one? && entry.library.nil? && entry.namespace.kind == "class" &&
-          entry.namespace.superclass.nil? && !entry.app_methods.empty?
+          entry.namespace.superclass.nil? && @written.key?("#{ControllerTests::LOADED}#{name}")
       end
 
       # Why the test below ActionController::TestCase gets no route helper,

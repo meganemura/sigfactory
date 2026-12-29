@@ -159,6 +159,8 @@ class ControllerTestsTest < Minitest::Test
     "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "refused"],
     "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "refused"],
     "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "refused"],
+    "reopened" => ["test/support/reopened_place.rb", "Object.send(*[:const_set, :ReopenedPlace, OrdersController])\nclass ReopenedPlace; def reopened_path = 17; end", "refused"],
+    "repeated" => ["test/support/repeated_place.rb", "class RepeatedPlace; def repeated_path = 17; end", "refused"],
     "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "helper"],
     "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "helper"],
     "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "refused"],
@@ -173,7 +175,8 @@ class ControllerTestsTest < Minitest::Test
       write(dir, PLACES.values.filter_map { |path, text, _| [path, text] if path }.to_h)
       # These classes load at boot but live outside the autoload paths.
       # Leave unread_place outside the texts that the checker reads.
-      checked = %w[lib/loaded_place.rb lib/nested_place.rb lib/inherited_place.rb]
+      write(dir, "lib/other_places.rb" => "class ReopenedPlace; def mark = 2; end\nclass RepeatedPlace; def repeated_path = 1; end")
+      checked = %w[lib/other_places.rb lib/loaded_place.rb lib/nested_place.rb lib/inherited_place.rb]
       steepfile = File.join(dir, "Steepfile")
       File.write(steepfile, File.read(steepfile).sub('check "app"', "check #{checked.map(&:inspect).join(', ')}, \"app\""))
       write(dir, "config/initializers/places.rb" => checked.map { |path|

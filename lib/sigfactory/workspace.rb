@@ -1906,13 +1906,31 @@ module Sigfactory
     def ahead_of_routes(texts, facts)
       routes = [*facts.route_helpers, *Signatures::POLYMORPHIC_ROUTES, "main_app", Signatures::MISSING]
       found = {} #: Hash[String, String]
+      outside = (facts.outside || []).to_h { [_1.namespace.name, _1] }
+      loaded = Set.new #: Set[String]
+      unsure = Set.new #: Set[String]
       Redefined.definitions(texts).each do |definition|
         owners = definition.owners
         next if (definition.settled && definition.singleton) || (owners.nil? && definition.names.nil?)
 
         names = definition.names&.select { |name| routes.any? { name.is_a?(Regexp) ? name.match?(_1) : name == _1 } } || [//]
-        (owners || ["*"]).product(names).each { |owner, name| found[Signatures.ahead_key(owner.delete_prefix("::"), name)] ||= "#{definition.path}:#{definition.line}" }
+        (owners || ["*"]).product(names).each do |raw, name|
+          owner = raw.delete_prefix("::")
+          key = Signatures.ahead_key(owner, name)
+          if (entry = outside[owner])
+            # A text can reopen the same name on a different object after
+            # boot. Seeing an unrelated method on the old class proves
+            # nothing about this def. Two sites cannot both be the proof.
+            loaded << owner
+            unless !found.key?(key) && definition.settled && definition.label == "def" && definition.path.start_with?("lib/") &&
+                   name.is_a?(String) && entry.app_method?(false, name)
+              unsure << owner
+            end
+          end
+          found[key] ||= "#{definition.path}:#{definition.line}"
+        end
       end
+      (loaded - unsure).each { found["#{ControllerTests::LOADED}#{_1}"] = "" }
       found
     end
 
