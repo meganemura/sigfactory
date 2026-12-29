@@ -534,14 +534,25 @@ module Sigfactory
     # no symbol may come from a macro that runs a supplied block or calls
     # a method on the controller, including its conditions and rate key.
     # @rbs texts: Array[String]
-    #: (Array[String]) -> Set[Symbol?]
+    #: (Array[String]) -> Hash[String?, Set[Symbol?]]
     def self.nameless(texts)
-      found = Set.new #: Set[Symbol?]
-      pending = texts.select { _1.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/) }.map { Trees.parse(_1).value } #: Array[Prism::Node]
-      while (node = pending.pop)
-        pending.concat(node.compact_child_nodes)
+      effects = {} #: Hash[String?, Set[Symbol?]]
+      pending = [] #: Array[[Prism::Node, String?]]
+      texts.each do |text|
+        pending << [Trees.parse(text).value, nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
+      end
+      while (entry = pending.pop)
+        node, owner = entry
+        # Only a direct macro in a class body has a known receiver.
+        # Keep concerns, blocks and calls on other objects shared.
+        scope = case node
+                when Prism::ClassNode then node.constant_path.slice.split("::").last
+                when Prism::StatementsNode then owner
+                end
+        node.compact_child_nodes.each { pending << [_1, scope] }
         next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || %i[set_callback rate_limit content_security_policy].include?(node.name)) && !node.name.start_with?("skip_")
 
+        found = effects[node.receiver ? nil : owner] ||= Set.new
         [*node.arguments&.arguments, node.block].compact.each do |given|
           case given
           when Prism::SymbolNode, Prism::StringNode then next
@@ -561,7 +572,7 @@ module Sigfactory
           end
         end
       end
-      found
+      effects
     end
     private_class_method :nameless
 
@@ -1016,7 +1027,7 @@ module Sigfactory
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @after: bool
       # @rbs @strays: Strays?
-      # @rbs @nameless: Set[Symbol?]?
+      # @rbs @nameless: Hash[String?, Set[Symbol?]]?
       # @rbs @sets: Hash[[Integer, Array[String]], Array[String]]
       # @rbs @cleared: Hash[String, bool]?
       # @rbs @controllers: Array[Facts::Controller]
@@ -1045,7 +1056,7 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?) -> void
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[String?, Set[Symbol?]]?) -> void
       def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] }, nameless: nil)
         @by_name = by_name
         @nameless = nameless
@@ -1598,7 +1609,13 @@ module Sigfactory
       # Whether no callback without a name can write the variable. No type
       # stands on this: the app's facts do not say which text a block is.
       #: (Facts::Controller) -> bool
-      def harmless?(controller) = @nameless&.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) } || false
+      def harmless?(controller)
+        effects = @nameless or return false
+        family = @code.chain(controller.name).map { _1.split("::").last }
+        effects.all? do |owner, names|
+          (owner && !family.include?(owner)) || names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }
+        end
+      end
 
       # Whether the def that the classes' texts give the callback's name is the
       # one that the booted app runs: a module put in front of the class may

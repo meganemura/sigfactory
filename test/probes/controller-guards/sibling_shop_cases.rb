@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+# The condition on CoinController cannot clear the ledger total.
+SHOP = {
+  "write" => {
+    "app/controllers/ledger_controller.rb" => <<~RUBY
+      class LedgerController < ActionController::Base
+        before_action :load_total
+        before_action :audit, if: :audit_enabled?
+        def show
+          $given = @total.succ
+          head :ok
+        end
+        def total = @total
+        private
+        def load_total = @total = 7
+        def reset = @total = nil
+        def audit_enabled? = true
+        def audit = nil
+      end
+      class CoinController < ActionController::Base
+        before_action :count, if: :reset
+        def count = nil
+        def reset = @count = nil
+        def broken = 7.fictitious
+      end
+    RUBY
+  }
+}.freeze
+CASES = [
+  ["An unrelated condition leaves the total intact", "LedgerController.action(:show).call(Rack::MockRequest.env_for(%q[/])); $given - 1", "7", "LedgerController#total"]
+].freeze
