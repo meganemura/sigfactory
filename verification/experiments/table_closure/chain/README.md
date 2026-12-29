@@ -3722,3 +3722,38 @@ coverage would still require checking applicability and agreement:
 two methods with concrete declarations can return Integer and String
 respectively. Generated definitions sharing a source line can capture
 different values. Keep all these review costs in the measured graph.
+
+### What does a normal path demand of a parameter?
+
+Run normal_limits.rb, eager_limits.rb and protocol_limits.rb. Identify
+reads of unreassigned formals, checking lexical depth, and separate
+explicit nominal tests. Intersect method-name support in the indexed
+ordinary class snapshot for sends on a straight-line evaluation
+prefix. The eager pass also descends into arguments, literals and
+predicates, stopping before statements with explicit transfers or
+exception handling. Do not enter closure bodies, conditional branches
+or the arguments of safe sends. This screen need not find every
+necessary use. The class snapshot is not a complete runtime universe.
+
+Of 361 blocked formal targets with receiver uses, 15 have nominal
+tests. The simple prefix finds 108 more, rising to 226 in the eager
+pass. The remaining 120 are outside the eager screen. Of the 226,
+32 have one indexed class, 26 have two to five, and 168 have more.
+Granting all singletons gives only 34 extra places.
+
+| Granted inputs | Total | Without actions | Untyped |
+| --- | ---: | ---: | ---: |
+| All receiver uses | 1668 | 1394 | 382 |
+| Eager only | 1526 | 1253 | 309 |
+| Eager with one review per parameter | 1315 | 1046 | 241 |
+| One to five indexed classes | 1356 | 1084 | 265 |
+| One to five with a review | 1302 | 1031 | 253 |
+
+Only the missing stops are granted. Other producers and gates survive.
+Even charging one new check per parameter regardless of message count
+leaves a gain of 19 in the eager group. These are hypothetical grants,
+not accepted argument types. A message may be handled dynamically,
+an argument may raise, and a caller may deliberately pass an invalid
+value. For example, a fallback rescue can return normally after a
+missing method. Successful execution requirements do not describe
+all incoming values. A nominal test can also just return false.
