@@ -1087,3 +1087,17 @@ Backflow.pull requires a same-value witness for each active use.
 Backflow.branches permits a union of intersections across alternative
 paths. Backflow.exclusive refutes intersecting every possible use.
 This probe adds no label and leaves all review counts unchanged.
+
+### Alternatives within a parameter
+
+Run chain/path_uses.rb with the source and generated project roots. Model
+explicit returns, case arms, conditionals and short circuits as syntactic
+alternatives. Skip nested scopes, reject detected writes and reflection,
+and bound sequential products at 256. This ignores feasibility, exceptions
+and hidden exits. Compare names only after grouping by name and arity.
+Among open parameters 46 have multiple shared shapes and 61 have multiple
+shapes on some path only. Unioning path masks reduces 46 + 28 domains,
+leaving zero singletons. Requiring all sends together removes extra
+candidates at 3 + 35 sites. Using shared shapes alone gives the same
+masks here. PathUses.bounds proves the two inclusions for a nonempty
+family, independently of whether the syntax covers actual executions.
