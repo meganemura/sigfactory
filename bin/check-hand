@@ -1471,6 +1471,7 @@ module CheckHand
             excludes_stub?(item, stub_value(pair.value), pair.value)
         end
       end
+      return !%w[Integer Float].include?(actual) if name == "Numeric"
       return !value.is_a?(Prism::TrueNode) if name == "TrueClass"
       return !value.is_a?(Prism::FalseNode) if name == "FalseClass"
       return !value.is_a?(Prism::NilNode) if name == "NilClass"

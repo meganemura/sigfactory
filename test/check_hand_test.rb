@@ -560,6 +560,20 @@ class CheckHandTest < Minitest::Test
     refute CheckHand.stub_value(Prism.parse("[*items]").value.statements.body.first)
   end
 
+  def test_numeric_replacements_accept_integer_and_float_literals
+    conflicts = lambda do |source, draft|
+      value = Prism.parse(source).value.statements.body.first
+      CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value)
+    end
+    assert conflicts.call("nil", "::Numeric")
+    assert conflicts.call('"12"', "Numeric")
+    refute conflicts.call("nil", "Numeric?")
+    refute conflicts.call("-12", "Numeric")
+    refute conflicts.call("1.25", "::Numeric")
+    refute conflicts.call("nil", "Invoice::Numeric")
+    refute conflicts.call('"12"', "Numeric | String")
+  end
+
   def test_equivalent_literals_and_open_alternatives_allow_a_replacement
     [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
      ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|

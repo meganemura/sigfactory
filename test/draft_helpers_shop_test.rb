@@ -813,6 +813,27 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"
           RSpec.describe ParcelProbe do
+            it "has no code" do
+              allow(ParcelProbe).to receive(:code).and_return(nil)
+              ParcelProbe.code
+            end
+            it "returns an integer" do
+              allow(ParcelProbe).to receive(:code).and_return(2)
+              ParcelProbe.code
+            end
+            it "returns a float" do
+              allow(ParcelProbe).to receive(:code).and_return(2.5)
+              ParcelProbe.code
+            end
+          end
+        RUBY
+        numbers = check.call(%w[Symbol Numeric bool String])
+        assert_equal 1, numbers.size, numbers.join
+        assert_match(/Review ::ParcelProbe\.code.*nil.*Numeric/, numbers.first)
+        assert_empty check.call(%w[Symbol Numeric? bool String])
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
             it "returns a nil element" do
               allow(ParcelProbe).to receive(:label).and_return(["paid", nil])
               ParcelProbe.label
