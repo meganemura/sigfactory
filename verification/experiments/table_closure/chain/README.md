@@ -7180,3 +7180,24 @@ three flat rounds end package signature screening. Next ask whether
 Ruby syntax alone supplies normal results outside the current closure
 when an opaque call occurs in a discarded value position, including
 assignment expressions. Screen all exits before crediting any target.
+
+### 404 — Discarded send results and explicit returns
+
+Run syntax_exits.rb with source, graph project and audit project per
+app. On 826 unpaid forced method returns, take the last expression,
+expand conditional and case arms (including nil), use the RHS for
+plain setter expressions and include every syntactic return in the
+body, even in nested scopes. This is a screen, not a proof of control
+flow, reachability, argument defaults or nonlocal exits.
+
+81 bodies contain setter syntax anywhere. Of those, 64 still have
+a send among exit expressions and 17 have other unresolved syntax.
+Without setters, 541 have sends, 170 other unresolved syntax, 30/30/1
+only container-inclusive literal tags and 4/4/0 only scalar tags.
+Three scalar bodies end in case expressions with string arms, one
+with possible nil. The fourth ends in true with a nested false return.
+A setter returning its RHS cannot eliminate a preceding conditional
+return of an unknown call. Even the combined literal screen covers
+only 34 direct targets. Record and defer below 40, with no new credit.
+Next classify the 187 other unresolved exits by the outer expression
+that still requires evidence, beyond the current graph stop labels.
