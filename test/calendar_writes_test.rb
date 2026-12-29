@@ -129,6 +129,22 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [7, 13, 20], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
   end
 
+  def test_hash_values_are_assigned_after_ordinary_writes
+    body = <<~RUBY
+      parts = { 1 => 2025, 2 => 1, 3 => 2 }
+      order.attributes = { placed_at: { 1 => 2025, 2 => 1, 3 => 2 }, id: 46 }
+      order.attributes = { placed_at: parts, id: 46 }
+      order.attributes = { "id" => parts, id: 46 }
+      order.attributes = { **{stamp: parts}, id: 46 }
+      order.attributes = { id: 46, placed_at: parts }
+      order.attributes = { placed_at: Time.now, id: 46 }
+      order.attributes = { id: 46 }
+      order.attributes = { **{id: parts}, id: 46 }
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "stamp" => "placed_at" })
+    assert_equal [9, 10, 11], diagnostics(body, Shop.facts.with(models: [order])).map(&:line).sort
+  end
+
   def test_an_alias_of_the_key_can_write_after_id
     body = <<~RUBY
       safe = { id: Time.now }

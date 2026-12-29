@@ -43,6 +43,7 @@ module Sigfactory
           %w[select reselect].include?(call.name) && call.arguments.first&.first == "str"
         end
       end
+      by_path = calls.group_by(&:path)
       candidates.group_by(&:path).flat_map do |path, rows|
         text = files[path] or next []
         places = rows.group_by { [_1.line, _1.name] }
@@ -50,12 +51,13 @@ module Sigfactory
         nodes = Trees.nodes(tree).filter_map do |node|
           node if node.is_a?(Prism::CallNode) || node.is_a?(Prism::IndexOrWriteNode) || node.is_a?(Prism::IndexAndWriteNode)
         end
+        answers = by_path.fetch(path).group_by { [_1.line, _1.name] }
         nodes.group_by { [_1.location.start_line, _1.is_a?(Prism::CallNode) ? _1.name.to_s : "[]"] }.filter_map do |place, matches|
           group = places[place]
           # The checker identifies a send by line and method, not column.
           next unless group && group.size == 1 && matches.size == 1
 
-          check(group.fetch(0), matches.fetch(0), columns, facts, tree)
+          check(group.fetch(0), matches.fetch(0), columns, facts, tree, answers)
         end
       end
     end
@@ -147,11 +149,33 @@ module Sigfactory
       hash
     end
 
+    # Rails defers Hash values until after ordinary writes. An earlier
+    # setter for the same column can therefore run after id. Only rely on
+    # a call result if the checker identifies the expression uniquely.
+    # @rbs!
+    #   type answers = Hash[Array[Integer | String], Array[Parameters::Call]]
+
+    #: (Prism::Node, answers) -> bool
+    def self.ordinary?(value, answers)
+      case value
+      when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
+           Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::ArrayNode
+        true
+      when Prism::CallNode
+        found = answers[[value.location.start_line, value.name.to_s]]
+        return false unless found && found.size == 1 && found.first&.kind == "typed"
+
+        %w[::Time ::Date ::DateTime ::ActiveSupport::TimeWithZone ::Integer ::Float ::String ::Symbol bool].include?(found.fetch(0).gives.to_s)
+      else
+        false
+      end
+    end
+
     # Replacing a hash value retains the first insertion slot. Rails
     # applies distinct keys in that order, even if both call the same
     # setter. A prior splat may already have inserted this exact key.
-    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String], Prism::Node, Prism::CallNode) -> bool
-    def self.earlier_slot?(pairs, label, fields, tree, call)
+    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String], Prism::Node, Prism::CallNode, answers) -> bool
+    def self.earlier_slot?(pairs, label, fields, tree, call, answers)
       field = label.unescaped
       inserted = false
       pending = pairs.dup
@@ -173,7 +197,7 @@ module Sigfactory
 
             if key.class == label.class && key.unescaped == field
               inserted = true
-            elsif inserted && fields.include?(key.unescaped)
+            elsif fields.include?(key.unescaped) && (inserted || !ordinary?(pair.value, answers))
               return true
             end
             next
@@ -187,8 +211,8 @@ module Sigfactory
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts, Prism::Node) -> Diagnostic?
-    def self.check(call, node, columns, facts, tree)
+    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts, Prism::Node, answers) -> Diagnostic?
+    def self.check(call, node, columns, facts, tree, answers)
       args = node.arguments&.arguments || []
       type = call.receiver_type.to_s
       if %w[select reselect].include?(call.name)
@@ -230,7 +254,7 @@ module Sigfactory
             target = destination(model, field, call.name) or next
             if target != field
               fields = [field, target] + model.aliases.select { |_, column| column == target }.keys
-              next if earlier_slot?(pairs.take(index), label, fields, tree, node)
+              next if earlier_slot?(pairs.take(index), label, fields, tree, node, answers)
               next if pairs.drop(index + 1).any? { may_replace?(_1, fields) }
             end
 
