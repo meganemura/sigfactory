@@ -226,25 +226,29 @@ module Chain
       end
     end
 
-    def literal_exits(node,receiver = nil,locals = nil)
+    def literal_exits(node,receiver = nil,locals = nil,&nested)
       case node
       when Prism::LocalVariableReadNode
         write = locals&.[](node.name)
         return [nil] unless write && node.depth.zero? && write.location.end_offset <= node.location.start_offset
-        literal_exits(write.value,receiver,locals)
+        literal_exits(write.value,receiver,locals,&nested)
       when Prism::LocalVariableWriteNode
-        locals && node.depth.zero? ? literal_exits(node.value,receiver,locals) : [nil]
+        locals && node.depth.zero? ? literal_exits(node.value,receiver,locals,&nested) : [nil]
+      when Prism::CallNode
+        return [nil] unless nested && !node.block && !node.attribute_write? && !node.safe_navigation?
+        targets = node.receiver ? literal_exits(node.receiver,receiver,locals,&nested) : [receiver]
+        targets.uniq.flat_map { |type| type ? nested.call(type,node) : [nil] }
       when Prism::SelfNode then [receiver]
       when nil then ["nil"]
-      when Prism::StatementsNode then literal_exits(node.body.last,receiver,locals)
+      when Prism::StatementsNode then literal_exits(node.body.last,receiver,locals,&nested)
       when Prism::ReturnNode
         args = node.arguments&.arguments || []
-        args.size <= 1 ? literal_exits(args.first,receiver,locals) : [nil]
-      when Prism::IfNode then literal_exits(node.statements,receiver,locals) + literal_exits(node.subsequent,receiver,locals)
-      when Prism::UnlessNode then literal_exits(node.statements,receiver,locals) + literal_exits(node.else_clause,receiver,locals)
-      when Prism::ElseNode then literal_exits(node.statements,receiver,locals)
+        args.size <= 1 ? literal_exits(args.first,receiver,locals,&nested) : [nil]
+      when Prism::IfNode then literal_exits(node.statements,receiver,locals,&nested) + literal_exits(node.subsequent,receiver,locals,&nested)
+      when Prism::UnlessNode then literal_exits(node.statements,receiver,locals,&nested) + literal_exits(node.else_clause,receiver,locals,&nested)
+      when Prism::ElseNode then literal_exits(node.statements,receiver,locals,&nested)
       when Prism::CaseNode
-        node.conditions.flat_map { |arm| literal_exits(arm.statements,receiver,locals) } + literal_exits(node.else_clause,receiver,locals)
+        node.conditions.flat_map { |arm| literal_exits(arm.statements,receiver,locals,&nested) } + literal_exits(node.else_clause,receiver,locals,&nested)
       else [LITERALS[node.type]]
       end
     end
@@ -299,7 +303,7 @@ module Chain
       count >= minimum && (params.rest || count <= minimum + params.optionals.size)
     end
 
-    def gem_literal(source,line,message,call: nil,receiver: nil)
+    def gem_literal(source,line,message,call: nil,receiver: nil,&nested)
       @gem_defs ||= {}
       index,sites,forwarded = @gem_defs[source] ||= begin
         tree = Prism.parse_file(source)
@@ -358,7 +362,7 @@ module Chain
             locals[w.name] = w if w.depth.zero? && writes[w.name].one?
           end
         end
-        types = exits.flat_map { |expr| literal_exits(expr,receiver,locals) }.to_set
+        types = exits.flat_map { |expr| literal_exits(expr,receiver,locals,&nested) }.to_set
         return :other_exit unless types.all? { |type| Graph.exact?(type) }
         return Set["bool"] if types == Set["true","false"]
         return types

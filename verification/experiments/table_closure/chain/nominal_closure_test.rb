@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "tmpdir"
 require_relative "nominal_closure"
 
 class NominalClosureTest < Minitest::Test
@@ -62,7 +63,45 @@ class NominalClosureTest < Minitest::Test
     assert_nil run.call("price")
   end
 
+  def test_nested_gem_exits
+    Dir.mktmpdir do |dir|
+      relative = "ruby/3.4.0/gems/shop-1/lib"
+      FileUtils.mkdir_p("#{dir}/#{relative}")
+      File.write("#{dir}/#{relative}/shop.rb",<<~SRC)
+        class Shop
+          def item; price; end
+          def price; 2; end
+          def count; "abc".size; end
+          def cycle; cycle; end
+          def mixed; ok ? price : unknown; end
+        end
+      SRC
+      methods = %w[item price count cycle mixed].each_with_index.to_h do |name,i|
+        [name,["/runbox/gems/#{relative}/shop.rb",i+2,name]]
+      end
+      table = {"constants"=>["Shop"],"modules"=>{
+        "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods},
+        "String"=>{"objects"=>["String"],"methods"=>{"size"=>0}}}}
+      core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT,gems: dir,pins: Set["shop-1"])
+      run = lambda do |expr,late = Set.new|
+        tree = Prism.parse("class Shop; def run; #{expr}; end; end").value
+        scan = Chain::NominalClosure.new(table,late)
+        graph = Chain::Graph.new
+        id = "m:::Shop#run"
+        graph.add(id,:return,stop: :external_call)
+        scan.apply([graph,[],Set.new],tree,[[2,"/shop.rb",0]],core)
+        [scan.derived[id],scan.contracts.fetch(id,[]).size]
+      end
+      assert_equal ["::Integer",0],run.call("item")
+      assert_equal ["::Integer",1],run.call("count")
+      assert_equal [nil,0],run.call("item",Set[["Shop","price"]])
+      assert_equal [nil,0],run.call("cycle")
+      assert_equal [nil,0],run.call("mixed")
+    end
+  end
+
   def test_shared_gem_receiver
+
     info = ["/runbox/gems/ruby/3.4.0/gems/shop-1/lib/shop.rb",2,"item"]
     table = {"constants"=>["Shop"],"modules"=>{
       "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"item"=>info}},

@@ -118,6 +118,32 @@ module Chain
       end
     end
 
+    # One checked hop only. Never evaluate gem expressions in app scope.
+    def nested_gem_exit(type,call,proof)
+      message = call.name.to_s
+      return [nil] if %w[method_missing send __send__ public_send eval initialize].include?(message)
+      name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
+      name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
+      owner,eigen,info = lookup(name,type.start_with?("singleton("),message)
+      args,keys = contract_arguments(call)
+      return [nil] unless args && info
+      actual = args.map { |arg| LITERALS[arg.type] }
+      if info == 0
+        answer = @rbs.resolve(owner,eigen,message,args.size,actual,receiver: type,keywords: keys)
+      elsif Array === info && info[2] == message && info.first.to_s.start_with?("/runbox/gems/")
+        answer = @rbs.gem_contract(info.first,owner,eigen,message,actual: actual,receiver: type,keywords: keys)
+        if answer == :no_signature_files
+          pair = @rbs.pinned_source(info.first)
+          return [nil] unless Array === pair
+          values = gem_literal(pair.last,info[1],message,call: call,receiver: type)
+          return Set === values ? values.to_a : [nil]
+        end
+      end
+      return [nil] unless Array === answer
+      proof.concat(answer.last)
+      answer.first.to_a
+    end
+
     def dispatch(type,call)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
       name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
@@ -154,9 +180,14 @@ module Chain
         if answer == :no_signature_files
           pair = @rbs.pinned_source(info.first)
           throw :unknown unless Array === pair
-          result = gem_literal(pair.last,info[1],info[2],call: call,receiver: type)
+          proof = []
+          result = gem_literal(pair.last,info[1],info[2],call: call,receiver: type) do |target,inner|
+            nested_gem_exit(target,inner,proof)
+          end
           (@gem_bodies ||= {})[call.location.start_offset] = Set === result ? :resolved : result
           throw :unknown unless Set === result
+          @signatures |= proof
+          @needs << :rbs unless proof.empty?
           @needs << :body_identity << :ordinary_control << :exit_coverage
           return result
         end

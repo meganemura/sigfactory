@@ -9087,3 +9087,16 @@ or 9, forwarding super 8, explicit super 2 and logical and 2.
 The 399 base and 946 followers stayed identical, 1073 excluding action
 returns, 266 currently untyped, 12 signatures and no changed concrete
 types. Legacy 1300. Next follow nested calls with verified destinations.
+
+### 536 — nested dispatch in verified gem returns
+
+Resolve a nested call on self or a known literal/local receiver through
+the frozen table. Check pinned contracts or one further verified Ruby
+body, without evaluating gem expressions in the caller's lexical scope.
+Union receiver alternatives and require every exit. Shop covers a helper
+return, native signature, late override, cycle and unknown branch.
+The paired four-input replay retained the same 26 resolved gem calls and
+417 unknown exits. No base or follower membership changed (399 + 946,
+1073 excluding actions, 266 currently untyped), 12 signatures and no new
+concrete differences. Legacy 1300. Three flat rounds after 533 close this
+line of work. Next revisit blocked dependencies requiring call review.
