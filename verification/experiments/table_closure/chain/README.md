@@ -5573,3 +5573,12 @@ provide little room among the paid decisions. Next measure which
 unpaid reviews remain after the value inputs are structurally known,
 and whether their actual results can be guarded without relying on
 dispatch. Keep guarded hypotheses outside the score.
+
+### 281. Guard hypotheses when only reviews are missing
+
+Run review_guards.rb. Of 120 R-only slots, 113 directly need a
+review. Four results have a retained non-nil-only built-in hypothesis
+and single-exit syntax, three other results and one parameter have
+other guard hypotheses, four results only nil. 101 direct and seven
+downstream targets have no surviving candidate. These counts do not
+waive reviews or establish that a guard accepts every valid value.
