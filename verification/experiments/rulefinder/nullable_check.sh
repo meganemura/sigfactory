@@ -7,6 +7,7 @@ ruby query_shop.rb
 for generator in nullable fetch block_fetch yield_index boolean_probes values_at aliases ranks pairs pair_rows endpoints partial filter_end uncertain correlated retained_fetch fallback_bounds shared_bounds interleaved joint requests; do
   ruby "$generator.rb" > "$tmp/Test.lean"
   if [ "$generator" = ranks ]; then ruby groups.rb >> "$tmp/Test.lean"; fi
+  if [ "$generator" = requests ]; then ruby reuse.rb >> "$tmp/Test.lean"; fi
   grep -q '^theorem ' "$tmp/Test.lean"
   lean "$tmp/Test.lean"
 done

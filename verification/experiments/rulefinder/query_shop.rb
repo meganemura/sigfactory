@@ -165,3 +165,9 @@ raise unless [tea, 0].values_at(-1, 1, -3, 0, 2) == [0, 0, nil, tea, nil]
 raise unless [].values_at(-1, 0) == [nil, nil]
 raise unless [tea].values_at(-2, -1, 0, 0) == [nil, tea, tea, tea]
 puts "Signed tuple reconstruction passed"
+
+raise unless [tea, 0].values_at(0, 1, -1) == [tea, 0, 0]
+raise unless [tea, 0, false].values_at(0, 1, -1) == [tea, 0, false]
+raise unless [tea, 0].values_at(0, -1, 2) == [tea, 0, nil]
+raise unless [tea].values_at(0, -1, 2) == [tea, tea, nil]
+puts "Variable length controls passed"
