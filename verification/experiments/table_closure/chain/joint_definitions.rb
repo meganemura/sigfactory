@@ -14,6 +14,7 @@ module Chain
     def self.report(data,runs,projects,tables)
       groups = Hash.new { |h,k| h[k] = Set.new }
       cache = {}
+      locations = {}
       JointMessages.report(data,runs,projects) do |i,id,calls|
         states = calls.map do |name|
           cache[[i,name]] ||= begin
@@ -24,11 +25,13 @@ module Chain
                 entries << methods[name] if methods.key?(name)
               end
             end
+            locations[[i,name]] = entries.first
             status(entries,name)
           end
         end
         state = %i[absent opaque multiple single].find { |kind| states.include?(kind) }
         groups[state] << [i,id]
+        yield i,id,calls.map { |name| locations.fetch([i,name]) } if block_given? && state == :single
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }

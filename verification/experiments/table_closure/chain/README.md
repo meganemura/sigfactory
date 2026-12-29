@@ -6094,3 +6094,12 @@ absent 3/3/1, opaque or mismatched 91/87/33, multiple indexed positions
 30/26/6, then one position per name 47/46/12. The latter spans at most
 20 app/name pairs. Multiple owners can share a line. Missing dynamic
 dispatch and external inputs remain unknown. No waiver.
+
+### 324. Body tails behind single indexed positions
+
+Run joint_tails.rb with four root/project/probe-directory/gems tuples.
+Of 47, another call ends 35/34/8, other syntax 8/8/3, literal-shaped
+1/1/0 and no unique matching def 3/3/1. Explicit return is screened
+before inspecting tails. Even the literal candidate lacks a dispatch
+proof. Defer this route. Next quantify why the 91 opaque positions
+were excluded before checking any more bodies.
