@@ -106,7 +106,38 @@ module Chain
       [copy,*rest]
     end
 
+    attr_reader :block_contexts, :block_matches
+
+    # A block may execute on another self. Only the lexical constant
+    # scope and expressions independent of self and block locals survive.
+    def independent_expression?(expr)
+      return false unless expr
+      return true if LITERALS.key?(expr.type)
+      case expr
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        expr.slice.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+      when Prism::CallNode
+        !expr.block && !expr.attribute_write? && independent_expression?(expr.receiver) &&
+          (expr.arguments&.arguments || []).all? { |a| independent_expression?(a) }
+      when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode
+        expr.compact_child_nodes.all? { |a| independent_expression?(a) }
+      else false
+      end
+    end
+
+    def index_block_contexts(scope,key)
+      queue = scope.grep(Prism::BlockNode) + scope.grep(Prism::LambdaNode)
+      queue.each do |node|
+        next if %i[def_node class_node module_node singleton_class_node].include?(node.type)
+        queue.concat(node.compact_child_nodes)
+        next unless Prism::CallNode === node && independent_expression?(node.receiver)
+        @block_contexts[node] = [key,Set.new,{}]
+      end
+    end
+
     def index_calls(tree)
+      @block_contexts = {}
+      @block_matches = Set.new
       @sites = ResponseRoute.nodes(tree).grep(Prism::CallNode).group_by(&:name)
       @contexts = {}
       @parent_sites = Hash.new { |h,k| h[k] = [] }
@@ -146,6 +177,7 @@ module Chain
           end
           @parent_targets[site] = [owner,eigen,info]
         end
+        index_block_contexts(scope,key)
         scope.grep(Prism::CallNode).each do |call|
           @contexts[call] = [key,writes.keys.to_set,local]
         end
@@ -269,7 +301,7 @@ module Chain
           values = catch(:unknown) do
             calls.reduce(Set.new) do |out,call|
               @barriers[id] = :context
-              @key,@written,@locals = @contexts.fetch(call) { throw :unknown }
+              @key,@written,@locals = @contexts.fetch(call) { @block_contexts.fetch(call) { throw :unknown } }
               @barriers[id] = :receiver
               recv = call.receiver
               (@receiver_shapes ||= {})[id] = recv&.type || :implicit
@@ -308,6 +340,11 @@ module Chain
               throw :unknown unless Hash === bindings && bindings.key?(p.name)
               @barriers[id] = :argument
               mode,value = bindings.fetch(p.name)
+              if @block_contexts.key?(call)
+                @barriers[id] = :block_actual
+                throw :unknown if mode == :actual && !independent_expression?(value)
+                @block_matches << [id,call.location.start_offset]
+              end
               if mode == :default
                 # Defaults execute in the callee, not in the caller.
                 @barriers[id] = :default

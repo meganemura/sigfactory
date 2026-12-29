@@ -336,4 +336,27 @@ class NominalArgumentsTest < Minitest::Test
     graph.add(id,:gate,source: "review:shop")
     refute scan.revisit_parameter?(graph.rows[id])
   end
+
+  def test_block_context
+    id = "p:::Shop#take(x)"
+    # An explicit class receiver and literal actual survive
+    # rebinding self. A block parameter, implicit call or self does not.
+    run = lambda do |expr|
+      code = "class Shop\n def self.take(x); x; end\n def run; other.instance_exec { |v| #{expr} }; end\nend"
+      methods = {"take"=>["/runbox/app/shop.rb",2,"take"]}
+      mods = {"Shop"=>{"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>"],"own"=>methods,"methods"=>{}}}
+      scan = Chain::NominalArguments.new({"constants"=>["Shop"],"modules"=>mods},Set.new)
+      graph = Chain::Graph.new
+      key = scan.parameter_id(["::Shop",true,"take"],:x)
+      graph.add(key,:pass,stop: :no_visible_call)
+      scan.apply([graph],Prism.parse(code).value,[[5,"/shop.rb",0]],nil)
+      scan.facts[key]
+    end
+    assert_equal Set["::Symbol"],run.call("::Shop.take(:price)")
+    assert_nil run.call("::Shop.take(v)")
+    assert_nil run.call("::Shop.take(self)")
+    assert_nil run.call("::Shop.take(value)")
+    assert_nil run.call("::Shop.take(:price); take(1)")
+    assert_nil infer("run { self.take(1) }").facts[id]
+  end
 end

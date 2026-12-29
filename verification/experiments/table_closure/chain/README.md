@@ -9477,3 +9477,19 @@ subclass and 14 had no recorded barrier. Of 112 parameter-rooted first
 steps, 24 hit missing call context, 17 absent calls, 11 unknown actuals,
 four receiver and two lookup failures, 54 outside the reported barriers.
 Next recover contexts for calls inside blocks without assuming stable self.
+
+### 558 — Self-independent sends in blocks
+
+Keep a separate argument context for block and lambda calls whose
+receiver is independent of self and local bindings. Require the selected
+actual to pass the same check. Check default expressions in the callee
+and retain ordinary dispatch, arity and all-caller checks. Do not use
+the new context as evidence for an implicit receiver.
+
+Across four apps, 305 syntactic receiver candidates but zero new
+parameter/actual matches. The 24 context stops remain. A separate
+first-missing-site scan of eligible parameter roots finds 25 occurrences
+(including sites that can fail earlier), 20 with implicit receivers.
+A 406 + 948 = 1354 (1082, 267), legacy 1300 (1028, 262), 69 reviews,
+12 signatures and no changed target facts. Next test whether a checked
+yielding implementation preserves self for implicit block sends.
