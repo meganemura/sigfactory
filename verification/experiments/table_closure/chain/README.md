@@ -4269,3 +4269,18 @@ The joint gain exceeds the sum of the separate gains by 101.
 For the 16 most shared roots, checks alone recover 178 of the 194
 joint gain. Neither a return contract nor a high use count proves
 subsequent lookup. The baseline remains unchanged.
+
+Run wide_paths.rb. Separate the two repeated framework readers by
+indexed owner and receiver mode. All other wide roots are pooled
+as a comparison, not a single implementation.
+
+| Wide roots | Rows | Steps | Checks only | Both |
+| --- | ---: | ---: | --- | --- |
+| Remaining ten | 78 | 140 | 1370 / 1095 / 297 | 1380 / 1105 / 303 |
+| StrongParameters reader | 79 | 149 | 1375 / 1102 / 292 | 1379 / 1106 / 294 |
+| Validation errors reader | 30 | 45 | 1321 / 1049 / 260 | 1323 / 1051 / 262 |
+
+The validation group falls below 40. For the parameter reader,
+the first call on a parameter object and a subsequent call on
+a fetched value need separate evidence. A scalar can be fetched
+even when the reader itself returns the expected object.
