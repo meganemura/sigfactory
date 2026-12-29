@@ -1352,3 +1352,23 @@ Three parameters have some send without a recorded NilClass entry.
 That does not imply execution of the send on a nil argument. This
 sensitivity analysis ignores guards and correlations. It does not
 establish either nil reachability or the proposed classes.
+
+### Non-nil evidence at the argument read
+
+Run chain/field_gate.rb with the same roots. Walk unique instance
+method bodies outside nested scopes. Track direct truth checks, simple
+predicates, early returns and constructor assignments. Forget facts
+across calls, constant lookup and unsupported forms. Among 217 direct
+field arguments, 35 match original local formal shapes and seven feed
+the five earlier targets. None retain a fact in the strict pass.
+
+A sensitivity pass assumes ordinary sends and simple constant reads
+preserve fields. It also considers normal zero-argument sends absent
+from the recorded nil ancestry as non-nil witnesses, assuming complete
+lookup and no dynamic handling. This leaves 16 prior sends, three
+truth checks and one constructor. Only two reach local formals. One
+prior send covers the only observed input of one of the five targets.
+The other six argument reads lack evidence. FieldGate.pass requires
+both rejection of nil and preservation until the read. Equality of
+source tallies does not establish complete dispatch coverage. No
+signature change follows from this experiment.
