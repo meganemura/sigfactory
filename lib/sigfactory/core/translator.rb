@@ -293,6 +293,19 @@ module Sigfactory
       private
 
       def attach_foreign_attr_writes!
+        # An alias can invoke a generated writer under any name, even
+        # without a trailing '='. The first edge out of the writer also
+        # covers chains of aliases and inherited calls. Keep the unknown
+        # value on that field alone, including when the caller is foreign.
+        @aliases.each do |entry|
+          original = entry.old_name.to_s
+          next unless original.end_with?("=")
+
+          name = original.delete_suffix("=")
+          next unless @all_attr_writer_names.include?(name)
+
+          @foreign_attr_writes[name] << IvarWrite.new(name: "@#{name}", rhs: Lit.new(ty: :unknown))
+        end
         return if @foreign_attr_writes.empty?
 
         @classes.map! do |cls|

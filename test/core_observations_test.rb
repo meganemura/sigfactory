@@ -187,4 +187,26 @@ class CoreObservationsTest < Minitest::Test
       refute_equal field.type, row.derived, body
     end
   end
+
+  def test_an_aliased_writer_blocks_only_the_affected_field
+    fields = %w[@x @other].map { |name| Item.new("Cart", name, "nil | ::Float", false) }
+    [["alias y= x=", "self.y = :bad"], ["alias_method :y=, :x=", "self.y = :bad"],
+     ["alias store x=; alias save store", "save(:bad)"]].each do |declaration, call|
+      source = <<~SOURCE
+        class Cart
+          attr_writer :x
+          #{declaration}
+          def read
+            @other = 1.5
+            @x = 1.5
+            #{call}
+            @x
+          end
+        end
+      SOURCE
+      target, other = Sigfactory::CoreObservations.collect(fields, [], { "cart.rb" => source })
+      assert_nil target.derived, declaration
+      assert_equal fields.last.type, other.derived, declaration
+    end
+  end
 end
