@@ -6,6 +6,7 @@ A String as the value of a model's integer primary key: `Parcel.where(id: params
 
 Where a model has the implicit id column and its class body does not set the primary key, the id takes a String where it takes an Integer.
 Active Record hands the value to the key's type, whose `serialize` reads a numeric String as its `to_i` and any other String as no value.
+Numeric is Active Model's word for a String that starts with a number, after spaces and a sign if any: `"12-blue"` is 12 too.
 So a String finds the record an Integer finds, or no row, and the result has the same type: `find` gives the record or raises `RecordNotFound`, `find_by` gives the record or nil, and `where` gives the relation.
 
 The contract writes no signature itself.

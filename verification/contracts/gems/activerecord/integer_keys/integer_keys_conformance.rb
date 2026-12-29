@@ -87,7 +87,7 @@ Contracts::Conformance.run("integer_keys", database: :memory, plan: :required) d
       own = home.id.to_s
       box.where(key => own).order(:id).to_a == box.where(key => home.id).order(:id).to_a && box.where(key => own).count == 2 &&
         box.find_by(key => other.sigfactory_key_shelf_id.to_s) == other && box.find_by!(key => other.sigfactory_key_shelf_id.to_s) == other &&
-        box.where(label: "other").find_by(key => own).nil?
+        box.where(label: "other").find_by(key => own).nil? && box.where(key => " #{own}-blue").count == 2
     end
     held << "foreign_key"
     check.holds("a String that is no number, and one out of range, finds no row by a foreign key, one that names none included") do
