@@ -390,6 +390,22 @@ class CheckHandTest < Minitest::Test
     assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
   end
 
+  def test_stub_inputs_keep_positional_order_and_reject_uncertain_keywords
+    inputs = lambda do |source|
+      call = Prism.parse(source).value.statements.body.first
+      CheckHand.stub_inputs(call.arguments.arguments)
+    end
+    assert_equal inputs.call(%q[tag('box', 16)]), inputs.call(%q[tag("box", 0x10)])
+    refute_equal inputs.call("tag(false)"), inputs.call("tag(nil)")
+    refute_equal inputs.call("tag(true)"), inputs.call("tag(false)")
+    refute_equal inputs.call('tag("16")'), inputs.call("tag(16)")
+    refute_equal inputs.call("tag(1, 2)"), inputs.call("tag(2, 1)")
+    assert_nil inputs.call("tag(key: 1, key: 2)")
+    assert_nil inputs.call("tag(key:)")
+    assert_nil inputs.call("tag(**options)")
+    assert_nil inputs.call("tag(key: lookup)")
+  end
+
   def test_equivalent_literals_and_open_alternatives_allow_a_replacement
     [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
      ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|
