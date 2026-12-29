@@ -8728,3 +8728,20 @@ identified body. The 28 paid cases split into 16 other block sites and
 12 unidentified. No new answers, signatures or product comparisons.
 Four-app replay at 393 decisions stays original 1300/1028/262 and fixed
 1343/1071/266.
+
+### 510 — Forwarded gem blocks and retrospective
+
+Follow a literal-named method definition to its inline proc or lambda,
+or one passed from a preceding single local assignment in the same
+statement list. Match the original name and block line. Reject ambiguous
+bodies, rebinding, reflective local access and computed names. Four-app
+replay left the 44 other block sites unresolved. No new product comparison.
+
+Rounds 501–510: at 393 decisions original stayed 1300/1028/262. Fixed
+moved from 391+950 to 394+949 (1341/1069/264 to 1343/1071/266). Only
+bundled gem RBS changed the total. The three source-body experiments
+added zero. Leave that route. The gap remains 2198. Among unresolved
+projected targets after decisions, 714 have dependencies without local
+stops, followed by complex calls 265 and absent callers 235. Next trace
+shared missing producers behind those 714 and implement propagation
+from common inputs. Keep review requirements separate from value edges.

@@ -174,9 +174,45 @@ module Chain
       end
     end
 
+    def forwarded_bodies(nodes)
+      bodies = Hash.new { |h,k| h[k] = [] }
+      nodes.grep(Prism::StatementsNode).each do |scope|
+        bindings = {}
+        scope.body.each do |stmt|
+          if Prism::LocalVariableWriteNode === stmt
+            bindings[stmt.name] = stmt.value if stmt.depth.zero?
+            next
+          end
+          next unless Prism::CallNode === stmt && %i[define_method define_singleton_method].include?(stmt.name)
+          args = stmt.arguments&.arguments
+          next unless args && args.first && (Prism::SymbolNode === args.first || Prism::StringNode === args.first)
+          expr = if args.size == 2 && !stmt.block
+                   args.last
+                 elsif args.one? && Prism::BlockArgumentNode === stmt.block
+                   stmt.block.expression
+                 end
+          if Prism::LocalVariableReadNode === expr
+            next unless expr.depth.zero?
+            writes = nodes.count { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) && n.name == expr.name }
+            next unless writes == 1
+            next if nodes.grep(Prism::CallNode).any? { |c| %i[binding eval local_variable_set].include?(c.name) }
+            expr = bindings[expr.name]
+          end
+          block = case expr
+                  when Prism::LambdaNode then expr
+                  when Prism::CallNode
+                    expr.block if !expr.receiver && !expr.arguments && %i[proc lambda].include?(expr.name) && Prism::BlockNode === expr.block
+                  end
+          next unless block
+          bodies[[block.location.start_line,args.first.unescaped]] << block
+        end
+      end
+      bodies
+    end
+
     def gem_literal(source,line,message)
       @gem_defs ||= {}
-      index,sites = @gem_defs[source] ||= begin
+      index,sites,forwarded = @gem_defs[source] ||= begin
         tree = Prism.parse_file(source)
         return :unreadable unless tree.success?
         nodes = ResponseRoute.nodes(tree.value)
@@ -184,9 +220,9 @@ module Chain
         sites = nodes.grep(Prism::CallNode).group_by do |call|
           Prism::BlockNode === call.block ? call.block.location.start_line : call.location.start_line
         end
-        [defs,sites]
+        [defs,sites,forwarded_bodies(nodes)]
       end
-      entries = index.fetch([line,message],[])
+      entries = index.fetch([line,message],[]) + forwarded.fetch([line,message],[])
       if entries.empty?
         calls = sites.fetch(line,[])
         generators = calls.select { |c| %i[define_method define_singleton_method].include?(c.name) }

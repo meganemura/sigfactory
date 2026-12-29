@@ -82,6 +82,30 @@ class NominalContractsTest < Minitest::Test
     assert_nil run.call("[external].reverse")
   end
 
+  def test_forwarded_gem_block
+    Dir.mktmpdir do |dir|
+      source = File.join(dir,"shop.rb")
+      File.write(source,<<~RUBY)
+        class Shop
+          price = proc { 1 }
+          define_method(:price, &price)
+          define_method(:label, -> { :hat })
+          changed = proc { 2 }
+          changed = other
+          define_method(:stock, changed)
+          unknown = proc { 3 }
+          define_method(name, unknown)
+        end
+      RUBY
+      scan = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+      assert_equal "::Integer",scan.gem_literal(source,2,"price")
+      assert_equal "::Symbol",scan.gem_literal(source,4,"label")
+      assert_equal :other_block,scan.gem_literal(source,5,"stock")
+      assert_equal :other_block,scan.gem_literal(source,8,"unknown")
+      assert_equal :other_block,scan.gem_literal(source,2,"other")
+    end
+  end
+
   def test_generated_gem_exits
     Dir.mktmpdir do |dir|
       source = File.join(dir,"shop.rb")
