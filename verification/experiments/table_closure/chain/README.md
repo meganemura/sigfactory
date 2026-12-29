@@ -4822,3 +4822,14 @@ selector family, 103 other, 50 format, 31 potential block value,
 four boolean and three receiver candidates. These are direct counts,
 not propagation. A break with a value can change even the result of
 a standard iterator. No category establishes lookup or a type.
+
+### 222. Indexed bodies for the two largest callback groups
+
+Run callback_bodies.rb. Among the 103 other targets, 49 lack a
+syntactic receiver destination, 28 lack a matching indexed owner,
+eight have opaque definitions, 13 have a single app definition by
+indexed owner and five match a locked gem body and line. Defer the
+18 body candidates. All 50 format targets match locked definitions.
+Lookup remains conditional. In particular the selected response
+callback may supply the normal result, independent of the return of
+the outer registration block.

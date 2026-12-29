@@ -48,7 +48,7 @@ module Chain
             scans[i].classify_result(graph.rows.fetch(id)) if id.start_with?("m:") && kinds[id] == :complex_call
           end
         end
-        p rows.size, rows.map(&:first).tally, rows.map(&:last).tally
+        p rows.tally
       end
     end
   end
