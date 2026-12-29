@@ -203,3 +203,8 @@ raise unless [0, tea].one? { |x| break :exit if x == tea; x } == :exit
 raise unless [0, "", tea].one? { |x| break :exit if x == tea; x } == false
 raise unless [nil, tea].all? { |x| break :exit if x == tea; x } == false
 raise unless [false, tea].none? { |x| break nil if x == tea; x }.nil?
+
+results = (0..2).map do |i|
+  [0, tea].insert(i, :stop).one? { |v| break :payload if v == :stop; v }
+end
+raise unless results == [:payload, :payload, false]
