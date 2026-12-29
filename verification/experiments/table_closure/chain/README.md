@@ -5884,3 +5884,14 @@ also falls in this last group. None of these seven includes nil
 in its current candidate tags. Order is lexical, not reachability.
 A constructor may return early, and templates or generated readers
 may access a field absent from this scan.
+
+### 309. Reader candidates outside Ruby bodies
+
+Run base_readers.rb with the four root/project/probe-directory triples.
+Of the 41 fields without an explicit owner read or initializer store,
+34 have a same-name read in at least one ERB template in that app.
+33 of those have no matching method in the recorded lookup chain and
+one has a method without a matching literal reader declaration at its
+source line. The remaining seven have neither signal. Tag extraction
+is heuristic and 16 joined fragments failed parsing. Name overlap does
+not establish a render path or initialization order. No credit.
