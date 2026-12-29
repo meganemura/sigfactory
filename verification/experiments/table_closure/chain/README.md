@@ -5034,3 +5034,26 @@ With PaidLimits.measure reserved: 4, the fixed budget gives 343+949,
 172 slots, 144 external, 73 reviews, four premises. Without A the
 same counts are 343+953, 1024 and 262. Direct-stop ceiling remains
 2036. The review-only ceiling is 3036+389+4=3429.
+
+### 235. Candidate elimination and logical guard sites
+
+Run guard_table.rb. Use the full eligible table and a conditional
+candidate language of one nominal class or boolean with optional nil.
+Propagate literal evidence through identity links, never from a
+receiver to its call result. Repeatedly delete unsupported candidates,
+conflicting known alternatives and users of deleted sources. This is
+a restricted language. A conflict need not rule out a broader union.
+Keep existing graph premises including complete writes and callers.
+No external contract, test observation or product type seeds a class.
+
+The four tables stabilize after 3,3,3,4 deletion passes. 3133 rows
+drop and 790 remain. Of those, 408 have 525 unknown incoming edges.
+Under one all-path logical guard per target, each independently
+unknown boundary must be checked to retain its own candidate. One
+guard there suffices for its incoming alternatives. Thus 408 are
+necessary and sufficient in this model. This is not a physical
+insertion count or a guarantee that checks pass. Supporting a field
+may require guarding several writes. No checks are installed.
+Support including the guarded row: 366 reach one, 26 two, ten three,
+five four and one six. Union 448, leaving 342 outside guard reach.
+Guards do not prove dispatch. No guarded type enters the score.
