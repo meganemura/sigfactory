@@ -1642,3 +1642,18 @@ The syntax check cannot establish stable binding, constant resolution,
 runtime dispatch, absence of indirect writes or complete object histories.
 This replaces two guessed labels by explicit conditional obligations.
 It does not remove the seven holds or validate a signature.
+
+### Testing query origins beyond the selected writers
+
+Run chain/query_inventory.rb with the same roots. Among 517 field rows,
+506 have a visible store in the graph. Six pass the optional origin
+check, all in one application. Four use where then first and two use
+a local from find_by. All six match reference labels after extraction.
+This includes the original two examples. Two more fields mix recognized
+and unrecognized writes. A third combines two models and cannot use
+a single model tag. StoreOrigin.combined requires a common bound.
+
+Across 71 syntactic find_by sends in the input, 27 pass the direct
+lookup checks. Remaining receiver shapes are 29 calls, 12 implicit,
+two variables and one rejected constant. Successful lookup alone
+does not establish a field bound or identify the eventual use.
