@@ -291,6 +291,20 @@ class BlockTypesTest < Minitest::Test
     assert_equal({ "other" => "::String" }, blocks_of(text))
   end
 
+  def test_a_module_can_be_added_to_a_builtin_outside_its_class_body
+    text = <<~APP
+      module Split
+        def method_missing(*) = [4.5, 9]
+      end
+      Integer.include(Split)
+      class Desk
+        def one = yield(3)
+        def two = yield(3, 1)
+      end
+    APP
+    assert_equal({ "two" => "::Integer, ::Integer" }, blocks_of(text))
+  end
+
   # A module that the text does not show may answer it on the class it goes
   # into, and on any where the text does not say the class.
   def test_an_object_whose_class_takes_a_module

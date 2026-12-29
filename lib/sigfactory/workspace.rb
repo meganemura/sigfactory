@@ -8394,23 +8394,27 @@ module Sigfactory
       missing = answering.flat_map { gives.call(_1) }
       open ||= missing.any? { _1.owners.nil? } || texts.each_value.any? { _1.include?("delegate_missing_to") }
       apart = missing.flat_map { _1.owners || [] }.map { _1.delete_prefix("::") }.uniq
-      # Ruby also asks nil and the booleans for to_ary. For a built-in
-      # class the app may supply the conversion through method_missing
-      # without ever writing its name. Not every core ancestor is in the
-      # app's signatures.
-      core = (apart & %w[Object BasicObject Kernel Numeric Enumerable Comparable]).empty?
+      # Ruby asks nil and booleans too. A module can supply a conversion
+      # through method_missing without spelling to_ary. The project's
+      # signatures need not list a built-in class that includes it. Only
+      # a different concrete class known to Ruby rules out that path.
+      separate = apart.all? do |name|
+        %w[TrueClass FalseClass NilClass].include?(name) || BlockTypes::WHOLE.include?("::#{name}")
+      end
       lambda do |arm|
         next false if open
         unless BlockTypes.whole?(arm)
           next arm.match?(/\A(?:::[A-Z]\w*)+\z/) && writer.handed_whole?(arm.delete_prefix("::"), apart)
         end
 
-        owners = case arm
-                 when "nil" then ["NilClass"]
-                 when "bool" then %w[TrueClass FalseClass]
-                 else [arm.delete_prefix("::").partition("[").first]
-                 end
-        core && owners.none? { |owner| apart.any? { |name| name == owner || writer.meet?(owner, name, :instance) } }
+        next false unless separate
+
+        case arm
+        when "nil" then !apart.include?("NilClass")
+        when "bool" then (apart & %w[TrueClass FalseClass]).empty?
+        when "::Date", "::DateTime" then (apart & %w[Date DateTime]).empty?
+        else !apart.include?(arm.delete_prefix("::").partition("[").first)
+        end
       end
     end
 

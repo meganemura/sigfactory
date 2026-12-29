@@ -38,3 +38,38 @@ end
   CODE
   CASES << converted("Implicit conversion of #{owner}", value, text)
 end
+
+# No method in these modules spells the conversion. The receiver's
+# built-in class need not have an entry in a plain project's signatures.
+SPLIT = <<~CODE
+  module Split
+    def method_missing(*) = [4.5, 9]
+  end
+CODE
+NESTED = "def (yield 3).stamp; end"
+INCLUDED = "Integer.include(Split)"
+CASES << converted("Included in an integer", "3", SPLIT + INCLUDED, body: NESTED)
+CASES << converted("Included above an integer", "3", SPLIT + "Numeric.include(Split)", body: NESTED)
+CASES << converted("Prepended to an integer", "3", SPLIT + "Integer.prepend(Split)", body: NESTED)
+CASES << converted("Included through an alias", "3", SPLIT + "Item = Integer; Item.include(Split)", body: NESTED)
+CASES << converted("Attached by the module", "3", SPLIT + "Split.send(:append_features, Integer)", body: NESTED)
+CASES << converted("Included via a second module", "3", SPLIT + "module Unit; include Split; end; Integer.include(Unit)", body: NESTED)
+CASES << converted("Same name on a second owner", "3", SPLIT + INCLUDED,
+                   other: "class Note; def visit; yield 4.5; nil; end; end; ")
+%w[nil true false].each do |value|
+  CASES << converted("Module on #{value}", value, SPLIT + "#{value.capitalize}Class.include(Split)", body: "def (yield #{value}).stamp; end")
+end
+CASES << converted("Included by name", "3", SPLIT + "Integer.send(:include, Split)", body: NESTED)
+CASES << converted("Absolute names", "3", SPLIT + "::Integer.include(::Split)", body: NESTED)
+CASES << converted("Separate file", "3", "", body: NESTED)
+CASES.last[1] = { "a.rb" => SPLIT + INCLUDED + "\n", "b.rb" => CASES.last[1] }
+{ "String" => '"box"', "Hash" => "({})", "Range" => "(1..3)", "Integer" => "3" }.each do |klass, value|
+  mix = <<~RUBY
+    module Split
+      def respond_to_missing?(name, *) = name == ["to", "ary"].join("_").to_sym || super
+      def method_missing(name, *) = name == ["to", "ary"].join("_").to_sym ? [4.5, 9] : super
+    end
+    #{klass}.include(Split)
+  RUBY
+  CASES << converted("Only the implicit conversion on #{klass}", value, mix, body: "def (yield #{value}).stamp; end")
+end
