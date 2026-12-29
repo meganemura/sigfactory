@@ -6460,3 +6460,14 @@ and call-ended plus other exits 4/0/0. No literal callback exit
 matched. Collector.response can select a variant or a fallback and
 a bare registration is not a proof of a nil result. The remaining
 39 with nested sends are below threshold. No credit.
+
+### 355. Agreement across multiple indexed definitions
+
+Run multiple_results.rb with four root/project/probe-directory/gems
+tuples. Of 143, at least one required definition lacks a unique
+matching def for 94/91/30. Of 49 fully matched, 42/38/14 have differing
+tail categories or messages, five have a common coarse form and two
+have a common send name. No target has matching literal sets for every
+required name. Of 372 distinct indexed positions, 80 unmatched and
+seven literal-shaped. Coarse syntax agreement does not imply type
+agreement. No credit.
