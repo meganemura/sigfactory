@@ -6439,3 +6439,14 @@ def 16/16/7, reads 5, begin 4, explicit control 2, memoization 1 and
 self 1. No direct literal or constant-constructor endpoint. This
 screen follows names without validating receivers, block behavior,
 arity or dispatch. No credit. Examine the 60 conditional tails.
+
+### 353. Conditional exits behind indexed names
+
+Run residual_branches.rb with the same tuples. Of 60 conditional
+targets, 43/3/4 reach a negotiate_format assignment with a call and
+implicit nil among the syntactic alternatives. Rails respond_to
+can raise on negotiation failure and conditionally invoke a response
+on success. Ten have block_given? predicates: four indirect, five
+block arguments and one direct inline block. Seven other conditions.
+No target has literal evidence for all leaves. The name-based trail
+does not establish dispatch or execution. No credit.
