@@ -9239,3 +9239,21 @@ gives 706 + 676 = 1382 (1109 excluding actions, 270 currently untyped).
 Costs are 115 external, 170 slot, 104 reviews and four A decisions. This
 is a sensitivity trial under reselection, not a new official score. No
 concrete labels or shared signatures were added.
+
+### 545 — Nullary shipped members
+
+BundledNullary restricts the 54 direct inputs to unique, complete,
+non-generated members with a nullary shape and a fixed nominal or boolean
+return. Check configured withdrawals, late-filtered lookup, original name,
+locked package and path, and the matching def line with no parameters.
+The four project configurations withdraw no premises. The shape/definition
+filter rejects 33 and the result filter rejects four. The remaining 17
+inputs represent eight distinct owner/method keys and 25 distinct contract
+assumption sentences. None is assumption-free. Tokens do not preserve
+per-occurrence argument or block information. This gate does not certify
+individual calls or the remaining product member guards.
+
+Granting just these inputs in the separate availability trial yields
+402 + 950 = 1352 (1079 excluding actions, 264 currently untyped), with
+132 external, 161 slot, 96 review and four A decisions. No concrete labels
+or signatures added to the official run.
