@@ -485,7 +485,8 @@ jobs:
       # Every row the Reviews workflow kept, since a new case moves the ones
       # after it to another shard, and then what this shard kept before, for
       # a rerun.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: combined
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
           key: probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
@@ -499,6 +500,19 @@ jobs:
           restore-keys: |
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # Only the single wiring job can switch partitions. Read a shard
+      # already published on main if the full cache is still pending.
+      - id: early
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: >-
+          github.workflow == 'CI' && github.event_name == 'pull_request' &&
+          needs.changes.outputs.probe_smoke == 'true' && steps.key.outputs.head == steps.key.outputs.trees &&
+          !startsWith(steps.combined.outputs.cache-matched-key, format('probes-all-{0}-{1}-', hashFiles('bin/probe'), steps.key.outputs.head))
+        continue-on-error: true
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-early-2of12-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-any
+          restore-keys: probes-early-2of12-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-
       # A row that does not parse stops bin/probe, and a kept cache cannot be
       # written again. Without the row, the case runs.
       - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
@@ -507,7 +521,7 @@ jobs:
       # A case that holds here cannot fail the job, so its base does not run
       # (--new-holes), which halves a run that finds no rows. The Reviews
       # workflow runs both sides in full after the merge.
-      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/20 test/probes
+      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes ${{ steps.early.outcome == 'success' && steps.early.outputs.cache-matched-key && '--stable-shops --shard 2/12' || format('--shard {0}/20', matrix.shard) }} test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()

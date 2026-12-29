@@ -171,6 +171,14 @@ jobs:
       # rows of every commit would pile up in each cache.
       - if: always()
         run: if [ -d "$SIGFACTORY_PROBE_CACHE" ]; then find "$SIGFACTORY_PROBE_CACHE" -name '*.json' ! -newer "$RUNNER_TEMP/started" -delete; fi
+      # A wiring check on unchanged code can read this early shard
+      # while the remaining eleven are still filling the combined cache.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: success() && matrix.shard == 2
+        continue-on-error: true
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-early-2of12-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.after }}-${{ github.sha }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
