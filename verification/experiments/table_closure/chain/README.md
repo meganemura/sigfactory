@@ -4629,3 +4629,14 @@ perfect dispatch for all finite rows cannot clear 40. Next question:
 can a single proof of cache provenance and lookup stability cover
 multiple selectors across both framework readers? Check the joint
 ceiling with argument shape before attempting any waiver.
+
+### 207. Sharing a cached-reader premise
+
+Run shared_readers.rb. In a separate sensitivity run, suppose both
+cached readers always yielded the class constructed on a miss. The
+strict sets still contain unknown. With the pinned body and binding
+checks, matched steps rise from 6 to 76, but whole rows only from
+5 to 25. 66 steps fail the current shape check (not necessarily
+invalid calls), 23 remain opaque and 1512 unknown. Defer the reader
+premise alone (+20). A truthy value installed by a setter can bypass
+the constructor entirely. No review is removed.
