@@ -6567,3 +6567,15 @@ targets have mixed states. None of the homogeneous groups has a structurally
 closed first result. A candidate can coexist with leaks. The 63 distinct
 application-indexed owner/side/name keys support at most four targets each.
 No credit. End this three-round investigation and move to constant receivers.
+
+### 364 — Constant-start dispatch and constructor incidence
+
+Among 128/116/36 targets, screen relative first components against nested
+names anywhere in the recorded inventory, including pending autoloads and
+noncanonical bindings. Require each canonical prefix before source lookup.
+Possible shadowing accounts for 66/65/24 (an overestimate, not lexical
+resolution), unlocated 25/19/4, gem 28/23/5, app 3/3/1, other 1/1/0 and
+mixed 5/5/2. Independently 52/41/6 direct and 13/13/4 continued targets have
+at least one initial new. The rest split into 35 direct and 28 continued.
+Next test constructor ownership for those 65. A class can override new to
+return an unrelated object. No type or review credit from spelling.
