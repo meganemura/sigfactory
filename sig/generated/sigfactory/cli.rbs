@@ -813,6 +813,24 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_handed_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a column that is nil on a record
+    # with no row, in a def whose every caller hands it a loaded one
+    # (LoadedArguments).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_new_records: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a nil that are gone once the
+    # checker reads the files with something else at the places.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs files: Hash[String, String]
+    # @rbs places: Hash[String, Array[FilteredLists::place]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[FilteredLists::place]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_edited: (Project, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, String], Hash[String, Array[FilteredLists::place]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The parameters among the ones waiting that no caller hands a nil the
     # check would name there, once the settled ones hold none.
     # @rbs project: Project
@@ -907,6 +925,21 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The reads of a value in each file that is no nil there, by what Guarded
+    # and BuiltValues say.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs all: Hash[String, String]
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Hash[String, String], Array[String]) -> Hash[String, Array[FilteredLists::place]]
+    def settled_reads: (Project, Facts, Hash[String, String], Array[String]) -> Hash[String, Array[FilteredLists::place]]
+
+    # Yields while the checker reads the notes that go with those reads.
+    # @rbs project: Project
+    # @rbs &block: () -> T
+    # : [T] (Project) { () -> T } -> T
+    def with_held_reads: [T] (Project) { () -> T } -> T
 
     # @rbs project: Project
     # @rbs facts: Facts

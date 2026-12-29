@@ -24,6 +24,7 @@ require_relative "patch_leaks"
 require_relative "permission"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
+require_relative "refusals/loaded_arguments"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
@@ -2279,7 +2280,7 @@ module Sigfactory
       hints = [] #: Array[[Diagnostic, (Call | Read)?]]
       found = project.with_pages_as_files do
         @page_texts = project.page_texts
-        without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+        without_new_records(project, facts, without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil)))
       ensure
         @page_texts = {}
       end
@@ -2490,7 +2491,47 @@ module Sigfactory
       settled = settled.select(&:refused)
       return checked if settled.empty?
 
-      read = settled.group_by(&:path).to_h { |path, taken| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, taken.flat_map { HandedNils.edits(_1) })] }
+      without_edited(project, checked, files, settled.group_by(&:path).transform_values { |taken| taken.flat_map { HandedNils.edits(_1) } })
+    end
+
+    # The diagnostics without the refusals of a column that is nil on a record
+    # with no row, in a def whose every caller hands it a loaded one
+    # (LoadedArguments).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_new_records(project, facts, checked)
+      decided = (@decisions&.parameters || []).select { LoadedArguments.record(_1.type) }
+      rows = checked.map(&:first).select { HandedNils.may?(_1) }
+      return checked if decided.empty? || rows.empty?
+
+      files = ruby_texts(project)
+      read = LoadedArguments.new(files, decided, rows)
+      settled = read.settled(calls_named(project, facts, files.keys)) do |places|
+        # A caller may read its record behind a nil that the check settles, as
+        # `current_customer.orders` is behind a guard.
+        kept = settled_reads(project, facts, files, places.keys)
+        shapes = literal_shapes(project, facts, files.slice(*places.keys), places.to_h { |path, found| [path, kept.fetch(path) + found] })
+        project.asking(true)
+        with_held_reads(project) { read_again(project, shapes.filter_map { |path, one| (text = one.written) && [path, text] }.to_h, checked).last }
+      ensure
+        project.asking(false)
+      end
+      return checked if settled.empty?
+
+      without_edited(project, checked, files, settled.group_by(&:path).transform_values { |taken| taken.flat_map { read.edits(_1) } })
+    end
+
+    # The diagnostics without the refusals of a nil that are gone once the
+    # checker reads the files with something else at the places.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs files: Hash[String, String]
+    # @rbs places: Hash[String, Array[FilteredLists::place]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[FilteredLists::place]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_edited(project, checked, files, places)
+      read = places.to_h { |path, edits| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, edits)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.select { HandedNils.may?(_1) }.to_set
@@ -2722,13 +2763,7 @@ module Sigfactory
       all = ruby_texts(project)
       return checked if refused.empty?
 
-      built = built_values(project, facts)
-      # A pass before this one may have the checker read the file in another
-      # form, where the places of the file as it is written are elsewhere.
-      reads = refused.keys.to_h do |path|
-        text = all.fetch(path, "")
-        [path, FilteredLists.moved((@own_reads || {}).fetch(path, []), (@own_texts || {}).fetch(path, text), text) + built.reader_edits(path, text)]
-      end #: Hash[String, Array[FilteredLists::place]]
+      reads = settled_reads(project, facts, all, refused.keys)
       files = all.slice(*refused.keys)
       return checked if files.empty?
 
@@ -2736,13 +2771,39 @@ module Sigfactory
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
-      with_reads = @held_with_reads
-      project.held_at(with_reads) if with_reads
-      texts, after = read_again(project, texts, checked)
-      as_written = @held
-      project.held_at(as_written) if as_written
+      texts, after = with_held_reads(project) { read_again(project, texts, checked) }
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The reads of a value in each file that is no nil there, by what Guarded
+    # and BuiltValues say.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs all: Hash[String, String]
+    # @rbs paths: Array[String]
+    #: (Project, Facts, Hash[String, String], Array[String]) -> Hash[String, Array[FilteredLists::place]]
+    def settled_reads(project, facts, all, paths)
+      built = built_values(project, facts)
+      # A pass before this one may have the checker read the file in another
+      # form, where the places of the file as it is written are elsewhere.
+      paths.to_h do |path|
+        text = all.fetch(path, "")
+        [path, FilteredLists.moved((@own_reads || {}).fetch(path, []), (@own_texts || {}).fetch(path, text), text) + built.reader_edits(path, text)]
+      end
+    end
+
+    # Yields while the checker reads the notes that go with those reads.
+    # @rbs project: Project
+    # @rbs &block: () -> T
+    #: [T] (Project) { () -> T } -> T
+    def with_held_reads(project, &block)
+      with_reads = @held_with_reads
+      project.held_at(with_reads) if with_reads
+      yield
+    ensure
+      as_written = @held
+      project.held_at(as_written) if as_written
     end
 
     # @rbs project: Project
