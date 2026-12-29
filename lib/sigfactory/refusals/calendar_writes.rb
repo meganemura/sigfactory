@@ -85,6 +85,22 @@ module Sigfactory
       model.key_attribute&.name
     end
 
+    # Ruby builds the whole hash before Rails sees it. An unknown splat
+    # can replace an earlier pair, but never a later one.
+    #: (Prism::Node, String) -> bool
+    def self.may_replace?(pair, field)
+      if pair.is_a?(Prism::AssocNode)
+        key = pair.key
+        return true unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
+
+        return key.unescaped == field
+      end
+      return true unless pair.is_a?(Prism::AssocSplatNode)
+
+      hash = pair.value
+      !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, field) }
+    end
+
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
@@ -121,12 +137,14 @@ module Sigfactory
           hash = args.first
           return unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
 
-          hash.elements.each do |pair|
+          hash.elements.each_with_index do |pair, index|
             next unless pair.is_a?(Prism::AssocNode)
             label = pair.key
             next unless label.is_a?(Prism::SymbolNode) || label.is_a?(Prism::StringNode)
 
             field = label.unescaped
+            next if hash.elements.drop(index + 1).any? { may_replace?(_1, field) }
+
             given = call.keywords[field]
             given ||= "::Integer" if pair.value.is_a?(Prism::IntegerNode)
             given ||= "::Float" if pair.value.is_a?(Prism::FloatNode)

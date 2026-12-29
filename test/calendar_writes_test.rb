@@ -61,6 +61,22 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [3, 4, 5], rows.map(&:line).sort
   end
 
+  def test_later_splats_can_replace_a_numeric_key_before_assignment
+    body = <<~RUBY
+      safe = { id: Time.now }
+      order.attributes = { id: 46, **safe }
+      order.attributes = { **safe, id: 46 }
+      order.attributes = { id: 46 }
+      order.attributes = { id: Time.now }
+      order.attributes = { "id" => 46, **{"id" => Time.now} }
+      order.attributes = { id: 46, **{id: Time.now} }
+      order.attributes = { placed_at: 46, **{placed_at: Time.now} }
+      order.attributes = { id: 46, **{total: 12} }
+    RUBY
+    models = Shop.facts.models.map { |m| m.name == "Order" ? m.with(primary_key: "placed_at") : m }
+    assert_equal [5, 6, 11], diagnostics(body, Shop.facts.with(models: models)).map(&:line).sort
+  end
+
   def test_dates_and_times_retain_numbers_from_writes_and_projections
     found = diagnostics(<<~RUBY)
       c = Coupon.new
