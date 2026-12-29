@@ -9274,3 +9274,23 @@ site and witness counts per token retains seven and yields 400 + 948 =
 Both remain conditional on shipped assumptions and outstanding guards.
 No new official labels. After three rounds the body/shape checks have not
 moved A. Leave this family and investigate sharing receiver evidence.
+
+### 547 — Reuse reflected results during nominal dispatch
+
+ReflectedDispatch runs the 542 and 543 hypotheses at actual nullary sends
+after owner resolution, preserving existing established answers. Cache by
+owner and name inside one app. Count distinct offsets, including attempts
+where a later step fails. No blanket external grants. The ordinary fixed
+point tries 53 reader keys at 67 offsets, reusing 13 keys. Conditional
+replay 400 + 948 = 1348 (1076 excluding actions, 267 currently untyped),
+144 external, 176 slots, 69 reviews and four A. No net review saving.
+
+After inference, the sole new single label (bool) matches the product.
+Of 13 new internal unions, three match ignoring order. Nine allow nil
+where the product says String. A representative getter forwards a NOT
+NULL column without a default. Presence validation is not initialization.
+The replay is wider for saved records, while applying the saved-only
+answer to an unset new record would be wrong. One optional association
+chain lacks the product's unsaved interface refinement. A plain model
+in product notation denotes a saved row, so the nominal result alone is
+insufficient for export. Keep all unions internal and separate from A.
