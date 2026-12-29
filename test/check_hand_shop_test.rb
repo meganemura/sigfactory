@@ -224,6 +224,32 @@ class CheckHandShopTest < Minitest::Test
     assert_equal 2, draft.call("Integer", model.with(replaced: { "id" => "Other" })).size
   end
 
+  def test_redirected_id_preserves_the_unsaved_read_site
+    path = "ticket.rb"
+    callback = Sigfactory::Facts::Callback.new(chain: "validate", kind: "before", condition: nil,
+                                              method: "inspect_key", path: nil, line: nil)
+    place = Sigfactory::Facts::Place.new(path:, line: 2)
+    base = Shop.facts.models.first
+    id = base.attributes.first.with(name: "id", reads: "::Integer", null: false)
+    code = id.with(name: "code", reads: "::String")
+    unsaved = base.unsaved.with(callbacks: [callback], defined: { "inspect_key" => place })
+    model = base.with(name: "Ticket", primary_key: "code", attributes: [id, code], replaced: {}, unsaved:)
+    Dir.mktmpdir do |root|
+      File.write(File.join(root, path), "class Ticket\n  def inspect_key\n    self.id\n  end\nend\n")
+      check = lambda do |type, target|
+        text = "class Ticket\n  def id: () -> #{type}\nend\n"
+        CheckHand.reader_nils(root, [target], Sigfactory::HandLines.claims("sig/key.rbs" => text))
+      end
+      assert_equal 1, check.call("Integer", model.with(primary_key: "id")).size
+      rows = check.call("String", model)
+      assert_equal 1, rows.size
+      assert_includes rows.first, "ticket.rb:3 (validate > inspect_key)"
+      assert_empty check.call("String?", model)
+      assert_empty check.call("String", model.with(replaced: { "id" => "Other" }))
+      assert_empty check.call("String", model.with(unsaved: unsaved.with(callbacks: [])))
+    end
+  end
+
   def test_handwritten_readers_can_hide_nil_in_callbacks_and_scoped_associations
     path = "appointment.rb"
     callback = Sigfactory::Facts::Callback.new(chain: "validate", kind: "before", condition: nil,
