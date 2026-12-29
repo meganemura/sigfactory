@@ -6,8 +6,8 @@ module Sigfactory
   # code, not of an app.
   #
   # `Open3.capture2e(env, "git", "clone")`: the first argument may be a hash of
-  # environment variables, as `Process.spawn` takes it, and the signatures
-  # know only strings.
+  # environment variables. Even signatures that accept this hash can
+  # omit spawn options such as chdir.
   #
   # `uri.host.present? && uri.path.length`: `URI::Generic#path` is a String or
   # nil, since `mailto:` has no path. The parser gives a path to each URI that
@@ -120,6 +120,12 @@ module Sigfactory
     # @rbs way: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def environment?: (Array[Prism::Node]) -> bool
+
+    # A missing chdir keyword in RBS can mask an invalid directory.
+    # Leave expressions that may implement to_path to the caller.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def possible_path?: (Prism::Node) -> bool
 
     # Whether the node is such a hash, written out or in a local that the
     # block or def around it writes once.

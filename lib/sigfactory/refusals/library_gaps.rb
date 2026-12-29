@@ -12,8 +12,8 @@ module Sigfactory
   # code, not of an app.
   #
   # `Open3.capture2e(env, "git", "clone")`: the first argument may be a hash of
-  # environment variables, as `Process.spawn` takes it, and the signatures
-  # know only strings.
+  # environment variables. Even signatures that accept this hash can
+  # omit spawn options such as chdir.
   #
   # `uri.host.present? && uri.path.length`: `URI::Generic#path` is a String or
   # nil, since `mailto:` has no path. The parser gives a path to each URI that
@@ -161,7 +161,25 @@ module Sigfactory
       options = rest.pop if rest.last.is_a?(Prism::KeywordHashNode)
       return false unless variables?(env, way) && rest.any? && rest.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) || _1.is_a?(Prism::SplatNode) }
 
-      !options.is_a?(Prism::KeywordHashNode) || options.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped) }
+      !options.is_a?(Prism::KeywordHashNode) || options.elements.all? do |pair|
+        next false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped)
+
+        key.unescaped != "chdir" || possible_path?(pair.value)
+      end
+    end
+
+    # A missing chdir keyword in RBS can mask an invalid directory.
+    # Leave expressions that may implement to_path to the caller.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def possible_path?(node)
+      case node
+      when Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SymbolNode, Prism::IntegerNode,
+           Prism::FloatNode, Prism::HashNode, Prism::ArrayNode, Prism::RegularExpressionNode
+        false
+      else
+        true
+      end
     end
 
     # Whether the node is such a hash, written out or in a local that the

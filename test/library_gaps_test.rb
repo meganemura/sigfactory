@@ -15,6 +15,12 @@ class LibraryGapsTest < Minitest::Test
 
   RUN = "Cannot find compatible overloading of method `capture2e` of type `singleton(::Open3)`"
 
+  def test_a_spawn_directory_must_be_a_path
+    call = ->(dir) { %Q[«Open3».capture2e({"A" => "1"}, "ruby", "-v", chdir: #{dir})] }
+    ['"."', 'Pathname.new(".")', "dir"].each { |dir| assert known?(call.call(dir), RUN), dir }
+    %w[nil true false :tmp 1 1.5 {} [] /tmp/].each { |dir| refute known?(call.call(dir), RUN), dir }
+  end
+
   def test_the_environment_of_a_process
     ["out, status = «Open3».capture2e({ \"A\" => \"1\", \"B\" => nil }, \"git\", *rest, chdir: dir)\n",
      "env = { \"A\" => \"\#{1}\" }\n«Open3».capture2e(env, \"git\")\n"].each { assert known?(_1, RUN), _1 }

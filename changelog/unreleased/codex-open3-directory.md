@@ -1,0 +1,1 @@
+- Keep Open3 overload diagnostics when a literal such as an integer or nil is passed as the working directory alongside an environment hash.
