@@ -4,7 +4,7 @@
 # sentences it withdrew, and the split of typed methods by hypothesis.
 require "minitest/autorun"
 require_relative "gamma_split"
-require_relative "../../lib/sigfactory/outline"
+require_relative "../../lib/sigfactory"
 require_relative "../../lib/sigfactory/plain"
 
 class GammaSplitTest < Minitest::Test
@@ -19,6 +19,16 @@ class GammaSplitTest < Minitest::Test
   def test_a_sentence_with_quotes_and_interpolation_reads_back_as_written
     sentence = %(the app never calls "show" or writes \#{x} through a name built at run time)
     assert_equal [sentence], Sigfactory::Plain.withdrawn(GammaSplit.withdraw("", [sentence])).map(&:last)
+  end
+
+  def test_a_withdrawal_does_not_turn_an_unrelated_run_into_a_template
+    sentences = ["ERB::Util is unchanged", "déjà vu", ""]
+    config = GammaSplit.withdraw("", sentences)
+    assert_equal sentences, Sigfactory::Plain.withdrawn(config).map(&:last)
+    files = { "Rakefile" => "Monitor.run { puts 1 }", "config/sigfactory.rb" => config }
+    assert_empty Sigfactory::Redefined.definitions(files)
+    files["Rakefile"] = "ERB.new(source).run"
+    assert_includes Sigfactory::Redefined.definitions(files).map(&:label), "run of a template"
   end
 
   def test_split_by_the_hypotheses_a_type_stands_on
