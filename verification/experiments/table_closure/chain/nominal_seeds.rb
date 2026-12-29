@@ -14,6 +14,7 @@ module Chain
       @modules = table.fetch("modules")
       @constants = table.fetch("constants").to_set
       @shadow = @constants | table.fetch("others",[]) | table.fetch("later",[])
+      @ordinary = table.fetch("others",[]).to_set - table.fetch("later",[])
       @late = late
       @known = known
       @added = {}
@@ -49,6 +50,13 @@ module Chain
         return unless path.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
         name = [nesting.first,path.delete_prefix("::")].compact.join("::")
         return unless @modules.key?(name)
+        if Prism::StatementsNode === node.body
+          node.body.body.grep(Prism::ConstantWriteNode).each do |write|
+            full = "#{name}::#{write.name}"
+            next unless @ordinary.include?(full) && @unique_literals&.include?(write)
+            @literal_constants[full] = LITERALS.fetch(write.value.type)
+          end
+        end
         index_scopes(node.body,[name,*nesting]) if node.body
         return
       when Prism::SingletonClassNode then return
@@ -73,6 +81,29 @@ module Chain
       nil
     end
 
+    def index_literal_writes(tree)
+      @literal_constants = {}
+      @unique_literals = Set.new
+      writes = Hash.new { |h,k| h[k] = [] }
+      ResponseRoute.nodes(tree).each do |n|
+        if Prism::CallNode === n && %i[const_set remove_const autoload].include?(n.name)
+          arg = n.arguments&.arguments&.first
+          return unless Prism::SymbolNode === arg || Prism::StringNode === arg
+          writes[arg.unescaped.to_sym] << n
+        elsif Prism::CallNode === n && %i[eval instance_eval class_eval module_eval].include?(n.name)
+          # Unnamed dynamic definitions remain in the existing A leak census.
+          n.arguments&.slice.to_s.scan(/\b[A-Z]\w*\b/).each { |name| writes[name.to_sym] << n }
+        elsif n.type.to_s.match?(/\Aconstant_.*(write|target)_node\z/)
+          name = n.respond_to?(:target) ? n.target.name : n.name
+          writes[name] << n
+        end
+      end
+      writes.each_value do |list|
+        w = list.first
+        @unique_literals << w if list.one? && Prism::ConstantWriteNode === w && LITERALS.key?(w.value.type)
+      end
+    end
+
     def seed(expr,key,receiver: false)
       return unless expr
       owner = key.first.delete_prefix("::")
@@ -81,6 +112,10 @@ module Chain
         return unless @modules.dig(owner,"class")
         key[1] ? "singleton(::#{owner})" : "::#{owner}"
       when Prism::ConstantReadNode, Prism::ConstantPathNode
+        if Prism::ConstantReadNode === expr && @scopes&.dig(expr,0) == owner
+          literal = @literal_constants&.fetch("#{owner}::#{expr.name}",nil)
+          return literal if literal
+        end
         name = expr.slice.delete_prefix("::")
         unless expr.slice.start_with?("::")
           suffix = "::#{name.split("::").first}"
@@ -95,7 +130,7 @@ module Chain
         return unless expr.name == :new && !expr.block && !expr.safe_navigation?
         return unless Prism::ConstantReadNode === expr.receiver || Prism::ConstantPathNode === expr.receiver
         type = seed(expr.receiver,key)
-        return unless type
+        return unless type&.start_with?("singleton(")
         name = type.delete_prefix("singleton(::").delete_suffix(")")
         "::#{name}" if lookup(name,true,"new") == ["Class",false,0]
       when Prism::LocalVariableReadNode
@@ -108,6 +143,7 @@ module Chain
       g,*rest = row
       copy = Graph.new
       copy.rows.merge!(g.rows)
+      index_literal_writes(tree)
       index_scopes(tree)
       scan(tree)
       defs.each do |key,ds|

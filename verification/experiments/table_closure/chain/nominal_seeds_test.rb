@@ -40,6 +40,24 @@ class NominalSeedsTest < Minitest::Test
     assert_nil resolve.call(names - ["Shop::Item"],["Shop::Item"])
   end
 
+  def test_literal_constant
+    read = lambda do |extra|
+      tree = Prism.parse("class Shop; COST = 1; #{extra}; def cost; COST; end; end").value
+      table = {"modules"=>{"Shop"=>@shop},"constants"=>["Shop"],"others"=>["Shop::COST"]}
+      scan = Chain::NominalSeeds.new(table,Set.new)
+      scan.index_literal_writes(tree)
+      scan.index_scopes(tree)
+      ref = ResponseRoute.nodes(tree).grep(Prism::ConstantReadNode).find { |n| n.name == :COST }
+      scan.seed(ref,["::Shop",false,"cost"])
+    end
+    assert_equal "::Integer",read.call("")
+    assert_nil read.call("COST ||= false")
+    assert_nil read.call("Shop::COST = false")
+    assert_nil read.call("const_set(:COST, false)")
+    assert_nil read.call("const_set(key, false)")
+    assert_nil read.call(%q{class_eval("COST = false")})
+  end
+
   def test_normal_new_only
     assert_equal "::Shop",result("Shop.new")
     assert_nil result("Shop.new { break 1 }")

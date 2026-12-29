@@ -54,7 +54,7 @@ module Chain
         class_aliases(write.value,key,locals)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         type = seed(node,key)
-        Set[type] if type
+        Set[type] if type&.start_with?("singleton(")
       when Prism::IfNode
         left = class_aliases(node.statements,key,locals)
         right = class_aliases(node.subsequent,key,locals)

@@ -8517,3 +8517,20 @@ answer was Float and matched the product after inference. It requires
 fixed definitions and a shared contract. Direct RBS use rose from six
 signatures at twelve slots to seven at thirteen. No unconditional gain.
 Original counts remain 1300/1028/262.
+
+### 496 — Literal constants in the innermost lexical owner
+
+Use the source literal of an immediate constant assignment, restricted
+to unqualified reads in its owning scope and ordinary, non-delayed
+bindings in the fixed table. The table supplies no observed value.
+Require one write by short name across the indexed app. Reject competing
+path writes, reflective stores or removals, autoload and names visible in
+eval arguments. Computed eval remains a leak under fixed definitions.
+An unresolved reflective store name disables this pass for the app.
+
+74 bindings qualified across four apps. Paired replay at 393 decisions
+moved fixed 386+950 to 388+950 (1336/1064/264 to 1338/1066/264).
+Both additional String answers matched after inference. Both rely on
+fixed definitions and body identity. No unconditional gain or follower
+change. Original 1300/1028/262 and seven RBS signatures at thirteen
+slots are unchanged.
