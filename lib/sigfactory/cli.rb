@@ -1210,7 +1210,6 @@ module Sigfactory
         @workspace.computed_files(project, facts).each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: ClosedWorld::OUTSIDE }) : "#{path}:#{line}: #{ClosedWorld::OUTSIDE}") }
       end
       Signatures.memory_associations(written).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
-      Signatures.named_values(facts).keys.sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::ENUM_PREMISE }) : "#{method}: #{KeptInMemory::ENUM_PREMISE}") }
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       read_from_bodies(project, decisions, json:) if facts.infer_types && !decisions.read.empty?
       callers = @workspace.typed_by_callers(facts, decisions)

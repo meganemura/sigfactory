@@ -7,17 +7,10 @@ module Sigfactory
   # a check that refused each of them would refuse right code. So the check
   # reads the signatures with the types that a loaded record has.
   #
-  # The same holds for an enum on a column with no nil (Signatures.named_values):
-  # its reader gives nil only for a stored value past the enum, and code that
-  # calls a method on the value is right.
-  #
   # Pure: texts in, texts out. It knows nothing of the checker or files.
   module KeptInMemory
     # What the check takes for granted of such an association.
     PREMISE: String
-
-    # What the check takes for granted of an enum on a column with no nil.
-    ENUM_PREMISE: String
 
     # Where Signatures writes a model's readers beside the model itself: on
     # the interface that a module of the app takes as self, and in the modules
