@@ -14,5 +14,6 @@ CASES = [
   case_of.("brackets in a later body", "Book = Data.define(:title)\nclass Book\n  class << self\n    def [](title) = title\n  end\nend\n"),
   case_of.("brackets on another name of the class", "Book = Data.define(:title)\nOther = Book\ndef Other.[](title) = title\n"),
   case_of.("brackets from a module put ahead", "module Raw\n  def [](title) = title\nend\nBook = Data.define(:title)\nBook.singleton_class.prepend(Raw)\n"),
-  case_of.("brackets from a module of a class below", "module Raw\n  def [](title) = title\nend\nclass Book < Data.define(:title)\n  extend Raw\nend\n")
+  case_of.("brackets from a module of a class below", "module Raw\n  def [](title) = title\nend\nclass Book < Data.define(:title)\n  extend Raw\nend\n"),
+  ["brackets of a record whose new is private", { "lib/probe.rb" => "Book = Data.define(:title)\nclass Book\n  private_class_method :new\nend\nclass Shelf\n  def initialize(a)\n    @one = a ? \"x\" : Book[7]\n  end\n  def read = @one\nend\n", "sig/book.rbs" => BOOK.sub("-> Book", "-> bot") }, "Shelf.new(false).read", "Shelf#read"]
 ]

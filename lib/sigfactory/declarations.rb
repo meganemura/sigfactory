@@ -23,6 +23,7 @@ module Sigfactory
     # @rbs @namespaces: Array[FalseSignatures::Claims::Namespace]
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
+    # @rbs @constructors: Hash[String, Array[[RBS::AST::Members::MethodDefinition, Array[String]?]]]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
     # @rbs @interface_names: Hash[String, Array[String]]?
     # @rbs @method_names: Set[String]?
@@ -461,7 +462,7 @@ module Sigfactory
       @methods = [] #: Array[FalseSignatures::Claims::Method]
       # Each signature that the app's files write for a class's own new, with
       # the declarations around it, nil in a file with directives.
-      @constructors = {} #: Hash[String, Array[[RBS::AST::Members::MethodDefinition, Array[String]?]]]
+      @constructors = {}
       # A superclass or a mixin as written, with the class or module it is
       # written in, how, the declarations around it, its place, and whether
       # its file has directives.
