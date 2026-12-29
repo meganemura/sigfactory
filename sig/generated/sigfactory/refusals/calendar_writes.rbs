@@ -21,14 +21,10 @@ module Sigfactory
     # : (Facts::Model, String, String) -> String?
     def self.destination: (Facts::Model, String, String) -> String?
 
-    # A literal splat contributes its own pairs in order. An unknown
-    # splat can block a new redirect, but is not evidence that an
-    # existing physical-column warning can be removed.
-    # : (Prism::KeywordHashNode | Prism::HashNode) -> Array[Prism::Node]
-    def self.entries: (Prism::KeywordHashNode | Prism::HashNode) -> Array[Prism::Node]
-
-    # : (Prism::Node, String, bool) -> bool
-    def self.may_replace?: (Prism::Node, String, bool) -> bool
+    # A later splat can replace the input before Rails sees the hash.
+    # Inspect literal splats only to establish whether a redirect survives.
+    # : (Prism::Node, String) -> bool
+    def self.may_replace?: (Prism::Node, String) -> bool
 
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode

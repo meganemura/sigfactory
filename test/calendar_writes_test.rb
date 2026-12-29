@@ -70,15 +70,18 @@ class CalendarWritesTest < Minitest::Test
       order.attributes = { id: Time.now }
       order.attributes = { "id" => 46, **{"id" => Time.now} }
       order.attributes = { id: 46, **{id: Time.now} }
-      order.attributes = { placed_at: 46, **{placed_at: Time.now} }
+      order.attributes = { id: 46, **{placed_at: Time.now} }
       order.attributes = { id: 46, **{total: 12} }
       extra = { total: 12 }
       order.attributes = { placed_at: 46, **extra }
       order.attributes = { placed_at: 46, **{placed_at: 47} }
       order.attributes = { placed_at: 46, "total".to_sym => 12 }
+      order.attributes = { placed_at: 46, **{"placed_at" => number} }
+      order.attributes = { id: Time.now, "id" => Time.now, **{id: 46} }
+      order.attributes = { **{placed_at: 46}, **{placed_at: Time.now} }
     RUBY
     models = Shop.facts.models.map { |m| m.name == "Order" ? m.with(primary_key: "placed_at") : m }
-    assert_equal [5, 6, 11, 13, 14, 15], diagnostics(body, Shop.facts.with(models: models)).map(&:line).sort
+    assert_equal [5, 6, 11, 13, 14, 15, 16], diagnostics(body, Shop.facts.with(models: models)).map(&:line).sort
   end
 
   def test_dates_and_times_retain_numbers_from_writes_and_projections
