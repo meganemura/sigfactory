@@ -16,6 +16,7 @@ module Chain
           scan.scan(Prism.parse(Input.read(pairs[i].first)).value)
           ids = row[1].grep_v(/^m:.*#initialize$/).to_set - row[4]
           groups = scan.overlaps(ids)
+          isolated = Set.new
           singles.each do |id|
             peers = groups.select { |set| set.include?(id) }.reduce(Set.new,:|) - [id]
             next if peers.empty?
@@ -25,7 +26,9 @@ module Chain
                     else :other
                     end
             counts[[id[0],state]] += 1
+            isolated << id if state == :isolated
           end
+          yield scan,isolated,row if block_given?
         end
       end
       p counts

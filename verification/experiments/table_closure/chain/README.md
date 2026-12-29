@@ -5716,3 +5716,13 @@ peers, zero share a leaf with a derived target, two with paid slots,
 86 with another isolated slot (44 results, 42 fields), and 21 only
 with other unresolved targets. Mere syntactic overlap may involve
 reassignment or alternate exits. It supplies no type by itself.
+
+### 294. Shared check on a final assignment
+
+Run shared_store.rb. Of the 44 isolated result slots paired by
+occurrence, three lack a plain final assignment and 12 have competing
+lexical stores. 29 pairs pass this syntactic screen, allowing at most
+29 fewer checks on 58 slots. A check would need to validate the RHS
+once before storage and return it unchanged. The screen supplies no
+candidate type and does not exclude outside writes, pre-initialization
+reads or nonlocal exits. Defer the sub-40 saving.
