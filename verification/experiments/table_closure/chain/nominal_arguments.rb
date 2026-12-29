@@ -8,6 +8,40 @@ module Chain
 
     attr_reader :review_routes
 
+    def review_lookup(root,message)
+      types = facts[root]
+      return :unknown unless types && !types.empty?
+      routes = types.map do |type|
+        name = {"nil"=>"NilClass","true"=>"TrueClass","false"=>"FalseClass"}.fetch(type,type.delete_prefix("::"))
+        _,_,info = lookup(name,false,message)
+        next :native if info == 0
+        next :missing unless Array === info
+        info.first.to_s.start_with?("/runbox/app/app/") ? :application : :other_ruby
+      end
+      routes.uniq.one? ? routes.first : :mixed
+    end
+
+    def reviewed_target(call,path,key,locations)
+      return if call.block || call.attribute_write? || call.safe_navigation? ||
+        %i[method_missing send public_send __send__ eval].include?(call.name)
+      recv = call.receiver
+      root = path.source
+      return unless facts[root]&.one?
+      case recv
+      when Prism::CallNode
+        return if Prism::LocalVariableReadNode === recv.receiver
+        dest, = resolve(recv,key,locations)
+        return unless dest && method_id(dest) == root
+      when Prism::InstanceVariableReadNode
+        return if key[1] || @dynamic.include?(key.first) || field(key,recv.name) != root
+        @needs.merge(%i[after_initialization all_stores field_identity])
+      else
+        return
+      end
+      @needs.merge(@premises.fetch(root,[]))
+      indexed_target(facts[root].first,call,locations)
+    end
+
     def apply(row,tree,locations,rbs)
       graph,*rest = super
       @review_routes = {}
@@ -27,12 +61,13 @@ module Chain
         next unless Prism::CallNode === call && @contexts.key?(call)
         next if ResponseRoute.nodes(call).any? { |n| %i[return_node block_node lambda_node].include?(n.type) }
         next if Prism::LocalVariableReadNode === call.receiver
-        dest, = resolve(call,key,locations)
+        @needs = Set.new
+        dest, = resolve(call,key,locations) || reviewed_target(call,path,key,locations)
         next unless dest
         source = method_id(dest)
         next unless source != id && graph.rows.key?(source)
         # A resolves dispatch, not the result. Depend on the callee slot.
-        needs = (path.requires - [:free_result]) | [:fixed_definitions,:body_identity]
+        needs = (path.requires - [:free_result]) | [:fixed_definitions,:body_identity] | @needs.to_a
         copy.rows[id] = [Edge.new(:return,source,nil,nil,needs,nil)]
         @review_routes[gate.source] = source
       end

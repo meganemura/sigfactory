@@ -23,6 +23,10 @@ module Chain
              elsif @modules.dig(key.first.delete_prefix("::"),"class")
                key[1] ? "singleton(#{key.first})" : key.first
              end
+      indexed_target(type,call,locations)
+    end
+
+    def indexed_target(type,call,locations)
       return unless type
       singleton = type.start_with?("singleton(")
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")

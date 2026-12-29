@@ -8609,3 +8609,17 @@ reviews split into returns 35, fields 19, parameters 15 and memo 2.
 Of the 35, five have nominal facts at the root (four method, one field).
 Sixteen start from external slots without a nominal fact. A paid slot
 alone does not supply a concrete receiver to the definition table.
+
+### 502 — Recheck known roots against the application index
+
+For a single reviewed return, match the receiver to its field or verified
+method root, require one known type and verify the outer application
+definition and binding. Retain field and root premises. The lookup
+diagnostic alone cannot discharge a review.
+
+Of 35 selected return reviews, 34 are first hops and one a subsequent
+hop. 29 first hops lack receiver facts. All five remaining lookups point
+into app code. Three have a single call body, one returns a local, and
+one has several exits. None passed the full route check. Paired replay
+at 393 decisions stayed original 1300/1028/262 and fixed 1341/1069/264,
+with 71 reviews. No new comparisons.
