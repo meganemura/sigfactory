@@ -384,6 +384,14 @@ class CheckHandTest < Minitest::Test
     assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
   end
 
+  def test_equivalent_literals_and_open_alternatives_allow_a_replacement
+    [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
+     ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|
+      value = Prism.parse(source).value.statements.body.first
+      refute CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value), draft
+    end
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))

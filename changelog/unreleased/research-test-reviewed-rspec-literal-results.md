@@ -1,0 +1,1 @@
+- Draft checks compare literal RSpec replacement values with literal types, including alternatives in unions.

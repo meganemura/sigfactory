@@ -1369,12 +1369,22 @@ module CheckHand
 
   # A union rules out the literal only when every arm does. Leave aliases,
   # interfaces and unknown classes to the checker.
-  def excludes_stub?(type, actual)
+  def excludes_stub?(type, actual, value)
     case type
     when RBS::Types::Union
-      type.types.all? { excludes_stub?(_1, actual) }
+      type.types.all? { excludes_stub?(_1, actual, value) }
     when RBS::Types::Optional
-      actual != "nil" && excludes_stub?(type.type, actual)
+      actual != "nil" && excludes_stub?(type.type, actual, value)
+    when RBS::Types::Literal
+      case value
+      when Prism::SymbolNode
+        !type.literal.is_a?(Symbol) || type.literal.to_s != value.unescaped
+      when Prism::StringNode then type.literal != value.unescaped
+      when Prism::IntegerNode then type.literal != value.value
+      when Prism::TrueNode then type.literal != true
+      when Prism::FalseNode then type.literal != false
+      else true
+      end
     when RBS::Types::Bases::Nil
       actual != "nil"
     when RBS::Types::Bases::Bool
@@ -1562,7 +1572,7 @@ module CheckHand
     calls.each_with_index do |call, index|
       value = values.fetch(index)
       actual = stub_value(value)
-      next unless actual && excludes_stub?(type, actual)
+      next unless actual && excludes_stub?(type, actual, value)
 
       if consumer
         return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
