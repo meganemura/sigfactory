@@ -2686,3 +2686,33 @@ Next check the return family against disjunctive normal paths and
 direct evidence of mixed outcomes. Count this as the first unchanged
 round. Move to fields after three unchanged rounds at the latest.
 Review progress on round ten. The ranking is on ticket sigfactory-1689.
+
+### Round 2 — Can finite normal paths justify the return ceiling?
+
+Run `ruby verification/experiments/keystone_backbone/return_witnesses.rb /tmp/backbone.r60xNv/*-src`
+on the same four roots. Keep the three shared premises of round 1.
+Replace uniformity with one premise requiring finite justification
+of normal outcomes. Trace each root separately, union alternatives,
+allow both fresh labels at opaque endpoints and give a pure cycle
+no normal outcome. These are model paths, with no claim of joint
+execution or branch feasibility. A recursive choice of an integer
+or another call illustrates where finite support could narrow F.
+
+On 4,042 slots with both fresh labels, F gives (282,0,3760,0),
+finite expansion of multi-return rows alone (0,10,4032,0), and
+full finite expansion (282,0,3760,0). No cutoff or domain reduction
+versus F in the last run. Removing finite support changes no count.
+The ten isolated singletons are already forward results.
+
+Removing uniformity admits both the proposed label and an alternative
+at all 286 prior gains. Opaque endpoints occur directly at 252 and
+only downstream at 34. Of these 286, 44 lack any concrete endpoint
+and 242 support only the proposed label concretely. In 187 the final
+conditional lacks an else and the proposed label is nil. Separately,
+27 of 501 multi-return rows reach distinct concrete labels, including
+26 empty under uniformity. This warns against generalizing equality
+even where no opaque endpoint is needed to exhibit diversity.
+
+Second unchanged round. Verified gains remain zero. Next move to
+the 56 field candidates and test whether write order rules out
+alternatives across all reads while retaining possible entry states.
