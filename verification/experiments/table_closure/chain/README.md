@@ -247,3 +247,29 @@ singleton behavior, classes outside the snapshot and changes to tables.
 Coverage for all nondirect calls is a separate obligation. A missing
 method on one class does not rule out successful dynamic dispatch.
 No results from the cost model are counted as verified types.
+
+## A framework family with two normal exits
+
+Run permit.rb with a source root, its disposable generated project and
+the corresponding installed strong_parameters.rb. The audit checks a
+pinned source digest and compares first lookup locations for the named
+framework class against the supplied source. It checks a file suffix,
+method name and definition line. It does not establish identity of the
+loaded file or of the actual receiver at any application call.
+
+In the four earlier snapshots, the named lookup checks passed for both
+revisions. The filter helper in one revision returns a local after a
+setter. In the other it returns the result of permit!, whose inspected
+body ends in self. The latter needs an additional dispatch and identity
+premise. The normal-result model tracks allocation, arbitrary intermediate
+state changes preserving the local, and both exits. Translation and
+coverage remain explicit assumptions. The Shop witness permits an inner
+flag while only the parameter receiver returns normally from the send.
+
+Of 32 external inputs named permit, 27 follow a syntactic require on
+params, four use params directly and one has another shape. Together
+they structurally support 33 targets with no additional fixed tags.
+An inner require can return false. Assuming that every inner result is
+a parameter object would be unsound. The outer theorem instead requires
+coverage of every successful send, including alternative implementations.
+No receiver or return type is certified by these counts.
