@@ -323,6 +323,14 @@ module Sigfactory
         end
       end
 
+      # A hook can return a different namespace before the nominal one
+      # exists. A later declaration does not validate that earlier lookup.
+      #: (Symbol, Prism::Node) -> void
+      def register_method(name, node)
+        record_havoc("unresolved_namespace", node) if name == :const_missing
+        @defined_methods << name
+      end
+
       def collect_defined_methods(node, nesting, enclosing_method = nil, direct = false)
         return if node.nil?
 
@@ -359,7 +367,7 @@ module Sigfactory
             @body_names[nesting.join("::")] << node.name.to_s
           end
           enclosing_method = node.name
-          @defined_methods << node.name
+          register_method(node.name, node)
         when Prism::BlockArgumentNode
           # Inspect the operand independently of the enclosing send.
           # Super and calls with specialised translation also accept &.
@@ -377,7 +385,7 @@ module Sigfactory
           old_name = literal_sym_or_str(node.old_name)
           record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
           if (n = literal_sym_or_str(node.new_name))
-            @defined_methods << n.to_sym
+            register_method(n.to_sym, node)
           end
         when Prism::CallNode
           # Inside a helper the receiver may be an instance or another
@@ -392,7 +400,7 @@ module Sigfactory
             old_name = literal_sym_or_str(node.arguments.arguments[1])
             record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
             if (n = literal_sym_or_str(node.arguments.arguments[0]))
-              @defined_methods << n.to_sym
+              register_method(n.to_sym, node)
             end
           elsif node.name == :attr_reader && node.arguments
             local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -400,7 +408,7 @@ module Sigfactory
             record_havoc("unresolved_namespace", node) unless direct && local_owner && literal
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
-                @defined_methods << n.to_sym
+                register_method(n.to_sym, node)
               end
             end
           elsif (node.name == :attr_writer || node.name == :attr_accessor) && node.arguments
@@ -412,7 +420,7 @@ module Sigfactory
             owner = nesting.join("::")
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
-                @defined_methods << n.to_sym if node.name == :attr_accessor
+                register_method(n.to_sym, node) if node.name == :attr_accessor
                 @defined_methods << :"#{n}="
                 @attr_writers[owner] << n unless owner.empty?
                 @all_attr_writer_names << n

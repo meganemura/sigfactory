@@ -587,4 +587,25 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_a_constant_hook_can_supply_an_unrelated_parent_before_a_declaration
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    ["def self.const_missing(name); Box; end",
+     "class << self; def fallback(name); Box; end; alias const_missing fallback; end"].each do |hook|
+      ["class", "module"].each do |kind|
+        header = kind == "class" ? "< Outer::Missing" : "; include Outer::Missing"
+        source = <<~SOURCE
+          #{kind} Box; def put; @x = :bad; end; end
+          module Outer; #{hook}; end
+          class Cart #{header}
+            def read; @x = 1.5; put; @x; end
+          end
+          #{kind} Outer::Missing; end
+        SOURCE
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, line_premises: true)
+        rows.each { |row| assert_nil row.derived, hook }
+      end
+    end
+  end
 end

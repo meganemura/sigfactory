@@ -372,6 +372,11 @@ module Sigfactory
 
       def attach_foreign_attr_writes!: () -> untyped
 
+      # A hook can return a different namespace before the nominal one
+      # exists. A later declaration does not validate that earlier lookup.
+      # : (Symbol, Prism::Node) -> void
+      def register_method: (Symbol, Prism::Node) -> void
+
       def collect_defined_methods: (untyped node, untyped nesting, ?untyped enclosing_method, ?untyped direct) -> untyped
 
       def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped

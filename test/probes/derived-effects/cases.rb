@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["constant hook", "class Box; def put; @x = :bad; end; end; module Outer; def self.const_missing(name); Box; end; end; class Cart < Outer::Missing; def read; @x = 1.5; put; @x; end; end; class Outer::Missing; end", "Cart.new.read", "Cart#read"],
   ["deferred writer", "class Other; def to_enum; end; def to_a; end; end; class Cart; attr_writer :x; def read; @x = 1.5; to_enum(:x=, :bad).to_a; @x; end; end", "Cart.new.read", "Cart#read"],
   ["return in a default", "class Cart; def put; yield; end; def read(arg = put { return :bad }); 1.5; end; end", "Cart.new.read", "Cart#read"],
   ["splatted send", "class Cart; attr_writer :x; def read; @x = 1.5; send(*[:x=, :bad]); @x; end; end", "Cart.new.read", "Cart#read"],
