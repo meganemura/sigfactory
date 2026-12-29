@@ -3279,6 +3279,9 @@ module Sigfactory
         definitions = (known ||= Redefined.definitions(@workspace.other_texts([])))
         definitions.any? do |one|
           owners = one.owners || [] #: Array[String]
+          if owner == "Open3" && %w[capture2 capture2e capture3 popen2 popen2e popen3 popen_run spawn].include?(name)
+            next LibraryGaps.conversion?(one, name, owner, facts)
+          end
           if owner && LibraryGaps::DIRECTORY_CLASSES.value?(owner) && %w[to_path to_str method_missing].include?(name)
             next LibraryGaps.conversion?(one, name, owner, facts)
           end

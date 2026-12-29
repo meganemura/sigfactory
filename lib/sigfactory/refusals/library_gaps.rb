@@ -171,7 +171,11 @@ module Sigfactory
 
         directory = pair.value if key.unescaped == "chdir"
       end
-      !directory || possible_path?(directory)
+      return true if !directory || possible_path?(directory)
+
+      # A wrapper can translate the keyword anywhere on its way to spawn.
+      name = call.name.to_s
+      [name, name.sub(/\Acapture/, "popen"), "popen_run", "spawn"].uniq.any? { @defines.call(_1, "Open3") }
     end
 
     # The classes of these literals are disjoint. A conversion defined

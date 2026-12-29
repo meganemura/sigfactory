@@ -10,7 +10,7 @@ class LibraryGapsTest < Minitest::Test
     plain = text.delete("«»")
     row = Sigfactory::Diagnostic.new(path: "a.rb", line: text[0...at].count("\n") + 1, column: at - (text[0...at].rindex("\n") || -1) - 1, severity: "error", id: "Ruby::NoMethod",
                                      message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::LibraryGaps.new(->(_name, _owner) { defines }) { plain }.known?(row)
+    Sigfactory::LibraryGaps.new(->(name, _owner) { defines == true || defines == name }) { plain }.known?(row)
   end
 
   RUN = "Cannot find compatible overloading of method `capture2e` of type `singleton(::Open3)`"
@@ -25,7 +25,10 @@ class LibraryGapsTest < Minitest::Test
     call = ->(dir) { %Q[«Open3».capture2e({"A" => "1"}, "ruby", "-v", chdir: #{dir})] }
     assert known?(call.call('nil, chdir: "."'), RUN)
     refute known?(call.call('".", chdir: nil'), RUN)
-    assert known?(call.call(':work'), RUN, defines: true)
+    %w[capture2e popen2e popen_run spawn to_path to_str method_missing].each do |name|
+      assert known?(call.call(':work'), RUN, defines: name), name
+    end
+    refute known?(call.call(':work'), RUN, defines: "capture3")
     refute known?(call.call(':work'), RUN)
   end
 
@@ -46,6 +49,7 @@ class LibraryGapsTest < Minitest::Test
       end.new([model])
       writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
       assert writes.call("to_path", "Symbol")
+      refute writes.call("capture2e", "Open3")
       refute writes.call("to_path", "NilClass")
       refute writes.call("method_missing", "Integer")
       assert writes.call("method_missing", nil)
@@ -59,6 +63,7 @@ class LibraryGapsTest < Minitest::Test
       facts = Struct.new(:models).new([])
       writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
       assert writes.call("to_path", "Symbol")
+      refute writes.call("capture2e", "Open3")
       refute writes.call("to_path", "Integer")
     end
   end
