@@ -36,6 +36,12 @@ module TypingOrigins
     raise ArgumentError, "Expected generated signatures on both sides" unless [before, after].all? { |s| s.keys.any? { _1.start_with?("sigfactory/") } }
     raise ArgumentError, "Saved sig/ includes handwritten declarations" unless before.keys.all? { _1.start_with?("sigfactory/") }
 
+    # TypeBreakdown counts writes inside method definitions. A setup or
+    # test block can also run on an instance. Its receiver needs separate
+    # evidence, and several writes can belong to one existing variable.
+    block_lines = files.values.sum do |text|
+      Sigfactory::BlockSelf.test_writes(text).map(&:line).uniq.size
+    end
     inventory = Inventory.new(files)
     old, prior = inventory.typed(before)
     generated = after.select { |path, _| path.start_with?("sigfactory/") }
@@ -66,7 +72,7 @@ module TypingOrigins
     breakdown = %i[results parameters instance_variables].to_h do |part|
       [part, groups.to_h { |kind| [kind, categories[kind].count { |_, slot| section(slot) == part }] }]
     end
-    { files: files.size, total: places.size, **totals, breakdown: breakdown, handwritten_previously_typed: (categories[:handwritten] & prior).size,
+    { files: files.size, possible_test_block_write_lines: block_lines, total: places.size, **totals, breakdown: breakdown, handwritten_previously_typed: (categories[:handwritten] & prior).size,
       lost_types: ((prior & places) - typed).size, removed_places: (old - places).size, added_places: (places - old).size }
   end
 
@@ -94,7 +100,7 @@ module TypingOrigins
     after = TypingLoss.read("sig")
     read = ->(group) { report(group.to_h { [_1, Sigfactory::Inputs.text(_1)] }, before, after) }
     { application: read.call(app), tests: tests.empty? ? nil : read.call(tests),
-      limits: "Counts positions, including void. A previously typed position may have changed type. Newly generated types may depend on promises. No proof of causality, source identity or leak closure. Null means no separate test files checked." }
+      limits: "Counts positions, including void. Review possible test block writes separately. A previously typed position may have changed type. Newly generated types may depend on promises. No proof of causality, source identity or leak closure. Null means no separate test files checked." }
   end
 end
 

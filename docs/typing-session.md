@@ -333,6 +333,14 @@ The report counts positions in application and test Ruby files separately.
 A null test section means there were no separate checked test files.
 Seven counts add up to each total, including results declared `void`.
 
+The inventory counts instance variables written in method definitions.
+Inspect `possible_test_block_write_lines` separately. It counts distinct
+lines per file flagged by `BlockSelf.test_writes` in setup, teardown and
+test blocks. Check the receiver and deduplicate by class and variable
+against the inventory before extending the total. Multiple assignments
+can share a line or write the same variable. Other DSLs and ambiguous
+lines can escape this scan.
+
 - `handwritten` and `generated_*` count positions supplied by one side
   alone. Of the handwritten positions, `handwritten_previously_typed`
   counts those already typed in the independent run. This includes

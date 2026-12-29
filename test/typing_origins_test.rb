@@ -35,6 +35,21 @@ class TypingOriginsTest < Minitest::Test
     assert_equal 0, counts[:untyped]
   end
 
+  def test_block_write_lines_are_separate_from_method_variables
+    files = { "test/cart_test.rb" => <<~RUBY }
+      class CartTest < ActiveSupport::TestCase
+        setup { @item = 1; @cost = 2 }
+        test("sum") { @item = 3 }
+        def reset = @item = 0
+      end
+    RUBY
+    sig = { "sigfactory/cart_test.rbs" => "class CartTest\n@item: Integer\n@cost: Integer\nend" }
+    counts = TypingOrigins.report(files, sig, sig)
+    assert_equal 2, counts.fetch(:possible_test_block_write_lines)
+    assert_equal 1, counts.dig(:breakdown, :instance_variables, :generated_also_typed_before)
+    assert_equal 2, counts[:total]
+  end
+
   def test_no_promises
     sig = signatures("def read: () -> String")
     counts = TypingOrigins.report(FILES, sig, sig)
