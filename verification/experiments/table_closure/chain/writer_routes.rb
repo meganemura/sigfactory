@@ -107,6 +107,7 @@ module Chain
         end
         walk.call(body)
       end
+      yield routes, index if block_given?
       routed = routes.select { %i[compatible constructor].include?(_1.first) }
       partitions = [partition(routes, index), partition(routes, index, attributes: true),
                     partition(routes, index, attributes: true, link: true)]

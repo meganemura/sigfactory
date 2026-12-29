@@ -1252,3 +1252,19 @@ decisions. WriterRoutes.shared requires the shared owner and coverage.
 WriterRoutes.outside shows how one additional compatible owner defeats
 uniqueness. Inheritance, custom writers, dynamic definitions and unseen
 calls are unverified. No actual class or type is inferred.
+
+### Wider owner search
+
+Run chain/writer_lookup.rb with the same roots. The 21 unresolved
+assignments are confined to one project. Search all 8,161 recorded
+classes there for positive method entries along recorded ancestor
+lists. Four linked groups still have one candidate each, all matching
+the declaration experiment. Eight of 12 group/name pairs already yield
+one candidate alone. One group changes under a single-name deletion.
+Four individual checks compress to three distinct name lookups by
+exhaustive shared subset search. This measures cache reuse only.
+
+WriterLookup.identify requires each observed send to be covered by
+a recorded ancestor definition and all requirements to hold for one
+actual class. Neither assumption follows from a positive cache entry.
+A synthetic subclass shows how inherited methods destroy uniqueness.
