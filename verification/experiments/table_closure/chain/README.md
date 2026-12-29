@@ -4972,3 +4972,21 @@ chain. Nine multi-request targets add three missing definitions,
 three name mismatches, two safe and one block. A missing entry is
 not evidence of an impossible call. Inspect lexical resolution and
 framework injection for the 60 missing targets.
+
+### 233. Source dominators and the 90 percent target
+
+Run source_dominators.rb. Connect a super-source to each forced row.
+Intersect dominator sets over reachable predecessors until stable.
+Independently replay single decisions with all inputs required.
+The 20 largest strict downstream counts agree with AND replay:
+external 58,49,23,22,15,15,14,12,12,11,10,9, result 9, parameter 9,
+external 8,8,7, field 7, external 6 and parameter 6.
+
+Each forced target has a direct source edge with no intermediate
+vertex. Cutting that target pays for it and excludes it from the
+derived count. Of 3934 targets, 11 are excluded and 1887 directly
+forced. Thus no finite decision count can derive 3541 on this graph.
+Even ignoring cycles and all remaining costs the ceiling is 2036.
+If a paid target counted as covered instead, even granting the 11
+missing ones, the disjoint direct paths alone require at least
+1887 - 393 = 1494 cuts. That is a different, relaxed objective.
