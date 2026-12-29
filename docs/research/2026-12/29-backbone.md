@@ -2890,3 +2890,35 @@ independent evaluations and may include paths with no normal value.
 Next rank explicit abrupt exits and short-circuit operand restrictions
 by affected unresolved slots. Compare against earlier control-flow
 work and exclude gains obtainable by improved forward propagation.
+
+### Round 9 — Normal edges and short circuits
+
+Run `ruby verification/experiments/keystone_backbone/normal_edges.rb /tmp/backbone.r60xNv/*-src`.
+Unlike the earlier Chain::Abrupt exit expansion and ShortCircuit
+path exploration, keep the existing 4,042 slots, including opaque
+control-flow rows. Reconstruct expression trees from the scanner and
+check row equality. Preserve untraced inputs. Freeze upstream domains
+with two fresh labels. Apply each transfer once at its destination.
+The three common premises remain. The exit trial adds ordinary
+Kernel lookup for bare or ::Kernel raise/fail, which do not return
+normally. A receiver-specific raise may return and is left opaque.
+Short circuits use Ruby truthiness without an additional premise.
+
+| direct refinement | unresolved touched | narrowed incl empty | alone singleton | combined singleton | combined alternative | empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| F | 0 | 0 | 0 | 282 | 3760 | 0 |
+| abrupt | 26 | 17 | 11 | 293 | 3745 | 4 |
+| short circuit | 120 | 8 | 0 | 282 | 3760 | 0 |
+| both | — | 25 | 11 | 293 | 3745 | 4 |
+
+Alone uses direct literals and unknown upstream inputs on affected
+rows, leaving others unrestricted. Empty counts match in both modes.
+No cutoffs. Four empty domains represent absence of a normal result,
+never a forced type. All 11 additional singletons (ten nil, one Hash)
+follow by forward deletion alone. Removing the lookup premise loses
+all 11. Thus direct gains rank 11 then zero, with zero verified
+backbone gains for either. No default change.
+
+Round ten should review the rankings and measure whether backward
+requirements can constrain opaque endpoints by comparing independent
+uses with their joint effect. Keep forward improvements separate.
