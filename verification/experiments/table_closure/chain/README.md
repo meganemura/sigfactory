@@ -5205,3 +5205,13 @@ and execution of its block. No automatic contract follows. Retire
 this direction after three unchanged passes. Next separate incoming
 parameter sources by whether existing entry code already enforces
 a positive class check before every use.
+
+### 247. Existing class checks on named formals
+
+Run entry_checks.rb. In unique indexed definitions, 28 eligible
+parameters have a direct named class test outside nested scopes.
+One has a leading reject-on-mismatch pattern, 27 do not. This is
+syntax only. In particular a conditional return can accept other
+types and neither the class test nor raise is dispatch-certified.
+Even granting all 28 at fixed decisions adds 28 including downstream
+targets. Defer below 40.
