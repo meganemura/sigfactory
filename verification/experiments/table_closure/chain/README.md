@@ -1657,3 +1657,12 @@ Across 71 syntactic find_by sends in the input, 27 pass the direct
 lookup checks. Remaining receiver shapes are 29 calls, 12 implicit,
 two variables and one rejected constant. Successful lookup alone
 does not establish a field bound or identify the eventual use.
+
+### Relation receivers of find_by
+
+Under stable constant resolution, recorded dispatch and standard model-preserving
+query contracts, two where and three preload expressions in two applications
+give optional model bounds. Of 29 call receivers, 23 have an indirect producer
+and one uses another method. No additional field passes the all-writes check.
+A later find with an unknown argument can return a collection. Do not carry
+the optional scalar bound through that reassignment without a scalar contract.
