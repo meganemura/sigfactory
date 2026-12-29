@@ -4435,3 +4435,23 @@ has one site reaching six, one reaching three, 24 reaching two and
 0.64%/2.06%/3.33%. These are screened counts, not a global upper
 bound. The 31 extra locations are not 31 saved decisions. Unknown
 receiver classes and all review obligations remain unchanged.
+
+Run bound_sites.rb for the last classification pass. Allow a
+single compatible self call in the parsed corpus with an indexed
+owner match and a unique simple argument binding. Require caller
+completeness and ordinary dispatch as explicit conditions. Reject
+rebound formals. Only traverse a plain local assignment of a
+literal immediately before its read with no second write.
+
+This adds one parameter site to the immediate view. Per-app
+occurrences pooled across the four apps now give 424 sites reaching
+443 immediate slots and 455 with the conditional transfers. The
+latter distribution is 398 singles, 24 pairs, one triple and one
+six. Top 10/50/100 still reach 25/81/131 of 3934. No selected slot
+decision in the current witness falls in those 455, so coalescing
+selected slots by these origins saves zero of the 174 slot choices.
+Keep 146 external decisions and 73 reviews unchanged. The other
+3479 slots have no accepted single-site path in this pass, including
+joins and opaque producers. This does not imply distinct origins
+for those slots. No finite receiver inference follows from a shared
+boundary occurrence.
