@@ -1,23 +1,6 @@
-name: Samples
-
-# Measures how much of each target app the gem of this checkout types, and
-# keeps the counts in generation.jsonl on the targets branch, each with the
-# commit it was measured on. pages.yml draws them, and builds the page again
-# when a run of this workflow ends. The two are apart because a measurement
-# takes over an hour, and a change of a text on the site waited for it.
+name: Compare types and rename decisions
 on:
-  push:
-    branches: [main]
-    # Only what can move a count.
-    paths:
-      - "lib/**"
-      - "exe/**"
-      - "Gemfile.lock"
-      - "sigfactory.gemspec"
-      - "verification/targets/*"
-      - ".github/workflows/samples.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
 
@@ -58,6 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 6
           persist-credentials: false
       - run: git submodule update --init --depth 1 "verification/targets/$TARGET"
       # The locks of the targets name the published binaries of nokogiri and
@@ -68,6 +52,20 @@ jobs:
           bundler-cache: true
       - if: matrix.target != 'codetriage'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: meganemura/tydy
+          path: editor-pinned
+          ref: ccfb894e899cffba50867780ee398c35f2b7bd97
+          persist-credentials: false
+      - run: BUNDLE_GEMFILE="$PWD/editor-pinned/Gemfile" bundle install --quiet
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: meganemura/tydy
+          path: editor-candidate
+          ref: d4027da0897af544d8fdf9b59c3016e1f4be626b
+          persist-credentials: false
+      - run: BUNDLE_GEMFILE="$PWD/editor-candidate/Gemfile" bundle install --quiet
       - name: Measure the installed gem and retain only aggregate counts
         run: |
           source_dir=verification/targets/$TARGET
@@ -80,36 +78,34 @@ jobs:
           bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/prep" --prepare-only > "$RUNNER_TEMP/prep.log" 2>&1
           export SIGFACTORY_SAMPLE_DIR="$RUNNER_TEMP"
           bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/init.log" 2>&1
-          bundle exec ruby verification/targets/pages_sample.rb "$app" "$pin" "$GITHUB_SHA" "$RUNNER_TEMP/$TARGET.json" "$(ruby verification/targets/target_patch.rb digest "$source_dir")" 2> "$RUNNER_TEMP/sample.log"
+          cp -a "$app" "$RUNNER_TEMP/before"
+          cp -a "$app" "$RUNNER_TEMP/after"
+      - name: Run the two generators on separate copies
+        run: |
+          source "$RUNNER_TEMP/app.env"
+          directory=verification/targets/$TARGET
+          pin=$(git -C "$directory" rev-parse HEAD)
+          test "$(git rev-parse HEAD~1^2)" = 36c85936ee1fe6f705942b33eca27f09b4051edc
+          for side in before after; do
+            rev=HEAD
+            if [[ $side == before ]]; then rev=HEAD~1^2; fi
+            git restore --source="$rev" --worktree -- lib/sigfactory/block_types.rb lib/sigfactory/workspace.rb
+            app="$RUNNER_TEMP/$side"
+            ruby verification/targets/full_check.rb "$app" "$pin" "$app.json" --tests > "$app.check" 2>&1
+            run="$RUNNER_TEMP/rename-$side"
+            bash verification/targets/rename_app.sh "$directory" "$app" "$run" tests > "$app.clone" 2>&1
+            dest="$RUNNER_TEMP/editor-$side"
+            mkdir -p "$dest"
+            ruby verification/targets/renamable.rb "$run" "$dest" --tydy "$PWD/editor-pinned" > "$app.editor" 2>&1
+            echo "$side completed"
+          done
+          dest="$RUNNER_TEMP/editor-subject"
+          mkdir -p "$dest"
+          ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename-after" "$dest" --tydy "$PWD/editor-candidate" > "$RUNNER_TEMP/subject.log" 2>&1
+          ruby verification/targets/paired_counts.rb "$RUNNER_TEMP" "$RUNNER_TEMP/$TARGET.json" > "$RUNNER_TEMP/counts.log" 2>&1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: generation-${{ matrix.target }}
+          name: rename-${{ matrix.target }}
           path: ${{ runner.temp }}/${{ matrix.target }}.json
           retention-days: 7
-
-  # The samples' artifacts expire in a week, so main's samples also go on
-  # the targets branch, where the page draws them over time. It is the one
-  # job that can write to the repository, and it runs no code of an app.
-  keep:
-    needs: measure
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        with:
-          ruby-version: "4.1"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: generation-*
-          path: ${{ runner.temp }}/samples
-          merge-multiple: true
-      - name: Add the samples to generation.jsonl
-        run: |
-          mkdir -p "$RUNNER_TEMP/samples"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash verification/metrics/keep_samples.sh "$RUNNER_TEMP/samples"
