@@ -11,10 +11,13 @@ module Chain
       result = super
       if Prism::CallNode === expr
         @origins ||= {}.compare_by_identity
+        (@lexical ||= {}.compare_by_identity)[expr] ||= key
         graph.rows.fetch(target).drop(start).each { |e| @origins[e] ||= expr if e.stop }
       end
       result
     end
+
+    def lexical(call) = @lexical[call]
 
     def terminal(edge,key,requests)
       return @origins[edge] unless edge.requires.include?(:free_result)
@@ -51,7 +54,7 @@ module Chain
         end
         kind = %i[unmapped absent opaque multiple single].find { |s| states.include?(s) }
         groups[kind] << [i,id]
-        yield i,id,calls,indexes[i],kind if block_given?
+        yield i,id,calls,indexes[i],kind,scans[i] if block_given?
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |k,ids| p [k,CohortCurve.counts(ids,masks)] }

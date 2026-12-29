@@ -6491,3 +6491,14 @@ touch 43/42/15 targets. The other 14 lack a matching literal method
 argument and touch 18/17/6. A dynamic list can still include the name.
 No field or constant receiver was established. The 43 still need the
 reader result, delegated dispatch and competing alternatives. No credit.
+
+### 358. Receiver syntax under opaque competition
+
+Run opaque_receivers.rb with four eager triples. Of 514, maximum
+same-name zero-location count is zero for 50, one for 56 and at
+least two for 408. Prioritize call receivers 248/242/136, locals
+77/76/49, fields 16/16/10 and other expressions 31/31/13. For the
+remaining 142, lookup using the lexical owner for self, constant
+spelling or scalar syntax gives same-name app/gem locations for all
+sends in 22/17/1. Other 120/111/24 unresolved. Lexical self can be
+overridden and unqualified constants shadowed. No credit.
