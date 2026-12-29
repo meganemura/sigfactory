@@ -2,6 +2,14 @@
 # and a key change, Rails reads the new number and remembers the old one.
 SHOP = {
   "write" => {
+    "app/models/nullable_ticket.rb" => <<~RUBY,
+      class NullableTicket < ApplicationRecord
+        self.table_name = "orders"
+        self.primary_key = "coupon_id"
+        def optional = id
+        def bad_optional = id.upcase
+      end
+    RUBY
     "app/models/scan_ticket.rb" => <<~RUBY,
       class ScanTicket < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -24,6 +32,8 @@ SHOP = {
         def actual_column = physical
         def bad_conversion = physical.upcase
 
+        def fresh = Ticket.new.id.downcase
+        def typo = id.to_intt
         def visible = id
         def previous = id_was
         def stored = id_in_database
@@ -34,6 +44,7 @@ SHOP = {
   }
 }.freeze
 CASES = [
+  ["nullable key", nil, "nil", "NullableTicket#optional"],
   ["matching integer key", nil, "7", "ScanTicket#matching"],
   ["key reader", nil, '"xyz"', "Ticket#visible"],
   ["key before change", nil, '"abc"', "Ticket#previous"],

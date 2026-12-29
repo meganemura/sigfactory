@@ -1,1 +1,1 @@
-- When a model uses another primary key, stop giving its primary key methods and mass assignment the type of the physical `id` column.
+- Use the model's primary key for id readers, the id writer and mass assignment when a physical id column also exists. Keep physical column aliases separate.

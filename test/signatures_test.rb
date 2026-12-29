@@ -265,12 +265,13 @@ class SignaturesTest < Minitest::Test
     id = model.attributes.find { _1.name == "id" }
     alternate = id.with(name: "sequence")
     same = model.with(primary_key: "sequence", attributes: [id, alternate])
-    refute Sigfactory::Signatures.distinct_key?(same)
     assert_equal "::Integer", Sigfactory::Signatures.assignments(same)["id"]
     assert_includes Sigfactory::Signatures.unsaved_readers(same), "id"
-    [alternate.with(null: true), alternate.with(reads: "::String"), alternate.with(writes: "::String")].each do |changed|
-      assert Sigfactory::Signatures.distinct_key?(same.with(attributes: [id, changed]))
-    end
+    nullable = same.with(attributes: [id, alternate.with(null: true)])
+    assert_equal "::Integer?", Sigfactory::Signatures.assignments(nullable)["id"]
+    refute_includes Sigfactory::Signatures.unsaved_readers(nullable), "id"
+    text = same.with(attributes: [id, alternate.with(reads: "::String", writes: "::String")])
+    assert_equal "::String", Sigfactory::Signatures.assignments(text)["id"]
   end
 
   def test_a_physical_id_does_not_type_the_primary_key_methods

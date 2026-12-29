@@ -9008,20 +9008,6 @@ module Sigfactory
       models.any? { |model| model.untyped.any? { _1.subject == "grouped relation" || _1.subject == "grouped proxy" } }
     end
 
-    # A different key can still have exactly the column's contract.
-    # In particular two ordinary non-null integer columns agree for
-    # both readers and writers, including on an unsaved record.
-    #: (Facts::Model) -> bool
-    def self.distinct_key?(model)
-      return false if model.primary_key == "id"
-
-      key = model.key_attribute
-      id = model.attributes.find { _1.name == "id" }
-      return true unless key && id
-
-      key.reads != id.reads || key.writes != id.writes || key.null != id.null || reads_nil?(key) != reads_nil?(id)
-    end
-
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -9039,7 +9025,10 @@ module Sigfactory
       held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
       aliases = model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys
-      held.delete("id") if distinct_key?(model)
+      if model.primary_key != "id" && held.include?("id")
+        key = model.key_attribute
+        held.delete("id") unless key && held.include?(key.name)
+      end
       held + aliases +
         model.associations.select { _1.held && _1.model }.map(&:name)
     end
@@ -9083,8 +9072,9 @@ module Sigfactory
       attributes = model.attributes + model.virtual_attributes
       keywords = (attributes + aliased(model, attributes)).to_h do |attribute|
         writes = attribute.writes || "untyped"
-        writes = "untyped" if attribute.name == "id" && distinct_key?(model)
-        [attribute.name, attribute.null ? Signatures.optional(writes) : Signatures.group(writes)]
+        source = attribute.name == "id" && model.primary_key != "id" ? model.key_attribute : attribute
+        writes = source&.writes || "untyped" if writes != "untyped"
+        [attribute.name, source&.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
       model.associations.each do |association|
         target = association.model&.then { "::#{_1}" }
@@ -9693,7 +9683,7 @@ module Sigfactory
         attributes = @model.attributes + @model.virtual_attributes
         # An attribute alias reads and writes the physical column even
         # when PrimaryKey redirects id. An RBS alias would follow id.
-        distinct = Signatures.distinct_key?(@model)
+        distinct = @model.primary_key != "id"
         physical = attributes.find { _1.name == "id" } if distinct
         aliases = physical ? Signatures.aliased(@model, [physical]) : [] #: Array[Facts::Attribute]
         (attributes + aliases).flat_map do |attribute|
@@ -9718,10 +9708,18 @@ module Sigfactory
             # such as id_change still describes the physical id column.
             name = format(pattern, attribute.name)
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
-              signature = name == "id=" ? "(untyped) -> untyped" : "() -> untyped"
+              key = @model.key_attribute
+              result = reads == "untyped" ? "untyped" : key&.reads || "untyped"
+              input = writes == "untyped" ? "untyped" : key&.writes || "untyped"
+              optional = projected_id || emptied || !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(@model.name, key.name)
+              signature = format(type, reads: optional ? Signatures.optional(result) : Signatures.group(result),
+                                 was: Signatures.optional(result), writes: key&.null ? Signatures.optional(input) : Signatures.group(input))
               written = define(name, [signature])
-              if written
-                @skeleton.leave_on(@model.name, "method #{name}", "Rails directs this method to a primary key that differs from the physical id column")
+              if written && !answered_otherwise?(name)
+                @unsaved[name] = Signatures.optional(result) if held && name == "id"
+                if (name == "id=" ? input : result) == "untyped"
+                  @skeleton.leave_on(@model.name, "method #{name}", "the primary key has no known scalar type for this operation")
+                end
               end
               next written
             end
