@@ -1903,16 +1903,20 @@ module CheckHand
         next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
         entry = setup.receiver
         expected = nil
-        if entry.is_a?(Prism::CallNode) && entry.name == :with
-          next if entry.block || entry.safe_navigation?
-          next unless entry.arguments
-          expected = stub_inputs(entry.arguments.arguments) or next
-
-          entry = entry.receiver
-        end
-        once = entry.is_a?(Prism::CallNode) && entry.name == :once
-        if once
-          next if entry.arguments || entry.block || entry.safe_navigation?
+        once = false
+        # Mocha allows either order. Leave any unsupported modifier in
+        # place so the declaration check below rejects the whole chain.
+        while entry.is_a?(Prism::CallNode) && !entry.block && !entry.safe_navigation?
+          case entry.name
+          when :with
+            break if expected || !entry.arguments
+            expected = stub_inputs(entry.arguments.arguments) or break
+          when :once
+            break if once || entry.arguments
+            once = true
+          else
+            break
+          end
           entry = entry.receiver
         end
         next unless entry.is_a?(Prism::CallNode) && %i[stubs expects].include?(entry.name)
