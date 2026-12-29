@@ -5748,3 +5748,13 @@ nodes, 24 stores, 32 predicates, 20 receiver-like call parents, 17
 other and 91 mixed. Of the 85, 64 have a direct candidate. Statement
 tails need not escape. A name can refer to another owner, and a
 discarded occurrence does not establish a void contract.
+
+### 297. Bind consumed results to application formals
+
+Run consumer_bindings.rb. Of the 85 argument/association-only
+targets, 21 lack a direct inner call, three have no qualifying
+outer send, 24 have unresolved outer receivers, 32 lack a unique
+indexed outer body and five combine both limitations. Zero bind
+to an application formal. Distinguish direct keyword values from
+nested hashes and explicit return argument lists. For 61 targets
+there is at least one outer call to investigate outside the index.
