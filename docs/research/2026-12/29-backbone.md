@@ -2964,3 +2964,36 @@ single-category strata, not guaranteed gains. Next audit the 174
 for statically recoverable callers versus genuinely open boundaries.
 Count newly singleton forward results separately and retest demands
 on remaining finite alternatives. No default or denominator change.
+
+### Round 11 — Can missing callers give finite alternatives?
+
+Run `ruby verification/experiments/keystone_backbone/caller_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Keep the common three premises and both outside labels. Reuse the
+round 10 all-input demand list only to select the 174 sites. The
+fourth trial premise is that same-name positional calls of matching
+arity cover the missing callers, including new for initialize.
+Ignore receiver identity for this screen. Exclude splats and keyword
+hashes. Omitted calls, reflection and callback entry can invalidate
+coverage. An unrelated same-name call can also prevent narrowing.
+
+150 distinct missing parameters feed themselves and 24 other sites.
+83 parameters have candidate calls, covering all missing inputs at
+96 sites. Five have at least one literal argument, none exclusively
+literals. Adding existing finite direct reads raises five to six and
+covers at least one such argument per missing input at nine sites.
+Only one parameter has bounds for every candidate. No finite
+multi-label result remains in the stratum for backward selection.
+
+On all 4,042 slots, F gives 282 singletons, direct matching with
+literal inputs alone zero and F with matching 283. Alternatives
+are 3760, 4042 and 3759 respectively, no empty results or cutoffs.
+Removing coverage loses the one conditional forward gain. In
+Lobsters the receiver comes from a ReadRibbon query under ordinary
+Rails behavior. Both visible writes to the passed field are arrays.
+The callee uses map after an early return. The argument already
+narrows by forward transfer under the trial premise, and map alone
+cannot identify an Array. No verified gain.
+
+The nine-site screen falls below ten. Next audit the 161 unresolved
+receiver sites and rank which receiver origins support finite
+dispatch without discarding unknown alternatives.
