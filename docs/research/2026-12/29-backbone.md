@@ -3155,3 +3155,42 @@ Do not export these types. Next rank finite result alternatives
 across the full fixed population, without requiring a single blocker,
 and check how often a use covers every write. Defer the two-site
 subgroup as a standalone investigation.
+
+### Round 17 — Population-wide finder and use screens
+
+Run `ruby verification/experiments/keystone_backbone/finder_population.rb /tmp/backbone.r60xNv/*-src`.
+Keep round 16's six premises and both outside labels. Extend finder
+transfers to every matching external edge including mixed blockers,
+with the same 4,042 slots. Use direct demands. Copy-only and all-input
+backward propagation give identical aggregate gains.
+
+| forward rules | single | finite multiple | with demands among multiple | Array or nil exclusions yielding gains |
+| --- | ---: | ---: | ---: | ---: |
+| original | 282 | 26 | 2 | 1 |
+| finder | 290 | 39 | 8 | 7 |
+| scalar finder | 299 | 30 | 4 | 3 |
+
+The last column includes a separate hypothetical extension of premise
+6 to nil. Do not credit these three nil eliminations. A cache clears
+its observer before replacement, a user lookup renders a missing-user
+response on nil, and a mail lookup also feeds an edit action without
+a guaranteed rejecting send. Successful reads cannot rule out all
+nil stores. All seven are fields. Two have one input.
+
+For Array alone the finder baseline gives (290,0,3752,0), exclusion
+alone (0,0,4042,0), and both (288,4,3748,2). Adding nil exclusion
+gives (288,7,3745,2). No cutoffs. Two previously fixed slots conflict
+with blanket Array exclusion. Interpret the four as independent slot
+trials, never one application-wide solution. Restricting the exclusion
+to the four model-or-Array sites leaves 294 singletons and no conflict.
+The earlier two are included. The extra pair combines constructors
+with find. One controller calls destroy! after a callback and another
+calls update! or rejection methods after lookup. A callback may halt
+before destroy!, so success for each possible array store remains a
+premise. Removing successful use or ordinary Array rejection restores
+the array alternative. Removing finder coverage restores outside
+labels. Assuming scalar IDs instead moves all four into forward flow.
+
+No unconditional gain. Defer this sub-ten screen. Next move to the
+40 complex-call sites of round 10, distinguishing safe navigation,
+blocks and setters before adding semantics.
