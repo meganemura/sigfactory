@@ -3871,3 +3871,25 @@ a direct stop or gate. Granting those 52 changes 343 + 953 into
 and 21 have different direct rows (+17). Even identical source such
 as a call to price on self can select different implementations.
 An ancestor definition is not a contract for its overrides.
+
+### Lookup after the defining owner
+
+Run override_limits.rb with the same pairs. Drop the sibling and
+shape filters, then inspect the first same-name entry after the owner
+in its lookup chain. Stop at missing tables. Aliases and incomplete
+locations count as opaque. These disjoint screens use free alternative
+proofs, including for parameters. The input rows include opaque parents.
+
+| Screen | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| All | 299 | 1584 | 1308 | 401 |
+| Constructor inputs | 95 | 1414 | 1142 | 325 |
+| Results with locations outside /app/ | 103 | 1375 | 1102 | 298 |
+| Other inputs | 63 | 1366 | 1094 | 297 |
+| Results with /app/ locations | 32 | 1314 | 1042 | 268 |
+| Other results | 6 | 1300 | 1028 | 264 |
+
+No located result has a zero-formal body consisting solely of bare
+super without an explicit block. Such a body would still need verified
+dispatch and a result contract applicable to the actual receiver.
+An early nil return or conversion after super breaks result transfer.
