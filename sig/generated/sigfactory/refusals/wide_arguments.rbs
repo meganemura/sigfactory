@@ -159,10 +159,18 @@ module Sigfactory
     # : (Facts::Model) -> Hash[String, String]
     def listed: (Facts::Model) -> Hash[String, String]
 
-    # Whether the type is a list of records whose id the column holds, beside
-    # values that it takes. Rails reads the id of each record in a list, and
-    # of none that stands alone. One of another model has the id of another
-    # table.
+    # PredicateBuilder#build asks a single record for its id. A create
+    # path may also pass the record to a writer that expects the id itself.
+    # Keep the raw type here so an unsaved intersection or nil stays visible.
+    # @rbs method: String
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs name: String
+    # : (String, String, String, String) -> bool
+    def single_record?: (String, String, String, String) -> bool
+
+    # In a list each record stands for its id. Keep the refusal for an
+    # unrelated model even if its id has the same underlying type.
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String

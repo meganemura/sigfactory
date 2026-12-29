@@ -266,7 +266,8 @@ module Sigfactory
       accepted = taken[key.unescaped.to_s]
       return unless argument && accepted
 
-      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
+      kind(argument.type, accepted, path + [pair.value]) ||
+        (:wide if records?(argument.type, accepted, key.unescaped.to_s) || single_record?(call.method, argument.type, accepted, key.unescaped.to_s))
     end
 
     # The model whose id each column of the model holds.
@@ -283,10 +284,34 @@ module Sigfactory
       found
     end
 
-    # Whether the type is a list of records whose id the column holds, beside
-    # values that it takes. Rails reads the id of each record in a list, and
-    # of none that stands alone. One of another model has the id of another
-    # table.
+    # PredicateBuilder#build asks a single record for its id. A create
+    # path may also pass the record to a writer that expects the id itself.
+    # Keep the raw type here so an unsaved intersection or nil stays visible.
+    # @rbs method: String
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs name: String
+    #: (String, String, String, String) -> bool
+    def single_record?(method, type, accepted, name)
+      return false unless %w[where not].include?(method)
+
+      model = @listed[name]
+      return false unless model && type == "::#{model}"
+
+      record = @facts.model(model)
+      return false unless record && record.primary_key == "id"
+
+      own = Signatures.own_names(@facts, record)
+      return false if own.include?("id") || own.include?("respond_to?")
+
+      reads = record.key_attribute&.reads
+      return false if !reads || %w[untyped bot nil].include?(reads)
+
+      Diagnosis.members(accepted).include?(reads)
+    end
+
+    # In a list each record stands for its id. Keep the refusal for an
+    # unrelated model even if its id has the same underlying type.
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String
