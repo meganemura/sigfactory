@@ -344,6 +344,49 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  def test_the_mock_adapter_or_a_stub_of_an_inherited_constructor_can_answer_instead
+    adapter = <<~RUBY
+      module RSpec::Core::MockingAdapters::RSpec
+        def allow(_) = 53
+        def allow_any_instance_of(_) = 59
+        def receive(_) = 61
+      end
+    RUBY
+    stub = "allow(RSpec::Mocks::TargetBase).to receive(:new).and_return(42)"
+    [adapter, stub].each do |change|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true" }
+        FileUtils.mkdir_p(File.join(dir, "spec/models"))
+        File.write(File.join(dir, "spec/rails_helper.rb"), <<~RUBY)
+          require "rspec/rails"
+          RSpec.configure { |c| c.mock_with :rspec }
+          #{adapter if change == adapter}
+        RUBY
+        File.write(File.join(dir, "spec/models/order_spec.rb"), <<~RUBY)
+          require "rails_helper"
+          RSpec.describe Order do
+            it do
+              #{stub if change == stub}
+              allow(Object.new).succ
+              allow_any_instance_of(String).succ
+              #{'receive(:placed).succ' if change == adapter}
+            end
+          end
+        RUBY
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, [out, err].join("\n---\n")
+        methods = File.read(File.join(dir, "sig/sigfactory/r_spec/mocks/example_methods.rbs"))
+        refute_match(/def allow(?:_any_instance_of)?: .* -> ::RSpec::Mocks::/, methods)
+        if change == adapter
+          refute_match(/def receive: .* -> ::RSpec::Mocks::/, methods)
+        else
+          assert_match(/def receive: .* -> ::RSpec::Mocks::Matchers::Receive$/, methods)
+        end
+      end
+    end
+  end
+
   # A request group answers what an integration test answers: the
   # requests, the response, and the route helpers through its runner. A
   # controller group answers the requests of a controller test, which a

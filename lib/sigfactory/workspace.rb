@@ -3788,10 +3788,12 @@ module Sigfactory
       code.match?(words)
     end
 
-    # A group can load a different adapter or change the lookup of a
-    # constructor after the application has booted.
+    # The adapter answers ahead of ExampleMethods, even without an
+    # explicit include in the group. A stub on TargetBase.new changes
+    # both of its subclasses, but leaves the matcher alone.
     MOCKS_CHANGED = /
       \b(?:const_set|autoload|ExampleGroup|include_context|shared_context|shared_examples(?:_for)?|ExampleMethods|Matchers)\b
+      | \b(?:MockingAdapters|mock_framework)\b
       | \bmock_with\b (?! \s* \(? \s* :rspec\b )
       | \bstub_const\b (?! \s* \(? \s* ["'] (?!RSpec\b) [A-Z]\w*(?:::[A-Z]\w*)* ["'] \s*, )
     /x
@@ -3805,8 +3807,8 @@ module Sigfactory
     # Rails.env is made with a class that a text which names it may replace,
     # or give another `new`.
     SPELLED = {
-      "RSpec::Mocks::ExampleMethods#allow" => Regexp.union(MOCKS_CHANGED, /\bAllowanceTarget\b/),
-      "RSpec::Mocks::ExampleMethods#allow_any_instance_of" => Regexp.union(MOCKS_CHANGED, /\bAnyInstanceAllowanceTarget\b/),
+      "RSpec::Mocks::ExampleMethods#allow" => Regexp.union(MOCKS_CHANGED, /\b(?:TargetBase|AllowanceTarget)\b/),
+      "RSpec::Mocks::ExampleMethods#allow_any_instance_of" => Regexp.union(MOCKS_CHANGED, /\b(?:TargetBase|AnyInstanceAllowanceTarget)\b/),
       "RSpec::Mocks::ExampleMethods#receive" => Regexp.union(MOCKS_CHANGED, /\b(?:Matchers|Receive)\b/),
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
