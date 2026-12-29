@@ -5158,3 +5158,15 @@ on 633 obligations and 532 supported candidates. Only 25 of the
 untyped). Excluding dependence on nil-only checks leaves 16 new
 checks and 19 candidates, of which six are outside the baseline
 (six excluding actions, two product untyped). Defer this scenario.
+
+### 243. Core return hypotheses on unanchored sends
+
+Run core_hypotheses.rb. For each benchmark use the core declarations
+of its existing locked RBS package (4.3.0). Among 473 unanchored
+call-result targets require agreement on one scalar tag across all
+terminal selectors and all explicit instance method overloads read
+under those names. Reject aliases and absent names. This is a screen
+only. Readers, inheritance and application overrides are not resolved.
+14 boolean and seven string candidates survive. Of those, 13 boolean
+and seven string are outside the no-A score. No contract is assumed
+true, no dispatch is waived and no guard is installed. Defer at 20.
