@@ -9683,7 +9683,7 @@ module Sigfactory
         attributes = @model.attributes + @model.virtual_attributes
         # An attribute alias reads and writes the physical column even
         # when PrimaryKey redirects id. An RBS alias would follow id.
-        distinct = @model.primary_key != "id"
+        distinct = @model.primary_key != "id" || divergent_key?
         physical = attributes.find { _1.name == "id" } if distinct
         aliases = physical ? Signatures.aliased(@model, [physical]) : [] #: Array[Facts::Attribute]
         (attributes + aliases).flat_map do |attribute|
@@ -9708,7 +9708,7 @@ module Sigfactory
             # such as id_change still describes the physical id column.
             name = format(pattern, attribute.name)
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
-              key = @model.key_attribute
+              key = divergent_key? ? nil : @model.key_attribute
               result = reads == "untyped" ? "untyped" : key&.reads || "untyped"
               input = writes == "untyped" ? "untyped" : key&.writes || "untyped"
               optional = projected_id || emptied || !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(@model.name, key.name)
@@ -9716,7 +9716,7 @@ module Sigfactory
                                  was: Signatures.optional(result), writes: key&.null ? Signatures.optional(input) : Signatures.group(input))
               written = define(name, [signature])
               if written && !answered_otherwise?(name)
-                @unsaved[name] = Signatures.optional(result) if held && name == "id"
+                @unsaved[name] = Signatures.optional(result) if held && name == "id" && result != "untyped"
                 if (name == "id=" ? input : result) == "untyped"
                   @skeleton.leave_on(@model.name, "method #{name}", "the primary key has no known scalar type for this operation")
                 end
@@ -9734,6 +9734,15 @@ module Sigfactory
             # is pure, that of a column with no nil too.
             reads != "untyped" && @skeleton.nil_somewhere?(attribute) ? Signatures.pure(written) : written
           end
+        end
+      end
+
+      # An inherited body sees the key of the actual record. A child
+      # changing it invalidates the parent's single-column assumption.
+      #: () -> bool
+      def divergent_key?
+        @facts.models.any? do |other|
+          other.primary_key != @model.primary_key && @facts.model_line(other.name).include?(@model)
         end
       end
 
@@ -10331,7 +10340,9 @@ module Sigfactory
           open ? [open] : named(conditions, "conditions", entry, returns)
         when :attributes
           open = taken_otherwise(entry, returns)
-          open ? [open] : [*named(open_keywords(Signatures.assignments(@model, writers)), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
+          assignments = Signatures.assignments(@model, writers)
+          assignments["id"] = "untyped" if assignments.key?("id") && divergent_key?
+          open ? [open] : [*named(open_keywords(assignments), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
            *permitted_parameters(entry, returns)]
         when :columns then column_overloads(entry, returns)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]

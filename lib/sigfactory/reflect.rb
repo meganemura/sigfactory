@@ -7288,8 +7288,10 @@ def self.check_scripts = @check_scripts
       name = column.name
       type = unwrap(klass.attribute_types.fetch(name))
       type_name = type.class.name.to_s
-      # A record read from the database has its key, so a key column reads as present.
-      row = { name: name, null: column.null && !keys.include?(name), reads: nil, writes: nil, type: type_name } #: Hash[Symbol, untyped]
+      # A model can use a nullable column as its key. Only a primary
+      # key constraint in the database can override column nullability.
+      required = column.null && keys.include?(name) && Array(klass.schema_cache.primary_keys(klass.table_name)).include?(name)
+      row = { name: name, null: column.null && !required, reads: nil, writes: nil, type: type_name } #: Hash[Symbol, untyped]
       unless name.match?(KEYWORD)
         untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
       end

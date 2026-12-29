@@ -5019,6 +5019,11 @@ module Sigfactory
       # : () -> Array[String?]
       def attribute_methods: () -> Array[String?]
 
+      # An inherited body sees the key of the actual record. A child
+      # changing it invalidates the parent's single-column assumption.
+      # : () -> bool
+      def divergent_key?: () -> bool
+
       # Rails refuses an alias of anything but an attribute, and an alias
       # that shares an attribute's name is that attribute.
       # : () -> Array[String]

@@ -2,6 +2,18 @@
 # and a key change, Rails reads the new number and remembers the old one.
 SHOP = {
   "write" => {
+    "app/models/label_ticket.rb" => <<~RUBY,
+      class LabelTicket < ApplicationRecord
+        self.table_name = "tracking_shipments"
+        self.primary_key = "number"
+        def inherited_key = id
+      end
+    RUBY
+    "app/models/numeric_ticket.rb" => <<~RUBY,
+      class NumericTicket < LabelTicket
+        self.primary_key = "id"
+      end
+    RUBY
     "app/models/nullable_ticket.rb" => <<~RUBY,
       class NullableTicket < ApplicationRecord
         self.table_name = "orders"
@@ -48,6 +60,8 @@ SHOP = {
   }
 }.freeze
 CASES = [
+  ["child resets key", nil, "1", "LabelTicket#inherited_key"],
+  ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
   ["matching integer key", nil, "7", "ScanTicket#matching"],
   ["key reader", nil, '"xyz"', "Ticket#visible"],
