@@ -5769,3 +5769,13 @@ only lexical matches, nine only name matches, one both, and three
 name matches with other unmatched occurrences. Even the 19 with
 any match fall below 40. Binding alone supplies no parameter type.
 Retire consumer tracking after three unchanged rounds.
+
+### 299. Schema and attribute hints across isolated slots
+
+Run schema_hints.rb. Index explicit t.column_type calls in db/schema.rb
+and literal attribute name/type pairs in the application Ruby input.
+No implicit IDs or type conversions inferred. Among 1760 slots, 144
+match only the slot name, 12 only all terminal selectors and seven
+both. 149 have a single type spelling, 14 have two and 1597 no match.
+Six matches involve attribute declarations. A column and a parameter
+of the same name need not belong to the same model or share a type.
