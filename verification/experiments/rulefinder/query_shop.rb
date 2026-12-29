@@ -41,3 +41,9 @@ raise unless both.first(1) == [tea] && both.last(1) == [ForeignProduct]
 raise unless both.last(0) == [] && both.last(4) == both
 raise unless stock.where(name: "coffee").last.nil?
 puts "Four last controls passed"
+
+raise unless both[-2] == tea && both[-1] == ForeignProduct
+raise unless both[-3].nil? && both[2].nil?
+raise unless stock.where(name: "coffee")[0].nil?
+raise unless both[0, 1] == [tea]
+puts "Signed index and slice controls passed"

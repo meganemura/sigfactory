@@ -134,3 +134,18 @@ Repeat the round 10 shell check. Keep the grammar fixed. Score representatives u
 | Also ignore ends at zero | 1/1 | 4 |
 
 A mixed two-item input with a limit covering both ends cannot distinguish the ends. Favoring the smaller limit resolves this tie. At zero, favoring distinct ends can leave an unpaired input without changing the result. Ignoring the ends at zero gives a canonical sample closed under reversal of filtered tags at fixed typing and limit. Ruby checks closure and equal observation tallies. Lean transfer_closed proves that closure suffices for equal observation multisets for arbitrary sample lengths. It does not establish that every tie break is closed or that closure is necessary. Counts (a) 1, (b) 7, (c) 7, (d) unmeasured. Next, test transfer to an index consumer where zero names the first position and an out-of-range index yields nil.
+
+## 12. Do twelve representatives transfer to signed indexing?
+
+Run in verification/experiments/rulefinder.
+
+```sh
+sh query_check.sh
+ruby index.rb > /tmp/Index.lean && diff Index.lean /tmp/Index.lean && lean Index.lean
+```
+
+Replace the old argument by every integer from -4 through 4. Use the same signed conjunction learner and arbitrary tag unions. Four facts keep the old search width. One describes source typing. The others compare the index with a multiple of filtered length using coefficients -1, 0 and 1 to treat both directions symmetrically. This grammar supplies both correct boundaries as candidates.
+
+The 85 source/mask pairs give 765 probes, 10 distinct fact/tag rows and 10 rules including the full union. Each of seven canonical 12-case selections, expanded to 108 probes, recovers the full rules. A typed source gives a row when negative length ≤ index < length, otherwise nil. On two elements -2 succeeds but -3 and 2 fail. A two-argument slice gives an array and lies outside the contract.
+
+Lean checks the generated implications for every integer and list of membership bits by adding the length once for negative indices and checking the normalized position. filter_typed transports source typing. Actual single-integer dispatch and ordinary list behavior remain assumptions. As for first and last, array indexing alone was known at 850df838a. Counting where followed by [] once gives (a) 1, (b) 8, (c) 8, (d) unmeasured. Can the boundaries be selected from a larger arithmetic grammar?
