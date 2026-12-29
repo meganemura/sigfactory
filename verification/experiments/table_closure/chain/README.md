@@ -4074,3 +4074,22 @@ Branch as a lexical scope. Set singleton class bodies aside.
 
 All individual gains are below 40. The index may omit constants,
 including non-module values. No new dispatch proof is established.
+
+Run constant_gems.rb on the original 64 gem candidates. Inspect
+the installed package's sig directory and source at the first
+singleton call location. No candidate matched a concrete return
+signature. Group the rest by the indexed definition's syntax.
+
+| First method | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| No unique matching def at line | 32 | 1327 | 1048 | 269 |
+| Other final expression | 10 | 1305 | 1030 | 264 |
+| Final call | 4 | 1300 | 1028 | 262 |
+| Final variable read | 12 | 1298 | 1026 | 263 |
+| Compound body | 1 | 1297 | 1025 | 262 |
+| Explicit return present | 5 | 1296 | 1024 | 262 |
+
+An indirect location can designate the same macro invocation for
+multiple methods with different results. A final variable read still
+depends on the writes. All gains fall below 40. Close the constant
+screen without adding type or lookup assumptions.
