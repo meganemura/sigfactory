@@ -89,3 +89,8 @@ raise unless products.flat_map { [] }.first.nil?
 raise unless products.flat_map { [] }.last.nil?
 raise unless products.flat_map { break [42] }.first == 42
 puts "Five flattened endpoint controls passed"
+
+raise unless [[nil], [tea]].flat_map(&:itself).first.nil?
+raise unless [[tea], [nil]].flat_map(&:itself).last.nil?
+raise unless [[], [], [false]].flat_map(&:itself).first == false
+puts "Three partial endpoint controls passed"
