@@ -81,3 +81,11 @@ ragged = products.flat_map { |p| p == tea ? [p] : [p, p.name] }
 raise unless ragged.values_at(2) == ["coffee"]
 raise unless products.flat_map { break [42] }.values_at(0) == [42]
 puts "Five pair projection controls passed"
+
+groups = [[], [tea, "tea", false], []]
+raise unless groups.flat_map(&:itself).first == tea
+raise unless groups.flat_map(&:itself).last == false
+raise unless products.flat_map { [] }.first.nil?
+raise unless products.flat_map { [] }.last.nil?
+raise unless products.flat_map { break [42] }.first == 42
+puts "Five flattened endpoint controls passed"
