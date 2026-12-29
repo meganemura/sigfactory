@@ -1890,3 +1890,15 @@ are cumulative increments with distinct premises retained on each answer.
 A generated scope can return a different relation. Only the first group
 has a direct filter shape, still subject to standard dispatch and scope
 semantics. No opaque scope is certified by the trial.
+
+### Composing relation bounds
+
+ScopeComposition.lean proves model membership for arbitrary trees of
+filters, alternatives and duplicate elimination over bounded row sources.
+The branch theorem specializes this to a direct filter or a union with
+associated rows followed by distinct and scalar selection. Both custom
+calls in the previous trial match this pattern, reclassifying the same
+two fields and two results without adding slots. The source matcher checks
+the named filter and recorded proxy and relation methods. The association
+element type, normal query semantics and effective runtime dispatch remain
+premises. The theorem concerns possible rows, not SQL bag equality.

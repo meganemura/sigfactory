@@ -98,6 +98,8 @@ ruby "$d/chain/allocation_test.rb"
 ruby "$d/chain/allocation_reach_test.rb"
 ruby "$d/chain/allocation_joint_test.rb"
 ruby "$d/chain/scope_joint_test.rb"
+ruby "$d/chain/scope_composition_test.rb"
+(cd "$d" && lean chain/ScopeComposition.lean)
 (cd "$d" && lean chain/QueryCardinality.lean)
 (cd "$d" && lean chain/QuerySetter.lean)
 (cd "$d" && lean chain/QueryReturn.lean)

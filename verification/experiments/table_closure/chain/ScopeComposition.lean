@@ -1,0 +1,46 @@
+namespace Chain.ScopeComposition
+
+variable {V : Type}
+
+-- Predicates describe possible normal rows, not materialized query results.
+inductive Query (V : Type) where
+  | source : (V → Prop) → Query V
+  | restrict : Query V → (V → Prop) → Query V
+  | either : Query V → Query V → Query V
+  | distinct : Query V → Query V
+
+def Rows : Query V → V → Prop
+  | .source p, x => p x
+  | .restrict q p, x => Rows q x ∧ p x
+  | .either a b, x => Rows a x ∨ Rows b x
+  | .distinct q, x => Rows q x
+
+def Valid (model : V → Prop) : Query V → Prop
+  | .source p => ∀ x, p x → model x
+  | .restrict q _ => Valid model q
+  | .either a b => Valid model a ∧ Valid model b
+  | .distinct q => Valid model q
+
+theorem sound (model : V → Prop) (q : Query V) (h : Valid model q)
+    (x : V) (row : Rows q x) : model x := by
+  induction q with
+  | source _ => exact h x row
+  | restrict _ _ ih => exact ih h row.1
+  | either _ _ left right => exact row.elim (left h.1) (right h.2)
+  | distinct _ ih => exact ih h row
+
+def branch (model related keep : V → Prop) (flag : Bool) : Query V :=
+  let filtered := Query.restrict (.source model) keep
+  if flag then .distinct (.either (.source related) filtered) else filtered
+
+theorem selected (model related keep : V → Prop)
+    (association : ∀ x, related x → model x) (flag : Bool) (x : V)
+    (finder : Rows (branch model related keep flag) x) : model x := by
+  apply sound model _ _ x finder
+  cases flag
+  · exact fun _ hx => hx
+  · exact ⟨association, fun _ hx => hx⟩
+
+#print axioms sound
+#print axioms selected
+end Chain.ScopeComposition

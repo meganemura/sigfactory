@@ -23,6 +23,10 @@ module Chain
       lookup = Relation.new(modules)
       return unless lookup.lookup(rel, "find") == "ActiveRecord::FinderMethods"
       method = producer.name.to_s
+      classify_scope(tree, name, method, modules, lookup, rel)
+    end
+
+    def self.classify_scope(tree, name, method, modules, lookup, rel)
       kind, = FieldLookup.first(modules, [name, true, method])
       return :custom if kind == :app
       source = modules.dig(name, "own", method)
@@ -42,6 +46,7 @@ module Chain
 
     def edge(target, kind, key, expr, requires = [])
       assumption = expr && @scope_assumptions&.[](expr.location.start_offset)
+      requires = requires + %i[association_model filter_dispatch union_dispatch distinct_dispatch] if assumption == :composed_preserves_model
       super(target, kind, key, expr, assumption ? requires + [assumption] : requires)
     end
 
@@ -69,7 +74,7 @@ module Chain
       end
       baseline = nil
       assumptions = {}
-      [nil, :filter, :named, :custom].map do |kind|
+      [nil, :filter, :named, :composed, :custom].map do |kind|
         paths.merge!(candidates[kind]) if kind
         candidates[kind].each_key { assumptions[_1] = :"#{kind}_preserves_model" } if kind
         scan = new(modules, RULES, paths)
