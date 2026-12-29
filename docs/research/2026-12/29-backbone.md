@@ -1427,3 +1427,88 @@ against all 81 nested binary graphs and 16 subset test pairs each.
 These are finite synthetic results. Next, find the largest safe
 summary for three successive tests and check whether pairwise path
 information suffices when the update depends on hidden input.
+### Three observations and a hidden input
+
+Run `ruby verification/experiments/keystone_backbone/path_triples.rb`.
+For String and Integer independently choose any subset of the eight
+binary triples. Require the same target triple for either label.
+This gives 256 squared times eight synthetic queries. Compare exact
+path membership with joining adjacent projections or all three pair
+projections per label before testing membership. The counts combine
+the independent label choices by multiplication for each target.
+These baselines discard hidden input identity. They do not establish
+a gap against propagation retaining that identity.
+
+| projections | a | b | c | d empty | masked empty | changed tables / 256 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| adjacent | 196608 | 65536 | 131072 | 131072 | 57344 | 156 |
+| all pairs | 229376 | 32768 | 131072 | 131072 | 30720 | 90 |
+
+No cutoff. For every b add each absent path of the excluded label
+separately. Only adding the target destroys fixation. Adjacent retained
+163840 and lost 65536, all pairs retained 65536 and lost 32768.
+
+Request 000. Integer has 000. String has 001, 100 and 010. Each pair
+has support for 00, yet no String path passes. Adding 000 to String
+leaves all pair tables identical while changing the answer. This also
+rules out any decision procedure using those tables alone. Three
+String rows are minimal since any two distinct pairs of positions
+cover the whole triple and cannot share a witness for an absent
+target. Adjacent pairs alone need only the first two String rows.
+
+A shared state-only chain admits arbitrary recombination at a common
+middle state, so adjacent joins are exact. Conversely every binary
+triple relation is a union of at most two such chains, by retaining
+the initial bit as context through the second update. Within each
+context the first bit is constant so adjacent joins reconstruct it.
+Thus two contexts suffice for the failure and one cannot produce it
+under these chain assumptions. The experiment permits partial updates.
+
+For any number of binary times at least two, pair reconstruction is
+exact for all singleton queries iff the relation is closed under
+coordinatewise majority of three paths. Necessity follows since any
+two coordinates of the majority agree together with some voter.
+For sufficiency take a pair-supported target. Induct on the size of
+the subset of coordinates to match. Pairs have witnesses. For larger
+subsets omit each of three distinct positions in turn and obtain
+three witnesses by induction. Their majority matches every required
+position. At three times just one round of majorities therefore gives
+the entire pair join. Verified this equality and the two-context
+construction on all 256 tables. Exact reconstruction also suffices
+for arbitrary per-time guards by taking unions of singleton queries.
+
+Next, with the same original hidden-input constraints retained, compare
+local support propagation and exact solutions. Determine when a
+majority witness actually survives that stronger baseline.
+
+### Retaining the same hidden input in both constraints
+
+Run `ruby verification/experiments/keystone_backbone/context_support.rb`.
+Fix the three observed states first. Allow an independent binary hidden
+input H and a constant type T. Each of the two transitions then accepts
+a subset of the four (T,H) pairs. All 256 ordered table pairs are
+realizable by allowing precisely these transitions on the requested
+states. Count once per residual problem. This is a different population
+from the path experiment. Local propagation keeps both original tables,
+repeatedly removing values lacking support in either table. Exact
+solutions are the intersection of the same tables.
+
+Found (a,b,c,d empty) = (114,12,49,81), two masked contradictions,
+no cutoff. Take left {String0,Integer1} and right
+{String1,Integer0,Integer1}. Neither domain shrinks, yet Integer1
+alone survives. Adding one missing entry at a time across b retained
+eight and lost 24. Loss occurs exactly when adding the excluded type
+with an input supported for it on the opposite side.
+
+Necessary and sufficient for b here is that both tables project onto
+both full domains and the intersection has exactly one type. Full
+projections prevent any removal. Otherwise a binary domain becomes
+singleton or empty. Once singleton, support in each table for a value
+of the other variable requires the identical pair, making the fixed
+point exact. This argument also separates the two disjoint full
+matching tables that mask contradictions. It assumes an independent
+hidden input. If H is forced by the first observed bit, no gap remains.
+
+Next, test three transitions sharing the same input and type. Does
+checking every pair of transition tables suffice, and how does input
+domain size bound the number needed?
