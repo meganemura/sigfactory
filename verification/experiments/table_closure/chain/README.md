@@ -1768,3 +1768,14 @@ parameters take precedence, the key survives unchanged and the finder
 contract holds. QueryCardinality.memberBound then gives a scalar normal
 result. A truthy array on the left of a fallback can bypass the path id.
 No claim covers alternate routes, callbacks, or direct Ruby invocations.
+
+### Callback path witnesses
+
+All 18 remaining assignments have a lexical before_action registration.
+Nine omit filters and one restricted callback is declared in an included
+block. Eight direct registrations name 18 action pairs with a matching
+member path each. Seven sites use id directly (16 pairs). One uses an
+earlier fallback operand that can bypass id (two pairs). Together with
+the four action sites this yields eleven conditional path witnesses.
+A witness is existential per action. Alternate routes, concern inclusion,
+callback changes, parameter mutation and non-request callers remain open.
