@@ -365,12 +365,26 @@ class CheckHandTest < Minitest::Test
       RSpec.describe Parcel do
         before { skip if disabled? }
         before(slow: true) { skip }
+        before(:context, slow: true) { skip }
+        prepend_before(:all) { skip if disabled? }
         context "a customer" do
           describe "an order" do
             it("uses a label") { label }
           end
         end
         context "skipped", skip: true do
+          it("never runs") { label }
+        end
+        context "skipped before all examples" do
+          before(:all) { skip }
+          it("never runs") { label }
+        end
+        context "skipped by a prepended hook" do
+          prepend_before(:context) { skip }
+          it("never runs") { label }
+        end
+        context "skipped by an appended hook" do
+          append_before(:each) { skip }
           it("never runs") { label }
         end
         context "disabled by a hook" do
@@ -404,6 +418,33 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key:)")
     assert_nil inputs.call("tag(**options)")
     assert_nil inputs.call("tag(key: lookup)")
+  end
+
+  def test_a_stub_group_can_have_a_literal_type_but_no_skip_metadata
+    eligible = lambda do |args|
+      group = Prism.parse("RSpec.describe(#{args}) do; end").value.statements.body.first
+      CheckHand.stub_group?(group)
+    end
+    assert eligible.call("Parcel")
+    assert eligible.call("Parcel, type: :model")
+    refute eligible.call("skip: true")
+    refute eligible.call("*args, type: :model")
+    refute eligible.call("{ skip: true }, type: :model")
+    refute eligible.call("Parcel, skip: true")
+    refute eligible.call("Parcel, type: :model, skip: true")
+    refute eligible.call("Parcel, type: chosen")
+    refute eligible.call("Parcel, **options")
+  end
+
+  def test_true_false_and_nil_match_their_own_classes
+    literals = { "true" => "TrueClass", "false" => "FalseClass", "nil" => "NilClass" }
+    literals.each do |source, matching|
+      value = Prism.parse(source).value.statements.body.first
+      literals.each_value do |draft|
+        type = RBS::Parser.parse_type("::#{draft}")
+        assert_equal draft != matching, CheckHand.excludes_stub?(type, CheckHand.stub_value(value), value), "#{source} against #{draft}"
+      end
+    end
   end
 
   def test_equivalent_literals_and_open_alternatives_allow_a_replacement

@@ -486,6 +486,42 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 3, evidence.size, evidence.join
         evidence.each { assert_includes _1, "the value has no type at spec/parcel_probe_spec.rb:" }
         assert_equal findings, listed
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "checks the saved value before matching" do
+              allow(ParcelSource).to receive("label").and_return(nil)
+              label = ParcelSource.label
+              expect(ParcelProbe.render(label)).to eq("")
+            end
+            it "does not assume the expectation block runs" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              expect { ParcelProbe.render(label) }
+            end
+            it "converts the saved value before matching" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              expect(ParcelProbe.render(label.to_s)).to eq("")
+            end
+            it "uses the reassigned value" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              label = "paid"
+              expect(ParcelProbe.render(label)).to eq("paid")
+            end
+            it "passes a matching saved value" do
+              allow(ParcelSource).to receive("label").and_return("paid")
+              label = ParcelSource.label
+              expect(ParcelProbe.render(label)).to eq("paid")
+            end
+          end
+        RUBY
+        saved = check.call("String")
+        assert_equal 1, saved.size, saved.join
+        assert_match(/parcel_probe_spec\.rb:6: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label/, saved.first)
+        assert_empty check.call("String?")
         assert_equal generated, File.binread("sig/sigfactory/parcel_probe.rbs")
       end
     end
@@ -510,7 +546,7 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"
-          RSpec.describe ParcelProbe do
+          RSpec.describe ParcelProbe, type: :model do
             it "changes the status" do
               allow(ParcelProbe).to receive(:state).and_return(:paid)
               ParcelProbe.state
@@ -535,6 +571,19 @@ class DraftHelpersShopTest < Minitest::Test
               ParcelProbe.label
             end
           end
+          RSpec.describe ParcelProbe do
+            before(:context) { skip "disabled" }
+            it "never reads a label after a context skip" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+          end
+          RSpec.describe ParcelProbe, type: :model, skip: true do
+            it "does not use this replacement" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+          end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
@@ -555,6 +604,10 @@ class DraftHelpersShopTest < Minitest::Test
           assert_match(/parcel_probe_spec\.rb:#{4 + 4 * i}: Review ::ParcelProbe\.#{name}\./, findings[i])
         end
         assert_empty check.call(["(:open | :paid)", "(1 | 2)", "(true | false)", '("paid" | "open")'])
+        flags = check.call(%w[Symbol Integer TrueClass String])
+        assert_equal 1, flags.size, flags.join
+        assert_match(/Review ::ParcelProbe\.ready\..*TrueClass/, flags.first)
+        assert_empty check.call(%w[Symbol Integer ::FalseClass String])
         assert_empty check.call(%w[Symbol Integer bool String])
         assert_equal findings, check.call([":open", "1", "true", '"paid"'], saved: "before")
         assert_empty check.call(%w[Symbol Integer bool String], saved: "before")
@@ -879,6 +932,27 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.tag.*nil/, keywords.first)
         assert_match(/parcel_probe_spec\.rb:20: Review ::ParcelProbe\.tag.*nil/, keywords[1])
         assert_match(/parcel_probe_spec\.rb:28: Review ::ParcelProbe\.tag.*nil/, keywords.last)
+        assert_empty check.call("String?")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "names the replacement with a string" do
+              allow(ParcelProbe).to receive("label").and_return(nil)
+              ParcelProbe.label
+            end
+            it "replaces a different method" do
+              allow(ParcelProbe).to receive("other").and_return(nil)
+              ParcelProbe.label
+            end
+            it "returns a matching value" do
+              allow(ParcelProbe).to receive("label").and_return("paid")
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        quoted = check.call("String")
+        assert_equal 1, quoted.size, quoted.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil/, quoted.first)
         assert_empty check.call("String?")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
