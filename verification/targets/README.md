@@ -295,3 +295,17 @@ Each narrower and each different line is printed in full: one of the two types i
 Wider and narrower are read from the members of the two unions, with `untyped` inside a type holding anything, a class holding its literals, and `Array[X]` holding a tuple of X; a subclass against its class prints as different.
 It then counts the ten most common reasons for untyped, with the code and places taken out, and the fields of the records the gem defines with literal members, with how many of them every call of `new` fills.
 A parameter that the key writes with no name, as a `#:` comment does, has no key.
+
+## Comparing typed places
+
+Run `ruby verification/targets/place_changes.rb TARGET BEFORE_SIG AFTER_SIG`
+in the isolated environment. Use two generated signature directories for
+the same source tree. The tool uses the folders of declaration coverage.
+
+A delegate can exchange one positional parameter for rest parameters.
+The report counts removed and added places separately, including how many
+were typed on their respective side. Only shared places can lose or gain
+a type. Among places typed in both runs, the report compares the sorted
+set of type spellings for each place. A change to void is a subset of
+changed spellings. Equal spelling does not establish equal meaning or
+dependencies, and the comparison does not check overload correlations.
