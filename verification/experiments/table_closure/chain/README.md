@@ -7087,3 +7087,29 @@ The remaining 13/12/4 include mixed paths and unhandled syntax.
 No waiver. End the three flat callback rounds. Next ask across
 families whether self sends missing a lexical slot have an inherited
 producer in the recorded chains, including the 50 above.
+
+### 400 — Retrospective and inherited producer screen
+
+Run inherited_roots.rb with the callback_hosts arguments. For all 1734
+eligible forced targets outside the paid closure, trace stopped call
+expressions through recorded substitutions and receiver sends to a
+self call. Compare the first definitions on all recorded host chains
+against the lexical owner and the projected graph. This includes module
+and override candidates. It does not prove the actual dispatch.
+
+1307 have no such mapped root, 268 have lookup gaps, 35 are local and
+42 mix categories. Among the uniform remainder, 63 direct and 11
+intermediate gem roots lack graph rows, as do three intermediate app
+and one other intermediate root. Four reach open rows. Counting any
+matching edge even in mixed targets adds one closed row. All five
+need another send. No direct graph source, waiver or new type.
+
+Rounds 391–400 moved neither 1296 nor the 2245 deficit. Even granting
+all unpaid reviews yielded only 120 potential gains. Shared lookup
+does not supply return evidence, and 122 existing structural gains
+still contain unknown result expressions. Stop inherited slot reuse.
+Change the question to whether independently authored return contracts
+can constrain multiple unresolved expressions at once, including
+those outside the closure. First count actual contract availability
+without reading generated product types, separating type assumptions
+from dispatch and charging neither as free evidence.
