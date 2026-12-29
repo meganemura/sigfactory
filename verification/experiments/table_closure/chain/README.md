@@ -9160,3 +9160,33 @@ gained two in 539. Net reviews 72 to 69, non-action count +3, currently
 untyped +1. Only one remaining non-memo review has a typed root. The
 other 65 include 38 starting at external results. Shift from call shape
 to proving the types of missing roots shared by several reviews.
+
+### 541 — reflected model and bundled contract opportunities
+
+Use ReflectedRoots.measure on the post-dispatch rows, selected decisions,
+per-app facts, demand maps, project directories and bundled contract
+directory. Only read raw model declarations from facts.json. Do not use
+inferred product labels. Replayed d940e52d8 and current separately.
+Of 194 unpaid external leaves in each replay, 72 matched generated model
+declarations (27 non-polymorphic associations, 26 scopes, 19 columns).
+31 matched bundled typed owner or answered_by and message. Querying had
+20 leaves without model identity, four overlapping bundle matches. Broad
+union 119, unmatched 75. This is a candidate screen, not exhaustive enum
+or query resolution or verification of body premises.
+
+Among 579 historical review-dependent targets (578 now), 105 had a
+first-step review rooted in one of these association (31), scope (32)
+or Querying (43) candidates, one shared. No first-step root was confirmed
+as a model by existing nominal facts. Other targets remain unclassified.
+
+| Current replay, review edges kept | Supplied leaves | Base | Followers | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Official A | 0 | 399 | 948 | 1347 |
+| Model candidates | 72 | 400 | 950 | 1350 |
+| Bundle candidates | 31 | 409 | 949 | 1358 |
+| Broad union including Querying | 119 | 413 | 952 | 1365 |
+
+Optimistic grants supply availability only, at the same 393 budget.
+These are replays under the existing selection policy, not optimal bounds.
+No additional scored evidence. Legacy 1300/1028/262, A 1347/1075/267,
+12 signatures. Next check generated model edges separately.
