@@ -1,4 +1,4 @@
 feature: Action Text
 calls: [has_rich_text]
-lean: []
+lean: [RichTextReaders]
 checked_on: []
