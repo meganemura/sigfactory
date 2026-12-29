@@ -125,7 +125,7 @@ module Contracts
 
     at_run_time "the time that the object holds", guarded: "a zoned time holds a Time, or the DateTime it was made with, and either acts like a time, so each move is wrapped in the zone again. " \
       "The texts of the app are read on each run for a write of @time or @utc on such an object (variables:)"
-    at_run_time "the zone that the object holds", assumed: "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+    at_run_time "the zone that the object holds", assumed: "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
     at_run_time "what a time is moved by", free: "Ruby's own Time#+ gives a Time or raises, and each other move ends in change or since of the time itself. A Date adds a count of days with Ruby's own +, " \
       "but a Duration of hours makes a time of it, so the moves that take a count have their type for an Integer alone"
     at_run_time "Date.beginning_of_week", free: "any day of the week gives the same class, and another value raises"

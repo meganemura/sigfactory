@@ -1,0 +1,1 @@
+- `bin/check-hand` reports where a validation reads an unsaved record's `id` when a handwritten reader matches the alternate primary key type but omits nil.

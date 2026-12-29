@@ -128,5 +128,22 @@ Contracts::Conformance.run("assertions", on: :archives, dependencies_of: %w[acti
       setup_first: seen.map(&:first) == %i[setup test] && seen.all? { _2.equal?(run) }, duplicate_refused: }
   end
   blocks.each { |fact, value| check.holds("a test class #{fact.to_s.tr("_", " ")}") { value } }
-  check.saw(returned:, **blocks)
+  # Check both paths. A version that merely stringifies the Proc can
+  # pass the first assertion without supporting deferred messages.
+  calls = 0
+  message = -> { calls += 1; "cart mismatch" }
+  lazy_equal_message = check.observing do
+    passed = test.assert_equal(1, 1, message)
+    next false unless passed.equal?(true) && calls.zero?
+
+    begin
+      test.assert_equal(1, 2, message)
+      false
+    rescue Minitest::Assertion => error
+      error.message.include?("cart mismatch") && calls == 1
+    end
+  rescue ArgumentError, TypeError
+    false
+  end
+  check.saw(returned:, lazy_equal_message:, **blocks)
 end

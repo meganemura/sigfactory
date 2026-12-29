@@ -1,0 +1,1 @@
+- Report each argument that can break a handwritten type when the same call supplies several unchecked values.

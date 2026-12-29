@@ -363,6 +363,16 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:23: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings.last)
         assert_empty check.call("String?")
         assert_empty check.call("untyped")
+
+        # The same replacement can contradict two independent claims.
+        # A nullable prefix accepts nil even when the source promises String.
+        File.write("sig/hand/parcel_source.rbs", "class ParcelSource\n  def self.label: () -> String\nend\n")
+        both = check.call("String")
+        arguments, results = both.partition { _1.include?("Review ::ParcelProbe.render.") }
+        assert_equal findings, arguments
+        assert_equal 5, results.size, results.join
+        assert results.all? { _1.include?("Review ::ParcelSource.label.") }
+        assert_equal results, check.call("String?")
       end
     end
   end
@@ -477,6 +487,77 @@ class DraftHelpersShopTest < Minitest::Test
         evidence.each { assert_includes _1, "the value has no type at spec/parcel_probe_spec.rb:" }
         assert_equal findings, listed
         assert_equal generated, File.binread("sig/sigfactory/parcel_probe.rbs")
+      end
+    end
+  end
+
+  def test_a_replacement_can_contradict_a_literal_draft
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_probe.rb", <<~RUBY)
+          class ParcelProbe
+            def self.state = :open
+            def self.code = 1
+            def self.ready = true
+            def self.label = "paid"
+          end
+        RUBY
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "changes the status" do
+              allow(ParcelProbe).to receive(:state).and_return(:paid)
+              ParcelProbe.state
+            end
+            it "changes the code" do
+              allow(ParcelProbe).to receive(:code).and_return(2)
+              ParcelProbe.code
+            end
+            it "changes the flag" do
+              allow(ParcelProbe).to receive(:ready).and_return(false)
+              ParcelProbe.ready
+            end
+            it "changes the label" do
+              allow(ParcelProbe).to receive(:label).and_return("open")
+              ParcelProbe.label
+            end
+          end
+          RSpec.describe ParcelProbe do
+            before { skip "disabled" }
+            it "never reads a replacement after a skip" do
+              allow(ParcelProbe).to receive(:label).and_return("open")
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        FileUtils.cp_r("sig", "before")
+        check = lambda do |types, saved: nil|
+          methods = %w[state code ready label].zip(types).map { |name, type| "  def self.#{name}: () -> #{type}" }
+          File.write("sig/hand/parcel_probe.rbs", (["class ParcelProbe"] + methods + ["end"]).join("\n") + "\n")
+          out = StringIO.new
+          errors = StringIO.new
+          status = CheckHand.run(dir, out, errors, saved:)
+          refute_equal 2, status, out.string + errors.string
+          assert_includes errors.string, "new diagnostics against saved signatures" if saved
+          out.string.lines.grep(/parcel_probe_spec\.rb/)
+        end
+        findings = check.call([":open", "1", "true", '"paid"'])
+        assert_equal 4, findings.size, findings.join
+        %w[state code ready label].each_with_index do |name, i|
+          assert_match(/parcel_probe_spec\.rb:#{4 + 4 * i}: Review ::ParcelProbe\.#{name}\./, findings[i])
+        end
+        assert_empty check.call(["(:open | :paid)", "(1 | 2)", "(true | false)", '("paid" | "open")'])
+        assert_empty check.call(%w[Symbol Integer bool String])
+        assert_equal findings, check.call([":open", "1", "true", '"paid"'], saved: "before")
+        assert_empty check.call(%w[Symbol Integer bool String], saved: "before")
       end
     end
   end

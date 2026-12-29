@@ -65,7 +65,7 @@ Contracts::Conformance.run("moved_times", plan: :required) do |check|
   # Why a count has its type for an Integer alone, and all_day no type for its ends.
   check.holds("hours make a time of a date") { zoned === Date.new(2024, 2, 29).days_since(1.hour).in_time_zone && !(Date === Date.new(2024, 2, 29).days_since(1.hour)) }
   check.holds("a class below Date moves to a plain Date") { Date.equal?(Class.new(Date).new(2024, 2, 29).beginning_of_month.class) }
-  check.holds("a zoned time with no zone breaks when it is read") do
+  check.holds("a time with neither a zone nor a supplied period raises on construction or read") do
     zoned.new(Time.utc(2024), nil).time
     false
   rescue NoMethodError

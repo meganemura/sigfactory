@@ -1,0 +1,1 @@
+- Clarify when moves on ActiveSupport::TimeWithZone assume a stored zone.

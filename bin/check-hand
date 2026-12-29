@@ -997,20 +997,25 @@ module CheckHand
         # The physical id and the primary key can have different types.
         # Only these readers delegate to the key. A dirty change tuple,
         # for instance, can still belong to the physical column.
+        attribute = model.attributes.find { _1.name == name }
         if %w[id id_was id_in_database].include?(name) && model.primary_key != "id"
           key = model.key_attribute
           next unless key && !model.replaced.key?(name)
 
           actual = key.reads.to_s.delete_prefix("::")
           draft = claim.type.delete_prefix("::").delete_suffix("?")
-          next unless [actual, draft].sort == %w[Integer String]
+          if [actual, draft].sort == %w[Integer String]
+            next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+                 "Rails reads primary key `#{key.name}` (#{key.reads})."
+          end
 
-          next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
-               "Rails reads primary key `#{key.name}` (#{key.reads})."
+          # A matching id declaration can still hide nil in a validation.
+          next unless name == "id"
+
+          attribute = key
         end
 
         association = model.associations.find { _1.macro == "belongs_to" && _1.name == name && _1.model }
-        attribute = model.attributes.find { _1.name == name }
         expected = association&.model || attribute&.reads
         next unless expected && expected != "untyped" && claim.type.delete_prefix("::") == expected.delete_prefix("::")
         next if claim.type.match?(/[?|]/)
@@ -1364,12 +1369,22 @@ module CheckHand
 
   # A union rules out the literal only when every arm does. Leave aliases,
   # interfaces and unknown classes to the checker.
-  def excludes_stub?(type, actual)
+  def excludes_stub?(type, actual, value)
     case type
     when RBS::Types::Union
-      type.types.all? { excludes_stub?(_1, actual) }
+      type.types.all? { excludes_stub?(_1, actual, value) }
     when RBS::Types::Optional
-      actual != "nil" && excludes_stub?(type.type, actual)
+      actual != "nil" && excludes_stub?(type.type, actual, value)
+    when RBS::Types::Literal
+      case value
+      when Prism::SymbolNode
+        !type.literal.is_a?(Symbol) || type.literal.to_s != value.unescaped
+      when Prism::StringNode then type.literal != value.unescaped
+      when Prism::IntegerNode then type.literal != value.value
+      when Prism::TrueNode then type.literal != true
+      when Prism::FalseNode then type.literal != false
+      else true
+      end
     when RBS::Types::Bases::Nil
       actual != "nil"
     when RBS::Types::Bases::Bool
@@ -1546,18 +1561,12 @@ module CheckHand
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
-    (required + calls.map { |call| [call, key] }).each do |node, expected|
-      loc = node.location
-      rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
-      return unless rows&.one?
-      row = rows.first
-      return unless row["kind"] == "typed" && row["method_decls"] == [expected]
-    end
+    return unless stub_declarations?(sites, required + calls.map { |call| [call, key] })
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
       value = values.fetch(index)
       actual = stub_value(value)
-      next unless actual && excludes_stub?(type, actual)
+      next unless actual && excludes_stub?(type, actual, value)
 
       if consumer
         return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
@@ -1567,13 +1576,35 @@ module CheckHand
     nil
   end
 
+  # A filtered hook only skips some examples. Require a plain before
+  # hook whose first statement skips every example in this group.
+  def skips_examples?(hook)
+    return false unless hook.name == :before && !hook.receiver && hook.block.is_a?(Prism::BlockNode)
+    args = hook.arguments&.arguments || []
+    unless args.empty?
+      return false unless args.one? && args.first.is_a?(Prism::SymbolNode) && %w[each example].include?(args.first.unescaped)
+    end
+
+    starts_with_skip?(hook.block.body)
+  end
+
+  def starts_with_skip?(body)
+    return false unless body.is_a?(Prism::StatementsNode)
+
+    first = body.body.first
+    first.is_a?(Prism::CallNode) && first.name == :skip && !first.receiver && !first.block
+  end
+
   # Follow only literal nested groups. An example declared in a hook or
   # passed to a shared example can reach a different set of replacements.
   def stub_examples(group)
     block = group.block
     return [] unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
 
-    block.body.body.grep(Prism::CallNode).flat_map do |node|
+    calls = block.body.body.grep(Prism::CallNode)
+    return [] if calls.any? { skips_examples?(_1) }
+
+    calls.flat_map do |node|
       next [] if node.receiver
       next [node] if %i[it example specify].include?(node.name)
       next [] unless %i[context describe].include?(node.name) && Sigfactory::Specs.opening(node)
@@ -1584,10 +1615,69 @@ module CheckHand
     end
   end
 
+  def stub_declarations?(sites, required)
+    required.all? do |node, expected|
+      loc = node.location
+      rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
+      rows&.one? && rows.first["kind"] == "typed" && rows.first["method_decls"] == [expected]
+    end
+  end
+
+  def skips_tests?(members)
+    setups = members.grep(Prism::DefNode).select { _1.name == :setup && !_1.receiver }
+    return true if setups.one? && starts_with_skip?(setups.first.body)
+
+    members.grep(Prism::CallNode).any? do |hook|
+      hook.name == :setup && !hook.receiver && !hook.arguments &&
+        hook.block.is_a?(Prism::BlockNode) && starts_with_skip?(hook.block.body)
+    end
+  end
+
+  # Mocha's stubs returns untyped. Require the Mocha declaration on
+  # the same constant and a direct read before any other statement.
+  def mocha_reviews(path, tree, sites, claims)
+    # A setup in a later reopening also runs before earlier tests.
+    groups = tree.value.statements.body.grep(Prism::ClassNode).select { _1.body.is_a?(Prism::StatementsNode) }
+    groups.group_by { Sigfactory::Specs.constant(_1.constant_path)&.delete_prefix("::") }.flat_map do |class_name, parts|
+      next [] unless class_name
+
+      members = parts.flat_map { _1.body.body }
+      next [] if skips_tests?(members)
+
+      members.grep(Prism::CallNode).filter_map do |example|
+        next unless example.name == :test && !example.receiver && example.block.is_a?(Prism::BlockNode)
+        next if example.block.parameters || !example.block.body.is_a?(Prism::StatementsNode)
+
+        setup, read = example.block.body.body
+        next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
+        entry = setup.receiver
+        next unless entry.is_a?(Prism::CallNode) && entry.name == :stubs
+        next unless read.is_a?(Prism::CallNode) && !read.arguments && read.receiver
+        next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
+        next unless entry.receiver&.slice == read.receiver.slice
+        owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
+        key = "::#{owner}.#{read.name}"
+        claim = claims[[key, "result", nil]] or next
+        names = entry.arguments&.arguments
+        next unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+        values = setup.arguments&.arguments
+        next unless values&.one?
+        value = values.first
+        actual = stub_value(value) or next
+        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"], [read, key]]
+        next unless stub_declarations?(sites, required)
+        next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
+
+        "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+      end
+    end
+  end
+
   def stub_reviews(path, text, calls, claims)
     sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
     tree = Sigfactory::Trees.of(text)
     return [] unless tree.success?
+    return mocha_reviews(path, tree, sites, claims) if path.start_with?("test/")
     tree.value.statements.body.flat_map do |group|
       next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
       group_args = group.arguments&.arguments
@@ -1595,14 +1685,14 @@ module CheckHand
       # The sole argument can itself be metadata such as skip: true.
       next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
 
-      stub_examples(group).filter_map do |example|
-        next unless example.block.is_a?(Prism::BlockNode)
+      stub_examples(group).flat_map do |example|
+        next [] unless example.block.is_a?(Prism::BlockNode)
         args = example.arguments&.arguments
-        next if args && !(args.one? && args.first.is_a?(Prism::StringNode))
-        next if example.block.parameters
+        next [] if args && !(args.one? && args.first.is_a?(Prism::StringNode))
+        next [] if example.block.parameters
 
         statements = example.block.body
-        next unless statements.is_a?(Prism::StatementsNode)
+        next [] unless statements.is_a?(Prism::StatementsNode)
         body = statements.body
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         setup, read, *following = body.drop(local ? 1 : 0)
@@ -1612,14 +1702,18 @@ module CheckHand
         argument, = stub_argument(value)
         if argument.is_a?(Prism::CallNode)
           # A computed receiver can change the stub before arguments run.
-          next unless Sigfactory::Specs.constant(value.receiver)
+          next [] unless Sigfactory::Specs.constant(value.receiver)
 
-          next stub_review(path, setup, argument, claims, sites, local, [], value) ||
-               stub_review(path, setup, argument, claims, sites, local, [])
+          consumer = value
+          value = argument
+        else
+          consumer = saved_consumer(read, following.first)
         end
-        consumer = saved_consumer(read, following.first)
-        review = stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
-        review || stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        # A result and the parameter it flows into can both need review.
+        reviews = []
+        reviews << stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
+        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        reviews.compact
       end
     end
   end
@@ -1644,6 +1738,7 @@ module CheckHand
       if check_tests
         noted = example_text(dir, path, written)
         stubs[path] = text if noted != written && !results.empty? && text.include?("receive")
+        stubs[path] = text if path.start_with?("test/") && !results.empty? && text.include?("stubs") && text.include?("returns")
         written = noted
       end
       [path, written] unless written == text

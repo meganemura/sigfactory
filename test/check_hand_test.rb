@@ -363,6 +363,8 @@ class CheckHandTest < Minitest::Test
   def test_stub_examples_stay_inside_unconditional_groups_without_metadata
     tree = Prism.parse(<<~RUBY)
       RSpec.describe Parcel do
+        before { skip if disabled? }
+        before(slow: true) { skip }
         context "a customer" do
           describe "an order" do
             it("uses a label") { label }
@@ -370,6 +372,10 @@ class CheckHandTest < Minitest::Test
         end
         context "skipped", skip: true do
           it("never runs") { label }
+        end
+        context "disabled by a hook" do
+          before { skip }
+          it("does not read a label") { label }
         end
         before do
           it("in a hook") { label }
@@ -382,6 +388,73 @@ class CheckHandTest < Minitest::Test
     assert tree.success?
     examples = CheckHand.stub_examples(tree.value.statements.body.first)
     assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
+  end
+
+  def test_equivalent_literals_and_open_alternatives_allow_a_replacement
+    [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
+     ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|
+      value = Prism.parse(source).value.statements.body.first
+      refute CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value), draft
+    end
+  end
+
+  def test_mocha_draft_sources_require_test_checks_and_a_draft
+    Dir.mktmpdir do |root|
+      path = "test/parcel_test.rb"
+      source = "Parcel.stubs(:label).returns(nil)\nParcel.label\n"
+      FileUtils.mkdir_p(File.join(root, "test"))
+      File.write(File.join(root, path), source)
+      claims = Sigfactory::HandLines.claims("sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n")
+      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, claims).first)
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, claims).first
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], true, []).first
+    end
+  end
+
+  def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "missing label" do
+          Parcel.stubs(:label).returns(nil)
+          Parcel.label
+        end
+      end
+    RUBY
+    calls = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [4, 4, "label", "::Parcel.label"]
+    ].map do |line, column, name, declaration|
+      { "start" => { "line" => line, "column" => column }, "method_name" => name,
+        "kind" => "typed", "method_decls" => [declaration] }
+    end
+    review = lambda do |text, rows, type = "String"|
+      hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> #{type}\nend\n" }
+      claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+      CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
+    end
+    messages = review.call(source, calls)
+    assert_equal 1, messages.size
+    assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"
+    assert_empty review.call(source, calls, "String?")
+    assert_empty review.call(source.sub("nil", '"paid"'), calls)
+    assert_empty review.call(source.sub(":label", ":code"), calls)
+    assert_empty review.call(source.sub("Parcel.label", "Parcel.stubs(:label).returns('ok'); Parcel.label"), calls)
+    with_hook = ->(hook) { source.sub(/end\n\z/, "  #{hook}\nend\n") }
+    reopened = source + "class ::ParcelTest; setup { skip }; end\n"
+    assert_empty review.call(reopened, calls)
+    assert_equal messages, review.call(reopened.sub("::ParcelTest", "OtherTest"), calls)
+    assert_empty review.call(with_hook.call('setup { skip "disabled" }'), calls)
+    assert_empty review.call(with_hook.call("def setup; skip; end"), calls)
+    assert_equal messages, review.call(with_hook.call("setup { skip if disabled? }"), calls)
+    assert_equal messages, review.call(with_hook.call("teardown { skip }"), calls)
+    assert_equal messages, review.call(with_hook.call("def self.setup; skip; end"), calls)
+    assert_empty review.call(source, calls.drop(1))
+    assert_empty review.call(source, calls.take(2) + [calls.last.merge("method_decls" => ["::Other.label"])])
+    assert_empty review.call(source.sub("Parcel.label", "Other.label"), calls)
+    assert_empty review.call(source, calls.take(2))
+    assert_empty review.call(source, calls + [calls[1]])
+    assert_empty review.call(source, calls.map { _1 == calls[1] ? _1.merge("method_decls" => ["::Parcel.stubs"]) : _1 })
   end
 
   def test_no_second_overload_review_without_a_pick

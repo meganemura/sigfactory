@@ -17,6 +17,9 @@ A small first-order core language for Ruby with explicit `havoc` (`../lean/CoreR
 
 ## Measure the external gates without changing inference
 
+For the historical baseline, use a separate checkout of commit
+`43d587734dbbd9899e8349f6d16fb2776fcf7c03` for the following command.
+The external gates and their environment switches have since been retired.
 Use an approved disposable copy with networking disabled and no secrets.
 Prepare its bundle and enable `Sigfactory.infer_types = true` in its
 configuration. Start from a fresh copy so a cached generation cannot skip the
@@ -94,7 +97,7 @@ a disposable project copy, as for `measure_gates.rb`. Give it one mode.
 
 - `matrix` measures decisions with no named hypotheses, with the three
   library and Rails hypotheses, and with checker site types also available.
-  The legacy gate hooks only supply the same inputs to each pass. The
+  Each pass uses the same final decisions and source files. The
   output separates an answer from a match and records the dependencies
   of the answers. The elapsed comparison time covers both rules together.
 - `on` runs the default comparison. `off` skips it in the same build.

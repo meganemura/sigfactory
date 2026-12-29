@@ -320,14 +320,35 @@ module Sigfactory
     # @rbs method: Parameters::Method
     # @rbs names: Array[Parameters::Name]
     # @rbs calls: Array[Parameters::Call]
-    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone) -> Array[Parameters::Decision]
-    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone, String? except) -> Array[Parameters::Decision]
+    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]], String?) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
     def self.behind(method, names, calls, limit: 40)
-      found = Hash.new { |all, key| all[key] = [] } #: Hash[String, Array[String]]
+      return {} if limit <= 0
+
+      # The first answer is common. Later answers need a separate set of
+      # removed sites for each parameter. A call already reported for one
+      # may still be waiting behind an earlier call for another.
+      first = yield(method, names, calls, true, Set.new, nil)
+      found = {} #: Hash[String, Array[String]]
+      first.group_by(&:parameter).each do |parameter, initial|
+        next unless initial.any?(&:reason)
+
+        reasons = behind_parameter(method, names, calls, initial, limit) do |one, remaining, left, unread, gone, except|
+          yield(one, remaining, left, unread, gone, except).select { _1.parameter == parameter }
+        end
+        found[parameter] = reasons unless reasons.empty?
+      end
+      found
+    end
+
+    #: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], Array[Parameters::Decision], Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]], String?) -> Array[Parameters::Decision] } -> Array[String]
+    def self.behind_parameter(method, names, calls, initial, limit)
+      found = [] #: Array[String]
       gone = Set.new #: Set[[String, Integer]]
+      except = nil #: String?
       unread = true
-      limit.times do
-        rows = yield(method, names, calls, unread, gone)
+      limit.times do |round|
+        rows = round.zero? ? initial : yield(method, names, calls, unread, gone, except)
         fresh = Set.new #: Set[[String, Integer]]
         left = rows.filter_map do |row|
           reason = row.reason or next
@@ -339,14 +360,15 @@ module Sigfactory
           # this receiver. Do not remove any calls at those lines.
           if reason.start_with?("a text calls ")
             bare = Parameters.called_as(method)
+            except = bare
             sites = names.filter_map do |name|
               next unless name.name == bare && %w[symbol string].include?(name.how)
 
               "check whether `#{bare}` at #{name.path}:#{name.line} supplies the method name for an indirect call"
             end
-            found[row.parameter] |= sites
+            found |= sites
           end
-          found[row.parameter] |= [reason]
+          found |= [reason]
           reason.scan(PLACE) { |path, line| fresh << [path.to_s, line.to_i] }
           row.parameter
         end
@@ -366,11 +388,11 @@ module Sigfactory
         elsif unread
           unread = false
         else
-          left.each { found[_1] |= [HIDDEN] }
+          found |= [HIDDEN]
           return found
         end
       end
-      found.each_value { _1 << "more than #{limit} reasons, and the rest were not asked for" }
+      found << "more than #{limit} reasons, and the rest were not asked for"
       found
     end
 
