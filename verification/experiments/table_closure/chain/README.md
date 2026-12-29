@@ -9423,3 +9423,20 @@ The shared base reader does not itself guarantee a write. Under the
 post-initialization and store premises the product union is conservative
 for these six subclasses. Do not generalize to the base class, a read
 before initialization, or a bypassed constructor.
+
+### 555 — Inherited field readers at concrete sends
+
+Resolve a nullary reader through the actual nominal receiver's ancestor
+chain. Check a single explicit instance variable exit at the indexed
+definition location and use the receiver's initialized field. Reject
+initialization-time reads, competing or late definitions and missing
+subclass facts. Keep inherited attr_reader expansion in a separate
+standard_reader_at_load trial as in 505.
+
+Eight known initialized fields have a same-name inherited macro reader.
+No evaluated send used a concrete subclass field in either replay.
+An implicit send inside the shared base body still sees the lexical
+owner. Do not assign a subclass field to that owner's method slot.
+Both replays 405 + 948 = 1353 (1081, 267), reviews 69, legacy 1300
+(1028, 262). No changes in target facts. Next carry concrete receivers
+into inherited app bodies without changing the base method summary.
