@@ -8953,3 +8953,16 @@ containing a singleton. All 31 call-sourced receiver stops remained.
 The same 395 base and 949 followers remained (1072 outside action returns,
 266 currently untyped), 12 contracts and no changed concrete types.
 Legacy 1300.
+
+### 527 — ordinary constants initialized by calls
+
+A unique ordinary constant assigned through an attribute writer takes
+the literal RHS on normal completion. Exclude safe navigation and unknown
+values. For constant-rooted constructors and contracts, keep final-table
+predictions pending because A starts after initialization. Shop checks
+writer results, late replacement and exclusion of pending constructors.
+Nine blocked uses traced to call initializers. Six had final-table
+candidates and three had implicit receivers. Eight candidate constants
+across all inputs, none promoted. Fixed four retained 395 + 949, 1072
+excluding actions, 266 currently untyped and 12 scored contracts. No
+changed concrete results. Legacy 1300.

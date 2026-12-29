@@ -61,7 +61,14 @@ module Chain
             if LITERALS.key?(write.value.type)
               @literal_constants[full] = LITERALS.fetch(write.value.type)
             elsif Prism::CallNode === write.value
-              @initializer_calls[full] = [name,write.value]
+              call = write.value
+              @initializer_calls[full] = [name,call]
+              # Ruby assigns the RHS on normal completion, irrespective
+              # of the writer method active during eager loading.
+              if call.attribute_write? && !call.safe_navigation? && !call.block
+                rhs = call.arguments&.arguments&.last
+                @literal_constants[full] = LITERALS[rhs.type] if rhs && LITERALS.key?(rhs.type)
+              end
             end
           end
         end

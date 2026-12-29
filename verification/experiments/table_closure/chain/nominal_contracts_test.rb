@@ -20,7 +20,23 @@ class NominalContractsTest < Minitest::Test
     assert_nil choose("() -> ::String")
   end
 
+  def test_constructor_initializer_stays_pending
+    tree = Prism.parse("class Shop; ITEM = Shop.new; def item; ITEM; end; end").value
+    shop = {"class"=>true,"itself"=>["<Shop>","Class"],"own"=>{}}
+    table = {"modules"=>{"Shop"=>shop,"Class"=>{"methods"=>{"new"=>0}}},
+      "constants"=>["Shop"],"others"=>["Shop::ITEM"]}
+    [Set.new,Set[["Shop","new"]]].each do |late|
+      scan = Chain::NominalContracts.new(table,late)
+      graph = Chain::Graph.new
+      graph.add("m:::Shop#item",:return,stop: :receiver)
+      result = scan.apply([graph],tree,[[2,"/shop.rb",0]],nil).first
+      assert_nil result.close["m:::Shop#item"]
+      assert_equal late.empty? ? [Set["::Shop"]] : [],scan.initializer_candidates.values.map(&:first)
+    end
+  end
+
   def test_initializer_contract_stays_pending
+
     tree = Prism.parse('class Shop; SIZE = "hat".size; def cost; SIZE; end; end').value
     table = {"modules"=>{"Shop"=>{"class"=>true},"String"=>{"objects"=>["String"],"methods"=>{"size"=>0}}},
       "constants"=>["Shop"],"others"=>["Shop::SIZE"]}

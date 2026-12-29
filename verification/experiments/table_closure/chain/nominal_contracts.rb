@@ -151,6 +151,13 @@ module Chain
       @initializer_calls.each do |full,(owner,expr)|
         root = expr
         root = root.receiver while Prism::CallNode === root
+        if Prism::ConstantReadNode === root || Prism::ConstantPathNode === root
+          key = ["::#{owner}",true,"<constant>"]
+          type = seed(expr,key)
+          result = Graph.exact?(type) ? [Set[type],[]] : (contract(expr,key,rbs) if rbs)
+          @initializer_candidates[full] = result if result
+          next
+        end
         next unless root && (LITERALS.key?(root.type) || %i[array_node hash_node].include?(root.type))
         @literal_chains += 1
         result = contract(expr,["::#{owner}",true,"<constant>"],rbs) if rbs
