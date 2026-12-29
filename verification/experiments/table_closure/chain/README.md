@@ -4000,3 +4000,23 @@ This is a name and syntax screen. It does not resolve shadowing,
 other return alternatives, binding mutation or result contracts of
 calls on the local. For example, a conditional assignment may leave
 the variable nil. Defer complex and mixed groups.
+
+Run formal_exits.rb to split the 139 formal candidates by the
+operations between each detected formal and the exit. The baseline
+columns count only the candidate results themselves. The last three
+columns include downstream changes after granting all results in
+one row and replaying the same budget.
+
+| Formal path | Targets | Base | Followers | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Multiple sends | 60 | 4 | 0 | 1363 | 1091 | 302 |
+| One send with arguments, no block | 23 | 0 | 2 | 1320 | 1048 | 272 |
+| One send without arguments or block | 18 | 0 | 0 | 1314 | 1042 | 270 |
+| One send with block | 14 | 0 | 3 | 1309 | 1037 | 271 |
+| Mixed paths | 10 | 0 | 1 | 1307 | 1035 | 271 |
+| Direct | 14 | 0 | 9 | 1305 | 1033 | 268 |
+
+Only multiple sends clear the gain threshold. Direct paths still
+need every other exit checked. Returning an item on one branch and
+nil on another cannot be typed as just the non-nil input. Calls
+such as item.price.to_s require intermediate dispatch evidence.
