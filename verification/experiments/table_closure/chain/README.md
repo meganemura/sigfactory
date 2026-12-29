@@ -4517,3 +4517,22 @@ lookup premises and zero waived. The second output is a separate
 counterfactual assuming exact cache and constructor identity. It
 would reach 76 finite and 66 index-singleton targets, 62 more
 of each. Do not promote this sensitivity to the measured series.
+
+### Receiver pass 4: visible cache writers
+
+Run cache_writers.rb on the four pairs. Scan app and indexed gem
+lib sources for instance writes in lexically named instance methods.
+Intersect the names with each result or field owner's recorded object
+ancestors. A parameter target does not identify its caller's class.
+Flag reflective writes with a matching or nonliteral field name
+before other assignments. This is a may-write screen, not execution
+evidence. An unrelated reflective write can be a false positive.
+
+All 48 errors requests have only the recognized allocation or nil
+reset among these writers. Of 88 params requests, 66 have a possible
+reflective writer and 22 need caller ownership. Setter inputs remain
+unknown regardless of reflective writes. Generated methods, unindexed
+writers, subclasses, deserialization and overridden allocation remain
+open for errors. The absence of a visible competing store cannot
+remove unknown. Counts remain 14 finite, four indexed singletons,
+zero unconditional dispatch proofs and zero waived targets.
