@@ -1833,3 +1833,13 @@ nominal signature agrees and one is untyped. Require complete stores,
 stable dispatch, unchanged scalar path input and standard query semantics.
 QueryReturn.sharedHelper proves the common conditional bound. mixedWrites
 illustrates why a query assignment alone cannot justify the helper contract.
+
+### Declaration-based helper candidates
+
+HelperMapping supplies proposals from a single top-level devise_for declaration,
+regular inflection, recorded model ancestry and generated helper provenance.
+It does not consult target fields to select the model. This reproduces the
+same two conditional fields and eight writes. One same-named cache assignment
+has no overlap with recorded helper receiver ancestry. QueryReturn.cachedHelper
+requires both cached and supplied values to respect the model-or-nil contract.
+Mapping evidence does not establish either runtime premise.

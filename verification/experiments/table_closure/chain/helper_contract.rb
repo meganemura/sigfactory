@@ -30,7 +30,7 @@ module Chain
       end.uniq
     end
 
-    def contracts(tree, routes, modules, reference)
+    def contracts(tree, routes, modules, reference, proposals: nil)
       paths = {}
       measure_finders(tree, routes, modules, {}) { |_, tag, write| paths[write.location.start_offset] = tag }
       build
@@ -58,7 +58,7 @@ module Chain
         edges.size == values.size && edges.none? { _1.stop == :complex_store } &&
           Lineage.writers(graph, modules, id) == [id]
       end
-      HelperContract.hypotheses(rows).map do |helper, tag|
+      (proposals || HelperContract.hypotheses(rows)).map do |helper, tag|
         selected = rows.select { |_, values| values.include?(helper) }
         covered = selected.select { |_, values| (values - [helper, tag]).empty? }
         { fields: selected.size, covered: covered.size, writes: covered.values.sum(&:size),

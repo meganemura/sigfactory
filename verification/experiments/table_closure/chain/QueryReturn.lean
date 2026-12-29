@@ -66,4 +66,15 @@ theorem mixedWrites :
 
 #print axioms sharedHelper
 #print axioms mixedWrites
+
+-- Model or nil values only. A populated cache bypasses the provider.
+theorem cachedHelper (model : V → Prop) (cache provider : Option V)
+    (cached : ∀ x, cache = some x → model x)
+    (supplied : ∀ x, provider = some x → model x) :
+    ∀ x, (cache.or provider) = some x → model x := by
+  cases cache with
+  | none => exact supplied
+  | some v => exact cached
+
+#print axioms cachedHelper
 end Chain.QueryReturn
