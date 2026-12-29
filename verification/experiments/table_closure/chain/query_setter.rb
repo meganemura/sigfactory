@@ -35,6 +35,7 @@ module Chain
           a.filter_map { |k, v| [k, v == b[k] ? v : :other] if b.key?(k) }.to_h
         end
       end
+      yield sites, domains if block_given?
       { sites: sites.values.map(&:size).tally, inputs: sites.values.flatten(1).uniq.size,
         hypotheses: QuerySetter.counts(domains) }
     end

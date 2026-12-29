@@ -1709,3 +1709,16 @@ This counts name-based hypotheses only. Neither acceptance of the input nor
 actual runtime feasibility follows from a name match. In the independent
 binary model QuerySetter.lean proves all three field decisions necessary
 and sufficient. Other constraints can invalidate this independence.
+
+### Intersecting receiver demands
+
+Across the three setter receiver fields, 35 additional field/message pairs
+reduce 64 tuples to two, or eight to one with generated association writers
+only. Each field needs just one extra message to reproduce its full intersection
+(24 such witnesses in total). The minimum counts messages, not type decisions.
+The remaining binary choice needs one field decision in the broader model.
+Assume one non-nil model class per lexical field, complete recorded lookup
+and successful dispatch of every selected message on that class. Dynamic
+methods, unreachable calls and mixed field values can violate these premises.
+No application signature is inferred unconditionally. The subset solver is
+checked against exhaustive search on 512 synthetic constraint sequences.
