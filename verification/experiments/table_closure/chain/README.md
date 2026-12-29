@@ -3540,3 +3540,48 @@ pricing gives a ceiling of 2467. Dropping the existing fees entirely
 still leaves 3361 under these extra charges. These are conditional
 bounds, not changes to the scoring model or measurements of valid
 signatures. No product labels enter either counting argument.
+
+### Which receiver checks could an alternative proof replace?
+
+Run root_limits.rb with the four pairs. Keep value dependencies,
+contract prices and memo reviews. Remove only the individual receiver
+review tokens in one class at a time. These are optimistic ceilings
+for replacing checks with proofs, not new accepted coverage.
+
+| Root group | Targets | Total | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| All | 889 | 1724 | 1436 | 439 |
+| External contract | 372 | 1555 | 1275 | 350 |
+| Field | 115 | 1353 | 1071 | 297 |
+| Parameter | 92 | 1342 | 1070 | 291 |
+| Method result | 62 | 1320 | 1048 | 280 |
+| Already in conditional closure | 13 | 1310 | 1038 | 268 |
+| Mixed | 23 | 1298 | 1026 | 262 |
+| Unmapped | 212 | 1296 | 1024 | 262 |
+
+Run contract_limits.rb and contract_steps.rb with the RBS 4.3.0
+directory before the pairs. For contract-only targets, partition by
+owner after checking whether all indexed standard signature returns
+are concrete. This permissive signature screen does not check activation,
+applicability, type identity or dispatch. Even removing the entire path
+for all 13 signature candidates adds only 8. No contract is made free.
+
+| Contract family | Targets | Gain removing the whole path |
+| --- | ---: | ---: |
+| Other | 177 | 89 |
+| Controller parameters | 78 | 79 |
+| Active Record | 67 | 54 |
+| Active Model | 30 | 25 |
+| Signature candidate | 13 | 8 |
+| Other controller | 5 | 2 |
+| Mixed | 2 | 0 |
+
+Removing only the first step of every contract path gives 1437 /
+1159 / 298. Within the other group, class sends alone add 55 and
+instance or mixed sends 34. Of the controller parameter targets,
+four have only a single permit step on each path (+2). Other parameter
+paths gain 75 with all steps free but 29 with only the first step
+free. Reading a key can return nil, a scalar, an array or nested
+parameters. A known wrapper does not justify eliminating later checks.
+The first step of Active Record paths alone adds 29. A lookup on a
+base class cannot exclude overrides on subclasses.
