@@ -107,6 +107,31 @@ class CheckTest < Minitest::Test
     ], found
   end
 
+  # A request gives a foreign key as text, which the database casts as it
+  # casts an id. An Order's own id has a type of its own, which says nothing
+  # of its foreign keys. An assignment and a condition on a collection take
+  # what the column's type says.
+  def test_a_foreign_key_takes_text_in_a_condition_and_nowhere_else
+    found = Probe.check(<<~RUBY, rbs: PROBE_RBS, contracts: Sigfactory::Contracts.shipped).map(&:to_s)
+      class Probe
+        def run(customer, order)
+          Order.find_by(coupon_id: "12")&.summary
+          Order.where(coupon_id: "12").find_by!(coupon_id: "12").summary
+          Order.new(coupon_id: "12")
+          order.update(coupon_id: "12")
+          customer.orders.where(coupon_id: "12")
+          Order.find_by(coupon_id: :twelve)
+        end
+      end
+    RUBY
+    assert_equal [
+      "app/probe.rb:5:25: [error] Order.coupon_id takes Integer, not String.",
+      "app/probe.rb:6:28: [error] Order.coupon_id takes Integer, not String.",
+      "app/probe.rb:7:37: [error] Order.coupon_id takes Integer, not String.",
+      "app/probe.rb:8:29: [error] Order.coupon_id takes Integer, not Symbol."
+    ], found
+  end
+
   # Rails reads an alias of a column as the column wherever a query names
   # it, so the alias takes and returns what the column does.
   def test_an_alias_of_a_column_is_queried_as_the_column

@@ -64,15 +64,36 @@ theorem out_of_range_finds_none (numeric : S → Bool) (toI : S → Int) (inRang
     find numeric toI inRange rows key = none := by
   simp [find, hs, h]
 
+/-- The rows that a condition on a column keeps: the ones whose column
+    holds the bound value. No value keeps none, a row whose column is NULL
+    included. -/
+def keeps (numeric : S → Bool) (toI : S → Int) (inRange : Int → Bool) (column : R → Option Int) (rows : List R) (key : Given S) : List R :=
+  match serialize numeric toI key with
+  | some value => if inRange value then rows.filter (fun row => decide (column row = some value)) else []
+  | none => []
+
+/-- The text of an Integer keeps the rows that the Integer keeps, on any
+    integer column, a foreign key among them. -/
+theorem text_keeps_the_same_rows (numeric : S → Bool) (toI : S → Int) (textOf : Int → S) (inRange : Int → Bool)
+    (column : R → Option Int) (rows : List R) (h : ReadsBack numeric toI textOf) (value : Int) :
+    keeps numeric toI inRange column rows (.text (textOf value)) = keeps numeric toI inRange column rows (.integer value) := by
+  obtain ⟨hn, ht⟩ := h value
+  simp [keeps, serialize, hn, ht]
+
+theorem non_numeric_keeps_no_row (numeric : S → Bool) (toI : S → Int) (inRange : Int → Bool) (column : R → Option Int)
+    (rows : List R) (text : S) (h : numeric text = false) : keeps numeric toI inRange column rows (.text text) = [] := by
+  simp [keeps, serialize, h]
+
 end
 
 /-- What the conformance saw, in the order of the contract's SEEN: a
     numeric String found the record on the model, a relation, a
     collection loaded and not, with several ids, find_by, and where; a
-    String that is not a number, and one out of range, found none. -/
-def agrees (seen : List Bool) : Bool := seen.length = 9 && seen.all id
+    String that is not a number, and one out of range, found none; and the
+    same two of a foreign key in where and find_by. -/
+def agrees (seen : List Bool) : Bool := seen.length = 11 && seen.all id
 
-theorem agrees_sound (seen : List Bool) (h : agrees seen = true) : seen.length = 9 ∧ ∀ b ∈ seen, b = true := by
+theorem agrees_sound (seen : List Bool) (h : agrees seen = true) : seen.length = 11 ∧ ∀ b ∈ seen, b = true := by
   simp only [agrees, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, id] at h
   exact h
 

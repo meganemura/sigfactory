@@ -7,7 +7,8 @@
 # loaded and not, with several ids, with find_by, and with where. It sees
 # that a String that is not a number, and one out of the key's range,
 # find no row: find raises RecordNotFound, find_by gives nil, and where
-# gives an empty relation. It hands the contract what held. It runs in
+# gives an empty relation. It sees the same of where, find_by, and find_by!
+# on an integer foreign key. It hands the contract what held. It runs in
 # the bundle that the conformances share, whose application gives Active
 # Record.
 
@@ -78,6 +79,24 @@ Contracts::Conformance.run("integer_keys", database: :memory, plan: :required) d
       missing.() { box.find(far) } && box.find_by(id: far).nil? && box.where(id: far).to_a.empty?
     end
     held << "out_of_range"
+    # The foreign key is a column of the row like any other, so a record of
+    # another shelf shows that the condition tells them apart.
+    other = box.create!(shelf: shelf.create!(label: "other"), label: "other")
+    key = :sigfactory_key_shelf_id
+    check.holds("where, find_by, and find_by! take a numeric String on an integer foreign key and give what its Integer gives") do
+      own = home.id.to_s
+      box.where(key => own).order(:id).to_a == box.where(key => home.id).order(:id).to_a && box.where(key => own).count == 2 &&
+        box.find_by(key => other.sigfactory_key_shelf_id.to_s) == other && box.find_by!(key => other.sigfactory_key_shelf_id.to_s) == other &&
+        box.where(label: "other").find_by(key => own).nil?
+    end
+    held << "foreign_key"
+    check.holds("a String that is no number, and one out of range, finds no row by a foreign key, one that names none included") do
+      box.new(label: "loose").save!(validate: false)
+      ["small", "", "9" * 30].all? do |text|
+        box.where(key => text).to_a.empty? && box.find_by(key => text).nil? && missing.() { box.find_by!(key => text) }
+      end
+    end
+    held << "foreign_key_missing"
     check.saw(**held.to_h { [_1.to_sym, true] })
   end
 end

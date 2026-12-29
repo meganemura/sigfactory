@@ -21,7 +21,7 @@ require_relative "../../../contract"
 
 module Contracts
   class IntegerKeys < Contract
-    about "The implicit integer id of a model takes a String where it takes an Integer: Active Record serializes it through the key's type, a numeric String to its to_i and any other String to no row, so the result is the record an Integer gives, or none."
+    about "The implicit integer id of a model, and the integer foreign key of a belongs_to in where and find_by, takes a String where it takes an Integer: Active Record serializes it through the column's type, a numeric String to its to_i and any other String to no row, so the result is the record an Integer gives, or none."
     # It reads the primary key that the subqueries contract reads, and
     # tells the where conditions, which come after the keys.
     after "subqueries"
@@ -79,8 +79,9 @@ module Contracts
     observed_by "integer_keys_conformance"
     assumes "A model with the implicit id column does not set another primary key or another type for id outside its class body"
 
-    # What the conformance must have seen for the key to take a String.
-    SEEN = %i[model relation collection loaded several find_by where missing out_of_range].to_h { [_1, true] }.freeze
+    # What the conformance must have seen for the key to take a String. The
+    # gem's model signatures give a foreign key a String on the last two.
+    SEEN = %i[model relation collection loaded several find_by where missing out_of_range foreign_key foreign_key_missing].to_h { [_1, true] }.freeze
     STRING = "::String"
 
     def self.write(page)
