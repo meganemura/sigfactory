@@ -6542,3 +6542,16 @@ classes nor proves intermediate calls. Written locals 37, possible shadowing
 38 stay separate. Even including mixed states, parameter and field incidence
 is only 33 and 35 respectively. Defer each. Next examine self roots across
 possible concrete descendants, including inherited implementations. No credit.
+
+### 362 — First dispatch across recorded self hosts
+
+Invert the test definition table's object ancestry for classes and singleton
+ancestry for classes and modules. Include overriding descendants even if the
+lexical caller might be shadowed. Require the same owner, original name and
+app/gem source per first call on all recorded hosts. Of 174 self-root targets,
+72 had only single-host lookups and 11 had agreement including multiple hosts.
+Four of these 83 are direct (4/4/1), leaving 79/77/45 with further calls.
+Two targets exposed different implementations, 17 lacked hosts and 72 had
+unresolved lookups. Unknown takes priority over disagreement. Recorded hosts
+do not exhaust possible receivers (including rebound self and late extensions).
+No confirmations waived. Next trace first-method return evidence for the 79.
