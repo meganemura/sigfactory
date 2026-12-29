@@ -1391,6 +1391,10 @@ module CheckHand
       actual != "bool"
     when RBS::Types::ClassInstance
       name = type.name.to_s.delete_prefix("::")
+      return !value.is_a?(Prism::TrueNode) if name == "TrueClass"
+      return !value.is_a?(Prism::FalseNode) if name == "FalseClass"
+      return !value.is_a?(Prism::NilNode) if name == "NilClass"
+
       %w[String Integer Symbol Float Array Hash].include?(name) && actual != name
     else
       false
@@ -1583,7 +1587,11 @@ module CheckHand
     end
     return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
     names = receive.arguments&.arguments
-    return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+    return unless names&.one?
+
+    name = names.first
+    return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+    return unless name.unescaped == read.name.to_s
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
@@ -1762,6 +1770,18 @@ module CheckHand
     end
   end
 
+  # A literal type selects Rails helpers. Other metadata can skip
+  # examples or change how their replacements are installed.
+  def stub_group?(group)
+    args = group.arguments&.arguments or return false
+    return false if args.first.is_a?(Prism::KeywordHashNode) || args.first.is_a?(Prism::HashNode) || args.first.is_a?(Prism::SplatNode)
+    return true if args.one?
+
+    metadata = args.last
+    args.size == 2 && metadata.is_a?(Prism::KeywordHashNode) &&
+      metadata.elements.one? && !Sigfactory::Specs.type(group.arguments).nil?
+  end
+
   def stub_reviews(path, text, calls, claims, &forward)
     sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
     tree = Sigfactory::Trees.of(text)
@@ -1769,10 +1789,7 @@ module CheckHand
     return mocha_reviews(path, tree, sites, claims, &forward) if path.start_with?("test/")
     tree.value.statements.body.flat_map do |group|
       next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
-      group_args = group.arguments&.arguments
-      next [] unless group_args&.one? && !group.safe_navigation?
-      # The sole argument can itself be metadata such as skip: true.
-      next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
+      next [] if group.safe_navigation? || !stub_group?(group)
 
       stub_examples(group).flat_map do |example|
         next [] unless example.block.is_a?(Prism::BlockNode)
@@ -1796,7 +1813,7 @@ module CheckHand
           consumer = value
           value = argument
         else
-          consumer = saved_consumer(read, following.first)
+          consumer = saved_consumer(read, expected_value(following.first))
         end
         # A result and the parameter it flows into can both need review.
         reviews = []

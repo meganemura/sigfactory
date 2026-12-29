@@ -1,0 +1,4 @@
+- Draft checks follow a saved RSpec stub result into a method called in the argument of an immediate expectation. They skip deferred expectation blocks.
+- Draft checks recognize RSpec replacements named with a literal string, such as `receive("label")`.
+- Draft checks review RSpec stub results in groups with a literal `type:` symbol and no other metadata.
+- Draft checks distinguish `TrueClass`, `FalseClass` and `NilClass` when a stub returns a literal.
