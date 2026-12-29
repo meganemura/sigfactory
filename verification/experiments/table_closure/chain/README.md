@@ -7049,3 +7049,22 @@ app targets. The 14 app-scoped definition groups have sizes 2x7, 3x2,
 hosts, dynamic definitions and block exits remain unknown. No waiver
 or inferred type. Next examine the two largest groups together (44)
 for common normal-return conditions and exceptional callback exits.
+
+### 398 — Normal and explicit callback exits
+
+Run callback_exits.rb with the same arguments as callback_hosts.rb.
+Both largest groups (26 and 18) point to MimeResponds#respond_to.
+Neither contains explicit control markers in the call subtree (return,
+next, break, retry, redo, rescue, ensure or raise/fail/throw/exit/abort
+sends). This does not cover indirect exits or the enclosing method.
+
+Both pinned implementations discard the collector registration result.
+After successful negotiation and media checks they call the selected
+response if present. A bare registration with an empty variant table
+can produce nil while another format runs a render callback. Unknown
+formats raise. Across 44 targets, 19 have render tails only, 10 mix
+standard response sends, seven include bare arms (four exclusively),
+and eight include other sends or expressions. Thus no single tail rule
+covers 40. Even the render-only subset needs actual lookup, callback
+selection and result evidence. No waiver. Defer individual subsets.
+Next screen the 135 non-self cases for shared receiver-producing paths.

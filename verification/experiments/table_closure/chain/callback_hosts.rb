@@ -35,6 +35,7 @@ module Chain
             hit = hits.one? ? hits.first : [:mixed]
             groups[hit.first] << [i,id]
             bodies[[i,hit]] << [i,id] if hit.size == 3
+            yield [i,hit],[i,id],calls if block_given? && hit.size == 3
           end
         end
       end
