@@ -8113,3 +8113,22 @@ methods, 98 unknown actuals, 92 expressions, 91 mixed, 69 opaque,
 The separate product audit reports 755 typed, 260 interface, 97 void,
 763 untyped and 12 absent. Absence is not evidence of a type.
 No guards installed, contracts accepted or decisions changed.
+
+### 443. Direct source coverage, second pass
+
+Run direct_summary.rb with the four round 442 tuples. Split previously
+unclassified expression stops by parser category. A join with different
+kinds but a single derivation route is now a separate category. Mixed
+routes stay unknown. No earlier known category was reassigned. These
+changes add 84 places. The 1,069 classified rows split into 677 for
+derivation, 271 for entry checks and 121 for shared contracts. The
+remaining 818 have no assigned route. These are planning estimates.
+
+Rank sources by distinct targets touched within each category and
+break ties by serialized source ID. Count a place only when all its
+direct stopped inputs are in the prefix. This is coverage of direct
+stops, not complete proof of a type. Repeated use of a source within
+one target counts once. Record product categories after ranking.
+The 14 Rails keys cover 116 rows, including 112 for the first ten.
+A shared method key may require several overloads and additional
+receiver evidence. No type or dispatch assumption made free.
