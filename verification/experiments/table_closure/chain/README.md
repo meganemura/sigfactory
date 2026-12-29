@@ -7113,3 +7113,32 @@ can constrain multiple unresolved expressions at once, including
 those outside the closure. First count actual contract availability
 without reading generated product types, separating type assumptions
 from dispatch and charging neither as free evidence.
+
+### 401 — Independent package signature inventory
+
+No .rbs files in the four fixed application source trees. Run
+package_returns.rb with source, graph project, probe directory, gem
+root and audit project per app. Consider recorded gem methods with
+matching actual names and a readable implementation under a package
+lib directory. Search only that package's sig tree. SignedInputs
+requires concrete return syntax for every recorded overload of the
+owner, side and name. These are candidates, including tool packages,
+not proof of activation, type validity or argument compatibility.
+
+| App order | Package roots | With sig | Files | Unmapped method records | Matching keys |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 99 | 5 | 134 | 532 | 1338 |
+| 2 | 107 | 5 | 134 | 556 | 1338 |
+| 3 | 187 | 12 | 535 | 408 | 2184 |
+| 4 | 152 | 10 | 509 | 970 | 3112 |
+
+No package parse failures. Unmapped includes paths outside lib.
+Counts repeat across applications. This screen excludes core and
+external signature collections. Product labels only mask final sets.
+
+Among unpaid forced targets, 95/92/51 have at least one mapped
+outer stopped call sharing a selector with this inventory. Of those,
+93/90/50 include a non-self receiver. Zero have a matching self
+definition agreed across recorded hosts. No type assumption or
+dispatch waiver added. Next check recorded implementation owners
+for non-self candidates and quantify unrelated name collisions.
