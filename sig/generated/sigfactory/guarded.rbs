@@ -303,6 +303,12 @@ module Sigfactory
     # the application replaces them (checked in harmless?).
     REQUEST_READERS: Set[Symbol]
 
+    # Follow copies and selections from literal data or request parameters.
+    # Do not assume that an arbitrary call preserves the receiver: even
+    # request.controller_instance can give the controller back.
+    # : (Prism::Node?) -> bool
+    def self.callback_data?: (Prism::Node?) -> bool
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode

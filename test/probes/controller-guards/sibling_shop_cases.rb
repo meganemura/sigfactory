@@ -11,6 +11,11 @@ SHOP = {
         before_action :track, if: proc { true }
         before_action { params.delete(:id) }
         before_action { session.delete(:id) }
+        before_action { session.to_hash.delete(:id) }
+        before_action { params[:id].to_s.strip }
+        before_action { params.fetch(:tags, []).map(&:strip) }
+        before_action { %w[a].first.strip }
+        before_action { "abc".dup.strip }
         before_action { %w[a b].map(&:strip) }
         before_action { [].each(&:reset) }
         before_action :audit, if: :audit_enabled?

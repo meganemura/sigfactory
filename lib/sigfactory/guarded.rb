@@ -624,6 +624,32 @@ module Sigfactory
     # the application replaces them (checked in harmless?).
     REQUEST_READERS = %i[request response session params cookies flash headers].to_set.freeze #: Set[Symbol]
 
+    # Follow copies and selections from literal data or request parameters.
+    # Do not assume that an arbitrary call preserves the receiver: even
+    # request.controller_instance can give the controller back.
+    #: (Prism::Node?) -> bool
+    def self.callback_data?(node)
+      case node
+      when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+      when Prism::ArrayNode then node.elements.all? { callback_data?(_1) }
+      when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && callback_data?(_1.key) && callback_data?(_1.value) }
+      when Prism::CallNode
+        return false if node.block
+
+        source = node.receiver
+        return node.name == :params && !node.arguments if !source || source.is_a?(Prism::SelfNode)
+        return false unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
+
+        if source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
+          return true if source.name == :session && %i[to_h to_hash].include?(node.name)
+          return true if source.name == :request && %i[headers params parameters].include?(node.name)
+        end
+        %i[[] fetch dig first last values keys dup clone to_s to_i to_a to_h to_hash strip downcase upcase].include?(node.name) && callback_data?(source)
+      else false
+      end
+    end
+    private_class_method :callback_data?
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
@@ -648,13 +674,11 @@ module Sigfactory
           end
           # A symbol block on a literal collection runs on the elements.
           # An array containing self or an unknown value can call a writer.
-          if receiver.is_a?(Prism::ArrayNode) && %i[each map collect select reject filter filter_map].include?(node.name) &&
-             !node.arguments && (passed = node.block).is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
-            next if receiver.elements.all? { |item| item.is_a?(Prism::StringNode) || item.is_a?(Prism::SymbolNode) || item.is_a?(Prism::IntegerNode) }
+          if callback_data?(receiver)
+            next unless node.block
+            next if %i[each map collect select reject filter filter_map].include?(node.name) && !node.arguments &&
+                    (passed = node.block).is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
           end
-
-          next if !node.block && (receiver.is_a?(Prism::HashNode) || receiver.is_a?(Prism::ArrayNode) ||
-                                 receiver.is_a?(Prism::StringNode) || receiver.is_a?(Prism::SymbolNode) || receiver.is_a?(Prism::IntegerNode))
 
           # A symbol passed to tap can call a writer on self. A receiver
           # such as itself can also return the controller.

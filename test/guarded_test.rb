@@ -203,6 +203,12 @@ class GuardedTest < Minitest::Test
     assert held.("before_action { [].each(&:reset_parcel) }")
     assert held.("before_action { params.delete(:id) }")
     assert held.("before_action { session.reset_parcel }")
+    ["params[:id].to_s", "session.to_hash", "%w[a].first", "'a'.dup", "request.headers"].each do |source|
+      assert held.("before_action { #{source}.reset_parcel }"), source
+    end
+    assert held.("before_action { params.fetch(:tags, []).map(&:reset_parcel) }")
+    refute held.("before_action { params.fetch(:tags, [self]).map(&:reset_parcel) }")
+    refute held.("before_action { request.controller_instance.reset_parcel }")
     assert held.("before_action { {id: 7}.reset_parcel }")
     assert held.("before_action { %w[a b].map(&:reset_parcel) }")
     refute held.("before_action { [self].map(&:reset_parcel) }")
