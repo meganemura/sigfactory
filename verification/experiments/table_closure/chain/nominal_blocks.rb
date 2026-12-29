@@ -77,13 +77,28 @@ module Chain
       super
     end
 
+    # A discarded conditional also discards the last value of each arm.
+    def discarded_calls(node,used = true,out = [])
+      case node
+      when Prism::StatementsNode
+        node.body.each { |stmt| discarded_calls(stmt,used && stmt.equal?(node.body.last),out) }
+      when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode
+        node.compact_child_nodes.each { |child| discarded_calls(child,used,out) unless child.equal?(node.predicate) }
+      when Prism::ElseNode, Prism::WhenNode
+        discarded_calls(node.statements,used,out)
+      when Prism::CallNode
+        out << node unless used
+      end
+      out
+    end
+
     def exits(d,key,rbs = nil)
       return super unless @iterating && Prism::StatementsNode === d.body
       # Branch selection cannot change the union of all normal exits.
       predicates = ResponseRoute.nodes(d).filter_map do |node|
         node.predicate if %i[if_node unless_node case_node].include?(node.type)
       end
-      @discarded = (d.body.body[0...-1] + predicates).filter_map do |stmt|
+      @discarded = (discarded_calls(d.body) + predicates).filter_map do |stmt|
         next unless Prism::CallNode === stmt && Prism::BlockNode === stmt.block
         next if ResponseRoute.nodes(stmt.block).any? do |n|
           %i[return_node yield_node].include?(n.type) || n.type.to_s.match?(/variable_.*(write|target)/)

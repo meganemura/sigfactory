@@ -8843,3 +8843,12 @@ and variable writes as for discarded statements. Shop exercises all three
 branches and both exclusions. Four fixed inputs retained exactly the same
 base and follower sets (395 + 949, 1072 excluding actions, 266 currently
 untyped), 12 signatures and no changed concrete results. Legacy 1300.
+
+### 518 — discarded values within conditional arms
+
+Propagate result use through statements, if, unless and case arms. A final
+call in an arm is discarded only when its enclosing conditional is itself
+discarded. Shop checks a consumed tail, nonlocal return and captured write
+as exclusions. On four fixed inputs the base and follower sets stayed
+identical (395 + 949, 1072 excluding actions, 266 currently untyped).
+No concrete type changes or new contracts (12 signatures). Legacy 1300.
