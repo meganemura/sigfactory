@@ -103,7 +103,7 @@ module CheckHand
         if trailing && kind != :instance && member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.one?
           function = member.overloads.first.method_type.type
           if function.is_a?(RBS::Types::Function) && !function.trailing_positionals.empty?
-            trailing["#{owner}.#{name}"] = function.required_positionals.size
+            trailing["#{owner}.#{name}"] = function
           end
         end
         names << key
@@ -167,6 +167,55 @@ module CheckHand
     copy = text.dup
     edits.sort_by { |range, _| -range.begin }.each { |range, type| copy[range] = type }
     copy
+  end
+
+  # The checker can lose a trailing required argument after an optional
+  # one. Spell out the finite arities only in the temporary copy.
+  def fixed_arities(path, text)
+    return text unless text.include?("?")
+
+    edits = {}
+    declarations(path, text, draft: true) do |_, _, member|
+      next unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.one?
+
+      method = member.overloads.first.method_type
+      function = method.type
+      next unless function.is_a?(RBS::Types::Function) && !function.rest_positionals
+      next if function.trailing_positionals.empty? || function.optional_positionals.empty?
+
+      at = method.location
+      next unless at.start_line == at.end_line
+
+      edits[at.start_pos...at.end_pos] = (0..function.optional_positionals.size).map do |count|
+        params = function.required_positionals + function.optional_positionals.take(count) + function.trailing_positionals
+        method.update(type: function.update(required_positionals: params, optional_positionals: [], trailing_positionals: [])).to_s
+      end.join(" | ")
+    end
+    return text if edits.empty?
+
+    copy = text.dup
+    edits.sort_by { |range, _| -range.begin }.each { |range, value| copy[range] = value }
+    copy
+  end
+
+  # Overloads change how a checker reads the method body. Use them only
+  # for callers in the separate test pass, then restore the draft before
+  # comparing saved signatures or reporting evidence from the app.
+  def with_test_arities(dir, hand)
+    originals = {}
+    hand.each do |path, text|
+      next unless text
+
+      expanded = fixed_arities(path, text)
+      next if expanded == text
+
+      file = File.join(dir, path)
+      originals[file] = File.binread(file)
+      File.write(file, expanded)
+    end
+    yield !originals.empty?
+  ensure
+    originals.each { |file, text| File.binwrite(file, text) }
   end
 
   def mirror(root, dir, hand, names = draft_names(hand), writers: nil, links: nil)
@@ -1603,7 +1652,7 @@ module CheckHand
       argument, position = stub_argument(consumer)
       return unless position
 
-      claim = claims[[destination, "argument", position]] or return
+      claim = stub_parameter(claims, destination, position, consumer) or return
     end
     return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation?
     entry = setup.receiver
@@ -1854,6 +1903,7 @@ module CheckHand
         if input.is_a?(Prism::CallNode)
           receiver = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
           destination = "::#{receiver}.#{read.name}"
+          consumer = read
           required << [read, destination]
           read = input
         elsif depth.zero? && (consumer = saved_consumer(write, following))
@@ -1907,7 +1957,7 @@ module CheckHand
         # Compare parameters only when the stub is read directly.
         indirect = name != read.name.to_s
         claim = claims[[key, "result", nil]]
-        parameter = claims[[destination, "argument", position]] if destination && !indirect && destination != key
+        parameter = stub_parameter(claims, destination, position, consumer) if destination && !indirect && destination != key
         next unless claim || parameter
         actual = stub_value(value) or next
         next unless stub_declarations?(sites, required)
@@ -1992,10 +2042,45 @@ module CheckHand
     end
   end
 
-  def draft_sources(root, dir, project, files, check_tests, claims, types: {})
+  def stub_claims(claims, trailing)
     relevant = claims.select { _1.kind == "result" || (_1.kind == "argument" && _1.singleton) }
     results = relevant.group_by { ["::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}", _1.kind, _1.number || _1.parameter] }
                       .select { |_, rows| rows.one? }.transform_values(&:first)
+    return results if trailing.empty?
+
+    # HandLines leaves suffix positions unnumbered. Match each to the
+    # original written type, keeping a slot even for untyped parameters.
+    locations = claims.to_h { |claim| [[claim.path, claim.line, claim.column], claim] }
+    trailing.each do |name, function|
+      results[[name, "positional_hash", nil]] = function.required_keywords.empty? &&
+        function.optional_keywords.empty? && !function.rest_keywords
+      results[[name, "required", nil]] = function.required_positionals.size + function.trailing_positionals.size
+      results[[name, "suffix", nil]] = function.trailing_positionals.map do |param|
+        at = param.type.location
+        locations[[at.buffer.name.to_s, at.start_line, at.start_column]]
+      end
+    end
+    results
+  end
+
+  # Reserve the final arguments for required parameters before deciding
+  # whether an optional position was supplied. Without keyword parameters,
+  # Ruby passes a final keyword hash as one positional argument.
+  def stub_parameter(claims, destination, position, call)
+    suffix = claims[[destination, "suffix", nil]]
+    if suffix && position.is_a?(Integer)
+      args = call.arguments.arguments
+      supplied = args.size
+      supplied -= 1 if args.last.is_a?(Prism::KeywordHashNode) && !claims[[destination, "positional_hash", nil]]
+      return if supplied < claims.fetch([destination, "required", nil])
+
+      from_end = supplied - position
+      return suffix.fetch(-from_end) if from_end.between?(1, suffix.size)
+    end
+    claims[[destination, "argument", position]]
+  end
+
+  def draft_sources(root, dir, project, files, check_tests, results, types: {})
     stubs = {}
     helpers = {}
     literals = files.filter_map do |path|
@@ -2041,7 +2126,7 @@ module CheckHand
   # The full check also reads db/, the tests and the scripts when the
   # app's switches say so. A draft can be wrong only there, so report
   # those files too, apart from the evidence collected from the app.
-  def switched_diagnostics(root, dir, loaded, claims, reviews, switches)
+  def switched_diagnostics(root, dir, loaded, claims, reviews, switches, recheck: [])
     return [] unless switches.values_at(:check_tests, :check_db, :check_scripts).any?
 
     thaw(root, dir, Sigfactory::Project.open(root).scripts) if switches[:check_scripts]
@@ -2053,6 +2138,7 @@ module CheckHand
     project.checking_db(switches[:check_db] == true)
     project.checking_scripts(true, beside: Sigfactory::Workspace.new(root).tool_files) if switches[:check_scripts]
     added = (project.checked_files - before).select { Sigfactory::Project.ruby?(_1) }
+    added |= recheck
     return [] if added.empty?
 
     stubs, results = draft_sources(root, dir, project, added, switches[:check_tests], claims)
@@ -2527,7 +2613,7 @@ module CheckHand
     Sigfactory::ViewVariables.nilable(rows.select { additions.key?([_1.owner, :ivar, _1.name.to_sym]) })
   end
 
-  def check_project(root, dir, hand, stores, err, snapshot, locals: {}, claims: [], reviews: [])
+  def check_project(root, dir, hand, stores, err, snapshot, locals: {}, claims: {})
     project = Sigfactory::Project.open(dir)
     # A short Steepfile can omit standard libraries the app loaded.
     # Read the last boot's list as check does, without booting again.
@@ -2571,8 +2657,7 @@ module CheckHand
       sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
       stores.include?(sites[[row.line, row.column]])
     end
-    collect_stubs(project, stubs, stub_results, reviews)
-    [project, files, loaded, assignments, diagnostics, switches]
+    [project, files, loaded, assignments, diagnostics, switches, stubs, stub_results]
   end
 
   # Compare the same Ruby sources and switches. A saved sig tree already
@@ -2596,7 +2681,7 @@ module CheckHand
       return unless checked
 
       project, files, loaded, assignments, diagnostics, switches = checked
-      elsewhere = switched_diagnostics(root, dir, loaded, [], [], switches)
+      elsewhere = switched_diagnostics(root, dir, loaded, {}, [], switches)
       [diagnostics + elsewhere, assignments, project.results(files)]
     end
   end
@@ -2703,20 +2788,13 @@ module CheckHand
       links = []
       mirror(root, dir, hand, draft, writers:, links:)
       claims = Sigfactory::HandLines.claims(hand)
-      # A trailing required parameter can occupy an omitted optional
-      # parameter's slot. Only the leading required positions are fixed.
-      stub_claims = claims.reject do |claim|
-        next false unless claim.kind == "argument" && claim.singleton && claim.number
-
-        fixed = trailing["::#{claim.owner}.#{claim.name}"]
-        fixed && claim.number >= fixed
-      end
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
       reviews = []
-      checked = check_project(root, dir, hand, stores, err, snapshot, claims: stub_claims, reviews:)
+      replacements = stub_claims(claims, trailing)
+      checked = check_project(root, dir, hand, stores, err, snapshot, claims: replacements)
       return 2 unless checked
 
-      project, files, loaded, assignments, diagnostics, switches = checked
+      project, files, loaded, assignments, diagnostics, switches, stubs, stub_results = checked
       if saved
         prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
         return 2 unless prior
@@ -2727,17 +2805,25 @@ module CheckHand
                    "Check its readers and templates after regeneration."
         end
         if locals
-          checked = check_project(root, dir, hand, stores, err, snapshot, locals:)
+          checked = check_project(root, dir, hand, stores, err, snapshot, locals:, claims: replacements)
           return 2 unless checked
 
-          project, files, loaded, assignments, diagnostics, switches = checked
+          project, files, loaded, assignments, diagnostics, switches, stubs, stub_results = checked
         end
       end
 
       # Only compare the saved signatures and the final draft. Mailer
       # writes may have replaced the first draft before any tests, scripts
       # or database files need to be checked.
-      elsewhere = switched_diagnostics(root, dir, loaded, stub_claims, reviews, switches)
+      elsewhere = with_test_arities(dir, switches[:check_tests] ? hand : {}) do |expanded|
+        recheck = expanded ? files.select { _1.start_with?("test/", "spec/") } : []
+        unless recheck.empty?
+          diagnostics.reject! { |row, _| recheck.include?(row.path) }
+          stubs = stubs.except(*recheck)
+        end
+        switched_diagnostics(root, dir, loaded, replacements, reviews, switches, recheck:)
+      end
+      collect_stubs(project, stubs, stub_results, reviews)
       if saved
         load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
         sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
