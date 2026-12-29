@@ -7839,3 +7839,36 @@ on distinct graph obligations under these relaxations, not a count of
 decisions, runtime checks or distinct values. One rule can discharge
 many obligations. No score change. Next measure which rules must cover
 the joint-only inputs even after allowing all 199 omissions.
+
+### 433. Joint-only obligations after allowing 199 omissions
+
+JointInputFloor.report(data,projects) removes every input that could
+unlock any target by itself at the fixed 393 payments. For each family
+separately distribute each remaining input's unit weight across its
+dependent targets, discard the 199 largest weights and round the sum
+up. Each row gets its own omission budget. Bounds need not be jointly
+attainable. Product status is used only for the last cohort count.
+
+| Joint-only input | Targets all / excluding actions / untyped | Required targets | Inputs | Input lower bound |
+|---|---|---:|---:|---:|
+| All |1040 / 1006 / 452|841|2402|1484|
+| Reviews |805 / 775 / 332|606|1461|742|
+| Send stops |387 / 375 / 184|188|457|150|
+| Contracts |343 / 331 / 113|144|175|15|
+| Local |123 / 121 / 79|0|185|0|
+| Entry |38 / 38 / 13|0|92|0|
+| Other |37 / 28 / 16|0|32|0|
+
+First steps account for 873 reviews affecting 802/772/329 targets
+with a lower bound of 539 checks. Later steps account for 585 affecting
+376/356/167 with a bound of 148. Three memo checks touch five targets.
+851 reviews only serve rows without an outstanding contract, 605 only
+serve rows with one, and five serve both. This classification includes
+any outstanding contract on the row, even one that can unlock a separate
+target alone.
+
+Leaving joint-only reviews unresolved caps the score at
+1,296 + 2,444 - 805 = 2,935 even if all other inputs are resolved.
+These obligations can share proofs. No new waiver, decision or guard.
+Next examine the 873 first steps for shared definition evidence
+across otherwise distinct paths, keeping receiver identity explicit.
