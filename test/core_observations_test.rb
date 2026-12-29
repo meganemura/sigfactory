@@ -377,4 +377,28 @@ class CoreObservationsTest < Minitest::Test
     absolute = "#{sources.first.sub('include Mix', 'include ::Outer::Mix')}; end; end"
     assert_empty Sigfactory::Semantics::Translator.new.translate(absolute).havocs
   end
+
+  def test_instance_extension_and_reopening_below_an_alias_do_not_lose_writes
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    mixin = "module Mix; def put; @x = :bad; end; end"
+    sources = ["extend Mix", "self.extend Mix"].map do |call|
+      "#{mixin}; class Cart; def read; @x = 1.5; #{call}; put; @x; end; end"
+    end
+    ["def put; @x = :bad; end", "include Mix"].each do |body|
+      sources << <<~SOURCE
+        #{mixin}
+        module Outer; module Sub; end; end
+        Alt = Outer
+        module Alt::Sub; #{body}; end
+        class Cart; include ::Outer::Sub; def read; @x = 1.5; put; @x; end; end
+      SOURCE
+    end
+    sources.each do |source|
+      [true, false].each do |line_premises|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, line_premises:)
+        rows.each { |row| assert_nil row.derived, source }
+      end
+    end
+  end
 end

@@ -358,6 +358,12 @@ module Sigfactory
             @defined_methods << n.to_sym
           end
         when Prism::CallNode
+          # Inside a helper the receiver may be an instance or another
+          # class. A lexical mixin edge would miss its actual ancestors.
+          if MIXIN_CALLS.include?(node.name) && !direct && !nesting.empty? &&
+             (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+            record_havoc("unresolved_namespace", node)
+          end
           if node.name == :alias_method && node.arguments && node.arguments.arguments.size == 2
             old_name = literal_sym_or_str(node.arguments.arguments[1])
             record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
@@ -465,6 +471,10 @@ module Sigfactory
               return record_havoc("unresolved_namespace", node.value)
             end
             full_name = (nesting + [node.name.to_s]).join("::")
+            # Unioning A and B alone does not merge A::Child with B::Child.
+            if @defined_constants.any? { |name| name.start_with?("#{full_name}::") }
+              return record_havoc("unresolved_namespace", node)
+            end
             @const_aliases << ConstAlias.new(name: full_name, target: target)
           end
           rhs
