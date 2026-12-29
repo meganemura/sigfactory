@@ -316,3 +316,58 @@ can leave nil. A returned local alone cannot establish receiver identity.
 Next, can the ten block inputs be linked to explicit yield arguments
 in visible bodies? Distinguish missing bodies from incomplete yield
 coverage and challenge any agreement with a second yield site.
+
+## Can visible yields cover the ten block inputs?
+
+Keep the previous graph and attach the block call and parameter name
+to each stopped edge by identity. Use the same private source roots.
+
+```sh
+ruby -Ilib "$b/yields.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Ten uses at ten result positions point to seven source slots. Six
+lack any same-name lexical instance body. The seventh matches one
+owner with a single visible yield of self. The read is the second of
+two plain required block parameters. No direct to_ary definition was
+found on that lexical owner. Inheritance, dynamic conversion, receiver
+identity and the actual dispatch target are open. Preserve an opaque
+alternative in each case. Both before and after adding an unlisted
+implementation, (a,b,c,d) = (0,0,10,0). No search cutoff.
+
+For context, the instance definition inventory contains 14 bodies
+with 20 syntactic yield sites. Three bodies contain multiple sites.
+Zero sites supply exactly one recognized literal. These are syntax
+counts and do not establish callback reachability.
+
+In synthetic Shop, use a direct one-parameter block and parameterless
+bodies made of one-argument yields. Assume ordinary constructors,
+complete lookup, unchanged bindings, and an initialized field whose
+writes are covered. Book and Pen yield sites have distinct receiver
+tags but both price bodies give String. This gives (0,1,0,0) for price.
+Changing the second producer to Coin with Integer price, leaving it
+unknown or widening to an opaque implementation gives (0,0,1,0).
+All visible writes are included even when a later one may supersede
+an earlier one.
+
+## When does a second block parameter stay fixed?
+
+For ordinary two-parameter blocks, consider all feasible argument tuples
+after decomposition. Project index one, padding short tuples with nil.
+With a nonempty family the second label is invariant exactly when this
+projection is constant. Every tuple witnesses its projected label.
+One scalar self alone would pad with nil. A conversion returning
+[book, "price"] instead binds String. Absence of a local conversion
+definition cannot exclude the latter.
+
+Compare label exclusion with Cartesian enumeration on all subsets of
+six synthetic tuples. Four project to nil, one to String and one to
+Integer. Against a baseline without tuple propagation, 17 subsets give
+(0,1,0,0), 46 give (0,0,1,0) and one gives (0,0,0,1 empty).
+An opaque tuple makes all 64 variable. These are parameter projections,
+separate from the ten application results.
+
+Next, can a common result survive an opaque input when the continuation
+discards that input? Compare independent constant returns with returns
+that preserve a callback value, including nonlocal exits.

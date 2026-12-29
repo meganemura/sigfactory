@@ -8,7 +8,7 @@ class LocalPaths < Producers
     attr_reader :values
   end
 
-  def input_kind(read, body)
+  def input_kind(read, body, target)
     parents = {}
     ResponseRoute.nodes(body).each { |n| n.compact_child_nodes.each { parents[_1] = n } }
     scope = read
@@ -21,6 +21,7 @@ class LocalPaths < Producers
     return parameter.type if scope == body
     call = parents[scope]
     return :lambda_input unless call.is_a?(Prism::CallNode)
+    (@block_calls ||= {}.compare_by_identity)[graph.rows.fetch(target).last] = [call, read.name]
     return :array_input if call.receiver.is_a?(Prism::ArrayNode)
     return :implicit_send_input unless call.receiver
     case call.receiver
@@ -44,7 +45,7 @@ class LocalPaths < Producers
       reason = if expr.depth.positive?
                  :capture
                elsif writes.empty?
-                 input_kind(expr, body)
+                 input_kind(expr, body, target)
                elsif writes.size > 1
                  :multiple_writes
                elsif !writes.first.is_a?(Prism::LocalVariableWriteNode)
