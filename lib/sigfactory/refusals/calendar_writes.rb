@@ -95,17 +95,17 @@ module Sigfactory
     # A later splat can replace the input before Rails sees the hash.
     # Inspect literal splats only to establish whether a redirect survives.
     #: (Prism::Node, Array[String]) -> bool
-    def self.may_replace?(pair, fields)
+    def self.may_replace?(pair, independent)
       if pair.is_a?(Prism::AssocNode)
         key = pair.key
         return true unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
 
-        return fields.include?(key.unescaped.partition("(").first)
+        return !independent.include?(key.unescaped.partition("(").first)
       end
       return true unless pair.is_a?(Prism::AssocSplatNode)
 
       hash = pair.value
-      !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, fields) }
+      !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, independent) }
     end
 
     # Only trust a literal assigned in this straight-line sequence and
@@ -138,7 +138,16 @@ module Sigfactory
       return unless scope
 
       nodes = Trees.nodes(scope)
-      return if nodes.any? { _1.is_a?(Prism::CallNode) && %i[binding eval local_variable_get local_variable_set].include?(_1.name) }
+      # An intervening call can reach a binding indirectly. Only cross
+      # other assignments of this form and simple clock reads.
+      nodes.each do |node|
+        next unless node.is_a?(Prism::CallNode)
+        next if node.location.start_offset < assignment.location.end_offset || node.location.start_offset >= read.location.start_offset
+        next if node == call || %i[attributes= assign_attributes].include?(node.name)
+        next if node.name == :now && node.receiver&.slice == "Time" && !node.arguments && !node.block
+
+        return
+      end
 
       splats = nodes.filter_map { _1.value if _1.is_a?(Prism::AssocSplatNode) }
       nodes.each do |node|
@@ -181,7 +190,7 @@ module Sigfactory
     # applies distinct keys in that order, even if both call the same
     # setter. A prior splat may already have inserted this exact key.
     #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String], Prism::Node, Prism::CallNode, answers) -> bool
-    def self.earlier_slot?(pairs, label, fields, tree, call, answers)
+    def self.earlier_slot?(pairs, label, independent, tree, call, answers)
       field = label.unescaped
       inserted = false
       pending = pairs.dup
@@ -199,11 +208,11 @@ module Sigfactory
           if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
             # Rails assigns multipart dates after all ordinary setters.
             name, separator, = key.unescaped.partition("(")
-            return true if !separator.empty? && fields.include?(name)
+            return true if !separator.empty? && !independent.include?(name)
 
             if key.class == label.class && key.unescaped == field
               inserted = true
-            elsif fields.include?(key.unescaped) && (inserted || !ordinary?(pair.value, answers))
+            elsif !independent.include?(key.unescaped) && (inserted || !ordinary?(pair.value, answers))
               return true
             end
             next
@@ -259,13 +268,16 @@ module Sigfactory
             field = label.unescaped
             target = destination(model, field, call.name) or next
             if target != field
-              # Rails applies nested attributes= recursively after the
-              # ordinary keys. A custom setter can write the key too.
-              fields = [field, target, "attributes"] + model.aliases.select { |_, column| column == target }.keys
+              # Only independent column writers are safe to ignore.
+              # Associations can set foreign keys, attributes= recurses,
+              # and a custom setter can write any number of columns.
+              independent = model.attributes.map(&:name) - [field, target] - model.aliases.keys
+              independent.concat(model.aliases.select { |_, column| independent.include?(column) }.keys)
+              independent -= [field, target, "attributes"] + model.associations.map(&:name)
               setters = model.replaced.keys + model.unsaved.defined.keys
-              fields.concat(setters.grep(/=\z/).map { _1.delete_suffix("=") })
-              next if earlier_slot?(pairs.take(index), label, fields, tree, node, answers)
-              next if pairs.drop(index + 1).any? { may_replace?(_1, fields) }
+              independent.reject! { setters.include?("#{_1}=") }
+              next if earlier_slot?(pairs.take(index), label, independent, tree, node, answers)
+              next if pairs.drop(index + 1).any? { may_replace?(_1, independent) }
             end
 
             given = call.keywords[field]

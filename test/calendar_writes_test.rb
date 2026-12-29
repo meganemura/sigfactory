@@ -115,7 +115,7 @@ class CalendarWritesTest < Minitest::Test
       order.attributes = { "placed_at(1i)" => "2025", "placed_at(2i)" => "1", "placed_at(3i)" => "2", id: 46 }
       order.attributes = { **{"stamp(1i)" => ""}, id: 46 }
       order.assign_attributes(id: 46, **{"placed_at(1i)" => ""})
-      order.attributes = { "other(1i)" => "", id: 46 }
+      order.attributes = { "updated_at(1i)" => "", id: 46 }
       parts = { "placed_at(1i)" => "" }
       order.attributes = { **parts, id: 46 }
       order.attributes = { **{**parts}, id: 46 }
@@ -159,6 +159,22 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [7], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
   end
 
+  def test_other_writers_can_set_the_same_key_and_calls_can_expose_locals
+    body = <<~RUBY
+      slot = Slot.new
+      order.attributes = { id: 46, slot: slot }
+      order.attributes = { "id" => 47, "slot" => slot }
+      order.attributes = { id: 48, **{slot: slot} }
+      parts = {}
+      send(:eval, 'parts[:attributes] = {placed_at: Time.now}')
+      order.attributes = { **parts, id: 50 }
+      order.attributes = { id: 51 }
+      order.attributes = { placed_at: 52 }
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at")
+    assert_equal [10, 11], diagnostics(body, Shop.facts.with(models: [order])).map(&:line).sort
+  end
+
   def test_nested_attributes_can_set_the_key_again
     body = <<~RUBY
       order.attributes = { id: 46, attributes: { placed_at: Time.now } }
@@ -198,7 +214,7 @@ class CalendarWritesTest < Minitest::Test
       order.attributes = { stamp: Time.now, id: 46 }
       order.attributes = { id: 46, label: Time.now }
     RUBY
-    order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "stamp" => "placed_at", "label" => "name" })
+    order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "stamp" => "placed_at", "label" => "note" })
     assert_equal [7, 8], diagnostics(body, Shop.facts.with(models: [order])).map(&:line).sort
   end
 
