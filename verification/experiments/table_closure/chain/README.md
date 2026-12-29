@@ -1735,3 +1735,13 @@ model singletons agree at the nominal level. No conclusion follows about
 nullability, state, missing methods, completeness or the 42 unchecked cases.
 An index stops at missing ancestor data. A unique indexed hit can still hide
 other receivers. These are review candidates only.
+
+### Independent query origins for unchecked fields
+
+Of the 39 unchecked model singletons surviving named-class widening, 13
+match optional query bounds for all recorded ancestor writers. They reuse
+one previously studied two-writer group. This is a cross-check, with no
+incremental coverage. One field matches partially, 24 have no recognized
+origin and one has no recorded writer. Among 25 incomplete writer sets,
+seven stop at receivers and five at parameters. Both directions share the
+lookup snapshot. Neither establishes complete writes or actual dispatch.
