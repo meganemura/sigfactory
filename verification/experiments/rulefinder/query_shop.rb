@@ -101,3 +101,10 @@ raise unless [false, 0, nil].filter_map(&:itself) == [0]
 raise unless products.filter_map { false }.last.nil?
 raise unless products.filter_map { break [false] }.first == false
 puts "Five filter_map controls passed"
+
+[true, false].repeated_permutation(2) do |a, b|
+  choices = [a ? tea : nil, b ? tea : nil, a ? 42 : tea, b ? 42 : tea]
+  raise unless choices.filter_map(&:itself).first == tea
+  raise unless choices.reverse.filter_map(&:itself).last == tea
+end
+puts "Shared branch endpoint controls passed"
