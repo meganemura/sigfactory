@@ -222,6 +222,29 @@ class CheckHandShopTest < Minitest::Test
     assert_equal 3, check.call(model.with(replaced: { "status_was" => "Other" })).size
   end
 
+  def test_enum_key_history_distinguishes_a_stored_code_from_a_label
+    order = Shop.facts.models.find { _1.name == "Order" }
+    status = order.attributes.find { _1.name == "status" }
+    model = order.with(primary_key: "status", attributes: [status.with(original: "::String")], replaced: {})
+    draft = <<~RBS
+      class Order
+        def status_was: () -> ("pending" | "paid" | "shipped")?
+        def id_was: () -> ("pending" | "paid" | "shipped")?
+        def status_change: () -> [("paid" | "pending")?, String?]?
+        def id_in_database: () -> String?
+        def status_previous_change: () -> [String?, "pending"]?
+        def status_in_database: () -> ("pending" | "p")?
+        def id_change: () -> [Integer?, Integer?]?
+      end
+    RBS
+    claims = Sigfactory::HandLines.claims("sig/order.rbs" => draft)
+    rows = CheckHand.reader_nils(".", [model], claims)
+    assert_equal 3, rows.size
+    %w[status_was id_was status_change].each do |name|
+      assert rows.one? { _1.include?("Order##{name} (") && _1.include?("::String") }
+    end
+  end
+
   def test_key_readers_in_a_draft_follow_the_models_primary_key
     base = Shop.facts.models.first
     id = base.attributes.first.with(name: "id", reads: "::Integer", null: false)

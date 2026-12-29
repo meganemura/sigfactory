@@ -993,29 +993,34 @@ module CheckHand
         name = format(pattern, attribute.name)
         next if %w[id_was id_in_database].include?(name) && model.primary_key != "id"
 
-        defaults[name] = [original, result.include?("%{change}")]
+        defaults[name] = [attribute, result.include?("%{change}")]
       end
       if attribute.name == model.primary_key
-        %w[id_was id_in_database].each { defaults[_1] = [original, false] }
+        %w[id_was id_in_database].each { defaults[_1] = [attribute, false] }
       end
     end
     defaults
   end
 
-  def excludes_original?(type, original, pair)
+  def excludes_original?(type, attribute, pair)
     case type
     when RBS::Types::Bases::Nil
       true
     when RBS::Types::Optional
-      excludes_original?(type.type, original, pair)
+      excludes_original?(type.type, attribute, pair)
     when RBS::Types::Union
-      type.types.all? { excludes_original?(_1, original, pair) }
+      type.types.all? { excludes_original?(_1, attribute, pair) }
     when RBS::Types::Tuple
-      pair && type.types.size == 2 && excludes_original?(type.types.first, original, false)
+      pair && type.types.size == 2 && excludes_original?(type.types.first, attribute, false)
     when RBS::Types::Literal
-      !pair && type.literal.is_a?(String) && original == "::Integer"
+      return false if pair || !type.literal.is_a?(String)
+
+      # Reflect records a raw string only when it is outside the labels.
+      # An extra literal in a draft may itself be that code.
+      attribute.original == "::Integer" ||
+        Sigfactory::Results.arms(attribute.reads.to_s).include?(type.literal.inspect)
     else
-      !pair && excludes_stub?(type, original.delete_prefix("::"))
+      !pair && excludes_stub?(type, attribute.original.delete_prefix("::"))
     end
   end
 
@@ -1037,10 +1042,10 @@ module CheckHand
         next if defined.key?(name)
 
         if (history = defaults[name]) && !model.replaced.key?(name)
-          original, pair = history
-          if excludes_original?(RBS::Parser.parse_type(claim.type), original, pair)
+          source, pair = history
+          if excludes_original?(RBS::Parser.parse_type(claim.type), source, pair)
             next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
-                 "The old value can be the database default (#{original})."
+                 "The old value can be the database default (#{source.original})."
           end
         end
 
