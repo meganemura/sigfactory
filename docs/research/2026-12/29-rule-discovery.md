@@ -487,3 +487,11 @@ Run `ruby keyed_uniq.rb >/tmp/K.lean && lean /tmp/K.lean`. For each key group tr
 On 46,656 length-six traces with nil, integer zero and float zero keys and false or empty string payloads, all survivors agree. Substituting last fails 10,572 times each for any, none and all and 20,988 times for one. In Shop a shared key on [false, tea] versus [tea, false] reverses all four sensitive results.
 
 Lean proves input-side tallies against a supplied left-to-right scan retaining the first occurrence of each key. The tally tracks all previous keys including repeats, the scan stores keys once. Assume stable key classes, normal block completion and ordinary dispatch. No new pair for a block variant. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. Can independently summarized chunks be merged without losing first representatives?
+
+## 56. Can separately scanned chunks be combined exactly?
+
+Run `ruby keyed_merge.rb >/tmp/M.lean && lean /tmp/M.lean`. Search 32 merges. On each side independently retain any subset of shared and unshared keys, then concatenate the selected subsequences in either order. This allows dropping both shared occurrences, keeping both or choosing a side. On 441 pairs of chunks of length zero through two over two keys and two truth bits, counts leave two orders. Exact key and truth sequences uniquely require all of the left followed by right entries with keys absent on the left.
+
+All 46,656 length-six traces over three keys and two truth bits agree under both parenthesizations of three length-two chunks. Naive concatenation of chunk summaries fails one in 17,712 cases. Two singleton Shop chunks with tea and a shared key give two truthy entries separately but one together.
+
+Lean proves the generated merge equals scanning the concatenation for arbitrary chunks by tracking keys already seen. This preserves order for further composition. The model uses precomputed stable key and truth traces and makes no claim about independently executing an effectful Ruby block. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. How much key identity can be discarded for just one consumer, and can a distinguishing continuation certify that a proposed compression loses information?

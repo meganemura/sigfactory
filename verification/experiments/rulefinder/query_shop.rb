@@ -251,3 +251,6 @@ raise if [false, tea].uniq { :same }.any?
 raise unless [tea, false].uniq { :same }.all?
 keys = [0, 0.0].each
 raise if [tea, tea].uniq { keys.next }.one?
+
+raise unless [tea, tea].uniq { :shared }.one?
+raise if ([tea].uniq { :shared } + [tea].uniq { :shared }).one?
