@@ -7142,3 +7142,22 @@ outer stopped call sharing a selector with this inventory. Of those,
 definition agreed across recorded hosts. No type assumption or
 dispatch waiver added. Next check recorded implementation owners
 for non-self candidates and quantify unrelated name collisions.
+
+### 402 — Package selector collisions and receiver evidence
+
+Run package_dispatch.rb with the same inputs as package_returns.rb.
+All 93/90/50 non-self targets have at least one matching selector
+also recorded on an owner or side outside the signed index. This is
+a name collision screen, not proof that another owner is reachable.
+Try simple constant spellings on the singleton side and expression
+class candidates on the instance side. Constants remain conditional
+on lexical resolution. Keep unknown members and require a source
+location and matching method name at the first definition.
+
+72/69/43 have only unknown receivers, 14/14/2 only opaque first
+definitions, 6/6/4 lack a recorded chain and 1/1/1 combines opaque
+and unknown. No matched owner and no confirmed exclusion of all
+signed owners. For example Shop.price and a string's price can
+share a name while only the singleton method has a signature.
+No credit. Next separate signatures belonging to tool dependencies
+from application dependencies using the fixed application lockfiles.

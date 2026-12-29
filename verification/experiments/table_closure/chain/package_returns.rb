@@ -57,6 +57,7 @@ module Chain
               hits << [i,id]
               kind,key = scan.hosts(tables[i],call)
               nonself << [i,id] if kind == :receiver
+              yield i,id,call if block_given? && kind == :receiver
               matched << [i,id] if indices[i].include?(key)
             end
           end
