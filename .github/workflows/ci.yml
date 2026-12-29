@@ -26,7 +26,7 @@ on:
       - "test/check_hand_test.rb"
       - "test/typing_list_test.rb"
       - "test/typing_loss_test.rb"
-      # The PR matrix runs changed Shop suites. Reviews compares probe
+      # The PR runs changed Shop suites. Reviews compares probe
       # cases on main, even when the test workflow does not start.
       - "test/check_hand_shop_test.rb"
       - "test/draft_helpers_shop_test.rb"
@@ -209,9 +209,11 @@ jobs:
               # nor probes load them. On a tools-only PR run their tests on
               # this runner before changes can succeed. Keep the ordinary
               # jobs if a command or its test has gone away.
+              hand_shop=false
               tools=false
               while IFS= read -r -d '' path; do
                 case "$path" in
+                  test/check_hand_shop_test.rb|test/draft_helpers_shop_test.rb) tools=true; hand_shop=true ;;
                   bin/check-hand|bin/typing-loss|bin/typing-list|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb) tools=true ;;
                   docs/*.md|.agents/skills/*/SKILL.md|changelog/unreleased/*.md) continue ;;
                   *) tools=false; break ;;
@@ -224,6 +226,18 @@ jobs:
                     break
                   fi
                 done
+              fi
+              # A mixed change can introduce a collection reader in any
+              # of the five suites. Missing files also take the full route.
+              if [ "$tools" = true ]; then
+                suites=(test/{check_hand,typing_loss,typing_list,check_hand_shop,draft_helpers_shop}_test.rb)
+                if ! ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' "${suites[@]}"; then
+                  tools=false
+                  collection=true
+                elif [ "$hand_shop" = true ]; then
+                  echo "hand_shop=true" >> "$GITHUB_OUTPUT"
+                  echo "preflight=true" >> "$GITHUB_OUTPUT"
+                fi
               fi
               if [ "$tools" = true ]; then
                 tests=false
@@ -285,6 +299,14 @@ jobs:
           bundle exec scarp check --severity-level=hint
       - run: bash verification/check.sh --fast
         if: steps.paths.outputs.layout == 'true'
+      - uses: ./.github/actions/shop-bundle
+        if: steps.paths.outputs.hand_shop == 'true'
+      - name: Test both Shop callers of check-hand
+        if: steps.paths.outputs.hand_shop == 'true'
+        env:
+          SIGFACTORY_CHECKER: scarp
+          SIGFACTORY_FIXTURE: required
+        run: bundle exec bin/test test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb
       # A change to one report can break its callers. Use a fresh Ruby
       # for each so a preceding test cannot supply a missing dependency.
       - name: Test all three reporting tools
