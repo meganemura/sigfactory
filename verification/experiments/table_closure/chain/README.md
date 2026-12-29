@@ -7809,3 +7809,33 @@ block's result. No uniform result or review waiver follows. Even perfect
 coverage of these 92 yields at most 98/58/19 with fixed decisions.
 Next measure which open producers are prerequisites for many further
 targets across all families, counting joint prerequisites separately.
+
+### 432. Individual inputs versus joint prerequisites
+
+InputFanout.report(data,projects) replays 393 payments and uses the
+round 379 input identity (one stopped edge, review or contract per app).
+Relaxations preserve every other obligation. Nine cyclic or otherwise
+unresolved rows stay outside the 2,444 potential gains.
+
+| Missing inputs per target | All | Excluding action returns | Product untyped |
+|---|---:|---:|---:|
+| One |1390|1314|518|
+| Two |566|551|226|
+| Three |230|227|109|
+| Four or more |258|242|122|
+
+Of 3,738 inputs, 1,282 independently unlock one target and 54 unlock
+two. The 1,390 split into entry 543, send 440, local 347, review 20
+and contract 40. Supplying all 1,336 such inputs together adds only
+14/14/5 beyond their individual gains. Of the rest, 166/164/94 need
+both kinds and 874/842/358 rely exclusively on joint-only inputs.
+At least 841 of the 2,245 needed gains require joint-only evidence.
+
+For a lower bound, distribute one unit per input equally among all
+targets needing it. For any subset, summed weights cannot exceed the
+number of distinct inputs required by that subset. The 2,245 smallest
+weights sum to at least 2,810 after rounding up. This is a lower bound
+on distinct graph obligations under these relaxations, not a count of
+decisions, runtime checks or distinct values. One rule can discharge
+many obligations. No score change. Next measure which rules must cover
+the joint-only inputs even after allowing all 199 omissions.
