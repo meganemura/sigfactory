@@ -9190,3 +9190,20 @@ Optimistic grants supply availability only, at the same 393 budget.
 These are replays under the existing selection policy, not optimal bounds.
 No additional scored evidence. Legacy 1300/1028/262, A 1347/1075/267,
 12 signatures. Next check generated model edges separately.
+
+### 542 — Reflected association reader contracts (separate trial)
+
+ReflectedReaders.edges takes all external tokens, including paid ones. Require
+unique model and association metadata, a loaded target model, exact generated
+owner and original name in the late-filtered lookup, and the locked Rails
+builder source marker. Assume normal association semantics including any
+custom reader internals and subclass behavior. This is an additional contract,
+not entailed by A. The 28 matched inputs (one previously paid) comprise 11
+nullable singular reads and 17 collection proxies. Never infer a collection
+element as the result. Supply only availability via OriginLimits.grant,
+keeping review fees and reserving four decisions. The fixed replay gives
+399 + 949 = 1348 (1076 excluding actions, 261 currently untyped), with
+139 external, 170 slot and 80 review decisions. Reselection changes the
+cohort, so the net gain of one does not imply one new concrete label.
+No production types enter the matcher and no new concrete labels are
+published. Official A remains 1347.
