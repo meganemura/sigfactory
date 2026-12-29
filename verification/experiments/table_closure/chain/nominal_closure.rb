@@ -22,6 +22,9 @@ module Chain
       owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
       @needs << :fixed_definitions
       if info == 0
+        if type.start_with?("singleton(") && call.name == :new && !call.block && [owner,eigen] == ["Class",false]
+          return Set["::#{name}"]
+        end
         args = call.arguments&.arguments || []
         throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
         values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block)
@@ -40,6 +43,32 @@ module Chain
       throw :unknown unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
       throw :unknown unless d.parameters ? Hash === Binding.match(d.parameters,call) : !call.arguments
       fetch_types(method_id(dest))
+    end
+
+    # Keep singleton class objects internal to receiver lookup.
+    def class_aliases(node,key,locals)
+      case node
+      when Prism::LocalVariableReadNode
+        write = locals[node.name]
+        return unless node.depth.zero? && write && write.location.end_offset <= node.location.start_offset
+        class_aliases(write.value,key,locals)
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        type = seed(node,key)
+        Set[type] if type
+      when Prism::IfNode
+        left = class_aliases(node.statements,key,locals)
+        right = class_aliases(node.subsequent,key,locals)
+        left | right if left && right
+      when Prism::ElseNode then class_aliases(node.statements,key,locals)
+      when Prism::StatementsNode then class_aliases(node.body.last,key,locals)
+      end
+    end
+
+    def receiver_values(node)
+      aliases = class_aliases(node,@key,@locals)
+      return evaluate(node) unless aliases
+      @needs << :fixed_definitions
+      aliases
     end
 
     def evaluate(node)
@@ -67,7 +96,7 @@ module Chain
               elsif Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
                 Set[seed(recv,@key) || throw(:unknown)]
               else
-                evaluate(recv)
+                receiver_values(recv)
               end
       types = (types - ["bool"]) | ["true","false"] if types.include?("bool")
       types.reduce(Set.new) { |out,t| out | dispatch(t,node) }

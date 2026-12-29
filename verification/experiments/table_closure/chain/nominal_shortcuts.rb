@@ -14,7 +14,7 @@ module Chain
       id = method_id(@key)
       @attempts[id] = :receiver
       if node.safe_navigation?
-        receivers = evaluate(node.receiver)
+        receivers = receiver_values(node.receiver)
         nils = receivers.intersection(Set["nil","::NilClass"])
         receivers = receivers - nils
         return Set["nil"] if receivers.empty?

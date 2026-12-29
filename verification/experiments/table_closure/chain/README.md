@@ -8464,3 +8464,18 @@ with a disjoint route across iterations. No additional parameter resolved.
 Checking lookup earlier reclassifies first failures, so the change from
 35 to 9 shape stops does not measure success. At 393 decisions original
 1300/1028/262 and fixed 1311/1039/263 remain unchanged. No new comparisons.
+
+### 492 — Class receivers through local aliases and implicit self
+
+Follow single dominating local assignments to class constants, joining
+complete if branches only. Keep singleton objects internal to lookup.
+For a class receiver, native Class#new returns the instance type under
+fixed definitions and the existing self/body identity premise. Delayed
+named overrides block the lookup. No RBS contract is needed for this edge.
+
+Four apps at 393 decisions: original 346+954=1300/1028/262, fixed
+375+950=1325/1053/263 (all, excluding action returns, currently untyped).
+All 14 additional slots came from implicit new on class self, zero from
+local aliases. All 14 matched product types after inference. Unconditional
+gain zero. RBS remains four signatures supporting seven slots. The fixed
+budget includes 4 app premises, 146 external, 173 slots and 70 reviews.

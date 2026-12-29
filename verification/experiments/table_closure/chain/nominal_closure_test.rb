@@ -17,6 +17,24 @@ class NominalClosureTest < Minitest::Test
     scan.facts["m:::Shop#start"]
   end
 
+  def test_implicit_class_constructor
+    tree = Prism.parse("class Shop; def self.build; new(1); end; end").value
+    shop = {"class"=>true,"itself"=>["<Shop>","Class"],"own"=>{}}
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>shop,"Class"=>{"methods"=>{"new"=>0}}}}
+    id = "m:::Shop.build"
+    build = lambda do |late|
+      graph = Chain::Graph.new
+      graph.add(id,:return,stop: :control_flow)
+      scan = Chain::NominalClosure.new(table,late)
+      scan.apply([graph],tree,[[2,"/shop.rb",0]],nil)
+      scan.derived[id]
+    end
+    assert_equal "::Shop",build.call(Set.new)
+    assert_nil build.call(Set[["Shop","new"]])
+    shop["own"]["new"] = ["custom",1,"new"]
+    assert_nil build.call(Set.new)
+  end
+
   def test_propagation
     assert_equal Set["::Integer","nil"],run_shop("if open; price; end")
     assert_nil run_shop("if open; price; else external; end")

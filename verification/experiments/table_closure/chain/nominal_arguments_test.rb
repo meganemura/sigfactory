@@ -84,6 +84,17 @@ class NominalArgumentsTest < Minitest::Test
     assert_operator scan.rounds.size,:>=,3
   end
 
+  def test_class_aliases
+    id = "p:::Shop#initialize(x)"
+    assert_equal Set["::Integer"],infer("k = Shop; c = k; c.new(value)",ctor: true).facts[id]
+    assert_equal Set["::Shop"],infer("k = Shop; k.new(value)",ctor: true).facts["m:::Shop#run"]
+    assert_nil infer("k = Shop; k = external; k.new(value)",ctor: true).facts[id]
+    assert_nil infer("k = ok ? Shop : external; k.new(value)",ctor: true).facts[id]
+    assert_nil infer("k = Shop; binding; k.new(value)",ctor: true).facts[id]
+    body = "take(value); k = ok ? Market : ::Market; k.take(false)"
+    assert_equal Set["::Integer"],infer(body).facts["p:::Shop#take(x)"]
+  end
+
   def test_distinct_dispatch
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer"],infer("take(value); Market.take(*args)").facts[id]

@@ -61,10 +61,9 @@ module Chain
       calls = []
       @sites.fetch(:new,[]).each do |call|
         recv = call.receiver
-        return :dynamic_new unless Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
-        type = seed(recv,key)
-        return :dynamic_new unless type
-        calls << call if type == "singleton(#{key.first})"
+        aliases = class_aliases(recv,key,@contexts.dig(call,2) || {})
+        return :dynamic_new unless aliases
+        calls << call if aliases.include?("singleton(#{key.first})")
       end
       calls
     end
@@ -103,7 +102,7 @@ module Chain
                       elsif Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
                         Set[seed(recv,@key) || throw(:unknown)]
                       else
-                        evaluate(recv)
+                        receiver_values(recv)
                       end
               if call.safe_navigation?
                 types = types - ["nil","::NilClass"]
