@@ -14,6 +14,8 @@ LibraryPlaces contracts/shipped.rb
 MemoEnds inference/memo_result.rb
 MessageShape targets/ledger.rb
 PatchLeaks inference/review_evidence.rb
+PlanReader semantics/argument_inventory.rb
+PlanReader semantics/compare_arguments.rb
 PlanReader semantics/compare_derived.rb
 PlanReader semantics/control_derived.rb
 PremiseRoots inference/review_evidence.rb
@@ -28,5 +30,6 @@ Stats inference/memo_trace.rb
 Stats targets/test_calls.rb
 TreeDigest contracts/shipped.rb
 TreeDigest dependencies/tree_digest.rb
+Trees semantics/argument_inventory.rb
 TypeBreakdown targets/declaration_coverage.rb
 TypeBreakdown targets/pages_sample.rb

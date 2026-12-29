@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require_relative "../../lib/sigfactory/core/plan_builder"
+require_relative "../../lib/sigfactory/core/plan_reader"
+
+# A deliberately coarse overapproximation. Include every direct send of
+# the same name regardless of receiver. Coverage of indirect and outside
+# callers remains a named premise even when every file parses.
+module ArgumentInventory
+  extend self
+  LITERALS = [Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode,
+              Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze
+
+  def scan(texts, name)
+    defs = []
+    sites = []
+    expressions = []
+    texts.each do |path, source|
+      parsed = Sigfactory::Trees.parse(source)
+      return { refused: "parse error" } unless parsed.success?
+
+      pending = [parsed.value]
+      until pending.empty?
+        node = pending.pop
+        pending.concat(node.compact_child_nodes.reverse)
+        case node
+        when Prism::DefNode
+          defs << node if node.name == name
+        when Prism::AliasMethodNode, Prism::SuperNode, Prism::ForwardingSuperNode
+          return { refused: "indirect dispatch" }
+        when Prism::CallNode
+          if %i[send __send__ public_send method public_method alias_method define_method].include?(node.name)
+            return { refused: "indirect dispatch" }
+          end
+          next unless node.name == name
+
+          args = node.arguments&.arguments
+          return { refused: "unsupported call" } unless args&.size == 1 && !node.block && LITERALS.include?(args.first.class)
+
+          program = Sigfactory::Semantics::Translator.new.translate(args.first.slice)
+          return { refused: "opaque expression" } unless program.havocs.empty?
+
+          expressions << Sigfactory::Semantics::PlanBuilder.new.expr_to_json(program.top_level.fetch(0))
+          sites << [path, node.location.start_line, node.location.start_column]
+        end
+      end
+    end
+    return { refused: "ambiguous definition" } unless defs.one? && !defs.first.receiver
+
+    params = defs.first.parameters
+    return { refused: "unsupported parameters" } unless params && params.requireds.size == 1 &&
+      params.requireds.first.is_a?(Prism::RequiredParameterNode) && params.compact_child_nodes.size == 1
+
+    { expressions:, sites:, premise: "H_all_callers_covered:#{name}" }
+  end
+
+  def compare(texts, name, hypotheses: [])
+    inventory = scan(texts, name)
+    return inventory if inventory.key?(:refused)
+    return { refused: "caller coverage unconfirmed" } unless hypotheses.include?(inventory.fetch(:premise))
+
+    args = inventory.fetch(:expressions).map { Sigfactory::PlanReader.expr(_1) }
+    value = SigfactoryDerivedCore.chain_write_argument(args)
+    return { refused: "no common literal type" } unless value.is_a?(SigfactoryDerivedCore::Some)
+
+    inventory.except(:expressions).merge(conditional: value.value)
+  end
+end

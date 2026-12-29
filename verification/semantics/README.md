@@ -201,3 +201,12 @@ actual argument belongs to this inventory. The theorem relates the RBS
 spelling to the value of a successful Core Ruby argument evaluation.
 Caller discovery, Ruby argument binding and coverage of external calls
 remain outside the theorem. No application parameter is changed.
+
+The source control in `argument_inventory_test.rb` reads one ordinary
+definition and gathers direct sends with the same name across all input
+files. It rejects visible indirect dispatch conservatively, including
+unrelated aliases and super calls. Only an explicit
+`H_all_callers_covered:<name>` premise enables a conditional answer.
+The premise covers receiver resolution, indirect callers, code outside
+the inventory and Ruby argument binding. No such claim is made for Shop
+as a whole. This control is independent of the shipped inference rounds.
