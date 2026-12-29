@@ -1677,3 +1677,13 @@ agree with existing signatures. Neither is a new unconditional result.
 QueryReturn.lean proves the normal-result bound for arbitrary preserving
 relations and covered field histories including initial nil. Constant resolution,
 dispatch, query selection, field identity and complete writes remain premises.
+
+### Shared receivers before indirect queries
+
+The 23 indirect roots comprise eight implicit, seven field, five constant
+and three local roots. Under the recorded receiver and complete writer
+premises, two conditional writer bounds support four lexical fields and
+five calls to one generated association reader on the non-nil branch.
+Exclude calls inside nested scopes. The reader identity does not establish
+collection cardinality, element class, subclass dispatch or finder semantics.
+Count these as five sites, not five inferred signature slots.
