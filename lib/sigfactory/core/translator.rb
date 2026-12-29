@@ -737,6 +737,13 @@ module Sigfactory
         node.compact_child_nodes.each { |c| collect_body_names(c, owner) }
       end
 
+      # An omitted argument can run a block which returns from the
+      # enclosing method before any statement of its body executes.
+      #: (Prism::DefNode) -> bool
+      def exact_method_result?(node)
+        value_exact?(node.body) && !node.parameters&.breadth_first_search { |child| child.is_a?(Prism::ReturnNode) }
+      end
+
       # Whether every node of a method body is one whose translation keeps its
       # value; a nil body returns nil, as Ruby does.
       def value_exact?(node)
@@ -794,7 +801,7 @@ module Sigfactory
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
             methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
-            @exact_results << [name, child.name.to_s] if value_exact?(child.body)
+            @exact_results << [name, child.name.to_s] if exact_method_result?(child)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
             singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
           else
@@ -829,7 +836,7 @@ module Sigfactory
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
             methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
-            @exact_results << [name, child.name.to_s] if value_exact?(child.body)
+            @exact_results << [name, child.name.to_s] if exact_method_result?(child)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
             singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
           else

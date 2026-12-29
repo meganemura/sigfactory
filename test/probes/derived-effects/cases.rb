@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["return in a default", "class Cart; def put; yield; end; def read(arg = put { return :bad }); 1.5; end; end", "Cart.new.read", "Cart#read"],
   ["splatted send", "class Cart; attr_writer :x; def read; @x = 1.5; send(*[:x=, :bad]); @x; end; end", "Cart.new.read", "Cart#read"],
   ["overridden include", "module Mix; end; class Cart; def self.include(mod); yield; end; def read; @x = 1.5; Cart.include(Mix) { @x = :bad }; @x; end; end", "Cart.new.read", "Cart#read"],
   ["super writer block", "class Box; def put; yield self, :bad; end; end; class Cart < Box; attr_writer :x; def put; super(&:x=); end; def read; @x = 1.5; put; @x; end; end", "Cart.new.read", "Cart#read"],

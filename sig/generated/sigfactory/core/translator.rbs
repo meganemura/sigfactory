@@ -394,6 +394,11 @@ module Sigfactory
 
       def collect_body_names: (untyped node, untyped owner) -> untyped
 
+      # An omitted argument can run a block which returns from the
+      # enclosing method before any statement of its body executes.
+      # : (Prism::DefNode) -> bool
+      def exact_method_result?: (Prism::DefNode) -> bool
+
       # Whether every node of a method body is one whose translation keeps its
       # value; a nil body returns nil, as Ruby does.
       def value_exact?: (untyped node) -> untyped

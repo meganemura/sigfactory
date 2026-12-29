@@ -547,4 +547,19 @@ class CoreObservationsTest < Minitest::Test
     row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }, hypotheses:).first
     assert_equal field.type, row.derived
   end
+
+  def test_a_return_in_a_parameter_default_can_skip_the_body
+    method = Item.new("Cart", "read", "::Float", false)
+    ["arg =", "arg:"].each do |param|
+      ["return :bad", ":unused"].each do |body|
+        source = "class Cart; def put; yield; end; def read(#{param} put { #{body} }); 1.5; end; end"
+        row = Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => source }).first
+        if body.start_with?("return")
+          assert_nil row.derived, source
+        else
+          assert_equal method.type, row.derived
+        end
+      end
+    end
+  end
 end
