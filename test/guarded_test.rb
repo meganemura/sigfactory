@@ -262,6 +262,63 @@ class GuardedTest < Minitest::Test
     assert_empty chained(change: around)
   end
 
+  # An after callback runs once the action has ended, and never where a
+  # before callback stopped the request.
+  ENDING = <<~RUBY
+    class ParcelsController < ApplicationController
+      before_action :find_parcel
+      after_action :log_parcel, only: [:show]
+
+      def show
+        head :ok
+      end
+
+      def clear
+        @parcel = Parcel.new
+        head :ok
+      end
+
+      private
+
+      def find_parcel
+        @parcel = Parcel.find(params[:id])
+      end
+
+      def log_parcel
+        logger.info(@parcel.label)
+      end
+    end
+  RUBY
+
+  def test_an_after_callback_reads_what_the_before_callbacks_wrote
+    held = ->(given = ENDING, others: {}, conditional: false, typing: false, arounds: [], only: nil, text: given) do
+      line = ->(name) { text.lines.index { _1.match?(/def #{name}\b/) }.to_i + 1 }
+      controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[clear show], callbacks: [Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only:, except: [], conditional:)], arounds:,
+                                                     defined: %w[clear show find_parcel log_parcel].to_h { [_1, Sigfactory::Facts::Place.new(path: "parcels.rb", line: line.(_1))] })
+      written = text.lines.each_with_index.filter_map { |one, at| ["parcels.rb", at + 1, "@parcel"] if one.match?(/@parcel = Parcel\.(?:find\(|new)/) }.to_set
+      Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], [["::ParcelsController", "@parcel", "::Parcel | nil"]], written:, others:, typing:).any? { _1.line == line.("log_parcel") }
+    end
+    assert held.()
+    refute held.(conditional: true)
+    # Another action may have a page and no def, which the facts do not name.
+    refute held.(only: %w[clear show])
+    refute held.(typing: true)
+    ["@parcel = Parcel.find_by(id: 1)", "@parcel, one = nil", "@parcel &&= nil", "forget", "yield", "Forget.call(self)", "remove_instance_variable(:@parcel)"].each do |line|
+      refute held.(ENDING.sub("    @parcel = Parcel.new\n", "    #{line}\n").sub("  private\n", "  private\n\n  def forget\n    @parcel = nil\n  end\n")), line
+    end
+    ["  after_action :forget", "  after_action { @parcel = nil }", "  after_action(*NAMES)", "  helper_method :log_parcel", "  rescue_from Lost, with: :log_parcel"].each do |line|
+      refute held.(ENDING.sub("  def show\n", "#{line}\n\n  def show\n").sub("  private\n", "  private\n\n  def forget\n    @parcel = nil\n  end\n")), line
+    end
+    # A callback that takes the value away counts where its name is spelled
+    # in another place too.
+    ["  after_action :forget\n  rescue_from Lost, with: :forget", "  after_action :forget\n  NAME = \"forget\"", "  set_callback :process_action, :after, :forget"].each do |line|
+      refute held.(ENDING.sub("  def show\n", "#{line}\n\n  def show\n").sub("  private\n", "  private\n\n  def forget\n    @parcel = nil\n  end\n")), line
+    end
+    refute held.(arounds: [Sigfactory::Facts::ActionCallback.new(method: "gate", only: nil, except: [], conditional: false)], text: ENDING.sub("  private\n", "  private\n\n  def gate\n    yield if ready\n  end\n"))
+    refute held.(ENDING.sub("    @parcel = Parcel.new\n", "    log_parcel\n    @parcel = nil\n"))
+    refute held.(others: { "config/a.rb" => "ParcelsController.new.send(:log_parcel)" })
+  end
+
   def test_a_callback_that_other_code_names_or_calls_is_not
     ["  before_action :weigh, if: :refuse_heavy", "  after_action :refuse_heavy", "  helper_method :refuse_heavy"].each do |line|
       assert_empty chained(CHAINED.sub("  def show = nil\n", "#{line}\n\n  def show = nil\n")), line

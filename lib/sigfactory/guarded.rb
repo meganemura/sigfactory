@@ -40,6 +40,10 @@ module Sigfactory
   # or when it is a before_action itself, which no other code names, and the
   # callbacks that run ahead of it for each of its actions leave the variable
   # guarded in the same way;
+  # or when nothing but after_action names it, which runs once an action has
+  # ended, never after a before_action that stopped the request, so the same
+  # callbacks guard it where nothing since them takes the value away (no type
+  # stands on this one);
   # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
@@ -129,6 +133,8 @@ module Sigfactory
       running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
       named = controllers.to_set(&:name)
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
+      ending = controllers.empty? || typing ? Set.new : callback_names([*files.values, *others.values], AFTERWARDS) #: Set[Symbol]
+      afterwards = ending.empty? ? ending : after_names([*files.values, *others.values])
       by_name = named_frames(files, framed || -> { FrameWrites.anywhere(others.merge(files)) })
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
@@ -149,7 +155,7 @@ module Sigfactory
 
         ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:, sets:, by_name:, nameless:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:, sets:, by_name:, nameless:, ending:, afterwards:)
         asked&.ask(name, family) { |page| walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) }
         asked&.load(name, family) { |page| walk.page_type(page, groups.fetch([owner, name], [])) if walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) } if loaded
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
@@ -335,27 +341,42 @@ module Sigfactory
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS = %i[before_action prepend_before_action append_before_action skip_before_action].freeze #: Array[Symbol]
 
-    # The names that the texts spell as a before callback and in no other
+    # The same for the callbacks that run after an action.
+    AFTERWARDS = %i[after_action prepend_after_action append_after_action skip_after_action].freeze #: Array[Symbol]
+
+    # The names that the texts spell as a callback of the macros and in no other
     # place, so nothing but the chain of an action runs a def by the name.
     # @rbs texts: Array[String]
-    #: (Array[String]) -> Set[Symbol]
-    def self.callback_names(texts)
+    # @rbs macros: Array[Symbol]
+    #: (Array[String], ?Array[Symbol]) -> Set[Symbol]
+    def self.callback_names(texts, macros = CALLBACKS)
       given = Set.new #: Set[Symbol]
       beside = Set.new #: Set[Symbol]
-      texts.each { spelled(Trees.parse(_1).value, given, Set.new) if _1.include?("before_action") }
+      texts.each { spelled(Trees.parse(_1).value, given, Set.new, macros) if _1.include?(macros.first.to_s) }
       word = Regexp.union(given.map(&:to_s))
-      texts.each { spelled(Trees.parse(_1).value, Set.new, beside) if given.any? && _1.match?(word) }
+      texts.each { spelled(Trees.parse(_1).value, Set.new, beside, macros) if given.any? && _1.match?(word) }
       given - beside
+    end
+
+    # Every name that a text gives a macro of an after callback, spelled in
+    # another place too or not, and each one that `set_callback` takes.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.after_names(texts)
+      given = Set.new #: Set[Symbol]
+      texts.each { spelled(Trees.parse(_1).value, given, Set.new, [*AFTERWARDS, :set_callback]) if _1.match?(/after_action|set_callback/) }
+      given
     end
 
     # @rbs node: Prism::Node
     # @rbs given: Set[Symbol]
     # @rbs beside: Set[Symbol]
-    #: (Prism::Node, Set[Symbol], Set[Symbol]) -> void
-    def self.spelled(node, given, beside)
+    # @rbs macros: Array[Symbol]
+    #: (Prism::Node, Set[Symbol], Set[Symbol], Array[Symbol]) -> void
+    def self.spelled(node, given, beside, macros)
       nodes = [node] #: Array[Prism::Node]
       nodes.each do |found|
-        names = found.is_a?(Prism::CallNode) && CALLBACKS.include?(found.name) ? found.arguments : nil
+        names = found.is_a?(Prism::CallNode) && macros.include?(found.name) ? found.arguments : nil
         nodes.concat(found.compact_child_nodes - [names].compact)
         names&.arguments&.each do |name|
           next nodes << name unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
@@ -988,6 +1009,8 @@ module Sigfactory
       # @rbs @kin: KinDefs?
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @after: bool
+      # @rbs @ending: Set[Symbol]
+      # @rbs @afterwards: Set[Symbol]
       # @rbs @strays: Strays?
       # @rbs @nameless: Set[Symbol?]?
       # @rbs @sets: Hash[[Integer, Array[String]], Array[String]]
@@ -1018,8 +1041,10 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] }, nameless: nil)
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?, ?ending: Set[Symbol], ?afterwards: Set[Symbol]) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] }, nameless: nil, ending: Set.new, afterwards: Set.new)
+        @ending = ending
+        @afterwards = afterwards
         @by_name = by_name
         @nameless = nameless
         @strays = strays
@@ -1480,6 +1505,7 @@ module Sigfactory
 
         ran = callback?(klass, name)
         return ran unless ran.nil?
+        return true if ends_action?(klass, name)
         return false if named?(name) || (open && !@seen.include?([klass, name]))
 
         !sites.empty?
@@ -1536,6 +1562,53 @@ module Sigfactory
           own = controller.callbacks.select { _1.method == name.to_s }
           controller.actions.all? { |action| own.none? { _1.runs?(action) } || guards?(controller, action, ahead: name.to_s) }
         end
+      end
+
+      # Whether the def runs as an after callback alone, and each action of each
+      # controller that has it keeps the value that its before_actions gave.
+      # Rails runs no after callback where a before_action stopped the request
+      # or the action raised. Which after callback runs for which action the
+      # facts do not say, so none of them may take the value away. An around
+      # callback that ends the request itself leads to the ones given ahead of
+      # it with no before_action behind it run, and the facts give no order of
+      # the two, so a controller with one says nothing. Nor do they name an action
+      # that has a page and no def, so one of the before_actions that give the
+      # value has to run for every action.
+      #: (String, Symbol) -> bool
+      def ends_action?(klass, name)
+        return false if !@ending.include?(name) || RubyCalls.may_call?(name)
+
+        found = @code.classes.fetch(klass).defs.fetch(name)
+        place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
+        running = @controllers.select { _1.defined[name.to_s] == place && _1.actions.any? }
+        !running.empty? && running.all? do |controller|
+          always = controller.callbacks.select { !_1.conditional && _1.only.nil? && _1.except.empty? }
+          gives = ->(callback) { !(method = callback.method).nil? && answered?(controller, method) && ends_guarded?(controller.name, method.to_sym) } #: ^(Facts::ActionCallback) -> bool
+          always.any?(&gives) && controller.callbacks.all? { gives.call(_1) || !writes?(controller.name, _1.method.to_s.to_sym) } && harmless?(controller) && @afterwards.none? { writes?(controller.name, _1) } &&
+            controller.arounds.empty? && controller.actions.all? { |action| guards?(controller, action) && keeps?(controller, action) }
+        end
+      end
+
+      # Whether the action leaves a value in the variable: each write of it
+      # in the action's own def gives one, and nothing else there may write it.
+      #: (Facts::Controller, String) -> bool
+      def keeps?(controller, action)
+        path, node = answering(controller.name, action.to_sym)
+        return false if path.nil? || node.nil? || !answered?(controller, action)
+
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          case child
+          when Prism::InstanceVariableWriteNode then return false if child.name == @name && !holds?(path, child.location.start_line)
+          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then return false if child.name == @name
+          when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then return false
+          when Prism::CallNode then return false if clearing?(controller.name, child)
+          else return false if assigning?(controller.name, child)
+          end
+          pending.concat(child.compact_child_nodes)
+        end
+        true
       end
 
       # Whether the before_actions that run for the action leave the
