@@ -4951,3 +4951,14 @@ can remove several independent blockers on the same normal result,
 including direct stops and review obligations together. Start with
 the 249 overlapping targets and distinguish evidence concerning the
 same expression from unrelated branches or arguments.
+
+### 231. Overlap by missing expression root
+
+Run root_overlap.rb. Assert one receiver stop per missing request
+root. Among 249 overlapping targets, 201 have exactly one request
+whose root is absent (91 sends, 45 locals, 23 literal expressions,
+22 constants and 20 other expressions). Eleven have several such
+requests and nine also have a request with a known key. Another
+28 have unavailable projected inputs without a missing request root.
+Pairing links an input to its own check, not to every exit. Neither
+a shared proof nor a receiver class follows from syntax alone.
