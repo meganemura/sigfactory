@@ -1,0 +1,39 @@
+
+def batch (xs : List Bool) : Tag :=
+  if xs.isEmpty then .empty else if xs.all id then .rows else .mixed
+
+def suffix (xs : List Bool) : Option Nat → Tag
+  | none => match xs.getLast? with
+    | none => .absent
+    | some b => if b then .row else .foreign
+  | some n => batch (xs.drop (xs.length - n))
+
+theorem reverse_result (xs : List Bool) (n : Option Nat) :
+    suffix xs n = classify xs.reverse n := by
+  cases n with
+  | none =>
+    have aux (ys : List Bool) : classify ys none =
+        (match ys.head? with
+         | none => .absent
+         | some b => if b then .row else .foreign) := by cases ys <;> rfl
+    rw [aux, List.head?_reverse]
+    rfl
+  | some k =>
+    have aux (ys : List Bool) : classify ys (some k) = batch (ys.take k) := by
+      simp only [classify]
+      cases ys.take k <;> rfl
+    rw [aux, List.take_reverse]
+    simp [suffix, batch]
+
+theorem last_bridge {V : Type} (source : List V) (keep belongs : V → Bool)
+    (n : Option Nat) (t : Bool) (typed : t = true → ∀ x ∈ source, belongs x = true) :
+    let xs := (source.filter keep).map belongs
+    Run t (!xs.isEmpty) n.isNone (n == some 0) (suffix xs n) := by
+  let xs := (source.filter keep).map belongs
+  have preserve : t = true → ∀ y ∈ xs.reverse, y = true := by
+    intro ht y hy
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (List.mem_reverse.mp hy)
+    exact typed ht x (List.mem_filter.mp hx).1
+  simpa only [List.isEmpty_reverse, reverse_result] using bridge xs.reverse n t preserve
+
+#print axioms last_bridge

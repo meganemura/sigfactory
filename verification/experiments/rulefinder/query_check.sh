@@ -13,3 +13,6 @@ test "$(grep -c '^theorem query_' "$tmp/Query.lean")" = 7
 test "$(grep -c '^theorem query_' "$tmp/All.lean")" = 18
 lean "$tmp/Query.lean"
 lean "$tmp/All.lean"
+ruby transfer.rb
+cat "$tmp/All.lean" Last.txt > "$tmp/Query.lean"
+lean "$tmp/Query.lean"

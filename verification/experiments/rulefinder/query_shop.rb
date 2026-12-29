@@ -30,3 +30,14 @@ puts "Seven synthetic query probes passed"
   raise unless [nil, []].include?(value)
 end
 puts "Four unknown-arity empty-result controls passed"
+
+class ForeignProduct
+  def self.name = "tea"
+end
+
+both = Stock.new([tea, ForeignProduct]).where(name: "tea")
+raise unless both.first == tea && both.last == ForeignProduct
+raise unless both.first(1) == [tea] && both.last(1) == [ForeignProduct]
+raise unless both.last(0) == [] && both.last(4) == both
+raise unless stock.where(name: "coffee").last.nil?
+puts "Four last controls passed"

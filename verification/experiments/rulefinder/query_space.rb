@@ -3,24 +3,31 @@
 module QuerySpace
   # Representative source and predicate choices, including foreign elements.
   inputs = (0..3).flat_map { |n| %i[row foreign].repeated_permutation(n).to_a }
-  WORLDS = inputs.flat_map do |xs|
+  CASES = inputs.flat_map do |xs|
     [true, false].repeated_permutation(xs.size).flat_map do |mask|
       filtered = xs.zip(mask).select(&:last).map(&:first)
       [nil, 0, 1, 2, 4].map do |limit|
-        value = limit ? filtered.take(limit) : filtered.first
-        tag = case value
-              when nil then :absent
-              when Array
-                if value.empty? then :empty
-                elsif value.include?(:foreign) then :mixed
-                else :rows
-                end
-              else value
-              end
-        [[!xs.include?(:foreign), !filtered.empty?, limit.nil?, limit == 0], tag]
+        [xs, filtered, limit]
       end
     end
   end
+
+  def self.describe(input, consumer)
+    xs, filtered, limit = input
+    value = filtered.public_send(consumer, *Array(limit))
+    tag = case value
+          when nil then :absent
+          when Array
+            if value.empty? then :empty
+            elsif value.include?(:foreign) then :mixed
+            else :rows
+            end
+          else value
+          end
+    [[!xs.include?(:foreign), !filtered.empty?, limit.nil?, limit == 0], tag]
+  end
+
+  WORLDS = CASES.map { describe(_1, :first) }
   FACTS = %w[typed populated scalar zero]
   CUBES = [true, false, nil].repeated_permutation(FACTS.size).to_a
 
