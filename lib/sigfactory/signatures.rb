@@ -6663,7 +6663,7 @@ module Sigfactory
         # so the scope reaches the class and its relations too.
         return "the scope of an association that holds #{target} may group" if subjects.include?("grouped proxy")
 
-        if (path = @written[GroupedScopes::KEY])
+        if (path = @written[GroupedScopes::KEY] || @written[GroupedScopes::KEY + ":" + target])
           return "a file of the app calls a class method on a grouped relation, or merges one into another in place (#{path})"
         end
         call = GROUPING_CALLS.find { @written.key?(_1) } or return nil

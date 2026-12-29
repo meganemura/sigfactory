@@ -27,6 +27,18 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "app/models/report.rb", runs("def held\nif @few\n  Order.group(:status)\nend\nend\ndef a = held.total")
   end
 
+  def test_grouped_relations_taken_from_arrays
+    %w[first last fetch(0) at(0) sample pop shift dig(0) [0] take].each do |pick|
+      read = pick == "[0]" ? "groups[0]" : "groups.#{pick}"
+      ["lines.merge!(chosen)", "lines.public_send(:merge!, chosen)"].each do |merge|
+        body = "def a(lines); groups = [Order.by_status]; chosen = #{read}; #{merge}; end"
+        assert runs(body), body
+        assert_nil runs(body.sub("Order.by_status", "Order.all")), body
+      end
+    end
+    assert_nil runs("def a(lines); groups = [Order.by_status]; lines.merge!(groups.first.to_h); end")
+  end
+
   def test_a_class_method_called_on_a_grouped_relation_is_found
     [
       "def a = Order.group(:status).total",

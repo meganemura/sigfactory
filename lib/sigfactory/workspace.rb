@@ -2001,7 +2001,7 @@ module Sigfactory
       found = {} #: Hash[String, String]
       later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
       found[ClosedWorld::MIXED] = later unless later.empty?
-      grouping = GroupedScopes.found(texts) if counted
+      grouping = GroupedScopes.found(texts, facts.models, found) if counted
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }

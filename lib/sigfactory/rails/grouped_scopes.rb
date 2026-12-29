@@ -17,7 +17,7 @@ module Sigfactory
   # and goes on with query methods, or one that starts from a name of such
   # a value: a local of the same def, an instance variable of the same
   # file, or a method or named scope, by name alone, whose body ends with
-  # one. A relation handed on as an argument, in a collection, or by a
+  # one. A relation handed on as an argument, in a collection outside a local merge!, or by a
   # computed name is not followed.
   #
   # The same walk follows what `select` gives into a merge! (merged).
@@ -39,19 +39,76 @@ module Sigfactory
     # it, and taking it as kept only takes a type away.
     KEEPS = (ScopeBodies::RELATION + %w[merge extending having load reload spawn tap load_async]).freeze #: Array[String]
 
+    PICKS = %i[first last take sample fetch [] at shift pop dig].freeze #: Array[Symbol]
+
+    # A merge into a proxy's cached scope affects the receiving association,
+    # which need not belong to the model on the argument side of merge!.
+    # Follow literal arrays and local aliases within this def only.
+    #: (Prism::Node?, Array[Prism::Node], Set[String], Set[String], ?bool, ?Set[Symbol]) -> bool
+    def self.picked?(node, nodes, names, methods, list = false, seen = Set.new)
+      case node
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+        return false if seen.include?(node.name)
+
+        nodes.any? do |write|
+          case write
+          when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode
+            write.name == node.name && picked?(write.value, nodes, names, methods, list, seen | [node.name])
+          else false
+          end
+        end
+      when Prism::ParenthesesNode then picked?(node.body, nodes, names, methods, list, seen)
+      when Prism::StatementsNode then picked?(node.body.last, nodes, names, methods, list, seen)
+      when Prism::ArrayNode
+        list && node.elements.any? { grouped?(_1, names, methods, GROUPS) }
+      when Prism::CallNode
+        if !list && PICKS.include?(node.name)
+          picked?(node.receiver, nodes, names, methods, true, seen)
+        else
+          KEEPS.include?(node.name.to_s) && picked?(node.receiver, nodes, names, methods, list, seen)
+        end
+      else false
+      end
+    end
+
+    #: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
+    def self.targets(scope, nodes, models)
+      return [] unless scope.is_a?(Prism::CallNode) && scope.name == :scope
+
+      proxy = scope.receiver
+      if proxy.is_a?(Prism::LocalVariableReadNode)
+        name = proxy.name
+        writes = nodes.filter_map { _1.value if _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == name }
+        return [] unless writes.one?
+
+        proxy = writes.fetch(0)
+      end
+      return [] unless proxy.is_a?(Prism::CallNode)
+
+      reader = proxy.name.to_s
+      models.flat_map(&:associations).filter_map { _1.model if _1.collection && _1.name == reader }.uniq
+    end
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> String?
-    def self.found(texts)
+    #: (Hash[String, String], ?Array[Facts::Model], ?Hash[String, String]) -> String?
+    def self.found(texts, models = [], affected = {})
       return nil unless texts.each_value.any? { |text| GROUPS.any? { text.include?(_1) } }
 
       trees = texts.transform_values { Trees.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
-      each_call(trees, GROUPS) do |path, node, names, methods|
+      each_call(trees, GROUPS) do |path, node, names, methods, nodes|
         next unless node.receiver
 
+        merged = merged_into(node)
+        if merged && picked?(merged, nodes, names, methods)
+          owners = targets(node.receiver, nodes, models)
+          return path if owners.empty?
+
+          owners.each { affected[KEY + ":" + _1] ||= path }
+        end
         return path if (class_methods.include?(node.name.to_s) && grouped?(node.receiver, names, methods, GROUPS)) ||
                        (node.name == :merge! && grouped?(node.arguments&.arguments&.first, names, methods, GROUPS))
       end
@@ -85,8 +142,8 @@ module Sigfactory
     # hold a relation that one of the starts gives.
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs starts: Array[String]
-    # @rbs &: (String, Prism::CallNode, Set[String], Set[String]) -> void
-    #: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String]) -> void } -> void
+    # @rbs &: (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void
+    #: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void } -> void
     def self.each_call(trees, starts)
       # Each def is read with its own locals, and the rest of a file, its
       # blocks included, as one more.
@@ -99,7 +156,7 @@ module Sigfactory
       end
       parts.each do |path, part, nodes|
         names = names_in(grouped, path, part)
-        nodes.each { yield path, _1, names, grouped["methods"] if _1.is_a?(Prism::CallNode) }
+        nodes.each { yield path, _1, names, grouped["methods"], nodes if _1.is_a?(Prism::CallNode) }
       end
     end
 
