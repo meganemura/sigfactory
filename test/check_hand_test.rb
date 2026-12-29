@@ -426,6 +426,43 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_helper_predicate_must_read_the_typed_first_argument_before_any_other_call
+    source = <<~RUBY
+      allow_any_instance_of(Parcel).to receive(:label).and_return(nil)
+      helper.caption(parcel, user)
+    RUBY
+    setup, call = Prism.parse(source).value.statements.body
+    row = lambda do |name, type = "untyped"|
+      [{ "kind" => "typed", "method_decls" => [name], "return_type" => type }]
+    end
+    sites = {
+      [1, 0, "allow_any_instance_of"] => row.call("::RSpec::Mocks::ExampleMethods#allow_any_instance_of"),
+      [1, 33, "receive"] => row.call("::RSpec::Mocks::ExampleMethods#receive"),
+      [2, 0, "helper"] => row.call("::RSpec::Rails::HelperExampleGroup#helper"),
+      [2, 0, "caption"] => row.call("::ParcelHelper#caption"),
+      [2, 15, "parcel"] => row.call("::Sigfactory::Specs::GroupabcL1#parcel", "::Parcel"),
+      [2, 23, "user"] => row.call("::Sigfactory::Specs::GroupabcL1#user", "::User")
+    }
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def label: (User) -> String\nend\n" }
+    claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), {})
+    review = lambda do |body, rows = sites|
+      lookup = lambda do |owner, method|
+        next unless owner == "::ParcelHelper" && method == "caption"
+        Prism.parse("def caption(item, viewer)\n#{body}\nend").value.statements.body.first
+      end
+      CheckHand.helper_stub_review("spec/parcel_spec.rb", setup, call, claims, rows, lookup)
+    end
+    direct = "item.label(viewer) ? 1 : 0"
+    assert_match(/Review ::Parcel#label/, review.call(direct))
+    assert_nil review.call("viewer.label(item) ? 1 : 0")
+    assert_nil review.call("item.label(fetch) ? 1 : 0")
+    assert_nil review.call("reset; #{direct}")
+    assert_nil review.call("item.label(viewer) if viewer")
+    assert_nil review.call(direct, sites.except([2, 23, "user"]))
+    assert_nil review.call(direct, sites.except([2, 0, "helper"]))
+    assert_nil review.call(direct, sites.merge([2, 15, "parcel"] => row.call("::Sigfactory::Specs::GroupabcL1#parcel", "::Other")))
+  end
+
   def test_memoized_stub_owner_needs_one_typed_group_declaration
     target = Prism.parse("buyer").value.statements.body.first
     row = { "kind" => "typed", "method_decls" => ["::Sigfactory::Specs::GroupabcL1#buyer"], "return_type" => "::Customer" }

@@ -195,6 +195,22 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n")
         FileUtils.mkdir_p(%w[spec test/factories sig/hand])
         File.write("app/models/customer.rb", "\nclass Customer\n  def badge(value) = value.to_s\nend\n", mode: "a")
+        FileUtils.mkdir_p(%w[app/helpers spec/helpers])
+        File.write("app/helpers/customer_helper.rb", <<~RUBY)
+          module CustomerHelper
+            def caption(customer, value)
+              if customer.badge(value)
+                "yes"
+              else
+                "no"
+              end
+            end
+            def later(customer, value)
+              return "no" unless value
+              customer.badge(value)
+            end
+          end
+        RUBY
         File.write("test/factories/customers.rb", <<~RUBY)
           FactoryBot.define do
             factory :customer do
@@ -228,14 +244,32 @@ class DraftHelpersShopTest < Minitest::Test
             end
           end
         RUBY
+        File.write("spec/helpers/customer_spec.rb", <<~RUBY)
+          require "rails_helper"
+          describe CustomerHelper, type: :helper do
+            let(:buyer) { create(:customer) }
+            it "reads the replacement in the condition" do
+              allow_any_instance_of(Customer).to receive(:badge).and_return(nil)
+              helper.caption(buyer, nil)
+            end
+            it "allows the promised value" do
+              allow_any_instance_of(Customer).to receive(:badge).and_return("paid")
+              helper.caption(buyer, nil)
+            end
+            it "may return before the read" do
+              allow_any_instance_of(Customer).to receive(:badge).and_return(nil)
+              helper.later(buyer, nil)
+            end
+          end
+        RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/customer.rbs"), err
-        check = lambda do |type|
+        check = lambda do |type, path = "spec/customer_spec.rb"|
           File.write("sig/hand/customer.rbs", "class Customer\n  def badge: (#{type}) -> String\nend\n")
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
-          out.string.lines.grep(/customer_spec\.rb/)
+          out.string.lines.select { _1.include?(path) }
         end
         assert_empty check.call("String?")
         findings = check.call("String")
@@ -274,6 +308,9 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 2, replacements.size, replacements.join
         assert_match(/customer_spec\.rb:5: Review ::Customer#badge.*nil.*String/, replacements.first)
         assert_match(/customer_spec\.rb:20: Review ::Customer#badge.*nil.*String/, replacements.last)
+        notes = check.call("String", "spec/helpers/customer_spec.rb")
+        assert_equal 1, notes.size, notes.join
+        assert_match(/customer_spec\.rb:5: Review ::Customer#badge.*nil/, notes.first)
       end
     end
   end

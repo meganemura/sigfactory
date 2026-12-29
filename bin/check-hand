@@ -2197,32 +2197,80 @@ module CheckHand
 
   # RSpec selects the newest matching stub. Only skip a previous
   # unconditional literal replacement of the very same method.
-  def literal_allow?(setup, read, sites)
-    return false unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation? && !setup.block
+  def literal_allow(setup, read, sites, instance: nil)
+    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation? && !setup.block
     entry = setup.receiver
-    return false unless entry.is_a?(Prism::CallNode) && entry.name == :allow && !entry.receiver && !entry.block
-    return false unless entry.arguments&.arguments&.map(&:slice) == [read.receiver.slice]
+    return unless entry.is_a?(Prism::CallNode) && entry.name == (instance ? :allow_any_instance_of : :allow) && !entry.receiver && !entry.block
+    targets = entry.arguments&.arguments
+    return unless targets&.one?
+    if instance
+      return unless Sigfactory::Specs.constant(targets.first)&.delete_prefix("::") == instance
+    else
+      return unless targets.first.slice == read.receiver.slice
+    end
     args = setup.arguments&.arguments
-    return false unless args&.one?
+    return unless args&.one?
     action = args.first
-    return false unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.safe_navigation? && !action.block
+    return unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.safe_navigation? && !action.block
     values = action.arguments&.arguments
-    return false unless values&.one? && stub_value(values.first)
+    return unless values&.one? && stub_value(values.first)
     receive = action.receiver
-    return false unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
+    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
     names = receive.arguments&.arguments
-    return false unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+    return unless names&.one? && names.first.is_a?(Prism::SymbolNode)
 
-    stub_declarations?(sites, [[entry, "::RSpec::Mocks::ExampleMethods#allow"], [receive, "::RSpec::Mocks::ExampleMethods#receive"]])
+    return unless instance || names.first.unescaped == read.name.to_s
+    return unless stub_declarations?(sites, [[entry, "::RSpec::Mocks::ExampleMethods##{entry.name}"], [receive, "::RSpec::Mocks::ExampleMethods#receive"]])
+    [names.first.unescaped, values.first]
   end
 
-  def stub_reviews(path, text, calls, claims, &forward)
+  # Follow a typed first argument only to the initial predicate of the
+  # selected helper. The predicate result need not be the helper result.
+  def helper_stub_review(path, setup, call, claims, sites, lookup)
+    return unless lookup && !call.safe_navigation? && !call.block
+    helper = call.receiver
+    return unless helper.slice == "helper" && stub_declarations?(sites, [[helper, "::RSpec::Rails::HelperExampleGroup#helper"]])
+    args = call.arguments&.arguments
+    return unless args&.first.is_a?(Prism::CallNode) && args.drop(1).all? { stub_literal?(_1) || (_1.is_a?(Prism::CallNode) && memoized_stub_owner(_1, sites)) }
+    owner = memoized_stub_owner(args.first, sites) or return
+    name, value = literal_allow(setup, call, sites, instance: owner)
+    return unless value
+    key = "::#{owner}##{name}"
+    claim = claims[[key, "result", nil]] or return
+    actual = stub_value(value)
+    return unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
+
+    loc = call.location
+    rows = sites[[loc.start_line, loc.start_character_column, call.name.to_s]]
+    return unless rows&.one? && rows.first["kind"] == "typed"
+    declarations = rows.first["method_decls"]
+    return unless declarations&.one?
+    mod, method = declarations.first.split("#")
+    return unless method == call.name.to_s && mod.end_with?("Helper")
+    node = lookup.call(mod, method)
+    return unless node && !node.receiver && node.body.is_a?(Prism::StatementsNode)
+    params = node.parameters
+    return unless params && params.requireds.size == args.size && params.compact_child_nodes == params.requireds
+    return unless params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) }
+    condition = node.body.body.first
+    return unless condition.is_a?(Prism::IfNode) || condition.is_a?(Prism::UnlessNode)
+    predicate = condition.predicate
+    return unless predicate.is_a?(Prism::CallNode) && predicate.name.to_s == name && !predicate.block && !predicate.safe_navigation?
+    receiver = predicate.receiver
+    return unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == params.requireds.first.name
+    return unless (predicate.arguments&.arguments || []).all? { _1.is_a?(Prism::LocalVariableReadNode) || stub_literal?(_1) }
+
+    "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} in the helper on line #{loc.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+  end
+
+  def stub_reviews(path, text, calls, claims, lookup: nil, &forward)
     sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
     tree = Sigfactory::Trees.of(text)
     return [] unless tree.success?
     return mocha_reviews(path, tree, sites, claims, &forward) if path.start_with?("test/")
     tree.value.statements.body.flat_map do |group|
-      next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
+      next [] unless group.is_a?(Prism::CallNode) && group.name == :describe
+      next [] unless %w[RSpec ::RSpec].include?(group.receiver&.slice) || (!group.receiver && Sigfactory::Specs.opening(group))
       next [] if group.safe_navigation? || !stub_group?(group)
 
       stub_examples(group).flat_map do |example|
@@ -2237,12 +2285,15 @@ module CheckHand
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         setup, read, *following = body.drop(local ? 1 : 0)
         if !local && following.first.is_a?(Prism::CallNode) && Sigfactory::Specs.constant(following.first.receiver) &&
-           literal_allow?(setup, following.first, sites) && literal_allow?(read, following.first, sites)
+           literal_allow(setup, following.first, sites) && literal_allow(read, following.first, sites)
           setup, read, *following = body.drop(1)
         end
         # The right side runs immediately, even if assertions on the
         # saved result follow. Do not descend into conditional writes.
         value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
+        if !local && value.is_a?(Prism::CallNode) && value.receiver.is_a?(Prism::CallNode) && value.receiver.name == :helper
+          next [helper_stub_review(path, setup, value, claims, sites, lookup)].compact
+        end
         argument, = stub_argument(value)
         if argument.is_a?(Prism::CallNode)
           # A computed receiver can change the stub before arguments run.
@@ -2336,7 +2387,19 @@ module CheckHand
     unless stubs.empty?
       project.call_files(stubs.keys).each do |file|
         path = file.fetch("path")
-        notes = stub_reviews(path, stubs.fetch(path), file["calls"] || [], results) do |owner, method, name, singleton = false|
+        lookup = lambda do |mod, method|
+          definitions ||= project.results.group_by { [_1.owner, _1.name, _1.singleton] }
+          rows = definitions[[mod, method, false]]
+          next unless rows&.one? && rows.first.path.start_with?("app/helpers/")
+          row = rows.first
+          tree = Sigfactory::Trees.of(Sigfactory::Inputs.text(File.join(project.root, row.path)))
+          next unless tree.success?
+          nodes = Sigfactory::Trees.nodes(tree.value).select do |node|
+            node.is_a?(Prism::DefNode) && node.name.to_s == method && node.location.start_line == row.line
+          end
+          nodes.first if nodes.one?
+        end
+        notes = stub_reviews(path, stubs.fetch(path), file["calls"] || [], results, lookup: lookup) do |owner, method, name, singleton = false|
           definitions ||= project.results.group_by { [_1.owner, _1.name, _1.singleton] }
           first_stub_read?(project, definitions, owner, method, name, singleton)
         end
