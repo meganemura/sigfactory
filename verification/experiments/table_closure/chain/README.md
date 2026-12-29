@@ -5279,3 +5279,14 @@ Deleting just matched exception edges with an alternative would add
 16 including downstream at fixed decisions. This is conditional on
 Kernel lookup and nonreturn. Keep the primary graph unchanged and
 defer below 40. Exclude initializer results throughout.
+
+### 253. Conditional paid value anchors
+
+Run paid_guards.rb. Compare unrestricted unions on both sides at
+the same 393 choices without A. Treat each selected slot or external
+value contract as an opaque checkable type for sensitivity only.
+Never use a review token as a type. Exclude both paid and derived
+slots from the outside count. Logical checks fall from 409 to 339,
+open inputs from 526 to 439. Outside support grows from 282 to 327
+(45 gained, zero lost). 44 checks participate in those gains.
+These symbols establish neither actual classes nor safe guards.
