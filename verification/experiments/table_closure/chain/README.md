@@ -1923,3 +1923,13 @@ and four use scopes. Two of the four additionally need intermediate autosave
 or filter handling. Of 27 indexed pairs, six now stop at the intermediate
 link and two at the endpoint. The 19 matches assume standard scope operations,
 reflection and type discrimination. They are not unconditional field labels.
+
+### Recursive through chains
+
+Following both intermediate and endpoint associations retains all 19 prior
+targets and adds five. A literal English irregular inflection adds one more.
+The 25 matches assume effective declarations, standard association semantics
+and the selected inflection rules. One missing intermediate declaration
+and one collection extension remain open. Cycles stop at a repeated
+owner/reader pair on the current path. ScopeComposition.chainBound proves
+the endpoint bound for arbitrary finite chains given each link contract.

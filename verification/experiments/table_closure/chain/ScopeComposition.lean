@@ -57,4 +57,16 @@ theorem throughSelected {M : Type} (model keep : V → Prop)
   exact second m (first m hm) y hy
 
 #print axioms throughSelected
+
+inductive Reach : (V → Prop) → V → Prop where
+  | start {p : V → Prop} {x} : p x → Reach p x
+  | step {p q : V → Prop} {x y} (edge : V → V → Prop) :
+      Reach p x → edge x y → (∀ a b, p a → edge a b → q b) → Reach q y
+
+theorem chainBound {p : V → Prop} {x} (run : Reach p x) : p x := by
+  induction run with
+  | start h => exact h
+  | step _ _ link contract ih => exact contract _ _ ih link
+
+#print axioms chainBound
 end Chain.ScopeComposition

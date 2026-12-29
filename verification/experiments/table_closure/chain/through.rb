@@ -38,12 +38,14 @@ module Chain
       opts
     end
 
+    def plural_name(stem) = Through.plural(stem)
+
     def target(key, opts, many)
       explicit = opts["class_name"]
       return if explicit && !explicit.is_a?(Prism::StringNode)
       candidates = @models.select do |name|
         stem = name.gsub(/([a-z])([A-Z])/, '\1_\2').downcase
-        explicit ? name == explicit.unescaped : key == (many ? Through.plural(stem) : stem)
+        explicit ? name == explicit.unescaped : key == (many ? plural_name(stem) : stem)
       end
       candidates.first if candidates.one?
     end
