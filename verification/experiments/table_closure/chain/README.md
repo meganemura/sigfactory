@@ -5540,3 +5540,12 @@ the file and 19 (three contracts) have conditional assignments.
 Neither crosses 40. A reset forces re-evaluation on the next read but
 does not rule out outside writes, dynamic setters or custom new.
 Defer both without granting any contracts.
+
+### 278. Prefix collisions in chained reviews
+
+Run chain_prefixes.rb. For the 99 multi-step targets, 257 distinct
+unpaid review tokens have 171 distinct app, root contract and message
+prefix keys. 58 targets have at least one repeated key, 45 have only
+repeated keys. The 86 duplicate occurrences split 44/39/3 at depths
+one/two/three. This ignores arguments, receiver identity and lookup.
+No reviews are merged. A repeated key still needs independent evidence.

@@ -29,7 +29,7 @@ module Chain
       path.start_with?("/runbox/gems/") ? :gem : :other
     end
 
-    def self.report(data,runs,tables = nil)
+    def self.report(data,runs,tables = nil,visit: nil)
       widths = Hash.new(0)
       checks = Set.new
       types = Hash.new(0)
@@ -42,6 +42,7 @@ module Chain
           GapPartition.partition(row,paid).fetch(%i[review external]).each do |id|
             kind = classify(roots.fetch(id),row[3],row[2],runs[i][5])
             counts[kind] += 1
+            visit&.call(i,roots.fetch(id),kind)
             next unless kind == :pair && tables
             tokens = roots.fetch(id).map(&:first).to_set
             token = (tokens & row[2]).first
