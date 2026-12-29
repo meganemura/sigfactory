@@ -113,13 +113,33 @@ module Sigfactory
       return unless hash.is_a?(Prism::HashNode)
       return unless hash.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (pair.key.is_a?(Prism::SymbolNode) || pair.key.is_a?(Prism::StringNode)) }
 
-      nodes = (earlier.drop_while { _1 != assignment }.drop(1) + [call]).flat_map { Trees.nodes(_1) }
+      # A fresh empty literal followed directly by a first splat on a
+      # local receiver has no intervening call that can run a closure.
+      arg = call.arguments&.arguments&.first
+      if earlier.last == assignment && hash.elements.empty? && call.receiver.is_a?(Prism::LocalVariableReadNode) &&
+          (arg.is_a?(Prism::HashNode) || arg.is_a?(Prism::KeywordHashNode))
+        first = arg.elements.first
+        return hash if first.is_a?(Prism::AssocSplatNode) && first.value == read
+      end
+
+      # A closure captures the slot, even across reassignment.
+      return unless read.depth.zero? && assignment.depth.zero?
+
+      scope = Trees.nodes(tree).reverse_each.find do |node|
+        (node.is_a?(Prism::DefNode) || node.is_a?(Prism::ProgramNode)) &&
+          node.location.start_offset <= call.location.start_offset && node.location.end_offset >= call.location.end_offset
+      end
+      return unless scope
+
+      nodes = Trees.nodes(scope)
       splats = nodes.filter_map { _1.value if _1.is_a?(Prism::AssocSplatNode) }
       nodes.each do |node|
         next unless node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::LocalVariableWriteNode) ||
           node.is_a?(Prism::LocalVariableTargetNode) || node.is_a?(Prism::LocalVariableOrWriteNode) ||
           node.is_a?(Prism::LocalVariableAndWriteNode) || node.is_a?(Prism::LocalVariableOperatorWriteNode)
         next unless node.name == read.name
+        return unless node.depth.zero?
+        next if node.location.start_offset <= assignment.location.start_offset || node.location.start_offset >= call.location.end_offset
         next if node.is_a?(Prism::LocalVariableReadNode) && splats.include?(node)
 
         return

@@ -115,11 +115,18 @@ class CalendarWritesTest < Minitest::Test
       order.attributes = { "placed_at(1i)".dup => "", id: 46 }
       safe = { id: Time.now }
       order.attributes = { **safe, id: 46 }
+      captured = {}
+      fill = -> { captured.merge!(parts) }
+      captured = {}
+      fill.call
+      order.attributes = { **captured, id: 46 }
+      captured = {}
+      order.attributes = { **captured, id: 46 }
       safe.merge!(parts)
       order.attributes = { **safe, id: 46 }
     RUBY
     order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "stamp" => "placed_at" })
-    assert_equal [7, 13], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
+    assert_equal [7, 13, 20], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
   end
 
   def test_an_alias_of_the_key_can_write_after_id
