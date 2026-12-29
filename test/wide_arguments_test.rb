@@ -128,6 +128,26 @@ class WideArgumentsTest < Minitest::Test
 
   def test_a_hash_from_a_variable_is_refused_only_for_a_name_the_text_shows = assert_said(HASHES)
 
+  def test_a_record_of_the_parent_can_supply_an_id_of_another_type
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.cp_r(File.join(__dir__, "probes/library-values/record_id/app/."), File.join(dir, "app"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal 4, out.lines.count { _1.start_with?("app/models/look.rb:") }, out + err
+    end
+  end
+
+  def test_the_primary_key_can_change_after_boot
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = "app/models/look.rb"
+      FileUtils.cp(File.join(__dir__, "probes/library-values/record_id_after_boot", path), File.join(dir, path))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      found = out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):.*Order\.id takes}, 1] }
+      assert_equal %w[8 9], found, out + err
+    end
+  end
+
   def test_a_list_of_records_stands_for_their_ids = assert_said(RECORDS)
 
   def test_a_text_for_a_list_of_names_is_refused_only_where_none_can_fit = assert_said(NAMES)
