@@ -129,6 +129,29 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [7, 13, 20], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
   end
 
+  def test_binding_can_change_a_hash_through_its_local_name
+    body = <<~RUBY
+      parts = {}
+      binding.local_variable_get(:parts).merge!("placed_at(1i)" => "")
+      order.attributes = { **parts, id: 46 }
+      order.attributes = { id: 47 }
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at")
+    assert_equal [6], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
+  end
+
+  def test_a_generated_id_alias_can_answer_the_public_setter
+    body = <<~RUBY
+      order.attributes = { id: 46 }
+      order.assign_attributes("id" => 47)
+      order.update_attribute(:id, 48)
+      order[:id] = 49
+      order[:placed_at] = 50
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "id" => "total" })
+    assert_equal [7], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
+  end
+
   def test_hash_values_are_assigned_after_ordinary_writes
     body = <<~RUBY
       parts = { 1 => 2025, 2 => 1, 3 => 2 }

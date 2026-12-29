@@ -82,7 +82,8 @@ module Sigfactory
       end
       return field if path.any? { |name| model.replaced.key?(name) || model.unsaved.defined.key?(name) }
 
-      field = model.aliases.fetch(field, field) if indexed
+      # Rails also generates a public id= for an explicit alias.
+      field = model.aliases.fetch(field, field)
       return field unless field == "id" && model.primary_key
 
       model.key_attribute&.name
@@ -134,6 +135,8 @@ module Sigfactory
       return unless scope
 
       nodes = Trees.nodes(scope)
+      return if nodes.any? { _1.is_a?(Prism::CallNode) && %i[binding eval local_variable_get local_variable_set].include?(_1.name) }
+
       splats = nodes.filter_map { _1.value if _1.is_a?(Prism::AssocSplatNode) }
       nodes.each do |node|
         next unless node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::LocalVariableWriteNode) ||
