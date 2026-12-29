@@ -3300,3 +3300,40 @@ Enumerable find and unrelated implementations need not preserve
 a model. Next verify relation origins, scalar versus array inputs,
 and use coverage for these 20. Compare the resulting ceiling with
 the remaining control-flow stratum (30) before further investigation.
+
+### Round 21 — Rank scoped finders against control-flow expansion
+
+Run `ruby verification/experiments/keystone_backbone/scope_ranking.rb /tmp/backbone.r60xNv/*-src`.
+Keep the 4,042 lexical slots and two outside labels. Both trials
+start from the original F. Do not add these screens to round 17.
+
+1. Scoped find. Of 20 demanded fields, 14 include a matching
+   constant-rooted scope and 12 have complete model-or-Array inputs.
+   All 12 have a direct demand absent from ordinary Array. Eight
+   depend on ancestor links. Counting distinct source fields gives
+   only five. The lexical projection with all other slots unchanged
+   has 282 forward singletons, zero from exclusion alone and 294
+   combined, 3748 alternatives and no empty or cutoff. This is an
+   optimistic per-slot ceiling. The 12 cannot be counted as 12
+   independent stored values. Removing ancestor links leaves four
+   lexical candidates. Removing successful use, Array exclusion,
+   finder coverage or scope preservation removes the discrimination.
+   Premises are the six in round 16 plus preservation of the model by
+   selected scopes and coverage by ancestor writes. Campfire declares
+   an active enum, Writebook declares an active scope and the book
+   helper branches between published and a distinct relation. These
+   support investigating the scope identities but do not prove every
+   write reaches a successful use. No arbitrary Enumerable find rule.
+2. Control flow. Substitute only early and rescue summaries from
+   Chain::Exits, preserving unresolved targets. Assume coverage of
+   normal exits in addition to the three common premises. Of 30 sites
+   two become finite, both with true and false. Both demand only
+   negation, valid for either label. Expanded F has 284 singletons
+   population-wide, demand-only zero for this pair, and combined
+   284 with 3758 alternatives. No empty or cutoff. No backward gain.
+
+The two families fall below ten after source deduplication. The
+earlier four conditional sites remain separate. Next rank the
+remaining no-visible-write and memoization strata, checking for
+a finite choice that can survive outside labels without duplicate
+credit for inherited reads.
