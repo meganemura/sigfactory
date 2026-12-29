@@ -306,3 +306,26 @@ outer send under a closed lookup domain and the absence of normal sends
 for all non-parameter alternatives. The scalar and array categories
 require independent evidence for that absence. The source observations
 do not establish these premises or certify an application type.
+
+## Priority at one request key
+
+Run request.rb with a source root and the corresponding installed
+action_dispatch/http/parameters.rb. The two pinned revisions return
+a cached parameter map if available. Otherwise the path map overrides
+the query map, which overrides the body. The EOF fallback omits the
+body. A present nil differs from a missing key. Priority.exactCheck
+gives necessary and sufficient obligations for the independent
+per-key alternatives. Priority.requestCheck proves that the fallback
+adds no further value obligations in this model. A cached map is a
+separate alternative. Missing keys there do not restart the merge.
+
+Grouping literal string and symbol spellings within each application
+gives 19 keys across 27 reads. Thirteen occur once, four twice and two
+three times. This grouping does not show that different requests
+supply the same values. Without guaranteed presence or exclusions,
+each key needs up to four source checks, or 76 per-key checks if each
+covers every relevant request. The selected header, writer and direct
+mutation markers were absent from the scanned application Ruby.
+Middleware, request caches, aliases, parser configuration, key
+normalization, controller callbacks and subsequent mutation remain
+outside the proof.
