@@ -21,6 +21,7 @@ class Flow < Chain::Exits
     keys = program.classes.flat_map { |c| c.methods.map { ["::#{c.name}", false, _1.name.to_s] } }.uniq
     @exact = @translator.exact_results
     @anc = {}
+    @classes = program.classes.map { "::#{_1.name}" }.to_set
     program.classes.each { |c| @anc["::#{c.name}"] = "::#{c.superclass}" if c.superclass }
     tree = Prism.parse(text).value
     scan(tree)
@@ -179,7 +180,9 @@ class Flow < Chain::Exits
       elsif (dest = origin(n, key)) && defs.key?(dest) && n.name != :new
         graph.add(id, :call, source: method_id(dest), requires: [:dispatch])
       elsif n.name == :new && dest && dest.last == "initialize"
-        graph.add(id, :new, literal: dest.first.delete_prefix("::"), requires: [:ordinary_new])
+        qualified = key.first + dest.first
+        target = n.receiver.is_a?(Prism::ConstantReadNode) && @classes.include?(qualified) ? qualified : dest.first
+        graph.add(id, :new, literal: target.delete_prefix("::"), requires: [:ordinary_new, :constant_identity])
       else
         @calls[id] = [dest, n.name]
         if dest

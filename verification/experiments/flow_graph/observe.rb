@@ -11,10 +11,15 @@ module FlowObservation
     next unless (rows = predictions[id])
     types = value.equal?(nil) ? ["nil"] : [true, false].any? { _1.equal?(value) } ? ["bool", value.to_s] : []
     types.concat(Object.instance_method(:class).bind_call(value).ancestors.filter_map(&:name))
+    types << "Mutex" if types.include?("Thread::Mutex") && Mutex.equal?(Thread::Mutex)
     rows.each do |cell, allowed|
       pair = (samples[[cell, id]] ||= [0, 0])
       pair[0] += 1
-      pair[1] += 1 if (types & allowed).empty?
+      if (types & allowed).empty?
+        pair[1] += 1
+        pair[2] ||= []
+        pair[2] << types unless pair[2].include?(types)
+      end
     end
   end
   seen = {}

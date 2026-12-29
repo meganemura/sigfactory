@@ -26,6 +26,9 @@ source = <<~SHOP
     def copy(x) = x
     def invoke = copy(5)
     def assign(obj) = (obj.price = 12)
+    class Item
+    end
+    def item = Item.new
     def missing = external_method
     def cycle = cycle
   end
@@ -36,6 +39,8 @@ writer = Object.new
 def writer.price=(_x)
   nil
 end
+uri = Library.new([RBS::Repository::DEFAULT_STDLIB_ROOT.join("uri")])
+raise unless uri.lookup("::URI", true, :parse, {}).first.include?("URI::File")
 lib = Library.for(".")
 [false, true].each do |rich|
   flow = Flow.new.prepare(source, rich)
@@ -43,6 +48,7 @@ lib = Library.for(".")
     flow.solve(library)
     fetch = ->(name) { flow.answers["m:::Shop##{name}"] }
     raise unless !!fetch.call(:width) == !!library
+    raise unless fetch.call(:item) == Set["Shop::Item"]
     raise unless !!fetch.call(:label) == rich
     raise unless !!fetch.call(:invoke) == rich
     %i[cycle block ensure_exit missing].each { raise if fetch.call(_1) }

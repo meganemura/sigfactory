@@ -79,3 +79,34 @@ ruby -W0 -Ilib "$d/rails.rb" "$PRIVATE"/{writebook,campfire,codetriage,lobsters}
 
 The other 42 candidates yielded no additional slots, including candidates
 with no matching site. No trial is part of the 160-result threshold.
+
+## Runtime evidence
+
+The four model or unit runs exercised 155, 303, 128 and 436 cases in
+the command's application order. Three suites passed. The second reported
+11 failures in link previews and 14 errors (seven resolution failures and
+seven video or preview errors). The run was offline throughout. Counts
+include observed events from incomplete tests. They are lower bounds on
+the coverage needed to verify any candidate.
+
+| Cell | Results observed / refuted | Fields observed / refuted | Parameters observed / refuted |
+|---|---:|---:|---:|
+| Current, off | 20 / 0 | 7 / 0 | 4 / 0 |
+| Current, on | 29 / 0 | 13 / 1 | 7 / 0 |
+| Graph, off | 36 / 0 | 8 / 0 | 4 / 0 |
+| Graph, on | 58 / 0 | 16 / 1 | 8 / 0 |
+
+One field is refuted in both signature arms. Numeric addition with a Rails
+duration returned a duration outside the core numeric overloads. Selecting
+declarations by receiver and message does not establish argument coverage.
+This field was untyped in the product. It stays in the frozen prediction
+totals as a failed candidate. Removing the directly refuted field leaves
+70 and 75 unrefuted field candidates respectively. Unobserved candidates
+and downstream consequences remain unverified.
+
+Two more mismatches involved a nested constructor and relative library
+return names. Qualifying them covered the recorded classes. A fourth was
+a comparison artifact because Ruby's Mutex and Thread::Mutex are identical.
+The spelling fixes changed neither aggregate matrix nor the sensitivity
+ranking. The graph increased result predictions by 66, below 160. Stop
+before proof work. No production change follows from these data.

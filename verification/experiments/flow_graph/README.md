@@ -108,7 +108,7 @@ must end in /app. Set FLOW_INPUT=/tmp/pred.json and FLOW_OUTPUT=/tmp/hits.json
 in the test process. For Minitest use the first command and for RSpec the second.
 
 ~~~sh
-bundle exec ruby -Itest -r/tmp/observe.rb -e 'Dir["test/models/**/*_test.rb"].sort.each { require_relative _1 }'
+bundle exec ruby -Itest -r/tmp/observe.rb -e 'Dir["test/{models,unit}/**/*_test.rb"].sort.each { require_relative _1 }'
 bundle exec rspec --require /tmp/observe.rb spec/models
 ~~~
 
@@ -128,3 +128,26 @@ Each line reports results, fields and parameters. Each group gives the
 number determined, product statuses, observed slots and refuted slots.
 An absent product key is distinct from an untyped one. Neither comparison
 can add or remove any prediction.
+
+Save each comparison to its own file, then run
+`ruby "$d/check_totals.rb" "$PRIVATE"/{writebook,campfire,codetriage,lobsters}.comparison`.
+The status totals describe the product independently of any refutation.
+A failing prediction is a counterexample to using that candidate as-is.
+Never install this table. The observer stores class names for mismatches
+only, in the private trace. No application values are stored.
+
+For the exact pre-review predictions use commit 6906c145e. The later review
+fix resolves relative library class names within their declaring namespace.
+To check the effect without changing inputs, run the same command at both
+revisions with different private directories, then compare the four maps
+per project before interpreting any trace.
+
+The constructor review also honors a class nested directly in its lexical
+owner. These two spelling changes preserved the complete aggregate output
+and the Rails ranking. For an old trace collected with the updated observer,
+`ruby "$d/recheck.rb" old.json new.json hits.json` rechecks the class lists
+for changed slots. It stops if a changed slot had unrecorded matches.
+The review used this replay for the first three completed comparisons and
+ran the fourth on corrected names. For the last two generation environments
+the same two switches were set before init, which refreshes facts itself.
+The final comparison uses the same enabled product options throughout.

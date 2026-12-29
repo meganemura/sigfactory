@@ -7,6 +7,7 @@ class Library
   def initialize(paths)
     @methods = Hash.new { |h, k| h[k] = [] }
     @parents = {}
+    @owners = Set.new
     paths.each do |path|
       Dir["#{path}/**/*.rbs"].sort.each do |file|
         next if file.include?("/_test/")
@@ -19,6 +20,7 @@ class Library
     decls.each do |decl|
       next unless decl.is_a?(RBS::AST::Declarations::Class) || decl.is_a?(RBS::AST::Declarations::Module)
       owner = decl.name.absolute? ? decl.name.to_s : "#{prefix}::#{decl.name}"
+      @owners << owner
       if decl.respond_to?(:super_class) && decl.super_class
         @parents[owner] = "::#{decl.super_class.name.to_s.delete_prefix('::')}"
       end
@@ -29,6 +31,19 @@ class Library
       end
       visit(decl.members, owner)
     end
+  end
+
+  # Resolve a short return name in its declaring namespace before falling
+  # back to the root. In particular, URI::File and ::File are distinct.
+  def qualified(owner, tag)
+    return tag.delete_prefix("::") if tag.start_with?("::")
+    scope = owner.split("::").drop(1)
+    until scope.empty?
+      name = (scope + [tag]).join("::")
+      return name if @owners.include?("::#{name}")
+      scope.pop
+    end
+    tag
   end
 
   def lookup(owner, singleton, name, parents)
@@ -45,7 +60,7 @@ class Library
         return :interface if types.any? { _1.match?(/\A(::)?_/) }
         return :opaque unless types.all? { _1.match?(/\A(bool|true|false|nil|(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*)\z/) &&
           !%w[Object BasicObject Class Module Array Hash Proc Set].include?(_1.delete_prefix("::")) }
-        return [types.map { _1.delete_prefix("::") }, key]
+        return [types.map { qualified(owner, _1) }, key]
       end
       owner = parents[owner] || (owner == "::Object" && !singleton ? "::Kernel" : @parents[owner]) || ("::Object" unless singleton)
     end
