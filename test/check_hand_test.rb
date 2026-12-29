@@ -579,6 +579,37 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_mocha_replacement_can_conflict_with_two_separate_drafts
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "render" do
+          Parcel.stubs(:label).returns(nil)
+          Parcel.render(Parcel.label)
+        end
+      end
+    RUBY
+    calls = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [4, 4, "render", "::Parcel.render"],
+      [4, 18, "label", "::Parcel.label"]
+    ].map do |line, column, name, declaration|
+      { "start" => { "line" => line, "column" => column }, "method_name" => name,
+        "kind" => "typed", "method_decls" => [declaration] }
+    end
+    review = lambda do |result, parameter, rows = calls|
+      hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> #{result}\n  def self.render: (#{parameter}) -> String\nend\n" }
+      claims = Sigfactory::HandLines.claims(hand).to_h { |c| [["::Parcel.#{c.name}", c.kind, c.number], c] }
+      CheckHand.stub_reviews("test/parcel_test.rb", source, rows, claims)
+    end
+    assert_equal 2, review.call("String", "String").size
+    assert_match(/:4: Review ::Parcel.render.*nil/, review.call("String?", "String").fetch(0))
+    assert_match(/:3: Review ::Parcel.label.*nil/, review.call("String", "String?").fetch(0))
+    assert_empty review.call("String?", "String?")
+    assert_empty review.call("String", "String", calls.take(3))
+    assert_empty review.call("String?", "String", calls.reject { _1["method_name"] == "render" })
+  end
+
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase
