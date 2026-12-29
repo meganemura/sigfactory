@@ -4455,3 +4455,27 @@ Keep 146 external decisions and 73 reviews unchanged. The other
 joins and opaque producers. This does not imply distinct origins
 for those slots. No finite receiver inference follows from a shared
 boundary occurrence.
+
+### Receiver pass 1 of 10: allocation pool
+
+Run allocation_pool.rb. Within each app collect literal classes and
+constant spellings at new/allocate from the pinned app input and
+the lib trees identified by that app's recorded gem locations.
+The four pools grow from 31/51/35/61 spellings to 3583/3784/4544/4073
+after parsing 4587/4697/7751/7041 gem Ruby files respectively.
+A spelling is a candidate only. Factories, singleton calls, implicit
+allocations, absent packages, missing locations, native code and
+lexical resolution are not exhausted by the scan.
+
+Under Read Corpus Closure retain an unknown member in the global
+pool for external inputs, unreadable or unindexed gems, eval,
+dynamic definition, method_missing and other dynamic behavior.
+Consequently 0 of 898 rows have a finite receiver set, 0 have proven
+unique dispatch and 0 waive a check. As an optimistic diagnostic only,
+count indexed instance owners with a matching original selector and
+source line on the named classes. Require a match on every step for
+every request in a row. There are 96 rows with one visible owner per
+step, 614 with multiple candidates somewhere, 179 missing a match and
+9 with additional unaligned gates. The 96 are a ceiling for this
+pool's singleton screen, not an upper bound on flow-sensitive results.
+All 1677 review edges remain in force.
