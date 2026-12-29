@@ -983,3 +983,25 @@ premise pairs. No lookup or non-return premise has been discharged.
 In the original 124 results, 168 implicit sends spelled redirect_to,
 render or head occur across 76 targets (41 typed, 30 void, five untyped).
 These names alone do not imply a Rails destination or an abrupt exit.
+
+### Response effects and expression values
+
+Run `ruby "$d/chain/responses.rb" ROOT PROJECT`. In both inspected
+Action Pack versions the redirect implementation ends with a status
+assignment and head ends in true. An ordinary render returns a value
+dependent on rendering. Keep render unresolved. Require controller
+lookup, wrapper preservation, ordinary completion and an integer
+status for redirects. A lexical Controller suffix is only a filter.
+Reference void targets are excluded. The comparison does not establish
+that notifications, overrides or user-supplied conversions comply.
+Responses.redirect composes the assignment result with result-preserving
+wrappers. Writing a response alone does not fix the returned value.
+
+Of the 76 earlier targets, 33 changed and 15 gained an answer. Across
+the entire panel there were 93 additional premise-only answers (89
+redirects and four head results), 91 matching simple references and two
+untyped. The structural minimum is 3,050, with 497 initial rows and
+387 followers. Preserving the binding answers uses 612 decisions,
+426 premise-only rows, 46 followers and 2,850 open. Local review pairs
+increase from 1,370 to 1,961. This comparison uses the older panel,
+with the first three inputs also replayed on the refreshed references.
