@@ -4882,3 +4882,21 @@ Fields stay individual. The owner scenario includes nonpublic methods
 and modules, so it overstates a public-surface grant. External contracts
 are free already and cannot remove these stops. No decision unit or
 review cost has changed in the primary measurement.
+
+### 226. Minimum review relief under the owner grant
+
+Run owner_waivers.rb. Reserve four decisions for hypothetical
+application premises. For each possible number of owner or field
+units, give the widest units first. Ignore review obligations on
+the direct stops. Of the remaining reviewed targets needed to reach
+3541, subtract the number affordable with the residual budget.
+At least this many targets must benefit from a waived check.
+Separately subtract the residual budget from the minimum fee cost
+of the needed targets. Minimize each bound over the budget splits.
+
+The 1734-stop relaxation needs relief on at least 415 targets and
+478 checks. Include previously paid direct stops too and there are
+1887 nonmissing stops, 561 units and 649 disjoint-from-stop reviewed
+targets. The corresponding minima are 424 targets and 503 checks.
+Even the all-waived ceiling drops to 3762 (N at least 213). These
+are necessary conditions only. The four premises are not adopted.
