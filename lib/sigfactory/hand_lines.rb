@@ -332,9 +332,20 @@ module Sigfactory
       ends = return_sites(results)
       # Nothing reads what initialize gives, and void says that nothing may.
       found = results.empty? || name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
+      positional_hash = function.required_keywords.empty? && function.optional_keywords.empty? && !function.rest_keywords
       (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
-        default = (number < function.required_positionals.size ? [] : results.filter_map { seen.default(_1, number) }) #: Array[[String, Integer, String]]
-        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton, dual) { _1.arguments[number]&.last })
+        optional = number >= function.required_positionals.size
+        default = (optional ? results.filter_map { seen.default(_1, number) } : []) #: Array[[String, Integer, String]]
+        passed = seen.passed(owner, name, singleton, dual) do |call|
+          if optional && !function.trailing_positionals.empty?
+            # A keyword hash can occupy the last required slot.
+            call = Parameters.folded([], call) if positional_hash
+            next if number + function.trailing_positionals.size >= call.arguments.size
+          end
+
+          call.arguments[number]&.last
+        end
+        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + passed)
       end
       function.required_keywords.merge(function.optional_keywords).each do |keyword, param|
         default = (function.optional_keywords.key?(keyword) ? results.filter_map { seen.default(_1, keyword) } : []) #: Array[[String, Integer, String]]

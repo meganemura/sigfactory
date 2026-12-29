@@ -27,6 +27,28 @@ class HandLinesTest < Minitest::Test
     assert_equal ["@label of Office::Desk"], lines.map(&:subject)
   end
 
+  def test_an_omitted_optional_has_no_evidence_from_the_required_suffix
+    files = { "desk.rbs" => "class Desk\n  def self.label: (String, ?Integer, String?) -> void\nend\n" }
+    method = Sigfactory::Results::Result.new(path: "desk.rb", line: 2, owner: "Desk", name: "label",
+                                            singleton: true, body: "nil", body_text: nil, returns: [])
+    call = Sigfactory::Parameters::Call.new(path: "test/desk_test.rb", line: 3, name: "label", kind: "typed",
+                                           receiver: "Desk", receiver_type: "singleton(::Desk)", reached: ["::Desk.label"],
+                                           arguments: [["prefix", "String"], ["source", "untyped"]], keywords: {}, spread: nil)
+    full = call.with(line: 4, arguments: call.arguments + [["nil", "nil"]])
+    prefix, middle = Sigfactory::HandLines.of(files, [method], [], [call, full]) { nil }
+    assert_equal 2, prefix.agree
+    assert_equal ["test/desk_test.rb:4"], middle.open
+
+    tagged = call.with(line: 5, keywords: { "tag" => "String" })
+    evidence = lambda do |signature|
+      draft = { "desk.rbs" => "class Desk\n  def self.label: (String, ?Integer, #{signature}) -> void\nend\n" }
+      Sigfactory::HandLines.of(draft, [method], [], [call, full, tagged]) { nil }.fetch(1).open
+    end
+    assert_equal %w[test/desk_test.rb:4 test/desk_test.rb:5], evidence.call("Hash[Symbol, String]")
+    assert_equal ["test/desk_test.rb:4"], evidence.call("String?, ?tag: String")
+    assert_equal ["test/desk_test.rb:4"], evidence.call("String?, **String")
+  end
+
   def test_a_shared_parse_keeps_spelling_and_resolves_against_only_this_report
     files = { "desk.rbs" => "class Label\nend\nclass Desk\n  def label: () -> Label\nend\n" }
     original = Sigfactory::HandLines.sources(files)
