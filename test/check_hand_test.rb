@@ -498,6 +498,18 @@ class CheckHandTest < Minitest::Test
     refute CheckHand.stub_value(parse.call('[{[1] => nil}]'))
   end
 
+  def test_unbraced_stub_hashes_need_explicit_literal_entries
+    parse = ->(args) { Prism.parse("and_return(#{args})").value.statements.body.first.arguments.arguments.first }
+    node = parse.call("state: nil")
+    kind = CheckHand.stub_value(node)
+    assert_equal "Hash", kind
+    assert CheckHand.excludes_stub?(RBS::Parser.parse_type("{ state: String }"), kind, node)
+    refute CheckHand.excludes_stub?(RBS::Parser.parse_type("{ state: String? }"), kind, node)
+    refute CheckHand.stub_value(parse.call("state:"))
+    refute CheckHand.stub_value(parse.call("state: nil, **options"))
+    refute CheckHand.stub_value(parse.call("state: lookup"))
+  end
+
   def test_only_surviving_literal_hash_entries_can_contradict_a_stub
     conflicts = lambda do |source, draft|
       value = Prism.parse(source).value.statements.body.first

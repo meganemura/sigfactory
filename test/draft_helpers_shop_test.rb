@@ -743,12 +743,21 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return({ state: "paid" })
               ParcelProbe.label
             end
+            it "returns a hash without braces" do
+              allow(ParcelProbe).to receive(:label).and_return(state: nil)
+              ParcelProbe.label
+            end
+            it "returns a matching hash without braces" do
+              allow(ParcelProbe).to receive(:label).and_return(state: "paid")
+              ParcelProbe.label
+            end
           end
         RUBY
         entries = check.call(["Symbol", "Integer", "bool", "Hash[Symbol, String]"])
-        assert_equal 2, entries.size, entries.join
+        assert_equal 3, entries.size, entries.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*Hash\[Symbol, String\]/, entries.first)
-        assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*String.*Hash\[Symbol, String\]/, entries.last)
+        assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*String.*Hash\[Symbol, String\]/, entries[1])
+        assert_match(/parcel_probe_spec\.rb:16: Review ::ParcelProbe\.label.*nil.*Hash\[Symbol, String\]/, entries.last)
         assert_empty check.call(["Symbol", "Integer", "bool", "Hash[Symbol | String, String?]"])
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"

@@ -1,0 +1,1 @@
+- Check literal hashes returned by stubs even when the braces are omitted.

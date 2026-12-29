@@ -1394,7 +1394,7 @@ module CheckHand
 
       type.types.zip(value.elements).any? { |item, node| excludes_stub?(item, stub_value(node), node) }
     when RBS::Types::Record
-      return true unless value.is_a?(Prism::HashNode)
+      return true unless actual == "Hash"
 
       entries = stub_entries(value).to_h { |pair| [stub_input(pair.key), pair.value] }
       type.fields.merge(type.optional_fields).any? do |key, item|
@@ -1415,7 +1415,7 @@ module CheckHand
           kind && excludes_stub?(type.args.first, kind, element)
         end
       end
-      if name == "Hash" && value.is_a?(Prism::HashNode) && type.args.size == 2
+      if name == "Hash" && actual == "Hash" && type.args.size == 2
         key, item = type.args
         return stub_entries(value).any? do |pair|
           excludes_stub?(key, stub_value(pair.key), pair.key) ||
@@ -1479,7 +1479,7 @@ module CheckHand
     when Prism::FloatNode then "Float"
     when Prism::ArrayNode
       "Array" if node.elements.all? { stub_value(_1) }
-    when Prism::HashNode
+    when Prism::HashNode, Prism::KeywordHashNode
       "Hash" if node.elements.all? { _1.is_a?(Prism::AssocNode) && stub_literal?(_1.key) && stub_value(_1.value) }
     end
   end
@@ -1491,7 +1491,7 @@ module CheckHand
   end
 
   def stub_description(value, actual)
-    if value.is_a?(Prism::HashNode) && !value.elements.empty?
+    if actual == "Hash" && !value.elements.empty?
       entries = stub_entries(value)
       keys = entries.map { stub_value(_1.key) }.uniq.join(" | ")
       values = entries.map { stub_description(_1.value, stub_value(_1.value)) }.uniq.join(" | ")
