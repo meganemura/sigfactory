@@ -6380,3 +6380,13 @@ expressions 8/8/0, empty containers 20/20/4, literal-shaped leaves
 only 2/2/0. The outer construction does not establish element types
 after mutation or prove every alternative of the destination. Defer
 the two. No credit.
+
+### 349. Residual expression syntax
+
+Run residual_expressions.rb with four pairs. Of 72 targets, case
+accounts for 17, self 11, super including forwarding 10, constants
+10, implicit it 8, conditional writes 5, parentheses 4, multiple
+assignment 2, rescue modifier 2, numbered match reference 1 and mixed
+2. Expanding case with implicit nil and rescue alternatives leaves
+3/3/0 with literal-shaped evidence on every open expression. This
+does not check the other graph obligations. Defer three. No credit.
