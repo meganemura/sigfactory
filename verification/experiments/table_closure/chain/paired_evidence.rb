@@ -22,7 +22,17 @@ module Chain
       reviews.one? && contracts.one? ? :pair : :multiple
     end
 
-    def self.report(data,runs)
+    def self.location(token,modules)
+      owner,eigen,name = JSON.parse(token.delete_prefix("external:")).first
+      path,_,original = modules.dig(owner.delete_prefix("::"),eigen ? "own" : "methods",name)
+      return :unknown unless String === path && original == name
+      path.start_with?("/runbox/gems/") ? :gem : :other
+    end
+
+    def self.report(data,runs,tables = nil)
+      widths = Hash.new(0)
+      checks = Set.new
+      types = Hash.new(0)
       counts = Hash.new(0)
       PaidLimits.measure(data,nil) do |chosen|
         data.each_with_index do |row,i|
@@ -32,15 +42,25 @@ module Chain
           GapPartition.partition(row,paid).fetch(%i[review external]).each do |id|
             kind = classify(roots.fetch(id),row[3],row[2],runs[i][5])
             counts[kind] += 1
+            next unless kind == :pair && tables
+            tokens = roots.fetch(id).map(&:first).to_set
+            token = (tokens & row[2]).first
+            checks << [i,(tokens & row[3]).first]
+            widths[[i,token]] += 1
+            types[location(token,tables[i])] += 1
           end
         end
       end
       p counts
+      p types,widths.values.tally,checks.size if tables
     end
   end
 end
 
 if $PROGRAM_NAME == __FILE__
   runs = ARGV.each_slice(2).map { Chain::MemoSources.gather(*_1,extend_contracts: true) }
-  Chain::PairedEvidence.report(Chain::MemoSources.connect(Chain::PaidLimits.prepare(runs),runs),runs)
+  tables = ENV["EAGER_DIRS"]&.split(File::PATH_SEPARATOR)&.map do |dir|
+    JSON.parse(File.read(File.join(dir,"out/table.json"))).fetch("modules")
+  end
+  Chain::PairedEvidence.report(Chain::MemoSources.connect(Chain::PaidLimits.prepare(runs),runs),runs,tables)
 end

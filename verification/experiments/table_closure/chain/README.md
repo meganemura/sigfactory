@@ -5496,3 +5496,11 @@ overlap, 99 complete overlap with multi-step paths, 15 multiple
 single-step reviews and 145 one review and one matching receiver
 contract. For the 145 the contract describes the input to the send,
 not its result. A shared dependency does not waive either cost.
+
+### 273. Contract reuse versus review reuse
+
+Set EAGER_DIRS as in 265. Across 145 pair targets there are 75
+distinct app-local external tokens (48 singletons, maximum 16) and
+141 review tokens. Eager owner/name lookup with original-name match
+records gem paths for 128 targets, other paths for 15 and leaves two
+unknown. Paths alone do not establish a version or result type.
