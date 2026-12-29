@@ -3367,3 +3367,33 @@ have four and two have five. Next rank the 71 pairs by actual
 residual blockers after ordinary construction. A constructor tag
 may already be resolved by F, so a mixed classification need not
 require two new premises. Compare against the 18 expression sites.
+
+### Round 23 — Residual causes after ordinary construction
+
+Run `ruby verification/experiments/keystone_backbone/residual_pairs.rb /tmp/backbone.r60xNv/*-src`.
+Preserve the round 10 selection and all 4,042 slots. Stop tracing
+at an already bounded input, including recognized constructors.
+Of 71 two-category sites, 57 retain two causes and 14 retain one
+(eight external calls, four receivers and two dispatches). The
+largest remaining pair is local binding with receiver at nine.
+With ordinary finder outcomes added, 57 retain two and ten retain
+one. The four newly closed domains all contain two labels. Source
+review matches all four to round 17: two Array exclusions already
+counted conditionally and two nullable lookups without justified
+whole-field exclusion. No new credit. Keep the round 17 premises
+and ablations for this comparison.
+
+The 18 expression-only sites split into six self, four implicit it,
+four case, three constant reads and one numbered match reference.
+No individual syntax or residual pair reaches ten. As a population
+control, assume self has exactly its lexical instance owner, skipping
+methods with blocks or lambdas. This fourth premise fails for an
+inherited method returning a subclass instance. On widened slots F
+gives (282,0,3760,0), self alone (0,8,4034,0) and combined
+(282,8,3752,0) relative to F. All eight gains are forward-only.
+No newly finite multiple domains, empty domains or cutoffs.
+Removing exact owner identity leaves F. No verified gain.
+
+Next check the 14 complex-store sites. Rank compound assignment,
+destructuring and memoized writes, keeping initial state alternatives
+and comparing with the earlier memoized result trial.
