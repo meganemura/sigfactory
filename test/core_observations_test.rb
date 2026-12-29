@@ -259,4 +259,17 @@ class CoreObservationsTest < Minitest::Test
     row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
     assert_equal field.type, row.derived
   end
+
+  def test_an_alias_of_a_dispatch_method_and_a_writer_super_call_are_opaque
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    sources = %w[send __send__ public_send].map do |dispatch|
+      "class Cart; attr_writer :x; alias put #{dispatch}; def read; @x = 1.5; put(:x=, :bad); @x; end; end"
+    end
+    sources << "class Cart; alias_method :put, :instance_variable_set; def read; @x = 1.5; put(:@x, :bad); @x; end; end"
+    sources << "class Box; attr_writer :x; end; class Cart < Box; def x=(v); super(:bad); end; def read; @x = 1.5; self.x = 2.5; @x; end; end"
+    sources.each do |source|
+      row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
+      assert_nil row.derived, source
+    end
+  end
 end

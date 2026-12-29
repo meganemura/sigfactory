@@ -370,7 +370,7 @@ module Sigfactory
 
       def attach_foreign_attr_writes!: () -> untyped
 
-      def collect_defined_methods: (untyped node, untyped nesting, ?untyped in_method) -> untyped
+      def collect_defined_methods: (untyped node, untyped nesting, ?untyped enclosing_method) -> untyped
 
       def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped
 
@@ -414,6 +414,8 @@ module Sigfactory
       # Why a call outside the program is the app's own metaprogramming
       # rather than a library call a hypothesis covers, or nil.
       def core_meta_reason: (untyped node) -> untyped
+
+      def indirect_dispatch?: (untyped name) -> untyped
 
       def meta_name?: (untyped name) -> untyped
 

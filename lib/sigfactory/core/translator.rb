@@ -320,7 +320,7 @@ module Sigfactory
         end
       end
 
-      def collect_defined_methods(node, nesting, in_method = false)
+      def collect_defined_methods(node, nesting, enclosing_method = nil)
         return if node.nil?
 
         case node
@@ -328,22 +328,30 @@ module Sigfactory
           raw_path = node.constant_path.slice
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
           @defined_constants << inner.join("::")
-          node.compact_child_nodes.each { |child| collect_defined_methods(child, inner, in_method) }
+          node.compact_child_nodes.each { |child| collect_defined_methods(child, inner, enclosing_method) }
           return
         when Prism::ConstantWriteNode
           @defined_constants << (nesting + [node.name.to_s]).join("::")
         when Prism::DefNode
           # A nested def can install an instance method from a singleton
           # method. Its lexical receiver does not identify its write target.
-          record_havoc("nested_def", node) if in_method
-          in_method = true
+          record_havoc("nested_def", node) if enclosing_method
+          enclosing_method = node.name
           @defined_methods << node.name
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          # A writer override can send a different value to the inherited
+          # store. The caller's RHS alone cannot account for that write.
+          record_havoc("writer_super", node) if enclosing_method.to_s.end_with?("=")
         when Prism::AliasMethodNode
+          old_name = literal_sym_or_str(node.old_name)
+          record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
           if (n = literal_sym_or_str(node.new_name))
             @defined_methods << n.to_sym
           end
         when Prism::CallNode
           if node.name == :alias_method && node.arguments && node.arguments.arguments.size == 2
+            old_name = literal_sym_or_str(node.arguments.arguments[1])
+            record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
             if (n = literal_sym_or_str(node.arguments.arguments[0]))
               @defined_methods << n.to_sym
             end
@@ -366,7 +374,7 @@ module Sigfactory
           end
         end
 
-        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting, in_method) }
+        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting, enclosing_method) }
       end
 
       def wrap_given(node, name, rhs)
@@ -945,9 +953,13 @@ module Sigfactory
         "core_meta:#{name}"
       end
 
-      def meta_name?(name)
+      def indirect_dispatch?(name)
         CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name) ||
-          %i[reduce inject].include?(name) || name.to_s.end_with?("=")
+          %i[reduce inject].include?(name)
+      end
+
+      def meta_name?(name)
+        indirect_dispatch?(name) || name.to_s.end_with?("=")
       end
 
       def contains_ivar_write?(expr)
