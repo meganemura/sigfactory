@@ -5312,3 +5312,13 @@ read may intervene between writes. Thus 525 input obligations become
 432 in this placement model, versus 408 ideal logical slots. These
 are graph inputs, not distinct syntax positions. 59 method/parameter
 slots merge inputs, 34 of them nil-only. No wrapper or guard installed.
+
+### 256. Boundaries needed outside the no-A replay
+
+Run guard_withdrawal.rb. Exclude paid slots as well as derived slots.
+Withdrawing 272 nil-only hypotheses removes 302 supported targets
+including 161 outside. Retain 146 including 120 outside. Restricting
+checks to those reaching these 120 leaves 118 logical slots, all
+outside, covering 163 inputs with 136 modeled placements. This 136
+is distinct from the 136 logical guards before restricting reach.
+Reject a join if any required guard was withdrawn. No re-anchoring.
