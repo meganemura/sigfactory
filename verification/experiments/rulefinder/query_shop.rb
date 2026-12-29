@@ -160,3 +160,8 @@ end
 raise unless tuples.any? { |x, _| x == 1 } && tuples.any? { |_, y| y == 3 }
 raise if tuples.include?([1, 3])
 puts "Joint position controls passed"
+
+raise unless [tea, 0].values_at(-1, 1, -3, 0, 2) == [0, 0, nil, tea, nil]
+raise unless [].values_at(-1, 0) == [nil, nil]
+raise unless [tea].values_at(-2, -1, 0, 0) == [nil, tea, tea, tea]
+puts "Signed tuple reconstruction passed"
