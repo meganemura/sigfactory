@@ -4847,3 +4847,14 @@ A selected callback can also exit early. Keep unknown. Three passes
 without gain end the complex-call route. Next examine whether
 parameter-shape stops can share evidence from defaults and explicit
 actuals without assuming that a default is always used.
+
+### 224. Default and actual agreement
+
+Run default_agreement.rb. Of 217 remaining parameter-shape stops,
+148 have no default. For the 69 with defaults, indexed method bodies
+contain no same-name call for 21, no accepted layout for eight and
+only omitted bindings for 17. Among the 23 with explicit actuals,
+22 have at least one unknown expression and one has unequal literal
+classes. Zero agree throughout. Same-name calls can include unrelated
+destinations. Even a matching default and actual do not prove coverage
+of callers. Defer the 23 direct candidates.
