@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["class receiver", "class Module; def read; @x = 1.5; put; @x; end; end; class Cart; def self.put; @x = :bad; end; end", "Cart.read", "Module#read"],
   ["dead alias", "class Base; def put; @x = :bad; end; end; Alt = (Base); class Cart < Alt; def read; @x = 1.5; put; @x; end; end; class Good; end; Alt = Good if false", "Cart.new.read", "Cart#read"],
   ["constant hook", "class Box; def put; @x = :bad; end; end; module Outer; def self.const_missing(name); Box; end; end; class Cart < Outer::Missing; def read; @x = 1.5; put; @x; end; end; class Outer::Missing; end", "Cart.new.read", "Cart#read"],
   ["deferred writer", "class Other; def to_enum; end; def to_a; end; end; class Cart; attr_writer :x; def read; @x = 1.5; to_enum(:x=, :bad).to_a; @x; end; end", "Cart.new.read", "Cart#read"],

@@ -627,4 +627,20 @@ class CoreObservationsTest < Minitest::Test
       rows.each { |row| assert_nil row.derived, header }
     end
   end
+
+  def test_class_objects_can_call_methods_inherited_from_module_or_object
+    %w[BasicObject Object Module Class].each do |owner|
+      field = Item.new(owner, "@x", "nil | ::Float", false)
+      method = Item.new(owner, "read", field.type, false)
+      source = <<~SOURCE
+        class #{owner}; def read; @x = 1.5; put; @x; end; end
+        class Cart; def self.put; @x = :bad; end; end
+      SOURCE
+      [[], ["H_lib_ivar_frame"]].each do |hypotheses|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, hypotheses:, line_premises: true)
+        assert_equal 2, rows.size
+        rows.each { |row| assert_nil row.derived, owner }
+      end
+    end
+  end
 end

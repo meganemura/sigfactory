@@ -128,7 +128,16 @@ module Sigfactory
         program.classes.each do |cls|
           canon = find.call(cls.name)
           reach[canon] ||= all_owners.select { |w| reaches?(hierarchy, canon, w) }
-          sub[canon] ||= descendants_of(parents, mixins, canon, all_owners)
+          sub[canon] ||= begin
+            below = descendants_of(parents, mixins, canon, all_owners)
+            # Class < Module < Object < BasicObject, even when the
+            # intermediate classes are absent from the input. Preserve
+            # the checker's Class exclusion for class-object receivers.
+            if below.include?(obj_c) || below.include?(basic_c) || below.include?(find.call("Module")) || below.include?(find.call("Class"))
+              below |= ["Class"]
+            end
+            below
+          end
           writes_by_owner[canon].each_key do |ivar_name|
             queries << { "klass" => cls.name, "canon" => canon, "ivar" => ivar_name }
           end
