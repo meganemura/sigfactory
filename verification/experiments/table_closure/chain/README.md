@@ -4154,3 +4154,20 @@ This matches an occurrence, not repeated source text. It still
 overcounts reassigned formals, nested scopes and alternate exits.
 One shared value does not force equality of whole-slot types when
 either side has independent inputs.
+
+Run overlap_inputs.rb to inspect the opposite row for each of the
+71 stopped parameters. Prefer a row depending only on that parameter,
+then any row mentioning it. Free grants are for the parameter only.
+
+| Existing dependency | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Sole input | 50 | 1396 | 1124 | 313 |
+| One of several obligations | 18 | 1321 | 1049 | 277 |
+| No input edge | 3 | 1299 | 1027 | 265 |
+
+For a stopped parameter and a target depending solely on it, even
+an exact reverse edge would leave a cycle with no seed. Deciding
+the parameter already unlocks the other target for one decision.
+The free gain of 100 therefore cannot be claimed by reversal.
+A conditional nil exit also prevents treating a mixed result as
+identical to its argument. Defer both smaller groups.
