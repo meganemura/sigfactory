@@ -1698,3 +1698,14 @@ One branch joins a direct finder at a single assignment with two graph edges.
 The return and field bounds both agree with existing signatures. The field
 check conservatively requires a unique write spelling across the entire input.
 QueryReturn.joinedField allows different relations on the two arms.
+
+### Inverting setter calls
+
+Four inputs share one writer spelling and optional value bound across three
+lexical receiver fields. Assuming a single recorded Active Record class per
+field and successful lookup, each field has four candidate classes (64 tuples).
+Restricting to generated association writers leaves two each (eight tuples).
+This counts name-based hypotheses only. Neither acceptance of the input nor
+actual runtime feasibility follows from a name match. In the independent
+binary model QuerySetter.lean proves all three field decisions necessary
+and sufficient. Other constraints can invalidate this independence.

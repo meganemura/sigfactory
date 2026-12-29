@@ -54,7 +54,9 @@ module Chain
                     args.first.elements.all? { _1.is_a?(Prism::AssocNode) }
         nodes = ResponseRoute.nodes(method)
         same = ->(n) { n && n.location.start_offset == call.location.start_offset && n.location.end_offset == call.location.end_offset }
-        if nodes.grep(Prism::CallNode).any? { |n| n.attribute_write? && same.call(n.arguments&.arguments&.last) }
+        setter = nodes.grep(Prism::CallNode).find { |n| n.attribute_write? && same.call(n.arguments&.arguments&.last) }
+        if setter
+          yield setter, key, tag if block_given?
           roles << :setter
           next
         end
