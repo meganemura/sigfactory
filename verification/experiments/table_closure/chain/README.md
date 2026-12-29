@@ -1866,3 +1866,15 @@ projecting away unsaved state and one result is untyped. Standard creation
 with literal attributes adds one site. Assuming scalar attributes adds
 three more, with no additional closed slots. Explicit arrays are excluded.
 No constructor identity or application signature follows from this trial.
+
+### Joint allocation and path evidence
+
+All eight subsets of three rule families were evaluated on the same graph.
+Of five field targets left open by new, one requires new and path evidence,
+two require new, creation and path evidence, and two remain open. Both
+three-rule cases also assume scalar creation attributes. The three results
+are in one input. Two match the nominal class after state projection and
+one is untyped. No additional argument or return slots require combinations.
+Minimal rule sets are relative to these switches, not independent type
+decisions. The trial assumes ordinary allocation and complete lexical writes,
+and extends path witnesses to all relevant executions conditionally.

@@ -15,8 +15,11 @@ module Chain
       initialize_mode([:branch, :short_circuit])
     end
 
+    def enabled_allocation?(_expr) = true
+
     def edge(target, kind, key, expr, requires = [])
       return super unless expr.is_a?(Prism::CallNode) && %i[new create create!].include?(expr.name)
+      return super unless enabled_allocation?(expr)
       return super unless expr.receiver.is_a?(Prism::ConstantReadNode) || expr.receiver.is_a?(Prism::ConstantPathNode)
       name = expr.receiver.slice.delete_prefix("::")
       return super unless Allocation.kind(name, @modules) == :opaque_over_inherited
