@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a call on the value of an enum whose column holds no nil, as in `order.status.humanize`. Such a reader gives nil only for a stored value that the enum does not name. Its written type still says so, and `sigfactory assumed` lists each such enum. A record that is not saved yet, and `status_was`, are read as before.

@@ -29,4 +29,29 @@ class EnumReadsTest < Minitest::Test
       assert_equal ["reader: nil", "pluck: [nil]"], output.lines.map(&:chomp).grep(/\A(reader|pluck):/)
     end
   end
+
+  # Code that calls a method on the value is right wherever the row holds a
+  # value of the enum, so the check says nothing, and `assumed` says so.
+  def test_check_reads_a_value_that_the_enum_names
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      File.write(File.join(dir, "app/services/status_line.rb"), <<~RUBY)
+        class StatusLine
+          def named = Order.first!.status.capitalize
+          def listed = Order.placed.map { |order| order.status.capitalize }
+          def misspelled = Order.first!.status.capitalise
+          def built = Order.new.status.capitalize
+          def before = Order.first!.status_was.capitalize
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "rbs")
+      assert_empty err.lines.grep(/error/i), out + err
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [4, 5, 6], out.lines.grep(/status_line\.rb.*\[error\]/).map { _1[/:(\d+):/, 1].to_i }, out + err
+      _, out, = Shop.sigfactory(dir, "assumed")
+      assert_includes out, "Order#status: #{Sigfactory::KeptInMemory::ENUM_PREMISE}\n"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/order.rbs")), 'def status: () -> ("pending" | "paid" | "shipped")?'
+    end
+  end
 end

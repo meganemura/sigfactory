@@ -313,6 +313,13 @@ module Sigfactory
     # : (Facts, Hash[String, String]) -> Hash[String, String]
     def self.loaded_reads: (Facts, Hash[String, String]) -> Hash[String, String]
 
+    # What the reader of an enum gives where the row holds a value that the
+    # enum names, for each column that holds no nil. The reader is written
+    # with nil too (reads_nil?), since code can store a value past the enum.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def self.named_values: (Facts) -> Hash[String, String]
+
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
     # to give whole records for each model that is read with chosen columns.

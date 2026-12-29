@@ -11,10 +11,17 @@ module Sigfactory
   # a check that refused each of them would refuse right code. So the check
   # reads the signatures with the types that a loaded record has.
   #
+  # The same holds for an enum on a column with no nil (Signatures.named_values):
+  # its reader gives nil only for a stored value past the enum, and code that
+  # calls a method on the value is right.
+  #
   # Pure: texts in, texts out. It knows nothing of the checker or files.
   module KeptInMemory
     # What the check takes for granted of such an association.
     PREMISE = "the check reads it as a query loaded it; code of the app may also put a record with no row, or nil, there in memory, as its written type says" #: String
+
+    # What the check takes for granted of an enum on a column with no nil.
+    ENUM_PREMISE = "the check reads it as one of the values that the enum names; it is nil where the row holds another one, as its written type says" #: String
 
     # Where Signatures writes a model's readers beside the model itself: on
     # the interface that a module of the app takes as self, and in the modules
@@ -49,7 +56,7 @@ module Sigfactory
         given = line.sub(/ -> .*$/) { " -> #{type}" }
         # A list of keys is never nil, and a def of the model's own that
         # reaches the reader with super may give anything.
-        filled |= ["def #{name}: () -> #{type}?"] if given != line && type.match?(/\A[\w:]+\z/) && !replaced
+        filled |= ["def #{name}: () -> #{type}?"] if given != line && type.match?(/\A(?:[\w:]+|\(.*\))\z/) && !replaced
         given
       end.join
       read unless read == text

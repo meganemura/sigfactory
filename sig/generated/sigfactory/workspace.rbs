@@ -2105,7 +2105,8 @@ module Sigfactory
     def write_wanted: (Hash[String, String]) -> Array[String]
 
     # sigfactory's signature files that say what an association may hold in
-    # memory, as a check reads them (KeptInMemory).
+    # memory, or that an enum may not name the stored value, as a check reads
+    # them (KeptInMemory).
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Hash[String, String]

@@ -444,6 +444,22 @@ module Sigfactory
       end.to_h
     end
 
+    # What the reader of an enum gives where the row holds a value that the
+    # enum names, for each column that holds no nil. The reader is written
+    # with nil too (reads_nil?), since code can store a value past the enum.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def self.named_values(facts)
+      facts.models.flat_map do |model|
+        model.attributes.flat_map do |one|
+          reads = one.reads
+          next [] if one.null || one.type != ENUM_TYPE || reads.nil?
+
+          [one.name, *model.aliases.filter_map { |name, target| name if target == one.name }].map { ["#{model.name}##{_1}", group(reads)] }
+        end
+      end.to_h
+    end
+
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
     # to give whole records for each model that is read with chosen columns.

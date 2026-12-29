@@ -5145,12 +5145,13 @@ module Sigfactory
     end
 
     # sigfactory's signature files that say what an association may hold in
-    # memory, as a check reads them (KeptInMemory).
+    # memory, or that an enum may not name the stored value, as a check reads
+    # them (KeptInMemory).
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     #: (Facts, Hash[String, String]) -> Hash[String, String]
     def loaded_signatures(facts, written)
-      held = Signatures.loaded_reads(facts, written)
+      held = Signatures.named_values(facts).merge(Signatures.loaded_reads(facts, written))
       return {} if held.empty? && Signatures.memory_associations(written).empty?
 
       written_signatures.filter_map { |path| (text = KeptInMemory.loaded(held_text(path).to_s, held)) && [path, text] }.to_h
