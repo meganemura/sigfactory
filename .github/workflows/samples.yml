@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lobsters, codetriage, campfire, writebook]
+        target: [codetriage]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -61,15 +61,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: meganemura/tydy
-          path: editor-overloads
-          ref: 1f96565b55722b7fff2e8d2eba7e1f460945757d
-          persist-credentials: false
-      - run: BUNDLE_GEMFILE="$PWD/editor-overloads/Gemfile" bundle install --quiet
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: meganemura/tydy
           path: editor-mailers
-          ref: 46e78ee4bd09114309816043a9c8a3f0c9bbd196
+          ref: 7535ba7caea5d47623f2f9d1dcc85c5fe8df5bfa
           persist-credentials: false
       - run: BUNDLE_GEMFILE="$PWD/editor-mailers/Gemfile" bundle install --quiet
       - name: Measure the installed gem and retain only aggregate counts
@@ -95,7 +88,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/app.env"
           out=()
-          for version in pinned overloads mailers; do
+          for version in pinned mailers; do
             dest="$RUNNER_TEMP/$version"
             mkdir -p "$dest"
             if [[ $version != pinned ]]; then cp "$RUNNER_TEMP/pinned/calls.json" "$dest/"; fi
