@@ -5779,3 +5779,18 @@ match only the slot name, 12 only all terminal selectors and seven
 both. 149 have a single type spelling, 14 have two and 1597 no match.
 Six matches involve attribute declarations. A column and a parameter
 of the same name need not belong to the same model or share a type.
+
+### 300. Owner checks for name-matched schema hints
+
+Run schema_owners.rb with eager triples. Among 151 slot-name hits,
+79 lexical owners are not recorded models. For the other 72, first
+instance lookup finds no entry for 28, another method for eight and
+a GeneratedAttributeMethods owner for 36, all parameters. This does
+not establish which table or actual argument is used. For example a
+string can be passed to a setter before an integer cast. Defer at 36.
+
+Rounds 291-300 left the score at 1296. Retaining hidden vertices
+did not reconnect any singleton. Shared stores save at most 29
+checks, consumer layouts reach 19 and schema names leave 36 after
+owner filtering. Move from names to explicit conversions in the
+expression itself. Keep guards outside the score.
