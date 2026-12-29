@@ -2598,3 +2598,28 @@ every stop. This leaves 1,441 forced and five cycle decisions. Even the
 broadest model needs 1,053 fewer decisions to fit 393. The scan is
 limited to recorded expression leaves and available binding events.
 Missing occurrences are not evidence that no semantic input exists.
+
+### Optimizing the occurrence relaxation
+
+Run chain/residual.rb with --stages before the pairs. Conditioning on
+a decision deletes impossible proof alternatives and removes paid
+inputs from the residual sets. Drop a directly selected target. Split
+the remaining dependencies again and combine independent budgets.
+The largest original component has 70 decisions. Thirty synthetic
+systems match exhaustive enumeration. For every budget through first
+saturation, replay a witness on the projected equations.
+
+| Eligible roles | Baseline | At 42 | At 393 | Saturation cost | Maximum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| None | 1,401 | 216 | 551 | 336 | 551 |
+| Root | 1,403 | 222 | 599 | 372 | 599 |
+| Plus receiver | 1,406 | 234 | 639 | 390 | 639 |
+| Plus argument | 1,420 | 238 | 669 | 424 | 683 |
+| All | 1,516 | 332 | 842 | 590 | 972 |
+
+At 393 the all-role model reaches 842 versus 827 for positive greedy.
+A witness uses 54 fields, 77 results and 262 parameters. With prepaid
+external contracts, free receiver chain results and assumed dependencies
+on nested occurrences, a single field reaches 63. These are structural
+opportunities only. The minimum 590 to maximize followers differs from
+the 1,446 required for complete coverage including manual inputs.
