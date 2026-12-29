@@ -22,6 +22,7 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [26 — Where can a written type break?](2026-12/26.md)
 - [December](2026-12/) · [27 — How much of an edit can generation skip?](2026-12/27.md)
 - [December](2026-12/) · [28 — Why did one delegate suppress column readers?](2026-12/28.md)
+- [December](2026-12/) · [29 — Can writer sets be rediscovered without labels?](2026-12/29.md)
 
 ## How to add an entry
 
