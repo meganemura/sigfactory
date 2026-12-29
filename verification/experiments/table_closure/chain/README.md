@@ -4811,3 +4811,14 @@ results still blocked after all reviews and external contracts.
 Can argument and block syntax distinguish normal result producers
 that do not depend on callback results from those that do? Measure
 the whole-row ceiling before inspecting individual implementations.
+
+### 221. Callback result screen at fixed decisions
+
+Run callback_results.rb. Trace each remaining complex result stop
+back to its own call node. Of 249 targets, 191 use inline blocks,
+34 pass block arguments and 24 have no block. By outer syntax or
+selector family, 103 other, 50 format, 31 potential block value,
+25 safe navigation, 19 element mapping, 14 predicate or ordering,
+four boolean and three receiver candidates. These are direct counts,
+not propagation. A break with a value can change even the result of
+a standard iterator. No category establishes lookup or a type.
