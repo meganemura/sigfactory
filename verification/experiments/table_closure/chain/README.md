@@ -1101,3 +1101,38 @@ leaving zero singletons. Requiring all sends together removes extra
 candidates at 3 + 35 sites. Using shared shapes alone gives the same
 masks here. PathUses.bounds proves the two inclusions for a nonempty
 family, independently of whether the syntax covers actual executions.
+
+### Rediscovering conditional rules
+
+Run ruby chain/discovery.rb. The order is deterministic (no random seed).
+For each task enumerate 21 singleton or pair expressions over receiver,
+argument, element, String, nil and Array, with 16 possible guard sets.
+Start unguarded and branch only on flags absent from a failing example,
+ordered by collection length then fault count. Keep minimal forms and
+guards under inclusion. The test checks coverage against all 672 pairs
+of forms and guard sets across both tasks. Require a normal positive
+control. Per task, 96 synthetic Shop executions vary overrides, block
+exit, stored field, argument and size. Freeze the form and guards before
+96 more executions with a different model, arguments and lengths.
+The where fixture simulates a collection query, without loading Rails.
+
+* map then join: String given producer, ordinary exit and consumer.
+  Changing either dispatch can return false on empty input. One element
+  suffices for a break returning an object whose join returns false.
+* where then first: element or nil given producer, consumer and row bound.
+  Changed dispatch fails on empty input. A false field fails at length
+  one. Empty input prevents dropping nil.
+
+All single and pair deletions admit counterexamples. Pair deletions
+allow a single fault. No held-out failures. Discovery.lean proves both
+implications in explicit models over arbitrary lists. The producer for
+where preserves membership, a stronger condition than materialization.
+The model does not verify Ruby dispatch or establish runtime coverage.
+
+Replay with Consumers limited to branch, short_circuit, join and map
+gives 14 conditional direct slots (5 matching, 9 unchecked), no followers.
+The full six switches still give 25 (16 matching, 9 unchecked).
+Relation in union mode gives 6 matching conditional slots and no
+followers. These are separate replays of known rules. Increment over
+the respective earlier experiments is zero. No observed value supplies
+a type. The search proposes contracts for review only.
