@@ -310,6 +310,10 @@ module Sigfactory
     # A method can put its controller among the parameters, including
     # through a local or a multi-line expression. A call on self alone
     # does not hand self to anyone.
+    # These operations can add or replace elements, including through
+    # an alias of a request value or an element of another collection.
+    COLLECTION_WRITES: Set[Symbol]
+
     # : (Prism::Node) -> bool
     def self.controller_in_params?: (Prism::Node) -> bool
 
@@ -356,6 +360,11 @@ module Sigfactory
     # calls: a helper that receives an element may write the controller.
     # : (Prism::BlockNode, Set[Integer]) -> bool
     def self.element_reads: (Prism::BlockNode, Set[Integer]) -> bool
+
+    # A write, a new scope or an unrecognized expression invalidates the
+    # entire scan. Only mark reads after checking every reachable arm.
+    # : (Array[Prism::Node], Array[Symbol]?, Set[Integer], bool) -> bool
+    def self.data_reads: (Array[Prism::Node], Array[Symbol]?, Set[Integer], bool) -> bool
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.

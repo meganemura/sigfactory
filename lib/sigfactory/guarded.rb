@@ -779,6 +779,10 @@ module Sigfactory
     # A method can put its controller among the parameters, including
     # through a local or a multi-line expression. A call on self alone
     # does not hand self to anyone.
+    # These operations can add or replace elements, including through
+    # an alias of a request value or an element of another collection.
+    COLLECTION_WRITES = %i[[]= store merge! update replace push append prepend unshift insert << concat fill map! collect! transform_keys! transform_values! default= default_proc=].to_set.freeze #: Set[Symbol]
+
     #: (Prism::Node) -> bool
     def self.controller_in_params?(root)
       scopes = [root]
@@ -790,8 +794,8 @@ module Sigfactory
         while (node = pending.pop)
           # A helper on the right of an assignment may return self,
           # even when its definition lives in another file.
-          if node.is_a?(Prism::CallNode) && %i[[]= store merge! update replace push << concat].include?(node.name)
-            mutation = true unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
+          if node.is_a?(Prism::CallNode) && COLLECTION_WRITES.include?(node.name)
+            mutation = true if node.block || !node.arguments&.arguments.to_a.all? { callback_data?(_1) }
           end
           params = true if node.is_a?(Prism::CallNode) && %i[params session flash cookies headers env parameters query_parameters path_parameters request_parameters].include?(node.name)
           handed = true if node.is_a?(Prism::CallNode) && %i[itself controller_instance].include?(node.name)
@@ -959,7 +963,7 @@ module Sigfactory
               inner = passed.compact_child_nodes.dup
               while (child = inner.pop)
                 return false if child.is_a?(Prism::SelfNode)
-                if child.is_a?(Prism::CallNode) && %i[itself controller_instance []= push << concat replace store update merge!].include?(child.name)
+                if child.is_a?(Prism::CallNode) && (%i[itself controller_instance].include?(child.name) || COLLECTION_WRITES.include?(child.name))
                   return false
                 end
                 inner.concat(child.compact_child_nodes)
@@ -1031,17 +1035,24 @@ module Sigfactory
       body = block.body
       return false unless body.is_a?(Prism::StatementsNode)
 
+      data_reads(body.body.dup, names, elements, true)
+    end
+    private_class_method :element_reads
+
+    # A write, a new scope or an unrecognized expression invalidates the
+    # entire scan. Only mark reads after checking every reachable arm.
+    #: (Array[Prism::Node], Array[Symbol]?, Set[Integer], bool) -> bool
+    def self.data_reads(nodes, names, elements, implicit)
       reads = [] #: Array[Integer]
-      nodes = body.body.dup
       while (node = nodes.pop)
         case node
         when Prism::LocalVariableReadNode
           reads << node.object_id if names&.include?(node.name)
         when Prism::ItLocalVariableReadNode
-          reads << node.object_id
-        when Prism::CallNode, Prism::ArgumentsNode, Prism::AndNode, Prism::OrNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::ArrayNode
+          reads << node.object_id if implicit
+        when Prism::IfNode, Prism::UnlessNode, Prism::NextNode, Prism::CallNode, Prism::ArgumentsNode, Prism::AndNode, Prism::OrNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::ArrayNode
           nodes.concat(node.compact_child_nodes)
-        when Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::InstanceVariableReadNode
+        when Prism::ConstantReadNode, Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::InstanceVariableReadNode
           next
         else return false
         end
@@ -1049,7 +1060,7 @@ module Sigfactory
       reads.each { elements << _1 }
       !reads.empty?
     end
-    private_class_method :element_reads
+    private_class_method :data_reads
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
@@ -1061,9 +1072,10 @@ module Sigfactory
       # A local immediately bound to a literal can be consumed by the
       # next statement without a call intervening.
       if (body = block.body).is_a?(Prism::StatementsNode)
-        body.body.each_cons(2) do |pair|
+        body.body.each_cons(2).with_index do |pair, index|
           first, second = pair
           next unless first.is_a?(Prism::LocalVariableWriteNode) && callback_data?(first.value, separate)
+          data_reads(body.body.drop(index + 1), [first.name], elements, false)
           if second.is_a?(Prism::CallNode) && !second.block && (args = second.arguments) && args.arguments.one? &&
              (read = args.arguments.first).is_a?(Prism::LocalVariableReadNode) && read.name == first.name &&
              (!second.receiver || callback_data?(second.receiver, separate) || second.receiver.slice == "Rails.logger")

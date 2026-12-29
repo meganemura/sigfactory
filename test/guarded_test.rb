@@ -228,6 +228,9 @@ class GuardedTest < Minitest::Test
     assert held.("before_action { headers[:tag].to_s.reset_parcel }")
     refute held.("#{mapped}; def pass; @tags.itself << self; end")
     refute held.("#{mapped}; def pass; @tags.first.first << self; end")
+    %w[unshift append prepend fill].each do |write|
+      refute held.("before_action { @tags = [[1]]; @tags.each { |a| a.#{write}(actor) }; @tags.flatten.each { _1.reset_parcel } }; def actor = self")
+    end
     refute held.("before_action { request.headers['X-Actor'] = [self]; request.headers['X-Actor'].each { _1.reset_parcel } }")
     refute held.("before_action { request.params[:a] = [self]; request.params[:a].each { _1.reset_parcel } }")
     refute held.("before_action { items = params; items[:a] = [actor]; params[:a].each { _1.reset_parcel } }; def actor = self")
@@ -269,6 +272,9 @@ class GuardedTest < Minitest::Test
     place = Sigfactory::Facts::Place.new(path: "parcels.rb", line: 2)
     controller = controller.with(callbacks: [*PARCELS_CONTROLLER.callbacks, named.with(conditions: [place])])
     assert held.("active = -> { true }; before_action :remember, if: active")
+    assert held.("before_action :remember, if: -> { tag = params[:tag]; tag.present? && valid?(tag) }")
+    assert held.("before_action :remember, if: -> { tag = params[:tag]; next false if tag.blank?; valid?(tag) }")
+    refute held.("before_action :remember, if: -> { tag = params[:tag]; tag = self; tag.reset_parcel }")
     assert held.("before_action :remember, if: -> { tag = params[:tag]; active?(tag) }")
     assert held.("before_action :remember, if: -> { {a: 1}.any? { |k,v| active?(v) } }")
     refute held.("before_action :remember, if: -> { tag = params[:tag]; reset_parcel(tag) }")
