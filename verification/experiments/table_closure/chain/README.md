@@ -2310,3 +2310,27 @@ untyped results. At saturation the 963 include 491 typed, 154 void,
 90 interface, 226 untyped and two absent. These labels describe potential
 placement. No new signature has been verified. Maximizing total reach
 alone can sacrifice opportunities on untyped slots.
+
+### Favor parameters and fields without using existing type labels
+
+Run chain/priorities.rb on the four pairs, optionally with --individual
+before the pairs. The score uses only the kind of follower. Audit the
+minimum and maximum untyped reach among sets tied on weighted gain,
+total gain and then minimum cost. The weight order is results, parameters
+and fields. A radix above the number of targets implements tie breaks.
+
+| Budget | Uniform total / untyped | Weights 1,4,4 | Prefer parameters and fields only on total ties |
+| ---: | ---: | ---: | ---: |
+| 2 | 107 / 2 | 27 / 9 | 107 / 2 |
+| 10 | 265 / 14 | 235 / 21 | 265 / 14 |
+| 42 | 459 / 47 | 422 / 39–52 | 459 / 47 |
+| 100 | 589 / 60–99 | 568 / 85–92 | 589 / 83–85 |
+| 247 | 764 / 109–216 | 748 / 159–173 | 764 / 161–171 |
+| 393 | 910 / 187–216 | 900 / 180–221 | 910 / 187–216 |
+
+At two decisions, quadruple weights increase untyped reach in three
+individual inputs and tie in one. At ten percent of each input's slots
+the lower endpoint falls in two inputs. The aggregate gain at small
+budgets does not justify a fixed weight across budgets. Tie breaking
+preserves total reach by construction but can exclude a higher untyped
+outcome. These are retrospective comparisons on the same four inputs.

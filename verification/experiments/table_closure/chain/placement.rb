@@ -26,7 +26,8 @@ module Chain
           keys.combination(n).map do |set|
             selected = set.to_set
             bonus = score(marked, selected)
-            RangeScore.new(score(rows, selected), bonus, bonus)
+            gain = block_given? ? yield(rows, selected) : score(rows, selected)
+            RangeScore.new(gain, bonus, bonus)
           end.reduce(:tie)
         end
         local = local.take(local.index(local.max_by(&:gain)) + 1)
