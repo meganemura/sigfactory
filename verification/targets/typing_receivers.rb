@@ -47,17 +47,34 @@ module TypingReceivers
       gained: matched.count { !left[_1] && right[_1] }, lost: matched.count { left[_1] && !right[_1] } }
   end
 
-  def compare(before, after)
+  def test_settings(root, files)
+    facts = JSON.parse(File.read(File.join(root, ".sigfactory/facts.json")))
+    raise ArgumentError, "Prepare the copy with check_tests enabled" unless facts.fetch("check_tests") == true
+
+    expected = Dir.glob("{test,spec}/**/*.rb", base: root)
+    raise ArgumentError, "No test sources" if expected.empty?
+    raise ArgumentError, "Missing test files in call report" unless (expected - files.keys).empty?
+
+    %w[infer_types check_templates].map { facts.fetch(_1) }
+  end
+
+  def compare(before, after, roots: nil)
     raise ArgumentError, "Different Ruby file sets" unless before.keys.sort == after.keys.sort
 
+    if roots
+      settings = [before, after].zip(roots).map { |files, root| test_settings(root, files) }
+      raise ArgumentError, "Different generation settings" unless settings.first == settings.last
+    end
+
     tests, application = before.keys.partition { _1.start_with?("test/", "spec/") }
-    { application: group(before.values_at(*application), after.values_at(*application)),
+    { test_inputs_checked: !roots.nil?, application: group(before.values_at(*application), after.values_at(*application)),
       tests: group(before.values_at(*tests), after.values_at(*tests)),
-      limits: "Same sources required. Only unique matching calls count toward gains and losses. Absent groups are unknown." }
+      limits: "Same sources required. Only unique matching calls count toward gains and losses. Absent groups are unknown. Without prepared copies test counts are exploratory." }
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: ruby typing_receivers.rb BEFORE/calls.json AFTER/calls.json" unless ARGV.size == 2
-  puts JSON.pretty_generate(TypingReceivers.compare(*ARGV.map { TypingReceivers.read(_1) }))
+  abort "usage: ruby typing_receivers.rb BEFORE/calls.json AFTER/calls.json [BEFORE_ROOT AFTER_ROOT]" unless [2, 4].include?(ARGV.size)
+  roots = ARGV.last(2) if ARGV.size == 4
+  puts JSON.pretty_generate(TypingReceivers.compare(*ARGV.first(2).map { TypingReceivers.read(_1) }, roots:))
 end

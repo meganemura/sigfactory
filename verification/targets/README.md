@@ -266,8 +266,15 @@ Scarp reports generated with the same source, checker, library and test
 settings. Use a fresh output folder for each run.
 
 ```sh
-bundle exec ruby verification/targets/typing_receivers.rb before/calls.json after/calls.json
+bundle exec ruby verification/targets/typing_receivers.rb before/calls.json after/calls.json before/checked after/checked
 ```
+
+Use the two prepared copies that produced these reports. The optional
+roots require `check_tests` in saved facts, matching inference and template
+settings, and every test and spec Ruby file in the reports. Without roots
+`test_inputs_checked` is false and the test counts are exploratory. Adding
+test paths to a checker alone does not prepare test signatures. The check
+cannot prove the supplied copies produced the reports.
 
 A signature error can leave every Ruby file unread even when the checker
 wrote JSON. The comparison rejects unread files and changes to the file

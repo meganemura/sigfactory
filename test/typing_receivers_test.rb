@@ -28,6 +28,24 @@ class TypingReceiversTest < Minitest::Test
     assert_raises(ArgumentError) { TypingReceivers.compare({ path => before }, {}) }
   end
 
+  def test_requires_test_preparation_and_every_source_when_roots_are_given
+    Dir.mktmpdir do |root|
+      Dir.mkdir("#{root}/.sigfactory")
+      Dir.mkdir("#{root}/test")
+      File.write("#{root}/test/use.rb", "")
+      facts = "#{root}/.sigfactory/facts.json"
+      files = { "test/use.rb" => file("test/use.rb") }
+      refute TypingReceivers.compare(files, files)[:test_inputs_checked]
+      check = -> { TypingReceivers.compare(files, files, roots: [root, root]) }
+      File.write(facts, JSON.generate(check_tests: false))
+      assert_raises(ArgumentError) { check.call }
+      File.write(facts, JSON.generate(check_tests: true, infer_types: false, check_templates: true))
+      assert check.call[:test_inputs_checked]
+      File.write("#{root}/test/another.rb", "")
+      assert_raises(ArgumentError) { check.call }
+    end
+  end
+
   def test_unread_files_never_improve_the_score
     Dir.mktmpdir do |dir|
       path = File.join(dir, "calls.json")
