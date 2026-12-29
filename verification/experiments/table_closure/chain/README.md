@@ -3939,3 +3939,22 @@ selector nor a lexical lookup fixes dynamic dispatch. Even one
 implementation can return an argument of varying type. A proof must
 also include skipped literal alternatives, safe navigation and exits
 from blocks. No new type or review credit is taken.
+
+Run receiver_origins.rb to split the 623 results by walking back
+through send receivers to the first non-call expression. A bare
+send starts at self. A local may also be a formal. These are
+syntactic roots, with no claim of constant resolution or provenance.
+
+| Receiver root | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Send on self | 259 | 1537 | 1264 | 326 |
+| Local | 93 | 1390 | 1116 | 312 |
+| Send on constant | 81 | 1373 | 1093 | 293 |
+| Direct constant | 110 | 1364 | 1082 | 287 |
+| Instance variable | 38 | 1329 | 1052 | 277 |
+| Other expression | 40 | 1327 | 1055 | 273 |
+| Mixed roots | 2 | 1298 | 1026 | 262 |
+
+Defer the final three groups. Finding the first method on self
+does not identify the receiver of the next send if the result
+depends on the arguments or the dynamic class.

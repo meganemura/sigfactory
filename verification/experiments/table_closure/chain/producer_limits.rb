@@ -16,6 +16,7 @@ module Chain
       return if sends.empty? || !sends.all?(Prism::CallNode)
       names = sends.map(&:name).uniq
       return unless names.one?
+      return yield(sends) if block_given?
       name = names.first.to_s
       if sends.all? { !_1.receiver || _1.receiver.is_a?(Prism::SelfNode) }
         _,dest,info = FieldLookup.first(modules,[owner,eigen,name])
