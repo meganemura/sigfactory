@@ -1997,6 +1997,32 @@ class LeaksBehindTest < Minitest::Test
     assert_equal ["a.rb:1 and b.rb:2", "a.rb:2", "more than 2 reasons, and the rest were not asked for"], rows.fetch("x")
   end
 
+  def test_two_parameters_can_both_leak_at_the_second_call
+    rules = Sigfactory::Parameters
+    parameters = %w[item cost].map { Sigfactory::Facts::Parameter.new(kind: "req", name: _1) }
+    method = rules::Method.new(owner: "::Cart", name: "add", parameters: parameters, callers: ["::Cart"], open: nil)
+    calls = [["::String", "untyped"], ["untyped", "untyped"]].each_with_index.map do |types, index|
+      rules::Call.new(path: "cart.rb", line: index + 1, name: "add", kind: "typed", receiver: nil,
+                      receiver_type: nil, reached: ["::Cart#add"], arguments: types.map { ["lvar", _1] }, keywords: {}, spread: nil)
+    end
+    found = Sigfactory::Leaks.behind(method, [], calls) do |one, names, left|
+      rules.decide([one], left, names)
+    end
+    assert_equal ["cart.rb:2"], found.fetch("item").map { _1[Sigfactory::Leaks::PLACE] }
+    assert_equal ["cart.rb:1", "cart.rb:2"], found.fetch("cost").map { _1[Sigfactory::Leaks::PLACE] }
+  end
+
+  def test_each_parameter_keeps_the_indirect_call_after_the_library_reason
+    method = Data.define(:open, :name).new("library", "add")
+    indirect = "a text calls add on it by its name"
+    rows = Sigfactory::Leaks.behind(method, [], []) do |one, _, _, _, _, except|
+      reason = one.open || (indirect unless except)
+      [Row.new("item", reason), Row.new("cost", reason)]
+    end
+    assert_equal ["library", indirect], rows.fetch("item")
+    assert_equal rows.fetch("item"), rows.fetch("cost")
+  end
+
   def test_each_reason_is_named_in_its_turn
     calls = [Call.new("lib/a.rb", 1), Call.new("lib/b.rb", 2)]
     assert_equal({ "name" => ["the value passed at lib/a.rb:1 is untyped", "the value passed at lib/b.rb:2 is untyped", "a file that the check does not read names it"] }, behind(calls, unread: true))

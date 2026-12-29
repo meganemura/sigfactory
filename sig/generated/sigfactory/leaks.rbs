@@ -165,9 +165,12 @@ module Sigfactory
     # @rbs method: Parameters::Method
     # @rbs names: Array[Parameters::Name]
     # @rbs calls: Array[Parameters::Call]
-    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone) -> Array[Parameters::Decision]
-    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
-    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone, String? except) -> Array[Parameters::Decision]
+    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]], String?) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]], String?) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+
+    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], Array[Parameters::Decision], Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]], String?) -> Array[Parameters::Decision] } -> Array[String]
+    def self.behind_parameter: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], Array[Parameters::Decision], Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]], String?) -> Array[Parameters::Decision] } -> Array[String]
 
     TEMPLATE: Regexp
 
