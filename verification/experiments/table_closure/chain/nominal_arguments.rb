@@ -232,6 +232,18 @@ module Chain
       nominal_bindings(params,call.copy(arguments: call.arguments.copy(arguments: fixed)))
     end
 
+    # Revisit unresolved actuals through the complete indexed caller set.
+    # Never discard a review gate, an inlined non-pass dependency or an
+    # earlier result that only represents availability.
+    def revisit_parameter?(edges)
+      return true if edges.one? && %i[no_visible_call parameter_shape].include?(edges.first.stop)
+      return false unless edges.any? { |e| e.stop }
+      edges.all? do |e|
+        e.kind == :pass && !e.message && !e.requires.include?(:free_result) &&
+          (!e.stop || %i[local_binding external_constructor external_call complex_call argument_shape].include?(e.stop))
+      end
+    end
+
     def argument_batch(graph,tree,rbs)
       index_calls(tree) unless @sites
       @barriers = {}
@@ -242,7 +254,7 @@ module Chain
           next unless p.respond_to?(:name) && p.name
           id = parameter_id(key,p.name)
           edges = graph.rows.fetch(id,[])
-          next unless edges.one? && %i[no_visible_call parameter_shape].include?(edges.first.stop) && !facts.key?(id)
+          next unless !facts.key?(id) && revisit_parameter?(edges)
           calls = key.last == "initialize" ? constructor_calls(key) : @sites.fetch(key.last.to_sym,[]) + @parent_sites.fetch(key,[])
           if Symbol === calls
             @barriers[id] = calls

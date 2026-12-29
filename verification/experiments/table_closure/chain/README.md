@@ -9457,3 +9457,23 @@ family. The larger remaining opportunity is argument-to-field flow:
 23 of the 35 unresolved eligible initializer RHSs in 554 were local
 reads. Revisit these together with the 112 untyped parameter-rooted
 first steps, preserving every possible caller.
+
+### 557 — Revisit blocked argument paths with the nominal caller index
+
+Allow all-pass parameter rows containing a blocked binding, constructor,
+external call, complex call or argument shape to use the existing all-call
+matcher. Keep reviews, non-pass inputs and availability-only paths intact.
+A single changed graph row had five argument-shape stops. All five indexed
+calls pass a symbol at the matched position. The post-decision product
+comparison agrees. Conditional on call coverage, body and dispatch identity.
+
+A 406 + 948 = 1354 (1082, 267), legacy 1300 (1028, 262). Reselection
+changed one choice, with costs unchanged at 144 external, 176 slot, 69
+review and four A. Twelve signatures. No unconditional gain.
+
+The gain is outside both starting groups. For 23 initializer local reads,
+eight corresponding parameter lookups hit dynamic construction, one a
+subclass and 14 had no recorded barrier. Of 112 parameter-rooted first
+steps, 24 hit missing call context, 17 absent calls, 11 unknown actuals,
+four receiver and two lookup failures, 54 outside the reported barriers.
+Next recover contexts for calls inside blocks without assuming stable self.

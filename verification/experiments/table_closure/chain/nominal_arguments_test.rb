@@ -213,7 +213,7 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("s = self; items.each { s.take(1) }; s.take(value)").facts[id]
     assert_nil infer("s = self; later = -> { s = other }; s.take(value)").facts[id]
   end
-  def infer(body,late = Set.new,formal: "x",ctor: false,override: false,factory: false,callee: "x")
+  def infer(body,late = Set.new,formal: "x",ctor: false,override: false,factory: false,callee: "x",stop: nil)
     method = ctor ? :initialize : :take
     source = "class Shop\n def #{method}(#{formal}); #{callee}; end\n def #{"self." if factory}run; #{body}; end\n def value; return 1; end\nend"
     tree = Prism.parse(source)
@@ -232,7 +232,7 @@ class NominalArgumentsTest < Minitest::Test
     table["modules"]["Market"] = {"class"=>true,"itself"=>["<Market>"],"own"=>{"take"=>["market",1,"take"]}}
     scan = Chain::NominalArguments.new(table,late)
     graph = Chain::Graph.new
-    graph.add("p:::Shop##{method}(x)",:pass,stop: formal == "x" ? :no_visible_call : :parameter_shape)
+    graph.add("p:::Shop##{method}(x)",:pass,stop: stop || (formal == "x" ? :no_visible_call : :parameter_shape))
     %W[#{method} run value].each { |name| graph.add("m:::Shop#{factory && name == "run" ? "." : "#"}#{name}",:return,stop: :control_flow) }
     contracts = Object.new
     def contracts.resolve(*) = nil
@@ -323,5 +323,17 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("s = self; s.take(value)",Set[["Shop","take"]]).facts[id]
     assert_nil infer("s = self; s.take(external)").facts[id]
     assert_equal Set["::Integer","nil"],infer("s = self; s.take(value); s.take(nil)").facts[id]
+  end
+
+  def test_revisit_all_actuals
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("a = 1; take(a)",stop: :local_binding).facts[id]
+    assert_nil infer("a = 1; take(a); take(external)",stop: :local_binding).facts[id]
+    assert_nil infer("a = 1; take(a)",stop: :unavailable).facts[id]
+    scan = infer("take(1)")
+    graph = Chain::Graph.new
+    graph.add(id,:pass,stop: :local_binding)
+    graph.add(id,:gate,source: "review:shop")
+    refute scan.revisit_parameter?(graph.rows[id])
   end
 end
