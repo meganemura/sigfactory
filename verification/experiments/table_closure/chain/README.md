@@ -7436,3 +7436,27 @@ evidence. No new finite receiver, waiver or guard. Defer these
 subgroups. Next examine the 37 wider signatures (90 targets) without
 a named site in indexed bodies for registration or forwarding syntax
 that identifies a potential caller outside those bodies.
+
+### 416 — Outside callers for wide entries
+
+Run entry_routes.rb with the entry_stores arguments. For 37 wider
+signatures (90/90/30) without same-name calls in indexed bodies,
+scan Ruby, Rake and extracted ERB under app, config and lib. Include
+direct literal selector references to registration and forwarding
+calls and constant-spelled job sends. No Ruby parse failures. The
+ERB extractor skips unparsable fragments as a group per template.
+No template evaluation, dispatch verification or serialization proof.
+
+24 signatures have an accepted layout: 16 ERB (38 targets), five
+possible job transfers (11) and three other Ruby (12). Seven have
+only rejected shapes (16), six no hit (13). Four signatures also
+have ordinary literal mentions, no recognized direct registrations
+or reflective transfers. Requiring two explicit targets per site
+leaves 36/36/14 ERB, 11/11/3 job and 12/12/6 Ruby. Literal pairs
+cover just 7/7/0 across them. Unknown callers remain open.
+
+No assumptions, guards or score credit added. All individual routes
+are below 40. Three flat rounds end wider entry search. Next change
+the question from reconstructing callers to what existing executable
+entry checks already guarantee on normal continuation, across all
+open parameters. Separate a checked local from its original input.
