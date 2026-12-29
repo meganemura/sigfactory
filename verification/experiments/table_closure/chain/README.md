@@ -329,3 +329,30 @@ mutation markers were absent from the scanned application Ruby.
 Middleware, request caches, aliases, parser configuration, key
 normalization, controller callbacks and subsequent mutation remain
 outside the proof.
+
+## Sharing a value bound across keys
+
+Run reads.rb with a source root and generated project. Map.allKeys
+proves a common value bound for arbitrary overlays and transformations
+that either preserve an old value or introduce a checked one. Map.read
+includes both missing keys and conversion of present values. This
+requires a bound for every source table and subsequent mutation.
+It permits key changes without assuming every lookup returns the same
+value. The proof is abstract and does not validate request parsers.
+
+On the earlier snapshots 469 implicit zero-argument params reads occurred
+in application Ruby. Of these, 440 were in unique instance definitions
+outside nested scopes and blocks with a matching lexical reader owner.
+356 had a simple literal index. Immediate syntax for those 356 included
+123 arguments, 121 receiver uses, 71 association pairs, 26 guards or
+choices, six statement positions, three local assignments, two field
+assignments and four other contexts. Of the arguments, 19 matched a
+lexical required positional shape, 49 lacked a local body, 52 lacked
+a resolved destination and three were complex. Receiver uses included
+38 conversions, 26 predicates, 24 further lookups and 33 other sends.
+
+Separately, 69 of the 697 external inputs were entirely made up of
+syntactic chains rooted at params. These structurally support 75 of
+750 targets. The chains may include later sends whose results do not
+share the input bound. Counts of matched lexical sites and structural
+inputs have different populations. Neither establishes dispatch coverage.
