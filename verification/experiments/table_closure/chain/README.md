@@ -2623,3 +2623,20 @@ external contracts, free receiver chain results and assumed dependencies
 on nested occurrences, a single field reaches 63. These are structural
 opportunities only. The minimum 590 to maximize followers differs from
 the 1,446 required for complete coverage including manual inputs.
+
+### Unpack the strongest field under paid external contracts
+
+Run chain/anchor_cost.rb on the same pairs. Choose the best singleton
+in the all-role prepaid relaxation. Hold this field fixed and optimize
+its marginal reach for each external budget. Subtract everything the
+contracts alone already cover. Exclude the 11 bridge slots from scoring.
+Each witness is replayed with and without the field.
+
+Of the 63 candidates, nine are bridges. Without assumed occurrence
+dependencies the other 54 fall to 46. The field by itself contributes
+zero. With free intermediate results and one external contract its
+marginal gain is 40. With two, three and four contracts it reaches
+42, 44 and 45. Seven are necessary for all 46. With the occurrence
+relaxation one contract yields 46 and eleven yield 54. Without free
+receiver results the field contributes zero even with all external
+contracts. Thus the single-slot headline hides additional costs.

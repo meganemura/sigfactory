@@ -18,7 +18,7 @@ module Chain
     end
 
     def self.collect(root, project)
-      extract(root, project) do |scan, graph, _, ids, extra, demands|
+      extract(root, project) do |scan, graph, missing, ids, extra, demands|
         g = InputCut.project(graph, ids, extra, demands)
         options = g.rows.to_h do |id, edges|
           groups = edges.filter_map do |e|
@@ -27,6 +27,7 @@ module Chain
           end
           [id, groups]
         end
+        return yield(g, options, graph, ids, extra, demands, missing) if block_given?
         [g, options]
       end
     end
