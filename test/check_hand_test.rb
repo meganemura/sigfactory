@@ -909,6 +909,12 @@ class CheckHandTest < Minitest::Test
     repeated = source.sub("Parcel.stubs", "Parcel.stubs(:label).returns('paid')\n    Parcel.stubs")
     twice = calls.take(2) + calls.drop(1).map { |row| row.merge("start" => row["start"].merge("line" => row["start"]["line"] + 1)) }
     assert_match(/:4: Review ::Parcel.label.*nil/, review.call(repeated, twice).fetch(0))
+    override = repeated.sub("returns(nil)", 'with("box").returns(nil)').sub("Parcel.label", 'Parcel.label("box")')
+    assert_match(/:4: Review ::Parcel.label.*nil/, review.call(override, twice).first)
+    assert_empty review.call(override.sub('with("box")', 'with("other")'), twice)
+    assert_empty review.call(override.sub('with("box")', 'with("box".upcase)'), twice)
+    assert_empty review.call(override.sub('with("box")', 'with { false }'), twice)
+    assert_empty review.call(override.sub('with("box")', 'with(:box)'), twice)
     assert_empty review.call(repeated.sub("'paid'", "nil").sub("returns(nil)\n    Parcel.label", "returns('paid')\n    Parcel.label"), twice)
     assert_empty review.call(repeated.sub("'paid'", "fetch"), twice)
     assert_empty review.call(repeated, twice.values_at(0, 2, 3))

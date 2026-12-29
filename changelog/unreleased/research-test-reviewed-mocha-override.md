@@ -1,0 +1,1 @@
+- Check Mocha replacements narrowed with `with` after a default when the call matches the literal arguments.

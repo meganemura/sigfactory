@@ -2008,12 +2008,15 @@ module CheckHand
     [name.unescaped, values]
   end
 
-  def plain_mocha_stub(call)
+  def mocha_stub_entry(call, override: false)
     return unless call.is_a?(Prism::CallNode) && call.name == :returns && !call.block && !call.safe_navigation?
     values = call.arguments&.arguments
     return unless values&.one? && stub_value(values.first)
 
     entry = call.receiver
+    # The normal modifier checks below still require the arguments to
+    # match. Only the second stub can be constrained here.
+    entry = entry.receiver if override && entry.is_a?(Prism::CallNode) && entry.name == :with
     return unless entry.is_a?(Prism::CallNode) && entry.name == :stubs && !entry.block && !entry.safe_navigation?
     return unless Sigfactory::Specs.constant(entry.receiver)
     names = entry.arguments&.arguments
@@ -2055,7 +2058,7 @@ module CheckHand
         next if local && !local.depth.zero?
         # Mocha checks the newest matching stub first. Only follow the
         # last of two literal setups to a direct read, never a wrapper.
-        if !local && body.size >= 3 && (first = plain_mocha_stub(body[0])) && (last = plain_mocha_stub(body[1]))
+        if !local && body.size >= 3 && (first = mocha_stub_entry(body[0])) && (last = mocha_stub_entry(body[1], override: true))
           next unless first.receiver.slice == last.receiver.slice
           next unless body[2].is_a?(Prism::CallNode) && body[2].name.to_s == last.arguments.arguments.first.unescaped
           next unless body[2].receiver&.slice == last.receiver.slice
