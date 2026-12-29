@@ -8208,3 +8208,29 @@ The remaining 11 are not established as safe uniform results.
 No score change in rounds 445–447. Close the Rails family and move
 to the 271 unseen formals. Next separate entry boundaries with
 independent type evidence from checks requiring a new hypothesis.
+
+### 448. Independent evidence at unseen formals
+
+UnseenEvidence.report(data,projects,roots) selects the 271 direct
+no_visible_call rows before product audit. EntryChecks finds no
+first-statement rejecting class guard. Six contain another class
+test, which can be branch-local. Bind same-name calls across the
+combined parse, including new for instance initializers. This
+deliberately includes unrelated receivers. A name match alone does
+not establish that an argument reaches the formal.
+
+| Candidate argument evidence | All and excluding action returns | Product untyped |
+|---|---:|---:|
+| No name |104|34|
+| No binding |20|11|
+| Bound, no recognized literal |124|46|
+| Only nil among known literals |2|2|
+| Multiple literal classes |6|1|
+| One non-nil class with unresolved calls |13|9|
+| Uniform non-nil literal across all named calls |2|1|
+
+At fixed payments 36/36/15 are paid. Even granting the entire
+cohort hypothetically adds 235/235/89 directly and 17/17/8 beyond.
+No entrance guard installed, no dispatch waiver or type credit.
+Next measure the 124 without literals for independently anchored
+actuals, retaining every ambiguous destination and each unknown.
