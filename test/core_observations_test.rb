@@ -52,4 +52,29 @@ class CoreObservationsTest < Minitest::Test
       assert_equal item.type, both.first.existing
     end
   end
+
+  def test_unicode_parent_names_do_not_block_unrelated_results
+    item = Item.new("Cart", "price", "::Integer", false)
+    ["Café", "::Café", "Shop::Café"].each do |parent|
+      source = "#{CART}; class Café; end; module Shop; class Café; end; end; class Basket < #{parent}; end"
+      [false, true].each do |enabled|
+        row = Sigfactory::CoreObservations.collect([], [item], { "cart.rb" => source }, line_premises: enabled).fetch(0)
+        assert_equal "::Integer", row.derived
+        assert_empty row.hypotheses
+      end
+    end
+  end
+
+  def test_reopening_a_subclass_does_not_hide_an_override
+    item = Item.new("Cart", "price", "::Integer", false)
+    ["Cart", "::Cart", "(Cart)", ":: Cart", "choose_parent", "choose_parent::Cart"].each do |parent|
+      child = "class Basket < #{parent}; def price; :free; end; end"
+      ["a.rb", "z.rb"].each do |position|
+        sources = { "base.rb" => CART, "child.rb" => child, position => "class Basket; end" }
+        row = Sigfactory::CoreObservations.collect([], [item], sources).fetch(0)
+        assert_nil row.derived, sources.inspect
+        assert_equal "::Integer", row.existing
+      end
+    end
+  end
 end

@@ -92,7 +92,7 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
              sigfactory assumed [--roots | --leaks [--preview]] [--json] [PATH ...]
-             sigfactory assumed --derived [--json]
+             sigfactory assumed --derived [--line-premises] [--json]
              sigfactory assumed --roots --json --with-inputs
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -168,6 +168,7 @@ module Sigfactory
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
       parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--preview") { options[:preview] = true } if command == "assumed"
+      parser.on("--line-premises") { options[:line_premises] = true } if command == "assumed"
       parser.on("--derived") { options[:derived] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
@@ -200,10 +201,11 @@ module Sigfactory
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed"
+        return usage if options[:line_premises] && !options[:derived]
         if options[:derived]
           return usage if !paths.empty? || options[:roots] || options[:leaks] || options[:preview] || options[:inputs]
 
-          return derived_report(json: options.fetch(:json))
+          return derived_report(json: options.fetch(:json), line_premises: options.fetch(:line_premises, false))
         end
         return usage if options[:roots] && (options[:leaks] || !paths.empty?)
         return usage if options[:inputs] && !(options[:roots] && options[:json])
@@ -1111,14 +1113,19 @@ module Sigfactory
     end
 
     # Compare fresh decisions while keeping the signatures on disk intact.
-    #: (json: bool) -> Integer
-    def derived_report(json:)
+    #: (json: bool, line_premises: bool) -> Integer
+    def derived_report(json:, line_premises:)
       project, declared, facts, sources = open_app || (return 2)
       unless facts.infer_types
         @err.puts "sigfactory: assumed --derived needs Sigfactory.infer_types = true"
         return 2
       end
-      @workspace.holding_signatures { write_signatures(project, facts, declared, sources) }
+      write = -> { @workspace.holding_signatures { write_signatures(project, facts, declared, sources) } }
+      if line_premises
+        conditional = @workspace.with_line_premises { write.call }
+      else
+        write.call
+      end
       rows = @workspace.core_observations
       unless rows
         @err.puts "sigfactory: no Core Ruby comparison was recorded"
@@ -1126,23 +1133,38 @@ module Sigfactory
       end
 
       print_derived(rows, json:)
+      print_derived(conditional, json:, conditional: true) if conditional
       0
     end
 
-    #: (Array[CoreObservations::Row], json: bool) -> void
-    def print_derived(rows, json:)
+    #: (Array[CoreObservations::Row], json: bool, ?conditional: bool) -> void
+    def print_derived(rows, json:, conditional: false)
       %w[ivar result].each do |rule|
         items = rows.select { _1.rule == rule }
         counts = items.map(&:reason).tally
         same = counts.fetch("same", 0)
         if json
-          @out.puts JSON.generate(rule:, same:, total: items.size, counts:, decisions: items.map(&:to_h))
+          if conditional
+            hypotheses = items.flat_map(&:hypotheses).uniq.sort
+            decisions = items.map { _1.to_h.except(:hypotheses) }
+            @out.puts JSON.generate(rule:, conditional: true, same:, total: items.size, counts:, hypotheses:, decisions:)
+          else
+            @out.puts JSON.generate(rule:, same:, total: items.size, counts:, decisions: items.map(&:to_h))
+          end
           next
         end
 
+        if conditional
+          @out.puts "Conditional comparison assuming each listed line preserves types"
+          items.flat_map(&:hypotheses).uniq.sort.each { |name| @out.puts "  #{name.dump}" }
+        end
         @out.puts "#{rule}: #{same}/#{items.size} match under the Core Ruby translation and reach assumptions"
         counts.sort.each { |reason, size| @out.puts "  #{reason}: #{size}" }
         items.each do |row|
+          if conditional
+            @out.puts "  #{row.owner} #{row.name}: #{row.reason} (conditional)"
+            next
+          end
           given = row.hypotheses + row.sites
           premise = given.empty? ? "no named hypotheses" : given.join(", ")
           @out.puts "  #{row.owner} #{row.name}: #{row.reason} (#{premise})"

@@ -1,0 +1,25 @@
+# Generated from lib/sigfactory/core/line_plan_builder.rb with RBS::Inline
+
+module Sigfactory
+  module Semantics
+    # For an explicit comparison only. The assumed external step can
+    # return any value. Its frame on existing types is a premise.
+    class LinePlanBuilder < PlanBuilder
+      @ends: Array[[ Integer, String, Integer ]]
+
+      @names: Hash[Integer, String]
+
+      # : (Hash[String, String]) -> void
+      def initialize: (Hash[String, String]) -> void
+
+      def build_plan: (untyped program, ?hypotheses: untyped) -> untyped
+
+      def expr_to_json: (untyped expr, ?untyped canon) -> untyped
+
+      private
+
+      # : (Integer, String) -> String?
+      def premise: (Integer, String) -> String?
+    end
+  end
+end

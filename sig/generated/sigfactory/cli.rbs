@@ -341,11 +341,11 @@ module Sigfactory
     def unchecked: (Array[String], json: bool) -> Integer
 
     # Compare fresh decisions while keeping the signatures on disk intact.
-    # : (json: bool) -> Integer
-    def derived_report: (json: bool) -> Integer
+    # : (json: bool, line_premises: bool) -> Integer
+    def derived_report: (json: bool, line_premises: bool) -> Integer
 
-    # : (Array[CoreObservations::Row], json: bool) -> void
-    def print_derived: (Array[CoreObservations::Row], json: bool) -> void
+    # : (Array[CoreObservations::Row], json: bool, ?conditional: bool) -> void
+    def print_derived: (Array[CoreObservations::Row], json: bool, ?conditional: bool) -> void
 
     # What a check let pass on something it took for granted and cannot
     # show. First what the contracts sigfactory ships take for granted,
