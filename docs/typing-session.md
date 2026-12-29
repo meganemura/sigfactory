@@ -318,6 +318,41 @@ verified coverage. Compare `types` with `after` from the same run.
 time bundle exec sigfactory stats --json > "$work/after.stats"
 ```
 
+### Separate the sources of coverage
+
+Keep a copy of the complete `sig/` from an independent run without
+handwritten declarations in `$work/generated-only`. Use the same Ruby
+sources, configuration, tool versions and dependencies in both runs.
+After regenerating with the handwritten signatures, run
+
+```sh
+bundle exec ruby "$tools/typing-origins" "$work/generated-only" > "$work/origins.json"
+```
+
+The report counts positions in application and test Ruby files separately.
+A null test section means there were no separate checked test files.
+Seven counts add up to each total, including results declared `void`.
+
+- `handwritten` and `generated_*` count positions supplied by one side
+  alone. Of the handwritten positions, `handwritten_previously_typed`
+  counts those already typed in the independent run. This includes
+  parameters copied to keep a method's shape.
+- `both` means either side by itself supplies a type. `combined_only`
+  requires the two sets of declarations together. `untyped` remains open.
+- `generated_also_typed_before` means the same position had a type in
+  the independent run. Its type may have changed. Inspect the declarations
+  before attributing the current type to code alone.
+- `generated_newly_typed` counts previously untyped positions. Keep them
+  separate as potentially dependent on promises. `generated_new_place`
+  counts generated positions absent from the independent run, for example
+  a delegated parameter that appeared only after regeneration.
+
+Check `added_places`, `removed_places` and `lost_types` even when the
+total stays the same. The last counts positions still present that lost
+their type. This comparison does not check dispatch or close leaks.
+
+### Compare diagnostics
+
 Compare diagnostics on every run, including intermediate batches.
 
 ```sh
