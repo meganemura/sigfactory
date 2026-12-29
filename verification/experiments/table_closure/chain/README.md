@@ -5191,3 +5191,17 @@ the 388 derived external-only targets and 27 serve other needs.
 The three largest reach 67, 46 and 42 (before deduplication).
 Send and local tails account for 25 and six keys with 165 and 82
 uses. These counts are incidences, not independent gains.
+
+### 246. High-fanout response wrappers
+
+Run common_responses.rb. All three external keys with at least
+40 users are pinned ActionController instrumentation wrappers
+containing super (two redirects and one render). Their 155 uses
+collapse to 131 distinct already covered targets, 127 requiring
+only these external keys. Just five of 131 remain outside action
+results and three are product untyped. Redirect needs status and
+wrapper preservation. Render depends on the inner implementation
+and execution of its block. No automatic contract follows. Retire
+this direction after three unchanged passes. Next separate incoming
+parameter sources by whether existing entry code already enforces
+a positive class check before every use.
