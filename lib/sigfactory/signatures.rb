@@ -9023,9 +9023,10 @@ module Sigfactory
     #: (Facts::Model) -> Array[String]
     def self.unsaved_readers(model)
       held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
-      held.delete("id") if model.primary_key != "id"
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
-      held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys +
+      aliases = model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys
+      held.delete("id") if model.primary_key != "id"
+      held + aliases +
         model.associations.select { _1.held && _1.model }.map(&:name)
     end
 
@@ -9675,12 +9676,18 @@ module Sigfactory
       def attribute_methods
         columns = @model.attributes.to_set(&:name)
         unsaved = Signatures.unsaved_readers(@model)
-        (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
+        attributes = @model.attributes + @model.virtual_attributes
+        # An attribute alias reads and writes the physical column even
+        # when PrimaryKey redirects id. An RBS alias would follow id.
+        physical = attributes.find { _1.name == "id" } if @model.primary_key != "id"
+        aliases = physical ? Signatures.aliased(@model, [physical]) : [] #: Array[Facts::Attribute]
+        (attributes + aliases).flat_map do |attribute|
+          aliased = aliases.include?(attribute)
           reads = attribute.reads || "untyped"
           # A projected row may lack its id even after persistence.
           # A variable of a superclass holds its subclasses' records too.
-          projected_id = attribute.name == "id" && partial_family?
-          held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
+          projected_id = (aliased || attribute.name == "id") && partial_family?
+          held = (aliased || columns.include?(attribute.name)) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           emptied = @skeleton.emptied_key?(@model.name, attribute.name)
           types = {
@@ -9691,6 +9698,7 @@ module Sigfactory
             change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(reads)}, #{Signatures.optional(reads)}]?"
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
+            next if aliased && pattern != READER && pattern != "%s="
             # PrimaryKey redirects only these typed methods. Dirty tracking
             # such as id_change still describes the physical id column.
             name = format(pattern, attribute.name)

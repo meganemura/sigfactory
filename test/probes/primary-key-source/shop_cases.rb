@@ -6,6 +6,9 @@ SHOP = {
       class Ticket < ApplicationRecord
         self.table_name = "tracking_shipments"
         self.primary_key = "number"
+        alias_attribute :physical, :id
+        def actual_column = physical
+        def bad_conversion = physical.upcase
 
         def visible = id
         def previous = id_was
@@ -21,5 +24,6 @@ CASES = [
   ["key before change", nil, '"abc"', "Ticket#previous"],
   ["stored key", nil, '"abc"', "Ticket#stored"],
   ["number reader", nil, '"xyz"', "Ticket#printed"],
+  ["physical id alias", nil, "1", "Ticket#actual_column"],
   ["ordinary id", nil, "1", "Ticket#ordinary"]
 ].freeze

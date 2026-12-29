@@ -261,11 +261,14 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_a_physical_id_does_not_type_the_primary_key_methods
-    models = Shop.facts.models.map { |m| m.name == "Coupon" ? m.with(primary_key: "code") : m }
+    models = Shop.facts.models.map { |m| %w[Coupon GiftCoupon].include?(m.name) ? m.with(primary_key: "code", aliases: { "physical" => "id" }) : m }
     rbs = Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines)
     coupon = rbs.fetch("coupon.rbs")
     %w[id id_was id_in_database].each { assert_includes coupon, "def #{_1}: () -> untyped" }
     assert_includes coupon, "def id=: (untyped) -> untyped"
+    assert_includes coupon, "def physical: () -> ::Integer"
+    assert_includes coupon, "def physical: () -> ::Integer?"
+    assert_includes coupon, "def physical=: (::Integer) -> ::Integer"
     assert_includes coupon, "def assign_attributes: (?id: untyped"
     assert_includes coupon, "def update_columns: (?id: ::Integer"
     assert_includes coupon, "def id_change: () -> [::Integer?, ::Integer?]?"
