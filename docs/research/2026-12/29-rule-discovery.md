@@ -517,3 +517,37 @@ Run `ruby middle_keys.rb >/tmp/Mid.lean && lean /tmp/Mid.lean`. For each free ke
 For two, three and four keys the surviving suites distinguish all 9, 27 and 81 profiles. Any and none use false padding and compare no suffix with true. All uses true padding and compares no suffix with false. One has eight pairs on two keys but only two on three and four, the same pairs as any. Each chosen suite also permits replacing the empty suffix by the padding bit. Thus the 31 right-context classes of one on four keys cannot serve as interchangeable middle chunks.
 
 Lean proves for each of these four observations on first-bit profiles that agreement under every left and right overlay is equivalent to pointwise equality, using the discovered probe pair. Assume left-biased overlay and profiles giving absence or one Boolean per key. Prefixing every other key is realizable for finite key universes. The model also permits infinite profiles. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. Can the same necessity be established with finite trace contexts over unbounded keys?
+
+## 60. How many fixed application sites can the proved pairs reach?
+
+Before each round read sigfactory-1690, including new comments and standing instructions such as [順番]. This measurement takes precedence over extending rules. The previous unmeasured entries reflected empty submodule directories. The four approved gitlinks were available as pinned Git objects. No application was started, loaded or modified.
+
+From the repository root, after checking APPROVED_APPS.md and the four gitlinks, reproduce with a disposable directory or set root to verification/targets with the four pinned submodules present.
+
+```sh
+set -eu
+root=$(mktemp -d)
+for name in campfire codetriage lobsters writebook; do
+  path=verification/targets/$name
+  git ls-tree HEAD "$path"
+  git init -q --bare "$root/$name"
+  git -C "$root/$name" fetch -q --depth=1 "$(git config -f .gitmodules --get submodule.$path.url)" "$(git rev-parse HEAD:$path)"
+done
+ruby verification/experiments/rulefinder/reach_test.rb
+ruby verification/experiments/rulefinder/reach.rb "$root"
+```
+
+Prism 2.3 parsed all 1,446 tracked regular Ruby files at the fixed revisions. Use app/ and lib/ as the primary scope (480 and 36 files respectively). Count a call site once at the outer call when its receiver is directly a call node. No template expansion, aliases, variable flow or inference from tests. Names alone are a broad screen. Across all Ruby files there were 39 name matches for the requested eight and 46 for the full inventory. Only the primary scope contributes to (d).
+
+| Inventory | Name hits | Supported shapes in snapshot | Conditional on standard dispatch | Other unresolved | Outside shape | All premises verified |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 13 eight | 27 | 26 | 21 | 5 | 1 | 0 |
+| Round 59 cumulative 47 | 31 | 29 | 21 | 8 | 2 | 0 |
+
+Of the eight, where-first has 25 hits (21 conditional, four unresolved), where-last one unresolved, select-join one with a separator outside the no-argument sink. The other five have zero hits. The larger inventory adds one unresolved site each for uniq-one, map-any and reject-empty and a limited filter_map-first outside the endpoint rule. This is an audit of the observed shapes. The script conservatively leaves unhandled forms unknown. Shop controls include safe navigation, cyclic ancestry, a dynamic receiver, argument mismatches and non-code text.
+
+The conditional gate requires a direct model constant, a same-application syntactic inheritance chain to ActiveRecord::Base, an explicit hash or string predicate and scalar endpoint, with no blocks or safe navigation. The rule returns an optional row, not a guaranteed row. The gate is a proxy. It assumes lexical resolution, standard relation behavior, typed rows and no dispatch replacement. Neither nominal ancestry nor syntax proves those premises. With no such assumptions, 26 and 29 shape matches respectively remain unverified. Zero completely discharged sites is a lower bound, not evidence of zero real applicability.
+
+For (a) count one known pair. For (b) and (c), distinguish proof principles from instances relative to the explicit baseline. Of the first eight, five reuse the known two-contract composition and three share typed filtered lookup, hence one additional principle and seven further instances. For all 47, use a conservative coarse grouping: five composition instances, five filtered lookups, three flattened-position pairs, four retained-position pairs and thirty Boolean count pairs. Counting one first example per additional family yields four additional principles and 43 further instances for both (b) and (c). This is a reporting convention, not a theorem of independence or global novelty.
+
+Frequency control over all primary direct call pairs, without filtering by proof success, gives params to [] 386, flash to []= 118, errors to add 88, [] to to_s 45, map to join 44, params to require 41 and where to not 40. These are syntactic counts only. Next investigate the most frequent pair first, checking the ticket again before starting.
