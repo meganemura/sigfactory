@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["relative reopening", "module Outer; class Cart; def read; @x = 1.5; put; @x; end; end; end; module A; class Outer::Cart; def put; @x = :bad; end; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],
+  ["relative writer", "module Outer; class Cart; def read; @x = 1.5; put(self); @x; end; def put(c); c.x = :bad; end; end; end; module A; class Outer::Cart; attr_writer :x; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],
   ["extended writer installer", "module Tools; def install; attr_writer :x; end; end; class Cart; extend Tools; install; def read; @x = 1.5; Cart.new.put(self); @x; end; def put(c); c.x = :bad; end; end", "Cart.new.read", "Cart#read"],
   ["unrelated method", "class Other; def method; end; end; class Cart; attr_writer :x; def read; @x = 1.5; method(:x=)[:bad]; @x; end; end", "Cart.new.read", "Cart#read"],
   ["unrelated to_proc", "class Other; def to_proc; end; end; class Cart; attr_writer :x; def read; @x = 1.5; :x=.to_proc[self, :bad]; @x; end; end", "Cart.new.read", "Cart#read"],

@@ -326,6 +326,13 @@ module Sigfactory
         case node
         when Prism::ClassNode, Prism::ModuleNode
           raw_path = node.constant_path.slice
+          # Inside another namespace the leading constant of A::B may
+          # resolve outside that namespace. A frame premise cannot settle
+          # which class or module receives these method definitions.
+          qualified = raw_path.include?("::") && !raw_path.start_with?("::")
+          if !literal_parent?(node.constant_path) || (qualified && !nesting.empty?)
+            record_havoc("unresolved_namespace", node.constant_path)
+          end
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
           @defined_constants << inner.join("::")
           node.compact_child_nodes.each do |child|

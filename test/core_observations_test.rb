@@ -327,4 +327,35 @@ class CoreObservationsTest < Minitest::Test
       rows.each { |row| assert_nil row.derived, declaration }
     end
   end
+
+  def test_a_relative_qualified_reopening_can_target_an_outer_constant
+    variable = Item.new("Outer::Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Outer::Cart", "read", variable.type, false)
+    ["class", "module"].each do |kind|
+      source = <<~SOURCE
+        module Outer
+          #{kind} Cart
+            def read
+              @x = 1.5
+              put
+              @x
+            end
+          end
+        end
+        module A
+          #{kind} Outer::Cart
+            def put
+              @x = :bad
+            end
+          end
+        end
+      SOURCE
+      [true, false].each do |line_premises|
+        rows = Sigfactory::CoreObservations.collect([variable], [method], { "cart.rb" => source }, line_premises:)
+        rows.each { |row| assert_nil row.derived, kind }
+        program = Sigfactory::Semantics::Translator.new.translate(source)
+        assert_includes program.havocs.map(&:reason), "unresolved_namespace"
+      end
+    end
+  end
 end
