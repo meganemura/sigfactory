@@ -1,0 +1,1 @@
+- Draft checks follow a literal assigned just before a Mocha class method stub when the next statement reads the replacement.

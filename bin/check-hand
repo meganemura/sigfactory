@@ -1794,6 +1794,13 @@ module CheckHand
     block.body.body.first
   end
 
+  def assigned_stub_value(write, argument)
+    return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
+    return unless argument.is_a?(Prism::LocalVariableReadNode) && argument.depth.zero? && argument.name == write.name
+
+    write.value if stub_literal?(write.value)
+  end
+
   # Mocha's stubs returns untyped. Require the Mocha declaration on
   # the same receiver and a read before any intervening statement.
   def mocha_reviews(path, tree, sites, claims)
@@ -1822,7 +1829,11 @@ module CheckHand
         names = entry.arguments&.arguments
         next unless names&.one? && names.first.is_a?(Prism::SymbolNode)
         name = names.first.unescaped
-        if local
+        values = setup.arguments&.arguments
+        next unless values&.one?
+        argument = values.first
+        value = argument
+        if local && entry.receiver.is_a?(Prism::LocalVariableReadNode)
           target = read.receiver
           next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == (read.equal?(outer) ? 0 : 1)
           next unless entry.receiver.is_a?(Prism::LocalVariableReadNode) && entry.receiver.depth.zero?
@@ -1834,21 +1845,19 @@ module CheckHand
           key = "#{owner}##{name}"
           required << [read, "#{owner}##{read.name}"]
         else
+          value = assigned_stub_value(local, argument) if local
           owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
           next unless name == read.name.to_s
           key = "::#{owner}.#{name}"
           required << [read, key]
         end
         claim = claims[[key, "result", nil]] or next
-        values = setup.arguments&.arguments
-        next unless values&.one?
-        value = values.first
         actual = stub_value(value) or next
         next unless stub_declarations?(sites, required)
         next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
         next if name != read.name.to_s && !(block_given? && yield(owner, read.name, name))
 
-        "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+        "#{path}:#{argument.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
       end
     end
   end
