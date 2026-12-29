@@ -6759,3 +6759,17 @@ store four and expression four. Another 20/20/14 mix path states and
 3/3/2 have separate paths. No subgroup reaches 40. No review waiver or
 score credit. Next measure reuse of individual missing inputs across
 family combinations, counting distinct targets rather than paths.
+
+### 379 — Cross-family reuse and private input floor
+
+Trace all 2,444 hypothetical gains, stopping at paid nodes. Identify
+unresolved inputs by app and review/contract key or projected row and
+stop edge index. Deduplicate paths and check each target's families against
+all 64 relaxations. Of 3,738 inputs, 201 span multiple family combinations
+and touch 409/402/181 targets. The largest individual input touches 26.
+Among joint targets 660 of 782 have at least one input unique to that
+target. Across all gains 1,995 have a private input, leaving at most 449
+from shared inputs alone. With 199 omissions, at least 1,796 private-input
+targets must be addressed at fixed payments. This is not a decision count:
+distinct edges can share a proof rule. Next audit which rules would have
+to cover those private inputs rather than seeking repeated graph keys.
