@@ -159,6 +159,9 @@ class ControllerTestsTest < Minitest::Test
     "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "refused"],
     "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "refused"],
     "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "refused"],
+    "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "helper"],
+    "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "helper"],
+    "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "refused"],
     "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
     "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
   }.freeze
@@ -168,6 +171,14 @@ class ControllerTestsTest < Minitest::Test
       Shop.copy(dir, database: true)
       write(dir, APP.slice("app/controllers/application_controller.rb", "app/controllers/orders_controller.rb"))
       write(dir, PLACES.values.filter_map { |path, text, _| [path, text] if path }.to_h)
+      # These classes load at boot but live outside the autoload paths.
+      # Leave unread_place outside the texts that the checker reads.
+      checked = %w[lib/loaded_place.rb lib/nested_place.rb lib/inherited_place.rb]
+      steepfile = File.join(dir, "Steepfile")
+      File.write(steepfile, File.read(steepfile).sub('check "app"', "check #{checked.map(&:inspect).join(', ')}, \"app\""))
+      write(dir, "config/initializers/places.rb" => checked.map { |path|
+        "Rails.application.config.after_initialize { require Rails.root.join(#{path.inspect}) }"
+      }.join("\n"))
       write(dir, "config/routes/places.rb" => PLACES.keys.map { "get \"/places/#{_1}\", to: \"orders#index\", as: \"#{_1}\"\n" }.join)
       routes = File.join(dir, "config/routes.rb")
       File.write(routes, File.read(routes).sub(/^end\s*\z/, "  draw(:places)\nend\n"))

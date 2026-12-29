@@ -5346,17 +5346,25 @@ module Sigfactory
         (above.last || owner).then { |top| [nil, "ActiveRecord::Base"].include?(namespace_named(top)&.superclass) }
       end
 
-      # Whether the name is a class that the app defines and no library: the
-      # booted app showed it, or a checked text defines it and neither a
-      # signature of a library nor the booted app has one of the name. The
-      # app's own signature files may declare it: the booted app was asked
-      # about each name that they alone declare, and says which is a library's.
+      # The app may declare its own classes in a signature. A library's
+      # declaration or a known test ancestor still needs the route check.
       # @rbs name: String
       #: (String) -> bool
       def own_class?(name)
         return false unless namespace_named(name)&.kind == "class"
 
-        @booted.include?(name) || !((@declared.declared?(name) && !@declared.own?(name)) || (@facts.outside || []).any? { _1.namespace.name == name } || ControllerTests::ABOVE.include?(name))
+        return true if @booted.include?(name)
+        return false if @declared.declared?(name) && !@declared.own?(name)
+        return false if ControllerTests::ABOVE.include?(name) || OBJECT_ANCESTORS.include?(name)
+
+        # A class required from lib can be visible only in the outside
+        # namespaces. Use the superclass Ruby saw before merging outlines.
+        outside = (@facts.outside || []).select { _1.namespace.name == name }
+        return true if outside.empty?
+
+        entry = outside.fetch(0)
+        outside.one? && entry.library.nil? && entry.namespace.kind == "class" &&
+          entry.namespace.superclass.nil? && !entry.app_methods.empty?
       end
 
       # Why the test below ActionController::TestCase gets no route helper,
