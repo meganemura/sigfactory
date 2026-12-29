@@ -360,6 +360,24 @@ class TestLibrariesTest < Minitest::Test
     assert workspace.mock_stub("spec.rb" => "allow(target).to receive_messages(new: 12)")
   end
 
+  def test_an_expectation_adapter_can_supply_mock_methods_too
+    workspace = Sigfactory::Workspace
+    unchanged = "RSpec.configure { |config| config.expect_with :rspec }"
+    assert_nil workspace.mock_stub("helper.rb" => unchanged)
+    ["expect_with ParcelAssertions", "expect_with :rspec, ParcelAssertions"].each do |choice|
+      assert workspace.mock_stub("helper.rb" => "RSpec.configure { |config| config.#{choice} }")
+    end
+    ["expectation_framework = ParcelAssertions", "expectation_frameworks << ParcelAssertions"].each do |choice|
+      assert workspace.mock_changed?("RSpec.configuration.#{choice}", workspace::MOCKS_CHANGED)
+    end
+    assert workspace.mock_stub("spec.rb" => "allow(target).to method(:receive).call(:new)")
+    assert workspace.mock_changed?("RSpec::Mocks.allow_message(subject, :new) { 42 }", workspace::MOCKS_CHANGED)
+    %w[allow allow_any_instance_of].each do |name|
+      pattern = workspace::SPELLED.fetch("RSpec::Mocks::ExampleMethods##{name}")
+      assert workspace.mock_changed?("module RSpec::Mocks::TargetDelegationClassMethods; def new(...) = 42; end", pattern)
+    end
+  end
+
   def test_the_mock_adapter_or_a_stub_of_an_inherited_constructor_can_answer_instead
     adapter = <<~RUBY
       module RSpec::Core::MockingAdapters::RSpec

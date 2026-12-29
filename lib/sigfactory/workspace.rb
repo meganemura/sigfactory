@@ -3769,13 +3769,29 @@ module Sigfactory
     def self.mock_stub(texts)
       targets = {} #: Hash[String, String]
       texts.each do |path, text|
-        next unless text.match?(/\b(?:receive\w*|stub|stubs|expects|should_receive|should_not_receive)\b/)
+        next unless text.match?(/\b(?:allow|allow_any_instance_of|receive\w*|stub|stubs|expects|expect_with|mock_with|should_receive|should_not_receive)\b|\\/)
 
         tree = Trees.of(text)
         return path unless tree.success?
 
-        calls = Trees.nodes(tree.value).grep(Prism::CallNode) #: Array[Prism::CallNode]
+        nodes = Trees.nodes(tree.value)
+        calls = nodes.grep(Prism::CallNode) #: Array[Prism::CallNode]
+        nodes.each do |item|
+          # A matcher can be kept as a method object and applied later.
+          # A new syntax method can also answer from a module RSpec
+          # mixes in, even when the example never mentions the module.
+          case item
+          when Prism::SymbolNode, Prism::StringNode
+            return path if item.unescaped == "receive"
+          when Prism::DefNode
+            return path if %i[allow receive allow_any_instance_of].include?(item.name)
+          end
+        end
         calls.each do |node|
+          if %i[expect_with mock_with].include?(node.name)
+            arguments = node.arguments&.arguments
+            return path unless arguments && arguments.one? && CollectionFlow.literal_name(arguments.first) == :rspec
+          end
           next unless %i[receive receive_messages receive_message_chain stub stubs expects should_receive should_not_receive].include?(node.name)
 
           name = CollectionFlow.literal_name(node.arguments&.arguments&.first)
@@ -3868,7 +3884,7 @@ module Sigfactory
     # both of its subclasses, but leaves the matcher alone.
     MOCKS_CHANGED = /
       \b(?:const_set|autoload|ExampleGroup|include_context|shared_context|shared_examples(?:_for)?|ExampleMethods|Matchers)\b
-      | \b(?:MockingAdapters|mock_framework)\b
+      | \b(?:MockingAdapters|mock_framework|expectation_frameworks?|allow_message|expect_message|add_stub|as_stubbed_const)\b
       | \bmock_with\b (?! \s* \(? \s* :rspec\b )
       | \bstub_const\b (?! \s* \(? \s* ["'] (?!RSpec\b) [A-Z]\w*(?:::[A-Z]\w*)* ["'] \s*, )
     /x
@@ -3882,8 +3898,8 @@ module Sigfactory
     # Rails.env is made with a class that a text which names it may replace,
     # or give another `new`.
     SPELLED = {
-      "RSpec::Mocks::ExampleMethods#allow" => Regexp.union(MOCKS_CHANGED, /\b(?:TargetBase|AllowanceTarget)\b/),
-      "RSpec::Mocks::ExampleMethods#allow_any_instance_of" => Regexp.union(MOCKS_CHANGED, /\b(?:TargetBase|AnyInstanceAllowanceTarget)\b/),
+      "RSpec::Mocks::ExampleMethods#allow" => Regexp.union(MOCKS_CHANGED, /\b(?:TargetDelegationClassMethods|TargetBase|AllowanceTarget)\b/),
+      "RSpec::Mocks::ExampleMethods#allow_any_instance_of" => Regexp.union(MOCKS_CHANGED, /\b(?:TargetDelegationClassMethods|TargetBase|AnyInstanceAllowanceTarget)\b/),
       "RSpec::Mocks::ExampleMethods#receive" => Regexp.union(MOCKS_CHANGED, /\b(?:Matchers|Receive)\b/),
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
