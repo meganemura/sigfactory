@@ -1,0 +1,127 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Count where signatures supply a type. Run against the same Ruby sources
+# after regenerating with handwritten signatures. The saved sig/ comes from
+# an independent generation without any handwritten declarations.
+load File.expand_path("typing-loss", __dir__)
+
+module TypingOrigins
+  # Delegation can change the set of parameters, even at the same total.
+  # Record exactly the slots selected by the inventory in each measurement.
+  class Inventory < Sigfactory::TypeBreakdown
+    def typed(signatures)
+      @places = Set.new
+      missing, counts = TypingLoss.missing(self, signatures.empty? ? { "empty" => "" } : signatures)
+      @variables.each { |owner, name| @places << [owner, ["ivar", name.to_s]] }
+      unless @places.size == counts.fetch("total") && missing.size == counts.fetch("untyped") && missing.subset?(@places)
+        raise ArgumentError, "Could not reconcile the type inventory"
+      end
+      [@places, @places - missing]
+    end
+
+    private
+
+    def slots(key, shapes, mappings)
+      @places << [key, nil]
+      super.tap { |places| places.each { |slot| @places << [key, slot] } }
+    end
+  end
+
+  module_function
+
+  # A def on a particular object may use the same name as another def
+  # with a different body. Count sites, including nested definitions.
+  def other_receivers(files)
+    definitions = parameters = 0
+    files.each_value do |text|
+      nodes = [Sigfactory::Trees.of(text).value]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode) && node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+
+        definitions += 1
+        parameters += node.parameters.compact_child_nodes.size if node.parameters
+      end
+    end
+    { definitions: definitions, parameter_nodes: parameters }
+  end
+
+  def report(files, before, after)
+    raise ArgumentError, "No Ruby sources in scope" if files.empty?
+    files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
+    raise ArgumentError, "Expected generated signatures on both sides" unless [before, after].all? { |s| s.keys.any? { _1.start_with?("sigfactory/") } }
+    raise ArgumentError, "Saved sig/ includes handwritten declarations" unless before.keys.all? { _1.start_with?("sigfactory/") }
+
+    # TypeBreakdown counts writes inside method definitions. A setup or
+    # test block can also run on an instance. Its receiver needs separate
+    # evidence, and several writes can belong to one existing variable.
+    block_lines = files.values.sum do |text|
+      Sigfactory::BlockSelf.test_writes(text).map(&:line).uniq.size
+    end
+    inventory = Inventory.new(files)
+    old, prior = inventory.typed(before)
+    generated = after.select { |path, _| path.start_with?("sigfactory/") }
+    places, typed = after == before ? [old, prior] : inventory.typed(after)
+    automatic = generated == after ? typed : inventory.typed(generated).last
+    hand = after.reject { |path, _| generated.key?(path) }
+    written = hand.empty? ? Set.new : inventory.typed(hand).last
+    categories = Hash.new { |h, k| h[k] = Set.new }
+    places.each do |key|
+      kind = if !typed.include?(key)
+               :untyped
+             elsif written.include?(key)
+               automatic.include?(key) ? :both : :handwritten
+             elsif !automatic.include?(key)
+               :combined_only
+             elsif prior.include?(key)
+               :generated_also_typed_before
+             elsif old.include?(key)
+               :generated_newly_typed
+             else
+               :generated_new_place
+             end
+      categories[kind] << key
+    end
+
+    groups = %i[handwritten both combined_only generated_also_typed_before generated_newly_typed generated_new_place untyped]
+    totals = groups.to_h { |kind| [kind, categories[kind].size] }
+    breakdown = %i[results parameters instance_variables].to_h do |part|
+      [part, groups.to_h { |kind| [kind, categories[kind].count { |_, slot| section(slot) == part }] }]
+    end
+    { files: files.size, possible_test_block_write_lines: block_lines, defs_on_other_receivers: other_receivers(files), total: places.size, **totals, breakdown: breakdown, handwritten_previously_typed: (categories[:handwritten] & prior).size,
+      lost_types: ((prior & places) - typed).size, removed_places: (old - places).size, added_places: (places - old).size }
+  end
+
+  def section(slot)
+    return :results unless slot
+
+    slot.first == "ivar" ? :instance_variables : :parameters
+  end
+
+  def groups(project, facts)
+    folders = Sigfactory::TypeBreakdown.folders(facts.inputs.patterns).map { "#{_1}/" }
+    project.checking_tests(facts.check_tests, apart: facts.test_patches.any?)
+    raise ArgumentError, project.tests_unread if facts.check_tests && project.tests_unread
+
+    paths = project.checked_files.grep(/\.rb\z/)
+    app = paths.select { _1.start_with?(*folders) }
+    tests = paths.grep(%r{\A(?:test|spec)/}) - app
+    [app, tests]
+  end
+
+  def run(saved)
+    facts = Sigfactory::Workspace.new(Dir.pwd).facts or raise ArgumentError, "Missing boot facts"
+    app, tests = groups(Sigfactory::Project.open(Dir.pwd), facts)
+    before = TypingLoss.read(saved)
+    after = TypingLoss.read("sig")
+    read = ->(group) { report(group.to_h { [_1, Sigfactory::Inputs.text(_1)] }, before, after) }
+    { application: read.call(app), tests: tests.empty? ? nil : read.call(tests),
+      limits: "Counts positions, including void. Review possible test block writes and definitions on other receivers separately. A previously typed position may have changed type. Newly generated types may depend on promises. No proof of causality, source identity or leak closure. Null means no separate test files checked." }
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "usage: bin/typing-origins SAVED_SIG_DIRECTORY" unless ARGV.one?
+  puts JSON.pretty_generate(TypingOrigins.run(ARGV.first))
+end
