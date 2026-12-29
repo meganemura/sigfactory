@@ -5477,3 +5477,12 @@ Rounds 261-270 left the gap at 2245. Neither recovering individual
 argument positions nor guarding common receiver classes gives broad
 propagation. Next screen common modules for actual method definitions,
 excluding incidental shared ancestors.
+
+### 271. Check shared module providers
+
+The same report now checks recorded definitions on the common modules.
+Of 170 module-only profiles, 168 have no recorded provider of any
+requested name among the shared modules. One covers some names and
+one has a single module covering all names. Even this does not prove
+dispatch because an earlier ancestor can override the implementation.
+Defer below 40.

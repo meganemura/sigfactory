@@ -12,6 +12,19 @@ module Chain
       names.any? { |name| modules.key?(name) } ? :mixin : :none
     end
 
+    def self.coverage(modules,candidates,names)
+      shared = candidates.map { |c| modules.fetch(c).fetch("objects") }.reduce(:&) - %w[Object BasicObject Kernel]
+      providers = shared.filter_map do |owner|
+        methods = modules.dig(owner,"methods")
+        next unless methods
+        names.select { |name| methods[name] }
+      end
+      return :one_provider if providers.include?(names)
+      supplied = providers.flatten.uniq
+      return :incidental if supplied.empty?
+      (names - supplied).empty? ? :joint : :partial
+    end
+
     def self.report(data,pairs,tables)
       counts = Hash.new(0)
       PaidLimits.measure(data,nil) do |chosen|
@@ -29,7 +42,9 @@ module Chain
             nominal,names = profiles[id]
             next if nominal || !names || names.empty?
             mask = names.map { |name| masks[name] }.reduce(:&)
-            group = common(modules,classes.each_with_index.filter_map { |name,j| name if mask[j] == 1 })
+            candidates = classes.each_with_index.filter_map { |name,j| name if mask[j] == 1 }
+            group = common(modules,candidates)
+            counts[coverage(modules,candidates,names)] += 1 if group == :mixin
             counts[group] += 1
             grants << id if [:single,:base].include?(group)
           end
