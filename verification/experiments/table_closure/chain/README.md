@@ -4990,3 +4990,47 @@ Even ignoring cycles and all remaining costs the ceiling is 2036.
 If a paid target counted as covered instead, even granting the 11
 missing ones, the disjoint direct paths alone require at least
 1887 - 393 = 1494 cuts. That is a different, relaxed objective.
+
+### 234. Definition tables in the fixed test environment
+
+A is the post-eager-load stability premise, one paid decision per
+app. After eager loading, no definition is added or replaced.
+Same-text reload invariance separately treats reloading unchanged
+source as producing identical definitions. Neither covers another
+environment. Keep unbounded dynamic effects unknown.
+
+Run eager_probe.rb via the usual Rails runner and sigfactory boot
+preload only inside the disposable offline test environment. The
+four existing frozen sigfactory benchmark bundles were reused
+read-only with a fresh app copy, no host credentials or external
+network, test environment unchanged. Check the Reflect.eager_load
+fallback warning separately. The first Lobsters copy omitted its
+extras directory and failed before eager load. Recopying the fixed
+extras resolved that setup error. No final eager load stopped.
+
+Run definition_inventory.rb with scratch directory and gem directory
+pairs. The local out/candidates.json is private. Counts below are
+potential sites, not executed events. Deferred counts include sites
+in methods and blocks, including blocks that may already have run.
+Unloaded files are candidates based on loaded features, not proof
+of future execution. A file loaded via load can be overcounted.
+Hooks count registrations for names without loaded objects.
+
+| App | Modules | Deferred | Late app | Late gem | Pending hooks | Rails.env | Env files | Gem groups | Parse/read gaps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 8080 | 2273 | 2 | 4162 | 67 | 80 | 3 | 3 | 2 |
+| Campfire | 8157 | 2343 | 5 | 3999 | 69 | 81 | 4 | 3 | 2 |
+| CodeTriage | 11364 | 3207 | 11 | 3586 | 26 | 103 | 3 | 3 | 9 |
+| Lobsters | 9641 | 2633 | 18 | 3900 | 33 | 101 | 3 | 1 | 25 |
+
+Run eager_score.rb with root, fixed project and scratch triples.
+Of 898 targets, 882 have unknown receivers, zero have multiple
+visible destinations among finite candidates, 11 lack usable source
+and five match a pinned body and shape. All four apps have unscoped
+late-definition and unreadable candidates. Without proven disjoint
+scope, conservatively retain both risks for all five. Zero waivers.
+With PaidLimits.measure reserved: 4, the fixed budget gives 343+949,
+1020 without action returns, 259 product untyped. Decisions are
+172 slots, 144 external, 73 reviews, four premises. Without A the
+same counts are 343+953, 1024 and 262. Direct-stop ceiling remains
+2036. The review-only ceiling is 3036+389+4=3429.

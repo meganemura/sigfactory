@@ -16,7 +16,7 @@ module Chain
       end
     end
 
-    def self.measure(data, kind)
+    def self.measure(data, kind, reserved: 0)
       f = Frontier.new
       base = Set.new
       graphs = data.each_with_index.map do |(g,ids,extra,fees,missing,kinds),i|
@@ -35,7 +35,8 @@ module Chain
       end
       raise "Baseline mismatch" unless base.size == f.baseline
       solver = Residual.new(f.ways)
-      state = solver.ranges.fetch(f.population / 10)
+      raise ArgumentError unless reserved.between?(0,f.population / 10)
+      state = solver.ranges.fetch(f.population / 10 - reserved)
       chosen = solver.selected(state)
       known = Set.new
       graphs.each_with_index do |(model,targets),i|
