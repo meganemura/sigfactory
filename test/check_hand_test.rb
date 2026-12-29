@@ -426,6 +426,18 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_memoized_stub_owner_needs_one_typed_group_declaration
+    target = Prism.parse("buyer").value.statements.body.first
+    row = { "kind" => "typed", "method_decls" => ["::Sigfactory::Specs::GroupabcL1#buyer"], "return_type" => "::Customer" }
+    owner = ->(*rows) { CheckHand.memoized_stub_owner(target, { [1, 0, "buyer"] => rows }) }
+    assert_equal "Customer", owner.call(row)
+    assert_nil owner.call(row, row)
+    assert_nil owner.call(row.merge("return_type" => "untyped"))
+    assert_nil owner.call(row.merge("return_type" => "(::Customer | nil)"))
+    assert_nil owner.call(row.merge("method_decls" => ["::Other#buyer"]))
+    assert_nil owner.call(row.merge("kind" => "untyped"))
+  end
+
   def test_any_instance_requires_the_constructed_class_and_rspec_declaration
     hand = { "sig/parcel.rbs" => "class Parcel\n  def label: () -> String\nend\n" }
     claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), {})

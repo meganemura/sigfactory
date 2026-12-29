@@ -259,11 +259,21 @@ class DraftHelpersShopTest < Minitest::Test
               allow(shopper).to receive(:badge).and_return(nil)
               Customer.new.badge("paid")
             end
+            let(:buyer) { create(:customer) }
+            it "reads an instance replacement through a memoized factory" do
+              allow_any_instance_of(Customer).to receive(:badge).and_return(nil)
+              buyer.badge("paid")
+            end
+            it "accepts the promised result on the memoized factory" do
+              allow_any_instance_of(Customer).to receive(:badge).and_return("paid")
+              buyer.badge("paid")
+            end
           end
         RUBY
         replacements = check.call("String")
-        assert_equal 1, replacements.size, replacements.join
+        assert_equal 2, replacements.size, replacements.join
         assert_match(/customer_spec\.rb:5: Review ::Customer#badge.*nil.*String/, replacements.first)
+        assert_match(/customer_spec\.rb:20: Review ::Customer#badge.*nil.*String/, replacements.last)
       end
     end
   end

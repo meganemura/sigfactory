@@ -1671,6 +1671,17 @@ module CheckHand
     owner.delete_prefix("::") if rows&.one? && rows.first["receiver_type"] == owner
   end
 
+  def memoized_stub_owner(target, sites)
+    return if target.receiver || target.arguments || target.block
+    loc = target.location
+    rows = sites[[loc.start_line, loc.start_character_column, target.name.to_s]]
+    return unless rows&.one? && rows.first["kind"] == "typed"
+    declarations = rows.first["method_decls"]
+    return unless declarations&.one? && declarations.first.match?(/\A::Sigfactory::Specs::Group\w+##{Regexp.escape(target.name.to_s)}\z/)
+    type = rows.first["return_type"]
+    type.delete_prefix("::") if type&.match?(/\A(?:::[A-Z]\w*)+\z/)
+  end
+
   # Only the immediate send in the same example. A second stub, an
   # intervening call or a conditional could change what it returns.
   def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
@@ -1690,6 +1701,9 @@ module CheckHand
       when :create then owner = stub_factory_owner(constructor, read, sites) or return
       else return
       end
+    elsif target.is_a?(Prism::CallNode)
+      memoized = memoized_stub_owner(target, sites) or return
+      owner = memoized
     else
       constant = target
     end
@@ -1697,7 +1711,7 @@ module CheckHand
       return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
       owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
     end
-    key = "::#{owner}#{local ? "#" : "."}#{read.name}"
+    key = "::#{owner}#{local || memoized ? "#" : "."}#{read.name}"
     if consumer
       receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::") or return
       destination = "::#{receiver}.#{consumer.name}"
@@ -1713,10 +1727,15 @@ module CheckHand
     return unless entry.is_a?(Prism::CallNode) && !entry.receiver && !entry.block
     case entry.name
     when :allow_any_instance_of
-      # Only a local constructed from the exact class can use this stub.
-      # The selected method declaration must also agree with the class.
-      return unless local && constant && entry.arguments&.arguments&.map(&:slice) == [constant.slice]
+      args = entry.arguments&.arguments
+      return unless args&.one?
+      if memoized
+        return unless Sigfactory::Specs.constant(args.first)&.delete_prefix("::") == memoized
+      else
+        return unless local && constant && args.first.slice == constant.slice
+      end
     when :allow, :expect
+      return if memoized
       return unless entry.arguments&.arguments&.map(&:slice) == [target.slice]
     else
       return
