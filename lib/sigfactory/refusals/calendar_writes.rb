@@ -25,14 +25,15 @@ module Sigfactory
           next unless TYPES.include?(attr.type)
 
           expected = attr.reads.to_s
-          if attr.name == model.primary_key
+          id_source = attr.name == model.primary_key || attr.name == model.aliases["id"]
+          if id_source
             expected = expected.delete_suffix(" | nil").delete_suffix(" | ::Integer")
           end
           next unless %w[::Date ::Time ::ActiveSupport::TimeWithZone].include?(expected)
 
           # A numeric key cast can retain integers without accepting
           # floats, symbols or booleans. Check each actual input below.
-          if attr.name == model.primary_key && attr.writes.to_s.split(" | ").include?("::Integer")
+          if id_source && attr.writes.to_s.split(" | ").include?("::Integer")
             expected = "#{expected} | ::Integer"
           end
           (columns[model.name] ||= {})[attr.name] = expected

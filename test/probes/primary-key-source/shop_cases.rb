@@ -162,6 +162,16 @@ SHOP = {
         def ordinary = place
       end
     RUBY
+    "app/models/aliased_scan.rb" => <<~RUBY,
+      class AliasedScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "place"
+        enum :shipment_id, { local: 1, distant: 2 }, validate: true
+        alias_attribute :id, :shipment_id
+        def current_key = id
+        def ordinary = place
+      end
+    RUBY
     "app/models/deferred_scan.rb" => <<~RUBY,
       class DeferredScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -306,6 +316,9 @@ CASES = [
   ["ordinary text beside computed default", nil, '"East"', "LazyScan#ordinary"],
   ["deferred mapped key", nil, '"local"', "DeferredScan#current_key"],
   ["deferred unknown key", nil, "3", "DeferredScan#current_key"],
+  ["alias to deferred key", nil, "3", "AliasedScan#current_key"],
+  ["alias to deferred label", nil, '"local"', "AliasedScan#current_key"],
+  ["ordinary key beside deferred alias", nil, '"East"', "AliasedScan#ordinary"],
   ["deferred arbitrary input", nil, "[3]", "DeferredScan#current_key"],
   ["deferred assignment", nil, "3", "DeferredScan#assigned"],
   ["ordinary text beside deferred key", nil, '"East"', "DeferredScan#ordinary"],

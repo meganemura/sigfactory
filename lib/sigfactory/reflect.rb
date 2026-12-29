@@ -7291,6 +7291,8 @@ def self.check_scripts = @check_scripts
       # A model can use a nullable column as its key. Only a primary
       # key constraint in the database can override column nullability.
       required = column.null && keys.include?(name) && Array(klass.schema_cache.primary_keys(klass.table_name)).include?(name)
+      # An alias can supply id without gaining the database constraint.
+      id_source = keys.include?(name) || (klass.respond_to?(:attribute_aliases) && klass.attribute_aliases["id"] == name)
       row = { name: name, null: column.null && !required, reads: nil, writes: nil, type: type_name } #: Hash[Symbol, untyped]
       unless name.match?(KEYWORD)
         untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
@@ -7309,7 +7311,7 @@ def self.check_scripts = @check_scripts
         # An explicit enum default replaces the current attribute but
         # Rails keeps the original database default for dirty tracking.
         options = ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
-        if keys.include?(name) && (!options || options[:validate])
+        if id_source && (!options || options[:validate])
           # Until validation, an unmapped value can be any Ruby object.
           reason = options ? "enum validation is deferred, so the key can retain an unmapped input" :
             "the enum declaration was not observed, so key validation may be deferred"
@@ -7319,7 +7321,7 @@ def self.check_scripts = @check_scripts
         end
         # attribute can replace an enum's default after its declaration.
         # Inspect the stored input, never call a default proc at boot.
-        initial = klass._default_attributes[name] if keys.include?(name)
+        initial = klass._default_attributes[name] if id_source
         supplied = initial && initial.instance_variable_defined?(:@user_provided_value)
         extra = nil #: String?
         if supplied
@@ -7350,7 +7352,7 @@ def self.check_scripts = @check_scripts
         # A redirected id writer accepts the enum's stored values too.
         # A different integer is not a key just because the column is numeric.
         inputs = labels.map(&:inspect) + labels.map { _1.to_sym.inspect }
-        if keys.include?(name)
+        if id_source
           mapping.each_value do |value|
             inputs << value.inspect if value.is_a?(Integer) || value.is_a?(String)
           end
@@ -7370,7 +7372,7 @@ def self.check_scripts = @check_scripts
         # Its cast rounds to the scale, and BigDecimal#round gives an Integer
         # for a scale of 0 or below.
         row[:reads], row[:writes] = ["::Integer", BUILT_IN.fetch(DECIMAL).last]
-      elsif type_name == "ActiveModel::Type::Binary" && keys.include?(name)
+      elsif type_name == "ActiveModel::Type::Binary" && id_source
         # Binary.cast keeps an integer key until serialization. Saving
         # then reads the same key back as bytes.
         row[:reads] = row[:writes] = "::String | ::Integer"
@@ -7397,7 +7399,7 @@ def self.check_scripts = @check_scripts
       # regardless of storage. Only integer storage keeps the number on
       # reload. Text can parse compact dates or give nil, and the time
       # cast can fail to serialize an integer even on text.
-      if keys.include?(name) && row[:reads] && !DECLARED.key?(type_name)
+      if id_source && row[:reads] && !DECLARED.key?(type_name)
         cast = type_name == TIME_ZONE_CONVERTER ? type.__getobj__.class.name : type_name
         if ZONED.include?(cast) || %w[ActiveModel::Type::Date ActiveRecord::Type::Date].include?(cast)
           storage = column.type unless column.is_a?(Virtual)
