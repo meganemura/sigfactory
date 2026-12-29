@@ -182,7 +182,21 @@ class NominalContractsTest < Minitest::Test
     end
   end
 
+  def test_gem_call_exits
+    Dir.mktmpdir do |dir|
+      source = File.join(dir,"shop.rb")
+      File.write(source,"class Shop\n def price(x); return nil if x; self; end\n def other; ok ? 1 : external; end\nend")
+      scan = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+      call = ->(text) { Prism.parse(text).value.statements.body.first }
+      assert_equal Set["nil","::Shop"],scan.gem_literal(source,2,"price",call: call.call("price(1)"),receiver: "::Shop")
+      assert_equal :shape,scan.gem_literal(source,2,"price",call: call.call("price"),receiver: "::Shop")
+      assert_equal :other_exit,scan.gem_literal(source,3,"other",call: call.call("other"),receiver: "::Shop")
+      assert_equal :no_body,scan.gem_literal(source,3,"price",call: call.call("price(1)"),receiver: "::Shop")
+    end
+  end
+
   def test_locked_git_source
+
     Dir.mktmpdir do |dir|
       repo = File.join(dir,"original")
       lib = File.join(repo,"shop/lib")

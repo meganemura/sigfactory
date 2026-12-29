@@ -151,6 +151,15 @@ module Chain
         throw :unknown unless args
         answer = @rbs.gem_contract(info.first,owner,eigen,info[2],actual: args.map { |a| LITERALS[a.type] },receiver: type,keywords: keywords)
         (@gem_checks ||= {})[call.location.start_offset] = Array === answer ? :resolved : answer
+        if answer == :no_signature_files
+          pair = @rbs.pinned_source(info.first)
+          throw :unknown unless Array === pair
+          result = gem_literal(pair.last,info[1],info[2],call: call,receiver: type)
+          (@gem_bodies ||= {})[call.location.start_offset] = Set === result ? :resolved : result
+          throw :unknown unless Set === result
+          @needs << :body_identity << :ordinary_control << :exit_coverage
+          return result
+        end
         throw :unknown unless Array === answer
         values,used = answer
         @signatures |= used

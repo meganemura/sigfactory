@@ -9026,3 +9026,18 @@ now lack signature files. Fixed four retained 395 + 949, 1072 excluding
 action returns, 266 currently untyped and 12 contracts. No changed concrete
 results. Legacy 1300. Three flat rounds end signature matching. Next use
 verified Ruby bodies to establish normal return types without signatures.
+
+### 532 — normal exits of unsigned gem calls
+
+For a verified gem file without signatures, require a unique direct def
+at the recorded line and name, match the actual arguments, and join all
+explicit and implicit exits. Permit literals and the nominal receiver for
+self. Keep ambiguous definitions and unknown exits unresolved. Shop covers
+self with nil, arity mismatch, unknown arm and line mismatch.
+
+Of 642 call offsets none resolved. First blockers were control restrictions
+278, other exits 156, no body 103, other block 63, argument shape 31,
+attribute site 6 and computed name 5. Fixed four retained 395 + 949,
+1072 excluding actions, 266 currently untyped, 12 signatures and unchanged
+concrete results. Legacy 1300. Next separate independent block effects
+from actual control transfers in gem bodies.

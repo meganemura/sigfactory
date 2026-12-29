@@ -226,18 +226,19 @@ module Chain
       end
     end
 
-    def literal_exits(node)
+    def literal_exits(node,receiver = nil)
       case node
+      when Prism::SelfNode then [receiver]
       when nil then ["nil"]
-      when Prism::StatementsNode then literal_exits(node.body.last)
+      when Prism::StatementsNode then literal_exits(node.body.last,receiver)
       when Prism::ReturnNode
         args = node.arguments&.arguments || []
-        args.size <= 1 ? literal_exits(args.first) : [nil]
-      when Prism::IfNode then literal_exits(node.statements) + literal_exits(node.subsequent)
-      when Prism::UnlessNode then literal_exits(node.statements) + literal_exits(node.else_clause)
-      when Prism::ElseNode then literal_exits(node.statements)
+        args.size <= 1 ? literal_exits(args.first,receiver) : [nil]
+      when Prism::IfNode then literal_exits(node.statements,receiver) + literal_exits(node.subsequent,receiver)
+      when Prism::UnlessNode then literal_exits(node.statements,receiver) + literal_exits(node.else_clause,receiver)
+      when Prism::ElseNode then literal_exits(node.statements,receiver)
       when Prism::CaseNode
-        node.conditions.flat_map { |arm| literal_exits(arm.statements) } + literal_exits(node.else_clause)
+        node.conditions.flat_map { |arm| literal_exits(arm.statements,receiver) } + literal_exits(node.else_clause,receiver)
       else [LITERALS[node.type]]
       end
     end
@@ -278,7 +279,7 @@ module Chain
       bodies
     end
 
-    def gem_literal(source,line,message)
+    def gem_literal(source,line,message,call: nil,receiver: nil)
       @gem_defs ||= {}
       index,sites,forwarded = @gem_defs[source] ||= begin
         tree = Prism.parse_file(source)
@@ -317,6 +318,15 @@ module Chain
         n != d && (%i[def_node block_node lambda_node rescue_node ensure_node yield_node
           class_node module_node singleton_class_node break_node retry_node redo_node].include?(n.type) ||
           (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval].include?(n.name)))
+      end
+      if call
+        return :generated unless Prism::DefNode === d
+        return :shape unless Hash === nominal_bindings(d.parameters,call)
+        exits = [d.body] + nodes.grep(Prism::ReturnNode)
+        types = exits.flat_map { |expr| literal_exits(expr,receiver) }.to_set
+        return :other_exit unless types.all? { |type| Graph.exact?(type) }
+        return Set["bool"] if types == Set["true","false"]
+        return types
       end
       types = (literal_exits(d.body) + nodes.grep(Prism::ReturnNode).flat_map { |r| literal_exits(r) }).uniq
       return :other_exit if types.include?(nil)
