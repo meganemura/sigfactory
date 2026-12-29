@@ -588,6 +588,18 @@ class CheckHandTest < Minitest::Test
     assert_nil read.call("assert_raise { reset; item.deliver }").first
   end
 
+  def test_a_mocha_expectation_alone_selects_the_test_file
+    Dir.mktmpdir do |root|
+      path = "test/parcel_test.rb"
+      FileUtils.mkdir_p(File.join(root, "test"))
+      source = "Parcel.expects(:label).once.returns(nil)\nParcel.label\n"
+      File.write(File.join(root, path), source)
+      claims = Sigfactory::HandLines.claims("sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n")
+      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, claims).first)
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, claims).first
+    end
+  end
+
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase
@@ -617,6 +629,24 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(saved.sub("value = nil", 'value = "paid"'), shifted)
     assert_empty review.call(saved.sub("returns(value)", "returns(other)"), shifted)
     assert_empty review.call(saved.sub("value = nil", "value = fetch"), shifted)
+    keyed = source.sub(".returns", ".with('box', 0x10).returns").sub("Parcel.label", 'Parcel.label("box", 16)')
+    assert_equal 1, review.call(keyed, calls).size
+    assert_equal 1, review.call(keyed.sub(".with('box', 0x10)", ""), calls).size
+    assert_empty review.call(keyed.sub("16", "17"), calls)
+    assert_empty review.call(keyed.sub('"box"', ":box"), calls)
+    assert_empty review.call(keyed.sub("16", "number"), calls)
+    assert_empty review.call(keyed.sub("0x10", "number"), calls)
+    assert_empty review.call(keyed.sub(".returns", " { false }.returns"), calls)
+    expectation = keyed.sub("stubs(:label)", "expects(:label).once")
+    expected_calls = calls.map do |row|
+      next row unless row["method_name"] == "stubs"
+      row.merge("method_name" => "expects", "method_decls" => ["::Mocha::ObjectMethods#expects"])
+    end
+    assert_equal 1, review.call(expectation, expected_calls).size
+    assert_empty review.call(expectation, calls)
+    assert_empty review.call(expectation.sub(".once", ".never"), expected_calls)
+    assert_empty review.call(expectation.sub("16", "17"), expected_calls)
+    assert_empty review.call(expectation, expected_calls, "String?")
     messages = review.call(source, calls)
     assert_equal 1, messages.size
     assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"
