@@ -5106,3 +5106,16 @@ omitted alternatives nil. Of the 56 tail candidates, 17 AND,
 eight OR and 31 conditional tails all retain a possible unknown.
 No check can be removed by this syntax screen. In particular,
 a boolean-looking AND need not exclude nil.
+
+### 239. Rejection risk in the proposed result checks
+
+Run guard_rejections.rb. All 17 AND candidates exclude nil even
+though a left-side nil can reach the result under unknown input.
+For the eight OR and 31 conditional tails check both falsey tags
+on the full expression. Another nine exclude possible nil only,
+five false only and 17 both. Thus 48 of 56 have potential falsey
+gaps. The other eight still have unknown truthy alternatives.
+These are conservative risks, not observed failures. After three
+unchanged passes retire scalar tail checks. Next ask how much
+guard pressure comes from restricting the candidate language
+rather than independent missing evidence.
