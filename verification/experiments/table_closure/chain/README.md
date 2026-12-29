@@ -6350,3 +6350,12 @@ uncertainty. Scope risks now 49/49/11, other unknown 30/30/22,
 incoming parameters 3/3/0, single writes 9/9/3 and joins 7/7/6.
 Of 16 with expression sources, 12 have only calls and four other
 forms. None has complete literal-tree evidence. No credit.
+
+### 346. Local scope risk breakdown
+
+Run local_blocks.rb with the same pairs. Among 49, prioritize a
+same-name positive-depth write (1), a read inside a block or lambda
+with a matching parameter subtree name (45/45/11), a block-local
+write (2) and other (1). Nested parameters may shadow each other.
+No binding identity is inferred. Stop local assignment screening after
+three unchanged rounds. Check actual yield sources for the 45 next.
