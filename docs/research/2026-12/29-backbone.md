@@ -2025,3 +2025,67 @@ makes no claim about frequency in application code.
 Next, replace the finite template search by an argument for groups
 of columns with repeated base colors. Determine whether nine invalid
 inputs can force more than twelve impossible types.
+
+### Nine invalid inputs raise the maximum to thirteen
+
+Run `ruby verification/experiments/keystone_backbone/core_dependencies.rb`.
+Use the same three-table, unique-solution, one-rejection model.
+The explicit WITNESS matrix has 14 rows and ten columns including
+the real type and input. Pair propagation retains every value.
+Deleting any one impossible type leaves only the true cell. Checked
+with both bit unions and explicit pair iteration. For this witness
+(a,b,c,d) = (0,1,0,0). Removing a rejection preserves the fixed type
+in nine true-row cells and gives an alternative in 130 others.
+
+For the upper bound use a minimal supported set of invalid columns
+along with the minimal type set. Any solution with more than twelve
+essential types needs all nine columns by the preceding result.
+Assign each impossible row one private requirement as before. For
+each column j, deleting j must kill every provider of at least one
+requirement outside j in the first row pruning step. Otherwise the
+surviving rows support all other columns, contradicting minimality.
+A provider can die only if its color at j occurs just once among
+invalid columns. Ignoring the valid column relaxes this requirement.
+
+Enumerate the possible row patterns independently. For each j branch
+on which outside requirement fails. For that choice remove every row
+pattern that supplies the requirement without a unique color at j.
+Reject a branch if a row has no pattern or a requirement has no
+possible supplier. Skip requirements with a guaranteed surviving
+supplier. No branch is discarded on the assumption that different
+suppliers must have the same pattern. The screen is necessary only.
+Sort free-slot masks within each base color to remove equivalent
+column permutations.
+
+| essential types | templates | pass necessary conditions |
+| --- | ---: | ---: |
+| 16 | 202 | 0 |
+| 15 | 514 | 0 |
+| 14 | 1095 | 0 |
+
+The earlier bound excludes 17 and 18. No cutoff. For a positive
+control the 13-type witness passes with five free requirements.
+
+A general bound follows from repeated base colors. Write s for the
+minimal number of invalid columns, t for essential impossible types
+and d = 2s - t for free requirements. At least s - d columns have
+both requirements assigned to distinct private owners. Among these
+columns consider a base color occurring at least three times. On
+deleting any one such column, only its own two owners can lose a
+color. Every other row still sees that base since it changes at most
+one of the remaining columns of that group. The lost requirement
+outside the column must therefore be free, since each of those two
+owners has its assigned requirement in the deleted column. Different
+deletions in repeated groups require distinct free requirements,
+because their possible lost provider sets are disjoint.
+
+If a repeated group exists, at most four fully assigned columns lie
+outside all repeated groups. Hence s - d <= d + 4. Otherwise at
+most six columns are fully assigned and t <= s + 6. For n >= 8
+invalid inputs both bounds imply t <= floor(3n/2) + 2 since s <= n.
+This argument uses no template enumeration. It improves the former
+2n - 2 upper bound for n >= 9 but leaves a gap to the examples.
+
+Next, examine the five free requirements of the new witness. Can
+its pattern be extended to arbitrary n with more than n essential
+types, and how much of the repeated-group bound is attainable?
