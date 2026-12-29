@@ -3893,3 +3893,23 @@ No located result has a zero-formal body consisting solely of bare
 super without an explicit block. Such a body would still need verified
 dispatch and a result contract applicable to the actual receiver.
 An early nil return or conversion after super breaks result transfer.
+
+Run super_limits.rb to restrict that screen to a syntactic super
+inside the body. This overcounts conditional and nested sends,
+super() with no forwarded argument, and calls with converted values.
+Even bare super may forward a reassigned local. A parameter transfer
+would need unchanged binding, matching argument position, verified
+dispatch and a contract covering the child input domain. Parent
+acceptance by itself cannot specify that domain.
+
+| Body contains super | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Constructor inputs | 21 | 1319 | 1047 | 278 |
+| Results | 24 | 1315 | 1043 | 271 |
+| Other inputs | 14 | 1312 | 1040 | 275 |
+| Union | 59 | 1354 | 1082 | 300 |
+
+Only 12 of 50 matching initializer definitions have this syntax.
+The individual mechanisms each gain fewer than 40 even with free
+answers. The union would require both input and result evidence.
+No transfer is admitted.
