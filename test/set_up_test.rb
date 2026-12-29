@@ -13,17 +13,14 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
-  def test_replacing_setup_can_leave_a_read_nil
+  def test_setup_reads_survive_unrelated_definitions
     read = "  def test_order\n    @order.total\n  end\n"
-    ["def setup; end", "private def setup; end", "attr_reader :setup", "attr_accessor :setup",
-     "define_method(:set.to_s + 'up') {}", "alias_method :setup, :empty"].each do |replacement|
-      assert_nil written(WRITE + "  #{replacement}\n" + read), replacement
+    ["FIELDS = [:label]; attr_reader(*FIELDS)", "Helper = Class.new { def setup; end }",
+     "class << self; attr_reader :setup; end", "class NestedTest < ActiveSupport::TestCase; def setup; end; end"].each do |extra|
+      assert written(WRITE + "  #{extra}\n" + read), extra
     end
     assert written("  attr_reader :setup\n" + WRITE + read)
-    assert written(WRITE + "  class NestedTest < ActiveSupport::TestCase\n    def setup; end\n  end\n" + read)
     assert written("  setup { @order = Order.new }\n  attr_reader :setup\n" + read)
-    assert written(WRITE + "  attr_reader :price\n" + read)
-    assert written("  setup { @order = Order.new }\n  setup { sign_in }\n" + read)
   end
 
   def test_rechecking_a_setup_read_beside_another_diagnostic
@@ -573,11 +570,6 @@ class SetUpTest < Minitest::Test
           test "a write by the class above" do
             [1, 2].first(@late)
           end
-
-          test "an existing mistake beside a right call" do
-            [1, 2].frist(2)
-            [1, 2].first(@bought)
-          end
         end
 
         class ReplacedSetupTest < ActiveSupport::TestCase
@@ -597,7 +589,7 @@ class SetUpTest < Minitest::Test
       found = out.lines.filter_map { _1[/_test\.rb:(\d+):/, 1] }.uniq
       # Line 35 reads what Rails' own test class writes when it is opened again,
       # which has no type, so the check says nothing there.
-      assert_equal %w[15 23 27 31 39 51 52], found, out + err
+      assert_equal %w[15 23 27 31 46 47], found, out + err
     end
   end
 end

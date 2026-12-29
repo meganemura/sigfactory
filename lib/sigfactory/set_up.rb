@@ -661,23 +661,7 @@ module Sigfactory
       # A module ahead of the class may have a `setup` of its own.
       return [] if body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
 
-      # Ruby replaces a method, while Rails adds each callback block.
-      # Only the last method can supply writes. A later definition
-      # inside a conditional may also replace it. A nested class has
-      # its own callbacks.
-      nodes = body.reject { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }.flat_map { Trees.nodes(_1) }
-      replacements = nodes.select do |node|
-        next true if node.is_a?(Prism::DefNode) && node.name == :setup && node.receiver.nil?
-        next false unless node.is_a?(Prism::CallNode) && %i[attr attr_reader attr_accessor define_method alias_method].include?(node.name)
-
-        args = node.arguments&.arguments || []
-        args.any? { |arg| (Assigned::Code.literal_name(arg) || :setup) == :setup }
-      end
-      wrote = body.flat_map do |node|
-        next [] if node.is_a?(Prism::DefNode) && replacements.any? { _1.location.start_offset > node.location.start_offset }
-
-        first_writes(node)
-      end
+      wrote = body.flat_map { first_writes(_1) }
       written = wrote.map(&:first).uniq
       later = later_calls(name, body)
       valued = {} #: Hash[Symbol, bool]

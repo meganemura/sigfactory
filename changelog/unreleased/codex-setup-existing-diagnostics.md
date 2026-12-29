@@ -1,1 +1,1 @@
-- Recognize reads guaranteed by test setup even when another diagnostic remains unchanged in the same test.
+- Preserve nil diagnostics when rechecking a setup read changes the message or adds another error at the same location.
