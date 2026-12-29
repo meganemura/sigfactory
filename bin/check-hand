@@ -1843,6 +1843,21 @@ module CheckHand
     stub_declarations?(sites, [[call, "#{owner}#{singleton ? "." : "#"}#{name}"]])
   end
 
+  # Assertion arguments run eagerly. An earlier call can replace the stub,
+  # and a later use of the assertion result does not read the stub again.
+  def assertion_value(node)
+    return node unless node.is_a?(Prism::CallNode) && !node.receiver && !node.block
+
+    args = node.arguments&.arguments
+    case node.name
+    when :assert, :refute, :assert_nil, :refute_nil
+      return args.first if args&.one?
+    when :assert_equal, :refute_equal
+      return args.last if args&.size == 2 && stub_literal?(args.first)
+    end
+    node
+  end
+
   def mocha_read(node, required)
     return node unless node.is_a?(Prism::CallNode) && !node.receiver && node.name == :assert_raises
 
@@ -1901,6 +1916,7 @@ module CheckHand
         outer = write ? write.value : read
         read = mocha_read(outer, required)
         depth = read.equal?(outer) ? 0 : 1
+        read = assertion_value(read) if depth.zero?
         input, position = stub_argument(read)
         if input.is_a?(Prism::CallNode)
           receiver = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
@@ -1908,7 +1924,7 @@ module CheckHand
           consumer = read
           required << [read, destination]
           read = input
-        elsif depth.zero? && (consumer = saved_consumer(write, following))
+        elsif read.equal?(outer) && (consumer = saved_consumer(write, following))
           receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::")
           if receiver
             candidate = "::#{receiver}.#{consumer.name}"
