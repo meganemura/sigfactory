@@ -13,6 +13,10 @@ SHOP = {
             define_method(:indirect) { note }
             define_method(:common) { title }
           end
+          define_method(:caption) { heading }
+          def add_extra
+            define_method(:extra) { note }
+          end
         end
       end
     RUBY
@@ -20,7 +24,9 @@ SHOP = {
       class Label
         include Printed
         add_print
+        add_extra
         def note = "ok"
+        def self.heading = "caption"
         def title = "label"
       end
     RUBY
@@ -28,6 +34,7 @@ SHOP = {
       class Slip
         include Printed
         add_print
+        def self.heading = "caption"
         def title = "slip"
       end
     RUBY

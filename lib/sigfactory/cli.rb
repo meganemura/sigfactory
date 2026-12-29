@@ -2853,13 +2853,17 @@ module Sigfactory
       refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
       return checked if refused.empty?
 
+      installed = {} #: Hash[String, Set[String]]
       extended = {} #: Hash[String, Array[String]]
       facts.namespaces.each do |one|
         next unless one.kind == "class"
 
+        next if one.extends.empty?
+
+        installed["::#{one.name}"] = one.defined_methods.reject(&:singleton).to_set(&:name)
         one.extends.each { |name| (extended[name] ||= []) << "::#{one.name}" }
       end
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, installed:)] }
       gone = Set.new #: Set[Diagnostic]
       index = 0
       loop do

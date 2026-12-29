@@ -50,12 +50,16 @@ module Sigfactory
 
       attr_reader to(): Integer
 
-      def self.new: (Integer from, Integer to) -> instance
-                  | (from: Integer, to: Integer) -> instance
+      attr_reader singleton(): bool
 
-      def self.members: () -> [ :from, :to ]
+      attr_reader installed_name(): String?
 
-      def members: () -> [ :from, :to ]
+      def self.new: (Integer from, Integer to, bool singleton, String? installed_name) -> instance
+                  | (from: Integer, to: Integer, singleton: bool, installed_name: String?) -> instance
+
+      def self.members: () -> [ :from, :to, :singleton, :installed_name ]
+
+      def members: () -> [ :from, :to, :singleton, :installed_name ]
     end
 
     @found: Array[[ Condition, Array[String], Array[Diagnostic] ]]
@@ -72,8 +76,8 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, Array[String]]
-    # : (String, Array[Diagnostic], ?extended: Hash[String, Array[String]]) -> void
-    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]]) -> void
+    # : (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]]) -> void
+    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # Read the same body once per host. Keep shorter lists at their

@@ -50,7 +50,9 @@ module Sigfactory
     # A lambda: where its body starts and ends.
     Condition = Data.define(
       :from, #: Integer
-      :to #: Integer
+      :to, #: Integer
+      :singleton, #: bool
+      :installed_name #: String?
     )
 
     # @rbs @text: String
@@ -71,8 +73,8 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, Array[String]]
-    #: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]]) -> void
-    def initialize(text, refused, extended: {})
+    #: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]]) -> void
+    def initialize(text, refused, extended: {}, installed: {})
       @text = text
       starts = [0] #: Array[Integer]
       text.each_line { starts << (starts.fetch(-1) + _1.bytesize) }
@@ -94,6 +96,12 @@ module Sigfactory
 
       defining(Trees.parse(text).value, "", nil, false) do |condition, holder|
         hosts = extended[holder] or next
+        # A class can include the concern without invoking its installer.
+        # When the name is dynamic, keep checking every possible host.
+        if (name = condition.installed_name)
+          known = hosts.select { |host| installed[host]&.include?(name) }
+          hosts = known unless known.empty?
+        end
         rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
         @found << [condition, hosts, rows] if rows.any?
       end
@@ -111,7 +119,8 @@ module Sigfactory
       @found.sort_by { |condition,| -condition.from }.each do |condition, hosts, _|
         owner = hosts.fetch(index) { hosts.fetch(0) }
         bytes.insert(condition.to, "}")
-        bytes.insert(condition.from, "#{owner}.new.instance_exec{")
+        receiver = condition.singleton ? owner : "#{owner}.new"
+        bytes.insert(condition.from, "#{receiver}.instance_exec{")
       end
       bytes.force_encoding(@text.encoding)
     end
@@ -144,7 +153,9 @@ module Sigfactory
         holder = nesting
         inside = false
       when Prism::DefNode
-        inside = node.receiver.nil?
+        return if node.receiver
+
+        inside = true
       when Prism::ClassNode, Prism::SingletonClassNode then return
       when Prism::CallNode
         body = node.block
@@ -154,7 +165,14 @@ module Sigfactory
             inside = false
           end
           # A block in this one runs on the same object.
-          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset), holder) if node.name == :define_method && inside && holder
+          if node.name == :define_method && holder
+            first = node.arguments&.arguments&.first
+            literal = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            return unless inside || (holder.end_with?("::ClassMethods") && literal)
+
+            from = body.parameters&.location&.end_offset || body.opening_loc.end_offset
+            return yield(Condition.new(from:, to: body.closing_loc.start_offset, singleton: !inside, installed_name: inside ? literal : nil), holder)
+          end
         end
       end
       node.compact_child_nodes.each { defining(_1, nesting, holder, inside, &block) }
@@ -201,7 +219,7 @@ module Sigfactory
       return unless (held.is_a?(Prism::LambdaNode) || held.is_a?(Prism::BlockNode)) && held.body
       return unless held.parameters.nil? || (given && held.is_a?(Prism::LambdaNode))
 
-      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset)
+      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset, singleton: false, installed_name: nil)
     end
   end
 end
