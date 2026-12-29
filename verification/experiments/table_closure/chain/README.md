@@ -4036,3 +4036,24 @@ One assignment does not guarantee a stable element type. Appending
 to an empty array before returning it changes its contents without
 rebinding the local. Only the further-send group clears 40. Pause
 local roots after three unchanged trials.
+
+### First calls on constants
+
+Run constant_roots.rb on the 81 chained and 110 direct candidates.
+For relative names flag any indexed nested suffix match before trying
+the top-level name. Look up the first singleton call, including new
+itself rather than initialize. Require a location with an integer line
+and matching original name. Grant whole outcomes separately.
+
+| Screen | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Nested suffix match | 67 | 1357 | 1083 | 293 |
+| Gem location | 64 | 1343 | 1061 | 274 |
+| No matching location | 28 | 1317 | 1039 | 266 |
+| App location | 16 | 1304 | 1032 | 265 |
+| Unknown name | 6 | 1301 | 1029 | 264 |
+| Other location | 10 | 1299 | 1027 | 263 |
+
+A nested Shop in an unrelated module need not shadow Shop at the
+call site. Even ::Shop.new may be an overridden factory. No signature
+or dispatch credit is taken. Defer the last four groups.
