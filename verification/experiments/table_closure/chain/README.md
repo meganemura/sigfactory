@@ -2948,3 +2948,20 @@ deficits are 10 at 597 (individual) and 9 at 194 (shared). At 393 the
 unavoidable deficits are 8 and 7. The earliest 1574 compatible with
 eventual 1600 is 1680 or 1387 respectively. These are per-budget
 bounds, not a claim of one jointly optimal ordering.
+
+### Continuing a particular 393-decision optimum
+
+Run continuation.rb with the four pairs. Freeze the unrestricted
+solver's chosen optimum at 393. Subtract it from all proofs and retain
+already earned targets that are still decision candidates in their own
+component. Otherwise the suffix could take credit for a target it later
+chooses directly. Replay the combined witnesses independently.
+
+| Reviews | Gain at 393 | Direct targets | First 1574 | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| Individual | 918 | 22 | 1752 | 1579 |
+| Shared | 1019 | 15 | 1415 | 1586 |
+
+Both prefix optima admit a continuation to the 40% goal. The extra 75
+and 29 decisions versus unrestricted thresholds apply to these fixed
+prefixes. Other tied prefixes may have cheaper continuations.
