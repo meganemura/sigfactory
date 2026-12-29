@@ -296,6 +296,22 @@ class SignaturesTest < Minitest::Test
     assert_includes rbs.fetch("comment.rbs"), "def id: () -> ::Integer"
   end
 
+  def test_string_id_inputs_can_be_cast_by_an_integer_key
+    models = Shop.facts.models.map do |model|
+      next model unless %w[Coupon GiftCoupon].include?(model.name)
+
+      id = model.attributes.find { _1.name == "id" }.with(type: "ActiveModel::Type::String", reads: "::String", writes: "::String", null: true)
+      key = id.with(name: "number", reads: "::Integer", writes: "::Integer", type: "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer", null: false)
+      model.with(primary_key: "number", attributes: [id, key])
+    end
+    coupon = Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines).fetch("coupon.rbs")
+    assert_includes coupon, "def id: () -> ::Integer"
+    assert_includes coupon, "def id: () -> ::Integer?"
+    assert_includes coupon, "(::String) -> ::String"
+    assert_includes coupon, "def assign_attributes: (?id: (::Integer | ::String)"
+    assert_includes coupon, "def update_columns: (?id: ::String?"
+  end
+
   def test_a_generated_id_alias_answers_before_the_key_methods
     models = Shop.facts.models.map do |model|
       next model unless model.name == "Order"
