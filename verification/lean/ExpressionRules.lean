@@ -41,6 +41,37 @@ theorem assignmentValue_sound {child} (h : ValueRuleSound child) :
   cases he with
   | ivarWrite hr => exact h ht hr
 
+/-- No call or distinct expression intervenes between this write and read.
+Only the value of the sequence is refined. The field still starts at nil. -/
+def immediateRead (child : Expr → Option Ty) : Expr → Option Ty
+  | .seq (.ivarWrite x rhs) (.ivarRead y) => if x = y then child rhs else none
+  | _ => none
+
+theorem immediateRead_sound {child} (h : ValueRuleSound child) :
+    ValueRuleSound (immediateRead child) := by
+  intro lib p self e s₁ s₂ v t ht he
+  unfold immediateRead at ht
+  split at ht
+  next x rhs y =>
+    split at ht
+    next eq =>
+      subst y
+      cases he with
+      | seq write read =>
+        cases write with
+        | ivarWrite arg =>
+          cases read with
+          | ivarRead obj =>
+            simp only [State.writeIvar, eq_self, ite_true] at obj
+            split at obj
+            · cases obj
+              simpa using h ht arg
+            · contradiction
+    · contradiction
+  · contradiction
+
+#print axioms immediateRead_sound
+
 def sameValue : Option Ty → Option Ty → Option Ty
   | some a, some b => if a = b then some a else none
   | _, _ => none
@@ -93,7 +124,7 @@ theorem chosenExprTySound {lib Γ p reach sub c rules}
 open Sigfactory.CoreRubyCheck
 
 def valueRules : List (Expr → Option Ty) :=
-  [literalExprTy, assignmentValue literalExprTy, commonBranch literalExprTy]
+  [literalExprTy, assignmentValue literalExprTy, commonBranch literalExprTy, immediateRead literalExprTy]
 
 theorem valueRules_sound {lib Γ p reach sub c} :
     ExprTySound lib Γ p reach sub c (chooseValue valueRules) := by
@@ -103,10 +134,11 @@ theorem valueRules_sound {lib Γ p reach sub c} :
   apply chosenExprTySound
   intro rule member
   simp only [valueRules, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl
+  rcases member with rfl | rfl | rfl | rfl
   · exact base
   · exact assignmentValue_sound base
   · exact commonBranch_sound base
+  · exact immediateRead_sound base
 
 #print axioms valueRules_sound
 

@@ -70,7 +70,10 @@ gate removes that member and can also keep a wider product type.
 `DeriveRbs.lean` relates the derived type to values in the Core Ruby semantics
 and specifies a spelling for the output. `DeriveShop.lean` constructs a
 nonempty heap and executions of both rules. `ExpressionRules.lean` proves the
-literal, assignment and common branch rules sound in any order.
+literal, assignment, common branch and immediate read rules sound in any order.
+An immediate read of the same field returns the just-written value.
+The rule does not drop nil from the field type. A writer call may dispatch
+to an override and does not count as a direct store.
 `DerivePlan.lean` supplies that composition to both dispatch paths. The proofs assume the runtime invariants,
 library steps and any supplied site types stated in their premises. They do
 not verify Prism translation, the compiler, the Ruby emitter, class name

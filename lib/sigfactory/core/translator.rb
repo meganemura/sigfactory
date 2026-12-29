@@ -826,7 +826,9 @@ module Sigfactory
                   end
             write = IvarWrite.new(name: "@#{base}", rhs: rhs)
             if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-              return write
+              # A setter may dispatch to an override. Keep the possible
+              # write without asserting that a direct store just occurred.
+              return Branch.new(cond: Lit.new(ty: :bool), then_branch: write, else_branch: Lit.new(ty: :unknown))
             else
               @foreign_attr_writes[base] << write
               return Seq.new(exprs: [recv, rhs].compact)

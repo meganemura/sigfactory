@@ -87,6 +87,23 @@ module CompareDerived
     end
   end
 
+  def read_plans
+    prelude = "class Cart; attr_writer :x; def x=(value); @x = :other; end;"
+    { "@x = 1; @x" => "::Integer", "@x = nil; @x" => "nil",
+      "@x = 1; @x = nil; @x" => "nil", "@x = :ok; @y" => "nil",
+      "@x ||= 1; @x" => nil, "self.x = 1; @x" => "nil | ::Symbol | ::Integer" }.flat_map do |body, expected|
+      plans = plans_for("#{prelude} def read; #{body}; end; end")
+      plan = plans.last
+      answers = plan.fetch("queries").zip(Sigfactory::PlanReader.run(plan))
+      reads = answers.select { |query, _| query.fetch("method") == "read" }
+      raise "unexpected read" unless reads.map(&:last) == [expected]
+      if body == "@x = 1; @x"
+        raise "field lost nil" unless Sigfactory::PlanReader.run(plans.first) == ["nil | ::Symbol | ::Integer"]
+      end
+      plans
+    end
+  end
+
   def random_plans
     plans = []
     Hegel.test(test_cases: 100, seed: 7821) do |tc|
@@ -158,6 +175,7 @@ if $PROGRAM_NAME == __FILE__
   CompareDerived.compare("Line premises", CompareDerived.line_plans)
   CompareDerived.compare("Write values", CompareDerived.write_plans)
   CompareDerived.compare("Optional parameters", CompareDerived.default_plans)
+  CompareDerived.compare("Read after write", CompareDerived.read_plans)
   CompareDerived.compare("Literal classes", CompareDerived.literal_class_plans)
   CompareDerived.compare("Hegel", CompareDerived.random_plans)
   expressions = ["@count = 1", "@count = if true; 1; else; 2; end", "@count = if true; 1; else; nil; end"]

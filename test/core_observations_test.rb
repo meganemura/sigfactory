@@ -136,4 +136,16 @@ class CoreObservationsTest < Minitest::Test
       assert_equal ["nil | ::Integer | ::Symbol", "::Integer"], rows.map(&:derived)
     end
   end
+
+  def test_read_after_direct_assignment_does_not_apply_to_a_writer_call
+    variable = Item.new("Cart", "@x", "nil | ::Symbol | ::Integer", false)
+    method = Item.new("Cart", "read", "::Integer", false)
+    prelude = "class Cart; attr_writer :x; def x=(n); @x = :other; end;"
+    ["@x", "self.x"].each do |target|
+      source = "#{prelude} def read; #{target} = 1; @x; end; end"
+      field, result = Sigfactory::CoreObservations.collect([variable], [method], { "cart.rb" => source })
+      assert_equal variable.type, field.derived
+      assert_equal(target == "@x" ? method.type : variable.type, result.derived)
+    end
+  end
 end

@@ -201,6 +201,7 @@ module SigfactoryDerivedCore
   def self.chain_assignment_value: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
   def self.chain_common_branch: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
   def self.chain_same_value: (option[layout_ty], option[layout_ty]) -> option[layout_ty]
+  def self.chain_immediate_read: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
   def self.chain_choose_value: (::Array[^(layout_expr) -> option[layout_ty]], layout_expr) -> option[layout_ty]
   def self.chain_derive_ivar: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
   def self.infer_ivar_type: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]

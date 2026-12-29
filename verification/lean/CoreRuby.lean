@@ -1364,7 +1364,10 @@ mutual
         | some t' => some [t']
         | none => none
     | .ivarRead x => inferIvarType Γ exprTy reach sub p c x
-    | .seq _ e2 => inferExprResultTy fuel Γ exprTy reach sub p c e2
+    | .seq e1 e2 =>
+        match exprTy (.seq e1 e2) with
+        | some t => some [t]
+        | none => inferExprResultTy fuel Γ exprTy reach sub p c e2
     | .branch _ t e =>
         match inferExprResultTy fuel Γ exprTy reach sub p c t,
               inferExprResultTy fuel Γ exprTy reach sub p c e with
@@ -1780,25 +1783,40 @@ private theorem eval_exprResult_sound {fuel : Nat} {lib : LibStep} {Γ : List St
       exact hinv.2.2.2.2.2.2.2.2 x ts hty self o ho hsub
   | .seq e1 e2 =>
     simp only [inferExprResultTy] at hty
-    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnh
-    simp only [Expr.hypsIn, Bool.and_eq_true] at hhy
-    simp only [Expr.aliasesOutside, Bool.and_eq_true] at hna
-    simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
-    have hwr1 : ∀ x rhs, rhs ∈ e1.writesTo x → rhs ∈ p.writesReachable reach c x := by
-      intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
-    have hwr2 : ∀ x rhs, rhs ∈ e2.writesTo x → rhs ∈ p.writesReachable reach c x := by
-      intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
-    cases heval with
-    | seq he1 he2 =>
-      obtain ⟨hinv2, hstab, _⟩ :=
-        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
-      obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
-      exact eval_exprResult_sound hpre hnoHavoc hhypsP hal hrc e2 hty hnh.2 hhy.2 hna.2 hmc.2 hwr2
-        hinv2 ho2 (hk2 ▸ hsub) he2
-    | seqExhausted he1 =>
-      obtain ⟨_, _, hne⟩ :=
-        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
-      exact absurd rfl hne
+    cases typed : exprTy (.seq e1 e2) with
+    | some t =>
+      simp only [typed, Option.some.injEq] at hty
+      subst hty
+      obtain ⟨_, _, safe⟩ :=
+        eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh hhy hna hmc hwr heval
+      refine ⟨safe, ?_⟩
+      intro v hv
+      subst out
+      have top : IvarInv Γ p reach sub c "" [Ty.untyped] s1 :=
+        ⟨fun _ _ _ _ => ⟨Ty.untyped, List.Mem.head _, by simp [Val.hasTy]⟩, hinv.1,
+         hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1, hinv.2.2.2.2.2.1, hinv.2.2.2.2.2.2.1⟩
+      exact ⟨t, List.Mem.head _, hpre.exprTy_sound "" [Ty.untyped] self _ s1 _ _ t typed top heval⟩
+    | none =>
+      simp only [typed] at hty
+      simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnh
+      simp only [Expr.hypsIn, Bool.and_eq_true] at hhy
+      simp only [Expr.aliasesOutside, Bool.and_eq_true] at hna
+      simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+      have hwr1 : ∀ x rhs, rhs ∈ e1.writesTo x → rhs ∈ p.writesReachable reach c x := by
+        intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+      have hwr2 : ∀ x rhs, rhs ∈ e2.writesTo x → rhs ∈ p.writesReachable reach c x := by
+        intro x rhs hr; exact hwr x rhs (by simp [Expr.writesTo, hr])
+      cases heval with
+      | seq he1 he2 =>
+        obtain ⟨hinv2, hstab, _⟩ :=
+          eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
+        obtain ⟨o2, ho2, hk2⟩ := hstab self o ho
+        exact eval_exprResult_sound hpre hnoHavoc hhypsP hal hrc e2 hty hnh.2 hhy.2 hna.2 hmc.2 hwr2
+          hinv2 ho2 (hk2 ▸ hsub) he2
+      | seqExhausted he1 =>
+        obtain ⟨_, _, hne⟩ :=
+          eval_preserves_resultStateInv hpre hnoHavoc hhypsP hal hrc hinv hnh.1 hhy.1 hna.1 hmc.1 hwr1 he1
+        exact absurd rfl hne
   | .branch cond t e2 =>
     simp only [inferExprResultTy] at hty
     cases ht : inferExprResultTy fuel Γ exprTy reach sub p c t with

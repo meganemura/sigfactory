@@ -89,3 +89,8 @@ Omitting `n` in `def price(n = (@x = :bad)); @x; end` can replace an
 Integer with a Symbol. The same applies to keyword parameters, blocks
 and lambdas. The four plans in `CompareDerived.default_plans` check that
 the written value reaches the union even when a caller can supply `n`.
+
+In `CompareDerived.read_plans`, a custom writer stores a Symbol when
+called with an Integer. Treating `self.x = 1; @x` as a direct store then
+read incorrectly gave Integer. The control `@x = 1; @x` returns Integer
+and the field can still be nil before its first write.
