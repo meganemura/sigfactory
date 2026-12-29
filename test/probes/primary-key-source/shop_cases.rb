@@ -37,6 +37,24 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/scan_parent.rb" => <<~RUBY,
+      class ScanParent < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        def bad_new = ScanParent.new(id: "", place: "east").save!
+        def bad_set
+          self.id = ""
+          save!
+        end
+        def bad_assign = assign_attributes(id: "")
+        def visible = id
+      end
+    RUBY
+    "app/models/scan_place.rb" => <<~RUBY,
+      class ScanPlace < ScanParent
+        self.primary_key = "place"
+      end
+    RUBY
     "app/models/scan_child.rb" => <<~RUBY,
       class ScanChild < ScanTicket
         self.primary_key = "id"
@@ -87,6 +105,8 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["parent integer key", nil, "7", "ScanParent#visible"],
+  ["child text key", nil, '"east"', "ScanParent#visible"],
   ["matching integer key", nil, "7", "ScanTicket#matching"],
   ["key reader", nil, '"xyz"', "Ticket#visible"],
   ["key before change", nil, '"abc"', "Ticket#previous"],
