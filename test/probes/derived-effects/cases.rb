@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["deferred writer", "class Other; def to_enum; end; def to_a; end; end; class Cart; attr_writer :x; def read; @x = 1.5; to_enum(:x=, :bad).to_a; @x; end; end", "Cart.new.read", "Cart#read"],
   ["return in a default", "class Cart; def put; yield; end; def read(arg = put { return :bad }); 1.5; end; end", "Cart.new.read", "Cart#read"],
   ["splatted send", "class Cart; attr_writer :x; def read; @x = 1.5; send(*[:x=, :bad]); @x; end; end", "Cart.new.read", "Cart#read"],
   ["overridden include", "module Mix; end; class Cart; def self.include(mod); yield; end; def read; @x = 1.5; Cart.include(Mix) { @x = :bad }; @x; end; end", "Cart.new.read", "Cart#read"],

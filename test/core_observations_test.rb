@@ -562,4 +562,29 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_enumerator_creation_can_defer_dispatch_to_a_writer
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    %w[to_enum enum_for].product(["(:x=, :bad).to_a", "(:x=).each(:bad) {}"]).each do |operation, args|
+      source = <<~SOURCE
+        class Other
+          def #{operation}; end
+          def to_a; end
+        end
+        class Cart
+          attr_writer :x
+          def read
+            @x = 1.5
+            #{operation}#{args}
+            @x
+          end
+        end
+      SOURCE
+      [[], ["H_lib_ivar_frame"]].each do |hypotheses|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, hypotheses:)
+        rows.each { |row| assert_nil row.derived, source }
+      end
+    end
+  end
 end

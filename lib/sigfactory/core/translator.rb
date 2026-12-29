@@ -102,6 +102,7 @@ module Sigfactory
       # under the first cut, which read them as library calls).
       CORE_META_CALLS = %i[
         define_method define_singleton_method singleton_class remove_method undef_method
+        to_enum enum_for
         attr attr_writer attr_accessor instance_method public_instance_method
         method public_method singleton_method bind bind_call to_proc
         class_exec module_exec const_set remove_const class_variable_set remove_class_variable
