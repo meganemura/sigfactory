@@ -8088,3 +8088,28 @@ collection's key? returns early with nil for a falsey argument.
 Neither witness establishes an actual failing app call. No check,
 waiver or score added. Next assess whole-target Boolean compatibility
 including non-call alternatives rather than trusting the last name.
+
+### 442. Direct source census, first pass
+
+Run direct_kinds.rb with four tuples (fixed source, graph project,
+eager snapshot directory, audit project). Reuse the round 233 forced
+intersection, including paid slots. Exclude missing and initialize rows.
+The four counts are 406, 644, 233 and 604. Capture provenance during
+extraction before projection. Group by direct stopped inputs only.
+Mixed classifications stay unknown. A source span is local to one
+app's combined parse. Formal boundaries use the parameter slot.
+Library contracts use package version, recorded owner, method and
+block presence. Recorded lexical lookup is a provider hypothesis.
+No closed-world premise or finite dispatch claim is used.
+
+985 of 1,887 have both a source and a proposed route. Of these,
+593 need new derivation (243 formal bindings, 16 argument bindings,
+119 local reads, 72 containers, 63 field writes, 39 cached values,
+23 control flow and 18 application methods), 271 have no visible caller and are entry check candidates,
+and 121 are library contract candidates. Unseen callers do not prove
+Rails entry. Unknowns include 368 unresolved receivers, 120 missing
+methods, 98 unknown actuals, 92 expressions, 91 mixed, 69 opaque,
+28 unavailable, 19 absent chains, 10 aliases and 7 other providers.
+The separate product audit reports 755 typed, 260 interface, 97 void,
+763 untyped and 12 absent. Absence is not evidence of a type.
+No guards installed, contracts accepted or decisions changed.
