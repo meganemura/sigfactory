@@ -7009,3 +7009,26 @@ need two results. A single missing result does not imply a single
 dispatch or a known type. All 122 already count toward the structural
 score. Completing these expressions alone cannot increase it. Next look
 outside the closure for reusable return evidence across unpaid inputs.
+
+### 396 — Reuse ceiling for unpaid forced method returns
+
+Replay the same 393 decisions and subtract their full Minimum closure.
+Intersect the forced rows with eligible method targets outside it. For
+each such root count distinct directly dependent rows that are neither
+known nor forced. For each threshold grant all matching roots together,
+close again and count eligible new targets excluding the grants themselves.
+
+| Fixed app order | Unpaid forced returns | At least one consumer | Downstream | At least two | Downstream |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 228 | 26 | 13 | 2 | 0 |
+| 2 | 296 | 38 | 21 | 2 | 1 |
+| 3 | 63 | 8 | 0 | 3 | 0 |
+| 4 | 239 | 7 | 0 | 0 | 0 |
+
+The other 747 have no first step in this graph. Thus even perfect
+return evidence adds at most 34/32/12 downstream with other evidence
+fixed, including 1/1/1 from granting the seven shared roots alone.
+This bound excludes the 826 root values themselves and says nothing
+about new edges. Defer downstream reuse below 40. After three flat
+rounds, switch to evidence for the roots themselves, starting with
+the 249 complex calls. No waiver or guard credit.
