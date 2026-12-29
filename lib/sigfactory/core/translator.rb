@@ -828,7 +828,12 @@ module Sigfactory
             if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
               # A setter may dispatch to an override. Keep the possible
               # write without asserting that a direct store just occurred.
-              return Branch.new(cond: Lit.new(ty: :bool), then_branch: write, else_branch: Lit.new(ty: :unknown))
+              effect = Branch.new(cond: Lit.new(ty: :bool), then_branch: write, else_branch: Lit.new(ty: :unknown))
+              # Ruby assignment syntax itself returns its RHS. Only repeat
+              # a literal tag, never the expression evaluating an argument.
+              return Seq.new(exprs: [effect, rhs]) if node.attribute_write? && rhs.is_a?(Lit)
+
+              return effect
             else
               @foreign_attr_writes[base] << write
               return Seq.new(exprs: [recv, rhs].compact)

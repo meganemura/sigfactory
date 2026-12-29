@@ -91,7 +91,8 @@ module CompareDerived
     prelude = "class Cart; attr_writer :x; def x=(value); @x = :other; end;"
     { "@x = 1; @x" => "::Integer", "@x = nil; @x" => "nil",
       "@x = 1; @x = nil; @x" => "nil", "@x = :ok; @y" => "nil",
-      "@x ||= 1; @x" => nil, "self.x = 1; @x" => "nil | ::Symbol | ::Integer" }.flat_map do |body, expected|
+      "@x ||= 1; @x" => nil, "self.x = 1; @x" => "nil | ::Symbol | ::Integer",
+      "self.x = 1" => "::Integer", "self.x = nil" => "nil", 'self.x = "s"' => "::String" }.flat_map do |body, expected|
       plans = plans_for("#{prelude} def read; #{body}; end; end")
       plan = plans.last
       answers = plan.fetch("queries").zip(Sigfactory::PlanReader.run(plan))
