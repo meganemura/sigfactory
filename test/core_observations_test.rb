@@ -512,4 +512,23 @@ class CoreObservationsTest < Minitest::Test
       rows.each { |row| assert_nil row.derived, block }
     end
   end
+
+  def test_an_overridden_declaration_can_yield_to_a_writer
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    %w[include prepend].each do |op|
+      source = <<~SOURCE
+        module Mix; end
+        class Cart
+          def self.#{op}(mod); yield; end
+          def read
+            @x = 1.5
+            Cart.#{op}(Mix) { @x = :bad }
+            @x
+          end
+        end
+      SOURCE
+      row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
+      assert_nil row.derived, op
+    end
+  end
 end

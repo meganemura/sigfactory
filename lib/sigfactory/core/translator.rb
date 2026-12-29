@@ -848,6 +848,12 @@ module Sigfactory
       end
 
       def translate_call(node, nesting)
+        # Special forms below do not model yielding. An override can
+        # execute the block and perform writes on the original receiver.
+        if node.block && (VALUE_INEXACT_CALLS.include?(node.name) || node.name.to_s.end_with?("="))
+          return record_havoc("unverified_yield", node)
+        end
+
         # Enumerable can dispatch a method named by an argument. A second
         # argument selects the method form even with a literal block.
         if %i[reduce inject].include?(node.name)
