@@ -6630,3 +6630,15 @@ The remaining 122/122/64 have multiple same-name calls for at least one
 non-literal-only root, including incompatible calls. A different receiver
 can supply all apparent matches. No dispatch or type credit. Next measure
 fixed-payment closure after hypothetically supplying those roots.
+
+### 369 — Supply-only ceiling at the unchanged 393 decisions
+
+The 212 targets with actual candidates share 190/190/89 distinct formal
+roots. Replace only entry stops on those roots with optimistic inputs.
+Keep every other dependency, including gates. The increase is bounded by
+209/209/100, comprising 189/189/88 roots and 20/20/12 downstream targets.
+None is outside the 212. Of the remaining three, one closes with all reviews,
+another with reviews and external contracts, and one still does not close.
+These are diagnostics, not supplied types. No waiver or guard credit.
+End the three flat entry rounds. Next compare propagation beyond supplied
+roots across boundary families to identify where shared evidence can scale.

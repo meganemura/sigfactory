@@ -47,7 +47,7 @@ module Chain
           end
           status = %i[unknown absent no_actual multiple single only_literal].find { states.include?(_1) }
           groups[status] << [i,id]
-          yield i,id,keys,hits if block_given?
+          yield i,id,keys,hits,status if block_given?
         end
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
