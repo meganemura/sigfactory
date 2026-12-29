@@ -131,3 +131,11 @@ raise unless items.filter_map(&:itself).fetch(-3, false) == false
 raise unless items.filter_map(&:itself).fetch(1, nil) == 0
 raise unless items.filter_map { break [false] }.fetch(0, tea) == false
 puts "Four retained fetch controls passed"
+
+[false, true].each do |keep|
+  picks = [keep && tea, false, 0].filter_map(&:itself)
+  raise unless picks.fetch(-1, nil) == 0
+  raise unless picks.fetch(-2, nil) == (keep ? tea : nil)
+  raise unless picks.fetch(2, nil).nil?
+end
+puts "Uncertain fetch bounds passed"
