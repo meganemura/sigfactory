@@ -547,9 +547,9 @@ module Sigfactory
         # Keep concerns, blocks and calls on other objects shared.
         scope = case node
                 when Prism::ClassNode, Prism::ModuleNode
-                  path = node.constant_path.slice
+                  path = node.constant_path.slice.gsub(/\s+/, "")
                   nesting = path.start_with?("::") ? path : "#{nesting}::#{path}"
-                  nesting if node.is_a?(Prism::ClassNode)
+                  nesting if node.is_a?(Prism::ClassNode) && node.superclass
                 when Prism::StatementsNode then owner
                 end
         node.compact_child_nodes.each { pending << [_1, nesting, scope] }
@@ -618,6 +618,7 @@ module Sigfactory
             found << literal_name(passed.expression)
           end
 
+          next if node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
           by_name = BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
           found << (by_name ? literal_name(node.arguments&.arguments&.first) : node.name)
         when Prism::CallTargetNode, Prism::IndexTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::SuperNode, Prism::ForwardingSuperNode

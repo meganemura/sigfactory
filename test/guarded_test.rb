@@ -201,12 +201,16 @@ class GuardedTest < Minitest::Test
     refute held.("rate_limit", typing: true)
     controller = controller.with(callbacks: [*PARCELS_CONTROLLER.callbacks, controller.callbacks.last.with(method: "remember", conditional: true)])
     refute held.("before_action :remember, if: -> { reset_parcel; false }")
+    assert held.("before_action { Register.reset_parcel }")
     safe = "before_action :remember, if: -> { @parcel.present? }"
     assert held.(safe)
     assert held.("#{safe}; before_action :audit, if: :reset_parcel, only: :edit")
-    assert held.(safe, others: { "vault.rb" => "module Vault; class ParcelsController; before_action :remember, if: :reset_parcel; end; end" })
+    assert held.(safe, others: { "vault.rb" => "module Vault; class ParcelsController < ApplicationController; before_action :remember, if: :reset_parcel; end; end" })
+    ["class :: ParcelsController", "AliasController = ParcelsController; class AliasController"].each do |opening|
+      refute held.(safe, others: { "again.rb" => "#{opening}; before_action :remember, if: :reset_parcel; end" })
+    end
     %w[OtherController ApplicationController].each do |owner|
-      other = "class #{owner}; before_action :remember, if: :reset_parcel; end"
+      other = "class #{owner} < ActionController::Base; before_action :remember, if: :reset_parcel; end"
       assert_equal owner == "OtherController", held.(safe, others: { "other.rb" => other })
     end
   end

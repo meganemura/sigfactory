@@ -22,6 +22,13 @@ SHOP = {
         def audit_enabled? = true
         def audit = nil
       end
+      LedgerAlias = LedgerController
+      class LedgerAlias
+        before_action(only: :edit) { reset }
+      end
+      class :: LedgerController
+        before_action(only: :edit) { reset }
+      end
       module Vault
         class LedgerController < ActionController::Base
           before_action :audit, if: :reset
