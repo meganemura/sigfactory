@@ -7317,14 +7317,36 @@ def self.check_scripts = @check_scripts
           untyped << { subject: "attribute #{name}", reason: reason, fix: nil }
           return row
         end
-        if options&.key?(:default) && !column.is_a?(Virtual) && !column.default.nil?
+        # attribute can replace an enum's default after its declaration.
+        # Inspect the stored input, never call a default proc at boot.
+        initial = klass._default_attributes[name] if keys.include?(name)
+        supplied = initial && initial.instance_variable_defined?(:@user_provided_value)
+        extra = nil #: String?
+        if supplied
+          value = initial.instance_variable_get(:@user_provided_value)
+          unless mapping.key?(value) || mapping.value?(value)
+            extra = case value
+            when Integer then "::Integer"
+            when Symbol then "::Symbol"
+            when String then value.match?(/\A[[:space:]]*\z/) ? "nil" : "::String"
+            when nil, false then "nil"
+            when true then "true"
+            else
+              reason = "the enum key has a default whose value cannot be established without running application code"
+              row[:untyped] = reason
+              untyped << { subject: "attribute #{name}", reason: reason, fix: nil }
+              return row
+            end
+          end
+        end
+        if (supplied || options&.key?(:default)) && !column.is_a?(Virtual) && !column.default.nil?
           case column.type
           when :integer, :bigint then row[:original] = "::Integer"
           when :string, :text then row[:original] = "::String" unless labels.include?(column.default)
           else row[:original] = "untyped"
           end
         end
-        row[:reads] = labels.map(&:inspect).join(" | ")
+        row[:reads] = (labels.map(&:inspect) + [extra]).compact.join(" | ")
         # A redirected id writer accepts the enum's stored values too.
         # A different integer is not a key just because the column is numeric.
         inputs = labels.map(&:inspect) + labels.map { _1.to_sym.inspect }

@@ -122,6 +122,32 @@ SHOP = {
         def stored = id_in_database
       end
     RUBY
+    "app/models/default_scan.rb" => <<~RUBY,
+      class DefaultScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        enum :shipment_id, { local: 1, distant: 2 }, default: 3
+        def key = id
+      end
+    RUBY
+    "app/models/overridden_scan.rb" => <<~RUBY,
+      class OverriddenScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        enum :shipment_id, { local: 1, distant: 2 }, default: :local
+        attribute :shipment_id, default: :other
+        def key = id
+      end
+    RUBY
+    "app/models/lazy_scan.rb" => <<~RUBY,
+      class LazyScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        enum :shipment_id, { local: 1, distant: 2 }, default: -> { 2 + 1 }
+        def key = id
+        def ordinary = place
+      end
+    RUBY
     "app/models/deferred_scan.rb" => <<~RUBY,
       class DeferredScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -258,6 +284,10 @@ CASES = [
   ["fresh enum key", nil, '"ready"', "StageRecord#label"],
   ["original enum key", nil, "0", "StageRecord#original"],
   ["stored enum key", nil, "0", "StageRecord#stored"],
+  ["unmapped integer default", nil, "3", "DefaultScan#key"],
+  ["replacement default", nil, ":other", "OverriddenScan#key"],
+  ["computed default", nil, "3", "LazyScan#key"],
+  ["ordinary text beside computed default", nil, '"East"', "LazyScan#ordinary"],
   ["deferred mapped key", nil, '"local"', "DeferredScan#current_key"],
   ["deferred unknown key", nil, "3", "DeferredScan#current_key"],
   ["deferred arbitrary input", nil, "[3]", "DeferredScan#current_key"],
