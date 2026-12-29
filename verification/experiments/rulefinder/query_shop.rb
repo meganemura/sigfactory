@@ -223,3 +223,6 @@ varying = [[tea, :a, :b], [nil, false, :a, :b]].map do |events|
   events.any? { |x| break x if [:a, :b].include?(x); x }
 end
 raise unless varying == [true, :a]
+
+raise unless [false, tea, :stop].any? { |x| break :hit if x == :stop; x } == true
+raise unless [false, nil, :stop].any? { |x| break :hit if x == :stop; x } == :hit
