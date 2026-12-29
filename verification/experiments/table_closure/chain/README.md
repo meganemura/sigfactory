@@ -3217,3 +3217,22 @@ out. Each selection is computed independently, so these set differences
 include budget reallocations. They do not establish semantic dependence.
 Even this combined trial misses the automatic target by 451 and the
 follower target by 732.
+
+### Pricing selected Rails responses at zero
+
+Run response_inputs.rb with the four pairs. Limit the experiment to
+implicit or explicit self in controller instances and exact recorded
+gem owners. Check static status and keyword shapes, rejecting splats,
+dynamic status, arbitrary body expressions and non-body renderers.
+For each accepted occurrence assume both continued dispatch and an
+applicable valid response contract. A call-shaped redirect argument
+could itself return a hash overriding the status. Source identity,
+argument applicability and normal return semantics remain premises.
+
+In the original snapshot 235 redirects, 102 renders and 35 head calls
+pass the screen. The automatic counts rise from 342 / 294 / 39 to
+562 / 345 / 41. At 393 the follower counts drop from 910 / 687 / 206
+to 695 / 638 / 205. The combined change is only +5 / +2 / +1.
+Of the 220 additional automatic outcomes, 169 are action returns.
+The original inputs already made those calls inexpensive as shared
+contracts. Avoid counting a shift from paid to free twice.
