@@ -1320,3 +1320,19 @@ caller both preserve uniqueness in 36. Only name deletion succeeds for
 23, only caller deletion for two and neither for 82. The synthetic
 test separates the two directions. Multiple callers can repeat the
 same name, and many distinct names can come from one caller.
+
+### Removing a caller and a name together
+
+Run chain/cross_drop.rb with the same roots. For every caller and
+name pair remove the entire caller and that name everywhere, even
+if their intersection is empty. Eight of the 36 separately resilient
+profiles survive, all in one application. CrossDrop.criterion equates
+rival exclusion with a surviving witness for each rival. Existence
+of the original candidate is checked separately before deletion.
+
+Seven renderable hypotheses are on original graph slots. All seven
+are needed to reproduce their full hypothetical closure. Four support
+five additional parameters (four interface labels, one untyped).
+Both typed field references allow nil alongside the surviving class.
+No result is verified. Stability of message lookup cannot show that
+a field always has a non-nil value, including before initialization.

@@ -83,6 +83,11 @@ module Chain
         else counts[:many] += 1
         end
       end
+      replay(seeds, reference, counts)
+    end
+
+    def replay(seeds, reference, counts)
+      baseline = graph.close
       extra = graph.close(seeds).except(*baseline.keys, *seeds.keys)
       all = graph.close(seeds)
       forced = seeds.reject { |id, type| graph.answer(id, all)&.type == type }
