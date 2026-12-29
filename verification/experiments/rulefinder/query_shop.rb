@@ -124,3 +124,10 @@ end
 raise unless [true, false].all? { |b| changed_flag(b, tea, false) == tea }
 raise unless changed_flag(false, tea, true) == 42
 puts "Mutable flag controls passed"
+
+items = [nil, tea, false, 0]
+raise unless items.filter_map(&:itself).fetch(-2, false) == tea
+raise unless items.filter_map(&:itself).fetch(-3, false) == false
+raise unless items.filter_map(&:itself).fetch(1, nil) == 0
+raise unless items.filter_map { break [false] }.fetch(0, tea) == false
+puts "Four retained fetch controls passed"
