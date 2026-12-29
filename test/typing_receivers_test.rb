@@ -41,6 +41,20 @@ class TypingReceiversTest < Minitest::Test
       assert_raises(ArgumentError) { check.call }
       File.write(facts, JSON.generate(check_tests: true, infer_types: false, check_templates: true))
       assert check.call[:test_inputs_checked]
+      Dir.mkdir("#{root}/test/archive.rb")
+      assert check.call[:test_inputs_checked]
+      Dir.mkdir("#{root}/test/.hidden")
+      %w[test/.extra.rb test/.hidden/extra.rb].each do |path|
+        File.write("#{root}/#{path}", "")
+        assert_raises(ArgumentError) { check.call }
+        files[path] = file(path)
+        assert check.call[:test_inputs_checked]
+      end
+      Dir.mkdir("#{root}/shared")
+      File.write("#{root}/shared/extra.rb", "")
+      File.symlink("../shared", "#{root}/test/models")
+      assert_raises(ArgumentError) { check.call }
+      File.unlink("#{root}/test/models")
       File.write("#{root}/test/another.rb", "")
       assert_raises(ArgumentError) { check.call }
     end

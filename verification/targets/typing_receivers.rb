@@ -47,13 +47,31 @@ module TypingReceivers
       gained: matched.count { !left[_1] && right[_1] }, lost: matched.count { left[_1] && !right[_1] } }
   end
 
+  def test_sources(root)
+    pending = Dir.children(root) & %w[test spec]
+    sources = []
+    until pending.empty?
+      path = pending.pop
+      full = File.join(root, path)
+      stat = File.lstat(full)
+      if stat.directory?
+        Dir.each_child(full) { |name| pending << File.join(path, name) }
+      elsif stat.symlink?
+        raise ArgumentError, "Use a test tree without symbolic links"
+      elsif stat.file? && path.end_with?(".rb")
+        sources << path
+      end
+    end
+    sources
+  end
+
   def test_settings(root, files)
     facts = JSON.parse(File.read(File.join(root, ".sigfactory/facts.json")))
     raise ArgumentError, "Prepare the copy with check_tests enabled" unless facts.fetch("check_tests") == true
 
-    expected = Dir.glob("{test,spec}/**/*.rb", base: root)
+    expected = test_sources(root)
     raise ArgumentError, "No test sources" if expected.empty?
-    raise ArgumentError, "Missing test files in call report" unless (expected - files.keys).empty?
+    raise ArgumentError, "Different test file sets" unless expected.sort == files.keys.grep(%r{\A(?:test|spec)/.*\.rb\z}m).sort
 
     %w[infer_types check_templates].map { facts.fetch(_1) }
   end

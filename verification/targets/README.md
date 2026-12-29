@@ -271,7 +271,8 @@ bundle exec ruby verification/targets/typing_receivers.rb before/calls.json afte
 
 Use the two prepared copies that produced these reports. The optional
 roots require `check_tests` in saved facts, matching inference and template
-settings, and every test and spec Ruby file in the reports. Without roots
+settings, and matching Ruby file sets under test and spec, including hidden
+files. Use a copy without symbolic links in these trees. Without roots
 `test_inputs_checked` is false and the test counts are exploratory. Adding
 test paths to a checker alone does not prepare test signatures. The check
 cannot prove the supplied copies produced the reports.
