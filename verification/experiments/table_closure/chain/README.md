@@ -6320,3 +6320,12 @@ mapped call value, 38 have only opaque expressions, eight no value,
 five partial literal evidence and one uniform literal set. Three of
 the six with literal evidence have only nil as a literal. Matching
 names do not prove dispatch or caller coverage. No checks or credit.
+
+### 343. Physical stores behind single field rows
+
+Run join_stores.rb with four pairs. The 41 field rows behind 42
+targets have 117 syntactic instance writes or targets in indexed
+owner methods. Six single writes touch 7/7/4 targets, multiple simple
+writes 26/26/9 and compound or target forms 9/9/5. No plain RHS
+matches the literal-tree screen. Dynamic writes remain unknown.
+A single graph row does not imply a common store. No credit.
