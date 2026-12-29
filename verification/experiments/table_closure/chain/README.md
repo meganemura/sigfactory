@@ -393,3 +393,35 @@ answer was downstream of the directly modified targets. Thirteen answers
 agreed with simple reference tags, 39 lacked a comparison. No observed
 agreement establishes semantic correctness. The intervention supplies
 no oracle decisions and yields no unconditional types.
+
+## A ceiling imposed by connectivity
+
+Run reach.rb and context.rb with the four source roots. Erase types and
+remove the structurally available base before measuring downstream
+paths. Reach.upper proves that every fresh result in a fixed all-input
+system has a route from a seed entirely outside that base. This bound
+does not cover new rules, changing a base result or selecting new edges
+from receiver types. A route alone does not discharge other inputs.
+
+With branches and short circuits enabled, 211 of 3,934 slots are in the
+structural base. Of 3,723 remaining slots, 3,040 are isolated and 3,363
+have no outgoing edge in the residual graph. At most 381 can be reached
+from another residual slot. For a budget of one tenth of each original
+application graph rounded down (78, 124, 54, 136), the following bounds
+are for additional path endpoints only. A greedy union gives the lower
+witness. For any prefix, the sum of the largest budget-many remaining
+marginals plus the prefix size bounds the optimum union from above.
+Include each seed in its own set and subtract the budget at the end.
+
+| Edges | Path witness | Path upper bound |
+| --- | ---: | ---: |
+| Current equations | 381 | 381 |
+| Also lexical mentions in final expressions | 1,119 | 1,311 |
+| Also lexical mentions throughout bodies | 1,299 | 1,516 |
+| Also unresolved calls linked by name | 1,842 | 1,850 |
+
+The last three rows are sensitivity experiments only. Mentions include
+discarded arguments, shadowed names, guards and nested scopes. Same-name
+calls can link unrelated classes. These edges never enter inference.
+Even the first row is optimistic because it ignores other producers.
+The greedy witness is not a lower bound on the number of types gained.
