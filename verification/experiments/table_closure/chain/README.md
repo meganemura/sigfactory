@@ -7598,3 +7598,30 @@ No added credit, assumptions or installed guards. End the forwarding
 route after three flat rounds. Next test the 58 receiver-only inputs
 for B by checking whether their observed selectors discriminate
 between possible classes, retaining unknown dispatch explicitly.
+
+### 424 — Selector intersections for receiver-only parameters
+
+Run unsupplied_protocol.rb with the entry_dispatch arguments. Among
+58/58/10 receiver-only parameters, 22/22/7 use several selector names.
+Compare all syntactic uses to EagerLimits' restricted evaluation prefix.
+Intersect recorded instance-side class masks only. Classify common
+ancestors excluding Object, BasicObject and Kernel as in ProtocolGuards.
+
+| Recorded result | All uses | Prefix |
+| --- | ---: | ---: |
+| No selector | 0 | 14 |
+| No matching class | 2 | 0 |
+| One class | 15 | 10 |
+| Several with a shared class | 7 | 6 |
+| Shared module only | 33 | 26 |
+| No shared ancestor after exclusions | 1 | 2 |
+
+Of the five lost singleton profiles, four lose all selectors and one
+admits multiple classes. Conditional sends can spuriously narrow a
+profile. None of the ten remaining singleton profiles is currently
+untyped. The prefix is a syntax screen, not a proof of execution.
+External input, method_missing, dynamic definitions and incomplete
+lookup remain unknown in all 58. Zero finite sets, checks or waivers.
+Defer the small singleton subset. Next measure how much recorded
+ambiguity survives when calls with the right name but incompatible
+argument lists are distinguished, without eliminating opaque bodies.
