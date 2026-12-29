@@ -184,9 +184,10 @@ class GuardedTest < Minitest::Test
   # `rate_limit`, or one that the app's text shows.
   def test_a_block_behind_the_guard_keeps_it_unless_it_may_write_the_variable
     controller = PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)])
+    siblings = %w[::OtherController ::Vault::ParcelsController].map { |name| controller.with(name:, actions: [], defined: {}, callbacks: []) }
     held = ->(macro, others: {}, **given) do
       files = FILES.merge("parcels.rb" => PARCELS.sub("before_action :find_parcel, only: [:show, :edit]\n", "before_action(:find_parcel, only: [:show, :edit]); #{macro}\n"))
-      Sigfactory::Guarded.notes(files, [controller], VARIABLES, others:, **given).any? { _1.path == "parcels.rb" && _1.line == 4 }
+      Sigfactory::Guarded.notes(files, [controller, *siblings], VARIABLES, others:, **given).any? { _1.path == "parcels.rb" && _1.line == 4 }
     end
     ["rate_limit to: 3, within: 1.minute", "before_action { fresh_when(@parcel) }", "before_action(only: :show) { |one| one.head(:ok) if @parcel }", "before_action -> { @seen = 1 }",
      "skip_before_action(*NAMES)"].each { assert held.(_1), _1 }
@@ -207,7 +208,8 @@ class GuardedTest < Minitest::Test
     assert held.(safe)
     assert held.("#{safe}; before_action :audit, if: :reset_parcel, only: :edit")
     assert held.(safe, others: { "vault.rb" => "module Vault; class ParcelsController < ApplicationController; before_action :remember, if: :reset_parcel; end; end" })
-    ["class :: ParcelsController", "AliasController = ParcelsController; class AliasController", "AliasController = ParcelsController; class AliasController < ApplicationController"].each do |opening|
+    ["AliasController ||= ParcelsController; class AliasController < ApplicationController", "Object.const_set(:AliasController, ParcelsController); class AliasController < ApplicationController",
+     "AliasController, CopyController = ParcelsController, ParcelsController; class AliasController < ApplicationController", "class :: ParcelsController", "AliasController = ParcelsController; class AliasController", "AliasController = ParcelsController; class AliasController < ApplicationController"].each do |opening|
       refute held.(safe, others: { "again.rb" => "#{opening}; before_action :remember, if: :reset_parcel; end" })
     end
     %w[OtherController ApplicationController].each do |owner|

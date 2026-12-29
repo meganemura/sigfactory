@@ -135,7 +135,7 @@ module Sigfactory
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       after = [*files.values, *others.values].any? { _1.match?(AFTER) }
       asked = pages ? Rendered.new(variables, pages) : nil
-      nameless = typing ? nil : nameless([*files.values, *others.values])
+      nameless = typing ? nil : nameless([*files.values, *others.values], named)
       notes = variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
@@ -534,24 +534,23 @@ module Sigfactory
     # no symbol may come from a macro that runs a supplied block or calls
     # a method on the controller, including its conditions and rate key.
     # @rbs texts: Array[String]
-    #: (Array[String]) -> Hash[[String?, String?], Set[Symbol?]]
-    def self.nameless(texts)
+    #: (Array[String], Set[String]) -> Hash[[String?, String?], Set[Symbol?]]
+    def self.nameless(texts, controllers)
       effects = {} #: Hash[[String?, String?], Set[Symbol?]]
-      # A class header can reopen an alias, even with a superclass.
-      assigned = texts.flat_map { _1.scan(/\b[A-Z]\w*(?=\s*=(?!=|>))/) }.to_set
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
       end
       while (entry = pending.pop)
         node, nesting, owner = entry
-        # Only a direct macro in a class body has a known receiver.
+        # Only isolate a direct macro on a class Rails knows by that
+        # name. Even an explicit superclass can reopen a constant alias.
         # Keep concerns, blocks and calls on other objects shared.
         scope = case node
                 when Prism::ClassNode, Prism::ModuleNode
                   path = node.constant_path.slice.gsub(/\s+/, "")
                   nesting = path.start_with?("::") ? path : "#{nesting}::#{path}"
-                  nesting if node.is_a?(Prism::ClassNode) && node.superclass && nesting.split("::").none? { assigned.include?(_1) }
+                  nesting if node.is_a?(Prism::ClassNode) && controllers.include?(nesting)
                 when Prism::StatementsNode then owner
                 end
         node.compact_child_nodes.each { pending << [_1, nesting, scope] }
