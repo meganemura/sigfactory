@@ -62,3 +62,58 @@ generated projects were found. Application counts are missing.
 Can existing candidate tables retain a common source through two
 transfers, or do they record only independent sets? Compare a shared
 source to two independent reads before applying the diagonal test.
+
+## Do shared sources force types in the four pinned graphs?
+
+The source-only Chain::Source path works without generated projects.
+For each of the four gitlinks at 06c45651f, read the URL from
+.gitmodules and the exact commit from git rev-parse HEAD:verification/targets/NAME.
+Fetch only that revision into a private bare repository, verify FETCH_HEAD,
+and extract git archive FETCH_HEAD app into a fresh temporary root per pin.
+Use only static parsing. No application code runs.
+
+```sh
+b=verification/experiments/keystone_backbone
+ruby "$b/components_test.rb"
+ruby "$b/components.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Use branch and short-circuit edges, coarsen true and false to bool,
+and leave a target unconstrained if any input stops or requires message
+lookup. Count 3,984 lexical slots. Both readings use Graph.close on
+these same rows. The comparison concerns source candidates only.
+
+| Constraints | a Forward | b Extra | c Alternative | d Conflict | d Cut |
+|---|---:|---:|---:|---:|---:|
+| Agreement implies result | 200 | 0 | 3,784 | 0 | 0 |
+| All inputs equal result | 199 | 81 | 3,692 | 12 | 0 |
+
+For implication, assign every unresolved position the same fresh label.
+If inputs agree on a literal-derived label, closure already fired.
+If they agree on the fresh label, the output is unresolved too.
+Two fresh labels therefore give two checked whole-graph witnesses.
+This proves zero additional fixed positions for this semantics whenever
+the domain admits both fresh labels. Sharing alone is insufficient.
+
+For equations, solve each connected component separately. Along any
+path equality forces one common label. Conversely any label satisfying
+all component literals extends to every vertex. Excluding the first
+solution therefore decides each position. Different literals give
+a conflict, including one previously forward position across the
+conflicting components. The full conjunction is inconsistent. The 81
+are component-local conditional findings. Cartesian checks on 343
+three-slot graphs agreed at all 1,029 positions.
+
+The 81 comprise 63 methods, 11 fields and 7 parameters. Labels are
+75 nil, 4 String and 2 bool. Adding a fresh class and allowing nil
+at every position preserved all 81 individually. Removing all rows
+with multiple inputs admitted alternatives at all 81. Disabling branch
+and short-circuit extraction together retained 17 identical extras.
+These controls change constraints separately from domain widening.
+
+A minimal failure is a method returning either nil or an unknown
+parameter. The equation forces the parameter to nil. A String argument
+and a nil branch can coexist in Ruby. A shared lexical slot alone proves
+neither a single runtime value nor a monomorphic type. No type is proposed
+for release. Next, allow distinct inputs and their exact union at the
+output. Can cycles or shared inputs force a union without monomorphism?
