@@ -52,6 +52,19 @@ module RenameCounts
         end
       end.uniq.sort.join(" + ")
     end.tally
+    counts["analysis"] = JSON.parse(File.read(File.join(directory, "counts.json")))
+    counts["nil_sources"] = answers.filter_map do |a|
+      next unless now.fetch(a.target) == "refused" && a.blockers.all? { _1["reason"].match?(/could not resolve .*nil/) }
+      a.blockers.map do |r|
+        point = r["fix"].to_s.split(" may make nil answer", 2).first.to_s
+        next "none" unless point.match?(/:\d+\z/)
+        path = point.sub(/:\d+\z/, "")
+        next "script" if File.extname(path).empty?
+        next "task" if path.end_with?(".rake")
+        next "hidden" if path.start_with?(".")
+        "ordinary"
+      end.uniq.sort.join(" + ")
+    end.tally
     [counts, now]
   end
 end

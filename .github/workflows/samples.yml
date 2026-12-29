@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [campfire, lobsters]
+        target: [campfire]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -95,12 +95,13 @@ jobs:
         run: |
           source "$RUNNER_TEMP/app.env"
           out=()
-          for version in pinned loads scopes; do
+          for version in loads; do
             dest="$RUNNER_TEMP/$version"
             mkdir -p "$dest"
-            if [[ $version != pinned ]]; then cp "$RUNNER_TEMP/pinned/calls.json" "$dest/"; fi
+
             ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$dest" --tydy "$PWD/editor-$version" > "$dest.log" 2>&1
             out+=("$dest")
+            BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle exec ruby -I"$PWD/editor-loads/lib" verification/targets/nil_counts.rb "$RUNNER_TEMP/rename/checked" "$dest/calls.json" "$dest/counts.json" > "$dest/analysis.log" 2>&1
             ruby verification/targets/rename_counts.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/$TARGET.json" "${out[@]}" 2>"$RUNNER_TEMP/counts.log"
             echo "$version completed"
           done
