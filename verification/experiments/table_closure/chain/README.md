@@ -1032,3 +1032,34 @@ the default if their results were known non-hashes. They still require
 dispatch and return contracts. No such cost reduction is booked.
 Reviews.share isolates the local obligations and Reviews.priority
 shows why the first argument matters.
+
+### Trading decisions for shared checks
+
+Run `ruby "$d/chain/trade.rb" ROOT PROJECT REDIRECTING_RB` with the
+installed Action Pack redirecting source. All four snapshots passed
+the syntax check for the two status guards and the literal fallback.
+The check does not establish lookup, wrapper behavior or runtime hash
+semantics. For 29 syntactic defaults in one application, replace the
+individual status checks by one ordinary-options contract. This reduces
+the conditional review ledger from 1,864 to 1,836.
+
+Freeze the 612 retained decisions and permit reinstating any of the 89
+previous decisions whose labels exactly match new derivations. For each
+count and set of shared fees keep a cheapest partial plan. Replay one
+optimum at each count and require identical labels at all 1,084 slots.
+The 2,850 open slots remain open. The following are totals of independent
+application optima. Weights are scenarios, not measured human time.
+
+| Cost of a decision in check units | Decisions | Checks |
+| ---: | ---: | ---: |
+| 1 | 701 | 1,382 |
+| 3 | 701 | 1,382 |
+| 5 | 637 | 1,643 |
+| 6 | 628 | 1,697 |
+| 7 | 626 | 1,711 |
+| 10 | 612 | 1,836 |
+
+The endpoints differ by 454 checks for 89 decisions. The cheapest
+plan can mix both approaches. Trade.replace proves substitution by a
+finite proof at the same label and Trade.prune proves the additive
+dominance step. Exhaustive synthetic comparisons test the optimizer.
