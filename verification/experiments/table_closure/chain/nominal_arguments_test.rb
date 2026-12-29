@@ -149,9 +149,9 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("s = self; items.each { s.take(1) }; s.take(value)").facts[id]
     assert_nil infer("s = self; later = -> { s = other }; s.take(value)").facts[id]
   end
-  def infer(body,late = Set.new,formal: "x",ctor: false,override: false,factory: false)
+  def infer(body,late = Set.new,formal: "x",ctor: false,override: false,factory: false,callee: "x")
     method = ctor ? :initialize : :take
-    source = "class Shop\n def #{method}(#{formal}); x; end\n def #{"self." if factory}run; #{body}; end\n def value; return 1; end\nend"
+    source = "class Shop\n def #{method}(#{formal}); #{callee}; end\n def #{"self." if factory}run; #{body}; end\n def value; return 1; end\nend"
     tree = Prism.parse(source)
     assert tree.success?
     methods = %W[#{method} run value].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
@@ -176,8 +176,16 @@ class NominalArgumentsTest < Minitest::Test
     scan
   end
 
+  def test_call_specific_projection
+    id = "m:::Shop#run"
+    assert_equal Set["::Integer"],infer("take(false); take(1)").facts[id]
+    assert_equal Set["::Integer"],infer("take(x: false); take(x: 1)",formal: "x:").facts[id]
+    assert_nil infer("take(external)").facts[id]
+    assert_nil infer("take(1)",Set[["Shop","take"]]).facts[id]
+  end
+
   def test_argument_after_result
-    scan = infer("s = self; s.take(value)")
+    scan = infer("s = self; s.take(value)",callee: "y = x; y")
     assert_equal Set["::Integer"],scan.facts["p:::Shop#take(x)"]
     assert_equal Set["::Integer"],scan.facts["m:::Shop#take"]
     assert_operator scan.rounds.size,:>=,3

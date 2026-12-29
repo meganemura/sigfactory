@@ -110,7 +110,25 @@ module Chain
       line = d.location.start_line
       _,file,start = @locations.find { |limit,*| limit >= line }
       throw :unknown unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
-      throw :unknown unless Hash === nominal_bindings(d.parameters,call)
+      bindings = nominal_bindings(d.parameters,call)
+      throw :unknown unless Hash === bindings
+      # A direct projection preserves the type of this particular actual.
+      # Defaults can reassign a formal before the body starts.
+      if Prism::StatementsNode === d.body && d.body.body.one? &&
+          d.parameters && d.parameters.compact_child_nodes.all? { |p|
+            Prism::RequiredParameterNode === p || Prism::RequiredKeywordParameterNode === p
+          }
+        expr = d.body.body.first
+        expr = expr.arguments.arguments.first if Prism::ReturnNode === expr && expr.arguments&.arguments&.one?
+        if Prism::LocalVariableReadNode === expr && expr.depth.zero?
+          mode,arg = bindings[expr.name]
+          if mode == :actual
+            @needs << :body_identity << :ordinary_control
+            projected = catch(:unknown) { evaluate(arg) }
+            return projected if projected
+          end
+        end
+      end
       fetch_types(method_id(dest))
     end
 

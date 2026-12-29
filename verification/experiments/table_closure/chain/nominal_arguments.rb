@@ -4,7 +4,7 @@ require_relative "nominal_shortcuts"
 
 module Chain
   class NominalArguments < NominalShortcuts
-    attr_reader :barriers
+    attr_reader :barriers, :receiver_shapes
 
     attr_reader :review_routes
 
@@ -230,6 +230,7 @@ module Chain
               @key,@written,@locals = @contexts.fetch(call) { throw :unknown }
               @barriers[id] = :receiver
               recv = call.receiver
+              (@receiver_shapes ||= {})[id] = recv&.type || :implicit
               types = if !recv || Prism::SelfNode === recv
                         throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
                         Set[@key[1] ? "singleton(#{@key.first})" : @key.first]

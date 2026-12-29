@@ -8904,3 +8904,15 @@ sites had eligible caller contexts across four inputs. None recovered the
 excluding actions and 266 currently untyped. No concrete changes or new
 contracts (12 signatures). Legacy 1300. After three flat rounds on shape
 and missing sites, switch to the 55 receiver failures.
+
+### 523 — call-specific results for direct parameter returns
+
+After definition and argument checks, evaluate the actual in caller scope
+when the entire method returns a required formal. Exclude optional defaults
+and other statements. Shop distinguishes two calls with different actuals,
+unknown input and a late override. The direct path shortened the former
+three-pass fixture to two passes, so the multi-pass test now uses a local
+copy. Of 55 receiver stops, 25 are calls, 17 local reads, 7 implicit,
+5 field reads and one constant. None moved. The four inputs retained
+395 + 949, 1072 excluding actions, 266 currently untyped and 12 contracts.
+No changed concrete types. Legacy 1300.
