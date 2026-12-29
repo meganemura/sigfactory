@@ -4,12 +4,12 @@ require "test_helper"
 require "sigfactory/refusals/calendar_writes"
 
 class CalendarWritesTest < Minitest::Test
-  def diagnostics(body)
+  def diagnostics(body, facts = Shop.facts)
     text = "class Probe\n  def run(order, number)\n#{body}  end\nend\n"
     rbs = "class Probe\n  def run: (Order, Integer) -> untyped\nend\n"
     Probe.project(text, rbs: rbs, facts: Shop.facts, app: Shop.app_signatures) do |project|
       project.diagnostics
-      Sigfactory::CalendarWrites.of({ "app/probe.rb" => text }, project.calls, Shop.facts)
+      Sigfactory::CalendarWrites.of({ "app/probe.rb" => text }, project.calls, facts)
     end
   end
 
@@ -94,5 +94,22 @@ class CalendarWritesTest < Minitest::Test
     end
     assert_equal 1, check.call(key.with(reads: "#{key.reads} | ::Integer | nil")).size
     assert_empty check.call(key.with(reads: "#{key.reads} | ::Integer", writes: "#{key.writes} | ::Integer"))
+  end
+  def test_integer_calendar_keys_still_refuse_other_numeric_values
+    model = Shop.facts.model("Order")
+    key = model.attributes.find { _1.name == "placed_at" }
+    key = key.with(reads: "#{key.reads} | ::Integer", writes: "#{key.writes} | ::Integer")
+    facts = Shop.facts.with(models: [model.with(primary_key: "placed_at", attributes: [key])])
+    found = diagnostics(<<~RUBY, facts)
+      order[:placed_at] = 3
+      order[:placed_at] = 1.5
+      order[:placed_at] = :east
+      order[:placed_at] = true
+      Order.select("3 AS placed_at")
+      Order.select("1.5 AS placed_at")
+      order[:placed_at] ||= 3
+      order[:placed_at] ||= 1.5
+    RUBY
+    assert_equal [4, 5, 6, 8, 10], found.map(&:line).sort
   end
 end

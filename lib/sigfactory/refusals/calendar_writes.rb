@@ -25,13 +25,16 @@ module Sigfactory
           next unless TYPES.include?(attr.type)
 
           expected = attr.reads.to_s
-          # A key can retain a number in memory even where that input
-          # cannot be saved and read back. Still flag the invalid write.
-          if attr.name == model.primary_key && !attr.writes.to_s.include?("::Integer")
+          if attr.name == model.primary_key
             expected = expected.delete_suffix(" | nil").delete_suffix(" | ::Integer")
           end
           next unless %w[::Date ::Time ::ActiveSupport::TimeWithZone].include?(expected)
 
+          # A numeric key cast can retain integers without accepting
+          # floats, symbols or booleans. Check each actual input below.
+          if attr.name == model.primary_key && attr.writes.to_s.split(" | ").include?("::Integer")
+            expected = "#{expected} | ::Integer"
+          end
           (columns[model.name] ||= {})[attr.name] = expected
         end
       end
@@ -82,6 +85,7 @@ module Sigfactory
         return unless value.is_a?(Prism::StringNode)
 
         key = value.unescaped[/\A\s*[+-]?\d+(?:\.\d+)?\s+AS\s+([a-z_]\w*)\s*\z/i, 1] or return
+        given = value.unescaped.include?(".") ? "::Float" : "::Integer"
         action = "projects a number into"
       else
         owner = type[/\A::([\w:]+)\z/, 1] || type[/\A\(::([\w:]+) & ::\1::_Unsaved\)\z/, 1] or return
@@ -92,6 +96,8 @@ module Sigfactory
 
           field = field_name.unescaped
           expected = columns.dig(owner, field) or return
+          return if node.value.is_a?(Prism::IntegerNode) && expected.end_with?(" | ::Integer")
+
           return diagnostic(call, node.value, owner, field, expected, "can write a number to")
         end
         if %w[assign_attributes attributes=].include?(call.name)
@@ -113,6 +119,8 @@ module Sigfactory
             given ||= "::Float" if pair.value.is_a?(Prism::FloatNode)
             next unless INCOMPATIBLE.include?(given.to_s) && (expected = columns.dig(owner, field))
 
+            next if given == "::Integer" && expected.end_with?(" | ::Integer")
+
             return diagnostic(call, pair.value, owner, field, expected, "writes #{given} to")
           end
           return
@@ -130,6 +138,8 @@ module Sigfactory
         action = "writes #{given} to"
       end
       expected = columns.dig(owner, key) or return
+      return if given == "::Integer" && expected.end_with?(" | ::Integer")
+
       diagnostic(call, value, owner, key, expected, action)
     end
 
