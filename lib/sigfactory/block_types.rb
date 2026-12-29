@@ -92,7 +92,7 @@ module Sigfactory
     # @rbs node: Prism::DefNode
     def self.yields_self?(node) #: bool
       body = node.body
-      return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+      return false unless !node.parameters && body.is_a?(Prism::StatementsNode) && body.body.one?
 
       call = body.body.first
       return false unless call.is_a?(Prism::CallNode) && call.name == :each && !call.arguments &&
@@ -100,10 +100,30 @@ module Sigfactory
       block = call.block
       return false unless block.is_a?(Prism::BlockNode) && (inside = block.body).is_a?(Prism::StatementsNode)
 
-      yields = yields_of(node)
-      return false unless yields && yields.one? && (one = yields.first) && inside.body.include?(one)
-      args = one.arguments&.arguments
-      !args.nil? && args.one? && args.first.is_a?(Prism::SelfNode)
+      # Nothing in a default, a nested definition's receiver or a
+      # second expression may run the block with another value.
+      parameters = block.parameters
+      if parameters
+        return false unless parameters.is_a?(Prism::BlockParametersNode) && parameters.locals.empty?
+        formals = parameters.parameters
+        return false if formals && !formals.compact_child_nodes.all?(Prism::RequiredParameterNode)
+      end
+      seen = false
+      inside.body.each do |line|
+        case line
+        when Prism::YieldNode
+          args = line.arguments&.arguments
+          return false if seen || !args || !args.one? || !args.first.is_a?(Prism::SelfNode)
+          seen = true
+        when Prism::InstanceVariableWriteNode
+          case line.value
+          when Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then next
+          end
+          return false
+        else return false
+        end
+      end
+      seen
     end
 
     # The blocks and lambdas around each yield of the def (Found).
@@ -153,7 +173,14 @@ module Sigfactory
         return nil if hands?(each, name)
 
         yields << each if each.is_a?(Prism::YieldNode)
-        queue.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode)
+        # A nested def has its own block. The receiver of that def
+        # runs here, before installation, and can use our block.
+        if each.is_a?(Prism::DefNode)
+          receiver = each.receiver
+          queue << receiver if receiver
+        else
+          queue.concat(each.compact_child_nodes)
+        end
       end
       sizes = yields.map { |each| (each.arguments&.arguments || []).size }.uniq
       return nil unless sizes.one? && yields.all? { |each| each.arguments&.arguments.to_a.all? { plain?(_1) } }

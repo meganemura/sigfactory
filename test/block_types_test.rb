@@ -18,6 +18,12 @@ class BlockTypesTest < Minitest::Test
     assert_equal 1, found("yield 1", "(&block)").size, "a block with a name that nothing reads"
   end
 
+  def test_a_nested_definition_evaluates_its_receiver_in_the_outer_method
+    assert_equal [[1, 1]], found("def (yield 1).stamp; end; yield self").map { |each| each.yields.map(&:size) }
+    assert_empty found("def (b.call(1)).stamp; end; yield self", "(&b)")
+    assert_equal [[1]], found("def self.stamp; yield 1; end; yield self").select { _1.name == "each" }.map { |each| each.yields.map(&:size) }
+  end
+
   def test_a_block_that_other_code_may_get
     [
       "yield\nyield 1", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",
@@ -156,6 +162,8 @@ class BlockTypesTest < Minitest::Test
 
   def test_the_yield_still_needs_the_same_self_and_nothing_else
     [
+      packing_list("self").sub("yield self", "def (yield Object.new).stamp; end; yield self"),
+      packing_list("self").sub("def each", "def each(&b)").sub("yield self", "def (b.call(Object.new)).stamp; end; yield self"),
       packing_list("item"),
       packing_list("@current"),
       packing_list("self", "class PackingList; def to_ary = [1, 2]; end"),
