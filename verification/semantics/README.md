@@ -303,3 +303,11 @@ The script prints every additional assumption, keeps nil in the answer,
 checks that the other queries remain unanswered and removes the parameter
 contract as a negative control. These specialized plans do not change the
 regular translation or count as verified application signatures.
+
+Run `bundle exec ruby verification/semantics/line_dependencies.rb` to fix
+two unknown calls in both orders on four fresh copies. Each JSON line
+reports the change from the previous step. `original_matches` measures
+gains against the common starting point. Fixing the last expression first
+introduces a typed decision for Cart#touch. Its later confirmation counts
+only in the step comparison. The original price and label decisions still
+need both edits in either order.
