@@ -19,6 +19,13 @@ module Chain
       end
     end
 
+    def self.generator(calls)
+      names = calls.map(&:name)
+      return :attribute_batch if names.include?(:batch) && names.include?(:generated_attribute_methods)
+      return :association_batch if names.include?(:batch) && names.include?(:generated_association_methods)
+      %i[proc delegate mattr_accessor attr_accessor].find { |name| names.include?(name) } || :call_line
+    end
+
     def reason(key,info)
       path,line,_ = info
       return :unverified_version unless self.class.pinned?(path,@lock)
@@ -30,7 +37,8 @@ module Chain
       nodes = ResponseRoute.nodes(tree.value).select { |n| n.location.start_line == line }
       return :owner_or_duplicate if nodes.grep(Prism::DefNode).any? { |n| n.name.to_s == key.last }
       return :other_def if nodes.any? { |n| Prism::DefNode === n }
-      return :call_line if nodes.any? { |n| Prism::CallNode === n }
+      calls = nodes.grep(Prism::CallNode)
+      return self.class.generator(calls) unless calls.empty?
       :other
     rescue SystemCallError
       :unreadable

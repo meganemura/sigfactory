@@ -5514,3 +5514,11 @@ in calls and two in control expressions. Among 77 misses, 62 have a
 call starting at the reported line, one a same-name def and 14 neither.
 A call at a source location is not necessarily a method generator.
 A memoized result also needs all existing field values accounted for.
+
+### 275. Recorded call-line families
+
+The same locked-body report splits 62 call-line misses by syntax.
+Generated attribute batching 23, association batching seven, proc 15,
+delegate 11 and accessors six (three module and three ordinary).
+All are below 40 individually. The generation site may serve many
+methods with distinct results. Preserve unknown for every such site.
