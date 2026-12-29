@@ -165,6 +165,13 @@ class AssertionsTest < Minitest::Test
     written("assertions", files:, sources: sources, parts:, seen:)
   end
 
+  def test_a_successful_zero_argument_message_does_not_justify_all_inline_lambdas
+    facts = FACTS.merge(returned: returned)
+    [false, true].each do |observed|
+      assert_equal WRITTEN, run_on(seen: facts.merge(lazy_equal_message: observed)).first
+    end
+  end
+
   def test_the_test_helpers_get_the_signatures_the_module_wrote
     text, report = run_on
     assert_equal WRITTEN, text
