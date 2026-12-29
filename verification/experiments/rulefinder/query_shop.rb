@@ -237,3 +237,7 @@ raise unless [nil, tea].reject(&:nil?).all?
 raise if [nil, tea].reject { |x| x }.empty?
 raise unless [false, tea].reject { nil }.one?
 raise unless [false, tea].reject { 0 }.empty?
+
+raise unless [nil].compact.empty? && [nil].compact.all?
+raise if [false].compact.empty? || [false].compact.all?
+raise unless [nil, false, tea].compact.one?
