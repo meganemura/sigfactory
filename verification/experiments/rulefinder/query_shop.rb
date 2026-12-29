@@ -218,3 +218,8 @@ coupled = [[:a, tea, :b], [:b, tea, :a]].map do |events|
 end
 raise unless coupled == [:a, :b]
 raise unless [tea, :a, :b].any? { |x| break x unless x == tea; x } == true
+
+varying = [[tea, :a, :b], [nil, false, :a, :b]].map do |events|
+  events.any? { |x| break x if [:a, :b].include?(x); x }
+end
+raise unless varying == [true, :a]
