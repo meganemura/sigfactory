@@ -6194,3 +6194,16 @@ not necessarily distinct runtime origins. Leading homogeneous groups
 (all/excluding actions/untyped) are no visible call 252/252/97,
 complex call 247/203/79, parameter shape 228/228/119 and receiver
 163/160/72. Mixed reasons affect 181/172/105. No credit.
+
+### 332. Potential incoming sends from indexed gem source
+
+Run gem_incoming.rb with four root/project/probe-directory/gems tuples.
+Scan the 13953 distinct per-app gem Ruby paths in the eager definition
+indexes (2698/2759/4811/3685, zero failed parses or inaccessible paths
+in this subset). For 235 parameter roots affecting 252 targets, require
+a candidate for each root. No matching spelling for at least one root
+172/172/55, spelling only 34/34/15, explicit actuals under Binding.match
+28/28/17, literal-shaped actuals 18/18/10. Include new for initialize.
+The 46 with actuals are optimistic leads within this binding model.
+Receiver identity, generated calls and complete coverage remain open.
+No evidence from runtime values and no credit.
