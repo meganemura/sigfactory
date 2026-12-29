@@ -8335,6 +8335,32 @@ module Sigfactory
       reached = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map(&:reached) }
       # A block keeps the def's self where Ruby's own iterator runs it.
       kept = ->(path, block) { !block.nil? && reached.fetch([path, *block], []).then { |all| all.any? && all.all? { |names| names.any? && names.all? { runs.include?(_1) } } } } #: ^(String, [Integer, String]?) -> bool
+      if (file = ENV["SIGFACTORY_YIELD_COUNTS"]) && !read.empty?
+        counters = Hash.new(0)
+        read.each do |path, (nodes, _)|
+          nodes.select { _1.name == "each" }.each do |found|
+            row = results.find { _1.path == path && _1.line == found.lines.first && _1.name == found.name }
+            if !row
+              counters["not seen"] += 1
+              next
+            end
+            key = [row.owner.to_s, row.name, row.singleton]
+            reason =
+              if !alone.include?(key) then "several definitions"
+              elsif writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name, but: []) then "inherited"
+              elsif !open.include?(key) then "body"
+              elsif found.lines.any? { doubted.include?([row.path, _1]) } then "held line"
+              elsif found.bound.any? { |_, blocks| !blocks.all? { kept.call(row.path, _1) } } then "nested block"
+              elsif !lone.call(key[0]) then "may destructure"
+              elsif found.yields.flatten.any? { |local| types.fetch([path, local], []).empty? } then "missing"
+              elsif found.yields.flatten.any? { |local| types.fetch([path, local], []).include?("untyped") } then "unknown"
+              else "candidate"
+              end
+            counters[reason] += 1
+          end
+        end
+        File.open(file,"a") { _1.puts JSON.generate(counters) }
+      end
       left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
         found = read.dig(row.path, 0)&.find { _1.lines.first == row.line && _1.name == row.name }

@@ -1651,6 +1651,12 @@ module Sigfactory
       project.exact_joins(true)
       exact = project.call_files(paths)
       files = usual.each_with_index.map { |file, i| RenameCalls.agreed(file, exact.fetch(i)) }
+      if (output = ENV["SIGFACTORY_COMPARE_CALLS"])
+        before = usual.each_with_index.map { |file, i| file.merge("path" => paths.fetch(i)) }
+        before.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
+        before.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
+        File.write(output, JSON.generate({"version" => 1, "files" => before.sort_by { _1.fetch("path") }}))
+      end
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
       files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
       files.sort_by! { _1.fetch("path") }
