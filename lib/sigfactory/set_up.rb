@@ -616,11 +616,13 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
-      known = before.to_set { [_1.line, _1.column, _1.id] }
+      # A changed message or another copy at the same position is new.
+      known = before.tally
+      added = after.tally.filter_map { |row, count| row if count > known.fetch(row, 0) }
       left = after.to_set { [_1.line, _1.column, _1.id] }
       @tests.flat_map do |test|
         lines = test.node.location.start_line..test.node.location.end_line
-        next [] if after.any? { lines.cover?(_1.line) && _1.line != lines.begin && !known.include?([_1.line, _1.column, _1.id]) }
+        next [] if added.any? { lines.cover?(_1.line) && _1.line != lines.begin }
 
         before.select { lines.cover?(_1.line) && ReaderTests.nil?(_1) && !left.include?([_1.line, _1.column, _1.id]) }
       end
