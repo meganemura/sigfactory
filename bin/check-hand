@@ -1389,8 +1389,39 @@ module CheckHand
       actual != "nil"
     when RBS::Types::Bases::Bool
       actual != "bool"
+    when RBS::Types::Tuple
+      return true unless value.is_a?(Prism::ArrayNode) && value.elements.size == type.types.size
+
+      type.types.zip(value.elements).any? { |item, node| excludes_stub?(item, stub_value(node), node) }
+    when RBS::Types::Record
+      return true unless value.is_a?(Prism::HashNode)
+
+      entries = stub_entries(value).to_h { |pair| [stub_input(pair.key), pair.value] }
+      type.fields.merge(type.optional_fields).any? do |key, item|
+        input = case key
+                when Symbol then [:symbol_node, key.to_s]
+                when String then [:string_node, key]
+                when Integer then [:integer_node, key]
+                else next false
+                end
+        node = entries[input]
+        node ? excludes_stub?(item, stub_value(node), node) : type.fields.key?(key)
+      end
     when RBS::Types::ClassInstance
       name = type.name.to_s.delete_prefix("::")
+      if name == "Array" && value.is_a?(Prism::ArrayNode) && type.args.one?
+        return value.elements.any? do |element|
+          kind = stub_value(element)
+          kind && excludes_stub?(type.args.first, kind, element)
+        end
+      end
+      if name == "Hash" && value.is_a?(Prism::HashNode) && type.args.size == 2
+        key, item = type.args
+        return stub_entries(value).any? do |pair|
+          excludes_stub?(key, stub_value(pair.key), pair.key) ||
+            excludes_stub?(item, stub_value(pair.value), pair.value)
+        end
+      end
       return !value.is_a?(Prism::TrueNode) if name == "TrueClass"
       return !value.is_a?(Prism::FalseNode) if name == "FalseClass"
       return !value.is_a?(Prism::NilNode) if name == "NilClass"
@@ -1436,8 +1467,8 @@ module CheckHand
     end
   end
 
-  # Only compare the outer class. A matching collection says nothing
-  # about its element types. Do not follow splats or computed elements.
+  # Keep only fixed collections. A splat or computed element may
+  # change the stub before the next call.
   def stub_value(node)
     case node
     when Prism::NilNode then "nil"
@@ -1451,6 +1482,24 @@ module CheckHand
     when Prism::HashNode
       "Hash" if node.elements.all? { _1.is_a?(Prism::AssocNode) && stub_literal?(_1.key) && stub_literal?(_1.value) }
     end
+  end
+
+  # Only the last entry for an equal literal key survives. Compare the
+  # parsed values so 0x10 and 16 agree while :key and "key" differ.
+  def stub_entries(value)
+    value.elements.to_h { |pair| [stub_input(pair.key), pair] }.values
+  end
+
+  def stub_description(value, actual)
+    if value.is_a?(Prism::HashNode) && !value.elements.empty?
+      entries = stub_entries(value)
+      keys = entries.map { stub_value(_1.key) }.uniq.join(" | ")
+      values = entries.map { stub_value(_1.value) }.uniq.join(" | ")
+      return "Hash[#{keys}, #{values}]"
+    end
+    return actual unless value.is_a?(Prism::ArrayNode) && !value.elements.empty?
+
+    "Array[#{value.elements.map { stub_value(_1) }.uniq.join(' | ')}]"
   end
 
   # The argument of expect runs before the matcher. A block passed to
@@ -1603,9 +1652,9 @@ module CheckHand
       next unless actual && excludes_stub?(type, actual, value)
 
       if consumer
-        return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
+        return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{stub_description(value, actual)} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
       end
-      return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+      return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
     end
     nil
   end
@@ -1765,7 +1814,7 @@ module CheckHand
         next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
         next if name != read.name.to_s && !(block_given? && yield(owner, read.name, name))
 
-        "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+        "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
       end
     end
   end

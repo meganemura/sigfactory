@@ -1,0 +1,3 @@
+- Draft checks flag incompatible literal elements in stub arrays, while accepting empty arrays and matching union alternatives.
+- Draft checks compare literal stub hash keys and values with the declared hash type, accounting for overwritten keys.
+- Draft checks compare literal stub results with tuple lengths, element positions and required or optional record fields.
