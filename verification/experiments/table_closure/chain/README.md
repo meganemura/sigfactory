@@ -2882,3 +2882,32 @@ combinations. Compare every prefix including partial batches.
 Unlimited proof size keeps the maximum gap through 393 at 15 in both
 models, but neither sequence reaches 1574. No prefix loses followers
 on these runs. Breakpoints replay on the original graph.
+
+### Preserving future followers
+
+Run reserved_order.rb with the four pairs. Protect each target with at
+least one proof using no potential follower as an input. There are 1594
+such targets. Keep the adaptive prefix until its next decision would
+exceed the allowed number of protected choices. Remove completed rows,
+subtract chosen inputs, reject proofs using any further protected
+choice, then resume adaptive selection.
+
+Every remaining protected target still has a proof containing no target.
+That proof earns positive gain while incomplete if taken as a whole,
+since it cannot forfeit another target. If reduced to a smaller proof
+by minimization the same property holds. The finite positive-batch
+search must therefore cover all protected targets except those directly
+chosen. This guarantees eventual coverage, with no fixed budget bound.
+
+| Reviews | Allowed direct choices | At 393 | First 1574 | Final | Decisions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Individual | 0 | 910 | 1680 | 1600 | 1858 |
+| Individual | 20 | 916 | 1765 | 1580 | 1833 |
+| Shared | 0 | 1011 | 1389 | 1600 | 1539 |
+| Shared | 20 | 1014 | 1453 | 1580 | 1512 |
+
+Without the cap the ordering directly chooses 71 or 57 protected
+targets, exactly the observed shortfall from 1600. With zero allowance
+both sequences reach 1574 three decisions after the exact optimum.
+Choosing 20 improves the early budget but delays the threshold.
+These remain conditional structural predictions.
