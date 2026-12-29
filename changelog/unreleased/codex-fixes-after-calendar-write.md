@@ -1,0 +1,1 @@
+- After a direct mass assignment ending with a clock reading, `sigfactory check` rechecks the next use of that time-zone-aware key without its integer alternative.

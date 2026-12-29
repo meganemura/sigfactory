@@ -788,6 +788,11 @@ module Sigfactory
     # : () -> Hash[String, String]
     def signature_texts: () -> Hash[String, String]
 
+    # A failed recheck or any remaining refusal on the line keeps the
+    # original diagnostic. The files on disk and the signatures stay put.
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_calendar_integers: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The same, but for a nil that a caller hands on. The hints that MissedNils
     # asks for go into a list of their own, from the first reading alone: a
     # pass that reads a file again in other words would take a hint there for a

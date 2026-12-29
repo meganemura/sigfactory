@@ -12,6 +12,7 @@ require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "refusals/calendar_writes"
+require_relative "refusals/calendar_reads"
 require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
 require_relative "guarded"
@@ -2342,6 +2343,28 @@ module Sigfactory
     #: () -> Hash[String, String]
     def signature_texts = Declarations.app_files(@workspace.root).to_h { [_1, text_of(_1).to_s] }
 
+    # A failed recheck or any remaining refusal on the line keeps the
+    # original diagnostic. The files on disk and the signatures stay put.
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_calendar_integers(project, facts, checked)
+      rows = checked.map(&:first).group_by(&:path).select { |_, list| list.any? { CalendarReads.candidate?(_1) } }
+      return checked if rows.empty?
+
+      calls = project.calls(rows.keys).group_by(&:path)
+      edits = {} #: Hash[String, String]
+      asked = {} #: Hash[String, Array[Diagnostic]]
+      ruby_texts(project).slice(*rows.keys).each do |path, text|
+        attempt = CalendarReads.recheck(text, rows.fetch(path), calls.fetch(path, []), facts) or next
+        edits[path], asked[path] = attempt
+      end
+      return checked if edits.empty?
+
+      seen, after = read_again(project, edits, checked)
+      checked.reject do |row, _|
+        seen.key?(row.path) && asked.fetch(row.path).include?(row) && after.none? { _1.path == row.path && _1.line == row.line }
+      end
+    end
+
     # The same, but for a nil that a caller hands on. The hints that MissedNils
     # asks for go into a list of their own, from the first reading alone: a
     # pass that reads a file again in other words would take a hint there for a
@@ -2368,6 +2391,7 @@ module Sigfactory
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
       found = without_given_paths(project, found)
+      found = without_calendar_integers(project, facts, found)
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
