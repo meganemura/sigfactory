@@ -5362,3 +5362,15 @@ or values, so equality is not dispatch proof. Defer below 40.
 Rounds 251-260 left the score unchanged. Transfer sharing and name
 uniqueness have little reach. Next separate the impact of review costs
 from that of missing value inputs on the unresolved population.
+
+### 261. Partition the gap at fixed decisions
+
+Run gap_partition.rb with current audit projects. In eight structural
+replays grant unpaid reviews R, unpaid external contracts E and/or
+remove non-token stops S while retaining all other conjuncts. Counts
+are disjoint minimal relaxation sets, not verified types. In order
+all / excluding actions / current untyped, R 120/118/59, E 50/50/15,
+S 1558/1478/613, RE 296/285/92, RS 379/363/177, ES 14/14/9,
+RES 31/30/13. Residual 5/4/3, missing 11/11/1, paid targets
+174/172/86 and baseline 1296/1024/262 complete 3934/3549/1330.
+Even granting R and E together adds only 466 at this fixed selection.
