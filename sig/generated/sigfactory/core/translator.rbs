@@ -283,6 +283,8 @@ module Sigfactory
 
       @defined_constants: Set[String]
 
+      @declared_owners: Set[String]
+
       @havocs: Array[Havoc]
 
       @const_aliases: Array[ConstAlias]

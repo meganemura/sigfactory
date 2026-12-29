@@ -401,4 +401,23 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_indirect_mixin_dispatch_and_computed_class_aliases
+    mixin = "module Mix; def put; @x = :bad; end; end"
+    sources = ["alias add extend", "alias_method :add, :extend"].map do |decl|
+      "#{mixin}; class Cart; #{decl}; def read; @x = 1.5; add Mix; put; @x; end; end"
+    end
+    %w[include prepend].each do |operation|
+      sources << "#{mixin}; class Cart; class << self; alias add #{operation}; end; add Mix; def read; @x = 1.5; put; @x; end; end"
+    end
+    ["(Cart)", "true ? Cart : nil", "begin; Cart; end", "Cart || nil"].each do |rhs|
+      sources << "class Cart; def read; @x = 1.5; put; @x; end; end; Alt = #{rhs}; class Alt; def put; @x = :bad; end; end"
+    end
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    sources.each do |source|
+      rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source })
+      rows.each { |row| assert_nil row.derived, source }
+    end
+  end
 end

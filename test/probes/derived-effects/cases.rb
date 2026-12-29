@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["alias of extend", "module Mix; def put; @x = :bad; end; end; class Cart; alias add extend; def read; @x = 1.5; add Mix; put; @x; end; end", "Cart.new.read", "Cart#read"],
+  ["computed class alias", "class Cart; def read; @x = 1.5; put; @x; end; end; Alt = (Cart); class Alt; def put; @x = :bad; end; end", "Cart.new.read", "Cart#read"],
   ["instance extension", "module Mix; def put; @x = :bad; end; end; class Cart; def read; @x = 1.5; extend Mix; put; @x; end; end", "Cart.new.read", "Cart#read"],
   ["aliased namespace", "module Outer; module Sub; end; end; Alt = Outer; module Alt::Sub; def put; @x = :bad; end; end; class Cart; include Outer::Sub; def read; @x = 1.5; put; @x; end; end", "Cart.new.read", "Cart#read"],
   ["relative mixin", "module Mix; end; module Outer; module Mix; def put; @x = :bad; end; end; class Cart; include Mix; def read; @x = 1.5; put; @x; end; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],

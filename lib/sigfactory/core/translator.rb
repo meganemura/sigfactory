@@ -45,6 +45,7 @@ module Sigfactory
       # @rbs @aliases: Array[AliasDef]
       # @rbs @const_aliases: Array[ConstAlias]
       # @rbs @havocs: Array[Havoc]
+      # @rbs @declared_owners: Set[String]
       # @rbs @defined_constants: Set[String]
       # @rbs @defined_methods: Set[Symbol]
       # @rbs @attr_writers: Hash[String, Set[String]]
@@ -265,6 +266,7 @@ module Sigfactory
         @aliases = [] #: Array[AliasDef]
         @exact_results = Set.new
         @body_names = Hash.new { |h, k| h[k] = Set.new }
+        @declared_owners = Set.new
         @defined_constants = Set.new
         @defined_methods = Set.new
         @attr_writers = Hash.new { |h, k| h[k] = Set.new }
@@ -334,6 +336,7 @@ module Sigfactory
             record_havoc("unresolved_namespace", node.constant_path)
           end
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
+          @declared_owners << inner.join("::")
           @defined_constants << inner.join("::")
           node.compact_child_nodes.each do |child|
             collect_defined_methods(child, inner, enclosing_method, child.equal?(node.body))
@@ -466,14 +469,16 @@ module Sigfactory
         when Prism::ConstantWriteNode
           rhs = translate_node(node.value, nesting)
           target = constant_name(node.value)
+          full_name = (nesting + [node.name.to_s]).join("::")
+          # A computed value can also be a class or module. Equality of
+          # A and B alone would still not merge A::Child with B::Child.
+          if (!target && @declared_owners.include?(full_name)) ||
+             @declared_owners.any? { |name| name.start_with?("#{full_name}::") }
+            return record_havoc("unresolved_namespace", node)
+          end
           if target
             if !literal_parent?(node.value) || shadowed_reference?(node.value.slice, nesting)
               return record_havoc("unresolved_namespace", node.value)
-            end
-            full_name = (nesting + [node.name.to_s]).join("::")
-            # Unioning A and B alone does not merge A::Child with B::Child.
-            if @defined_constants.any? { |name| name.start_with?("#{full_name}::") }
-              return record_havoc("unresolved_namespace", node)
             end
             @const_aliases << ConstAlias.new(name: full_name, target: target)
           end
@@ -992,7 +997,7 @@ module Sigfactory
 
       def indirect_dispatch?(name)
         CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name) ||
-          %i[reduce inject].include?(name)
+          MIXIN_CALLS.include?(name) || %i[reduce inject alias_method].include?(name)
       end
 
       def meta_name?(name)
