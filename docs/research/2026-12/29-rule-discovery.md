@@ -737,3 +737,21 @@ Run ruby key_screen.rb with the round 71 roots. Read db/schema.rb from each pinn
 All twelve simple slots use a raw symbol lookup on params with no conversion at the argument. No local expression establishes a scalar. The same lookup syntax permits a list, so even conventional key evidence would not select the single-record overload. Route constraints and earlier guards are outside this screen. Seven receivers are calls (including the only product-matched slot). Five have conventional model and table hints, all uncompared. Eleven lack the fourth product signature, still absent from the artifact query. These blockers overlap. No slot has both premises verified.
 
 Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. Defer the single-record specialization. For the ten-round review, measure the residual product-unknown pool after the receiver, local and argument screens by slot kind and exit form. Decide which missed flow to rank next without merging unrelated small pairs.
+
+### Round 80 — Ten-round review, which slots have no pair?
+
+Run ruby residual.rb with the same pinned roots and product artifacts. All ten slot and screen test scripts passed. Partition each pool once by first hit, preserving the round 71 denominator. An edge is an optimistic candidate, never evidence of a type.
+
+| First screen | Returns | Parameters | Fields | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Receiver | 150 | 26 | 72 | 248 |
+| Additional local | 17 | 4 | 6 | 27 |
+| Additional argument | 52 | 1 | 18 | 71 |
+| No edge | 139 | 209 | 72 | 420 |
+| Matched pool | 358 | 240 | 168 | 766 |
+
+The fourth source-only control partitions into 344, 17, 168 and 821 respectively. Do not add those to the matched counts. Residual returns include 23 block calls, 23 explicit-receiver calls without blocks and 20 if tails. Of 72 fields, 38 have one local-read RHS. Of 209 parameters, 108 have no indexed caller witness. A same-name local appears as receiver of one distinct operation for 51 and at least two for 25. These counts can include shadowing and reassignment. Of the 76 with receiver uses, 45 have a syntactic caller witness.
+
+Review of rounds 71–80: no progress toward 40 on the measured lower bound. Matched A 0 to 0 and B 0 to 0. The three forward screens reached 346 distinct slots, but prior art, competing inputs and absent dispatch evidence prevented credit. No new grammar or theory this round. Reference 56 pairs, seven additional principles and 49 examples.
+
+Change the question to which incoming calls feed a parameter used as a receiver, retaining the formal position and requiring a local binding check. Rank distinct slots before synthesis. A use alone cannot justify a nominal type. Preserve the separation between caller evidence and use constraints, without solving the global graph.
