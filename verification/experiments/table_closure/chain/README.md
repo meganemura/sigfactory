@@ -5144,3 +5144,17 @@ external contracts (429) and missing callers (271). Another 69 have
 a tag and a directly unanchored input. Their removal cascades to
 14 more. Only this last group of 83 can benefit from testing unknown
 incoming values against a tag already visible at the destination.
+
+### 242. Guards at partially anchored joins
+
+Run join_guards.rb. In a separate B scenario, treat each unanchored
+input to an anchored target as a leak there. Do not infer a type for
+the input itself. The 83 extra candidates require 70 extra logical
+guards on 107 incoming obligations. One downstream target has its
+own leak. Support sizes among the 70 are 55 singles, 11 pairs, two
+triples, one four and one five. The whole scenario has 479 guards
+on 633 obligations and 532 supported candidates. Only 25 of the
+83 are outside the no-A score (25 excluding actions, nine product
+untyped). Excluding dependence on nil-only checks leaves 16 new
+checks and 19 candidates, of which six are outside the baseline
+(six excluding actions, two product untyped). Defer this scenario.
