@@ -7645,3 +7645,30 @@ have unknown external or dynamic possibilities. No finite set,
 waiver, guard or credit. Next compare the benefit of multi-selector
 requirements across the full open parameter cohort, keeping individual
 selectors separate from requirements on a single execution path.
+
+### 426 — Incremental discrimination from selector intersections
+
+Run selector_gain.rb with the entry_dispatch arguments. Screen all
+818 open parameters, separating 22 with same-name local writes or
+targets. For each nonempty intersection ask whether any individual
+selector already yields that exact recorded class mask. An empty
+intersection is not a successful narrowing.
+
+| Outcome | All syntactic uses | Restricted prefix |
+| --- | ---: | ---: |
+| No depth-zero receiver selector | 433 | 531 |
+| Empty mask | 2 | 0 |
+| Singleton from one selector | 49 | 27 |
+| Singleton requiring intersection | 7 | 3 |
+| Narrower but still multiple | 43 | 15 |
+| Multiple with no extra discrimination | 262 | 220 |
+| Possible rewrite | 22 | 22 |
+
+120/120/34 have multiple names across all uses, 40/40/2 in the
+prefix. Joint-only singletons cover 7/7/1 and 3/3/0 respectively.
+Syntactic calls can occur on mutually exclusive paths. Neither
+screen proves execution or exhausts dynamic receivers. No newly
+finite set, guard or credit. Three flat rounds end selector screens.
+Next switch to B across all target kinds: measure the loss caused
+by rejecting mixed nominal joins versus missing value evidence,
+retaining each alternative and keeping checks outside the score.
