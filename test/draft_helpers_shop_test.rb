@@ -783,6 +783,27 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 4, shapes.size, shapes.join
         assert_equal %w[4 8 12 16], shapes.map { _1[/parcel_probe_spec\.rb:(\d+): Review/, 1] }
         assert_empty check.call(["Symbol", "Integer", "bool", "([String] | [String, Integer?] | { ?state: String, ?size: Integer? })"])
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "returns a missing label in a list" do
+              allow(ParcelProbe).to receive(:label).and_return([{ label: nil }])
+              ParcelProbe.label
+            end
+            it "returns a present label in a list" do
+              allow(ParcelProbe).to receive(:label).and_return([{ label: "paid" }])
+              ParcelProbe.label
+            end
+            it "returns an empty list" do
+              allow(ParcelProbe).to receive(:label).and_return([])
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        nested = check.call(["Symbol", "Integer", "bool", "Array[{ label: String }]"], saved: "before")
+        assert_equal 1, nested.size, nested.join
+        assert_includes nested.first, "Array[Hash[Symbol, nil]]"
+        assert_empty check.call(["Symbol", "Integer", "bool", "Array[{ label: String? }]"], saved: "before")
       end
     end
   end

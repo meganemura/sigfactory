@@ -1,0 +1,1 @@
+- Check fixed nested arrays and hashes in stub results against draft return types.

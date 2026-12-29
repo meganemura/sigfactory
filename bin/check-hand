@@ -1478,9 +1478,9 @@ module CheckHand
     when Prism::SymbolNode then "Symbol"
     when Prism::FloatNode then "Float"
     when Prism::ArrayNode
-      "Array" if node.elements.all? { stub_literal?(_1) }
+      "Array" if node.elements.all? { stub_value(_1) }
     when Prism::HashNode
-      "Hash" if node.elements.all? { _1.is_a?(Prism::AssocNode) && stub_literal?(_1.key) && stub_literal?(_1.value) }
+      "Hash" if node.elements.all? { _1.is_a?(Prism::AssocNode) && stub_literal?(_1.key) && stub_value(_1.value) }
     end
   end
 
@@ -1494,12 +1494,12 @@ module CheckHand
     if value.is_a?(Prism::HashNode) && !value.elements.empty?
       entries = stub_entries(value)
       keys = entries.map { stub_value(_1.key) }.uniq.join(" | ")
-      values = entries.map { stub_value(_1.value) }.uniq.join(" | ")
+      values = entries.map { stub_description(_1.value, stub_value(_1.value)) }.uniq.join(" | ")
       return "Hash[#{keys}, #{values}]"
     end
     return actual unless value.is_a?(Prism::ArrayNode) && !value.elements.empty?
 
-    "Array[#{value.elements.map { stub_value(_1) }.uniq.join(' | ')}]"
+    "Array[#{value.elements.map { stub_description(_1, stub_value(_1)) }.uniq.join(' | ')}]"
   end
 
   # The argument of expect runs before the matcher. A block passed to

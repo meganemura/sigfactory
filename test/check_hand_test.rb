@@ -485,6 +485,19 @@ class CheckHandTest < Minitest::Test
     refute conflicts.call('[1]', "[Integer, String] | Array[Integer]")
   end
 
+  def test_nested_stub_results_require_fixed_keys_and_values
+    parse = ->(source) { Prism.parse(source).value.statements.body.first }
+    node = parse.call('{labels: [["paid"], [nil]]}')
+    kind = CheckHand.stub_value(node)
+    assert_equal "Hash", kind
+    assert CheckHand.excludes_stub?(RBS::Parser.parse_type("{ labels: Array[Array[String]] }"), kind, node)
+    refute CheckHand.excludes_stub?(RBS::Parser.parse_type("Hash[Symbol, Array[Array[String?]]]"), kind, node)
+    refute CheckHand.stub_value(parse.call('[{labels: [lookup]}]'))
+    refute CheckHand.stub_value(parse.call('[{labels: [*more]}]'))
+    refute CheckHand.stub_value(parse.call('[{labels: {**more}}]'))
+    refute CheckHand.stub_value(parse.call('[{[1] => nil}]'))
+  end
+
   def test_only_surviving_literal_hash_entries_can_contradict_a_stub
     conflicts = lambda do |source, draft|
       value = Prism.parse(source).value.statements.body.first
