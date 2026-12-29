@@ -127,7 +127,32 @@ class NominalArgumentsTest < Minitest::Test
     assert_empty check.call("return 1 if ok; x = item; x.price")
   end
 
+  def test_review_with_trailing_options
+    id = "m:::Shop#run"
+    root = "m:::Shop#item"
+    fee = "review:" + JSON.generate([id,0,0])
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
+      "methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"],"item"=>["/runbox/app/shop.rb",3,"item"]}}}}
+    run = lambda do |args,late = Set.new|
+      tree = Prism.parse("class Shop\n def price; external; end\n def item(key,options); external; end\n def run; item(#{args}).price; end\nend").value
+      graph = Chain::Graph.new
+      graph.add(root,:return,literal: "::Shop")
+      graph.add(id,:return,source: root,requires: [:free_result])
+      graph.add(id,:gate,source: fee)
+      graph.add("m:::Shop#price",:return,stop: :outside)
+      scan = Chain::NominalArguments.new(table,late)
+      result = scan.apply([graph],tree,[[6,"/shop.rb",0]],nil).first
+      assert_nil result.close[id]
+      scan.review_routes[fee]
+    end
+    assert_equal "m:::Shop#price",run.call("1, tax: true")
+    assert_nil run.call("tax: true")
+    assert_nil run.call("1, **opts")
+    assert_nil run.call("1, tax: true",Set[["Shop","item"]])
+  end
+
   def test_review_through_typed_field
+
 
     id = "m:::Shop#run"
     root = "v:::Shop@item"

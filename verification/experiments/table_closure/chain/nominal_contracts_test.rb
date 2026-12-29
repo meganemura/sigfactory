@@ -188,7 +188,7 @@ class NominalContractsTest < Minitest::Test
       tree = Prism.parse("def price(#{params}); true; end; price(#{args})")
       assert tree.success?
       d,call = tree.value.statements.body
-      scan.gem_shape?(d.parameters,call)
+      scan.positional_shape?(d.parameters,call)
     end
     assert check.call("options","id: 1, tax: true")
     assert check.call("id, options = {}","1, **{tax: true}")

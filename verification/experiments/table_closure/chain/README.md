@@ -9127,3 +9127,19 @@ still selected 72 reviews. One parameter left the follower set and a
 method entered. Neither was the rewritten row. No concrete type changes.
 Base 399, followers 946, 1073 excluding actions, 266 currently untyped,
 12 signatures, legacy 1300. Next verify receiver-producing calls.
+
+### 539 — verify receiver producers taking an options hash
+
+For an implicit or self call producing a known receiver, verify the
+indexed definition and positional shape including a trailing keyword
+hash. Require the same producer as the recorded root. No hash contents
+are inferred. Shop checks the resulting callee dependency, wrong arity,
+dynamic expansion and a late producer override.
+
+Two identical fixed-input replays. Replaced review paths rose from one
+to four. Selected checks fell from 72 to 69, with four A decisions, 144
+external and 176 slot decisions. All 399 base results and 946 previous
+followers remained. Two new conditional followers give 1347 total,
+1075 outside actions and 267 currently untyped. No unconditional gain,
+new concrete labels or new signatures (12). Both gains are structural;
+no additional product type comparison was possible. Legacy 1300/1028/262.

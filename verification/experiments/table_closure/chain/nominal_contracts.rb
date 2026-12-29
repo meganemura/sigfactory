@@ -289,7 +289,7 @@ module Chain
       bodies
     end
 
-    def gem_shape?(params,call)
+    def positional_shape?(params,call)
       bindings = nominal_bindings(params,call)
       return true if Hash === bindings
       return false unless bindings == :hash_conversion && params.keywords.empty? && !params.keyword_rest
@@ -351,7 +351,7 @@ module Chain
       end
       if call
         return :generated unless Prism::DefNode === d
-        return :shape unless gem_shape?(d.parameters,call)
+        return :shape unless positional_shape?(d.parameters,call)
         exits = [d.body] + nodes.grep(Prism::ReturnNode)
         # Only direct assignments dominate later reads. Include captured
         # and compound writes in the exclusion check, even inside blocks.

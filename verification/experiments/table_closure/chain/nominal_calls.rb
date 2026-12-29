@@ -75,6 +75,7 @@ module Chain
       line = definition.location.start_line
       _,file,start = locations.find { |limit,*| limit >= line }
       return unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
+      return yield(dest,definition.parameters) if block_given?
       params = definition.parameters
       bindings = nominal_bindings(params,call)
       [dest,bindings] if Hash === bindings
