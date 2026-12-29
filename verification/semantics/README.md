@@ -205,8 +205,15 @@ remain outside the theorem. No application parameter is changed.
 The source control in `argument_inventory_test.rb` reads one ordinary
 definition and gathers direct sends with the same name across all input
 files. It rejects visible indirect dispatch conservatively, including
-unrelated aliases and super calls. Only an explicit
+aliases of the requested name and super calls in that method. Only an explicit
 `H_all_callers_covered:<name>` premise enables a conditional answer.
 The premise covers receiver resolution, indirect callers, code outside
 the inventory and Ruby argument binding. No such claim is made for Shop
 as a whole. This control is independent of the shipped inference rounds.
+
+Run `bundle exec ruby verification/semantics/shop_arguments.rb` for the
+Shop source inventory. It counts every instance definition without an
+explicit receiver that has just one required positional parameter and no
+other parameter, including duplicate names. A missing direct send does
+not establish that there is no caller. These counts do not measure all
+application parameters or compare against signature files.

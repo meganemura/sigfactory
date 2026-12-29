@@ -31,5 +31,6 @@ Stats targets/test_calls.rb
 TreeDigest contracts/shipped.rb
 TreeDigest dependencies/tree_digest.rb
 Trees semantics/argument_inventory.rb
+Trees semantics/shop_arguments.rb
 TypeBreakdown targets/declaration_coverage.rb
 TypeBreakdown targets/pages_sample.rb

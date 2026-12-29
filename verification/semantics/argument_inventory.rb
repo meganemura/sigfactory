@@ -19,15 +19,26 @@ module ArgumentInventory
       parsed = Sigfactory::Trees.parse(source)
       return { refused: "parse error" } unless parsed.success?
 
-      pending = [parsed.value]
+      pending = [[parsed.value, nil]]
       until pending.empty?
-        node = pending.pop
-        pending.concat(node.compact_child_nodes.reverse)
+        node, enclosing = pending.pop
+        enclosing = node.name if node.is_a?(Prism::DefNode)
+        node.compact_child_nodes.reverse_each { |child| pending << [child, enclosing] }
         case node
         when Prism::DefNode
           defs << node if node.name == name
-        when Prism::AliasMethodNode, Prism::SuperNode, Prism::ForwardingSuperNode
-          return { refused: "indirect dispatch" }
+        when Prism::AliasMethodNode
+          names = [node.new_name, node.old_name]
+          unless names.all? { _1.is_a?(Prism::SymbolNode) && _1.unescaped != name.to_s }
+            return { refused: "indirect dispatch" }
+          end
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          return { refused: "indirect dispatch" } unless enclosing && enclosing != name
+        when Prism::BlockArgumentNode
+          symbol = node.expression
+          if symbol.is_a?(Prism::SymbolNode) && symbol.unescaped == name.to_s
+            return { refused: "indirect dispatch" }
+          end
         when Prism::CallNode
           if %i[send __send__ public_send method public_method alias_method define_method].include?(node.name)
             return { refused: "indirect dispatch" }
@@ -35,7 +46,9 @@ module ArgumentInventory
           next unless node.name == name
 
           args = node.arguments&.arguments
-          return { refused: "unsupported call" } unless args&.size == 1 && !node.block && LITERALS.include?(args.first.class)
+          return { refused: "call with block" } if node.block
+          return { refused: "wrong arity" } unless args&.size == 1
+          return { refused: "unsupported #{args.first.type}" } unless LITERALS.include?(args.first.class)
 
           program = Sigfactory::Semantics::Translator.new.translate(args.first.slice)
           return { refused: "opaque expression" } unless program.havocs.empty?
@@ -57,6 +70,7 @@ module ArgumentInventory
   def compare(texts, name, hypotheses: [])
     inventory = scan(texts, name)
     return inventory if inventory.key?(:refused)
+    return { refused: "no direct calls" } if inventory.fetch(:expressions).empty?
     return { refused: "caller coverage unconfirmed" } unless hypotheses.include?(inventory.fetch(:premise))
 
     args = inventory.fetch(:expressions).map { Sigfactory::PlanReader.expr(_1) }

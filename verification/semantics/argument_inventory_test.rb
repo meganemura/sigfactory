@@ -7,6 +7,15 @@ class ArgumentInventoryTest < Minitest::Test
   SHOP = "class Cart; def add(count); count; end; end"
   GIVEN = ["H_all_callers_covered:add"].freeze
 
+  def test_only_unrelated_literal_aliases_and_super_are_skipped
+    other = "class Label; def title; super; end; alias caption title; end"
+    assert_equal "::Integer", answer("cart.add(1); #{other}")[:conditional]
+    assert_equal "indirect dispatch", answer("cart.add(1); items.each(&:add)")[:refused]
+    assert_equal "indirect dispatch", answer("cart.add(1)", "def add(n); super; end")[:refused]
+    assert_equal "indirect dispatch", answer("cart.add(1); alias add total")[:refused]
+  end
+
+
   def answer(calls, definition = SHOP, hypotheses: GIVEN)
     ArgumentInventory.compare({ "cart.rb" => definition, "shop.rb" => calls }, :add, hypotheses:)
   end
