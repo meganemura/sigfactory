@@ -7725,3 +7725,29 @@ removed, no B checks installed. Defer exact overlap below 40.
 Unindexed rows split into returns 270/223/123, parameters 263/263/109
 and fields 121/121/58. Next test whether explicit return paths and
 branch tails can restore complete input sets for the 270 returns.
+
+### 429. Return paths missing from the simple expression index
+
+OpaqueExits.report(data,roots,projects) revisits the 270 unindexed
+returns in the frozen opaque cohort. Collect explicit returns even in
+discarded statements, implicit nil arms, case arms, rescue paths and
+both short-circuit operands. Check the visited returns against the AST.
+This is a syntactic overapproximation of normal exits. It does not
+establish reachability, receiver identity or the result of a send.
+
+| Nonliteral inputs or reason for exclusion | All | Excluding action returns | Product untyped |
+|---|---:|---:|---:|
+| Calls only |217|174|89|
+| Local or field reads only |10|10|4|
+| Both |3|3|3|
+| Unsupported tail |20|18|16|
+| Unvisited return |11|9|6|
+| Control flow excluded |9|9|5|
+
+230/187/96 have indexed exit shapes. Zero have only literal exits.
+The 217 split into 177/137/58 with blocks on all call expressions
+(including block arguments), 32/29/23 without and 8/8/8 mixed.
+A return inside an iterator may bypass the apparent final expression.
+Keep such rows unknown. No guard, waiver or score change. Close the
+three-round opaque input screen. Next examine result contracts of
+block-taking methods, distinguishing receiver, block and wrapper results.

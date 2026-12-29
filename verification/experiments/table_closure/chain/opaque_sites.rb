@@ -61,6 +61,7 @@ module Chain
         scan = new
         scan.scan(Prism.parse(Input.read(roots.fetch(i))).value)
         labels,delta = partition(scan.sites(wanted))
+        yield i,scan,labels if block_given?
         labels.each { |id,label| groups[label] << [i,id] }
         labels.each { |id,label| groups[[:unindexed,id[0]]] << [i,id] if label == :unindexed }
         delta
