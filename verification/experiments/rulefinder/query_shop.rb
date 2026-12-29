@@ -208,3 +208,7 @@ results = (0..2).map do |i|
   [0, tea].insert(i, :stop).one? { |v| break :payload if v == :stop; v }
 end
 raise unless results == [:payload, :payload, false]
+
+raise unless [:a, :b, tea].any? { |x| break x } == :a
+raise unless [:b, :a, tea].any? { |x| break x } == :b
+raise unless [tea, :b, :a].any? { |x| break x if x != tea; x } == true
