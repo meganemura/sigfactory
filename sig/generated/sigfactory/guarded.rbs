@@ -293,8 +293,8 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]
     def self.nameless: (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[ String?, String? | :block | Facts::ActionCallback ], Set[Symbol?]]
 
-    # : (String?, Integer, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
-    def self.predicate_effects: (String?, Integer, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
+    # : (String?, Integer, Set[Symbol?], ^(Symbol, ?Symbol) -> bool) -> void
+    def self.predicate_effects: (String?, Integer, Set[Symbol?], ^(Symbol, ?Symbol) -> bool) -> void
 
     # : (Prism::Node) -> Prism::Node
     def self.option_body: (Prism::Node) -> Prism::Node
@@ -304,8 +304,8 @@ module Sigfactory
 
     # Conditions can be lists. A value supplied by another expression may
     # be an arbitrary callable, so there is no bound on what it can write.
-    # : (Prism::Node, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
-    def self.callback_option: (Prism::Node, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
+    # : (Prism::Node, Set[Symbol?], ^(Symbol, ?Symbol) -> bool) -> void
+    def self.callback_option: (Prism::Node, Set[Symbol?], ^(Symbol, ?Symbol) -> bool) -> void
 
     # A method can put its controller among the parameters, including
     # through a local or a multi-line expression. A call on self alone
@@ -344,11 +344,16 @@ module Sigfactory
     # : (Prism::Node?, Symbol) -> bool
     def self.receiver_rooted_at?: (Prism::Node?, Symbol) -> bool
 
+    # Mutating the contents of a literal array does not turn the array
+    # itself into self. This evidence only covers sends without a block.
+    # : (Array[String], Assigned::Code, String, Symbol, Set[String]) -> bool
+    def self.container_receiver?: (Array[String], Assigned::Code, String, Symbol, Set[String]) -> bool
+
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
     # the container to another writer before a symbol block iterates.
-    # : (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
-    def self.literal_receiver?: (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
+    # : (Array[String], Symbol, bool, String?, Set[String], Assigned::Code, ?container: bool) -> bool
+    def self.literal_receiver?: (Array[String], Symbol, bool, String?, Set[String], Assigned::Code, ?container: bool) -> bool
 
     # A direct send to the sole element parameter is the block form
     # of map(&:name). Only skip that send, never its siblings.
@@ -370,8 +375,8 @@ module Sigfactory
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs found: Set[Symbol?]
-    # : (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
-    def self.in_callback: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
+    # : (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?Symbol) -> bool) -> void
+    def self.in_callback: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?Symbol) -> bool) -> void
 
     # Whether the class is one that no controller descends from: it names a
     # class above it, and neither is one of theirs by its last name.

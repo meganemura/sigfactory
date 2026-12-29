@@ -210,11 +210,19 @@ class GuardedTest < Minitest::Test
     refute held.("before_action { ENV.fetch('PATH', self).reset_parcel }")
     receiver = "before_action { @tags.reset_parcel }; def setup; @tags = []; end"
     assert held.(receiver)
+    %w[@tags tags].each do |target|
+      setup = "def clear = @parcel = nil; def tags = @tags; def setup; @tags = []; @tags << self; end"
+      assert held.("before_action { #{target}.clear }; #{setup}")
+      refute held.("before_action { #{target}.clear }; #{setup.sub('@tags = []', '@tags = self')}")
+    end
     assert held.(receiver.sub("@tags.reset_parcel", "@tags.sort.reset_parcel"))
     mapped = receiver.sub("@tags.reset_parcel", "@tags.map(&:reset_parcel)")
     assert held.(mapped)
     %w[map! collect!].each { |name| refute held.("#{mapped}; def change; @tags.#{name} { self }; end") }
     assert held.(receiver.sub("@tags.reset_parcel", '@tags.join(",").reset_parcel'))
+    ["(@tags ||= []) << actor", "(@tags = []) << actor", "list = (@tags = []); list << actor"].each do |setup|
+      refute held.("before_action { #{setup}; @tags.each { |x| x.reset_parcel } }; def actor = self"), setup
+    end
     assert held.("before_action { (@tags ||= %w[a]).map(&:reset_parcel) }")
     assert held.("TAGS = %w[a].freeze; before_action { TAGS.map(&:reset_parcel) }")
     refute held.("before_action { params[:tags] = [itself]; params[:tags].each { |tag| tag.reset_parcel } }")
