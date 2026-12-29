@@ -26,6 +26,12 @@ on:
       - "test/check_hand_test.rb"
       - "test/typing_list_test.rb"
       - "test/typing_loss_test.rb"
+      # The PR matrix runs changed Shop suites. Reviews compares probe
+      # cases on main, even when the test workflow does not start.
+      - "test/check_hand_shop_test.rb"
+      - "test/draft_helpers_shop_test.rb"
+      - "test/probes/*/cases.rb"
+      - "test/probes/*/*_cases.rb"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
   # job selects checks when ready. A draft publishes no required check.
@@ -77,7 +83,9 @@ jobs:
       checked: ${{ steps.preflight.outcome == 'success' }}
       probes: ${{ steps.paths.outputs.probes }}
       notes: ${{ steps.paths.outputs.notes }}
+      standalone: ${{ steps.paths.outputs.standalone }}
       smoke: ${{ steps.paths.outputs.smoke }}
+      probe_smoke: ${{ steps.paths.outputs.probe_smoke }}
       collection: ${{ steps.paths.outputs.collection }}
       verified: ${{ steps.paths.outputs.verified }}
     steps:
@@ -172,6 +180,21 @@ jobs:
                 esac
               done < "$paths"
               echo "smoke=$smoke" >> "$GITHUB_OUTPUT"
+              # A workflow edit alongside the architecture or proof jobs
+              # still exercises the probe command. None of those jobs'
+              # sources feed the generator. Keep the test matrix separate.
+              probe_smoke="$smoke"
+              if grep -zFxq '.github/workflows/ci.yml' "$paths"; then
+                wiring='^([.]github/workflows/ci[.]yml|Archspec[.]rb|bin/lane|test/probes/[^/]+/README[.]md|verification/README[.]md)\z'
+                proofs='^(verification/(architecture|semantics|lean)|lean_to_ruby)/[^/]+\z'
+                if grep -zqvP "$wiring|$proofs" "$paths"; then
+                  :
+                elif [ "$?" = 1 ]; then
+                  probe_smoke=true
+                fi
+              fi
+              echo "probe_smoke=$probe_smoke" >> "$GITHUB_OUTPUT"
+
               # The types of gems and Rails read otherwise beside an installed
               # collection, and no other job installs one. A change to such a
               # type once passed here and turned main red, unseen for 90
@@ -204,6 +227,17 @@ jobs:
                 tests=false
                 probes=false
                 echo "tools=true" >> "$GITHUB_OUTPUT"
+              fi
+              # The architecture rules inspect lib and lean_to_ruby. The
+              # derived checker also reads the Shop and probe inputs. Only
+              # skip these jobs for known independent reports and notes.
+              writing='^(docs/.*|changelog/unreleased/[^/]+|[.]agents/skills/[^/]+/SKILL)[.]md\z'
+              if [ "$tools" = true ]; then
+                echo "standalone=true" >> "$GITHUB_OUTPUT"
+              elif grep -zqvP "$writing|$reports" "$paths"; then
+                :
+              elif [ "$?" = 1 ]; then
+                echo "standalone=true" >> "$GITHUB_OUTPUT"
               fi
             fi
           fi
@@ -420,7 +454,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 3 || 20 }}
       matrix:
-        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]') }}
+        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.probe_smoke == 'true' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]') }}
     env:
       # A path with .. in it is one that actions/cache refuses with a warning.
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
@@ -656,7 +690,8 @@ jobs:
       - run: bundle exec bin/business-shop
 
   derivation:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: needs.changes.outputs.standalone != 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -705,7 +740,8 @@ jobs:
           bundle exec steep check -j 1
 
   architecture:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: changes
+    if: needs.changes.outputs.standalone != 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/verification/architecture/Gemfile
