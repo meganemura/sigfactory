@@ -131,3 +131,55 @@ return values remain unknown. Multiple steps on a line share the name.
 A missing location, parse failure or unresolved superclass stays opaque.
 No line premise is proved here. A conditional match must never be counted
 as an unconditional match or used to change the signatures.
+
+### Checking a change before running tests
+
+Run `bundle exec ruby verification/semantics/shop_change.rb` with the
+Shop bundle installed. Two disposable Rails copies enable inference and
+test checking. Only the second allows ShippingLabel#code to return nil.
+The check must report both unsafe sends (one in the model, one in its
+test) and neither safe navigation. Unrelated diagnostics must stay
+identical. The command boots the fixture for facts and never runs its
+test suite. Reading test sources for inference alone does not enable
+test diagnostics.
+
+Run `bundle exec ruby verification/semantics/line_change.rb` for the
+separate one-line experiment on a minimal Ruby shop. It prints the line,
+matches that require a frame assumption, matches for the same existing
+types after replacing the opaque expression, and the remaining named
+premises. The replacement is a control in the invented fixture. It does
+not establish that the original expression was harmless. The result
+measures a dependency of the checker, not a runtime call graph.
+
+The Rails experiment also runs `sigfactory assumed --json` on the test
+file. A call left to the test is listed in `test_premises`. It is a risk
+that needs review, even if the usual check does not print it.
+
+For two completed runs on the same paths and stable line numbers, save
+the JSON lines from `sigfactory check --json --no-baseline` and
+`sigfactory assumed --json` in each copy. Enable test checking in both.
+Use the same scope and checker. Verify the exit statuses before comparing
+the files. An empty output cannot distinguish a failed process from a
+clean run. Then run:
+
+```sh
+bundle exec ruby verification/semantics/change_findings.rb \
+  before.check before.assumed after.check after.assumed
+```
+
+The two lists show ordinary diagnostics and NoMethod entries from the
+test premises separately. A moved line or changed message appears as a
+removal and an addition. The comparison cannot determine whether the
+application change caused an entry or whether a test will actually fail.
+
+To compare the same inferred types in two reports, save the output of
+`sigfactory assumed --derived --line-premises --json` on each revision
+and run `bundle exec ruby verification/semantics/derived_changes.rb before.jsonl after.jsonl`.
+A gain requires an opaque step in the original ordinary comparison,
+a match under the old plan premises and an ordinary match for the same
+type on the new revision. Checker site evidence is excluded. The report
+lists prior plan premises and remaining ones by rule. These are shared
+assumptions, not proof that every listed line affects every result.
+Changed or missing types, new places and lost matches are separate.
+Singleton methods are outside the comparison. To attribute a gain to one
+edit, keep the environment fixed and vary just that line as in the fixture.
