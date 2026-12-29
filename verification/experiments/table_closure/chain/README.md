@@ -4479,3 +4479,23 @@ step, 614 with multiple candidates somewhere, 179 missing a match and
 9 with additional unaligned gates. The 96 are a ceiling for this
 pool's singleton screen, not an upper bound on flow-sensitive results.
 All 1677 review edges remain in force.
+
+### Receiver pass 2: literal roots
+
+Run receiver_flow.rb. Recover the literal class at the beginning
+of an indexed request, including the existing local substitution
+under its single dominating write, binding identity and no hidden
+write premises. This is the class of the receiver object, not of
+its elements. Keep every external slot, nonliteral root, later
+result and unaligned gate unknown. A receiver row is finite only
+if every check in it has a nonempty set without unknown. Opaque
+lookup, including native implementations, cannot establish a unique
+indexed source here.
+
+Under these premises, 26 of 1677 steps have finite receivers, five
+have a unique indexed source. Across all 898 targets the corresponding
+numbers are 14 and four. The four are conditional on unmodified
+indexed lookup. No dynamic replacement or argument compatibility
+proof is claimed, hence zero unconditional dispatch proofs and zero
+waivers. There are 884 rows with an unknown receiver. For example,
+an array literal fixes Array but the first element can have any class.
