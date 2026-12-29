@@ -54,12 +54,14 @@ module Sigfactory
 
       attr_reader installed_name(): String?
 
-      def self.new: (Integer from, Integer to, bool singleton, String? installed_name) -> instance
-                  | (from: Integer, to: Integer, singleton: bool, installed_name: String?) -> instance
+      attr_reader block_line(): Integer?
 
-      def self.members: () -> [ :from, :to, :singleton, :installed_name ]
+      def self.new: (Integer from, Integer to, bool singleton, String? installed_name, Integer? block_line) -> instance
+                  | (from: Integer, to: Integer, singleton: bool, installed_name: String?, block_line: Integer?) -> instance
 
-      def members: () -> [ :from, :to, :singleton, :installed_name ]
+      def self.members: () -> [ :from, :to, :singleton, :installed_name, :block_line ]
+
+      def members: () -> [ :from, :to, :singleton, :installed_name, :block_line ]
     end
 
     @found: Array[[ Condition, Array[String], Array[Diagnostic] ]]
@@ -76,8 +78,8 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, Array[String]]
-    # : (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]]) -> void
-    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]]) -> void
+    # : (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]], ?blocks: Hash[Integer, Set[String]]) -> void
+    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]], ?blocks: Hash[Integer, Set[String]]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # Read the same body once per host. Keep shorter lists at their

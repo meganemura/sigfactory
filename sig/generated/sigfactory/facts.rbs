@@ -230,12 +230,14 @@ module Sigfactory
 
       attr_reader attribute_writer(): bool
 
-      def self.new: (String name, bool singleton, String visibility, Array[Parameter] parameters, bool attribute_writer) -> instance
-                  | (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], attribute_writer: bool) -> instance
+      attr_reader block_place(): Facts::Place?
 
-      def self.members: () -> [ :name, :singleton, :visibility, :parameters, :attribute_writer ]
+      def self.new: (String name, bool singleton, String visibility, Array[Parameter] parameters, bool attribute_writer, Facts::Place? block_place) -> instance
+                  | (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], attribute_writer: bool, block_place: Facts::Place?) -> instance
 
-      def members: () -> [ :name, :singleton, :visibility, :parameters, :attribute_writer ]
+      def self.members: () -> [ :name, :singleton, :visibility, :parameters, :attribute_writer, :block_place ]
+
+      def members: () -> [ :name, :singleton, :visibility, :parameters, :attribute_writer, :block_place ]
     end
 
     class Method
@@ -244,8 +246,8 @@ module Sigfactory
       # @rbs visibility: String
       # @rbs parameters: Array[Parameter]
       # @rbs attribute_writer: bool
-      # : (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool) -> void
-      def initialize: (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool) -> void
+      # : (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool, ?block_place: Facts::Place?) -> void
+      def initialize: (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool, ?block_place: Facts::Place?) -> void
 
       # The method as facts.json writes it, each parameter as
       # Method#parameters gives it.

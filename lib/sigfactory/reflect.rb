@@ -9149,6 +9149,14 @@ def self.check_scripts = @check_scripts
                   name: name.to_s, singleton: singleton, visibility: visibility.to_s,
                   parameters: method.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] }
                 } #: Hash[Symbol, untyped]
+                # An installer can compute the method name or run in only
+                # some of the classes that extend a concern. Remember which
+                # block actually became an instance method on this class.
+                if !anywhere && !app && !singleton && file && defined?(RubyVM::InstructionSequence) &&
+                   (iseq = RubyVM::InstructionSequence.of(method)) && iseq.label != iseq.base_label &&
+                   (place = Reflect.place(method.source_location, @root))
+                  entry[:block_place] = place
+                end
                 # As in Definitions.reads, a source rules out C methods and
                 # an instruction sequence rules out a Ruby body, even one
                 # with a destructured (and thus anonymous) argument.

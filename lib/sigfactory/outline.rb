@@ -3712,7 +3712,7 @@ module Sigfactory
         # attr_writer and attr_accessor make Ruby's own writer, and an alias
         # copies it; a def of the name takes its place, with another origin.
         writer = origin.is_a?(Array) && origin[0] == :writer && !singleton
-        builder.defined[[singleton, name]] = Facts::Method.new(name: name, singleton: singleton, visibility: visibility, attribute_writer: writer, parameters: parameters)
+        builder.defined[[singleton, name]] = Facts::Method.new(name: name, singleton: singleton, visibility: visibility, block_place: nil, attribute_writer: writer, parameters: parameters)
         builder.origins[[singleton, name]] = origin
       end
 

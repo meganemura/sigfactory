@@ -52,7 +52,8 @@ module Sigfactory
       :from, #: Integer
       :to, #: Integer
       :singleton, #: bool
-      :installed_name #: String?
+      :installed_name, #: String?
+      :block_line #: Integer?
     )
 
     # @rbs @text: String
@@ -73,8 +74,8 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, Array[String]]
-    #: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]]) -> void
-    def initialize(text, refused, extended: {}, installed: {})
+    #: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]], ?installed: Hash[String, Set[String]], ?blocks: Hash[Integer, Set[String]]) -> void
+    def initialize(text, refused, extended: {}, installed: {}, blocks: {})
       @text = text
       starts = [0] #: Array[Integer]
       text.each_line { starts << (starts.fetch(-1) + _1.bytesize) }
@@ -97,8 +98,10 @@ module Sigfactory
       defining(Trees.parse(text).value, "", nil, false) do |condition, holder|
         hosts = extended[holder] or next
         # A class can include the concern without invoking its installer.
-        # When the name is dynamic, keep checking every possible host.
-        if (name = condition.installed_name)
+        # Prefer the block Ruby installed. Older facts only give names.
+        if !condition.singleton && (line = condition.block_line) && (owners = blocks[line]) && hosts.any? { owners.include?(_1) }
+          hosts = hosts.select { owners.include?(_1) }
+        elsif (name = condition.installed_name)
           known = hosts.select { |host| installed[host]&.include?(name) }
           hosts = known unless known.empty?
         end
@@ -171,7 +174,7 @@ module Sigfactory
             return unless inside || (holder.end_with?("::ClassMethods") && literal)
 
             from = body.parameters&.location&.end_offset || body.opening_loc.end_offset
-            return yield(Condition.new(from:, to: body.closing_loc.start_offset, singleton: !inside, installed_name: inside ? literal : nil), holder)
+            return yield(Condition.new(from:, to: body.closing_loc.start_offset, singleton: !inside, installed_name: inside ? literal : nil, block_line: body.opening_loc.start_line), holder)
           end
         end
       end
@@ -219,7 +222,7 @@ module Sigfactory
       return unless (held.is_a?(Prism::LambdaNode) || held.is_a?(Prism::BlockNode)) && held.body
       return unless held.parameters.nil? || (given && held.is_a?(Prism::LambdaNode))
 
-      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset, singleton: false, installed_name: nil)
+      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset, singleton: false, installed_name: nil, block_line: nil)
     end
   end
 end

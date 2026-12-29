@@ -14,8 +14,8 @@ SHOP = {
             define_method(:common) { title }
           end
           define_method(:caption) { heading }
-          def add_extra
-            define_method(:extra) { note }
+          def add_extra(name)
+            define_method(name) { note }
           end
         end
       end
@@ -24,7 +24,7 @@ SHOP = {
       class Label
         include Printed
         add_print
-        add_extra
+        add_extra(:extra)
         def note = "ok"
         def self.heading = "caption"
         def title = "label"

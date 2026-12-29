@@ -140,7 +140,8 @@ module Sigfactory
       :singleton, #: bool
       :visibility, #: String
       :parameters, #: Array[Parameter]
-      :attribute_writer #: bool
+      :attribute_writer, #: bool
+      :block_place #: Facts::Place?
     )
 
     class Method
@@ -149,8 +150,8 @@ module Sigfactory
       # @rbs visibility: String
       # @rbs parameters: Array[Parameter]
       # @rbs attribute_writer: bool
-      #: (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool) -> void
-      def initialize(name:, singleton:, visibility:, parameters:, attribute_writer: false) = super
+      #: (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool, ?block_place: Facts::Place?) -> void
+      def initialize(name:, singleton:, visibility:, parameters:, attribute_writer: false, block_place: nil) = super
 
       # The method as facts.json writes it, each parameter as
       # Method#parameters gives it.
@@ -158,6 +159,8 @@ module Sigfactory
       def to_json_value
         row = to_h.merge(parameters: parameters.map { [_1.kind, _1.name].compact })
         row.delete(:attribute_writer) unless attribute_writer
+        row.delete(:block_place)
+        row[:block_place] = block_place&.to_h if block_place
         row
       end
     end
@@ -1633,6 +1636,7 @@ end
           name: fetch("name", String),
           singleton: boolean("singleton"),
           visibility: one_of("visibility", VISIBILITIES),
+          block_place: as(Hash).key?("block_place") ? self["block_place"].then { |p| Place.new(path: p.fetch("path", String), line: p.fetch("line", Integer)) } : nil,
           attribute_writer: as(Hash).key?("attribute_writer") && boolean("attribute_writer"),
           parameters: each("parameters") { _1.parameter }
         )

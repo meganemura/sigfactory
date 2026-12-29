@@ -5783,7 +5783,7 @@ module Sigfactory
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
-              method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", attribute_writer: false, parameters: answer&.parameters || [])
+              method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", block_place: nil, attribute_writer: false, parameters: answer&.parameters || [])
               (@answered[member.owner] ||= []) << member.name
               @registered[[member.owner, member.name]] = member.registry if member.registry
               (@run_on_the_class[owner] ||= []) << member.name if singleton && member.by.include?(RELATION_FORWARD)

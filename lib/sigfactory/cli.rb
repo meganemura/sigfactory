@@ -2853,6 +2853,7 @@ module Sigfactory
       refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
       return checked if refused.empty?
 
+      blocks = {} #: Hash[String, Hash[Integer, Set[String]]]
       installed = {} #: Hash[String, Set[String]]
       extended = {} #: Hash[String, Array[String]]
       facts.namespaces.each do |one|
@@ -2860,10 +2861,18 @@ module Sigfactory
 
         next if one.extends.empty?
 
-        installed["::#{one.name}"] = one.defined_methods.reject(&:singleton).to_set(&:name)
+        methods = one.defined_methods.reject(&:singleton)
+        installed["::#{one.name}"] = methods.to_set(&:name)
+        methods.each do |method|
+          next unless (place = method.block_place)
+
+          lines = blocks[place.path] ||= {}
+          (lines[place.line] ||= Set.new) << "::#{one.name}"
+        end
         one.extends.each { |name| (extended[name] ||= []) << "::#{one.name}" }
       end
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, installed:)] }
+      empty = {} #: Hash[Integer, Set[String]]
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, installed:, blocks: blocks.fetch(path, empty))] }
       gone = Set.new #: Set[Diagnostic]
       index = 0
       loop do

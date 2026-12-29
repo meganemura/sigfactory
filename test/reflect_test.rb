@@ -343,6 +343,20 @@ class ReflectTest < Minitest::Test
     reader
   end
 
+  def test_an_installed_block_keeps_its_location_even_with_a_computed_name
+    names = reader
+    names.instance_variable_set(:@root, File.realpath(__dir__))
+    names.instance_variable_set(:@files, Set[File.realpath(__FILE__)])
+    line = __LINE__ + 1
+    host = Class.new { define_method("title".to_sym) { "cover" } }
+    entry = names.send(:defined_methods, [host]).fetch(0)
+    assert_equal({ path: "reflect_test.rb", line: }, entry[:block_place])
+    method = Sigfactory::Facts::Reader.new(JSON.parse(JSON.generate(entry)), "method").defined_method
+    assert_equal entry, method.to_json_value
+    older = entry.except(:block_place)
+    assert_nil Sigfactory::Facts::Reader.new(JSON.parse(JSON.generate(older)), "method").defined_method.block_place
+  end
+
   def test_an_alias_without_a_source_can_hide_a_method_of_an_extended_module
     labels = Module.new { def label = 1 }
     plain = Class.new { extend labels }

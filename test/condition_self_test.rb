@@ -47,6 +47,9 @@ class ConditionSelfTest < Minitest::Test
     assert_equal written.(plain, "tags"), both.written
     assert_equal written.(plain, "tags").sub("::Page", "::Book"), both.written(1)
     assert_nil both.written(2)
+    actual = Sigfactory::ConditionSelf.new(plain, [row.(plain, "tags")], extended: { "Tagged::ClassMethods" => %w[::Page ::Book] }, blocks: { 4 => Set["::Book"] })
+    assert_equal both.written(1), actual.written
+    assert_nil actual.written(1)
     literal = plain.sub("define_method(name)", "define_method(:extra)")
     installed = { "::Page" => Set["extra"], "::Book" => Set.new }
     one = Sigfactory::ConditionSelf.new(literal, [row.(literal, "tags")], extended: { "Tagged::ClassMethods" => %w[::Page ::Book] }, installed:)
