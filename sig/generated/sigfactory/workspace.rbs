@@ -1459,14 +1459,28 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
     def self.factory_group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
+    # A partial double can replace the class method new without naming
+    # the class. For instance, allow(allow(item).class) receives a class
+    # from the library. Only put a stub of new aside when its target is a
+    # separate named constant, with no alias or later assignment.
+    # : (Hash[String, String]) -> String?
+    def self.mock_stub: (Hash[String, String]) -> String?
+
+    # : (Array[Prism::CallNode], Prism::CallNode) -> Prism::Node?
+    def self.mock_subject: (Array[Prism::CallNode], Prism::CallNode) -> Prism::Node?
+
+    # : (Prism::Node?, Prism::CallNode) -> bool
+    def self.mock_matcher?: (Prism::Node?, Prism::CallNode) -> bool
+
     # An example name, an ordinary label and a commented adapter setting
     # cannot replace a constructor. Keep every interpolation and every
     # possible definition of one of the syntax methods.
     # : (String, Regexp) -> bool
     def self.mock_changed?: (String, Regexp) -> bool
 
-    # A group can load a different adapter or change the lookup of a
-    # constructor after the application has booted.
+    # The adapter answers ahead of ExampleMethods, even without an
+    # explicit include in the group. A stub on TargetBase.new changes
+    # both of its subclasses, but leaves the matcher alone.
     MOCKS_CHANGED: ::Regexp
 
     # The words that take a type away wherever a text of the app spells

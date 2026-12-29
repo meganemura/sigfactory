@@ -344,6 +344,22 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  def test_a_stub_on_the_class_of_a_mock_result_can_replace_the_constructor
+    workspace = Sigfactory::Workspace
+    %w[allow(:item) allow_any_instance_of(String) receive(:item)].each do |call|
+      line = "allow(#{call}.class).to receive(:new).and_return(42)"
+      assert_equal "spec.rb", workspace.mock_stub("spec.rb" => line)
+    end
+    direct = "allow(Parcel).to receive(:new).with(1).and_return(item)"
+    assert_nil workspace.mock_stub("spec.rb" => direct)
+    ["Parcel = allow(:x).class", 'stub_const("Parcel", receive(:x).class)'].each do |change|
+      assert workspace.mock_stub("spec.rb" => direct, "helper.rb" => change)
+    end
+    assert workspace.mock_stub("spec.rb" => 'expect(target).to receive(:"n\x65w")')
+    assert workspace.mock_stub("spec.rb" => "allow(self).to receive(:allow)")
+    assert workspace.mock_stub("spec.rb" => "allow(target).to receive_messages(new: 12)")
+  end
+
   def test_the_mock_adapter_or_a_stub_of_an_inherited_constructor_can_answer_instead
     adapter = <<~RUBY
       module RSpec::Core::MockingAdapters::RSpec

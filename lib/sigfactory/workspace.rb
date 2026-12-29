@@ -2126,7 +2126,9 @@ module Sigfactory
         found[member.method_name] ||= place if place
       end
       if facts.check_tests
+        stub = Workspace.mock_stub(whole) if typed.any? { _1.owner == "RSpec::Mocks::ExampleMethods" }
         typed.each do |member|
+          found[member.method_name] ||= stub if stub && member.owner == "RSpec::Mocks::ExampleMethods"
           next unless %w[Capybara::DSL#page RSpec::Matchers#expect].include?(member.method_name) || member.owner == "RSpec::Mocks::ExampleMethods"
 
           place = Workspace.group_override(whole, definitions, member.name)
@@ -3757,6 +3759,79 @@ module Sigfactory
         return path if path
       end
       nil
+    end
+
+    # A partial double can replace the class method new without naming
+    # the class. For instance, allow(allow(item).class) receives a class
+    # from the library. Only put a stub of new aside when its target is a
+    # separate named constant, with no alias or later assignment.
+    #: (Hash[String, String]) -> String?
+    def self.mock_stub(texts)
+      targets = {} #: Hash[String, String]
+      texts.each do |path, text|
+        next unless text.match?(/\b(?:receive\w*|stub|stubs|expects|should_receive|should_not_receive)\b/)
+
+        tree = Trees.of(text)
+        return path unless tree.success?
+
+        calls = Trees.nodes(tree.value).grep(Prism::CallNode) #: Array[Prism::CallNode]
+        calls.each do |node|
+          next unless %i[receive receive_messages receive_message_chain stub stubs expects should_receive should_not_receive].include?(node.name)
+
+          name = CollectionFlow.literal_name(node.arguments&.arguments&.first)
+          return path unless name
+          return path if node.name == :receive_message_chain
+          return path if %i[allow allow_any_instance_of receive].include?(name)
+          next unless name == :new
+
+          target = node.name == :receive ? mock_subject(calls, node) : node.receiver
+          owner = Specs.constant(target) if target
+          return path unless target && owner
+          # The check of each constructor already covers its own name.
+          leaf = owner.split("::").last.to_s
+          return path if %w[Class Object BasicObject Module].include?(leaf)
+
+          targets[leaf] = path
+        end
+      end
+      return if targets.empty?
+
+      changed = ClosedWorld.constants_given(texts.values, targets.keys, beside: true)
+      texts.each do |path, text|
+        next unless text.include?("stub_const")
+
+        Trees.nodes(Trees.of(text).value).each do |node|
+          next unless node.is_a?(Prism::CallNode) && node.name == :stub_const
+
+          name = CollectionFlow.literal_name(node.arguments&.arguments&.first)
+          return path if !name || targets.key?(name.to_s.split("::").last.to_s)
+        end
+      end
+      targets[changed.first] unless changed.empty?
+    end
+
+    #: (Array[Prism::CallNode], Prism::CallNode) -> Prism::Node?
+    def self.mock_subject(calls, matcher)
+      calls.each do |node|
+        next unless %i[to not_to to_not].include?(node.name)
+        subject = node.receiver
+        next unless subject.is_a?(Prism::CallNode) && %i[allow expect].include?(subject.name)
+        next if subject.receiver || subject.block || node.block
+        arguments = subject.arguments&.arguments
+        next unless arguments && arguments.one?
+
+        return arguments.first if mock_matcher?(node.arguments&.arguments&.first, matcher)
+      end
+      nil
+    end
+
+    #: (Prism::Node?, Prism::CallNode) -> bool
+    def self.mock_matcher?(node, matcher)
+      return false unless node.is_a?(Prism::CallNode)
+      return true if node.equal?(matcher)
+      return false unless %i[with and_return and_call_original].include?(node.name) && !node.block
+
+      mock_matcher?(node.receiver, matcher)
     end
 
     # An example name, an ordinary label and a commented adapter setting
