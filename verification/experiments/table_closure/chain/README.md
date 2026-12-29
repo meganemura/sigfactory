@@ -5259,3 +5259,12 @@ with other guard scenarios. Ten passes leave the main score unchanged.
 Retire model-name hypotheses. Next distinguish direct source stops
 that are independent of a method's normal result because the
 corresponding path exits abnormally, keeping local rescue paths.
+
+### 251. Abrupt-exit ceiling at the unchanged selection
+
+Run abrupt_ceiling.rb. Count even qualified raise/fail calls and
+nonterminal occurrences. Of 92 method results, 19 include recovery
+or ensure syntax, and 73 do not. Granting complete results at the
+current selection adds at most 17 and 58 respectively (75 together,
+two downstream). Keep recovery separate. No nonreturn premise
+follows from the spelling of a call.
