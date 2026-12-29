@@ -54,6 +54,15 @@ Contracts::Conformance.run("traveled_time", application: false, plan: :required)
       at = Time.at(started.to_i, 250_000, :usec)
       [test.travel_to(at) { Time.now.usec }, test.travel_to(at, with_usec: true) { Time.now.usec }] == [0, 250_000]
     end
+    check.holds("a call with a block gives an earlier time back without its part of a second") do
+      test = made.call
+      test.travel_to(Time.at(started.to_i, 250_000, :usec), with_usec: true)
+      kept = Time.now
+      test.travel(day) { nil }
+      [kept.usec, Time.now.usec, Time.now.to_i == kept.to_i] == [250_000, 0, true]
+    ensure
+      test.travel_back
+    end
     check.holds("an error in the block sets the clock back too") do
       test = made.call
       test.travel(2 * day) { raise ArgumentError }

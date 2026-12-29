@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ColumnAggregates < Contract
-    about "minimum, maximum, and average of a column give nil where no row has a value, and else a value of the column's type (average of an integer or a decimal a BigDecimal); sum gives the column's zero there, and the Integer 0 on a relation made with none; with group each gives a Hash of them."
+    about "minimum, maximum, and average of a column give nil where no row has a value, and else a value of the column's type (a decimal with no scale is read as an Integer, and the average of an integer or a decimal as a BigDecimal); sum gives the column's zero there, and the Integer 0 on a relation made with none; with group each gives a Hash of them."
     after "collection_counts"
 
     stands_on "activerecord",
@@ -37,7 +37,7 @@ module Contracts
     at_run_time "@none", free: "a relation made with none gives nil, or the Integer 0 for a sum, without a statement"
     observed_by "column_aggregates_conformance"
 
-    KINDS = %w[integer decimal float string boolean datetime date enum].freeze
+    KINDS = %w[integer decimal units float string boolean datetime date enum].freeze
     # The relations that each column is asked on, in the order of a row.
     ROWS = %w[none empty nils values].freeze
 
@@ -47,22 +47,22 @@ module Contracts
     SEEN = {
       results: {
         "sum" => {
-          "integer" => %w[whole whole whole whole], "decimal" => %w[whole big big big], "float" => %w[whole float float float],
+          "integer" => %w[whole whole whole whole], "decimal" => %w[whole big big big], "units" => %w[whole whole whole whole], "float" => %w[whole float float float],
           "string" => %w[whole text text text], "boolean" => %w[whole bool bool bool], "datetime" => %w[whole whole whole float],
           "date" => %w[whole whole whole float], "enum" => %w[whole whole whole whole]
         },
         "average" => {
-          "integer" => %w[nothing nothing nothing big], "decimal" => %w[nothing nothing nothing big], "float" => %w[nothing nothing nothing float],
+          "integer" => %w[nothing nothing nothing big], "decimal" => %w[nothing nothing nothing big], "units" => %w[nothing nothing nothing big], "float" => %w[nothing nothing nothing float],
           "string" => %w[nothing nothing nothing text], "boolean" => %w[nothing nothing nothing bool], "datetime" => %w[nothing nothing nothing float],
           "date" => %w[nothing nothing nothing float], "enum" => %w[nothing nothing nothing big]
         },
         "minimum" => {
-          "integer" => %w[nothing nothing nothing whole], "decimal" => %w[nothing nothing nothing big], "float" => %w[nothing nothing nothing float],
+          "integer" => %w[nothing nothing nothing whole], "decimal" => %w[nothing nothing nothing big], "units" => %w[nothing nothing nothing whole], "float" => %w[nothing nothing nothing float],
           "string" => %w[nothing nothing nothing text], "boolean" => %w[nothing nothing nothing bool], "datetime" => %w[nothing nothing nothing time],
           "date" => %w[nothing nothing nothing day], "enum" => %w[nothing nothing nothing whole]
         },
         "maximum" => {
-          "integer" => %w[nothing nothing nothing whole], "decimal" => %w[nothing nothing nothing big], "float" => %w[nothing nothing nothing float],
+          "integer" => %w[nothing nothing nothing whole], "decimal" => %w[nothing nothing nothing big], "units" => %w[nothing nothing nothing whole], "float" => %w[nothing nothing nothing float],
           "string" => %w[nothing nothing nothing text], "boolean" => %w[nothing nothing nothing bool], "datetime" => %w[nothing nothing nothing time],
           "date" => %w[nothing nothing nothing day], "enum" => %w[nothing nothing nothing whole]
         }

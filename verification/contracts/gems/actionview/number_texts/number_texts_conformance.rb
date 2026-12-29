@@ -32,6 +32,7 @@ Contracts::Conformance.run("number_texts", application: false, plan: :required) 
     check.holds("a number is written in the format") { [page.number_to_currency(1234.5), page.number_with_delimiter(1234567)] == ["$1,234.50", "1,234,567"] }
     check.holds("the unit of the caller is escaped, so the text may be marked as safe") { page.number_to_currency(1, unit: "<b>") == "&lt;b&gt;1.00" }
     check.holds("words that are no number come back as they are from number_with_delimiter") { page.number_with_delimiter("<i>ten</i>") == "<i>ten</i>" }
+    check.holds("true and a Symbol come back as they are from number_with_delimiter") { [true, :ten].all? { |value| page.number_with_delimiter(value).equal?(value) } }
     %i[number_to_currency number_with_delimiter].to_h do |method|
       rows = values.transform_values do |value|
         kinds = [{}, { locale: :sigfactory }].map { |options| given.() { page.public_send(method, value, options) } }.uniq

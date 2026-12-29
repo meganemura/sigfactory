@@ -72,6 +72,12 @@ Contracts::Conformance.run("secure_passwords", application: false, plan: :requir
       found = member.find(saved.id)
       found.password.nil? && found.valid? && found.authenticate("right").equal?(found) && found.authenticate("wrong") == false
     end
+    check.holds("a password_challenge must be the password that was saved, and a text of spaces is a password") do
+      saved = member.create!(password: "right")
+      valid = { "right" => true, "wrong" => false }.all? { |text, held| member.find(saved.id).tap { _1.password_challenge = text }.valid? == held }
+      saved.password = "   "
+      valid && saved.authenticate("   ").equal?(saved) && saved.authenticate("right") == false
+    end
     check.holds("with validations: false a record with no password is valid") do
       made.call { has_secure_password validations: false }.new.valid?
     end

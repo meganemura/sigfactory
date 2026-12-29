@@ -69,6 +69,13 @@ Contracts::Conformance.run("callback_runs", database: :memory, plan: :required) 
       every.transaction { dropped.save && raise(ActiveRecord::Rollback) }
       !before_commit.include?("after_create_commit") && waiting.ran.include?("after_create_commit") && !dropped.ran.include?("after_create_commit")
     end
+    check.holds("of two writes of one record in a transaction, a create counts before an update, and a destroy before a create") do
+      { "after_create_commit" => ->(note) { note.update!(title: "two") }, "after_destroy_commit" => ->(note) { note.destroy! } }.all? do |hook, again|
+        note = every.new(title: "one")
+        every.transaction { note.save! && again.call(note) }
+        note.ran.select { _1.end_with?("_commit") } == [hook]
+      end
+    end
     check.holds("one method named to after_create_commit and to after_update_commit runs for the last of the two alone") do
       model = made.call do
         after_create_commit :look

@@ -3,6 +3,8 @@
 
    A store keeps an entry by key: a value, which may be nil, and whether its
    time has run out. The null store keeps none, and says that it wrote each.
+   Both are asked outside a local cache, inside which the null store keeps
+   what was written until the request ends.
    Ruby decodes what one run saw. -/
 namespace Sigfactory.CacheCalls
 
@@ -121,7 +123,8 @@ theorem null_step_keeps_nothing (kept : Kept) (h : ∀ key, kept key = none) (ca
   intro key
   cases call <;> simp [step, store, held, swept, put, h]
 
-/-- The null store keeps nothing, so each `fetch` on it runs its block. -/
+/-- The null store keeps nothing, so each `fetch` on it runs its block,
+    outside a local cache. -/
 theorem null_fetch_runs_the_block (calls : List Call) (key : Key) (value : Value) :
     (step .null (calls.foldl (fun kept call => (step .null kept call).1) empty) (.fetch key value)).2 = .value value true := by
   have none_there : ∀ (calls : List Call) (kept : Kept), (∀ key, kept key = none) →

@@ -74,13 +74,11 @@ Contracts::Conformance.run("performed_jobs", application: false, plan: :required
     end
     queue = names.to_h do |given, job|
       plain = job.new.queue_name
-      prefixed = Class.new(ActiveJob::Base) { self.queue_name_prefix = "app" }
+      # The prefix stands on the class above, as on an ApplicationJob.
+      prefixed = Class.new(Class.new(ActiveJob::Base) { self.queue_name_prefix = "app" })
       prefixed.queue_as(:mail) if ["a symbol", "a string"].include?(given)
       prefixed.queue_as { :mail } if given == "a block that gives a name"
       prefixed.queue_as { nil } if given == "a block that gives nil"
-      # A class that names no queue keeps the name of ActiveJob::Base, which
-      # was made with no prefix; naming nothing is what puts one there.
-      prefixed.queue_as if given == "nothing"
       [given, [plain, prefixed.new.queue_name]]
     end
     seen = nil

@@ -17,10 +17,13 @@ inductive Operation where
   | maximum
   deriving DecidableEq
 
-/-- The type of a column; `enum` is an enum over whole numbers. -/
+/-- The type of a column. `units` is a decimal with a precision and no
+    scale, which Rails reads as an Integer; `enum` is an enum over whole
+    numbers. -/
 inductive Kind where
   | integer
   | decimal
+  | units
   | float
   | string
   | boolean
@@ -53,7 +56,7 @@ inductive Value where
 /-- What the column's type makes of a value of the column. The type of an
     enum is taken away first, so its number stays a number. -/
 def ofColumn : Kind → Value
-  | .integer | .enum => .whole
+  | .integer | .units | .enum => .whole
   | .decimal => .big
   | .float => .float
   | .string => .text
@@ -75,7 +78,7 @@ def found : Rows → Bool
 def gives : Operation → Kind → Rows → Value
   | .sum, _, .none => .whole
   | .sum, kind, rows => ofNumber (if found rows then .float else .whole) kind
-  | .average, .integer, rows | .average, .decimal, rows | .average, .enum, rows => if found rows then .big else .nothing
+  | .average, .integer, rows | .average, .decimal, rows | .average, .units, rows | .average, .enum, rows => if found rows then .big else .nothing
   | .average, kind, rows => if found rows then ofNumber .float kind else .nothing
   | _, kind, rows => if found rows then ofColumn kind else .nothing
 
@@ -94,6 +97,10 @@ theorem the_rest_give_nil_for_no_value (operation : Operation) (kind : Kind) (ro
 /-- A sum of a decimal column has two classes: this is why no one class is
     its type. -/
 theorem sum_of_a_decimal_hangs_on_none : gives .sum .decimal .none = .whole ∧ gives .sum .decimal .empty = .big := ⟨rfl, rfl⟩
+
+/-- A decimal with no scale has no BigDecimal but in an average. -/
+theorem units_are_whole (operation : Operation) (rows : Rows) (h : operation ≠ .average) : gives operation .units rows ≠ .big := by
+  cases operation <;> cases rows <;> simp_all [gives, found, ofColumn, ofNumber]
 
 /-- An average of whole numbers is no whole number. -/
 theorem average_of_whole_numbers (rows : Rows) : gives .average .integer rows = .big ∨ gives .average .integer rows = .nothing := by

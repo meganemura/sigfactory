@@ -72,6 +72,9 @@ Contracts::Conformance.run("html_results", plan: :required) do |check|
           .zip([">#{held}<", ">#{held}<", ">#{held}<", ">#{held}<", "&lt;b&gt;"]).all? { |html, part| html.include?(part) && html.html_safe? }
       end
     end
+    check.holds("content_tag and an element that are told not to escape give the text as it is") do
+      [page.content_tag(:p, "<b>", nil, false), page.tag.p("<b>", escape: false)] == ["<p><b></p>"] * 2
+    end
     check.holds("to_s of a buffer gives the buffer") { buffer.to_s.equal?(buffer) }
     check.holds("html_safe? gives true or false") { [buffer.html_safe?, buffer.dup.tap { _1.gsub!("b", "i") }.html_safe?] == [true, false] }
     check.holds("a helper that answers tag decides what image_tag and form_with give, and not what link_to gives") do

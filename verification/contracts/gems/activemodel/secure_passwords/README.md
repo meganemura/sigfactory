@@ -11,7 +11,7 @@ customer.authenticate("wrong") # false
 - The model gains `password`, `password=`, `password_confirmation`, `password_challenge`, their writers, `authenticate_password`, `password_salt`, and `password_reset_token`. For `password` alone it also gains `authenticate`; `has_secure_password :recovery` gives `authenticate_recovery` and no `authenticate`.
 - `password = nil` takes the digest away, an empty text changes nothing, and any other text makes a new digest.
 - `authenticate` gives the record for the text that its digest was made of, and `false` for any other or where there is no digest. It never gives `true` or `nil`.
-- The record is valid with a digest, a password of at most 72 bytes, and a confirmation that is `nil` or repeats the password. `validations: false` leaves these checks out.
+- The record is valid with a digest, a password of at most 72 bytes, and a confirmation that is `nil` or repeats the password. A `password_challenge` that is not `nil` must be the password that was saved. `validations: false` leaves these checks out.
 - Without the bcrypt gem `has_secure_password` raises `LoadError` while the class loads.
 
 `authenticate_by`, which gives the record or `nil`, is the contract [password_finders](../../activerecord/password_finders/README.md).
@@ -36,4 +36,5 @@ Nothing. The contract writes no signature, and the gem ships no type from it.
 ## What it assumes
 
 - A digest of bcrypt answers `true` for the text that it was made of and `false` for any other of at most 72 bytes.
+- No `password_challenge` is given. The model has none; the conformance holds that a wrong one makes the record invalid and the right one does not.
 - The model defines none of these methods for itself.

@@ -5,7 +5,9 @@
    raises for a name that the target has no attribute of. create_x and
    create_x! ask first whether the owner is saved and raise where it is
    not. create_x gives the record whether it was saved or not, and
-   create_x! raises where it was not. Ruby decodes what one run saw. -/
+   create_x! raises where it was not. The model speaks of an owner that has
+   no record there yet, or one that can be let go: README.md says what
+   happens else. Ruby decodes what one run saw. -/
 namespace Sigfactory.HasOneBuilders
 
 inductive Method where
@@ -67,7 +69,8 @@ theorem a_record_takes_the_targets_attributes (call : Call) (h : isRecord (gives
   cases call with | mk method ownerSaved onTarget onOwner valid =>
     cases method <;> cases ownerSaved <;> cases onTarget <;> simp_all [gives, made, isRecord]
 
-/-- build_x never saves and asks nothing of the owner. -/
+/-- build_x never saves the record it makes, and does not ask whether the
+    owner is saved. -/
 theorem build_gives_an_unsaved_record (call : Call) (build : call.method = .build) (known : call.onTarget = true) : gives call = .built := by
   simp [gives, made, build, known]
 

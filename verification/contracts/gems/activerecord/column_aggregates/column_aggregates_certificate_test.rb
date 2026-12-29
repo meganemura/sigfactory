@@ -16,6 +16,7 @@ class ColumnAggregatesCertificateTest < Minitest::Test
     assert_certificate(
       "nil for a sum of no rows" => ["sum", { "decimal" => ["whole", "nothing", "big", "big"] }],
       "a decimal zero of none" => ["sum", { "decimal" => ["big", "big", "big", "big"] }],
+      "a decimal for a column with no scale" => ["maximum", { "units" => ["nothing", "nothing", "nothing", "big"] }],
       "a whole number for an average" => ["average", { "integer" => ["nothing", "nothing", "nothing", "whole"] }],
       "a number for a minimum of no rows" => ["minimum", { "integer" => ["nothing", "whole", "nothing", "whole"] }],
       "the name of an enum's value" => ["maximum", { "enum" => ["nothing", "nothing", "nothing", "text"] }]

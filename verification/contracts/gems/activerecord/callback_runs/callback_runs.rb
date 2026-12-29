@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class CallbackRuns < Contract
-    about "A callback runs with the record as self; throw :abort before the write stops it and gives false, false stops nothing, and an _commit callback runs after the commit of its own kind of write."
+    about "A callback runs with the record as self; throw :abort before the write stops it and gives false, false stops nothing, and an _commit callback runs after the commit of its own kind of write, once for all writes of a record in one transaction."
     after "record_callbacks"
 
     stands_on "activesupport",

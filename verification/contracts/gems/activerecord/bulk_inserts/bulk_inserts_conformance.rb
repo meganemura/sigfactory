@@ -28,6 +28,10 @@ Contracts::Conformance.run("bulk_inserts", database: :memory, plan: :required) d
       written, silent = model.insert_all([{ code: 3, label: 1 }]), model.insert_all([{ code: 4, label: 1 }], returning: false)
       [written, silent].all?(ActiveRecord::Result) && written.columns == ["code"] && silent.rows == []
     end
+    check.holds("upsert_all of the key alone leaves a key out that is there, and with returning: false it gives no row") do
+      fill.()
+      [model.upsert_all([{ code: 1 }, { code: 3 }]).rows, model.upsert_all([{ code: 1, label: 5 }], returning: false).rows, model.find(1).label] == [[[3]], [], 5]
+    end
     check.holds("a relation takes both, and hands on what its where says") do
       fill.()
       model.where(label: 7).insert_all([{ code: 3 }]).instance_of?(ActiveRecord::Result) && model.find(3).label == 7

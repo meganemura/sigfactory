@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class SecurePasswords < Contract
-    about "authenticate gives the record for its own password and false for any other or where none was set; a blank text leaves the password as it was, nil takes it away, and the record is valid with a password of at most 72 bytes that its confirmation repeats."
+    about "authenticate gives the record for its own password and false for any other or where none was set; an empty text leaves the password as it was, nil takes it away, and the record is valid with a password of at most 72 bytes that its confirmation repeats, where no password_challenge was given."
     after "custom_validations"
 
     stands_on "activemodel",

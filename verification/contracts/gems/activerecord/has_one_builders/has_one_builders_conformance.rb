@@ -3,7 +3,8 @@
 # Calls build_card, create_card, and create_card! of a has_one on tables of
 # its own in memory: on a saved owner and on a new one, with an attribute
 # that the target has, that only the owner has, that both have, and that
-# neither has, and with a value that fails a validation. It hands the
+# neither has, with a value that fails a validation, and on an owner whose
+# record cannot be let go. It hands the
 # contract what each call gave.
 
 require_relative "../../../conformance"
@@ -21,13 +22,25 @@ Contracts::Conformance.run("has_one_builders", database: :memory, plan: :require
     t.string :street
     t.string :label
   end
+  check.table(:sigfactory_kept_cards) do |t|
+    t.integer :owner_id, null: false
+    t.string :street
+  end
   card = SigfactoryHasOneBuilders.const_set(:Card, Class.new(ActiveRecord::Base) do
     self.table_name = "sigfactory_built_cards"
     validates :street, exclusion: { in: ["nowhere"] }
   end)
+  SigfactoryHasOneBuilders.const_set(:KeptCard, Class.new(ActiveRecord::Base) { self.table_name = "sigfactory_kept_cards" })
+  SigfactoryHasOneBuilders.const_set(:RequiredCard, Class.new(ActiveRecord::Base) do
+    self.table_name = "sigfactory_built_cards"
+    belongs_to :owner, class_name: "SigfactoryHasOneBuilders::Owner", optional: false
+  end)
   owner = SigfactoryHasOneBuilders.const_set(:Owner, Class.new(ActiveRecord::Base) do
     self.table_name = "sigfactory_built_owners"
     has_one :card, class_name: "SigfactoryHasOneBuilders::Card", foreign_key: :owner_id
+    has_one :kept, class_name: "SigfactoryHasOneBuilders::KeptCard", foreign_key: :owner_id
+    has_one :required, class_name: "SigfactoryHasOneBuilders::RequiredCard", foreign_key: :owner_id
+    has_one :dropped, class_name: "SigfactoryHasOneBuilders::RequiredCard", foreign_key: :owner_id, dependent: :destroy
   end)
 
   given = { "target" => { street: "Elm" }, "owner" => { nickname: "Ann" }, "both" => { label: "blue" }, "neither" => { colour: "blue" }, "invalid" => { street: "nowhere" } }
@@ -45,6 +58,21 @@ Contracts::Conformance.run("has_one_builders", database: :memory, plan: :require
       first = kept.create_card!(street: "Elm")
       built = kept.build_card(street: "Oak")
       kept.card.equal?(built) && first.reload.owner_id.nil?
+    end
+    check.holds("a record that cannot let go of its key makes the three raise, after create has written the new row, and one that is destroyed does not") do
+      %w[kept required].all? do |name|
+        strict = name == "kept" ? ActiveRecord::NotNullViolation : ActiveRecord::RecordNotSaved
+        { "build" => 1, "create" => 2 }.all? do |method, rows|
+          held = owner.create!
+          held.public_send("create_#{name}!", street: "Elm")
+          begin
+            held.public_send("#{method}_#{name}", street: "Oak")
+            false
+          rescue strict
+            strict == ActiveRecord::NotNullViolation || owner.reflect_on_association(name).klass.where(owner_id: held.id).count == rows
+          end
+        end
+      end && owner.create!.then { |held| held.create_dropped!(street: "Elm") && held.create_dropped(street: "Oak").persisted? }
     end
     { "build" => :build_card, "create" => :create_card, "create!" => :create_card! }.to_h do |method, name|
       rows = %w[saved new].product(given.to_a).to_h do |owned, (label, attributes)|

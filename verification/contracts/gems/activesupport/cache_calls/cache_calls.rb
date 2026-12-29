@@ -12,7 +12,7 @@ require_relative "../../../contract"
 
 module Contracts
   class CacheCalls < Contract
-    about "read gives the value or nil, fetch the value that is kept or the one of its block, and write, exist?, and delete true or false; a nil that was written is kept, and the null store says true and keeps nothing."
+    about "read gives the value or nil, fetch the value that is kept or the one of its block, and write, exist?, and delete true or false; a nil that was written is kept, and the null store says true and keeps nothing, but for the local cache of a request, inside which it keeps what was written."
 
     stands_on "activesupport",
       "lib/active_support/cache.rb" => [
@@ -36,6 +36,7 @@ module Contracts
         "ActiveSupport::Cache::NullStore#delete_entry: false"
       ]
     at_run_time "Rails.cache", guarded: "the store decides what is kept; the conformance runs the memory store and the null store, and the model speaks of those two alone"
+    at_run_time "whether a local cache is around the calls, as in a request", guarded: "the model speaks of calls outside one; the conformance holds that the memory store gives the same inside, and that the null store keeps there"
     at_run_time "the time", free: "the model takes whether an entry has run out"
     observed_by "cache_calls_conformance"
 

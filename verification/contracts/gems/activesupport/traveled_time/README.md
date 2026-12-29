@@ -8,7 +8,7 @@ What `travel_to`, `travel`, and `freeze_time` do to the clock of a test, and wha
 | `travel(2.days)` | the same, two days from what the clock shows | the same |
 | `freeze_time` | the same, at what the clock shows | the same |
 
-- With a block the call gives the block's value, and the clock is where it was before: the real time, or the time of an earlier call. An error in the block sets it back too.
+- With a block the call gives the block's value, and the clock is where it was before: the real time, or the time of an earlier call. An error in the block sets it back too. The part of a second that an earlier call kept with `with_usec: true` is lost there.
 - Without a block the call gives `nil`, and the end of the test sets the clock back.
 - Self in the block is the test.
 - A call with a block inside the block of another one raises. One without a block is taken.
@@ -33,4 +33,5 @@ The result of a call with a block stays what the signature in the app's bundle s
 
 ## What it assumes
 
+- Times are whole seconds: the model counts days, and has no part of a second.
 - Nothing else stubs these four methods, and the test class defines none of the helpers for itself.

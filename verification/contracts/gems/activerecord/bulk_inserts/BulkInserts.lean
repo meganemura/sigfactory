@@ -88,7 +88,9 @@ theorem insert_grows_by_its_result (table rows : List Row) : (insert table rows)
     · exact ih table
     · have grown := ih (table ++ [first]); simp at grown ⊢; omega
 
-/-- upsert_all gives a row for each row it was given. -/
+/-- upsert_all gives a row for each row it was given. A row of the model
+    has a label beside its key; one with the key alone has nothing to write
+    over, and is left out as in insert_all. -/
 theorem upsert_gives_every_row (table rows : List Row) : (upsert table rows).1 = rows.map (·.1) := by
   induction rows generalizing table with
   | nil => rfl

@@ -6,6 +6,7 @@ What `orders.sum(:price)`, `orders.average(:price)`, `orders.minimum(:price)`, a
 | --- | --- | --- | --- |
 | integer, or an enum of integers | Integer | BigDecimal | Integer |
 | decimal | BigDecimal | BigDecimal | BigDecimal |
+| decimal with a precision and no scale, or scale 0 | Integer | BigDecimal | Integer |
 | float | Float | Float | Float |
 | string | String | String | String |
 | boolean | true or false | true or false | true or false |
@@ -35,10 +36,11 @@ Nothing. The contract writes no signature, and the gem ships no type from it, so
 ## What Lean proves
 
 - `sum_is_never_nil`, and `the_rest_give_nil_for_no_value`: the other three give nil where no row has a value and nowhere else.
-- `sum_of_a_decimal_hangs_on_none` and `average_of_whole_numbers`.
+- `sum_of_a_decimal_hangs_on_none` and `average_of_whole_numbers`, and `units_are_whole` of a decimal with no scale.
 - `a_group_gives_its_own`.
 - `agrees_sound`: the checker that `certify` asks about one run holds each class to the model's.
 
 ## What it assumes
 
-- The type of each column is the one its table gives. An attribute that a model declares with a type of its own gives what that type makes.
+- The type of each column is one of the table above, as SQLite's adapter gives it from the schema. Other types, such as an interval or an array of PostgreSQL, are not in the model.
+- The calls name one column. An expression in SQL has no column whose type would read the result, and `sum` with a block adds up records that are loaded. An attribute that a model declares with a type of its own gives what that type makes.

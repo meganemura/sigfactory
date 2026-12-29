@@ -12,7 +12,7 @@ What the callbacks of a model around a create, an update, and a destroy run on, 
 - What a callback gives is dropped: `false` stops nothing.
 - `throw :abort` in front of the write stops all that follows, and `save` and `destroy` give `false`.
 - Behind the write nothing catches `throw :abort`, so it raises `UncaughtThrowError`. In the transaction the row goes with it; after the commit the row stays.
-- A `_commit` callback inside an open transaction waits for the outer commit, and does not run where that rolls back.
+- A `_commit` callback inside an open transaction waits for the outer commit, and does not run where that rolls back. There one record has one commit for all of its writes: a record that was created and then updated runs `after_create_commit` alone, and one that was created and then destroyed `after_destroy_commit` alone.
 - One name given to both `after_create_commit` and `after_update_commit` runs for the last of the two alone, since the second line takes the place of the first in the chain of the commit.
 
 The blocks of `after_create` and `after_destroy` have their self typed by [record_callbacks](../record_callbacks/README.md).
@@ -38,4 +38,6 @@ Self in the blocks of the other callbacks stays what the signatures of the app's
 
 ## What it assumes
 
+- The model has one write of a record, in a transaction of its own. The conformance holds what the `_commit` callbacks do in an open transaction, with one write and with two.
+- Each callback is given with no `if:`, `unless:`, or `on:`, and one stands on each hook.
 - The model keeps the registration methods of Active Record, and no gem puts a callback of its own on the chains. The callbacks that associations add, such as the ones of `dependent:`, run on the same chains and are not in the model.
