@@ -1156,3 +1156,21 @@ least one common atom. Fixing external inputs to the whole domain
 previously made all these sets equal at the two extremes. These are
 solutions of the union equations only. No claim that arbitrary external
 choices correspond to realizable Ruby runs.
+
+### Screening mandatory atoms
+
+Run chain/truth.rb with source and generated project roots. On the
+306 flexible slots with a nonempty minimum, 200 have reference types.
+The flat parser handles 195, leaving five unsupported, 71 untyped,
+30 void and five interfaces. Two apparent omissions of nil come from
+transporting the left operand of OR even when falsey. Filter left edges
+by truthiness for OR and falsiness for AND, composing nested filters.
+Three minima become empty, including both mismatches. The remaining
+303 still carry at least one atom. All 195 parsed comparisons now pass
+inclusion, three vacuously. No new fixed slots among the 306.
+
+Truth.filter treats the test as the condition for returning the left
+operand. Truth.reject needs a genuine lower bound. The right operand
+is still included even if unreachable, so a mandatory equation atom
+need not occur at runtime. Exact atom comparison also ignores subtyping.
+Use discrepancies to investigate modeling assumptions only.
