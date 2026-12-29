@@ -1,0 +1,40 @@
+-- Outer none means a missing slot. Inner none represents a nil payload.
+def slot {V : Type} (xs : List V) (i : Int) : Option V :=
+  let j := if i < 0 then i + xs.length else i
+  if j < 0 then none else xs[j.toNat]?
+
+theorem slot_spec {V : Type} (xs : List V) (i : Int) :
+    (slot xs i = none ∧ (i < -(xs.length : Int) ∨ i ≥ xs.length)) ∨
+    (-(xs.length : Int) ≤ i ∧ i < xs.length ∧ ∃ x ∈ xs, slot xs i = some x) := by
+  let j := if i < 0 then i + (xs.length : Int) else i
+  have shift : j = if i < 0 then i + (xs.length : Int) else i := rfl
+  unfold slot
+  by_cases neg : j < 0
+  · exact .inl ⟨ite_eq_left neg, by split at shift <;> omega⟩
+  simp only [show (if i < 0 then i + (xs.length : Int) else i) = j from rfl, ite_eq_right neg]
+  by_cases valid : j.toNat < xs.length
+  · exact .inr ⟨by split at shift <;> omega, by split at shift <;> omega,
+      _, List.getElem_mem valid, List.getElem?_eq_getElem valid⟩
+  · exact .inl ⟨List.getElem?_eq_none (by omega), by split at shift <;> omega⟩
+
+theorem ambiguous :
+    ¬ ∃ f : Option Bool → Bool, ∀ (xs : List (Option Bool)) (i : Int),
+      f (slot xs i).join = (slot xs i).isSome := by
+  rintro ⟨f, h⟩
+  have empty : f none = false := h [] 0
+  have singleton : f none = true := h [none] 0
+  grind
+
+theorem observations {V : Type} (xs : List (Option V)) (i : Int) :
+    ((slot xs i).isSome = false ∧ (slot xs i).join = none ∧
+      (i < -(xs.length : Int) ∨ i ≥ xs.length)) ∨
+    ((slot xs i).isSome = true ∧ (slot xs i).join ∈ xs ∧
+      -(xs.length : Int) ≤ i ∧ i < xs.length) := by
+  rcases slot_spec xs i with ⟨h, out⟩ | ⟨lo, hi, x, mem, h⟩
+  · rw [h]
+    exact .inl ⟨rfl, rfl, out⟩
+  · rw [h]
+    exact .inr ⟨rfl, mem, lo, hi⟩
+
+#print axioms ambiguous
+#print axioms observations
