@@ -4410,3 +4410,28 @@ external call 95, local binding 88, expression 66, complex store 55,
 unknown value 53, memoization 39, control flow 23, unresolved
 external 17, missing 11 and argument shape 5. Do not count
 transfers or repeated external contracts as shared origins yet.
+
+### Generation sites and value-preserving paths
+
+Run origin_sites.rb. Count distinct expression spans separately
+per app. A library or input boundary identifies a value at its call
+site, not a common value across all calls to that API. Its class can
+remain unknown. Start with a single non-joined role and an explicit
+expression in a unique method body. Exclude early returns, nested
+scopes, listed reflection and dynamic sends. A field requires a single
+visible plain store in the method's top-level statement list. Never
+follow a later field read in this pass. A final field assignment and
+the returned RHS share one occurrence.
+
+Under Read Corpus Closure plus existing body, field and store
+identity premises, 423 expressions cover 442 immediate locations
+(393 results and 49 fields). There are 404 singletons and 19 pairs.
+Top 10/50/100 cover 20/69/119 of 3934. Additionally following
+single-source self calls with a matching first indexed owner and
+original selector adds 12 results conditional on exact dispatch.
+Cycles without a source never enter the count. This conditional view
+has one site reaching six, one reaching three, 24 reaching two and
+397 reaching one. The top 10/50/100 reach 25/81/131, or
+0.64%/2.06%/3.33%. These are screened counts, not a global upper
+bound. The 31 extra locations are not 31 saved decisions. Unknown
+receiver classes and all review obligations remain unchanged.
