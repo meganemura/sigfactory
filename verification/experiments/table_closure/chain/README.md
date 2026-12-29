@@ -6285,3 +6285,15 @@ Compatible same-name ERB calls affect 21/21/6, potential job transfers
 2/2/0, incompatible shapes 8/8/1, no match 25/25/11. No templates
 rendered. The heuristic skips parse failures, does not identify view
 contexts and does not validate job serialization. Defer 23. No credit.
+
+### 340. Retrospective on multiple missing inputs
+
+Run residual_joins.rb with four pairs. Of 292 targets with multiple
+open inputs, all open edges belong to one graph row for 217/209/106
+(88 same reason, 129 mixed). Multiple rows account for 75/70/45
+(23 same reason, 52 mixed). No exact set of reasons exceeds 20.
+331–340 found no score gain from caller spelling, block exit shapes or
+grouped argument syntax. Shift to the common output of the 217
+single-row joins. A B check would require a checkable type hypothesis
+and coverage of every exit. A single row need not mean one executable
+program point. Neither conditions nor placement are assumed.
