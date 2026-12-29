@@ -104,4 +104,23 @@ theorem argumentGivenSound {lib Γ p reach sub c x₀}
     exact (ofTy_injective eq).symm ▸ value
 
 #print axioms argumentGivenSound
+
+/-- A direct copy needs no second evaluation of the caller's expression.
+The abstract literal admits the very same value, including object identity.
+This is a forward simulation of one write, not a claim about aliasing,
+argument discovery or other statements in a Ruby method. -/
+theorem directWrite_simulates {lib p caller inventory calls e before after v r}
+    (derived : deriveArgument inventory = some r)
+    (order : List.Perm inventory calls)
+    (covered : e ∈ calls)
+    (args : EvalList lib p caller [e] before after [v])
+    (self : ObjId) (x : IvarName) (entry : State) :
+    ∃ t, r = ofTy t ∧
+      Eval lib p self (.ivarWrite x (.lit t)) entry (entry.writeIvar self x v) (.val v) := by
+  cases args with
+  | cons first _ =>
+    obtain ⟨t, eq, value⟩ := deriveArgument_value derived (order.mem_iff.mpr covered) first
+    exact ⟨t, eq, .ivarWrite (.lit value)⟩
+
+#print axioms directWrite_simulates
 end Sigfactory.CoreRuby.Chain

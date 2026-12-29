@@ -281,3 +281,10 @@ condition quantifies over Core Ruby evaluations. The source shape alone
 cannot establish it. In particular the ordinary translator models a local
 read as a literal named `unknown`. Do not annotate that placeholder with
 the inventory answer. The source experiment leaves the plan unchanged.
+
+Run `bundle exec ruby verification/semantics/direct_write.rb` for a separate
+specialized Cart plan. With explicit coverage, a single literal argument
+and a direct copy, `directWrite_simulates` shows that the abstract literal
+write can produce the same value and heap update at method entry.
+The control keeps initial nil and refuses a second opaque write. This
+simulation covers one step. It does not establish coverage of Ruby calls.

@@ -769,6 +769,7 @@ jobs:
           bundle exec ruby verification/semantics/compare_arguments.rb
           bundle exec ruby verification/semantics/compare_library.rb
           bundle exec ruby verification/semantics/argument_inventory_test.rb
+          bundle exec ruby verification/semantics/direct_write.rb
           bundle exec ruby verification/semantics/compare_probes.rb
       - name: Type check the generated Ruby against the generated signatures
         run: |
