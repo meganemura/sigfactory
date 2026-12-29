@@ -1,0 +1,1 @@
+- `bin/check-hand` flags integer and string mismatches between handwritten id readers and the model's alternate primary key.
