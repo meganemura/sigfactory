@@ -14,7 +14,29 @@ module Chain
       [prefix.map(&:slice),prefix.last.object_id]
     end
 
+    def self.inventory(data,runs,scans,chosen)
+      sites = Hash.new { |h,k| h[k] = Set.new }
+      rows = []
+      data.each_with_index do |(graph,ids,_,fees),i|
+        ids.grep_v(/^m:.*#initialize$/).each do |id|
+          tokens = graph.rows.fetch(id,[]).filter_map { |e| e.source if fees.include?(e.source) }.uniq
+          next if tokens.empty?
+          rows << tokens.map do |fee|
+            matched = keys(fee,runs[i][5],scans[i]) unless fee.start_with?("review:memo:")
+            key = [i,matched ? matched.last : fee]
+            sites[key] << [i,fee]
+            key
+          end
+        end
+      end
+      p slots: rows.size, tokens: sites.values.sum(&:size), sites: sites.size,
+        unmatched: sites.keys.count { |_,k| String === k },
+        repeated: rows.count { |keys| keys.all? { |key| sites[key].size > 1 } },
+        paid_duplicates: sites.values.sum { |tokens| [(tokens & chosen.to_set).size - 1,0].max }
+    end
+
     def self.report(data,runs,scans)
+      PaidLimits.measure(data,nil) { |chosen| inventory(data,runs,scans,chosen.to_set) }
       groups = Array.new(3) { Hash.new { |h,k| h[k] = Set.new } }
       missing = Set.new
       targets = []

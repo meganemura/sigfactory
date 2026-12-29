@@ -5559,3 +5559,17 @@ in addition to the same app, root and messages leaves 223 groups,
 and Prism call object gives 250 sites, seven duplicate tokens, six
 targets with every review repeated. An expression evaluated in two
 contexts can have different receivers. Neither screen changes fees.
+
+### 280. Review identity across all direct targets
+
+The first histogram from prefix_sites.rb now covers all 898 direct
+targets. 1673 distinct app-local review tokens map to 1558 groups
+including five unmatched tokens kept separately. 82 targets have
+only repeated sites. Of the paid reviews, only two occurrences are
+beyond the first paid token at their site. Preserve all charges.
+
+Rounds 271-280 left the gap at 2245. Even identical source sites
+provide little room among the paid decisions. Next measure which
+unpaid reviews remain after the value inputs are structurally known,
+and whether their actual results can be guarded without relying on
+dispatch. Keep guarded hypotheses outside the score.
