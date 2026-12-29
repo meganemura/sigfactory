@@ -5133,3 +5133,14 @@ premises and are not a new score. The unrestricted language cannot
 invent an anchor on an unresolved cycle or external input. Next
 separate directly unanchored producers from users eliminated because
 a different input has no candidate. Keep unknown values explicit.
+
+### 241. Missing evidence after unrestricted finite unions
+
+Run missing_anchors.rb. Among 3130 deletions, 3047 never acquired
+a value tag. Of these, 2591 have no in-table identity input, 96
+have both an unanchored input and a leak, and 360 only unanchored
+dependencies. The largest root groups are call results (473),
+external contracts (429) and missing callers (271). Another 69 have
+a tag and a directly unanchored input. Their removal cascades to
+14 more. Only this last group of 83 can benefit from testing unknown
+incoming values against a tag already visible at the destination.

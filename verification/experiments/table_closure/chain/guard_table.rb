@@ -29,14 +29,19 @@ module Chain
       end
     end
 
-    def solve(max_classes: 1)
-      raise ArgumentError unless max_classes.positive?
+    def propagate
       # Only forward value-preserving links anchor hypotheses.
       loop do
         before = values.values.sum(&:size)
         sources.each { |id,deps| deps.each { |dep| values[id].merge(values.fetch(dep)) } }
         break if values.values.sum(&:size) == before
       end
+      self
+    end
+
+    def solve(max_classes: 1)
+      raise ArgumentError unless max_classes.positive?
+      propagate
       # Single nominal class plus optional nil, or boolean plus optional nil.
       @rounds = 0
       @removed = 0
