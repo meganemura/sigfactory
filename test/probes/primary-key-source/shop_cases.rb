@@ -42,8 +42,22 @@ SHOP = {
         self.table_name = "tracking_scans"
         self.primary_key = "place"
         attribute :place, :date
+        def compact = TextDateScan.new(id: 20241231, shipment_id: 1).tap(&:save!).reload.id
         def current_key = id
         def stored_key = id_in_database
+      end
+    RUBY
+    "app/models/text_datetime_scan.rb" => <<~RUBY,
+      class TextDatetimeScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "place"
+        attribute :place, :datetime
+        def compact
+          scan = TextDatetimeScan.new(shipment_id: 1)
+          scan.assign_attributes(id: 20250322)
+          scan.save!
+          scan.reload.id
+        end
       end
     RUBY
     "app/models/calendar_scan.rb" => <<~RUBY,
@@ -260,6 +274,8 @@ CASES = [
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
   ["fresh date on text", nil, "3", "TextDateScan#current_key"],
+  ["compact date on text", nil, "require 'date'; Date.new(2024, 12, 31)", "TextDateScan#compact"],
+  ["compact datetime on text", nil, "Instance[%w[ActiveSupport::TimeWithZone Object]]", "TextDatetimeScan#compact"],
   ["reloaded date on text", nil, "nil", "TextDateScan#current_key"],
   ["stored date on text", nil, "nil", "TextDateScan#stored_key"],
   ["date key", nil, "3", "CalendarScan#current_key"],
