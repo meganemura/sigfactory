@@ -862,3 +862,13 @@ Run ruby write_overlap.rb with the round 71 roots. Overlap, write and constructo
 Nine prior fields (eight plus one constructor copy) intersect fifteen diagnostic fields in seven, giving seventeen distinct matched fields. All eight additions feed a positional argument, three followed by further receiver operations. Of the seven overlapping fields, one takes the lookup directly, two use short-circuit OR and four have receiver operations. Six of the fifteen have multiple indexed writes. Three also have integer literals, two also have calls without a lookup, and one has a lookup in both writes. A common lookup shape does not establish equal keys or equal output types. Nine have a single indexed write, only one direct. None of these categories alone meets the ten-slot search threshold. Do not add the diagnostic and prior counts.
 
 Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. No new grammar or theorem. Next align the 142 untyped actual diagnostics to argument expressions, recording how often the supplied file and line remove speculative same-name edges and ranking pairs by distinct formals.
+
+### Round 93 — Does a diagnostic line disambiguate the actual argument?
+
+Run ruby actual_rank.rb with the round 71 roots. Actual, slot and alignment tests passed. Use exact owner and method for formal lookup, then file, expression start line and operation for the call (new for initialize). Map simple positional and named keyword arguments without splats. This narrows textual candidates only. Dispatch, defaults, other callers and nested evaluation remain unverified.
+
+Of 142 matched parameters, 107 map to one expression. For 49 of them the operation name occurs at multiple call sites across the project. One line remains ambiguous. Of 34 misses, 31 have no calls from that file in the current index and three have a call on the line but no matching method in the file. The full diagnostic path mix is 121 Ruby, 19 ERB and two Rake. No template evaluation was performed.
+
+The 107 expressions comprise 41 calls, 55 ordinary local reads, three implicit it reads and eight field reads. Eighteen expose internal adjacent pairs after local resolution. The 27 keys reach six parameters for one key, three for one and one each for 25. No matched key reaches ten. No grammar or proof change. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
+
+Next check which missing files exist in the pinned trees. Recover statically parseable call fragments without evaluating templates or changing the denominator. Compare the resulting rank with this control before expanding any rule.

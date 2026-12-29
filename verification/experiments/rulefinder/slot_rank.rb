@@ -130,6 +130,7 @@ def rank_slots(argv, graph_class: SlotRank)
     next unless f.start_with?("app/", "lib/")
     parsed = Prism.parse(src)
     raise unless parsed.success?
+    apps[name].source_file = f if apps[name].respond_to?(:source_file=)
     apps[name].visit(parsed.value)
   end
   buckets = Hash.new { |h, k| h[k] = Hash.new(0) }
