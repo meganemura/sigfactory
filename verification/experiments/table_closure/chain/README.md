@@ -1210,3 +1210,22 @@ scopes, 39 readers have 100 syntactically resolved calls, 64 as receivers,
 consume a reader in the graph. No original answers are gained or lost
 without decisions. Restoring all simple reference labels as decisions
 adds one unchecked original slot. Synthetic slots are excluded.
+
+### Returning reader requirements to stores
+
+Run chain/access_demand.rb with the same roots. Compare demand masks
+with and without generated reader requirements on the same expanded
+graph. Under uniform-class assumptions 25 components carry 43 distinct
+component/name pairs. Exhaustive subset search needs 18 pairs to
+reproduce the masks, including one empty result. 17 components shrink
+without emptying. Across 15 original fields and 13 other original slots
+2,498 candidate memberships disappear, with no singleton component.
+
+The empty result combines a nil-only visible store with a guarded use.
+Outside assignments are missing. Adding an unknown input to every writer
+(open) removes the conflict. Independently exempting nil from all new
+reader requirements (optional) also removes it, with 17 pairs and 2,470
+memberships removed. Neither intervention proves the actual paths.
+AccessDemand.compression proves mask equality given exclusion coverage.
+AccessDemand.guarded permits absent values on a guarded read. The minimum
+counts requirements within each component, not trusted type decisions.
