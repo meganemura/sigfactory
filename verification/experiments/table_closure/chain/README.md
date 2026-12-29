@@ -3498,3 +3498,45 @@ The memo and omit_memo rows use MemoSources.gather with
 extend_contracts enabled and MemoSources.connect after PaidLimits.prepare,
 then PaidLimits.trials and JointLimits.trials. The joint ceiling is
 2058, leaving 1483 uncovered even under the four free grants.
+
+### Sharing an existing receiver check with incoming arguments
+
+Run shared_site.rb. Follow each already charged receiver path back
+to the corresponding Prism sends, including intermediate sends.
+For ordinary non-constructor calls, match indexed definitions by name
+and Binding.match, without assuming that lookup actually agrees. There
+are 32 eligible blocked parameters across 21 path steps. For 29 there
+is only one candidate fee. Granting every such parameter for free,
+ignoring other callers and ambiguity, reaches 1329 / 1057 / 277.
+The upper gain of 33 falls below 40. A same-name method on another
+class could take the same arguments. No score change.
+
+### A ceiling imposed by existing review obligations alone
+
+Run review_floor.rb on the extended memo graph. Suppose every value,
+including every receiver and external contract, is known for free.
+Ignore missing targets and all downstream obligations. Retain only
+the existing direct review gates on each target. Direct decisions
+are excluded from credit as usual. This relaxation applies to added
+input links that retain the existing gates. Alternative proofs that
+discharge a gate can escape it.
+
+Of 3934 targets, 3036 have no direct fee and 898 have one or more.
+There are 894 distinct fee sets with 1673 review tokens. The code
+checks that distinct sets are disjoint. The 483 single-token sets
+cover 487 targets including four shared memo results. At 393 decisions,
+even granting every other fact gives at most 3036 + 393 + 4 = 3433.
+Keeping every path step yields exactly this same relaxed ceiling.
+To reach 3541 requires the 483 single steps and another 18 two-step
+paths, or 519 checks. Thus at least 108 more targets need a way past
+these reviews at the fixed budget. This is a necessary condition only.
+
+As a separate sensitivity test charge one additional confirmation per
+definition with an unresolved incoming parameter and one per target
+with an unresolved complex, external, receiver or constructor send.
+Keep only the first existing fee and prioritize existing fees over
+incoming and send classifications. This hypothetical independent
+pricing gives a ceiling of 2467. Dropping the existing fees entirely
+still leaves 3361 under these extra charges. These are conditional
+bounds, not changes to the scoring model or measurements of valid
+signatures. No product labels enter either counting argument.

@@ -48,6 +48,7 @@ module Chain
           next unless fields.keys.all? { sources.key?(_1) }
           [id, sources.slice(*fields.keys)]
         end.to_h
+        yield scan, raw, linked, demands if block_given?
         [raw, plans, linked, ids, extra, demands, missing]
       end
     end
