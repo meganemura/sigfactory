@@ -4774,3 +4774,12 @@ involving 98 targets. The 115 duplicate keys bound possible savings
 over all occurrences. Identical text at different nodes does not
 qualify. Neither node identity nor matching prefixes establish the
 class on all invocations. Keep individual fees for the main score.
+
+### 218. Identical nodes at fixed decisions
+
+Run call_overlap.rb. Of the 73 paid reviews two are redundant under
+hypothetical node sharing. One unpaid check shares a node and prefix
+with paid evidence, but adds no target. Granting every repeated node
+for free adds only 18 structural targets including propagation at
+unchanged decisions. No savings are spent. Defer this route below
+the 40-target threshold for the fixed selection.
