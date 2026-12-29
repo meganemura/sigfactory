@@ -51,6 +51,7 @@ class ResultSites
       inputs.each do |inner, position|
         next unless inner.is_a?(Prism::CallNode) && !inner.attribute_write?
         next if hit && inner != hit && outer != hit
+        next if block_given? && !yield(inner, outer)
         keys << [inner.name, outer.name, position]
       end
     end

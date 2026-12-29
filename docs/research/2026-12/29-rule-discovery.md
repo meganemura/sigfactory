@@ -880,3 +880,17 @@ Run ruby extra_actual.rb with the round 71 roots. Extra-actual and actual-rank t
 Of 19 ERB references, 18 aligned and one was ambiguous. Nine of ten additional Ruby references aligned. Both Rake references parsed without a matching operation on the diagnostic line. Across all 142, alignment increased from 107 to 134, leaving two ambiguities and six missing calls. Six more expressions with adjacent pairs came from ERB, giving 24. Of 32 keys, 29 reach one slot each and the others reach two, three and seven. No individual key reaches ten in this parameter-only inventory.
 
 Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. No grammar or proof change. Next union identical ordered operation and position keys across aligned returns, writes and actuals. Preserve distinct slot kinds and distinguish direct evidence about the first unknown from adjacency anywhere inside an untyped argument. Recheck the role of bare template identifiers before treating them as producers.
+
+### Round 95 — Which identical keys survive a joint diagnostic ranking?
+
+Run ruby joint_rank.rb with the round 71 roots. Joint, actual, extra-actual, result and write tests passed. Union by application and full slot ID for each ordered operation pair and receiver or positional index. Preserve diagnostic adjacency for returns and writes. For actuals distinguish a pair containing the resolved root from one deeper in the expression. Flag ERB pairs with no witness free of ambiguous bare calls. The fourth column uses the prior source-only receiver/local and positional screens. It has no diagnostic alignment.
+
+| Pair | Matched breakdown | Matched | Fourth source only | Optimistic sum |
+| --- | --- | ---: | ---: | ---: |
+| params to [] | 15 writes, six actual roots, one uncertain template | 22 | 12 | 34 |
+| [] into find, first argument | four writes | 4 | 16 | 20 |
+| cache to fetch | seven returns, one write | 8 | 0 | 8 |
+
+Of 195 keys, 173 have one matched slot, thirteen have two, five have three, two have four, one has eight and one has 22. Four template pair-slot incidences are uncertain across all keys. The 34 here and round 86's 34 use different screens and are not interchangeable. No new eligible key. Defer cache to fetch. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. No grammar or theorem change.
+
+Next measure overlap of the two leaders and their terminal consumers. Test whether a shared bound on normal request values would settle a slot even when scalarity is unavailable. Check shipped request-value and finder contracts first. Keep ambiguous template evidence out of verified counts.

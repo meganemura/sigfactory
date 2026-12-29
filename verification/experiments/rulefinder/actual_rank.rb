@@ -41,7 +41,7 @@ class ActualRank < Residual
     values[i] if i && !values[i].is_a?(Prism::KeywordHashNode)
   end
 
-  def align(id, reasons)
+  def align(id, reasons, inspect_actual: nil)
     return [:conflict, false, []] unless reasons.uniq.one?
     m = reasons.first.match(/\Athe value passed at (.+?):(\d+) is untyped/)
     return [:format, false, []] unless m
@@ -62,6 +62,7 @@ class ActualRank < Residual
     calls = []
     sites = ResultSites.new
     sites.collect(resolve(expr), calls)
+    inspect_actual&.call(resolve(expr), calls)
     [expr.type, narrowed, sites.adjacent(calls)]
   end
 end
