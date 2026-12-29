@@ -8061,3 +8061,30 @@ Even granting all proposals, 283 further targets require evidence
 for at least 252 remaining conversion edges by the fractional bound.
 No check placed, waiver or credit. Next split the 133 by operator
 and inspect actual return paths for counterexamples to Boolean checks.
+
+### 441. Non-Boolean exits among recorded implementations
+
+PredicateWitnesses.report(data,runs,projects,readers) takes one reader
+per app constructed from its eager table, fixed source root and gems
+directory. Index both instance and singleton definitions by name.
+Require matching file, line and definition name before inspecting a
+body. This is a counterexample search across same-name definitions,
+not a closed set of possible receivers. The syntax screen includes
+unreachable branches. Product masks are applied after grouping.
+
+| Family | Edges | Touched all / excluding actions / untyped | Edges with a possible nil exit |
+|---|---:|---|---:|
+| Comparisons |61|63 / 63 / 14|36|
+| Negation |30|28 / 28 / 5|0|
+| Question-mark names |42|37 / 37 / 23|1|
+
+Of 133 edges, 123 have opaque entries, eight multiple recorded
+locations, one no entry and one a single location. None establish
+actual dispatch. For 37 edges touching 38/38/7 targets a same-name
+implementation admits a syntactic nil exit. The other 96 remain
+unknown. No complete Boolean evidence. ActiveRecord::Relation#==
+has no else for unmatched arguments such as nil. The named route
+collection's key? returns early with nil for a falsey argument.
+Neither witness establishes an actual failing app call. No check,
+waiver or score added. Next assess whole-target Boolean compatibility
+including non-call alternatives rather than trusting the last name.
