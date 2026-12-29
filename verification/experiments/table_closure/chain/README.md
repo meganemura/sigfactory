@@ -1566,3 +1566,21 @@ writers. Nine have different writer sets in different shared groups.
 This projection excludes unshared and incomplete contexts. Readers.pooled
 requires the union across all possible contexts, including excluded ones.
 Do not add lexical and projected counts or extrapolate coverage.
+
+### Rechecking shared reads against other receivers
+
+Run chain/pool.rb with the same roots. Freeze both previous selections
+and include every recorded class whose instance ancestry contains the
+defining owner. For direct dispatch exclude known competing entries,
+keeping unknown lookup outcomes as uncertain. Readers.pooled requires
+all candidate writes. In the lexical selection, 264 of 273 reads retain
+their writer sets. Nine need another writer, raising the union from
+nine to ten. For the contextual selection, 307 of 345 retain their sets,
+34 need additional writers and four have a receiver without a visible
+writer. The union grows from 20 to 30. These selections overlap.
+
+Allowing overrides to reach the inherited body adds writer obligations
+at one lexical and two contextual reads, without growing either global
+union. This is a sensitivity test for super or indirect dispatch.
+Neither projection covers classes absent from the recorded ancestry,
+runtime changes or writes outside the source model.
