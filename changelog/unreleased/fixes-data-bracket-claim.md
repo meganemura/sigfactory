@@ -1,0 +1,1 @@
+- Accept a hand-written `[]` constructor on a class made by `Data.define` when checking a gem for missing methods.

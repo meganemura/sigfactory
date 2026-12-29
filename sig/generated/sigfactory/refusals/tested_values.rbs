@@ -348,9 +348,7 @@ module Sigfactory
     def reached: (Prism::CallNode, String) -> Array[String]
 
     # What the checker found of the calls of the name where the node stands.
-    # A call has no column, so all of a line's have to agree, but for one on
-    # a class that the line names: `Book[ENV["A"]]` holds a call of each kind,
-    # and the class that the checker gives tells them apart.
+    # A call has no column, so all of a line's have to agree.
     # @rbs node: Prism::CallNode
     # @rbs path: String
     # : (Prism::CallNode, String) -> Array[Parameters::Call]

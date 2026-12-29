@@ -23,7 +23,6 @@ module Sigfactory
     # @rbs @namespaces: Array[FalseSignatures::Claims::Namespace]
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
-    # @rbs @constructors: Hash[String, Array[[RBS::AST::Members::MethodDefinition, Array[String]?]]]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
     # @rbs @interface_names: Hash[String, Array[String]]?
     # @rbs @method_names: Set[String]?
@@ -460,9 +459,6 @@ module Sigfactory
       @namespaces = [] #: Array[FalseSignatures::Claims::Namespace]
       @constants = [] #: Array[FalseSignatures::Claims::Constant]
       @methods = [] #: Array[FalseSignatures::Claims::Method]
-      # Each signature that the app's files write for a class's own new, with
-      # the declarations around it, nil in a file with directives.
-      @constructors = {}
       # A superclass or a mixin as written, with the class or module it is
       # written in, how, the declarations around it, its place, and whether
       # its file has directives.
@@ -541,38 +537,6 @@ module Sigfactory
         FalseSignatures::Claims::Relation.new(owner: owner, how: how, name: name, at: at)
       end
       FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods, unsaid: [])
-    end
-
-    # What the one signature that the app's own files write for `new` of a
-    # class takes: the types by position and the types by keyword, each the
-    # union over the overloads, as RBS prints them with every name written
-    # from the top. nil where there is no such signature, or where one of
-    # its overloads takes more than plain positions or plain keywords. A
-    # type that may mean another thing outside of the class is untyped.
-    # known says what other signatures declare, as for claims.
-    # @rbs name: String
-    # @rbs known: ^(String) -> bool
-    #: (String, ^(String) -> bool) -> [Array[String], Hash[String, String]]?
-    def constructor(name, known)
-      rows = @constructors[name] or return
-      member, context = rows.first
-      return if rows.size > 1 || context.nil? || member.nil? || member.overloading?
-
-      places = [] #: Array[Array[String]]
-      keywords = {} #: Hash[String, Array[String]]
-      member.overloads.each do |overload|
-        function = overload.method_type.type
-        return unless function.is_a?(RBS::Types::Function) && overload.method_type.type_params.empty?
-        return if function.rest_positionals || function.rest_keywords || !function.trailing_positionals.empty?
-
-        plain = function.required_positionals + function.optional_positionals
-        named = function.required_keywords.merge(function.optional_keywords)
-        return unless plain.empty? || named.empty?
-
-        plain.each_with_index { |param, index| (places[index] ||= []) << from_the_top(param.type, context, known) }
-        named.each { |keyword, param| (keywords[keyword.to_s] ||= []) << from_the_top(param.type, context, known) }
-      end
-      [places.map { joined(_1) }, keywords.transform_values { joined(_1) }]
     end
 
     # @rbs name: String
@@ -863,7 +827,6 @@ module Sigfactory
           name = member.name.to_s
           shapes = member.overloads.filter_map { shape(_1.method_type) }
           written = member.visibility&.to_s
-          (@constructors[owner] ||= []) << [member, directives ? nil : context] if name == "new" && member.kind == :singleton
           case member.kind
           when :instance
             claim_method(owner, name, false, written || (PRIVATE_BY_NAME.include?(name) ? "private" : section), shapes, member)
@@ -909,45 +872,6 @@ module Sigfactory
     def claim_method(owner, name, singleton, visibility, shapes, member)
       @methods << FalseSignatures::Claims::Method.new(owner: owner, name: name, singleton: singleton, visibility: visibility,
                                                        shapes: shapes, at: place(member.location))
-    end
-
-    # @rbs types: Array[String]
-    #: (Array[String]) -> String
-    def joined(types) = types.include?("untyped") ? "untyped" : types.uniq.join(" | ")
-
-    # A type with each class name written from the top, or untyped where it
-    # holds anything but classes, literals, nil, bool, and what is made of
-    # them: self, a type variable, an interface, or an alias.
-    # @rbs type: untyped
-    # @rbs context: Array[String]
-    # @rbs known: ^(String) -> bool
-    #: (untyped, Array[String], ^(String) -> bool) -> String
-    def from_the_top(type, context, known)
-      absolute = placed(type, context, known) or return "untyped"
-      absolute.to_s
-    end
-
-    # @rbs type: untyped
-    # @rbs context: Array[String]
-    # @rbs known: ^(String) -> bool
-    #: (untyped, Array[String], ^(String) -> bool) -> untyped
-    def placed(type, context, known)
-      case type
-      when RBS::Types::Bases::Nil, RBS::Types::Bases::Bool, RBS::Types::Bases::Any, RBS::Types::Literal then type
-      when RBS::Types::ClassInstance, RBS::Types::ClassSingleton
-        name = resolve(type.name, context, known) or return
-        top = RBS::TypeName.parse("::#{name}")
-        return RBS::Types::ClassSingleton.new(name: top, args: [], location: nil) if type.is_a?(RBS::Types::ClassSingleton)
-
-        args = type.args.map { placed(_1, context, known) or return }
-        RBS::Types::ClassInstance.new(name: top, args: args, location: nil)
-      when RBS::Types::Optional
-        inner = placed(type.type, context, known) or return
-        RBS::Types::Optional.new(type: inner, location: nil)
-      when RBS::Types::Union, RBS::Types::Tuple
-        types = type.types.map { placed(_1, context, known) or return }
-        type.class.new(types: types, location: nil)
-      end
     end
 
     # The calls one overload allows, nil for `(?)`, which allows any.

@@ -644,26 +644,13 @@ module Sigfactory
     end
 
     # What the checker found of the calls of the name where the node stands.
-    # A call has no column, so all of a line's have to agree, but for one on
-    # a class that the line names: `Book[ENV["A"]]` holds a call of each kind,
-    # and the class that the checker gives tells them apart.
+    # A call has no column, so all of a line's have to agree.
     # @rbs node: Prism::CallNode
     # @rbs path: String
     #: (Prism::CallNode, String) -> Array[Parameters::Call]
     def calls_of(node, path)
       line = node.message_loc&.start_line || node.location.start_line
-      rows = @calls.fetch([path, line, node.name.to_s], []) + (line == node.location.start_line ? [] : @calls.fetch([path, node.location.start_line, node.name.to_s], []))
-      return rows if rows.none? { _1.receiver_type&.start_with?("singleton(") }
-
-      written = Trees.nodes(@trees.fetch(path)).filter_map do |other|
-        next unless other.is_a?(Prism::CallNode) && other.name == node.name && !other.equal?(node)
-        next unless [other.location.start_line, other.message_loc&.start_line].intersect?([line, node.location.start_line])
-
-        "singleton(::#{other.receiver&.slice&.delete_prefix("::")})" if other.receiver.is_a?(Prism::ConstantReadNode) || other.receiver.is_a?(Prism::ConstantPathNode)
-      end
-      found = rows.group_by(&:receiver_type)
-      apart = written.tally.select { |type, count| found.fetch(type, []).size == count }
-      rows.reject { apart.key?(_1.receiver_type) }
+      @calls.fetch([path, line, node.name.to_s], []) + (line == node.location.start_line ? [] : @calls.fetch([path, node.location.start_line, node.name.to_s], []))
     end
 
     # The code that may run after the test and before the value is read: what

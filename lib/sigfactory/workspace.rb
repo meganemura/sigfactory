@@ -46,7 +46,6 @@ require_relative "rests"
 require_relative "repeated_reads"
 require_relative "normalizers"
 require_relative "overrides"
-require_relative "own_brackets"
 require_relative "every_value"
 require_relative "nil_calls"
 require_relative "nil_stops"
@@ -1960,25 +1959,8 @@ module Sigfactory
       @shared_late.clear
       # These settle the types that sigfactory ships, also where a round asks.
       found = Redefined.from_bodies(on: false) { knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts, declared) } }
-      found = found.merge(own_brackets(texts, facts, declared))
       @written_variables = [facts, texts, found]
       found
-    end
-
-    # The answer of OwnBrackets for the signatures: the last names of the
-    # classes with a new or a [] of their own under Signatures::BRACKETS,
-    # and no key where a text may give one to any class. Asked only where
-    # a class has a written signature for new and none for [].
-    # @rbs texts: Hash[String, String]
-    # @rbs facts: Facts
-    # @rbs declared: Declarations?
-    #: (Hash[String, String], Facts, Declarations?) -> Hash[String, String]
-    def own_brackets(texts, facts, declared)
-      return {} unless declared && declared.names.any? { declared.own?(_1) && declared.member?(_1, :singleton, "new") && !declared.member?(_1, :singleton, "[]") }
-
-      others, compiled, uncompiled = other_code(texts.keys, facts)
-      taken = Redefined.from_bodies(on: false) { OwnBrackets.taken(texts.merge(others, compiled, uncompiled_code(uncompiled))) }
-      taken ? { Signatures::BRACKETS => taken.sort.join(" ") } : {}
     end
 
     # @rbs texts: Hash[String, String]

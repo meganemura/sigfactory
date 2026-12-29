@@ -17,8 +17,6 @@ module Sigfactory
 
     @methods: Array[FalseSignatures::Claims::Method]
 
-    @constructors: Hash[String, Array[[ RBS::AST::Members::MethodDefinition, Array[String]? ]]]
-
     @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
 
     @interface_names: Hash[String, Array[String]]?
@@ -269,18 +267,6 @@ module Sigfactory
     # : (?^(String) -> bool) -> FalseSignatures::Claims
     def claims: (?^(String) -> bool) -> FalseSignatures::Claims
 
-    # What the one signature that the app's own files write for `new` of a
-    # class takes: the types by position and the types by keyword, each the
-    # union over the overloads, as RBS prints them with every name written
-    # from the top. nil where there is no such signature, or where one of
-    # its overloads takes more than plain positions or plain keywords. A
-    # type that may mean another thing outside of the class is untyped.
-    # known says what other signatures declare, as for claims.
-    # @rbs name: String
-    # @rbs known: ^(String) -> bool
-    # : (String, ^(String) -> bool) -> [Array[String], Hash[String, String]]?
-    def constructor: (String, ^(String) -> bool) -> [ Array[String], Hash[String, String] ]?
-
     # @rbs name: String
     # : (String) -> bool
     def declared?: (String) -> bool
@@ -463,25 +449,6 @@ module Sigfactory
     # @rbs member: untyped
     # : (String, String, bool, String?, Array[FalseSignatures::Shape], untyped) -> void
     def claim_method: (String, String, bool, String?, Array[FalseSignatures::Shape], untyped) -> void
-
-    # @rbs types: Array[String]
-    # : (Array[String]) -> String
-    def joined: (Array[String]) -> String
-
-    # A type with each class name written from the top, or untyped where it
-    # holds anything but classes, literals, nil, bool, and what is made of
-    # them: self, a type variable, an interface, or an alias.
-    # @rbs type: untyped
-    # @rbs context: Array[String]
-    # @rbs known: ^(String) -> bool
-    # : (untyped, Array[String], ^(String) -> bool) -> String
-    def from_the_top: (untyped, Array[String], ^(String) -> bool) -> String
-
-    # @rbs type: untyped
-    # @rbs context: Array[String]
-    # @rbs known: ^(String) -> bool
-    # : (untyped, Array[String], ^(String) -> bool) -> untyped
-    def placed: (untyped, Array[String], ^(String) -> bool) -> untyped
 
     # The calls one overload allows, nil for `(?)`, which allows any.
     # @rbs method_type: RBS::MethodType
