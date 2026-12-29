@@ -54,7 +54,7 @@ module Sigfactory
     )
 
     # @rbs @text: String
-    # @rbs @found: Array[[Condition, String, Array[Diagnostic]]]
+    # @rbs @found: Array[[Condition, Array[String], Array[Diagnostic]]]
 
     # @rbs diagnostic: Diagnostic
     # @rbs controllers: Set[String] -- each with `::` in front
@@ -67,11 +67,11 @@ module Sigfactory
     end
 
     # refused holds the diagnostics that may stand on it, all of this text, and
-    # extended a class that extends itself with each module, by its name.
+    # extended all classes that extend themselves with each module.
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
-    # @rbs extended: Hash[String, String]
-    #: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
+    # @rbs extended: Hash[String, Array[String]]
+    #: (String, Array[Diagnostic], ?extended: Hash[String, Array[String]]) -> void
     def initialize(text, refused, extended: {})
       @text = text
       starts = [0] #: Array[Integer]
@@ -88,24 +88,28 @@ module Sigfactory
       @found = conditions.filter_map do |condition|
         rows = within.call(condition)
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
-        [condition, owners.fetch(0), rows] if owners.one?
+        [condition, owners, rows] if owners.one?
       end
       return if extended.empty?
 
-      defining(Trees.parse(text).value, "", nil) do |condition, holder|
-        owner = extended[holder] or next
+      defining(Trees.parse(text).value, "", nil, false) do |condition, holder|
+        hosts = extended[holder] or next
         rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
-        @found << [condition, owner, rows] if rows.any?
+        @found << [condition, hosts, rows] if rows.any?
       end
     end
 
     # The text the checker is to read, or nil where it holds no such call.
-    #: () -> String?
-    def written
-      return if @found.empty?
+    # Read the same body once per host. Keep shorter lists at their
+    # first host so the same rows can be compared on each pass.
+    # @rbs index: Integer
+    #: (?Integer) -> String?
+    def written(index = 0)
+      return unless @found.any? { |_, hosts, _| hosts.size > index }
 
       bytes = @text.b
-      @found.sort_by { |condition,| -condition.from }.each do |condition, owner, _|
+      @found.sort_by { |condition,| -condition.from }.each do |condition, hosts, _|
+        owner = hosts.fetch(index) { hosts.fetch(0) }
         bytes.insert(condition.to, "}")
         bytes.insert(condition.from, "#{owner}.new.instance_exec{")
       end
@@ -130,23 +134,30 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs nesting: String
     # @rbs holder: String?
+    # @rbs inside: bool
     # @rbs &block: (Condition, String) -> void
-    #: (Prism::Node, String, String?) { (Condition, String) -> void } -> void
-    def defining(node, nesting, holder, &block)
+    #: (Prism::Node, String, String?, bool) { (Condition, String) -> void } -> void
+    def defining(node, nesting, holder, inside, &block)
       case node
       when Prism::ModuleNode
         nesting = "#{"#{nesting}::" unless nesting.empty?}#{node.constant_path.slice.delete_prefix("::")}"
         holder = nesting
+        inside = false
+      when Prism::DefNode
+        inside = node.receiver.nil?
       when Prism::ClassNode, Prism::SingletonClassNode then return
       when Prism::CallNode
         body = node.block
         if body.is_a?(Prism::BlockNode) && node.receiver.nil?
-          holder = "#{nesting}::ClassMethods" if node.name == :class_methods
+          if node.name == :class_methods
+            holder = "#{nesting}::ClassMethods"
+            inside = false
+          end
           # A block in this one runs on the same object.
-          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset), holder) if node.name == :define_method && holder
+          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset), holder) if node.name == :define_method && inside && holder
         end
       end
-      node.compact_child_nodes.each { defining(_1, nesting, holder, &block) }
+      node.compact_child_nodes.each { defining(_1, nesting, holder, inside, &block) }
     end
 
     # The method that a refusal names, whatever type it names with it.

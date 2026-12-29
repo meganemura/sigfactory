@@ -1,0 +1,1 @@
+- Checking a method defined by a concern now keeps a warning when a class using it lacks the called method. A definition directly inside `class_methods` no longer borrows the instance’s methods.

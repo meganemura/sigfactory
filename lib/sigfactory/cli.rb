@@ -2853,13 +2853,32 @@ module Sigfactory
       refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
       return checked if refused.empty?
 
-      extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
-      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
-      return checked if texts.empty?
+      extended = {} #: Hash[String, Array[String]]
+      facts.namespaces.each do |one|
+        next unless one.kind == "class"
 
-      texts, after = read_again(project, texts, checked)
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+        one.extends.each { |name| (extended[name] ||= []) << "::#{one.name}" }
+      end
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
+      gone = Set.new #: Set[Diagnostic]
+      index = 0
+      loop do
+        texts = read.filter_map { |path, one| (text = one.written(index)) && [path, text] }.to_h
+        break if texts.empty?
+
+        # A failure to check any host keeps the original refusal.
+        paths = texts.keys.to_set
+        texts, after = read_again(project, texts, checked)
+        cleared = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+        if index.zero?
+          gone = cleared
+        else
+          gone.delete_if { |row| paths.include?(row.path) && !cleared.include?(row) }
+        end
+        break if gone.empty?
+
+        index += 1
+      end
       checked.reject { |row, _| gone.include?(row) }
     end
 

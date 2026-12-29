@@ -34,13 +34,19 @@ class ConditionSelfTest < Minitest::Test
       Sigfactory::Diagnostic.new(path: "a.rb", line: line + 1, column: text.lines[line].index(name), severity: "error", id: "Ruby::NoMethod",
                                  message: "Type `self` does not have method `#{name}`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
     end
-    written = ->(text, name) { Sigfactory::ConditionSelf.new(text, [row.(text, name)], extended: { "Tagged::ClassMethods" => "::Page" }).written }
+    written = ->(text, name) { Sigfactory::ConditionSelf.new(text, [row.(text, name)], extended: { "Tagged::ClassMethods" => ["::Page"] }).written }
     text = "module Tagged\n  class_methods do\n    def tag(name)\n      define_method(name) { |one| tags[one] }\n    end\n  end\nend\n"
     assert_equal text.sub("| tags[one] }", "|::Page.new.instance_exec{ tags[one] }}"), written.(text, "tags")
     plain = text.sub("|one| ", "").sub("[one]", "")
     assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}"), written.(plain, "tags")
     assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
     assert_nil written.(plain.sub("class_methods do", "included do"), "tags")
+    assert_nil written.(plain.sub("def tag(name)", "if true"), "tags")
+    assert_nil written.(plain.sub("def tag(name)", "def self.tag(name)"), "tags")
+    both = Sigfactory::ConditionSelf.new(plain, [row.(plain, "tags")], extended: { "Tagged::ClassMethods" => %w[::Page ::Book] })
+    assert_equal written.(plain, "tags"), both.written
+    assert_equal written.(plain, "tags").sub("::Page", "::Book"), both.written(1)
+    assert_nil both.written(2)
     assert_nil written.(plain.sub("Tagged", "Other"), "tags")
     assert_nil written.(plain.sub("define_method(name)", "later(name)"), "tags")
   end
@@ -102,7 +108,12 @@ class ConditionSelfTest < Minitest::Test
           def sender = "from@example.com"
         end
       RUBY
+      fixture = Module.new
+      path = File.join(__dir__, "probes/callback-self/definition_shop_cases.rb")
+      fixture.module_eval(File.read(path), path)
+      fixture.const_get(:SHOP).fetch("write").each { |file, text| File.write(File.join(dir, file), text) }
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[4 6], out.lines.filter_map { _1[/printed\.rb:(\d+):/, 1] }, out + err
       assert_equal %w[3], out.lines.filter_map { _1[/notes_mailer\.rb:(\d+):/, 1] }, out + err
       assert_equal %w[7 9 11 13], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }, out + err
     end
