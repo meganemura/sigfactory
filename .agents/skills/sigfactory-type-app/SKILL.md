@@ -83,9 +83,10 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - Cover the places that many others read first, and one [slot](../../../docs/typing-session.md#inventory)
   family at a time. Report drafted, skipped and untouched counts. Never mark unseen slots skipped.
 - Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
-  between edits. Investigate every new diagnostic and gap in evidence.
-  If a new draft diagnostic remains, set aside just the declaration that caused it before
-  regenerating, even when you believe the failing path is unreachable. Keep it for separate review.
+  between edits. Review every evidence gap. Set aside the declaration behind any new diagnostic
+  before regenerating, even on a seemingly unreachable path. For each `At risk` warning, trace
+  the generated type to a draft. Set aside only a draft that removes its support. Record uncertain
+  links and compare those positions after regeneration, even if draft losses were zero.
 - A draft check misses some errors that regeneration shows. Before the regeneration, check that each
   class your drafts name is one that sigfactory or a library declares: a name copied from generated
   signatures may not resolve.
