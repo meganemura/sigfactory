@@ -5,10 +5,12 @@ require_relative "source"
 require_relative "../input"
 require_relative "../transitions"
 
+combined = ARGV.delete("--combined")
+require_relative "combination" if combined
 root, project, output = ARGV
 scan = Chain::Source.new.initialize_mode([:branch, :short_circuit])
 scan.scan(Prism.parse(Input.read(root)).value)
-graph = scan.build
+graph = combined ? Chain::Combination.trial(scan.defs, Chain::Combination::RULES) : scan.build
 problem = Chain::Minimum.new(graph)
 bounds = problem.bounds
 reference = inventory(project).filter_map do |id, (status, type, _)|

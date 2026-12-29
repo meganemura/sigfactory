@@ -643,3 +643,46 @@ conditional answer followed. None of the 808 individual simple reference
 restorations produced an additional answer over the original replay.
 The largest overlapping barriers were receiver 37, missing input 29
 and external call 26. No stability proof for the Ruby scanner is implied.
+
+### Joint rules and a shared budget
+
+Run `ruby "$d/chain/combination.rb" ROOT PROJECT` and
+`ruby "$d/chain/interaction.rb" ROOT PROJECT` separately for each input.
+Run `ruby "$d/chain/budget.rb" ROOT...` once for the entire panel.
+The budget counts rule families, not decisions or proof costs. It picks
+one subset for the whole panel, with the first optimum retained on ties.
+The structural computation erases types and excludes initializer results.
+Review pairs count distinct premise names per derived slot. They do not
+identify distinct proof sites or include hypothetical structural answers.
+
+With branches and short circuits fixed, the 64 subsets of six families
+preserved the original 200 answers. Of 87 additional conditional answers,
+28 needed only conversion, 25 join, 24 predicates and 6 assignment.
+Three needed both assignment and conversion but shared one producer
+and had void references. One needed local substitution and join and
+had an untyped reference. All four joint answers had depth one.
+The older reference classified all 87 as 55 typed, 29 untyped and 3 void.
+Only 35 simple references were comparable, with 33 equal and two narrower
+Boolean candidates. The other 52 have no correctness check here.
+
+For the 773 common single-slot restorations, induced answer counts
+summed to 44 before and 45 after (median zero, maximum six in both).
+The one additional effect was also available with a single family.
+No joint effect was found in this matched sample. Counts across trials
+are not a simultaneous solution.
+
+`chain/Transfer.lean` composes the producer and consumer contracts with
+a preserved binding and complete invocation coverage. A second caller
+can invalidate the conclusion. Neither the scanner nor the mere presence
+of method names proves these contracts. No product types are written.
+
+With all six families, the exact structural minimum drops from 3,426
+to 3,312 of 3,934. Structural closure covers 302 before decisions and
+320 more after them. For a typed replay use `cut.rb --combined ROOT
+PROJECT PRIVATE_OUTPUT`. Only 743 simple reference decisions were
+available on the new cut. The replay yielded 287 conditional answers
+without decisions, zero unconditional, 39 more using decisions and
+2,865 still open. This counts 1,054 local premise pairs in addition
+to the decisions. On comparable derived answers 216 matched and
+27 were narrower Boolean candidates. These checks do not validate
+uncompared answers or discharge the premises.

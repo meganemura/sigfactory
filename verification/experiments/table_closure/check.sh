@@ -33,7 +33,8 @@ ruby "$d/chain/isolated_test.rb"
 ruby "$d/chain/requirements_test.rb"
 ruby "$d/chain/incoming_test.rb"
 ruby "$d/chain/locals_test.rb"
-(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean chain/Reach.lean && lean chain/Assignment.lean && lean chain/Preserve.lean && lean chain/Arrays.lean && lean chain/Relation.lean && lean chain/Requirements.lean && lean chain/Locals.lean)
+ruby "$d/chain/combination_test.rb"
+(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean chain/Reach.lean && lean chain/Assignment.lean && lean chain/Preserve.lean && lean -o "$LEAN_PATH/Arrays.olean" chain/Arrays.lean && lean chain/Relation.lean && lean chain/Requirements.lean && lean -o "$LEAN_PATH/Locals.olean" chain/Locals.lean && lean chain/Transfer.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
 ruby "$d/roots_test.rb"

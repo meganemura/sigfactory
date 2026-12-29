@@ -29,8 +29,10 @@ module Chain
       super
     end
 
+    def substitute?(expr) = @values.key?(expr)
+
     def edge(target, kind, key, expr, requires = [])
-      if @values.key?(expr)
+      if substitute?(expr)
         @replaced << [target, kind, @values[expr].type]
         return edge(target, kind, key, @values.fetch(expr), requires + [:binding_identity, :no_hidden_write])
       end
