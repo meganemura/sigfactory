@@ -179,3 +179,9 @@ raise unless [false, nil].filter_map(&:itself).none?
 raise if [0].filter_map(&:itself).all? { false }
 raise if [tea].filter_map { break [false] }.all?
 puts "Predicate controls passed"
+
+[false, true].each do |keep|
+  raise if [keep && tea, keep && 0].filter_map(&:itself).one?
+  raise unless [keep && tea, !keep && 0].filter_map(&:itself).one?
+end
+puts "Shared singleton controls passed"
