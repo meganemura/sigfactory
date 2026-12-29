@@ -171,3 +171,11 @@ raise unless [tea, 0, false].values_at(0, 1, -1) == [tea, 0, false]
 raise unless [tea, 0].values_at(0, -1, 2) == [tea, 0, nil]
 raise unless [tea].values_at(0, -1, 2) == [tea, tea, nil]
 puts "Variable length controls passed"
+
+raise unless [false, nil].filter_map(&:itself).all?
+raise unless [false, 0].filter_map(&:itself).one?
+raise if [0, 0].filter_map(&:itself).one?
+raise unless [false, nil].filter_map(&:itself).none?
+raise if [0].filter_map(&:itself).all? { false }
+raise if [tea].filter_map { break [false] }.all?
+puts "Predicate controls passed"

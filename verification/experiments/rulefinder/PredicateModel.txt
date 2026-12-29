@@ -1,0 +1,21 @@
+variable {V : Type}
+def retained (xs : List (Value V)) := xs.filterMap truth
+def truthy (v : Value V) := (truth v).isSome
+
+def eval_empty (ys : List (Value V)) := ys.isEmpty
+def eval_any (ys : List (Value V)) := ys.any truthy
+def eval_none (ys : List (Value V)) := !(ys.any truthy)
+def eval_all (ys : List (Value V)) := ys.all truthy
+def eval_one (ys : List (Value V)) := (ys.filter truthy).length == 1
+
+theorem retained_all (xs : List (Value V)) : (retained xs).all truthy = true := by
+  rw [List.all_eq_true]
+  intro y hy
+  obtain ⟨x, _, e⟩ := List.mem_filterMap.mp hy
+  cases x <;> simp [truth] at e
+  subst y
+  rfl
+
+theorem retained_filter (xs : List (Value V)) :
+    (retained xs).filter truthy = retained xs :=
+  List.filter_eq_self.mpr (List.all_eq_true.mp (retained_all xs))
