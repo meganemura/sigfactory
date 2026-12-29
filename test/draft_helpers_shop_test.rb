@@ -260,12 +260,17 @@ class DraftHelpersShopTest < Minitest::Test
               allow_any_instance_of(Customer).to receive(:badge).and_return(nil)
               helper.later(buyer, nil)
             end
+            let(:viewer) { create(:customer) }
+            it "passes two memoized objects" do
+              allow_any_instance_of(Customer).to receive(:badge).and_return(nil)
+              expect(helper.caption(buyer, viewer)).to eq("no")
+            end
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/customer.rbs"), err
-        check = lambda do |type, path = "spec/customer_spec.rb"|
-          File.write("sig/hand/customer.rbs", "class Customer\n  def badge: (#{type}) -> String\nend\n")
+        check = lambda do |type, path = "spec/customer_spec.rb", result = "String"|
+          File.write("sig/hand/customer.rbs", "class Customer\n  def badge: (#{type}) -> #{result}\nend\n")
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
@@ -308,9 +313,11 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 2, replacements.size, replacements.join
         assert_match(/customer_spec\.rb:5: Review ::Customer#badge.*nil.*String/, replacements.first)
         assert_match(/customer_spec\.rb:20: Review ::Customer#badge.*nil.*String/, replacements.last)
-        notes = check.call("String", "spec/helpers/customer_spec.rb")
-        assert_equal 1, notes.size, notes.join
+        notes = check.call("untyped", "spec/helpers/customer_spec.rb")
+        assert_equal 2, notes.size, notes.join
         assert_match(/customer_spec\.rb:5: Review ::Customer#badge.*nil/, notes.first)
+        assert_match(/customer_spec\.rb:18: Review ::Customer#badge.*nil/, notes.last)
+        assert_empty check.call("untyped", "spec/helpers/customer_spec.rb", "String?")
       end
     end
   end
