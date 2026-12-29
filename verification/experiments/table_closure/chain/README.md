@@ -9366,3 +9366,19 @@ definitions). No target fact changed. A 399 + 948 = 1347 (1075, 267),
 entry trial 400 + 948 = 1348 (1076, 267), both 69 reviews.
 Legacy 1300 (1028, 262). Next follow delegated returns with argument
 binding and cycle rejection, without assigning types to payloads.
+
+### 552 — Delegation inside pinned library bodies
+
+DelegatedArguments and DelegatedEntries follow nested gem exits through
+the existing pinned resolver. Match each argument vector, passing literal
+types and unchanged formal reads only. Keep default expressions in their
+own scope. Reject cycles and stacks beyond eight bodies. Retain all exit
+checks and RBS proof dependencies. Unknown payloads stay unknown.
+
+The fixed run attempted 17 distinct delegated body keys summed across
+apps, or 31 with conditional controller entries. No exit consumed a
+known forwarded argument. No target facts changed. A 399 + 948 = 1347
+(1075, 267), entry trial 400 + 948 = 1348 (1076, 267), reviews 69 each.
+Legacy 1300 (1028, 262). Three rounds with no official gain: close the
+controller family. Next address the 139 field-rooted first steps with
+no incoming type by connecting writes in separate initialization paths.
