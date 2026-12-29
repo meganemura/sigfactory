@@ -53,3 +53,9 @@ raise unless stock.where(name: "coffee").fetch(0, false) == false
 raise unless [nil].fetch(0, tea).nil? && [false].fetch(0, tea) == false
 raise unless both.fetch(-3, tea) == tea
 puts "Four fetch controls passed"
+
+raise unless stock.where(name: "tea").fetch(0) { break 42 } == tea
+raise unless stock.where(name: "coffee").fetch(0) { break 42 } == 42
+raise unless both.fetch(-3) { |i| i } == -3
+raise unless [nil].fetch(0) { raise "unexpected fallback" }.nil?
+puts "Four block fetch controls passed"

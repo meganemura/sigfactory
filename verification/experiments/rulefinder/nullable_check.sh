@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -f "$tmp/Test.lean"; rmdir "$tmp"' EXIT
 ruby query_shop.rb
-for generator in nullable fetch; do
+for generator in nullable fetch block_fetch; do
   ruby "$generator.rb" > "$tmp/Test.lean"
   grep -q '^theorem ' "$tmp/Test.lean"
   lean "$tmp/Test.lean"

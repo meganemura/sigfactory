@@ -29,7 +29,6 @@ module QuerySpace
 
   WORLDS = CASES.map { describe(_1, :first) }
   FACTS = %w[typed populated scalar zero]
-  CUBES = [true, false, nil].repeated_permutation(FACTS.size).to_a
 
   def self.matches?(cube, w)
     cube.zip(w).all? { |a, b| a.nil? || a == b }
@@ -37,7 +36,10 @@ module QuerySpace
 
   # Each supported cube has a unique tightest result union.
   def self.infer(rows)
-    outcomes = CUBES.to_h do |cube|
+    width = rows.fetch(0).first.size
+    raise ArgumentError unless rows.all? { |w, _| w.size == width }
+    cubes = [true, false, nil].repeated_permutation(width)
+    outcomes = cubes.to_h do |cube|
       [cube, rows.filter_map { |w, t| t if matches?(cube, w) }.uniq.sort]
     end
     outcomes.reject do |cube, target|
