@@ -87,25 +87,25 @@ module Sigfactory
 
     # A later splat can replace the input before Rails sees the hash.
     # Inspect literal splats only to establish whether a redirect survives.
-    #: (Prism::Node, String) -> bool
-    def self.may_replace?(pair, field)
+    #: (Prism::Node, Array[String]) -> bool
+    def self.may_replace?(pair, fields)
       if pair.is_a?(Prism::AssocNode)
         key = pair.key
         return true unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
 
-        return key.unescaped == field
+        return fields.include?(key.unescaped)
       end
       return true unless pair.is_a?(Prism::AssocSplatNode)
 
       hash = pair.value
-      !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, field) }
+      !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, fields) }
     end
 
     # Replacing a hash value retains the first insertion slot. Rails
     # applies distinct keys in that order, even if both call the same
     # setter. A prior splat may already have inserted this exact key.
-    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, String) -> bool
-    def self.earlier_slot?(pairs, label, target)
+    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String]) -> bool
+    def self.earlier_slot?(pairs, label, fields)
       field = label.unescaped
       inserted = false
       pending = pairs.dup
@@ -119,15 +119,15 @@ module Sigfactory
           if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
             if key.class == label.class && key.unescaped == field
               inserted = true
-            elsif inserted && (key.unescaped == field || key.unescaped == target)
+            elsif inserted && fields.include?(key.unescaped)
               return true
             end
             next
           end
         end
-        return true if inserted && (may_replace?(pair, field) || may_replace?(pair, target))
+        return true if inserted && may_replace?(pair, fields)
 
-        inserted ||= may_replace?(pair, field)
+        inserted ||= may_replace?(pair, [field])
       end
       false
     end
@@ -177,8 +177,9 @@ module Sigfactory
             field = label.unescaped
             target = destination(model, field, call.name) or next
             if target != field
-              next if earlier_slot?(pairs.take(index), label, target)
-              next if pairs.drop(index + 1).any? { may_replace?(_1, field) || may_replace?(_1, target) }
+              fields = [field, target] + model.aliases.select { |_, column| column == target }.keys
+              next if earlier_slot?(pairs.take(index), label, fields)
+              next if pairs.drop(index + 1).any? { may_replace?(_1, fields) }
             end
 
             given = call.keywords[field]

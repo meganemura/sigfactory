@@ -23,14 +23,14 @@ module Sigfactory
 
     # A later splat can replace the input before Rails sees the hash.
     # Inspect literal splats only to establish whether a redirect survives.
-    # : (Prism::Node, String) -> bool
-    def self.may_replace?: (Prism::Node, String) -> bool
+    # : (Prism::Node, Array[String]) -> bool
+    def self.may_replace?: (Prism::Node, Array[String]) -> bool
 
     # Replacing a hash value retains the first insertion slot. Rails
     # applies distinct keys in that order, even if both call the same
     # setter. A prior splat may already have inserted this exact key.
-    # : (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, String) -> bool
-    def self.earlier_slot?: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, String) -> bool
+    # : (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String]) -> bool
+    def self.earlier_slot?: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String]) -> bool
 
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode

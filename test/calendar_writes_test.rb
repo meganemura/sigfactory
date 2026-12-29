@@ -102,6 +102,19 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [7, 9, 10, 11, 12], diagnostics(body, Shop.facts.with(models: models)).map(&:line).sort
   end
 
+  def test_an_alias_of_the_key_can_write_after_id
+    body = <<~RUBY
+      safe = { id: Time.now }
+      order.attributes = { **safe, stamp: Time.now, id: 46 }
+      order.attributes = { id: 46, stamp: Time.now }
+      order.attributes = { id: 46, **{stamp: Time.now} }
+      order.attributes = { stamp: Time.now, id: 46 }
+      order.attributes = { id: 46, label: Time.now }
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at", aliases: { "stamp" => "placed_at", "label" => "name" })
+    assert_equal [7, 8], diagnostics(body, Shop.facts.with(models: [order])).map(&:line).sort
+  end
+
   def test_dates_and_times_retain_numbers_from_writes_and_projections
     found = diagnostics(<<~RUBY)
       c = Coupon.new
