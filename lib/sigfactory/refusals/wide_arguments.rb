@@ -250,27 +250,6 @@ module Sigfactory
       [diagnostic, call.with(arguments: call.arguments.reject { wide.include?(_1.keyword) })]
     end
 
-    # How one pair stands to what the call takes under its key.
-    # @rbs diagnostic: Diagnostic
-    # @rbs call: Call
-    # @rbs taken: Hash[String, String]
-    # @rbs pair: Prism::AssocNode
-    # @rbs path: Array[Prism::Node]
-    #: (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
-    def pair(diagnostic, call, taken, pair, path)
-      key = pair.key
-      path += [pair]
-      return computed(diagnostic, key, pair.value, taken, path) unless key.is_a?(Prism::SymbolNode)
-
-      argument = call.arguments.find { _1.keyword == key.unescaped }
-      accepted = taken[key.unescaped.to_s]
-      return unless argument && accepted
-
-      return :wide if argument.type == "::Symbol" && string_predicate?(call, key.unescaped.to_s)
-
-      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
-    end
-
     # ImmutableString#serialize passes a Symbol's name to the database.
     # A write can expose the Symbol itself through before_type_cast.
     # @rbs call: Call
@@ -286,6 +265,27 @@ module Sigfactory
         column.name == name && column.writes == "::String" &&
           %w[ActiveModel::Type::String ActiveModel::Type::ImmutableString].include?(column.type)
       end
+    end
+
+    # How one pair stands to what the call takes under its key.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # @rbs taken: Hash[String, String]
+    # @rbs pair: Prism::AssocNode
+    # @rbs path: Array[Prism::Node]
+    #: (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
+    def pair(diagnostic, call, taken, pair, path)
+      key = pair.key
+      path += [pair]
+      return computed(diagnostic, key, pair.value, taken, path) unless key.is_a?(Prism::SymbolNode)
+
+      argument = call.arguments.find { _1.keyword == key.unescaped }
+      return :wide if argument&.type == "::Symbol" && taken.key?(key.unescaped.to_s) && string_predicate?(call, key.unescaped.to_s)
+
+      accepted = taken[key.unescaped.to_s]
+      return unless argument && accepted
+
+      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
     end
 
     # The model whose id each column of the model holds.
