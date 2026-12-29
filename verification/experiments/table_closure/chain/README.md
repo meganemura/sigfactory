@@ -8637,3 +8637,18 @@ graph root alone cannot prove that a call reaches it. Across 501–503 no
 review was removed. Leave review replacement and address receiver sources,
 starting with generated field readers. Four apps at 393 decisions remain
 1300/1028/262 without A and 1341/1069/264 with A. No new comparisons.
+
+### 504 — Generated attribute readers
+
+Match direct single-line attr_reader and attr_accessor declarations with
+literal symbol names to the loaded reader owner, path, line and original
+name. Require native Module macro lookup, no named late override and an
+argument-free call on the declaring class's instances. Read field facts
+under after-initialization, all-stores and field-identity premises. Reject
+direct reads in initialize. The final table cannot rule out temporary
+macro replacement during boot. Treat standard macro expansion at the
+declaration site as conditional evidence.
+
+63 reader locations matched across the four apps. Only five fields had
+nominal facts. No new answers or product comparisons. At 393 decisions
+original 1300/1028/262 and fixed 1341/1069/264 are unchanged.

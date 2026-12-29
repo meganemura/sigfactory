@@ -16,6 +16,33 @@ module Chain
 
     def block_result(*) = throw(:unknown)
 
+    attr_reader :reader_fields
+
+    def index_scopes(node,nesting = [])
+      super
+      return unless Prism::ClassNode === node && Prism::StatementsNode === node.body
+      path = node.constant_path.slice
+      return if !nesting.empty? && path.include?("::")
+      owner = [nesting.first,path.delete_prefix("::")].compact.join("::")
+      return unless @modules.dig(owner,"class")
+      node.body.body.grep(Prism::CallNode).each do |decl|
+        next unless %i[attr_reader attr_accessor].include?(decl.name) && !decl.receiver && !decl.block
+        next unless lookup(owner,true,decl.name.to_s) == ["Module",false,0]
+        line = decl.location.start_line
+        _,file,start = @reader_locations.find { |limit,*| limit >= line }
+        next unless file && decl.location.end_line == line && decl.location.slice_lines.strip == decl.slice.strip
+        args = decl.arguments&.arguments
+        next unless args && args.all? { |a| Prism::SymbolNode === a }
+        args.each do |arg|
+          name = arg.unescaped
+          next unless name.match?(/\A[a-zA-Z_]\w*\z/)
+          info = ["/runbox/app#{file}",line-start,name]
+          next unless lookup(owner,false,name) == [owner,false,info]
+          @reader_fields[[owner,name]] = "v:::#{owner}@#{name}"
+        end
+      end
+    end
+
     def dispatch(type,call)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
       name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
@@ -35,6 +62,11 @@ module Chain
       end
       return block_result(owner,eigen,info,call) if call.block
       throw :unknown unless Array === info && info[2] == call.name.to_s
+      if !eigen && type == "::#{owner}" && !call.arguments && (id = reader_fields[[owner,info[2]]])
+        throw :unknown if @key.last == "initialize" || @dynamic.include?(type)
+        @needs << :after_initialization << :all_stores << :field_identity
+        return fetch_types(id)
+      end
       dest = ["::#{owner}",eigen,info[2]]
       throw :unknown unless defs.key?(dest) && defs[dest].one?
       d = defs[dest].first
@@ -154,6 +186,8 @@ module Chain
     def argument_batch(graph,tree,rbs) = {}
 
     def apply(row,tree,locations,rbs)
+      @reader_fields = {}
+      @reader_locations = locations
       graph,*rest = super
       @locations = locations
       @container_returns = {}

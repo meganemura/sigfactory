@@ -17,6 +17,30 @@ class NominalClosureTest < Minitest::Test
     scan.facts["m:::Shop#start"]
   end
 
+  def test_generated_reader
+    shop = {"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>","Module"],
+      "own"=>{},"methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>shop,"Module"=>{"methods"=>{"attr_reader"=>0}}}}
+    run = lambda do |expr,late = Set.new|
+      tree = Prism.parse("class Shop\n attr_reader :price\n def run; #{expr}; end\nend").value
+      scan = Chain::NominalClosure.new(table,late)
+      graph = Chain::Graph.new
+      graph.add("v:::Shop@price",:write,literal: "::Integer")
+      graph.add("m:::Shop#run",:return,stop: :receiver)
+      scan.apply([graph],tree,[[5,"/shop.rb",0]],nil).first.close["m:::Shop#run"]
+    end
+    result = run.call("price")
+    assert_equal "::Integer",result.type
+    assert_includes result.requires,:after_initialization
+    assert_nil run.call("price(1)")
+    assert_nil run.call("price",Set[["Shop","price"]])
+    shop["methods"]["price"][1] = 3
+    assert_nil run.call("price")
+    shop["methods"]["price"][1] = 2
+    shop["own"]["attr_reader"] = ["custom",1,"attr_reader"]
+    assert_nil run.call("price")
+  end
+
   def test_implicit_class_constructor
     tree = Prism.parse("class Shop; def self.build; new(1); end; end").value
     shop = {"class"=>true,"itself"=>["<Shop>","Class"],"own"=>{}}
