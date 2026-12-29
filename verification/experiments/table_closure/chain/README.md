@@ -3031,3 +3031,21 @@ intersection matches optimizing on the union in both models. Comparing
 one finish against the union through the deadline gives no open budgets
 under individual pricing. Shared pricing leaves 664 budgets with a
 gap of one or two followers between those bounds.
+
+### Three views of the same decisions
+
+Selection experiments end at the shortest-deadline comparison. Run
+cohort_curve.rb with the four pairs to reproduce the external-input
+curve. The exact choices and their tie order are frozen before reading
+the audit labels. All columns count followers only. The second omits
+only instance method results whose owner has ActionController::Metal
+in its lookup chain and whose name is in that owner's reflected action
+list. Parameters, private helpers and mailers stay. The third uses
+product untyped status independently, so columns overlap.
+
+On the original product snapshot, populations are 3934 / 3549 / 1330
+and zero-decision outcomes 342 / 294 / 39. At 393 decisions the same
+selection reaches 910 / 687 / 206. Of the 910, 223 are action returns.
+The first decision alone reaches 58 / 5 / 1. External inputs cost 162
+of 393 and do not enter any population. Product status is a comparison
+only, never an input to a proof.
