@@ -146,6 +146,17 @@ module Chain
       end
       shared = shared_result(owner,eigen,call)
       return shared if shared
+      if info.first.to_s.start_with?("/runbox/gems/") && @rbs.respond_to?(:gem_contract)
+        args = expanded_call(call).arguments&.arguments || []
+        throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
+        answer = @rbs.gem_contract(info.first,owner,eigen,info[2],actual: args.map { |a| LITERALS[a.type] },receiver: type)
+        (@gem_checks ||= {})[call.location.start_offset] = Array === answer ? :resolved : answer
+        throw :unknown unless Array === answer
+        values,used = answer
+        @signatures |= used
+        @needs << :rbs
+        return values
+      end
       dest = ["::#{owner}",eigen,info[2]]
       throw :unknown unless defs.key?(dest) && defs[dest].one?
       d = defs[dest].first

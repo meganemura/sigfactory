@@ -176,9 +176,13 @@ class NominalContractsTest < Minitest::Test
       path = "/runbox/gems/#{relative}/lib/shop.rb"
       assert_equal :no_signature_files,core.gem_contract(path,"Shop",false,"price")
       Dir.mkdir("#{root}/sig")
-      File.write("#{root}/sig/shop.rbs","class Shop\n  def price: () -> Integer\nend\n")
+      File.write("#{root}/sig/shop.rbs","class Shop\n  def price: () -> Integer\n  def item: (Integer) -> String\n          | (String) -> Symbol\nend\n")
       assert_equal "::Integer",core.gem_contract(path,"Shop",false,"price").first
       assert_equal :no_invariant,core.gem_contract(path,"String",false,"size")
+      assert_equal :no_match,core.gem_contract(path,"String",false,"size",actual: [])
+      assert_equal Set["::String"],core.gem_contract(path,"Shop",false,"item",actual: ["::Integer"]).first
+      assert_equal Set["::String","::Symbol"],core.gem_contract(path,"Shop",false,"item",actual: [nil]).first
+      assert_equal :no_match,core.gem_contract(path,"Shop",false,"item",actual: [])
       assert_equal :unverified_path,core.gem_contract(path.sub("shop-1.0","shop-2.0"),"Shop",false,"price")
     end
   end

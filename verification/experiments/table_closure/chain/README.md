@@ -8978,3 +8978,17 @@ multi-exit cache on four fixed inputs. The same 395 base and 949 followers
 remained (1072 excluding action returns, 266 currently untyped), 12
 contracts, unchanged concrete results and legacy 1300. Three rounds of
 shared returns produced no gains. Move to the 136 external-call stops.
+
+### 529 — resolve pinned gem overloads at individual calls
+
+For non-block positional calls with verified definition identity, use the
+pinned gem's own signatures and match arity and literal arguments. Retain
+the union when ambiguous. Reject signatures originating outside the gem.
+Shop tests selection, ambiguity, wrong arity and core signature leakage.
+Of 136 external-call stops, 120 had one indexed method. Two contained
+a site reaching the new check (one unverified path, one missing signature
+directory). Across all inputs 197 call offsets failed path checks and
+256 lacked signatures. At least 34 indexed bodies contained keyword
+arguments. Fixed four retained 395 + 949, 1072 excluding action returns,
+266 currently untyped, 12 signatures and unchanged concrete results.
+Legacy 1300.

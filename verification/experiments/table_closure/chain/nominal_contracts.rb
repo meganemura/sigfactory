@@ -25,7 +25,7 @@ module Chain
       :unreadable
     end
 
-    def gem_contract(path,owner,eigen,message)
+    def gem_contract(path,owner,eigen,message,actual: nil,receiver: nil)
       pair = pinned_source(path)
       return pair if Symbol === pair
       root, = pair
@@ -35,6 +35,9 @@ module Chain
       return :no_signature_files if files.empty?
       return :unverified_path unless files.all? { |p| File.realpath(p) == p }
       contracts = @bundles[dir] ||= self.class.new(@core,signature_dir: dir)
+      if actual
+        return contracts.resolve(owner,eigen,message,actual.size,actual,receiver: receiver) || :no_match
+      end
       contracts.invariant(owner,eigen,message) || :no_invariant
     rescue RBS::BaseError, SystemCallError
       :unreadable
@@ -99,6 +102,9 @@ module Chain
       definition = eigen ? @builder.build_singleton(name) : @builder.build_instance(name)
       method = definition.methods[message.to_sym]
       return unless method && method.defined_in == name
+      if @signature_dir
+        return unless method.method_types.all? { |t| t.location&.buffer&.name.to_s.start_with?("#{@signature_dir}/") }
+      end
       values,used = select(method.method_types,argc,actual,block: block,receiver: receiver,intermediate: intermediate)
       [values,used.map { |sig| [owner,eigen,message,sig] }] if values
     end
