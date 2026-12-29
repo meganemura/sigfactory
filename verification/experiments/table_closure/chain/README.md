@@ -2572,3 +2572,29 @@ cost range from 10 to 260. Across every subset the maximum is 559.
 Granting producers for free mainly shifts work into the baseline.
 It cannot demonstrate a 40% cascade in this model. Real fixes may
 introduce new dependencies, which this relaxation deliberately omits.
+
+### Can existing expression inputs eliminate direct decisions?
+
+Run chain/occurrence_cut.rb on the four pairs. Use the all-slot projection,
+prepaid external contracts and free receiver chain results. For each
+remaining blocked producer, inspect the recorded expression occurrences
+of original slots. Exclude the target itself. Release a row only if every
+stop has at least one eligible occurrence. Keep existing nonblocked
+dependencies. The strict experiment requires every eligible input. The
+optimistic comparison grants just the released stops for free. Neither
+assumes that an actual Ruby return type equals the type of a subexpression.
+
+| Eligible occurrences, cumulative | Baseline | Minimum decisions | Followers |
+| --- | ---: | ---: | ---: |
+| None | 1,401 | 1,982 | 551 |
+| Root | 1,403 | 1,932 | 599 |
+| Receiver | 1,406 | 1,889 | 639 |
+| Argument | 1,420 | 1,831 | 683 |
+| All recorded roles including nested and aliases | 1,516 | 1,446 | 972 |
+
+The optimistic lower bound equals the strict replay cost at each stage.
+Among 1,977 initially forced slots, 536 have eligible occurrences at
+every stop. This leaves 1,441 forced and five cycle decisions. Even the
+broadest model needs 1,053 fewer decisions to fit 393. The scan is
+limited to recorded expression leaves and available binding events.
+Missing occurrences are not evidence that no semantic input exists.

@@ -39,6 +39,7 @@ module Chain
           demands[id] = edges.select { _1.stop }.map { ext.receivers.fetch(_1) }
         end
         ext.connect(g, extra, demands, modules)
+        return yield(ext, g, missing, ids, extra, demands) if block_given?
         [g, missing, ids, extra, demands]
       end
     end
