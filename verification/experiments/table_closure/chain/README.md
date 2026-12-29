@@ -2171,3 +2171,19 @@ the recorded input order. If dispatch is absent, choose the separate
 61-follower optimum. Thus this check uniquely minimizes worst regret
 in this experiment, reducing it from 21 to 16. A global dispatch check
 may itself require many reviews. No such check has been implemented.
+
+### Charge the advance check against the same 42 units
+
+Run chain/check_cost.rb on the same inputs. Compare followers against
+the original full-budget scenario optima, keeping the comparator fixed
+while reducing the available decisions in both branches. Equal weights
+on missing all-calls and missing body-identity give a lower bound in
+the dispatch-available branch. Include the dispatch-absent branch at
+its own reduced-budget optimum. The script reports fee, lower bound,
+witness upper bound, absent-branch loss and present-branch decisions.
+
+For fees zero through six the two bounds coincide at 16 plus the fee.
+A perfect check strictly improves on regret 21 through four units, ties
+at five and loses from six onward by nested feasibility. At higher
+fees the bounds can diverge. This prices information only in hypothetical
+review units. It neither verifies dispatch nor estimates its actual cost.
