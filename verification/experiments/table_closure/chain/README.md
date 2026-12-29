@@ -5268,3 +5268,14 @@ or ensure syntax, and 73 do not. Granting complete results at the
 current selection adds at most 17 and 58 respectively (75 together,
 two downstream). Keep recovery separate. No nonreturn premise
 follows from the spelling of a call.
+
+### 252. Abrupt calls at actual stopped inputs
+
+Run abrupt_inputs.rb. Match an external-call stop to its innermost
+origin node. In 73 eligible results without rescue or ensure, 47
+lack a matched blocking call, four have no alternative result, three
+retain another stop and 19 retain alternatives without direct stops.
+Deleting just matched exception edges with an alternative would add
+16 including downstream at fixed decisions. This is conditional on
+Kernel lookup and nonreturn. Keep the primary graph unchanged and
+defer below 40. Exclude initializer results throughout.
