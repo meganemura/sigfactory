@@ -5919,3 +5919,22 @@ justified extra credit. The base-only initialization cut misses 196
 losses including 75 currently untyped. Next isolate the non-base
 initialization obligations and their first reads. These are dependencies
 of conditional proofs, not observed errors or possible score gains.
+
+### 311. Initialization outside the base cut
+
+Run paid_fields.rb with the four root/project pairs. Follow required
+inputs up to paid boundaries, retaining a paid field when the consuming
+edge itself requires initialization. Group each affected target once
+in priority order (all / excluding actions / currently untyped).
+
+* Possible early explicit read without direct initializer store 90/89/20.
+* Uncertain order without direct initializer store 2/2/1.
+* Possible early method-local read with direct initializer store 25/25/17.
+* No field endpoint on tagged edges 3/3/1.
+* At least one explicit read after a direct statement store 27/27/9.
+* No explicit owner read found 49/49/27.
+
+Total 196/195/75. These are target counts. A prior callback could
+initialize a field before entry and a constructor could return before
+its store. The scan establishes neither reachability nor a nil value.
+No score change.
