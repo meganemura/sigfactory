@@ -1107,3 +1107,69 @@ The gap here is entirely due to dropping the stop flag.
 Next, test whether two later checks of the same state produce a
 correlation missed even after filtering each stop flag. Compare a
 preserved snapshot with a reread after an unknown callback.
+
+## Can two checks still hide a fixed result after stop filtering?
+
+Run on the same private roots. This is a synthetic model and a separate
+static inventory of possible sites.
+
+```sh
+ruby -Ilib "$b/rechecks_test.rb"
+ruby -Ilib "$b/rechecks.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Remove stopping rows first. Let F(x,t) and G(y,t) describe surviving
+checks on one stable result label t, before and after a callback with
+transition E(x,y). Each state has two values. Locally filter every
+table in both directions until each remaining value has support in
+every incident table. Compare the surviving type domain with complete
+triples. Count the one result position per experiment.
+
+For a label t form the rectangle of inputs allowed by F for t crossed
+with outputs allowed by G for t. The label occurs exactly when E
+intersects its rectangle. Each point in the intersection witnesses a
+complete triple and every triple supplies such a point. Thus an extra
+requires two locally supported labels and exactly one intersected
+rectangle. Adding one transition destroys fixation exactly when the
+new point belongs to the excluded rectangle.
+
+### Both states can vary
+
+In Shop let String pass either check in both states. Let Integer pass
+the first check only in state zero and the second only in state one.
+Allow all transitions except (0,1). Every label and state has local
+support. The three complete triples all give String. Either state can
+change across solutions. Adding (0,1) admits Integer. So does allowing
+Integer at state one in the first check or zero in the second.
+
+| Transition family | a Local | b Extra | c Alternative | d Empty | Cut |
+|---|---:|---:|---:|---:|---:|
+| All 4096 table triples | 1698 | 56 | 643 | 1699 | 0 |
+| Identity only, subset | 114 | 12 | 49 | 81 | 0 |
+| Unrestricted reread, subset | 126 | 0 | 81 | 49 | 0 |
+
+All 56 extras survived adding a fresh label to the first check alone.
+Each lost fixation when every transition was admitted. Twenty-four
+had two transition rows and could admit one more without loss.
+The other 32 had three rows and the only missing transition supplied
+the excluded label. Every single-edge extension agreed with the test
+above. For a known stable snapshot, identifying x with y and intersecting
+F and G directly recovers all 12 identity extras by forward filtering.
+An unrestricted reread instead makes independent supports composable.
+
+### Static boundary
+
+Of the six intervals, three read the same field in a later predicate.
+Two pass it as an argument after a separate intervening test. One
+sends a different message to the field. No repeated predicate text
+or shared local input was found between tests. Lexical reads do not
+establish a preserved snapshot, the two guard relations or a missing
+transition. Retaining unknown effects gives (0,0,2,0) for the previous
+two OR positions. The 56 synthetic extras do not count as application
+types. Stopping paths must be handled separately for a whole-method
+claim.
+
+Next, allow the result label itself to change during the callback.
+Can a summary that preserves the state transition and both separate
+label sets still miss a fixed post-call type? Compare with the full
+joint transition and widen one omitted outcome at a time.
