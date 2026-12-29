@@ -60,6 +60,7 @@ module Chain
           label = readers[i].screen(slot,name,call)
           family = JSON.parse(slot.delete_prefix("external:")).first
           group = %w[params errors].include?(family.last) ? family.last : :other
+          yield needs,input,request,label if block_given?
           [label,[group,label]].each do |k|
             groups[k].merge(targets)
             counts[k] += 1

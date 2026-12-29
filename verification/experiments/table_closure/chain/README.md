@@ -7956,3 +7956,29 @@ construction and fail a proposed Parameters check. No guarantee that
 a check preserves behavior, no installed check, no waived review or
 derived type. Next measure the remaining path obligations for the 76,
 keeping hypothetical guard support separate from score credit.
+
+### 437. What remains after the proposed Parameters checks?
+
+GuardPathResidue.report reuses round 436 inputs. Keep app, target,
+occurrence and step when matching later reviews. A reader contract
+is a separate app-local hypothesis. Restrict counts to affected
+targets and preserve the original 393 payments. Among 76 matched
+paths, lengths one through four occur 27, 39, 8 and 2 times.
+They touch 82/81/30 distinct targets. Of these 52/52/12 need a later
+step and 59/58/22 need a reader contract. These sets overlap.
+
+| Hypothetical obligations supplied | All | Excluding actions | Product untyped |
+|---|---:|---:|---:|
+| All matched first steps |4|4|2|
+| All steps on those paths |17|17|6|
+| First steps plus reader contracts |22|21|14|
+| All steps plus reader contracts |70|69|26|
+
+The four first-step gains require multiple matched inputs together.
+The remaining twelve after the broadest grant include other reviews
+(10), send stops (5), contracts (2) and local inputs (3), with overlap.
+An occurrence check cannot establish a global reader contract or a
+downstream result type. These are structural ceilings within this cohort.
+No assumption, check or score added. Close three flat receiver-check
+rounds. Next inspect the result side of the 70, separating explicit
+return evidence from receiver-to-result edges without a known result.
