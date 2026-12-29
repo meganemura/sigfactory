@@ -35,6 +35,7 @@ module Chain
           id = parameter_id(key,param.name)
           next unless wanted.include?(id)
           labels[id] = self.class.status(params,param,calls)
+          yield id,key,params,param,calls if block_given? && labels[id] == :no_literal
         end
       end
       labels

@@ -8234,3 +8234,28 @@ cohort hypothetically adds 235/235/89 directly and 17/17/8 beyond.
 No entrance guard installed, no dispatch waiver or type credit.
 Next measure the 124 without literals for independently anchored
 actuals, retaining every ambiguous destination and each unknown.
+
+### 449. Independent sources behind the 124 nonliteral supplies
+
+UnseenOrigins.report takes the round 448 arguments. Keep every
+compatible name match. Inspect literals in branches, prior single
+top-level literal assignments, constant constructors and lexical
+methods or fields with one base tag and no opaque or conversion
+dependency. Exclude nested scope bindings and nonunique caller
+definitions. Constructor identity and base premises would still
+require checks. No candidate in these categories was found.
+
+| Compatible actuals | All and excluding actions | Product untyped |
+|---|---:|---:|
+| Unresolved send |33|14|
+| Local read |27|11|
+| Outside indexed context |26|9|
+| Field read |8|1|
+| Other |7|1|
+| Mixed |23|10|
+
+No compatible call in the indexed contexts also had a lexical
+destination matching the formal. 26/26/14 targets had an additional
+unbound same-name call. No closed-world claim or score change.
+Defer individual groups below 40. Next examine the 104 without
+named calls for entry evidence outside ordinary method bodies.
