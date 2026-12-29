@@ -5549,3 +5549,13 @@ prefix keys. 58 targets have at least one repeated key, 45 have only
 repeated keys. The 86 duplicate occurrences split 44/39/3 at depths
 one/two/three. This ignores arguments, receiver identity and lookup.
 No reviews are merged. A repeated key still needs independent evidence.
+
+### 279. Repeated syntax versus shared source nodes
+
+Run prefix_sites.rb. All 257 review tokens align to call nodes.
+Requiring identical slices through each prefix (including arguments)
+in addition to the same app, root and messages leaves 223 groups,
+12 targets with every review repeated. Independently grouping by app
+and Prism call object gives 250 sites, seven duplicate tokens, six
+targets with every review repeated. An expression evaluated in two
+contexts can have different receivers. Neither screen changes fees.
