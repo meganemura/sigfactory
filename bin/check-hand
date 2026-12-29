@@ -1561,13 +1561,7 @@ module CheckHand
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
-    (required + calls.map { |call| [call, key] }).each do |node, expected|
-      loc = node.location
-      rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
-      return unless rows&.one?
-      row = rows.first
-      return unless row["kind"] == "typed" && row["method_decls"] == [expected]
-    end
+    return unless stub_declarations?(sites, required + calls.map { |call| [call, key] })
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
       value = values.fetch(index)
@@ -1591,7 +1585,10 @@ module CheckHand
       return false unless args.one? && args.first.is_a?(Prism::SymbolNode) && %w[each example].include?(args.first.unescaped)
     end
 
-    body = hook.block.body
+    starts_with_skip?(hook.block.body)
+  end
+
+  def starts_with_skip?(body)
     return false unless body.is_a?(Prism::StatementsNode)
 
     first = body.body.first
@@ -1618,10 +1615,69 @@ module CheckHand
     end
   end
 
+  def stub_declarations?(sites, required)
+    required.all? do |node, expected|
+      loc = node.location
+      rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
+      rows&.one? && rows.first["kind"] == "typed" && rows.first["method_decls"] == [expected]
+    end
+  end
+
+  def skips_tests?(members)
+    setups = members.grep(Prism::DefNode).select { _1.name == :setup && !_1.receiver }
+    return true if setups.one? && starts_with_skip?(setups.first.body)
+
+    members.grep(Prism::CallNode).any? do |hook|
+      hook.name == :setup && !hook.receiver && !hook.arguments &&
+        hook.block.is_a?(Prism::BlockNode) && starts_with_skip?(hook.block.body)
+    end
+  end
+
+  # Mocha's stubs returns untyped. Require the Mocha declaration on
+  # the same constant and a direct read before any other statement.
+  def mocha_reviews(path, tree, sites, claims)
+    # A setup in a later reopening also runs before earlier tests.
+    groups = tree.value.statements.body.grep(Prism::ClassNode).select { _1.body.is_a?(Prism::StatementsNode) }
+    groups.group_by { Sigfactory::Specs.constant(_1.constant_path)&.delete_prefix("::") }.flat_map do |class_name, parts|
+      next [] unless class_name
+
+      members = parts.flat_map { _1.body.body }
+      next [] if skips_tests?(members)
+
+      members.grep(Prism::CallNode).filter_map do |example|
+        next unless example.name == :test && !example.receiver && example.block.is_a?(Prism::BlockNode)
+        next if example.block.parameters || !example.block.body.is_a?(Prism::StatementsNode)
+
+        setup, read = example.block.body.body
+        next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
+        entry = setup.receiver
+        next unless entry.is_a?(Prism::CallNode) && entry.name == :stubs
+        next unless read.is_a?(Prism::CallNode) && !read.arguments && read.receiver
+        next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
+        next unless entry.receiver&.slice == read.receiver.slice
+        owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
+        key = "::#{owner}.#{read.name}"
+        claim = claims[[key, "result", nil]] or next
+        names = entry.arguments&.arguments
+        next unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+        values = setup.arguments&.arguments
+        next unless values&.one?
+        value = values.first
+        actual = stub_value(value) or next
+        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"], [read, key]]
+        next unless stub_declarations?(sites, required)
+        next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
+
+        "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+      end
+    end
+  end
+
   def stub_reviews(path, text, calls, claims)
     sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
     tree = Sigfactory::Trees.of(text)
     return [] unless tree.success?
+    return mocha_reviews(path, tree, sites, claims) if path.start_with?("test/")
     tree.value.statements.body.flat_map do |group|
       next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
       group_args = group.arguments&.arguments
@@ -1682,6 +1738,7 @@ module CheckHand
       if check_tests
         noted = example_text(dir, path, written)
         stubs[path] = text if noted != written && !results.empty? && text.include?("receive")
+        stubs[path] = text if path.start_with?("test/") && !results.empty? && text.include?("stubs") && text.include?("returns")
         written = noted
       end
       [path, written] unless written == text
