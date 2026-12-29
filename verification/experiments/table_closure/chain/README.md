@@ -1933,3 +1933,14 @@ and the selected inflection rules. One missing intermediate declaration
 and one collection extension remain open. Cycles stop at a repeated
 owner/reader pair on the current path. ScopeComposition.chainBound proves
 the endpoint bound for arbitrary finite chains given each link contract.
+
+### Reader uses and yield boundaries
+
+For 25 conditional through targets, 73 same-name zero-argument calls in
+unique methods outside nested blocks split into 36 unresolved receivers,
+18 different owners and 19 matches across seven declarations. Fourteen
+use lexical self and five require existing exact signature labels. All
+19 feed another receiver. Four have explicit single block parameters,
+seven pass a symbol and eight have other consumers. These are candidates
+for a yield contract. None is a direct signature slot. The scan assumes
+lexical identity and does not infer dispatch from a name alone.
