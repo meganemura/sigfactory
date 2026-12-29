@@ -5,14 +5,15 @@ require_relative "pinned_dispatch"
 
 module Chain
   class ReturnNotes
-    attr_reader :names,:failed
+    attr_reader :names,:failed,:locations
 
     def initialize
       @names = Hash.new { |h,k| h[k] = Set.new }
+      @locations = Hash.new { |h,k| h[k] = Set.new }
       @failed = 0
     end
 
-    def read(text,source)
+    def read(text,source,path = nil)
       return unless text.include?("@return") || text.include?("#:")
       tree = Prism.parse(text)
       unless tree.success?
@@ -23,7 +24,10 @@ module Chain
       ResponseRoute.nodes(tree.value).grep(Prism::DefNode).each do |node|
         line = node.location.start_line - 1
         while (comment = comments[line])
-          names[node.name.to_s] << source if comment.match?(/\A#\s*@return\s+\[[^\]]+\]|\A#:\s*.*->\s*\S/)
+          if comment.match?(/\A#\s*@return\s+\[[^\]]+\]|\A#:\s*.*->\s*\S/)
+            names[node.name.to_s] << source
+            locations[node.name.to_s] << [path,node.location.start_line] if path
+          end
           line -= 1
         end
       end
@@ -42,7 +46,7 @@ module Chain
           end
           file = File.realpath(File.join(base,path))
           next unless file.start_with?(base + "/")
-          read(File.binread(file),source)
+          read(File.binread(file),source,"/runbox/#{source == :gem ? :gems : :app}/#{path}")
         rescue SystemCallError, ArgumentError, EncodingError
           @failed += 1
         end
@@ -50,14 +54,40 @@ module Chain
       self
     end
 
+    def eager(modules)
+      @entries = Hash.new { |h,k| h[k] = [] }
+      modules.each_value do |mod|
+        %w[own methods].each do |side|
+          mod.fetch(side).each do |name,info|
+            next unless locations.key?(name)
+            path,line,original = info
+            @entries[name] << (original == name && locations[name].include?([path,line]))
+          end
+        end
+      end
+    end
+
+    def coverage(keys)
+      lists = keys.map { |name| @entries[name] }
+      return :missing if lists.any?(&:empty?)
+      return :unmatched unless lists.all?(&:any?)
+      lists.all?(&:all?) ? :all : :some
+    end
+
     def self.report(data,runs,scans,pairs)
       indexes = pairs.map { |pair| new.index(*pair) }
+      dirs = ENV["EAGER_DIRS"]&.split(File::PATH_SEPARATOR)
+      indexes.each_with_index do |index,i|
+        index.eager(JSON.parse(File.read(File.join(dirs.fetch(i),"out/table.json"))).fetch("modules")) if dirs
+      end
+      coverage = Hash.new(0)
       counts = Hash.new(0)
       SingletonUnions.measure(data,runs,scans,pairs) do |i,_,names|
         hits = names.map { |name| indexes[i].names[name] }
+        coverage[indexes[i].coverage(names)] += 1 if dirs && hits.none?(&:empty?)
         counts[hits.all?(&:empty?) ? :none : hits.any?(&:empty?) ? :partial : hits.reduce(:|).to_a.sort] += 1
       end
-      p counts,indexes.map(&:failed)
+      p counts,indexes.map(&:failed),coverage
     end
   end
 end

@@ -5652,3 +5652,12 @@ at least one annotated definition for every terminal name, all gem
 matches. Ten have partial coverage and 356 none. Zero read/parse
 failures in this filtered pass. A same-name definition may belong
 to an unrelated class or tooling gem. No type or dispatch credit.
+
+### 288. Loaded definitions versus adjacent annotations
+
+Set EAGER_DIRS as in 265 for return_notes.rb. Match file, line and
+original name across both instance and singleton entries. For 39 of
+93 targets at least one terminal name has no matching annotated entry.
+For 54 every name has a match but at least one also has an unmatched
+entry. Zero have complete coverage. Unknown dispatch and stale
+annotations remain possible even for an exact source match.
