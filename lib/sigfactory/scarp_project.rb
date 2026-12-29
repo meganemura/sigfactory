@@ -799,7 +799,7 @@ module Sigfactory
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
 
-        @templates.key?(path) ? [] : local_writes_in(path, file)
+        @templates.key?(path) && !@pages_as_files ? [] : local_writes_in(path, file)
       end
     end
 

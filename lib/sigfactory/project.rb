@@ -1687,7 +1687,9 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes(paths = [])
-      checked_sources(paths).flat_map { source_local_writes(_1) }
+      sources = checked_sources(paths)
+      sources += template_sources.select { paths.empty? || paths.include?(_1.to_s) } if @pages_as_files
+      sources.flat_map { source_local_writes(_1) }
     end
 
     # Every call Steep type checked in the given files, or in every file the
