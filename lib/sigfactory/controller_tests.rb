@@ -30,9 +30,6 @@ module Sigfactory
     # The keys, among what the app's files write, of the first place in the
     # tests that may change what a controller test answers with, and of each
     # helper's name that a text spells.
-    # Every route definition attributed to this outside class was
-    # present on it at boot and has a single source in lib.
-    LOADED = "controller test loaded routes " #: String
     MOVED = "controller tests moved" #: String
     SPELLED = "controller test route " #: String
     # The keys that hold what the texts say of the lines of classes

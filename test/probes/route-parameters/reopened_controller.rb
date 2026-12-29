@@ -43,7 +43,7 @@ Dir.mktmpdir do |dir|
   file = File.join(dir, "ink.rb")
   File.write(file, "class Ink; def early_path = 17; end")
   require file
-  Object.send(:const_set.to_s, :Ink, TicketController)
+  Object.send('CONST_SET'.downcase, :Ink, TicketController)
   load file
   raise unless test.early_path == 17
 end

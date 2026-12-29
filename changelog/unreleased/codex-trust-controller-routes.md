@@ -1,1 +1,0 @@
-- Keep route helpers in controller tests when a checked class loaded from `lib` defines a method with the same name and has no controller or test ancestor.

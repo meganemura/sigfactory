@@ -180,7 +180,8 @@ class ControllerTestsTest < Minitest::Test
     facts = facts.with(namespaces: facts.namespaces + [controller], outside: facts.outside + [ink], route_helpers: facts.route_helpers + ["ink_path"])
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)
-      ["", "Object.send(:const_set.to_s, :Ink, OrdersController)\nload 'lib/ink.rb'"].each do |before|
+      [":const_set.to_s", "'CONST_SET'.downcase"].each do |name|
+        before = "Object.send(#{name}, :Ink, OrdersController)\nload 'lib/ink.rb'"
         texts = {
           "app/controllers/orders_controller.rb" => "class OrdersController < ActionController::Base; end",
           "lib/ink.rb" => "class Ink; def ink_path = 17; end",
@@ -191,7 +192,9 @@ class ControllerTestsTest < Minitest::Test
         outlines = workspace.outlines(facts, texts.keys)
         writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, outlines, Sigfactory::Contracts.shipped, written: written)
         writer.files
-        assert_equal before.empty?, writer.send(:controller_test_routes).join.include?("def ink_path:")
+        routes = writer.send(:controller_test_routes).join
+        assert_includes routes, "def order_path:"
+        refute_includes routes, "def ink_path:"
       end
     end
   end
