@@ -3196,3 +3196,24 @@ of all callers, stable field identity and lexical binding. A payment
 adapter can answer charge even when only one shop definition has that
 name in the application. A call through send can supply another type.
 No same-name match alone is safe for a product signature.
+
+### Combined trials and overlap
+
+Run joint_links.rb with the RBS directory and four pairs. In the
+external-input model combine the conditional producer links, candidate
+incoming arguments and eight prepaid signatures. On the original
+snapshot direct-free counts are 355 / 307 / 40 and followers at 393
+are 925 / 702 / 219. Compared with the original 910 these are net
+gains of 15 / 15 / 13. Dispatch and call coverage remain assumptions.
+
+Run link_overlap.rb with four pairs for a separate sensitivity test on
+the input-cut model. When all expression mentions can act as producers,
+the automatic count moves from 1401 to 1516 and followers from 551
+to 842. The combined total adds 444 locations and loses 38, for a net
+406. Seventeen former followers become automatic. Single-class trials
+add 504 locations counting repeats, 502 distinct. Fifteen gains occur
+only in the combined selection and 73 of the single-trial gains drop
+out. Each selection is computed independently, so these set differences
+include budget reallocations. They do not establish semantic dependence.
+Even this combined trial misses the automatic target by 451 and the
+follower target by 732.
