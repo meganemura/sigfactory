@@ -5803,3 +5803,14 @@ only partial coverage by conversion names, one has complex syntax,
 two include container conversions and zero have only plain scalar
 conversions. Granting all eight rows adds two downstream. Names alone
 do not establish Ruby dispatch. Defer this screen below 40.
+
+### 302. Boolean check hypotheses across result exits
+
+Run boolean_exits.rb. Among unresolved unpaid result rows with a
+comparison or predicate exit, separate 19 other unknown alternatives,
+seven nil alternatives, three safe sends and one match-index call.
+158 remain syntactic guard candidates, 142 with single-exit syntax,
+43 already present in the original guard table. Even granting all
+158 rows reaches zero further targets. Predicate names and comparisons
+do not imply boolean results. For example a predicate may return a
+record. No guards installed and no dispatch or result credit.
