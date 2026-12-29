@@ -4708,3 +4708,16 @@ lack the marker. The 45 are a screening ceiling only. A declaration
 can be conditional, a generated method can be overridden, and
 matching an attribute name says nothing about its cast or nilability.
 Keep dynamic definitions unknown.
+
+### 213. Indexed generator lookup
+
+Run generator_lookup.rb. Start from the nominal owner and include
+every indexed class whose object chain contains that owner. Check
+the first method on each chain, including singleton lookup for
+scopes. 44 targets have only the nominal class visible and one
+association has descendants. All 45 retain the generated owner
+in the index. Missing descendants, singleton overrides and late
+prepend remain possible. This checks the producer lookup only.
+It does not identify the returned object or prove its next dispatch.
+Three unchanged passes end this route. Next separate downstream
+requirements in the 121 partly paired targets.
