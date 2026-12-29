@@ -34,6 +34,7 @@ module Chain
         writes = ResponseRoute.nodes(current).select do |part|
           part.class.name.match?(/LocalVariable.*(?:Write|Target)Node/) && part.name == node.name
         end
+        yield current, writes if block_given?
         unless writes.empty?
           return :multiple_writes unless writes.one?
           return :assignment if writes.first.is_a?(Prism::LocalVariableWriteNode) &&
@@ -94,6 +95,7 @@ module Chain
         match = reasons[id].to_s.match(%r{\Athe value passed at (app/[^:]+):(\d+)})
         next unless match
         expr = resolve(id, match[1], match[2].to_i)
+        yield expr, id, calls if block_given?
         kind = case expr
                when Symbol then expr
                when Prism::LocalVariableReadNode then local(expr)

@@ -619,3 +619,27 @@ locals, ten had a method parameter candidate, six a block parameter,
 11 a single syntactically preceding assignment and six another write
 shape. Lexical order does not imply a dominating assignment. No
 caller values or site lists are exported.
+
+## From a write to a local read
+
+Use dominance.rb and locals.rb with one source root and generated
+project. Require one direct write in an earlier sibling statement
+of a list containing the read, excluding captured reads and selected
+reflection markers. This condition is sufficient only with correct
+binding resolution, normal sequencing and no hidden mutation. Locals.forward
+proves the transfer for every read covered by a finite trace from a
+valid initial value whose steps preserve the binding. Locals.skipped
+gives an example where lexical precedence alone fails.
+
+Among the earlier 33 named local arguments, nine were method parameters,
+five block parameters and seven passed the preceding statement check.
+Five were captured, one lacked a dominating statement and six had other
+write shapes. Of the seven accepted writes, five had calls on the right,
+one had an array and one had a conditional.
+
+Extending this substitution to the source equations changed 96 uses
+at 94 targets. The structural forced count fell by 15 but no extra
+conditional answer followed. None of the 808 individual simple reference
+restorations produced an additional answer over the original replay.
+The largest overlapping barriers were receiver 37, missing input 29
+and external call 26. No stability proof for the Ruby scanner is implied.
