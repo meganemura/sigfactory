@@ -4683,3 +4683,15 @@ No measured gain in ten passes. The two cache assumptions overlap
 only two paid checks. Next test whether joint targets share a
 producer with a verifiable return and a verifiable first dispatch.
 Keep separate evidence for each, including dynamic lookup gaps.
+
+### 211. Pairing unpaid contracts and first dispatches
+
+Run joint_sources.rb. For each of the 296 joint targets walk back
+to all unpaid forced inputs, stopping at known values. Compare
+external keys within one app to the roots of step-zero checks.
+160 have complete correspondence, 121 partial check coverage,
+2 another external input and 13 no pair. This is key equality,
+not proof of instance identity or dispatch. Among complete rows,
+generated Rails readers and scopes account for 66 (26 attributes,
+20 associations, 18 scopes, 2 current). No single subgroup reaches
+40. Test whether a shared generated-definition check covers them.
