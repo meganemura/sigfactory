@@ -1,0 +1,35 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require_relative "nominal_arguments"
+
+class NominalArgumentsTest < Minitest::Test
+  def infer(body,late = Set.new)
+    source = "class Shop\n def take(x); x; end\n def run; #{body}; end\n def value; return 1; end\nend"
+    tree = Prism.parse(source)
+    assert tree.success?
+    methods = %w[take run value].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
+    scan = Chain::NominalArguments.new(table,late)
+    graph = Chain::Graph.new
+    graph.add("p:::Shop#take(x)",:pass,stop: :no_visible_call)
+    %w[take run value].each { |name| graph.add("m:::Shop##{name}",:return,stop: :control_flow) }
+    scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil)
+    scan
+  end
+
+  def test_argument_after_result
+    scan = infer("s = self; s.take(value)")
+    assert_equal Set["::Integer"],scan.facts["p:::Shop#take(x)"]
+    assert_equal Set["::Integer"],scan.facts["m:::Shop#take"]
+    assert_operator scan.rounds.size,:>=,3
+  end
+
+  def test_unknown_or_conflicting_calls
+    id = "p:::Shop#take(x)"
+    assert_nil infer("s = self; s.take(value); unknown.take(1)").facts[id]
+    assert_nil infer("s = self; s.take(value)",Set[["Shop","take"]]).facts[id]
+    assert_nil infer("s = self; s.take(external)").facts[id]
+    assert_equal Set["::Integer","nil"],infer("s = self; s.take(value); s.take(nil)").facts[id]
+  end
+end

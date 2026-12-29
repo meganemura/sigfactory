@@ -73,6 +73,8 @@ module Chain
       types.reduce(Set.new) { |out,t| out | dispatch(t,node) }
     end
 
+    def argument_batch(graph,tree,rbs) = {}
+
     def apply(row,tree,locations,rbs)
       graph,*rest = super
       @locations = locations
@@ -91,7 +93,7 @@ module Chain
           @facts[id] ||= Set[answer.type]
           @premises[id] = answer.requires
         end
-        batch = {}
+        batch = argument_batch(graph,tree,rbs)
         defs.each do |key,ds|
           next unless ds.one? && key.last != "initialize"
           id = method_id(key)
@@ -112,7 +114,7 @@ module Chain
           next unless values.one? && Graph.exact?(values.first)
           @derived[id] = values.first
           contracts[id] = sigs unless sigs.empty?
-          graph.rows[id] = [Edge.new(:return,nil,values.first,nil,needs,nil)]
+          graph.rows[id] = [Edge.new(id.start_with?("p:") ? :pass : :return,nil,values.first,nil,needs,nil)]
         end
         break if facts.size == size
         rounds << batch.size

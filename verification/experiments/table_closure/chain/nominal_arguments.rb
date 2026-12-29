@@ -1,0 +1,121 @@
+# frozen_string_literal: true
+
+require_relative "nominal_shortcuts"
+
+module Chain
+  class NominalArguments < NominalShortcuts
+    attr_reader :barriers
+
+    def index_calls(tree)
+      @sites = ResponseRoute.nodes(tree).grep(Prism::CallNode).group_by(&:name)
+      @contexts = {}
+      defs.each do |key,ds|
+        next unless ds.one? && Prism::StatementsNode === ds.first.body
+        d = ds.first
+        parts = ResponseRoute.nodes(d)
+        next if parts.any? { |n| n != d && %i[block_node lambda_node def_node class_node module_node].include?(n.type) }
+        next if parts.grep(Prism::CallNode).any? { |c| %i[binding eval local_variable_set].include?(c.name) }
+        writes = parts.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
+        local = writes.filter_map do |name,list|
+          [name,list.first] if list.one? && Prism::LocalVariableWriteNode === list.first && d.body.body.include?(list.first)
+        end.to_h
+        ResponseRoute.nodes(d.body).grep(Prism::CallNode).each do |call|
+          @contexts[call] = [key,writes.keys.to_set,local]
+        end
+      end
+    end
+
+    def target?(type,call,key,d)
+      name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
+      owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
+      return false unless Array === info && ["::#{owner}",eigen,info[2]] == key
+      line = d.location.start_line
+      _,file,start = @locations.find { |limit,*| limit >= line }
+      file && info[0] == "/runbox/app#{file}" && info[1] == line-start
+    end
+
+    def argument_batch(graph,tree,rbs)
+      index_calls(tree) unless @sites
+      @barriers = {}
+      batch = {}
+      defs.each do |key,ds|
+        next unless ds.one? && key.last != "initialize" && (params = ds.first.parameters)
+        params.compact_child_nodes.each do |p|
+          next unless p.respond_to?(:name) && p.name
+          id = parameter_id(key,p.name)
+          edges = graph.rows.fetch(id,[])
+          next unless edges.one? && edges.first.stop == :no_visible_call && !facts.key?(id)
+          calls = @sites.fetch(key.last.to_sym,[])
+          @barriers[id] = :absent
+          next if calls.empty?
+          @needs = Set[:fixed_definitions,:all_calls,:body_identity]
+          @signatures = []
+          @rbs = rbs
+          @rebound = Set.new
+          values = catch(:unknown) do
+            calls.reduce(Set.new) do |out,call|
+              @barriers[id] = :context
+              @key,@written,@locals = @contexts.fetch(call) { throw :unknown }
+              @barriers[id] = :shape
+              bindings = Binding.match(params,call)
+              throw :unknown unless Hash === bindings
+              @barriers[id] = :receiver
+              recv = call.receiver
+              types = if !recv || Prism::SelfNode === recv
+                        throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
+                        Set[@key[1] ? "singleton(#{@key.first})" : @key.first]
+                      elsif Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
+                        Set[seed(recv,@key) || throw(:unknown)]
+                      else
+                        evaluate(recv)
+                      end
+              @barriers[id] = :lookup
+              throw :unknown unless types.all? { |t| target?(t,call,key,ds.first) }
+              @barriers[id] = :argument
+              mode,value = bindings.fetch(p.name)
+              throw :unknown unless mode == :actual
+              out | evaluate(value)
+            end
+          end
+          next unless values && !values.empty?
+          @barriers[id] = :accepted
+          batch[id] = [values,@needs.to_a,@signatures]
+        end
+      end
+      batch
+    end
+  end
+end
+if $PROGRAM_NAME == __FILE__
+  inputs = ARGV.each_slice(5).to_a
+  runs = inputs.map { |root,project,*| Chain::MemoSources.gather(root,project,extend_contracts: true) }
+  rows = Chain::MemoSources.connect(Chain::PaidLimits.prepare(runs),runs)
+  scans = []
+  data = rows.map.with_index do |row,i|
+    root,_,_,dir,gems = inputs[i]
+    tree = Prism.parse(Input.read(root)).value
+    audit = Chain::LateNames.new
+    audit.inventory(dir,gems)
+    p app: i, leaks: audit.leaks
+    table = JSON.parse(File.read(File.join(dir,"out/table.json")))
+    scans << Chain::NominalArguments.new(table,audit.named)
+    Chain::CaseStrings.extend_row(row,tree)
+  end
+  trial = data.map.with_index do |row,i|
+    scans[i].apply(row,Prism.parse(Input.read(inputs[i].first)).value,Chain::NominalArguments.locations(inputs[i].first),Chain::FixedContracts.load(inputs[i].first,inputs[i].last))
+  end
+  results = {original: Chain::PaidLimits.measure(data,nil),
+             reserved: Chain::PaidLimits.measure(data,nil,reserved: 4),
+             calls: Chain::PaidLimits.measure(trial,nil,reserved: 4)}
+  p signatures: scans.flat_map { |s| s.contracts.values.flatten(1) }.uniq.size, direct: scans.sum { |s| s.contracts.size }, pending: scans.sum { |s| s.pending.size }
+  projects = inputs.map { |args| args[2] }
+  Chain::PaidLimits.report(data,results,projects)
+  scans.each_with_index do |scan,i|
+    labels = inventory(projects[i])
+    graph = trial[i].first
+    bound = scan.arguments.rows.keys.select { |id| graph.rows[id].equal?(scan.arguments.rows[id]) }
+    results = graph.close.slice(*(scan.derived.keys | scan.body_added.keys | scan.contracts.keys | scan.added.keys | scan.returns.keys | bound))
+    p app: i, verified: scan.verified.size, candidates: scan.arguments.rows.size,
+      audit: results.map { |id,a| status,type = labels[id]; status == :typed ? (type == a.type ? :equal : :different) : status }.tally
+  end
+end

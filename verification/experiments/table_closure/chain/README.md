@@ -8387,3 +8387,15 @@ unscored results retain the individual true or false literal plus nil
 where the product reports bool plus nil. The 393-decision replay remains
 361 + 950. Across 61 attempted method results the last observed barrier
 was an unknown RHS for 36 and a missing receiver type for 23.
+
+### Revisit arguments in each round (485)
+
+Use nominal_arguments.rb with the same inputs. For no-visible-call
+formals other than constructors, repeat receiver lookup, argument matching
+and actual evaluation against each snapshot. All indexed same-name calls
+must resolve to the same definition before publishing a union. Retain
+the all-calls premise, reject unsupported contexts and do not infer
+coverage of dynamic entry points. The 393-decision replay is unchanged.
+Of 235 unpaid unresolved formals, first barriers were absent matching
+names (92), unknown receivers (65), unsupported contexts (49), argument
+shape (16), lookup (5), unknown values (4) and outside this pass (4).
