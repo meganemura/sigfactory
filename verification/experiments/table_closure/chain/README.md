@@ -1779,3 +1779,14 @@ earlier fallback operand that can bypass id (two pairs). Together with
 the four action sites this yields eleven conditional path witnesses.
 A witness is existential per action. Alternate routes, concern inclusion,
 callback changes, parameter mutation and non-request callers remain open.
+
+### Nested resource keys
+
+Five unfiltered direct callbacks have ten locally defined action matches.
+Every indexed resource alternative supplies the selected key for these ten
+matches. Four callbacks use a parent key and one uses a member id. This
+raises conditional path witnesses to 16 of 22. Assume regular inflection
+by adding or dropping a trailing s. The index covers a restricted DSL
+subset and excludes shallow routing and custom parameters. Unindexed paths
+and inherited actions remain unknown. Competing indexed paths missing a
+required key disqualify the corresponding action.

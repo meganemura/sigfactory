@@ -63,7 +63,7 @@ module Chain
           next if shape == :id && paths.key?(pair)
           entries = registrations[pair]
           mode, actions = entries.one? ? entries.first : [:unlinked, :unknown]
-          yield pair, shape, mode, actions if block_given?
+          yield pair, shape, mode, actions, arg if block_given?
           rows << [shape, mode, actions.is_a?(Array) ? :only : actions]
         end
       end
