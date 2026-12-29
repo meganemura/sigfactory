@@ -11,8 +11,8 @@ module Chain
       [keys, other.map(&:last).reduce({}, :merge)]
     end
 
-    def self.extrema(curve, units, k)
-      values = (0..[units, k].min).group_by { |j| j + (curve[k - j] || curve.last).gain }
+    def self.extrema(curve, units, k, width: 1)
+      values = (0..[(units + width - 1) / width, k].min).group_by { |j| [j * width, units].min + (curve[k - j] || curve.last).gain }
       best = values.keys.max
       [best, *values.fetch(best).minmax]
     end
@@ -29,6 +29,19 @@ module Chain
       threshold = states.index { _1.gain * 5 >= population * 2 }
       p units: keys.map { |i, id| runs[i][4].include?(id) ? :external : id[0] }.tally,
         other_max: curve.last.gain, increments: states[budget..threshold].each_cons(2).map { |a,b| b.gain - a.gain }.tally
+      # Optimistic partition into full bundles and at most one remainder.
+      [1, 2, 3, 4, 5, 6, keys.size].uniq.each do |width|
+        best, low, high = UnitComponents.extrema(curve, keys.size, budget, width: width)
+        p width: width, best: best, chosen_groups: [low, high]
+      end
+      external = keys.count { |i, id| runs[i][4].include?(id) }
+      if external.positive?
+        # One group for every external unit together, or skip it altogether.
+        left = keys.size - external
+        skip = UnitComponents.extrema(curve, left, budget).first
+        take = external + UnitComponents.extrema(curve, left, budget - 1).first
+        p external_bundle: [skip, take].max
+      end
       states.each_with_index do |state, k|
         gain, low, high = UnitComponents.extrema(curve, keys.size, k)
         raise "Split mismatch" unless gain == state.gain

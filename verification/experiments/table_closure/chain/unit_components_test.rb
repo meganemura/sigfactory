@@ -19,4 +19,16 @@ class UnitComponentsTest < Minitest::Test
       assert_equal [top, *bounds], Chain::UnitComponents.extrema(curve, keys.size, k)
     end
   end
+
+  def test_full_groups_and_remainder
+    curve = [0, 4, 5].map { Struct.new(:gain).new(_1) }
+    (0..5).each do |budget|
+      brute = [3, 3, 1].then do |groups|
+        (0..[budget, groups.size].min).flat_map do |n|
+          groups.combination(n).map { |g| g.sum + [0, 4, 5].fetch(budget - n, 5) }
+        end.max
+      end
+      assert_equal brute, Chain::UnitComponents.extrema(curve, 7, budget, width: 3).first
+    end
+  end
 end

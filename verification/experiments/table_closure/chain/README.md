@@ -2700,3 +2700,13 @@ The net increase of 248 thus comprises 179 to 238 independent outcomes
 and 10 to 69 elsewhere. The two solutions need not be nested. Of 257
 budget increments, 248 gain one and nine gain zero. Independence here
 is relative to the recorded proof alternatives.
+
+If the only change permitted is grouping independent units, an optimistic
+width w can yield at most min(w*j, 328) from j decisions. Packing full
+groups first attains this upper bound in the abstract model. At 393 total
+decisions widths 1 through 6 yield 1326, 1481, 1544, 1568, 1576 and
+1582 followers. Width four still misses by six. A single group covering
+all 144 external units with everything else unchanged yields only 1469.
+Any partition reaching 1574 must save at least 650 - 393 = 257 decisions
+when expanded back into units, so at most 71 groups can remain including
+singletons. No grouping is asserted to be valid for real contracts.
