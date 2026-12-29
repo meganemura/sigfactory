@@ -19,8 +19,8 @@ module Chain
             next unless param.respond_to?(:name)
             id = parameter_id(key,param.name)
             next unless keys.include?(id)
-            index[key.last.to_sym] << [id,node.parameters,param.name]
-            index[:new] << [id,node.parameters,param.name] if key.last == "initialize"
+            index[key.last.to_sym] << [id,node.parameters,param.name,key]
+            index[:new] << [id,node.parameters,param.name,key] if key.last == "initialize"
           end
         end
       end
@@ -35,11 +35,12 @@ module Chain
         end
         ResponseRoute.nodes(tree.value).grep(Prism::CallNode).each do |call|
           next unless index.key?(call.name)
-          index[call.name].each do |id,params,name|
+          index[call.name].each do |id,params,name,key|
             hits[id] << :name
             args = Binding.match(params,call)
             next unless Hash === args && args[name]&.first == :actual
             hits[id] << :actual
+            yield hits[id],key,path,tree.value,call if block_given?
             hits[id] << :literal if Binding::LITERALS.key?(args[name].last.type)
           end
         end

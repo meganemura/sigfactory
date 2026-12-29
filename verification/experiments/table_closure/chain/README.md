@@ -6207,3 +6207,14 @@ a candidate for each root. No matching spelling for at least one root
 The 46 with actuals are optimistic leads within this binding model.
 Receiver identity, generated calls and complete coverage remain open.
 No evidence from runtime values and no credit.
+
+### 333. Owner clues for shape-compatible gem calls
+
+Run gem_owner.rb with the same tuples as gem_incoming.rb. Among 46,
+zero have a matching spelled class receiver or direct constructor
+receiver for every root. Prioritizing implicit or explicit self in a
+file containing a method on the target owner's recorded lookup chain
+gives 15/15/12, other self 23/23/12, unresolved receivers 7/7/3 and
+other constant forms 1/1/0. A shared file can define unrelated modules.
+This is a spelling screen, not exclusion of dynamic calls. No credit.
+Defer the 15 and examine the 247 complex calls.
