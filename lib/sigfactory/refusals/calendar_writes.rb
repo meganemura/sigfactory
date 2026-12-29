@@ -85,20 +85,25 @@ module Sigfactory
       model.key_attribute&.name
     end
 
-    # Ruby builds the whole hash before Rails sees it. An unknown splat
-    # can replace an earlier pair, but never a later one.
-    #: (Prism::Node, String) -> bool
-    def self.may_replace?(pair, field)
-      if pair.is_a?(Prism::AssocNode)
-        key = pair.key
-        return true unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
-
-        return key.unescaped == field
+    # A literal splat contributes its own pairs in order. An unknown
+    # splat can block a new redirect, but is not evidence that an
+    # existing physical-column warning can be removed.
+    #: (Prism::KeywordHashNode | Prism::HashNode) -> Array[Prism::Node]
+    def self.entries(hash)
+      hash.elements.flat_map do |pair|
+        value = pair.value if pair.is_a?(Prism::AssocSplatNode)
+        value.is_a?(Prism::HashNode) ? entries(value) : [pair]
       end
-      return true unless pair.is_a?(Prism::AssocSplatNode)
+    end
 
-      hash = pair.value
-      !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, field) }
+    #: (Prism::Node, String, bool) -> bool
+    def self.may_replace?(pair, field, redirected)
+      return redirected unless pair.is_a?(Prism::AssocNode)
+
+      key = pair.key
+      return redirected unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
+
+      key.unescaped == field
     end
 
     # @rbs call: Parameters::Call
@@ -137,18 +142,20 @@ module Sigfactory
           hash = args.first
           return unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
 
-          hash.elements.each_with_index do |pair, index|
+          pairs = entries(hash)
+          pairs.each_with_index do |pair, index|
             next unless pair.is_a?(Prism::AssocNode)
             label = pair.key
             next unless label.is_a?(Prism::SymbolNode) || label.is_a?(Prism::StringNode)
 
             field = label.unescaped
-            next if hash.elements.drop(index + 1).any? { may_replace?(_1, field) }
+            target = destination(model, field, call.name) or next
+            next if pairs.drop(index + 1).any? { may_replace?(_1, field, target != field) }
 
             given = call.keywords[field]
             given ||= "::Integer" if pair.value.is_a?(Prism::IntegerNode)
             given ||= "::Float" if pair.value.is_a?(Prism::FloatNode)
-            field = destination(model, field, call.name) or next
+            field = target
             next unless INCOMPATIBLE.include?(given.to_s) && (expected = columns.dig(owner, field))
 
             return diagnostic(call, pair.value, owner, field, expected, "writes #{given} to")
