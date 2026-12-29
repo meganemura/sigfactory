@@ -601,3 +601,21 @@ untyped incoming value. Its source scope was application Ruby in 72
 cases, tests in six and elsewhere in one. Of 34 with only zero-argument
 simple sends, 22 had this application source marker. These diagnostic
 categories are version-specific. No observed argument value is used.
+
+## Locating an incoming expression
+
+Run incoming.rb with the source and generated project directories.
+Use the diagnostic only to select a candidate within the scanned Ruby
+file list. Match method name and enclosing line range. Require one
+candidate and a leading required positional or explicit keyword match.
+Do not treat the location as proof of dispatch or of all possible calls.
+
+Of the 72 application markers on earlier snapshots, 11 came from views
+outside the Ruby scan. Among 61 Ruby markers, three had unsupported
+argument shapes and one lacked a matching call. The remaining 57
+expressions comprised 11 explicit and seven implicit sends, four field
+reads, two implicit block reads and 33 named local reads. Of the named
+locals, ten had a method parameter candidate, six a block parameter,
+11 a single syntactically preceding assignment and six another write
+shape. Lexical order does not imply a dominating assignment. No
+caller values or site lists are exported.
