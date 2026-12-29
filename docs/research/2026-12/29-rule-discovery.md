@@ -649,3 +649,23 @@ Ten Shop calls leave mask 6, confirmed on 48 held calls (16 in guaranteed non-ni
 Of 32 primary sites, 31 pass the single-index ordinary-call screen. In 24 the right-hand literal is non-nil. Nine of those are direct branch predicates, the other 15 would need context tracking to exploit the implication. Seven more simple sites lack literal evidence. Four Shop controls check nil, dynamic operands, a direct condition and safe navigation. No site establishes a stable reread by this test.
 
 Fixed comparison (a) 1, (b) and (c) 56 pairs, seven additional families and 49 other instances, grouping this with branch refinements. (d) 469 shapes, 101 concrete literal results, 194 conditional candidates and 174 unresolved. The 24 new candidates count conditional operand refinements, not unconditional expression types. Next in frequency order is [] followed by present? (32).
+
+## 71. Which untyped product slots could a rule actually change?
+
+Checked sigfactory-1690 before starting. Reset the outcome metric as directed. Credit only distinct new return, formal parameter or instance variable types, excluding existing product types and discarded expressions. Keep fully checked and explicitly conditional results separate. Previous site counts do not constitute slot evidence. No existing rule yet has a validated slot replacement under this protocol, giving a certified lower bound of zero in both categories. The four-app baseline is incomplete, so neither zero is a claim about all available gains.
+
+Use the four round 60 pins, app/ and lib/ only. Product reference is main 3dbed2910aadbe901844f1289bf33ec6cc2dd7ee, Actions run 52377054546. The run as a whole failed. The three signatures artifacts include both default and full outputs. Check the gitlinks at the product ref before use. In a private directory save signatures-codetriage, signatures-writebook and signatures-lobsters ZIPs as ct.zip, wb.zip and lo.zip (artifact IDs 18085368752, 18086723567 and 18092605026). Extract only full/untyped.jsonl to the corresponding stem plus .jsonl. Run `ruby slot_rank_test.rb` and `ruby slot_rank.rb "$root" "$private"` in this experiment directory. The regular targets workflow omits the fourth project and Samples retains only aggregates. No corresponding signatures-campfire artifact was listed. A matching cf.zip and cf.jsonl can fill the gap. Do not substitute a zero count for missing product evidence.
+
+Intersect syntactic slots with full application untyped subjects. Exclude named concrete types in either signature set. The default diagnostic alone lacks parameter and field rows. Subject and RBS matching are lexical, incomplete for aliases, unnamed arguments and reopened definitions. Require a stronger check before crediting any result. The three matched inventories together leave 358 returns, 240 arguments and 168 fields for screening. The remaining source-only inventory has 796, 433 and 121 respectively before any product subtraction. No private slot tables are tracked.
+
+The ranking grammar traces receiver chains in return positions, explicit returns, field RHSs and positional or keyword actuals to possible formals. Non-final standalone calls do not contribute their expression type. Name matching for explicit receivers overapproximates targets. Count a slot once per pair regardless of repeated occurrences. This is an optimistic ceiling within the indexed edges. Other producers, wrappers, dynamic dispatch and ambiguous calls may block it. Missing local flows, inherited calls, complex exits and transitive effects mean this is not an upper bound for arbitrary Ruby programs.
+
+| Pair | Product-matched upper screen | Additional source-only ceiling | Combined optimistic screen |
+| --- | ---: | ---: | ---: |
+| params to [] | 21 | 12 | 33 |
+| params to require | 0 | 13 | 13 |
+| map to join | 5 | 7 | 12 |
+| require to permit | 0 | 12 | 12 |
+| errors to add | 0 | 11 | 11 |
+
+No other indexed pair reached ten. For params to [] the matched 21 comprise one return, twelve arguments and eight fields. Seventeen are direct. Only one return or field passed the single-expression prefilter. For comparison cache to fetch reaches eight and is deferred. The Shop test checks ignored standalone results, repeated branches, three slot kinds and typed subtraction. Next, batch the five above under common producer coverage tests. Resolve the missing baseline before treating any fourth-project slot as new. Reference counts remain 56 pairs, seven additional principles and 49 other instances.
