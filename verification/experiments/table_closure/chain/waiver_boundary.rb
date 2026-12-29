@@ -43,7 +43,7 @@ module Chain
           end
           groups[states.uniq.sort_by(&:to_s)] << [i,id]
           sizes[checks.size] += 1
-          yield i,id,checks,paid if block_given?
+          yield i,id,checks,paid,states.uniq if block_given?
         end
       end
       gain = groups.values.reduce(Set.new,:|)

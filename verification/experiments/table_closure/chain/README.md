@@ -6953,3 +6953,16 @@ not assert a concrete class. The largest exact group, 44/44/25, requires
 only first steps on paid contracts plus later checks. Next inspect the
 contract producers for that group. No waiver. Even the all-review
 counterfactual reaches only 1,412, still 2,129 below goal.
+
+### 392 — Paid producers behind later reviews
+
+Across 44/44/25 targets, inspect every unpaid review's root against the
+test definition inventory. Nine distinct app/contract keys. By source,
+13 targets use controller code, 13 CurrentAttributes, ten querying, six
+other gem code and two unresolved. For 23/23/14 the recorded location
+does not match a unique explicit def, 18/18/8 have other tail syntax,
+one ends with a call and two remain unknown. No literal-only return
+witness. A paid contract token carries availability, not an exact runtime
+class. No waiver. Each subgroup is below 40. Next measure across all 120
+whether any full review boundary can use independent receiver evidence
+instead of assuming classes from the payment tokens.
