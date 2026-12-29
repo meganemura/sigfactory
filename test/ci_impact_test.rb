@@ -30,6 +30,13 @@ class CIImpactTest < Minitest::Test
     end
   end
 
+  def test_library_edits_keep_the_ordinary_cli_and_shop_checks
+    paths = %w[lib/sigfactory/interfaces.rb test/reflect_test.rb]
+    refute CIImpact.full_tests?(paths)
+    files = %w[test/cli_test.rb test/shop_test.rb test/reflect_test.rb]
+    assert_equal files, CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
+  end
+
   def test_shared_inputs_and_missing_evidence_keep_everything
     assert CIImpact.full?([])
     refute CIImpact.full?(CIImpact::TOOLING)
@@ -66,9 +73,9 @@ class CIImpactTest < Minitest::Test
 
   def test_cli_changes_keep_the_timer_diagnostic_check
     paths = %w[lib/sigfactory/cli.rb test/cli_test.rb]
-    files = %w[test/rbs_progress_test.rb test/shop_test.rb]
+    files = %w[test/rbs_progress_test.rb test/shop_test.rb test/check_hand_shop_test.rb]
     times = { "RbsProgressTest#test_a_closed_reader_cannot_interrupt_a_round" => 5 }
-    assert_equal files.take(1), CIImpact.tests(paths, files, times)
+    assert_equal files.take(2), CIImpact.tests(paths, files, times)
   end
 
   def test_changed_topics_keep_all_cases_and_other_topics_keep_plain_examples_and_a_shop
