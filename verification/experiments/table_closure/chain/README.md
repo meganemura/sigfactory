@@ -6044,3 +6044,21 @@ at depth one. Maximum outstanding path lengths 2, 3 and 4 account for
 or expect (1). Rails require can return false for a present false
 parameter, so preserving the receiver class across that call is unsafe.
 No argument, result, receiver or dispatch waiver. Defer the 21.
+
+### 320. Receiver guards at reviewed path entries
+
+Run receiver_checks.rb with the same tuples as receiver_bodies.rb.
+Count one hypothetical B guard per app, owner slot and request index,
+deduplicating repeated steps and downstream targets. This is a logical
+placement policy, not a minimum across possible source rewrites.
+
+| candidate | targets / excluding actions / untyped | guards | reviews still due | beyond first |
+|---|---|---:|---:|---:|
+| memoized constructor spelling |29/29/0|43|43|0|
+| Parameters candidate |56/55/20|58|102|44|
+
+Retrospective 311–320. Score unchanged. A nominal guard permits subclass
+and singleton overrides. It also cannot certify the next result. No
+guards installed, no waivers. Stop pursuing receiver-only guards here.
+Next measure guardable return boundaries across the same joint gaps,
+requiring independent evidence for a proposed result type.
