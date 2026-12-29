@@ -713,6 +713,9 @@ class TemplatesTest < Minitest::Test
         <%= (flag ? other : "item").strip %>
         <%= (flag ? "item" : other).strip %>
         <%= (flag ? "one" : "two").strip %>
+        <%= ["a"][flag ? other : (0..0)]&.size %>
+        <%= ["a"][flag ? other : (0..0)].size %>
+        <%= ["a"][0..0]&.size %>
       ERB
       status, _, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
       assert_equal [0, ""], [status, err]
@@ -721,6 +724,11 @@ class TemplatesTest < Minitest::Test
       strips = calls.select { _1["method_name"] == "strip" }.sort_by { _1.dig("start", "line") }
       assert_equal %w[untyped untyped typed], strips.map { _1.fetch("kind") }
       assert_equal ["::String#strip"], strips.last.fetch("method_decls")
+      sizes = calls.select { _1["method_name"] == "size" }.sort_by { _1.dig("start", "line") }
+      assert_equal 3, sizes.size
+      assert_equal %w[untyped untyped], sizes.take(2).map { _1.fetch("kind") }
+      sizes.take(2).each { |call| refute call.key?("method_decls") }
+      assert_equal ["::Array#size"], sizes.last.fetch("method_decls")
     end
   end
 
