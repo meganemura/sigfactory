@@ -1965,3 +1965,63 @@ In every case a smaller supported set retains invalid inputs.
 Thus the maximum at seven is twelve. For n >= 8 the bounds so far
 are max(12,n) through 2n - 2. Next, investigate the two-requirement
 deficit at eight and seek a general bound by counting shared owners.
+
+### Eight invalid inputs still require at most twelve impossible types
+
+Run `ruby verification/experiments/keystone_backbone/core_templates.rb`.
+Keep the preceding unique-solution model. This is a finite exclusion
+proof over necessary conditions, not a count of query outcomes.
+A minimal set of 13 or 14 impossible types must use all eight
+invalid inputs. A supported subset using fewer would contradict
+either type minimality or the seven-input bound. One can pad with
+constant discarded columns to use that bound. The previous proof
+already excludes 15 and 16.
+
+Each column has two requirements beyond the true row's base bit.
+Assign one distinct private requirement to each impossible type.
+Write d for the number of unassigned requirements (2 or 3).
+Only those free slots may have additional providers. Up to renaming
+bits and ordering columns, enumerate the base multiplicities in
+descending order and all choices of d slots. Each row changes the
+base at its assigned slot and optionally at free slots in other
+columns. It needs at least two colors since the valid input adds
+at most one.
+
+For each free slot designate any actual provider. Delete any one
+invalid column j. Some designated provider for a requirement outside
+j must lose a bit. Otherwise those providers alone still sustain all
+remaining columns and themselves. Thus j must carry a unique color
+in that provider's row. Ignoring the valid column only enlarges the
+possible losses. The first screen unions all possibilities for
+private slots and chooses one loss mask per free slot. The second
+requires consistent row patterns and prevents designating two
+different rows for the same slot. It searches for a cover of the
+eight deletions by these masks. Unused designations are allowed,
+so passing is necessary only.
+
+| impossible types | templates | first screen | consistent cover |
+| --- | ---: | ---: | ---: |
+| 14 | 1200 | 0 | 0 |
+| 13 | 5600 | 232 | 16 |
+
+All 16 survivors have base counts A,A,A,B,B,B,C,C and one free
+slot per A column. Consider deleting a B column. Each row still
+sees B and C since only one private change is possible among the
+B and C columns. Only the private A provider in the deleted column
+can lose a color. To lose A it must occupy all three free slots.
+This must hold for each of the three B columns. Consequently after
+deleting any one B column its potentially lost row is redundant
+at every free slot, with the other two providers still present.
+All remaining columns sustain themselves, a contradiction. The test
+also checks these possible loss patterns individually.
+
+For a lower bound append two constant columns of ones to the
+six-column example. All twelve types are still essential. This
+one control has (a,b,c,d) = (0,1,0,0), with eight single rejection
+removals preserving fixation and 108 giving alternatives. As before,
+the bound concerns the largest inclusion-minimal set. The screen
+makes no claim about frequency in application code.
+
+Next, replace the finite template search by an argument for groups
+of columns with repeated base colors. Determine whether nine invalid
+inputs can force more than twelve impossible types.
