@@ -16,6 +16,22 @@ class NominalCallsTest < Minitest::Test
     scan.connect([g],tree,[[5,"/app/shop.rb",0]]).first.close.transform_values(&:type)
   end
 
+  def test_explicit_module_receiver
+    table = {"constants"=>["Prices"],"modules"=>{"Prices"=>{"class"=>false,
+      "itself"=>["<Prices>"],"own"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}}}
+    check = lambda do |body,late|
+      tree = Prism.parse("module Prices\n def self.price; 1; end\n def self.run; #{body}; end\nend").value
+      scan = Chain::NominalCalls.new(table,late)
+      g = Chain::Graph.new
+      g.add("m:::Prices.price",:return,literal: "::Integer")
+      g.add("m:::Prices.run",:return,stop: :receiver)
+      scan.connect([g],tree,[[5,"/shop.rb",0]]).first.close["m:::Prices.run"]&.type
+    end
+    assert_equal "::Integer",check.call("Prices.price",Set.new)
+    assert_nil check.call("self.price",Set.new)
+    assert_nil check.call("Prices.price",Set[["Prices","price"]])
+  end
+
   def test_result_and_actual
     results = run_shop('price("item")')
     assert_equal "::Integer",results["m:::Shop#run"]

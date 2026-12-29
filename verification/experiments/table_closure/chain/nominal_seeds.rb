@@ -73,7 +73,7 @@ module Chain
       nil
     end
 
-    def seed(expr,key)
+    def seed(expr,key,receiver: false)
       return unless expr
       owner = key.first.delete_prefix("::")
       case expr
@@ -88,7 +88,8 @@ module Chain
             name = scoped_name(expr,owner,name)
           end
         end
-        return unless @constants.include?(name) && @modules.dig(name,"class")
+        return unless @constants.include?(name)
+        return unless @modules.dig(name,"class") || (receiver && @modules.dig(name,"class") == false)
         "singleton(::#{name})"
       when Prism::CallNode
         return unless expr.name == :new && !expr.block && !expr.safe_navigation?

@@ -19,7 +19,7 @@ module Chain
     def resolve(call,key,locations)
       return if call.block || call.safe_navigation? || call.attribute_write? || call.name == :method_missing
       type = if call.receiver
-               seed(call.receiver,key)
+               seed(call.receiver,key,receiver: true)
              elsif @modules.dig(key.first.delete_prefix("::"),"class")
                key[1] ? "singleton(#{key.first})" : key.first
              end

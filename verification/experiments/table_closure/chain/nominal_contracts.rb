@@ -66,7 +66,7 @@ module Chain
                when Prism::ArrayNode then ["::Array"]
                when Prism::HashNode then ["::Hash"]
                else
-                 seeded = seed(call.receiver,key)
+                 seeded = seed(call.receiver,key,receiver: true)
                  if seeded
                    [seeded]
                  else

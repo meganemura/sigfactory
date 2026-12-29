@@ -94,7 +94,7 @@ module Chain
                 throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
                 Set[@key[1] ? "singleton(#{@key.first})" : @key.first]
               elsif Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
-                Set[seed(recv,@key) || throw(:unknown)]
+                Set[seed(recv,@key,receiver: true) || throw(:unknown)]
               else
                 receiver_values(recv)
               end

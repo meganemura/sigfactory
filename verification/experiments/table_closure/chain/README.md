@@ -8505,3 +8505,15 @@ No unconditional gain. Three followers entered and three left, accounting
 for the net one extra currently untyped slot. Budget: 4 fixed premises,
 146 external, 172 slot, 71 review. Direct RBS use rose from 4 signatures
 at 7 slots to 6 at 12. Of 346 new receivers, 224 resolved versus 167.
+
+### 495 — Explicit module constants as receivers
+
+Use a named module's singleton chain for an explicit constant receiver.
+Keep module self unknown and do not seed module constants as classes for
+construction. This uses definition metadata only, not observed values.
+On four apps at 393 decisions, paired fixed replay moved from
+385+950 to 386+950 (1335/1063/264 to 1336/1064/264). The only new
+answer was Float and matched the product after inference. It requires
+fixed definitions and a shared contract. Direct RBS use rose from six
+signatures at twelve slots to seven at thirteen. No unconditional gain.
+Original counts remain 1300/1028/262.
