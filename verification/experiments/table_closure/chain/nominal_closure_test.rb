@@ -35,6 +35,27 @@ class NominalClosureTest < Minitest::Test
     assert_nil build.call(Set.new)
   end
 
+  def test_container_return_for_dispatch_only
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    table = {"constants"=>["Shop"],"modules"=>{
+      "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"items"=>["/runbox/app/shop.rb",2,"items"]}},
+      "Array"=>{"objects"=>["Array"],"methods"=>{"size"=>0,"first"=>0}},
+      "Hash"=>{"objects"=>["Hash"],"methods"=>{"size"=>0}}}}
+    run = lambda do |body,expr,late = Set.new|
+      tree = Prism.parse("class Shop\n def items; #{body}; end\n def run; #{expr}; end\nend").value
+      scan = Chain::NominalClosure.new(table,late)
+      graph = Chain::Graph.new
+      %w[items run].each { |m| graph.add("m:::Shop##{m}",:return,stop: :receiver) }
+      result = scan.apply([graph],tree,[[5,"/shop.rb",0]],core).first.close
+      assert_nil result["m:::Shop#items"]
+      result["m:::Shop#run"]&.type
+    end
+    assert_equal "::Integer",run.call("return {} if ok; [external]","a = items; a.size")
+    assert_nil run.call("return nil if ok; [external]","items.size")
+    assert_nil run.call("[external]","items.first")
+    assert_nil run.call("[external]","items.size",Set[["Shop","items"]])
+  end
+
   def test_propagation
     assert_equal Set["::Integer","nil"],run_shop("if open; price; end")
     assert_nil run_shop("if open; price; else external; end")

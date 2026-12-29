@@ -64,6 +64,29 @@ module Chain
       end
     end
 
+    attr_reader :container_returns
+
+    def container_exits(d)
+      return unless Prism::StatementsNode === d.body
+      nodes = ResponseRoute.nodes(d.body)
+      return if nodes.any? { |n| %i[def_node lambda_node block_node rescue_node ensure_node
+        break_node redo_node retry_node class_node module_node singleton_class_node].include?(n.type) }
+      exits = nodes.grep(Prism::ReturnNode) + [d.body.body.last]
+      kinds = exits.map do |expr|
+        if Prism::ReturnNode === expr
+          args = expr.arguments&.arguments
+          return unless args&.one?
+          expr = args.first
+        end
+        case expr
+        when Prism::ArrayNode then "::Array"
+        when Prism::HashNode then "::Hash"
+        else return
+        end
+      end
+      kinds.to_set
+    end
+
     def receiver_values(node)
       # Follow only dominating writes. Never install the erased container
       # as a fact for a parameter, local, field or method return.
@@ -75,6 +98,14 @@ module Chain
       end
       return Set["::Array"] if Prism::ArrayNode === source
       return Set["::Hash"] if Prism::HashNode === source
+      if Prism::CallNode === source && (!source.receiver ||
+          %i[self_node constant_read_node constant_path_node].include?(source.receiver.type))
+        dest, = resolve(source,@key,@locations)
+        if dest && container_returns.key?(dest)
+          @needs << :body_identity << :ordinary_control << :fixed_definitions
+          return container_returns.fetch(dest)
+        end
+      end
       if @rbs && Prism::CallNode === source
         values,used = contract(source,@key,@rbs,intermediate: true)
         if values && values.intersect?(Set["::Array","::Hash"])
@@ -125,6 +156,12 @@ module Chain
     def apply(row,tree,locations,rbs)
       graph,*rest = super
       @locations = locations
+      @container_returns = {}
+      defs.each do |key,ds|
+        next unless ds.one? && !%w[initialize method_missing send public_send __send__ eval].include?(key.last)
+        kinds = container_exits(ds.first)
+        @container_returns[key] = kinds if kinds
+      end
       @facts = {}
       @proofs = contracts.dup
       @premises = {}

@@ -8575,3 +8575,21 @@ At 393 decisions paired four-app replay moved fixed 389+950 to 391+950
 inference. Both depend on fixed definitions and shared contracts. No
 unconditional or follower gain. RBS usage rose from eight signatures at
 fourteen slots to ten at sixteen. Original 1300/1028/262 is unchanged.
+
+### 500 — Container receivers across application calls
+
+Summarize unique indexed bodies when every explicit return and the tail
+expression directly return array or hash literals. Reject unsupported
+control flow and block scopes. Use the summary only for a receiver after
+checking dispatch, source identity and binding. All arms must resolve.
+23 methods qualified. Paired four-app replay produced no new exact answer,
+no change to followers and no new product comparison.
+
+Rounds 491–500: at 393 decisions original stays 1300/1028/262. Fixed
+went from 361+950 to 391+950 (1311/1039/263 to 1341/1069/264).
+The entire net gain was in the base. Only one more currently untyped
+slot was covered. Most of the gain came from implicit construction (14)
+and lexical constant lookup (10). The remaining gap is 2200. Next test
+whether receiver evidence can discharge existing paid call reviews, using
+exact definition matches and retaining reviews with missing premises.
+The current fixed replay still spends 71 decisions on reviews.
