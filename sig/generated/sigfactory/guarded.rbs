@@ -343,6 +343,11 @@ module Sigfactory
     # : (Prism::BlockNode) -> Prism::CallNode?
     def self.element_send: (Prism::BlockNode) -> Prism::CallNode?
 
+    # The sole argument of a single call may be the element yielded by
+    # a collection. Record the read itself, not every use of its name.
+    # : (Prism::BlockNode) -> Prism::Node?
+    def self.element_argument: (Prism::BlockNode) -> Prism::Node?
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode

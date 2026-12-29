@@ -692,9 +692,24 @@ module Sigfactory
     def self.predicate_effects(text, line, registered, separate)
       matched = false
       if text
+        discarded = Set.new #: Set[Integer]
         pending = [Trees.parse(text).value] #: Array[Prism::Node]
         while (node = pending.pop)
           next if node.location.start_line > line || node.location.end_line < line
+
+          # A class-body assignment cannot supply a condition when its
+          # local is never read and its value is not the class result.
+          # Keep all candidates when the name also appears elsewhere.
+          if node.is_a?(Prism::ClassNode) && (body = node.body).is_a?(Prism::StatementsNode)
+            body.body.each do |statement|
+              next if statement.equal?(body.body.last) || !statement.is_a?(Prism::LocalVariableWriteNode)
+              next unless statement.location.start_line == line && statement.value.is_a?(Prism::LambdaNode)
+              next unless text.scan(/#{Regexp.escape(statement.name.to_s)}/).one?
+
+              discarded << statement.value.object_id
+            end
+          end
+          next if discarded.include?(node.object_id)
 
           if node.location.start_line == line && (node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::BlockNode))
             in_callback(node, registered, separate)
@@ -901,7 +916,7 @@ module Sigfactory
             next unless node.name == name
             return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
             return false unless parent.arguments&.arguments.to_a.all? { callback_data?(_1) }
-            return false unless outer.is_a?(Prism::StatementsNode) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map sort_by clear].include?(parent.name)
+            return false unless (outer.is_a?(Prism::StatementsNode) && !parent.block && !parent.arguments) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map sort_by clear].include?(parent.name)
           when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
             if node.name == name
               value = node.value
@@ -940,6 +955,28 @@ module Sigfactory
     end
     private_class_method :element_send
 
+    # The sole argument of a single call may be the element yielded by
+    # a collection. Record the read itself, not every use of its name.
+    #: (Prism::BlockNode) -> Prism::Node?
+    def self.element_argument(block)
+      body = block.body
+      return unless body.is_a?(Prism::StatementsNode) && body.body.one?
+      call = body.body.first
+      return unless call.is_a?(Prism::CallNode) && !call.block && (args = call.arguments) && args.arguments.one?
+      return unless !call.receiver || callback_data?(call.receiver)
+
+      read = args.arguments.first
+      params = block.parameters
+      return read if read.is_a?(Prism::ItLocalVariableReadNode)
+      return unless read.is_a?(Prism::LocalVariableReadNode)
+      return read if params.is_a?(Prism::NumberedParametersNode) && read.name == :_1
+      return unless params.is_a?(Prism::BlockParametersNode) && (list = params.parameters)
+      return unless list.compact_child_nodes.one? && (parameter = list.requireds.first).is_a?(Prism::RequiredParameterNode)
+
+      read if read.name == parameter.name
+    end
+    private_class_method :element_argument
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
@@ -968,7 +1005,7 @@ module Sigfactory
           next if elements.include?(node.object_id)
 
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
-          found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
+          found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) && !elements.include?(_1.object_id) }
           receiver = node.receiver
 
           # The method on a request object is not a controller call.
@@ -981,8 +1018,12 @@ module Sigfactory
           # An array containing self or an unknown value can call a writer.
           if callback_data?(receiver, separate)
             next unless (passed = node.block)
-            if %i[each map collect select reject filter filter_map sort_by].include?(node.name) && !node.arguments
+            if %i[any? all? none? one? each map collect select reject filter filter_map sort_by].include?(node.name) && !node.arguments
               next if passed.is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
+              if passed.is_a?(Prism::BlockNode) && (argument = element_argument(passed))
+                elements << argument.object_id
+                next
+              end
               if passed.is_a?(Prism::BlockNode) && (send_node = element_send(passed))
                 elements << send_node.object_id
                 next

@@ -208,6 +208,7 @@ class GuardedTest < Minitest::Test
     assert held.(receiver.sub("@tags.reset_parcel", "@tags.sort.reset_parcel"))
     mapped = receiver.sub("@tags.reset_parcel", "@tags.map(&:reset_parcel)")
     assert held.(mapped)
+    %w[map! collect!].each { |name| refute held.("#{mapped}; def change; @tags.#{name} { self }; end") }
     assert held.(receiver.sub("@tags.reset_parcel", '@tags.join(",").reset_parcel'))
     assert held.("before_action { (@tags ||= %w[a]).map(&:reset_parcel) }")
     assert held.("TAGS = %w[a].freeze; before_action { TAGS.map(&:reset_parcel) }")
@@ -255,6 +256,9 @@ class GuardedTest < Minitest::Test
     place = Sigfactory::Facts::Place.new(path: "parcels.rb", line: 2)
     controller = controller.with(callbacks: [*PARCELS_CONTROLLER.callbacks, named.with(conditions: [place])])
     assert held.("active = -> { true }; before_action :remember, if: active")
+    assert held.("before_action :remember, if: -> { true }; unused = -> { reset_parcel }")
+    refute held.("active = -> { reset_parcel }; before_action :remember, if: active; unused = -> { true }")
+    assert held.("before_action :remember, if: -> { %w[a b].any? { |tag| 'a' == tag } }")
     refute held.("active = -> { reset_parcel }; before_action :remember, if: active")
     refute held.("before_action :remember, if: unknown")
     controller = controller.with(callbacks: [anonymous, *PARCELS_CONTROLLER.callbacks, named])
