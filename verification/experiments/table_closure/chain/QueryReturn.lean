@@ -43,4 +43,27 @@ theorem joinedField (model : V → Prop) (direct related : List V → Prop)
     · exact ⟨rows, Or.inr h, mem⟩
 
 #print axioms joinedField
+
+theorem sharedHelper {I : Type} (model : V → Prop) (helper : Option V → Prop)
+    (query : I → Option V → Prop)
+    (contract : ∀ x, helper (some x) → model x)
+    (queries : ∀ i x, query i (some x) → model x)
+    (i : I) {value} (history : Stored (fun x => helper x ∨ query i x) value) :
+    ∀ x, value = some x → model x := by
+  induction history with
+  | fresh => intro x h; contradiction
+  | write exit =>
+    intro x h
+    subst_vars
+    exact exit.elim (contract x) (queries i x)
+  | unchanged _ ih => exact ih
+
+-- A query write alone cannot establish the model of another write.
+theorem mixedWrites :
+    Stored (fun v => v = some true ∨ v = some false) (some false) ∧
+    (some false : Option Bool) ≠ some true :=
+  ⟨.write (.inr rfl), by decide⟩
+
+#print axioms sharedHelper
+#print axioms mixedWrites
 end Chain.QueryReturn

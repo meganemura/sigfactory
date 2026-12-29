@@ -1822,3 +1822,14 @@ creation call requiring argument shape evidence. The other uses three
 helper results and two predicate queries. No indexed competing show path
 missing id was found. Neither field is covered by path evidence alone.
 Lookup categories describe review obligations and do not establish results.
+
+### Sharing a helper contract across fields
+
+A mixed query and helper field suggests a model-or-nil helper contract.
+This is a hypothesis only. A second field can reuse the same lookup owner
+and method under that contract. In one input, five helper assignments plus
+three conditional queries cover eight visible writes on two fields. One
+nominal signature agrees and one is untyped. Require complete stores,
+stable dispatch, unchanged scalar path input and standard query semantics.
+QueryReturn.sharedHelper proves the common conditional bound. mixedWrites
+illustrates why a query assignment alone cannot justify the helper contract.
