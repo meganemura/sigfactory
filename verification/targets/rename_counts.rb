@@ -81,7 +81,17 @@ module RenameCounts
         when /the interface/ then "other interface"
         when /view path/ then "view paths"
         when /receive\(/ then "stub"
-        when /by a literal/ then "literal"
+        when /by a literal/
+          case reason
+          when /\A(?:send|public_send|__send__)\(/ then "send"
+          when /\Adelegate\(/ then "delegate"
+          when /\Astub\(/ then "old stub"
+          else "another literal"
+          end
+        when /calls the method by name/ then "symbol block"
+        when /as an action/ then "action"
+        when /compiler made/ then "generated"
+        when /no type checker|did not read/ then "unchecked"
         when /call reaches/ then "overlap"
         when /route/ then "route"
         when /argument may select/ then "overloaded receiver"
@@ -99,13 +109,17 @@ module RenameCounts
         group = %w[find find_by find_by! find_by_sql first last sum [] fetch select map join format where create new read to_s].include?(name) ? name : "another"
         path = r["path"].to_s
         file = path.end_with?(".erb") ? "template" : path.end_with?(".rb") ? "ruby" : "other"
-        near = calls.fetch(path, []).select { Array(_1["method_decls"]).include?(decl) && Array(_1["arguments"]).any? { |arg| arg["type"] == "untyped" } }
+        near = calls.fetch(path, []).select { Array(_1["method_decls"]).include?(decl) }
         site = near.select { _1.dig("start", "line") == r["line"] }
         site = near if site.empty? && near.size == 1
         nodes = site.flat_map { Array(_1["arguments"]) }.filter_map do |arg|
+          next "entry" if arg["entries"].is_a?(Hash) && arg["entries"].values.any? { _1.to_s.include?("untyped") }
+          next "element" if arg["type"] != "untyped" && arg["type"].to_s.include?("untyped")
           next unless arg["type"] == "untyped"
           %w[lvar send begin if csend ivar call splat hash kwargs].include?(arg["node"]) ? arg["node"] : "other"
         end
+        nodes << "keywords" if site.any? { _1["keywords"].is_a?(Hash) && !_1["keywords"].empty? }
+        nodes << "spread" if site.any? { Array(_1["keyword_splats"]).any? }
         [group, file, nodes.uniq.sort.join("/")].join(" ")
       end
       next if hits.empty?

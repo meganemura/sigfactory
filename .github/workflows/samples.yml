@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [codetriage, campfire]
+        target: [codetriage, lobsters, writebook, campfire]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -55,21 +55,21 @@ jobs:
         with:
           repository: meganemura/tydy
           path: editor-pinned
-          ref: de85a9305fde03289eaf7aef65be770d848006e5
+          ref: dfd01b552827bf1aad823789613bb43816e6c024
           persist-credentials: false
       - run: BUNDLE_GEMFILE="$PWD/editor-pinned/Gemfile" bundle install --quiet
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: meganemura/tydy
           path: editor-joint
-          ref: 932af60648f5c9d421bc52894aed21978b63539e
+          ref: 320404e2d13fdf1315d825af996417975976c919
           persist-credentials: false
       - run: BUNDLE_GEMFILE="$PWD/editor-joint/Gemfile" bundle install --quiet
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: meganemura/tydy
           path: editor-guard
-          ref: e531901be3caf1ead8429d43e59a00971c0f984d
+          ref: a54fa45f86282e55fb87d526336745afbf3aab65
           persist-credentials: false
       - run: BUNDLE_GEMFILE="$PWD/editor-guard/Gemfile" bundle install --quiet
       - name: Measure the installed gem and retain only aggregate counts
