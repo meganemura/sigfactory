@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a nil in a block that `after_action` runs, as in `after_action -> { @cart.store(session) }`, where every action keeps the value that a `before_action` wrote.

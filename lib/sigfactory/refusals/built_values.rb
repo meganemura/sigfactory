@@ -6,6 +6,7 @@ require "set"
 require_relative "../assigned"
 require_relative "../diagnosis"
 require_relative "../filtered_lists"
+require_relative "../guarded"
 require_relative "../parameters"
 require_relative "test_nils"
 require_relative "../trees"
@@ -37,7 +38,7 @@ module Sigfactory
   #
   # `guarded` does the same for a def with no room that Guarded shows to start
   # with a value, as `def show = render(json: @order.note)` behind a callback
-  # that finds the order.
+  # that finds the order, and for a block that `after_action` runs behind it.
   #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, and a text or a diagnostic in, the places of the text and what to
@@ -99,7 +100,7 @@ module Sigfactory
       waiting = [Trees.parse(text).value] #: Array[Prism::Node]
       while (one = waiting.shift)
         waiting.concat(one.compact_child_nodes)
-        next unless one.is_a?(Prism::DefNode)
+        next unless one.is_a?(Prism::DefNode) || (one.is_a?(Prism::CallNode) && one.receiver.nil? && Guarded::AFTERWARDS.include?(one.name))
 
         by_line.fetch(one.location.start_line, []).map(&:name).uniq.each do |name|
           reads(one, name).each { |place| found << FilteredLists.over(place, "(#{name}||::Kernel.raise)") }

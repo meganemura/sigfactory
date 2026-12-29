@@ -299,6 +299,10 @@ class GuardedTest < Minitest::Test
       Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], [["::ParcelsController", "@parcel", "::Parcel | nil"]], written:, others:, typing:).any? { _1.line == line.("log_parcel") }
     end
     assert held.()
+    # A condition may ask a reader that keeps its value.
+    memo = ENDING.sub("  private\n", "  private\n\n  def parcel = @parcel ||= Parcel.find_by(id: 1)\n")
+    ["if: :parcel", "if: -> { parcel }", "unless: -> { @parcel ||= Parcel.find_by(id: 1) }"].each { |one| assert held.(memo.sub("only: [:show]", one)), one }
+    refute held.(memo.sub("only: [:show]", "if: -> { @parcel = nil; true }"))
     refute held.(conditional: true)
     # Another action may have a page and no def, which the facts do not name.
     refute held.(only: %w[clear show])
@@ -317,6 +321,33 @@ class GuardedTest < Minitest::Test
     refute held.(arounds: [Sigfactory::Facts::ActionCallback.new(method: "gate", only: nil, except: [], conditional: false)], text: ENDING.sub("  private\n", "  private\n\n  def gate\n    yield if ready\n  end\n"))
     refute held.(ENDING.sub("    @parcel = Parcel.new\n", "    log_parcel\n    @parcel = nil\n"))
     refute held.(others: { "config/a.rb" => "ParcelsController.new.send(:log_parcel)" })
+  end
+
+  def test_a_block_after_the_action_reads_what_the_before_callbacks_wrote
+    named = ENDING.sub("  after_action :log_parcel, only: [:show]\n", "  after_action -> { logger.info(@parcel.label) }\n")
+    noted = ->(text = named, others: {}, conditional: false, typing: false, arounds: []) do
+      line = ->(name) { text.lines.index { _1.match?(/def #{name}\b/) }.to_i + 1 }
+      controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[clear show], callbacks: [Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: nil, except: [], conditional:)], arounds:,
+                                                     defined: %w[clear show find_parcel].to_h { [_1, Sigfactory::Facts::Place.new(path: "parcels.rb", line: line.(_1))] })
+      written = text.lines.each_with_index.filter_map { |one, at| ["parcels.rb", at + 1, "@parcel"] if one.match?(/@parcel = Parcel\.(?:find\(|new)/) }.to_set
+      roomless = [] #: Array[Sigfactory::Guarded::Note]
+      Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], [["::ParcelsController", "@parcel", "::Parcel | nil"]], written:, others:, typing:, roomless:)
+      Sigfactory::BuiltValues.guarded(text, roomless.select { _1.line == 3 }).size
+    end
+    assert_equal 1, noted.()
+    ["after_action { logger.info(@parcel.label) }", "append_after_action(only: :show) { |one| one.logger.info(@parcel.label) }", "after_action -> { logger.info(@parcel.label) }, if: -> { logger }", "after_action -> { logger.info(@parcel.label) }, unless: :clear?"].each do |line|
+      assert_equal 1, noted.(named.sub("after_action -> { logger.info(@parcel.label) }", line)), line
+    end
+    # Each read has to stand behind the value, and no other callback or
+    # condition may take it away.
+    ["after_action -> { @parcel = nil; @parcel.label }", "after_action -> { logger.info(@parcel.label) }, if: -> { @parcel = nil; true }", "after_action -> { logger.info(@parcel.label) }, if: :forget", "after_action -> { logger.info(@parcel.label) }, if: -> { forget; true }", "after_action -> { forget; @parcel.label }",
+     "after_action(-> { @parcel.label }); after_action { @parcel = nil }", "around_action -> { @parcel.label }", "before_action -> { @parcel.label }"].each do |line|
+      assert_equal 0, noted.(named.sub("after_action -> { logger.info(@parcel.label) }", line).sub("  private\n", "  private\n\n  def forget\n    @parcel = nil\n  end\n")), line
+    end
+    assert_equal 0, noted.(conditional: true)
+    assert_equal 0, noted.(typing: true)
+    assert_equal 0, noted.(arounds: [Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)])
+    assert_equal 0, noted.(named.sub("@parcel = Parcel.new", "@parcel = Parcel.find_by(id: 1)"))
   end
 
   def test_a_callback_that_other_code_names_or_calls_is_not
