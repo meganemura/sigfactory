@@ -122,8 +122,8 @@ class SlotRank
   end
 end
 
-def rank_slots(argv)
-  apps = Hash.new { |h, name| h[name] = SlotRank.new }
+def rank_slots(argv, graph_class: SlotRank)
+  apps = Hash.new { |h, name| h[name] = graph_class.new }
   files(argv.fetch(0)) do |f, src, name|
     next unless f.start_with?("app/", "lib/")
     parsed = Prism.parse(src)
