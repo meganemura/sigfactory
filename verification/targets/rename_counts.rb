@@ -24,6 +24,17 @@ module RenameCounts
 
     counts = stats.slice("asked", "fixed_names", "free_renamable", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "tydy_failed")
     counts["changes"] = now.map { |k, v| [first.fetch(k), v].join(" to ") }.tally
+    counts["nil_cases"] = answers.filter_map do |a|
+      next unless now.fetch(a.target) == "refused"
+      next unless a.blockers.all? { |r| r.fetch("reason").match?(/could not resolve .*nil/) }
+
+      a.blockers.map do |r|
+        case r["fix"]
+        when /may make nil answer/ then "wider mixin"
+        else "other"
+        end
+      end.uniq.sort.join(" + ")
+    end.tally
     counts["all_blockers"] = answers.filter_map do |a|
       next unless now.fetch(a.target) == "refused"
 
