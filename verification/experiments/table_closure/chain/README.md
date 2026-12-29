@@ -1666,3 +1666,14 @@ give optional model bounds. Of 29 call receivers, 23 have an indirect producer
 and one uses another method. No additional field passes the all-writes check.
 A later find with an unknown argument can return a collection. Do not carry
 the optional scalar bound through that reassignment without a scalar contract.
+
+### Query return to field
+
+Run chain/query_return.rb with a source root and cached project. Reject explicit
+returns, blocks and nested definitions. Local tails also require one direct
+assignment and stable locals. Across four inputs one preload query reaches one
+method result and one field with a single visible write. Both optional bounds
+agree with existing signatures. Neither is a new unconditional result.
+QueryReturn.lean proves the normal-result bound for arbitrary preserving
+relations and covered field histories including initial nil. Constant resolution,
+dispatch, query selection, field identity and complete writes remain premises.

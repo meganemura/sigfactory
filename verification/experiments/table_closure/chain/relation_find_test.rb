@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require_relative "relation_find"
+require_relative "query_return"
 
 class RelationFindTest < Minitest::Test
   def setup
@@ -39,5 +39,22 @@ class RelationFindTest < Minitest::Test
     @modules["Shop"]["own"].clear
     @modules["ActiveRecord::Relation"]["methods"]["find_by"] = []
     assert_equal :lookup, classify(source)
+  end
+
+  def tails(body)
+    scan = Chain::QueryReturn.new
+    scan.scan(Prism.parse("class Shop; def load; #{body}; end; def save; @item = load; end; end").value)
+    scan.build
+    scan.measure_returns(@modules, {})
+  end
+
+  def test_return_to_field
+    query = "Shop.preload(:items).find_by(id: id)"
+    assert_equal({ preload: 1 }, tails(query)[:origins])
+    assert_equal({ absent: 1 }, tails(query)[:followers])
+    assert_equal({ local_preload: 1 }, tails("x = #{query}; x")[:origins])
+    assert_empty tails("x = #{query}; x ||= Shop.find(ids); x")[:origins]
+    assert_empty tails("return false if closed; #{query}")[:origins]
+    assert_empty tails("x = #{query}; binding; x")[:origins]
   end
 end
