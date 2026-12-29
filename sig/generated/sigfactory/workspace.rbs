@@ -857,8 +857,9 @@ module Sigfactory
     def fresh_modules?: (Hash[String, String], Array[Redefined::Definition]) -> bool
 
     # An extension with a fresh empty module cannot hide a method of
-    # the library. Match by offset since a second extend on the same
-    # line may install a method.
+    # the library. A chained call shares its receiver's starting offset.
+    # Only discard an extension when the whole chain at that offset is
+    # accounted for by fresh empty modules.
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # : (Hash[String, String], Array[Redefined::Definition]) -> Array[Redefined::Definition]
