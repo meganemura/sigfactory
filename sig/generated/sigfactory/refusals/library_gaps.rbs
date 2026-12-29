@@ -125,6 +125,16 @@ module Sigfactory
     # on a module may still reach any of them.
     DIRECTORY_CLASSES: Hash[Class, String]
 
+    # A computed definition can supply a conversion without spelling
+    # its name. Keep unknown owners and modules in play. A conversion
+    # on another literal class or on a model cannot reach this literal.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs owner: String
+    # @rbs facts: Facts
+    # : (Redefined::Definition, String, String, Facts) -> bool
+    def self.conversion?: (Redefined::Definition, String, String, Facts) -> bool
+
     # A missing chdir keyword in RBS can mask an invalid directory.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool

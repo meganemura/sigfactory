@@ -3278,15 +3278,12 @@ module Sigfactory
         above << models.fetch(above.last) while models.key?(above.last) && !above.include?(models[above.last])
         definitions = (known ||= Redefined.definitions(@workspace.other_texts([])))
         definitions.any? do |one|
+          owners = one.owners || [] #: Array[String]
+          if owner && LibraryGaps::DIRECTORY_CLASSES.value?(owner) && %w[to_path to_str method_missing].include?(name)
+            next LibraryGaps.conversion?(one, name, owner, facts)
+          end
           next false unless ClosedWorld.gives?(one, name)
 
-          owners = one.owners || [] #: Array[String]
-          # A conversion on one literal class does not change a sibling
-          # class. Keep modules, aliases and unresolved owners in play.
-          if one.settled && %w[def delegate_missing_to].include?(one.label) && owner && %w[to_path to_str method_missing].include?(name)
-            literals = LibraryGaps::DIRECTORY_CLASSES.values
-            next false if literals.include?(owner) && owners.any? && owners.all? { _1 != owner && (literals.include?(_1) || models.key?(_1)) }
-          end
           other = one.label == "def" && models.key?(owner) && owners.any? && owners.all? { models.key?(_1) && !above.include?(_1) }
           !other
         end

@@ -182,6 +182,32 @@ module Sigfactory
       Prism::HashNode => "Hash", Prism::ArrayNode => "Array", Prism::RegularExpressionNode => "Regexp"
     }.freeze #: Hash[Class, String]
 
+    # A computed definition can supply a conversion without spelling
+    # its name. Keep unknown owners and modules in play. A conversion
+    # on another literal class or on a model cannot reach this literal.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs owner: String
+    # @rbs facts: Facts
+    #: (Redefined::Definition, String, String, Facts) -> bool
+    def self.conversion?(definition, name, owner, facts)
+      return false unless ClosedWorld.hits?(definition, name)
+      # A load site supplies no definition itself. Check definitions
+      # in the application files that the workspace read.
+      return false if definition.label == Redefined::COMPUTED_LOAD
+
+      owners = definition.owners
+      return true unless owners && owners.any?
+
+      owners.any? do |target|
+        next true if [owner, "Object", "BasicObject", "Numeric"].include?(target)
+        next false if DIRECTORY_CLASSES.value?(target) || facts.model(target)
+
+        space = facts.namespace(target) || (facts.outside || []).find { _1.namespace.name == target }&.namespace
+        !space || space.kind != "class"
+      end
+    end
+
     # A missing chdir keyword in RBS can mask an invalid directory.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool

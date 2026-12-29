@@ -41,12 +41,25 @@ class LibraryGapsTest < Minitest::Test
         end
       RUBY
       model = Struct.new(:name, :superclass).new("Item", "ApplicationRecord")
-      facts = Struct.new(:models).new([model])
+      facts = Struct.new(:models) do
+        def model(name) = models.find { _1.name == name }
+      end.new([model])
       writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
       assert writes.call("to_path", "Symbol")
       refute writes.call("to_path", "NilClass")
       refute writes.call("method_missing", "Integer")
       assert writes.call("method_missing", nil)
+    end
+  end
+
+  def test_a_computed_conversion_name_can_still_supply_a_path
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib/path_job.rb"), 'class Symbol; define_method("to_" + "path") { "." }; end')
+      facts = Struct.new(:models).new([])
+      writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
+      assert writes.call("to_path", "Symbol")
+      refute writes.call("to_path", "Integer")
     end
   end
 
