@@ -6124,3 +6124,17 @@ do not count. Therefore at most 22 targets could reach at most one
 entry per name and at most eight could retain a unique source-backed
 candidate by this filter alone. This counts owner entries, not distinct
 native implementations. No credit. Defer argument-only filtering.
+
+### 327. Multiple messages on a local value
+
+Run prior_reads.rb with four root/project pairs. Over 898 gated targets,
+prioritize a terminal local receiver with different messages and either
+no syntactic local store or a single top-level assignment before all
+those calls (54/52/32). Exclude scope/reflection risks (20), other
+stores (10). Remaining targets have one local message (62), field (50),
+send receiver (660), other (33), or memo-only (9). Repeated sends do
+not imply identical values. Only 7/7/1 of the 54 have a different
+non-safe-navigation ordinary send as a separate earlier top-level
+statement. This is syntactic ordering, not a dominance or successful
+dispatch proof. Branches, reflective writes and method_missing remain
+possible. Defer the seven. No credit.
