@@ -165,6 +165,14 @@ class AssertionsTest < Minitest::Test
     written("assertions", files:, sources: sources, parts:, seen:)
   end
 
+  def test_only_assert_equal_gets_a_lazy_message_when_the_lock_supports_it
+    facts = FACTS.merge(returned: returned)
+    assert_equal WRITTEN, run_on(seen: facts.merge(lazy_equal_message: false)).first
+    text = run_on(seen: facts.merge(lazy_equal_message: true)).first
+    assert_equal WRITTEN.sub("assert_equal: (top, top, ?::String?)",
+      "assert_equal: (top, top, ?(::String | nil | ^() -> ::String))"), text
+  end
+
   def test_the_test_helpers_get_the_signatures_the_module_wrote
     text, report = run_on
     assert_equal WRITTEN, text
