@@ -406,6 +406,28 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_the_factory_result_and_the_stub_read_must_agree
+    create, read = Prism.parse("create(:account)\nshopper.badge").value.statements.body
+    factory = { "kind" => "typed", "method_decls" => ["::FactoryBot::Syntax::Methods#create"], "return_type" => "::Customer" }
+    receiver = { "receiver_type" => "::Customer" }
+    sites = { [1, 0, "create"] => [factory], [2, 0, "badge"] => [receiver] }
+    assert_equal "Customer", CheckHand.stub_factory_owner(create, read, sites)
+    with_attributes = ->(code) { CheckHand.stub_factory_owner(Prism.parse(code).value.statements.body.first, read, sites) }
+    assert_equal "Customer", with_attributes.call('create(:account, name: "Sam")')
+    assert_nil with_attributes.call("create(:account, name: lookup)")
+    assert_nil with_attributes.call("create(:account, **options)")
+    assert_nil CheckHand.stub_factory_owner(create, read, {})
+    assert_nil CheckHand.stub_factory_owner(Prism.parse("create(name)").value.statements.body.first, read, sites)
+    receiver["receiver_type"] = "::Other"
+    assert_nil CheckHand.stub_factory_owner(create, read, sites)
+    receiver["receiver_type"] = "::Customer"
+    factory["return_type"] = "untyped"
+    assert_nil CheckHand.stub_factory_owner(create, read, sites)
+    factory["return_type"] = "::Customer"
+    factory["method_decls"] = ["::Other#create"]
+    assert_nil CheckHand.stub_factory_owner(create, read, sites)
+  end
+
   def test_a_stub_group_can_have_a_literal_type_but_no_skip_metadata
     eligible = lambda do |args|
       group = Prism.parse("RSpec.describe(#{args}) do; end").value.statements.body.first
@@ -525,13 +547,18 @@ class CheckHandTest < Minitest::Test
       inner = site.call(3, 11, "label", "::Parcel#label")
       project = Struct.new(:root).new(root)
       project.define_singleton_method(:call_files) { |_| [{ "calls" => [inner] }] }
-      review = lambda do |body, text = source|
-        File.write(File.join(root, path), "class Parcel\n  def deliver\n    code = #{body}\n  end\nend\n")
+      review = lambda do |body, text = source, prefix: "code = "|
+        File.write(File.join(root, path), "class Parcel\n  def deliver\n    #{prefix}#{body}\n  end\nend\n")
         CheckHand.stub_reviews("test/parcel_test.rb", text, calls, claims) do |owner, method, name|
           CheckHand.first_stub_read?(project, definitions, owner, method, name)
         end
       end
       assert_equal 1, review.call("label").size
+      assert_equal 1, review.call("self.label").size
+      assert_equal 1, review.call("label", prefix: "return ").size
+      assert_empty review.call("self.label if ready?", prefix: "return ")
+      assert_empty review.call("other.label", prefix: "return ")
+      assert_empty review.call("label, other", prefix: "return ")
       assert_empty review.call("label if ready?")
       assert_empty review.call("other.label")
       assert_empty review.call("label", source.sub("item.deliver", "elsewhere.deliver"))

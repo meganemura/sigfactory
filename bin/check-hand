@@ -1551,6 +1551,23 @@ module CheckHand
     call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
   end
 
+  # Use the selected FactoryBot overload, never a class guessed from
+  # the factory name. The subsequent send must agree on the receiver.
+  def stub_factory_owner(call, read, sites)
+    args = call.arguments&.arguments
+    return unless !call.receiver && args&.first.is_a?(Prism::SymbolNode)
+    return unless args.one? || (args.size == 2 && args.last.is_a?(Prism::KeywordHashNode) && stub_inputs(args))
+    return unless stub_declarations?(sites, [[call, "::FactoryBot::Syntax::Methods#create"]])
+
+    loc = call.location
+    owner = sites.fetch([loc.start_line, loc.start_character_column, "create"]).first["return_type"]
+    return unless owner&.match?(/\A(?:::[A-Z]\w*)+\z/)
+
+    loc = read.location
+    rows = sites[[loc.start_line, loc.start_character_column, read.name.to_s]]
+    owner.delete_prefix("::") if rows&.one? && rows.first["receiver_type"] == owner
+  end
+
   # Only the immediate send in the same example. A second stub, an
   # intervening call or a conditional could change what it returns.
   def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
@@ -1560,13 +1577,19 @@ module CheckHand
       return unless local.is_a?(Prism::LocalVariableWriteNode) && local.depth.zero?
       return unless target.is_a?(Prism::LocalVariableReadNode) && target.depth.zero? && target.name == local.name
       constructor = local.value
-      return unless constructor.is_a?(Prism::CallNode) && constructor.name == :new && !constructor.block && !constructor.safe_navigation?
-      constant = constructor.receiver
+      return unless constructor.is_a?(Prism::CallNode) && !constructor.block && !constructor.safe_navigation?
+      case constructor.name
+      when :new then constant = constructor.receiver
+      when :create then owner = stub_factory_owner(constructor, read, sites) or return
+      else return
+      end
     else
       constant = target
     end
-    return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
-    owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
+    unless owner
+      return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
+      owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
+    end
     key = "::#{owner}#{local ? "#" : "."}#{read.name}"
     if consumer
       receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::") or return
@@ -1577,8 +1600,6 @@ module CheckHand
       return unless position
 
       claim = claims[[destination, "argument", position]] or return
-    else
-      claim = claims[[key, "result", nil]] or return
     end
     return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation?
     entry = setup.receiver
@@ -1640,11 +1661,22 @@ module CheckHand
 
     name = names.first
     return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
-    return unless name.unescaped == read.name.to_s
+    # A wrapper can transform the replacement before returning it. Only
+    # check the replaced method's result, never the wrapper's caller.
+    read_key = key
+    indirect = name.unescaped != read.name.to_s
+    if indirect
+      return unless local && !consumer && !read.arguments && values.one? && block_given?
+
+      key = "::#{owner}##{name.unescaped}"
+    end
+    claim = claims[[key, "result", nil]] unless consumer
+    return unless claim
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
-    return unless stub_declarations?(sites, required + calls.map { |call| [call, key] })
+    return unless stub_declarations?(sites, required + calls.map { |call| [call, read_key] })
+    return if indirect && !yield("::#{owner}", read.name, name.unescaped)
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
       value = values.fetch(index)
@@ -1737,7 +1769,13 @@ module CheckHand
 
     call = node.body.body.first
     call = call.value if call.is_a?(Prism::LocalVariableWriteNode)
-    return false unless call.is_a?(Prism::CallNode) && call.name.to_s == name && !call.receiver && !call.arguments && !call.block
+    if call.is_a?(Prism::ReturnNode)
+      args = call.arguments&.arguments
+      return false unless args&.one?
+      call = args.first
+    end
+    return false unless call.is_a?(Prism::CallNode) && call.name.to_s == name && !call.arguments && !call.block
+    return false if call.receiver && !call.receiver.is_a?(Prism::SelfNode)
 
     file = project.call_files([row.path]).first
     sites = (file["calls"] || []).group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
@@ -1867,7 +1905,7 @@ module CheckHand
         # A result and the parameter it flows into can both need review.
         reviews = []
         reviews << stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
-        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [], &forward)
         reviews.compact
       end
     end

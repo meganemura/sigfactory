@@ -1,0 +1,3 @@
+- Draft checks follow an RSpec replacement into an immediate call on the same instance when the first statement reads the replaced method unconditionally.
+- Draft checks recognize a stub read on explicit `self` or in an unconditional return at the start of an instance method.
+- Draft checks follow RSpec replacements on a local FactoryBot record when the selected create overload and the subsequent method call agree on its class.
