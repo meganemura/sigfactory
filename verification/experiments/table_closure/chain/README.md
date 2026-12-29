@@ -2475,3 +2475,29 @@ Independent closure gives 1,573 at 649 and 1,574 at 650, the first
 budget reaching the rounded goal. The latter witness includes 329
 external contracts and 321 slot decisions. Its 357 baseline locations
 remain 1,610 short of 50%. No intermediate result contract is verified.
+
+### External contracts supplied before the review budget
+
+Run chain/prepaid.rb with the four input pairs. Retain the free receiver
+chain relaxation. Optimize the prepaid set for baseline reach, then
+optimize additional followers with up to 393 decisions. Recompute both
+closures independently. The total excludes manually supplied slots.
+Movement into the baseline is not additional coverage.
+
+| Prepaid | Conditional baseline | Followers | Total |
+| ---: | ---: | ---: | ---: |
+| 0 | 357 | 1,326 | 1,683 |
+| 10 | 684 | 1,009 | 1,693 |
+| 42 | 960 | 765 | 1,725 |
+| 100 | 1,135 | 648 | 1,783 |
+| 334 | 1,401 | 541 | 1,942 |
+| 364 | 1,401 | 541 | 1,942 |
+
+The first 334 suffice for the maximum conditional baseline. Full combined
+coverage requires at least 285 prepaid inputs. Otherwise their union with
+the remaining decisions would cost less than 678, the minimum cost of
+1,585 followers before prepayment. A 285-input subset of a saturating
+plan reaches 1,942 with 57 further external contracts and 336 slots.
+This witness need not maximize baseline reach. Even all 364 prepaid
+contracts leave the baseline 566 short of 1,967. The joint ceiling
+misses 3,541 by 1,599. These are modeled contracts, not verified facts.
