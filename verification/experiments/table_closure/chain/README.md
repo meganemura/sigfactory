@@ -5621,3 +5621,13 @@ constructor 35, memoization 34, contract 31, unavailable 23, control
 flow 17 and argument shape 12. The four call categories span 820
 slots. A singleton can still have a dependency on a receiver, since
 the result is not a transfer of the receiver value.
+
+### 285. Terminal names across isolated call categories
+
+Run singleton_sends.rb. Recover all terminal names from projected
+receiver requests or innermost stop expressions. 791 slots have one
+name (350 send results, 211 complex, 144 receiver, 86 external),
+29 have several. Across apps the 791 use 285 names, 185 occurring
+once. Top 1/10/50/100 names cover 39/244/495/606 slots. 42 names
+span multiple categories and account for 333 slots. These are
+lexical counts. Neither block semantics nor dispatch is inferred.
