@@ -609,6 +609,14 @@ module Sigfactory
       # : (Prism::Node, bool) -> bool
       def responded_on?: (Prism::Node, bool) -> bool
 
+      # A computed name is usable only when every part is a literal
+      # string and the application leaves concatenation alone.
+      # : (Prism::Node?) -> String?
+      def response_string: (Prism::Node?) -> String?
+
+      # : (Prism::Node?) -> bool
+      def sent_response?: (Prism::Node?) -> bool
+
       # : (Prism::Node) -> bool
       def response?: (Prism::Node) -> bool
 

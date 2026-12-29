@@ -1251,6 +1251,12 @@ module Sigfactory
         when Prism::CallNode
           receiver = node.receiver
           return responded_on?(receiver, !truth) if receiver && node.name == :! && !node.safe_navigation? && !@code.may_define?(:!)
+          # Equality with true rules out both false and nil. Inequality
+          # with false alone does not, since nil is also different.
+          if receiver && !node.safe_navigation? && !node.block && (args = node.arguments) && args.arguments.one? && args.arguments.first.is_a?(Prism::TrueNode) &&
+             node.name == (truth ? :== : :!=) && !@code.may_define?(:==) && !@code.may_define?(:!=)
+            return responded_on?(receiver, true)
+          end
           # A present value must be truthy, but an empty response body
           # may still come from a request that has already responded.
           if receiver && !node.arguments && !node.block && !node.safe_navigation? &&
@@ -1265,6 +1271,27 @@ module Sigfactory
         end
       end
 
+      # A computed name is usable only when every part is a literal
+      # string and the application leaves concatenation alone.
+      #: (Prism::Node?) -> String?
+      def response_string(node)
+        return node.unescaped if node.is_a?(Prism::StringNode) && node.unescaped.ascii_only?
+        return unless node.is_a?(Prism::CallNode) && node.name == :+ && !node.block && !@code.may_define?(:+)
+
+        args = node.arguments or return
+        return unless args.arguments.one?
+
+        left = response_string(node.receiver) or return
+        right = response_string(args.arguments.first) or return
+        left + right
+      end
+
+      #: (Prism::Node?) -> bool
+      def sent_response?(first)
+        name = first.is_a?(Prism::SymbolNode) ? first.unescaped : response_string(first)
+        name ? ends?(name.to_sym, true) : false
+      end
+
       #: (Prism::Node) -> bool
       def response?(node)
         # Use the same eager evaluation contexts as the variable walk.
@@ -1275,7 +1302,15 @@ module Sigfactory
           return true if node.ensure_clause && (ensured = node.ensure_clause.statements) && response?(ensured)
 
           !node.rescue_clause && (body = node.statements) && response?(body) || false
-        when Prism::AndNode, Prism::OrNode then response?(node.left)
+        when Prism::AndNode, Prism::OrNode
+          # For && the left can skip the response only by being falsey.
+          # For || it can skip it only by being truthy.
+          response?(node.left) || (responded_on?(node.left, node.is_a?(Prism::OrNode)) && response?(node.right))
+        when Prism::CaseNode, Prism::CaseMatchNode
+          otherwise = node.else_clause
+          return false unless otherwise && response?(otherwise)
+
+          node.conditions.all? { |arm| (body = arm.statements) && response?(body) }
         when Prism::CallNode
           receiver = node.receiver
           # The receiver runs even for safe navigation. Arguments are
@@ -1286,14 +1321,17 @@ module Sigfactory
             return true if ends?(node.name, true)
             if ClosedWorld::SENDS.include?(node.name) && !@code.may_define?(node.name)
               first = node.arguments&.arguments&.first
-              return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
+              return sent_response?(first)
             end
           end
-          if %i[call []].include?(node.name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name) &&
+          if receiver.is_a?(Prism::CallNode) && receiver.name == :to_proc && !receiver.arguments && !receiver.block && !@code.may_define?(:to_proc)
+            receiver = receiver.receiver
+          end
+          if %i[call [] yield ===].include?(node.name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name) &&
              (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
              !@code.may_define?(receiver.name) && !@code.may_define?(node.name)
             first = receiver.arguments&.arguments&.first
-            return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
+            return sent_response?(first)
           end
           false
         when Prism::IfNode, Prism::UnlessNode

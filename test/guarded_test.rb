@@ -16,6 +16,15 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
+    refute returns.("return send('he' + 'ad', :ok)")
+    assert returns.("return send('he' + suffix, :ok)")
+    assert returns.("return unless performed?&.!=(true)")
+    ["return if performed? == true", "return unless performed? != true", "return method(:head).to_proc.call(:ok)",
+     "return case n; when 1; head :ok; else; head :gone; end", "return true && head(:ok)", "return false || head(:ok)",
+     "return performed? || head(:ok)"].each { refute returns.(_1), _1 }
+    ["return unless performed? == true", "return if performed? != true", "return method(:noop).to_proc.call(:ok)",
+     "return case n; when 1; head :ok; end", "return case n; when 1; nil; else; head :ok; end",
+     "return false && head(:ok)", "return true || head(:ok)"].each { assert returns.(_1), _1 }
     ["return if performed?.present?", "return unless performed?.blank?", "return {done: head(:ok)}",
      "return (begin; head :ok; end)", "return [*wrap(head(:ok))]"].each { refute returns.(_1), _1 }
     ["return unless performed?.nil?", "return if performed?.blank?", "return unless performed?.present?", "return {done: ready? && head(:ok)}",
