@@ -32,7 +32,7 @@ module Chain
           request = run[5].fetch(target).fetch(index)
           [request.first,step]
         end
-        [sources,paths]
+        block_given? ? yield(sources,paths,checks) : [sources,paths]
       end
     end
 

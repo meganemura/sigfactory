@@ -4721,3 +4721,15 @@ prepend remain possible. This checks the producer lookup only.
 It does not identify the returned object or prove its next dispatch.
 Three unchanged passes end this route. Next separate downstream
 requirements in the 121 partly paired targets.
+
+### 214. Later checks on the same request
+
+Run downstream_paths.rb. Match app, target and request index, retaining
+every unpaid review key. Of 121 partial rows, 22 include another root
+or unmatched gate. The remaining 99 have all external inputs covered
+and later checks paired to a first check on the same request. There
+are 257 unique checks. Maximum unpaid step (zero based) is 1 for
+68 rows, 2 for 23, 3 for 4, 4 for 3 and 10 for 1. No origin family
+alone exceeds 35. Test two-step paths across families. The first
+call can return a different object, so no receiver class carries
+forward by default.
