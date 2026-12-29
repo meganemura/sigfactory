@@ -5290,3 +5290,13 @@ slots from the outside count. Logical checks fall from 409 to 339,
 open inputs from 526 to 439. Outside support grows from 282 to 327
 (45 gained, zero lost). 44 checks participate in those gains.
 These symbols establish neither actual classes nor safe guards.
+
+### 254. Separate paid origins
+
+paid_guards.rb also replays slots alone and external contracts alone.
+The output key gives membership in these two runs, a sole symbolic
+type and a local leak. Of 45 additions, 14 reproduce with slots alone
+(10 sole symbols), 31 with contracts alone (25 sole symbols), with no
+overlap. 44 have local leaks. The remaining downstream result needs
+a union. Defer sole symbols (35 below 40), without assuming a symbol
+can be translated to a class test.

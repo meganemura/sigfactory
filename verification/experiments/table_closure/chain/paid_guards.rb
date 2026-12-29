@@ -28,6 +28,7 @@ module Chain
 
     def self.report(data)
       counts = Hash.new(0)
+      origins = Hash.new(0)
       PaidLimits.measure(data,nil) do |chosen|
         data.each_with_index do |row,i|
           paid = chosen.filter_map { |app,id| id if app == i }.to_set
@@ -43,6 +44,16 @@ module Chain
             if j.zero?
               prior = outside
             else
+              added = outside - prior
+              alternatives = [paid - row[2],paid & row[2]].map do |subset|
+                new(row,subset).solve(max_classes: Float::INFINITY).support.values.reduce(Set.new,:|)
+              end
+              added.each do |id|
+                mask = alternatives.map { |set| set.include?(id) }
+                types = table.values.fetch(id)
+                single = types.size == 1 && types.first.is_a?(Array)
+                origins[[mask,single,table.leaks[id].positive?]] += 1
+              end
               counts[:added] += (outside - prior).size
               counts[:lost] += (prior - outside).size
               counts[:new_checks] += support.count { |_,set| set.intersect?(outside - prior) }
@@ -50,7 +61,7 @@ module Chain
           end
         end
       end
-      p counts
+      p counts,origins
     end
   end
 end
