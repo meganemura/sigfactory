@@ -5239,3 +5239,23 @@ and 41 no site. Outside A these are 56, 10, four and 41. No matched
 expression is a direct nil or other recognized literal. All matched
 values remain unknown. This negative screen neither identifies actual
 destinations nor establishes that entry checks will pass.
+
+### 250. Entry guard support retrospective
+
+Run entry_support.rb. This is an independent A+B sensitivity. Seed
+only outside-A formals. Traverse identity edges when every input
+comes from checked values. Exclude gates, literal alternatives,
+unknown inputs and unsupported cycles. A join can require multiple
+guards. All results depend on successful checks and the existing
+transfer assumptions. Class names and use sites are only hypotheses.
+
+56 logical entry checks in the fully layout-matched subset support
+63 targets, 60 outside A (60 excluding actions, 11 product untyped).
+47 support only themselves and nine reach two. With all 111 checks
+the respective counts are 133 and 115 (115, 20). Support widths
+1/2/3/4/5 occur 93/15/1/1/1 times. Either scenario adds only four
+downstream targets outside A beyond checked inputs. Do not combine
+with other guard scenarios. Ten passes leave the main score unchanged.
+Retire model-name hypotheses. Next distinguish direct source stops
+that are independent of a method's normal result because the
+corresponding path exits abnormally, keeping local rescue paths.
