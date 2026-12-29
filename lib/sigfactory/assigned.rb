@@ -560,6 +560,15 @@ module Sigfactory
         end
       end
 
+      # A new record can already have been saved or destroyed by the
+      # time the initializer hands it back to the controller.
+      #: (String) -> bool
+      def changes_initial_state?(owner)
+        owners = chain(owner).map { _1.delete_prefix("::") }
+        %i[new initialize].any? { may_replace_reader?(_1, owners) } ||
+          @files.each_value.any? { _1.match?(/\bafter_initialize\b|\bset_callback\b[^\n]*\binitialize\b/) }
+      end
+
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
       UNKNOWN = :"(a name the text does not spell)" #: Symbol

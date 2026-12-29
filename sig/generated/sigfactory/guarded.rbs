@@ -630,10 +630,15 @@ module Sigfactory
       # : (Prism::Node, Prism::Node, String?) -> bool
       def fresh_exit?: (Prism::Node, Prism::Node, String?) -> bool
 
-      # Only inspect the first operand. Even a harmless-looking call
-      # on the left could save the record before the second operand.
-      # : (Prism::Node, bool) -> bool
-      def impossible_for_new?: (Prism::Node, bool) -> bool
+      # An exit either requires a truthy saved local or contradicts the
+      # record state. Only cross a read known to preserve that evidence.
+      # : (Prism::Node, bool, Symbol?) -> bool
+      def requires_value?: (Prism::Node, bool, Symbol?) -> bool
+
+      # Interpret comparisons only for expressions with a known boolean
+      # result on the path under consideration. Either side may be literal.
+      # : (Prism::CallNode, bool) -> [Prism::Node, bool]?
+      def boolean_operand: (Prism::CallNode, bool) -> [ Prism::Node, bool ]?
 
       # After a conditional return, a bare return under the same test
       # cannot run. A response under that test also prevents rendering.

@@ -383,6 +383,11 @@ module Sigfactory
       # : (Symbol, Array[String]) -> bool
       def may_replace_reader?: (Symbol, Array[String]) -> bool
 
+      # A new record can already have been saved or destroyed by the
+      # time the initializer hands it back to the controller.
+      # : (String) -> bool
+      def changes_initial_state?: (String) -> bool
+
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
       UNKNOWN: Symbol

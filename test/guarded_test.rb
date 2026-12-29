@@ -115,6 +115,22 @@ class GuardedTest < Minitest::Test
     assert_nil loaded.("new", "@item.save && @item.persisted?")
     assert_nil loaded.("new", "@item.persisted? || params[:go]")
     assert_nil loaded.("new", "@item.id.present?")
+    ["@item.destroyed?", "@item.persisted? == true", "false == @item.new_record?", "false != performed?",
+     "params[:go] && @item.persisted?", "self.params[:go].present? && !@item.new_record?"].each do |condition|
+      assert_equal "::Item", loaded.("new", condition), condition
+    end
+    ["@item.persisted? != true", "@item.new_record? == true", "false == performed?", "@item.persisted?.presence != false",
+     "change && @item.persisted?", "(@item.save; true) && @item.persisted?"].each do |condition|
+      assert_nil loaded.("new", condition), condition
+    end
+    assert_equal "::Item", loaded.("new\n    done = performed?", "params[:go] && done")
+    assert_nil loaded.("new\n    done = performed?", "(done = true) && done")
+    ["self.params[:go]", "params[:go].present?"].each do |condition|
+      assert_equal "::Item", loaded.("new\n    head :ok if #{condition}", condition)
+    end
+    assert_nil loaded.("new { |item| item.destroy }", "@item.destroyed?")
+    assert_nil loaded.("new.tap(&:destroy)", "@item.destroyed?")
+    assert Sigfactory::Assigned::Code.new({ "item.rb" => "class Item; after_initialize :destroy; end" }).changes_initial_state?("::Item")
     assert_nil loaded.("new", "@other.persisted?")
     assert_equal "::Item", loaded.("new\n    head :ok if params[:go]", "params[:go].present?")
     assert_equal "::Item", loaded.("new\n    head :ok if params[:go]", "params[:go] && params[:other]")

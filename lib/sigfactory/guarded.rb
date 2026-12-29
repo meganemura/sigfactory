@@ -1279,8 +1279,7 @@ module Sigfactory
           read = non_nil_value(part.predicate, truth)
           return true if read.is_a?(Prism::LocalVariableReadNode) && read.name == previous.name
         end
-        left = first_required(part.predicate, truth)
-        if left.is_a?(Prism::LocalVariableReadNode) && left.name == previous.name
+        if requires_value?(part.predicate, truth, previous.name)
           return responded_on?(previous.value, true)
         end
 
@@ -1303,22 +1302,62 @@ module Sigfactory
       def fresh_exit?(previous, part, prior)
         return false unless previous.is_a?(Prism::InstanceVariableWriteNode) && previous.name == @name &&
                             prior && prior.match?(/\A(::[\w:]+) & \1::_Unsaved\z/)
+        source = ungrouped_test(previous.value)
+        return false unless source.is_a?(Prism::CallNode) && source.name == :new && !source.block &&
+                            (source.receiver.is_a?(Prism::ConstantReadNode) || source.receiver.is_a?(Prism::ConstantPathNode))
+        return false if @code.changes_initial_state?(prior.split(" ").fetch(0))
         return false unless (part.is_a?(Prism::IfNode) && !part.subsequent) || (part.is_a?(Prism::UnlessNode) && !part.else_clause)
 
-        impossible_for_new?(part.predicate, part.is_a?(Prism::IfNode))
+        requires_value?(part.predicate, part.is_a?(Prism::IfNode), nil)
       end
 
-      # Only inspect the first operand. Even a harmless-looking call
-      # on the left could save the record before the second operand.
-      #: (Prism::Node, bool) -> bool
-      def impossible_for_new?(predicate, truth)
+      # An exit either requires a truthy saved local or contradicts the
+      # record state. Only cross a read known to preserve that evidence.
+      #: (Prism::Node, bool, Symbol?) -> bool
+      def requires_value?(predicate, truth, local)
         test = ungrouped_test(predicate)
-        return impossible_for_new?(test.left, truth) if (truth && test.is_a?(Prism::AndNode)) || (!truth && test.is_a?(Prism::OrNode))
-        return false unless test.is_a?(Prism::CallNode) && !test.arguments && !test.block && (receiver = test.receiver)
-        return impossible_for_new?(receiver, !truth) if test.name == :! && !test.safe_navigation? && !@code.may_define?(:!)
+        if test.is_a?(Prism::AndNode) || test.is_a?(Prism::OrNode)
+          left = requires_value?(test.left, truth, local)
+          mandatory = truth == test.is_a?(Prism::AndNode)
+          return mandatory if left == mandatory
 
-        test.name == (truth ? :persisted? : :new_record?) && receiver.is_a?(Prism::InstanceVariableReadNode) &&
-          receiver.name == @name && !@code.may_define?(test.name)
+          stable = ungrouped_test(test.left)
+          return false unless stable.is_a?(Prism::LocalVariableReadNode) || parameter_test?(stable)
+          return requires_value?(test.right, truth, local)
+        end
+        return truth && test.name == local if test.is_a?(Prism::LocalVariableReadNode)
+        return false unless test.is_a?(Prism::CallNode) && !test.block && (receiver = test.receiver)
+        if test.arguments
+          # A local need not be boolean. In particular nil != false.
+          return false if local
+          comparison = boolean_operand(test, truth) or return false
+          operand = comparison.first
+          return false unless operand.is_a?(Prism::CallNode) && %i[persisted? destroyed? new_record? !].include?(operand.name)
+
+          return requires_value?(operand, comparison.last, nil)
+        end
+        return requires_value?(receiver, !truth, local) if test.name == :! && !test.safe_navigation? && !@code.may_define?(:!)
+        if truth && HELD.include?(test.name) && !@code.may_define?(test.name)
+          return requires_value?(receiver, true, local)
+        end
+        return false if local || !receiver.is_a?(Prism::InstanceVariableReadNode) || receiver.name != @name
+
+        (truth ? %i[persisted? destroyed?].include?(test.name) : test.name == :new_record?) && !@code.may_define?(test.name)
+      end
+
+      # Interpret comparisons only for expressions with a known boolean
+      # result on the path under consideration. Either side may be literal.
+      #: (Prism::CallNode, bool) -> [Prism::Node, bool]?
+      def boolean_operand(test, truth)
+        return unless %i[== !=].include?(test.name) && !test.block && !test.safe_navigation? && standard_boolean_comparison?
+        return unless (left = test.receiver) && (args = test.arguments) && args.arguments.one?
+
+        value = ungrouped_test(left)
+        literal = ungrouped_test(args.arguments.fetch(0))
+        value, literal = literal, value if value.is_a?(Prism::TrueNode) || value.is_a?(Prism::FalseNode)
+        return unless literal.is_a?(Prism::TrueNode) || literal.is_a?(Prism::FalseNode)
+
+        [value, literal.is_a?(Prism::TrueNode) == (truth == (test.name == :==))]
       end
 
       # After a conditional return, a bare return under the same test
@@ -1354,7 +1393,7 @@ module Sigfactory
         return unless exit_node.is_a?(Prism::ReturnNode) && !exit_node.arguments
 
         test = later.predicate
-        if implication && earlier.is_a?(Prism::IfNode) && later.is_a?(Prism::IfNode)
+        if implication && earlier.is_a?(Prism::IfNode) && later.is_a?(Prism::IfNode) && earlier.predicate.slice != test.slice
           test = first_required(test, true) or return
         end
         if earlier.class != later.class
@@ -1369,11 +1408,15 @@ module Sigfactory
 
       #: (Prism::Node) -> bool
       def parameter_test?(test)
+        if test.is_a?(Prism::CallNode) && !test.arguments && !test.block && !test.safe_navigation? &&
+           %i[present? blank?].include?(test.name) && !@code.may_define?(test.name) && (source = test.receiver)
+          return parameter_test?(ungrouped_test(source))
+        end
         return false unless test.is_a?(Prism::CallNode) && test.name == :[] && !test.block && !test.safe_navigation?
 
         receiver = test.receiver
         args = test.arguments
-        receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :params && !receiver.arguments && !receiver.block &&
+        receiver.is_a?(Prism::CallNode) && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) && receiver.name == :params && !receiver.arguments && !receiver.block &&
           !args.nil? && args.arguments.one? && (args.arguments.first.is_a?(Prism::SymbolNode) || args.arguments.first.is_a?(Prism::StringNode)) &&
           !@code.may_define?(:params) && !@code.may_replace_reader?(:[], %w[BasicObject Object Hash ActionController::Parameters ActiveSupport::HashWithIndifferentAccess])
       end
@@ -1478,10 +1521,9 @@ module Sigfactory
           end
           # Rails performed? returns the response body or the boolean
           # commitment flag. This implication does not hold for nil.
-          if !node.safe_navigation? && node.name == (truth ? :!= : :==) && !node.block &&
-             (args = node.arguments) && args.arguments.one? && args.arguments.first.is_a?(Prism::FalseNode) &&
-             receiver.is_a?(Prism::CallNode) && receiver.name == :performed? && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) && !receiver.arguments && !receiver.block &&
-             standard_boolean_comparison? && !@code.may_define?(:performed?)
+          if (comparison = boolean_operand(node, truth)) && comparison.last &&
+             (read = comparison.first).is_a?(Prism::CallNode) && read.name == :performed? &&
+             (read.receiver.nil? || read.receiver.is_a?(Prism::SelfNode)) && !read.arguments && !read.block && !@code.may_define?(:performed?)
             return true
           end
           return true if response_body_read?(non_nil_value(node, truth))
