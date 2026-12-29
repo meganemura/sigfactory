@@ -6642,3 +6642,27 @@ another with reviews and external contracts, and one still does not close.
 These are diagnostics, not supplied types. No waiver or guard credit.
 End the three flat entry rounds. Next compare propagation beyond supplied
 roots across boundary families to identify where shared evidence can scale.
+
+### 370 — Retrospective and joint evidence floor
+
+At fixed 393 payments, replace target stops only, keeping every gate and
+source unless explicitly granting its review or external contract. These
+are structural relaxations, not free evidence. Triples are all, action
+returns excluded, and currently untyped.
+
+| Family granted alone | Directly edited targets gained | Other gains | Lost if omitted from full relaxation |
+| --- | --- | --- | --- |
+| Entry | 548/548/236 | 34/34/19 | 632/632/282 |
+| Send stops | 505/438/152 | 18/16/5 | 861/783/322 |
+| Local | 366/356/149 | 21/21/8 | 533/521/249 |
+| Other stops | 0 | 0 | 37/28/16 |
+| Reviews | 0 | 120/118/59 | 825/795/341 |
+| Contracts | 0 | 50/50/15 | 391/379/129 |
+
+All target stops together add 1,480 directly and 75 beyond. All six
+families add 2,444, leaving slack of 199 over the required 2,245.
+Of these gains 782/753/332 require multiple families. Thus at least
+583 joint targets are needed within this fixed graph and payment model.
+The omission columns overlap. This is not a lower bound for alternate
+graphs or payments. Rounds 361–370 made no score progress. Shift from
+single families to the exact combinations needed by joint targets.
