@@ -2757,3 +2757,24 @@ to reach 1,574 additional followers. Even with the more generous fixed
 baseline, review costs and at least one other kind must fall. Minima in
 different rows need not share a witness. Each row replays at zero, 393
 and its first qualifying budget on the original graph.
+
+### Keeping one input kind individually priced
+
+Run bundle_width.rb with the same pairs. At width w, charge w units
+for each fixed input and one for any other input, with 393*w units
+available. This is equivalent to freely packing the other two kinds
+together in groups of at most w. If all solutions need at least M
+inputs and at least F fixed inputs, then M <= F + w*(393-F) is
+necessary. Search from that lower bound and replay the resulting sets.
+
+| Fixed kind | Individual minimum width | Shared minimum width |
+| --- | ---: | ---: |
+| Slot | 16 (1576) | 13 (1578) |
+| External | 16 (1575) | 13 (1578) |
+
+With shared reviews both width-12 optima reach 1572. The width-13
+slot-fixed witness spends 303 on slots and 90 on packing 342 external
+and 822 review inputs. Packing those two kinds separately would cost
+91 for this witness. The external-fixed witness spends 307 on external
+inputs and can fit 336 slots and 780 reviews in 26 and 60 groups even
+without mixing kinds. These are abstract capacity bounds only.

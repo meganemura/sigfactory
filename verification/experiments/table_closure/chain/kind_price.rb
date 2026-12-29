@@ -9,7 +9,7 @@ module Chain
       super(paths)
     end
 
-    def charged?(key) = @paid.include?(key)
+    def price(key) = @paid.include?(key) ? 1 : 0
 
     def self.report(runs, shared)
       f = PaidCurve.new(runs, shared)
