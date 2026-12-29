@@ -3194,3 +3194,35 @@ labels. Assuming scalar IDs instead moves all four into forward flow.
 No unconditional gain. Defer this sub-ten screen. Next move to the
 40 complex-call sites of round 10, distinguishing safe navigation,
 blocks and setters before adding semantics.
+
+### Round 18 — Complex calls and normal collection results
+
+Run `ruby verification/experiments/keystone_backbone/block_results.rb /tmp/backbone.r60xNv/*-src`.
+Use round 10's demand selector with both outside labels. Rank by
+syntax, giving safe navigation priority. Of 40 sites, 24 use inline
+blocks, nine pass a block argument, seven use safe navigation and
+none are remaining setters. Fifteen are covered by the collection
+trial. Keep safe calls open, since the receiver may be nil. Exclude
+inline blocks containing break, which can return an arbitrary value,
+and accept only literal symbols for block arguments.
+
+Add one conditional premise to the three common ones: ordinary
+collection dispatch and exact normal result contracts for map and
+sort_by (Array), group_by and index_by (Hash). Across the fixed
+graph, matched expressions number 21, three, two and five respectively.
+No same-name instance definition was indexed in those applications.
+This cannot rule out library overrides or lazy enumerators.
+
+On 4,042 slots F gives (282,0,3760,0), contracts alone (0,28,4014,0)
+and F with contracts (282,33,3727,0) relative to original F. All 33
+are forward improvements. The 40-site stratum accounts for 15 of
+them. Restricting to inline blocks gives 301 total singletons and
+seven gains in the stratum. Removing contracts restores F. No newly
+finite domain has multiple labels, so applying the earlier successful
+send and ordinary core lookup assumptions to newly bounded slots
+adds zero and creates no empty domain. No cutoff or verified gain.
+This trial does not change the separate round 17 finder screen.
+
+Next inspect the 38 dispatch blockers, testing whether the receiver
+can have several known classes with distinct normal return labels
+and whether downstream demands discriminate between those labels.
