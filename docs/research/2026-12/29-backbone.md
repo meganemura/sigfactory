@@ -2605,3 +2605,84 @@ Next, distinguish restoring the whole field domain from admitting
 only a specific additional write. For each conditional gain ask
 which alternative labels can actually reach it and whether the
 required method excludes them, keeping the unrestricted control.
+
+### Site ranking, round 1 under the updated objective
+
+Checked all new ticket comments first. No new instructions there.
+Run on the same four pinned source roots with installed RBS core.
+
+```sh
+ruby "$b/site_ranking_test.rb"
+ruby "$b/site_ranking.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Tracking starts at 0 of provisional 40, unchanged this round.
+Count (application, lexical slot) once, including 2312 method results,
+1155 formal parameters and 575 fields. This 4042-site population
+extends the earlier field-only and receiver-only studies. No credit
+for a read or a forward-only improvement. The source graph has
+field slots without equations. They start unrestricted.
+
+For reproducibility the common conditional model has three premises.
+
+1. Coverage and identity. The lexical normal-flow edges and
+   substitutions apply to the named slots and cover possible inputs.
+2. Ordinary construction. Constants and new have their modeled
+   identities, including the external constructors.
+3. Type domain. The nominal labels represent the relevant alternatives.
+   Add two unrestricted outside labels to every open domain for the
+   sensitivity check. These labels accept all method names.
+
+Forward F uses the preceding finite union table, leaving unknown
+paths open. Additional E selects a family of equations. The fourth
+premise for the top family is uniform return type across all inputs
+of a multi-edge return row, including branches and short circuits.
+It is a hypothesis to challenge, not a fact of Ruby. Parameter and
+field trials instead assume analogous uniformity of actual arguments
+or writes. Copy selects single-input equations. The demand trial
+assumes successful sends and complete known name inventories, while
+permitting outside labels on widening. The all-equations row combines
+families and is not ranked against individual mechanisms.
+
+Each chosen row equates the target with every known transferred
+source and literal. Opaque edges and unresolved message results
+contribute no equality. E alone uses no forward bounds. F and E
+intersect the bounds and selected constants throughout each equality
+component. Every remaining label gives a simultaneous solution on
+that component. An empty component is recorded as d at all its sites.
+There is no whole-application solution claim. Ranking uses all-on
+conditional potential within each family, not an upper bound over
+subsets of equations, since dropping conflicts can restore solutions.
+
+| family | a | b | c | d empty | b same after widening | joint only retained |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| F only | 282 | 0 | 3760 | 0 | 0 | 0 |
+| returns | 282 | 286 | 3446 | 28 | 286 | 0 |
+| fields | 281 | 56 | 3692 | 13 | 56 | 0 |
+| parameters | 282 | 31 | 3729 | 0 | 31 | 3 |
+| methods | 270 | 76 | 3321 | 375 | 0 | 0 |
+| copies | 282 | 0 | 3760 | 0 | 0 | 0 |
+| all equations | 281 | 408 | 3308 | 45 | 408 | 0 |
+
+No cutoffs. Returns E alone gives (0,296,3718,28) relative to
+unrestricted slots. F and E together add 283 results, two parameters
+and one field over F. All 286 were already singleton under E alone.
+Removing return uniformity restores F, hence no verified extra with
+zero additional premises. Of the 286, 249 are nil, 18 String, five
+true, five false and nine other. Removing equations with opaque or
+message inputs retains 59 identical labels. Removing rows with direct
+nil retains 37. Removing both retains only four, in two groups.
+
+One remaining group joins an interpolated String with a parameter
+returned unchanged on the other arm. Shop shows why this cannot force
+an unknown argument to String. A non-String argument is admissible
+without uniformity. The other group joins container literals to a
+method ending in a sort and reverse chain. Checking that method
+independently could instead make this a forward result. No inferred
+application type is recommended. These four do not meet the threshold
+for a separate follow-up family.
+
+Next check the return family against disjunctive normal paths and
+direct evidence of mixed outcomes. Count this as the first unchanged
+round. Move to fields after three unchanged rounds at the latest.
+Review progress on round ten. The ranking is on ticket sigfactory-1689.
