@@ -2686,3 +2686,17 @@ The 3,934 slots include 342 free outcomes. At budget 393 the results are
 Even the shared scenario falls 555 followers short at budget. Free plus
 followers saturates at 1,942, still 25 below 1,967. Direct choices are
 excluded. The review units are hypothetical and carry no type evidence.
+
+### Independent one-decision components
+
+Run unit_components.rb with the four path_price.rb pairs. With receiver
+reviews free, 328 components each spend one input to earn one follower
+(144 external, 97 parameter, 69 method result and 18 field inputs).
+Separate these components and convolve their linear return with the
+remaining frontier. Every budget agrees with the unsplit solver.
+At 393 decisions all optima spend 90 to 149 on these units. At 650,
+the first budget reaching 1,574, every optimum spends all 328.
+The net increase of 248 thus comprises 179 to 238 independent outcomes
+and 10 to 69 elsewhere. The two solutions need not be nested. Of 257
+budget increments, 248 gain one and nine gain zero. Independence here
+is relative to the recorded proof alternatives.
