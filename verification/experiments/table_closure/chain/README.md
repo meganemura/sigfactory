@@ -511,3 +511,21 @@ are counted as new types. Arrays.consume proves composition given both
 contracts and the intermediate state. Neither contract follows from the
 message name. Forwarded blocks other than symbols, syntactic breaks and
 safe navigation are excluded.
+
+### Sharing a consumer across producers
+
+Run consumers.rb with the same two arguments. Replay all 64 subsets of
+six switches per application. Each replay reconstructs the graph and
+checks the resulting answers against the full run's support. The join
+switch and at least one producer switch must both be active. These are
+rule counts, not counts of verified premises. Dispatch, translation and
+block behavior can require separate review at each occurrence.
+
+Across the earlier snapshots the producer contributions were map 14,
+compact_blank 4, pluck 3, scan 3 and array literals 1. The best totals
+using one common subset across applications for budgets zero through
+six were 0, 0, 14, 18, 21, 24 and 25. Sixteen conditional answers had
+matching reference tags and nine were unchecked. None triggered another
+slot. Five join occurrences lacked a supported producer shape. In
+particular, compact_blank can also apply to non-arrays. Its producer
+assumption must be checked, even when the name and syntax match.
