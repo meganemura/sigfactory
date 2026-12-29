@@ -6680,3 +6680,15 @@ combined are necessary, including at least 97 from the first and 39 from
 the second. This does not imply that one review or contract suffices per
 target. Next distinguish same-call review and contract requirements from
 independent upstream requirements in the first group. No score change.
+
+### 372 — Where the unpaid review and contract meet
+
+Trace unpaid prerequisites of the 296 joint review/contract targets, cutting
+at the unchanged paid set. Recover each review's request and step. For
+145/138/35 one unpaid contract supplies the receiver for the sole unpaid
+review at step zero. Another 114/113/38 have all unpaid reviews on paths
+rooted at unpaid contracts and all unpaid contracts represented, but not
+that simple pattern. Partial matches cover 24/22/10, disjoint paths 10/9/6
+and memo checks 3/3/3 (classified first). The external result and the
+next send are distinct operations even on a shared path. No merged cost.
+Next measure reusable contract and first-message pairs for the 145.
