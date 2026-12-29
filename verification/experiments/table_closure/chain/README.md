@@ -5737,3 +5737,14 @@ indexed match, 12 have one, nine have two to five, 113 have more.
 Even the one-to-five screen is below 40. Conditional uses can demand
 different classes on separate paths. Neither a finite receiver set
 nor a free review follows from the snapshot.
+
+### 296. Same-name contexts for 577 result slots
+
+Run singleton_contexts.rb. In indexed definitions 226 lack a same-name
+send. Of 351 with mentions, 181 have at least one lexical destination
+match. Across all mentions 34 only occur as nonfinal statements,
+48 only in statement-tail position, 85 only in argument or association
+nodes, 24 stores, 32 predicates, 20 receiver-like call parents, 17
+other and 91 mixed. Of the 85, 64 have a direct candidate. Statement
+tails need not escape. A name can refer to another owner, and a
+discarded occurrence does not establish a void contract.
