@@ -188,3 +188,13 @@ puts "Shared singleton controls passed"
 raise if [tea].map { nil }.empty?
 raise if [tea].map { false }.all?
 raise unless [tea, nil].map { |x| x && 0 }.one?
+
+raise unless [nil].map(&:itself).one?(&:nil?)
+raise if [nil].filter_map(&:itself).one?(&:nil?)
+traces = %i[map filter_map].map do |producer|
+  seen = []
+  raise unless [false, tea].public_send(producer, &:itself).any? { |x| seen << x; x }
+  seen
+end
+raise unless traces == [[false, tea], [tea]]
+puts "Transfer controls passed"
