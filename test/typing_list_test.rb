@@ -211,6 +211,54 @@ class TypingListTest < Minitest::Test
     end
   end
 
+  def test_object_replacements_are_name_matches_only_for_instance_methods
+    path = "test/shop_test.rb"
+    tests = { path => <<~RUBY }
+      def @item.price = nil
+      item = Item.new
+      def item.price = 1
+      def other.price = 2
+      def Item.price = 3
+      def self.price = 4
+      def @item.size = 5
+    RUBY
+    report = TypingList.report(FILES, [RBS], RESULTS, {}, tests)
+    assert_equal TypingList.report(FILES, [RBS], RESULTS)[:counts], report[:counts]
+    rows = report[:files].fetch("lib/item.rb")
+    price = rows.find { _1[:subject] == "Item#price" }
+    expected = [[path, 1, "@item"], [path, 3, "item"], [path, 4, "other"]]
+    assert_equal expected, price.fetch(:possible_replacements).map { _1.values_at(:path, :line, :receiver) }.sort
+    assert_equal [price], rows.select { _1.key?(:possible_replacements) }
+    assert_equal 1, price.fetch(:possible_callers).size
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "item.rbs"), "# Provisional. For drafting only.\n" + RBS)
+      preview = TypingList.preview(FILES, dir, tests)[:candidates].fetch("lib/item.rb")
+      assert_equal price[:possible_replacements], preview.find { _1[:subject] == "Item#price" }.fetch(:possible_replacements)
+    end
+  end
+
+  def test_tests_outside_the_inventory_can_supply_replacement_sites
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        FileUtils.mkdir_p(%w[app test sig .sigfactory])
+        File.write("Steepfile", "target :app do\n  check \"app\"\n  signature \"sig\"\nend\n")
+        File.write("app/item.rb", FILES.fetch("lib/item.rb"))
+        File.write("test/item_test.rb", "def @item.price = nil\n@item.price\n")
+        File.write("sig/item.rbs", RBS)
+        File.write(".sigfactory/results.json", JSON.generate(RESULTS))
+        read = lambda do |enabled|
+          File.write(".sigfactory/facts.json", JSON.generate(check_tests: enabled))
+          TypingList.run(dir, nil)[:files].fetch("app/item.rb").find { _1[:subject] == "Item#price" }
+        end
+        original = read.call(false)
+        refute original.key?(:possible_replacements)
+        checked = read.call(true)
+        assert_equal [{ path: "test/item_test.rb", line: 1, receiver: "@item" }], checked.delete(:possible_replacements)
+        assert_equal original, checked
+      end
+    end
+  end
+
   def test_inventory
     report = TypingList.report(FILES, [RBS], RESULTS, "Item#price" => 7)
     rows = report[:files].fetch("lib/item.rb")
