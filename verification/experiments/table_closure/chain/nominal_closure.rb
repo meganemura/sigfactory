@@ -14,6 +14,8 @@ module Chain
       values
     end
 
+    def block_result(*) = throw(:unknown)
+
     def dispatch(type,call)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
       name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
@@ -28,7 +30,7 @@ module Chain
         @needs << :rbs
         return values
       end
-      throw :unknown if call.block
+      return block_result(owner,eigen,info,call) if call.block
       throw :unknown unless Array === info && info[2] == call.name.to_s
       dest = ["::#{owner}",eigen,info[2]]
       throw :unknown unless defs.key?(dest) && defs[dest].one?

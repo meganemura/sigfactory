@@ -4,6 +4,53 @@ require_relative "nominal_closure"
 
 module Chain
   class NominalBlocks < NominalClosure
+    attr_reader :block_checks
+
+    def block_result(owner,eigen,info,call)
+      @block_checks ||= {}
+      @block_checks[method_id(@key)] = :no_location
+      throw :unknown unless Array === info && info[2] == call.name.to_s
+      @block_checks[method_id(@key)] = :not_indexed
+      dest = ["::#{owner}",eigen,info[2]]
+      throw :unknown unless defs.key?(dest) && defs[dest].one?
+      d = defs[dest].first
+      line = d.location.start_line
+      _,file,start = @locations.find { |limit,*| limit >= line }
+      throw :unknown unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
+      @block_checks[method_id(@key)] = :arguments
+      params = d.parameters
+      # A literal block is separate from the positional and keyword arguments.
+      shape = params&.copy(block: nil)
+      plain = call.copy(block: nil)
+      throw :unknown unless shape ? Hash === Binding.match(shape,plain) : !call.arguments
+      @block_checks[method_id(@key)] = :dependent
+      throw :unknown unless Prism::StatementsNode === d.body
+      nodes = ResponseRoute.nodes(d)
+      throw :unknown if nodes.any? { |n| n != d && %i[def_node class_node module_node ensure_node lambda_node block_node].include?(n.type) }
+      values = nodes.grep(Prism::ReturnNode).reduce(independent(d.body)) { |set,r| set | independent(r) }
+      @block_checks[method_id(@key)] = :resolved
+      @needs << :body_identity << :ordinary_control
+      values
+    end
+
+    def independent(node)
+      case node
+      when nil then Set["nil"]
+      when Prism::StatementsNode then independent(node.body.last)
+      when Prism::IfNode then independent(node.statements) | independent(node.subsequent)
+      when Prism::UnlessNode then independent(node.statements) | independent(node.else_clause)
+      when Prism::ElseNode then independent(node.statements)
+      when Prism::CaseNode
+        node.conditions.reduce(independent(node.else_clause)) { |out,c| out | independent(c.statements) }
+      when Prism::ReturnNode
+        args = node.arguments&.arguments || []
+        throw :unknown if args.size > 1
+        independent(args.first)
+      else
+        Set[LITERALS.fetch(node.type) { throw :unknown }]
+      end
+    end
+
     # Only the terminal block of an ordinary call may be ignored. A
     # control transfer can bypass the signature's normal result.
     def inline_block?(node)

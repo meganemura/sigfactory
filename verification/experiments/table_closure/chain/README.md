@@ -8366,3 +8366,13 @@ nonlocal control transfers, variable writes, nested blocks and forwarded
 callbacks. Literal containers identify the receiver only, never its
 element types. Replay remains 361 + 950. Of 265 unresolved complex
 calls, 170 have a terminal inline block, including 96 implicit receivers.
+
+### Application block exits (483)
+
+The nominal_blocks.rb replay now checks application method identity and
+argument shape as well. A discarded yield is compatible with a literal
+fall-through result only when all explicit exits also have independent
+literal results. A forwarded result, unknown arm or nonlocal transfer
+prevents this proof. Of 21 caller slots reaching the non-native block
+check, 16 lacked a matching indexed definition and five failed the
+independent-exit check. No added results at 393 decisions.

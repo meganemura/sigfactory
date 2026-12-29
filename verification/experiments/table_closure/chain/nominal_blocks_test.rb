@@ -4,6 +4,28 @@ require "minitest/autorun"
 require_relative "nominal_blocks"
 
 class NominalBlocksTest < Minitest::Test
+  def shop(body,call = "process(1) { 9 }")
+    text = "class Shop\n def process(x, &callback); #{body}; end\n def run; #{call}; end\nend"
+    tree = Prism.parse(text)
+    assert tree.success?
+    table = {"constants"=>[], "modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
+      "methods"=>{"process"=>["/runbox/app/shop.rb",2,"process"]}}}}
+    scan = Chain::NominalBlocks.new(table,Set.new)
+    graph = Chain::Graph.new
+    graph.add("m:::Shop#run",:return,stop: :complex_call)
+    scan.apply([graph],tree.value,[[4,"/shop.rb",0]],nil)
+    scan.facts["m:::Shop#run"]
+  end
+
+  def test_ignored_block_value
+    assert_equal Set["::String"],shop('yield; "done"')
+    assert_equal Set["::String","nil"],shop('return if yield; "done"')
+    assert_nil shop("yield")
+    assert_nil shop("callback.call")
+    assert_nil shop('return yield if x; "done"')
+    assert_nil shop('yield; "done"', "process(1) { break 2 }")
+    assert_nil shop('yield; "done"', "process { 2 }")
+  end
   def infer(body)
     tree = Prism.parse("class Shop; def sales; #{body}; end; end")
     assert tree.success?
