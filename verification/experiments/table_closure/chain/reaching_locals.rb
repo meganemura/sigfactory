@@ -43,10 +43,14 @@ module Chain
       end
     end
 
+    def self.scope_risk?(parts,node,read)
+      parts.any? { |n| n != node && %i[def_node block_node lambda_node class_node module_node].include?(n.type) }
+    end
+
     def self.sources(node,read)
       return Set[:unknown] unless node && read.depth.zero?
       parts = ResponseRoute.nodes(node)
-      return Set[:scope] if parts.any? { |n| n != node && %i[def_node block_node lambda_node class_node module_node].include?(n.type) }
+      return Set[:scope] if scope_risk?(parts,node,read)
       return Set[:unknown] if parts.grep(Prism::CallNode).any? { |c| Requirements::REFLECTION.include?(c.name) }
       params = node.parameters
       initial = if params && ResponseRoute.nodes(params).any? { |n| n.respond_to?(:name) && n.name == read.name }
@@ -58,7 +62,7 @@ module Chain
     def trace(edge)
       read,key = @reads_by_edge[edge]
       return Set[:unknown] unless read && defs.fetch(key).one?
-      ReachingLocals.sources(defs[key].first,read)
+      self.class.sources(defs[key].first,read)
     end
 
     def self.report(pairs,projects = pairs.map(&:last))

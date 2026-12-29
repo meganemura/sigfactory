@@ -6340,3 +6340,13 @@ reaching writes per read and 7/7/6 have multiple reaching alternatives.
 No separate unset group after excluding unknown (26/26/18) and scope
 risks (58/58/17). This syntactic screen retains infeasible arms and
 does not certify assignment or execution order. No credit.
+
+### 345. Local-specific scope screen
+
+Run local_scopes.rb with four pairs. Ignore blocks and lambdas only
+for the syntax screen if they neither contain the selected read nor
+reference the same local or named parameter. Retain reflective
+uncertainty. Scope risks now 49/49/11, other unknown 30/30/22,
+incoming parameters 3/3/0, single writes 9/9/3 and joins 7/7/6.
+Of 16 with expression sources, 12 have only calls and four other
+forms. None has complete literal-tree evidence. No credit.
