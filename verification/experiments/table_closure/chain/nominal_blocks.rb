@@ -92,6 +92,12 @@ module Chain
       out
     end
 
+    def escaping_write?(node)
+      return false unless node.type.to_s.match?(/variable_.*(write|target)/)
+      # Prism depth counts scopes crossed to reach the binding.
+      !(node.type.to_s.start_with?("local_variable_") && node.respond_to?(:depth) && node.depth.zero?)
+    end
+
     def exits(d,key,rbs = nil)
       return super unless @iterating && Prism::StatementsNode === d.body
       # Branch selection cannot change the union of all normal exits.
@@ -101,7 +107,7 @@ module Chain
       @discarded = (discarded_calls(d.body) + predicates).filter_map do |stmt|
         next unless Prism::CallNode === stmt && Prism::BlockNode === stmt.block
         next if ResponseRoute.nodes(stmt.block).any? do |n|
-          %i[return_node yield_node].include?(n.type) || n.type.to_s.match?(/variable_.*(write|target)/)
+          %i[return_node yield_node].include?(n.type) || escaping_write?(n)
         end
         stmt.block
       end
@@ -109,7 +115,7 @@ module Chain
       return super unless Prism::CallNode === tail && Prism::BlockNode === tail.block
       nodes = ResponseRoute.nodes(tail.block)
       return if nodes.any? { |n| %i[break_node return_node retry_node redo_node yield_node].include?(n.type) }
-      return if nodes.any? { |n| n.type.to_s.match?(/variable_.*(write|target)/) }
+      return if nodes.any? { |n| escaping_write?(n) }
       @allowed = tail.block
       super
     ensure

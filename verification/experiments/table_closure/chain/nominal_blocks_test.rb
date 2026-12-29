@@ -26,7 +26,17 @@ class NominalBlocksTest < Minitest::Test
     assert_nil shop("yield","x = 1; if ok; process(1) { x = false }; end; x")
   end
 
+  def test_block_scope
+    assert_equal Set["::Integer"],shop("yield","process(1) { tmp = false }; 2")
+    assert_equal Set["::Integer"],shop("yield","x = 1; process(1) { |;x| x = false }; 2")
+    assert_equal Set["::String"],shop('yield; "ok"',"process(1) { |v| v = 2 }")
+    assert_nil shop('yield; "ok"',"x = 1; process(1) { x = 2 }")
+    assert_nil shop("yield","process(1) { @x = 2 }; 2")
+    assert_nil shop("yield","x = 1; process(1) { x, y = pair }; 2")
+  end
+
   def test_predicate_call
+
 
     assert_equal Set["::Integer","::String"],shop("yield",'if process(1) { true }; 1; else; "x"; end')
     assert_equal Set["::Integer","nil"],shop("yield","2 unless process(1) { false }")

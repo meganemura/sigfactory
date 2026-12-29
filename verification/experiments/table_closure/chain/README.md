@@ -8852,3 +8852,14 @@ discarded. Shop checks a consumed tail, nonlocal return and captured write
 as exclusions. On four fixed inputs the base and follower sets stayed
 identical (395 + 949, 1072 excluding actions, 266 currently untyped).
 No concrete type changes or new contracts (12 signatures). Legacy 1300.
+
+### 519 — distinguish block-local and captured writes
+
+Use Prism lexical depth to permit depth-zero local writes in guarded
+blocks. Reject captured writes including multiple assignment targets,
+and writes to fields. Shop covers explicit shadowing and block parameters.
+Across four inputs the same 395 base and 949 followers remain, including
+1072 outside action returns and 266 currently untyped. No changed concrete
+types or new contracts (12 signatures). Legacy 1300. Three flat rounds
+after the one discarded-call gain: relaxing these guards supplies no new
+typed exits. Leave blocks and address parameter shape (217 stops).
