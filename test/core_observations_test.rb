@@ -96,4 +96,31 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_interpolation_retains_writes_even_with_a_conversion_premise
+    variable = Item.new("Cart", "@count", "nil | ::Integer", false)
+    ['"#{@count = :bad}"', ':"#{@count = :bad}"', '/#{@count = :bad}/'].each do |literal|
+      files = { "cart.rb" => "class Cart; def add; @count = 1;\n#{literal}; @count; end; end" }
+      ordinary = Sigfactory::CoreObservations.collect([variable], [], files).first
+      assert_nil ordinary.derived
+      conditional = Sigfactory::CoreObservations.collect([variable], [], files, line_premises: true).first
+      assert_equal "nil | ::Integer | ::Symbol", conditional.derived
+      assert_includes conditional.hypotheses, "H_line_preserves_types:cart.rb:2"
+    end
+  end
+
+  def test_a_write_only_translation_cannot_supply_the_stored_value
+    variable = Item.new("Cart", "@count", "nil | ::Integer", false)
+    expressions = ["false && 1", "true || 1", "case 1; when 1; :ok; else 2; end",
+                   "begin; :ok; ensure; 2; end", "begin; :ok; rescue; 2; end", "-> { 1 }", "defined?(1)"]
+    expressions.each do |expression|
+      ["@count", "self.count"].each do |target|
+        files = { "cart.rb" => "class Cart; attr_writer :count; def add; #{target} = (#{expression}); end; end" }
+        row = Sigfactory::CoreObservations.collect([variable], [], files, line_premises: true).first
+        assert_nil row.derived, [target, expression].inspect
+      end
+    end
+    files = { "cart.rb" => "class Cart; def add; @count += 1; end; end" }
+    assert_nil Sigfactory::CoreObservations.collect([variable], [], files).first.derived
+  end
 end

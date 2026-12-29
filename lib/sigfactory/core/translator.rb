@@ -428,15 +428,20 @@ module Sigfactory
           rhs
         when Prism::InstanceVariableReadNode
           IvarRead.new(name: node.name.to_s)
-        when Prism::InstanceVariableWriteNode
-          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, translate_node(node.value, nesting)))
-        when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, translate_node(node.value, nesting)))
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode,
+             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          rhs = translate_node(node.value, nesting)
+          # A sequence used to collect writes need not end in the value
+          # Ruby stores. Compound operators also store the operation result.
+          if node.is_a?(Prism::InstanceVariableOperatorWriteNode) || !value_exact?(node.value)
+            rhs = Seq.new(exprs: [rhs, Lit.new(ty: :unknown)])
+          end
+          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, rhs))
         when Prism::IntegerNode
           Lit.new(ty: :int)
         when Prism::FloatNode
           Lit.new(ty: :Float)
-        when Prism::StringNode, Prism::InterpolatedStringNode
+        when Prism::StringNode
           Lit.new(ty: :str)
         when Prism::SymbolNode
           Lit.new(ty: :sym)
@@ -544,10 +549,23 @@ module Sigfactory
           translate_node(node.value, nesting)
         when Prism::DefinedNode
           translate_node(node.value, nesting)
-        when Prism::InterpolatedRegularExpressionNode
-          Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :Regexp)])
-        when Prism::InterpolatedSymbolNode
-          Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :sym)])
+        when Prism::InterpolatedStringNode, Prism::InterpolatedRegularExpressionNode, Prism::InterpolatedSymbolNode
+          parts = node.parts.map do |part|
+            value = translate_node(part, nesting)
+            next value if part.is_a?(Prism::StringNode)
+
+            # Interpolation evaluates the expression before implicit to_s.
+            conversion = record_havoc("implicit_string_conversion", part)
+            Seq.new(exprs: [value, conversion])
+          end
+          kind = if node.is_a?(Prism::InterpolatedStringNode)
+                   :str
+                 elsif node.is_a?(Prism::InterpolatedSymbolNode)
+                   :sym
+                 else
+                   :Regexp
+                 end
+          Seq.new(exprs: parts + [Lit.new(ty: kind)])
         when Prism::SingletonClassNode
           if node.expression.is_a?(Prism::SelfNode) && !nesting.empty?
             # Methods inside `class << self` are class singleton methods, not instance methods
@@ -781,7 +799,12 @@ module Sigfactory
           if @all_attr_writer_names.include?(base)
             recv = node.receiver ? translate_node(node.receiver, nesting) : nil
             args = node.arguments&.arguments.to_a.map { |a| translate_node(a, nesting) }
-            rhs = args.first || Lit.new(ty: :unknown)
+            argument = node.arguments&.arguments&.first
+            rhs = if args.one? && value_exact?(argument)
+                    args.fetch(0)
+                  else
+                    Seq.new(exprs: args + [Lit.new(ty: :unknown)])
+                  end
             write = IvarWrite.new(name: "@#{base}", rhs: rhs)
             if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
               return write

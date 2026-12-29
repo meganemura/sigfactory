@@ -1,1 +1,2 @@
 - Compare the result of an instance variable assignment with its assigned value. The derived checker can also use a common literal type across both branches of a write.
+- Keep writes inside interpolation visible to the derived checker. Leave the comparison open when implicit conversion or the value of an assignment is uncertain.

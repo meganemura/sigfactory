@@ -58,6 +58,24 @@ module CompareDerived
     [plan, *missing]
   end
 
+  def write_plans
+    plans = ['"#{@x = :bad}"', ':"#{@x = :bad}"', '/#{@x = :bad}/'].flat_map do |literal|
+      source = "class Cart; def add; @x = 1; #{literal}; @x; end; end"
+      translator = Sigfactory::Semantics::Translator.new
+      program = translator.translate(source)
+      conditional = Sigfactory::Semantics::LinePlanBuilder.new({ "cart.rb" => source }).build_plan(program)
+      raise "missed a write" unless Sigfactory::PlanReader.run(conditional) == ["nil | ::Integer | ::Symbol"]
+      [plans_for(source).first, conditional.merge("hypotheses" => []), conditional]
+    end
+    ["false && 1", "true || 1", "case 1; when 1; :ok; else 2; end",
+     "begin; :ok; ensure; 2; end", "-> { 1 }", "defined?(1)"].each do |rhs|
+      plan = plans_for("class Cart; def add; @x = (#{rhs}); end; end").first
+      raise "used last child as value" unless Sigfactory::PlanReader.run(plan) == [nil]
+      plans << plan
+    end
+    plans
+  end
+
   def random_plans
     plans = []
     Hegel.test(test_cases: 100, seed: 7821) do |tc|
@@ -127,6 +145,7 @@ if $PROGRAM_NAME == __FILE__
   shop = Dir.glob("#{CompareDerived::ROOT}/test/fixture/shop/app/**/*.rb").sort.map { File.read(_1) }.join("\n")
   CompareDerived.compare("Shop", CompareDerived.plans_for(shop))
   CompareDerived.compare("Line premises", CompareDerived.line_plans)
+  CompareDerived.compare("Write values", CompareDerived.write_plans)
   CompareDerived.compare("Literal classes", CompareDerived.literal_class_plans)
   CompareDerived.compare("Hegel", CompareDerived.random_plans)
   expressions = ["@count = 1", "@count = if true; 1; else; 2; end", "@count = if true; 1; else; nil; end"]
