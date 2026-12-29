@@ -1,0 +1,1 @@
+- Draft checks review a single literal returned from an RSpec replacement block or an expected message constrained to one call.
