@@ -47,3 +47,9 @@ raise unless both[-3].nil? && both[2].nil?
 raise unless stock.where(name: "coffee")[0].nil?
 raise unless both[0, 1] == [tea]
 puts "Signed index and slice controls passed"
+
+raise unless stock.where(name: "tea").fetch(-1, nil) == tea
+raise unless stock.where(name: "coffee").fetch(0, false) == false
+raise unless [nil].fetch(0, tea).nil? && [false].fetch(0, tea) == false
+raise unless both.fetch(-3, tea) == tea
+puts "Four fetch controls passed"
