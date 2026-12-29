@@ -24,15 +24,32 @@ class BlockTypesTest < Minitest::Test
     assert_equal [[1]], found("def self.stamp; yield 1; end; yield self").select { _1.name == "each" }.map { |each| each.yields.map(&:size) }
   end
 
-  def test_only_one_definition_can_supply_a_yield_at_a_line_and_name
+  def test_two_direct_definitions_need_their_own_receiver
     first = "class P; def walk; def (yield 5).stamp; end; nil; end; end;"
     second = 'class Q; def walk; yield "box"; nil; end; end'
-    [second, "class Q; def walk(&b); b.call(:tag); end; end", "class Q; def self.walk; end; end"].each do |other|
+    rows, = B.read("#{first} #{second}")
+    assert_equal [["::P", false], ["::Q", false]], rows.map(&:receiver)
+    rows, = B.read("#{first} #{second.sub("def walk", "def self.walk")}")
+    assert_equal [["::P", false], ["::Q", true]], rows.map(&:receiver)
+    rows, = B.read("#{first} class Q; def walk(&b); b.call(:tag); end; end")
+    assert_equal [["::P", false]], rows.map(&:receiver)
+    assert_equal 2, B.read("#{first}\n#{second}").first.size
+    assert_equal 2, B.read("#{first} #{second.sub('walk', 'pack')}").first.size
+  end
+
+  def test_duplicate_or_indirect_owners_at_one_place_are_still_ambiguous
+    first = "class P; def walk; yield 5; end; end;"
+    [
+      "class P; def walk; yield :tag; end; end",
+      "class P; def walk(&b); b.call(:label); end; end",
+      "class Q; def P.walk; yield :other; end; end",
+      "class Q; class << self; def walk; end; end; end",
+      "module Shop; class P; def walk; end; end; end",
+      "def walk; yield :label; end"
+    ].each do |other|
       source = "#{first} #{other}"
       assert_equal [[], source], B.read(source)
     end
-    assert_equal 2, B.read("#{first}\n#{second}").first.size
-    assert_equal 2, B.read("#{first} #{second.sub('walk', 'pack')}").first.size
   end
 
   def test_a_block_that_other_code_may_get
@@ -63,7 +80,7 @@ class BlockTypesTest < Minitest::Test
   def types(yields, whole: true)
     names = yields.each_with_index.map { |places, index| places.each_index.map { "#{index}_#{_1}" } }
     given = yields.each_with_index.flat_map { |places, index| places.each_with_index.map { |types, place| ["#{index}_#{place}", [types].flatten] } }.to_h
-    B.types(B::Found.new(lines: 1..2, name: "each", yields: names, bound: {}), given) { whole }
+    B.types(B::Found.new(receiver: nil, lines: 1..2, name: "each", yields: names, bound: {}), given) { whole }
   end
 
   def test_the_type_of_each_place

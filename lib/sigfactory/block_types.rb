@@ -37,6 +37,7 @@ module Sigfactory
     Found = Data.define(
       :lines, #: Range[Integer]
       :name, #: String
+      :receiver, #: [String, bool]?
       :yields, #: Array[Array[String]]
       :bound #: Hash[String, Array[[Integer, String]?]]
     )
@@ -67,10 +68,21 @@ module Sigfactory
       # every definition before testing its body, since a second owner
       # that passes the block on must not borrow the first one's yield.
       definitions = Trees.nodes(parsed.value).filter_map { _1 if _1.is_a?(Prism::DefNode) }
+      shared = {} #: Hash[Prism::DefNode, [String, bool]]
+      skipped = Set.new #: Set[Prism::DefNode]
+      receivers = direct_receivers(parsed.value)
       definitions.group_by { [_1.location.start_line, _1.name] }.each_value do |group|
-        next unless group.one?
+        next if group.one?
 
-        node = group.fetch(0)
+        keys = group.filter_map { receivers[_1] }
+        if keys.uniq.size == group.size
+          group.each { |node| shared[node] = receivers.fetch(node) }
+        else
+          skipped.merge(group)
+        end
+      end
+      definitions.each do |node|
+        next if skipped.include?(node)
         next unless (yields = yields_of(node))
 
         around = blocks_around(node)
@@ -84,9 +96,28 @@ module Sigfactory
             name
           end
         end
-        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound)
+        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, receiver: shared[node], yields: names, bound: bound)
       end
       [found.sort_by { _1.lines.first }, written(text, edits)]
+    end
+
+    # Only a def written directly in a top-level class gives us an
+    # unqualified owner here. The checker must name that same owner and
+    # the same side of it. A nested or computed receiver settles nothing.
+    # @rbs tree: Prism::ProgramNode
+    def self.direct_receivers(tree) #: Hash[Prism::DefNode, [String, bool]]
+      found = {} #: Hash[Prism::DefNode, [String, bool]]
+      tree.statements.body.each do |node|
+        next unless node.is_a?(Prism::ClassNode) && (name = node.constant_path).is_a?(Prism::ConstantReadNode)
+        next unless (body = node.body).is_a?(Prism::StatementsNode)
+
+        body.body.each do |part|
+          next unless part.is_a?(Prism::DefNode) && (!part.receiver || part.receiver.is_a?(Prism::SelfNode))
+
+          found[part] = ["::#{name.name}", !part.receiver.nil?]
+        end
+      end
+      found
     end
 
     # A change to the elements cannot change what this yield gives.

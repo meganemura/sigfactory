@@ -58,6 +58,11 @@ end
 
 CASES = [
   together("Separate owners share a line and a name", FIRST, SECOND),
+  together("Read the first owner", "class P; def walk; yield 5; end; end;", SECOND, "P.new"),
+  together("Both names stand for one class", "class P; def walk; yield 5; end; end; Q = P;", SECOND, "P.new"),
+  together("One owner defines the method twice", "class Q; def walk; yield 5; end; end;", SECOND),
+  together("The first gives the block a different value before its yield",
+           'class P; def walk(&b); def (b.call("tag")).stamp; end; yield 5; nil; end; end;', SECOND, "P.new"),
   together("First is a singleton method", FIRST.sub("def walk", "def self.walk"), SECOND),
   together("Second is a singleton method", FIRST, SECOND.sub("def walk", "def self.walk"), "Q"),
   together("They yield different counts", FIRST, SECOND.sub('"box"', '"box", :label')),

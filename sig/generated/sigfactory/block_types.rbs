@@ -33,16 +33,18 @@ module Sigfactory
 
       attr_reader name(): String
 
+      attr_reader receiver(): [ String, bool ]?
+
       attr_reader yields(): Array[Array[String]]
 
       attr_reader bound(): Hash[String, Array[[ Integer, String ]?]]
 
-      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound) -> instance
-                  | (lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]]) -> instance
+      def self.new: (Range[Integer] lines, String name, [ String, bool ]? receiver, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound) -> instance
+                  | (lines: Range[Integer], name: String, receiver: [ String, bool ]?, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]]) -> instance
 
-      def self.members: () -> [ :lines, :name, :yields, :bound ]
+      def self.members: () -> [ :lines, :name, :receiver, :yields, :bound ]
 
-      def members: () -> [ :lines, :name, :yields, :bound ]
+      def members: () -> [ :lines, :name, :receiver, :yields, :bound ]
     end
 
     # The calls that may take or run the block of the frame they stand in
@@ -60,6 +62,12 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> [Array[Found], String]
     def self.read: (String) -> [ Array[Found], String ]
+
+    # Only a def written directly in a top-level class gives us an
+    # unqualified owner here. The checker must name that same owner and
+    # the same side of it. A nested or computed receiver settles nothing.
+    # @rbs tree: Prism::ProgramNode
+    def self.direct_receivers: (Prism::ProgramNode tree) -> Hash[Prism::DefNode, [ String, bool ]]
 
     # A change to the elements cannot change what this yield gives.
     # Ask only about a def whose entire result is the iterator's call
