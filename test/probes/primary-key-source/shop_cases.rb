@@ -37,6 +37,26 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/flag_scan.rb" => <<~RUBY,
+      class FlagScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        attribute :shipment_id, :boolean
+        def added = FlagScan.new(id: 1, place: "East").tap(&:save!).reload.id
+        def changed_key
+          self.id = 0
+          save!
+          reload.id
+        end
+        def assigned_key
+          assign_attributes(id: 1)
+          save!
+          reload.id
+        end
+        def written = (self.id = 1).succ
+        def bad = (self.id = 1).upcase
+      end
+    RUBY
     "app/models/stage_record.rb" => <<~RUBY,
       class StageRecord < ApplicationRecord
         self.table_name = "orders"
@@ -145,6 +165,10 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["create boolean key", nil, "true", "FlagScan#added"],
+  ["set boolean key", nil, "false", "FlagScan#changed_key"],
+  ["assign boolean key", nil, "true", "FlagScan#assigned_key"],
+  ["boolean key input", nil, "2", "FlagScan#written"],
   ["fresh enum key", nil, '"ready"', "StageRecord#label"],
   ["original enum key", nil, "0", "StageRecord#original"],
   ["stored enum key", nil, "0", "StageRecord#stored"],

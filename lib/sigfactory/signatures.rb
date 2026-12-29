@@ -9065,7 +9065,9 @@ module Sigfactory
     #: (Facts::Attribute?) -> String
     def self.key_input(key)
       writes = key&.writes || "untyped"
-      return writes unless key && writes == "::String"
+      return writes unless key
+      return "bool | 0 | 1" if key.type == "ActiveModel::Type::Boolean" && writes == "bool"
+      return writes unless writes == "::String"
 
       case key.type
       when "ActiveModel::Type::String", "ActiveModel::Type::ImmutableString", "ActiveRecord::Type::Text"
@@ -9737,7 +9739,16 @@ module Sigfactory
               end
               signature = format(type, reads: optional ? Signatures.optional(result) : Signatures.group(result),
                                  was: Signatures.optional(result), writes: @model.key_attribute&.null ? Signatures.optional(input) : Signatures.group(input))
-              written = define(name, [signature])
+              # The assignment expression keeps the input, not the cast
+              # result. Keep a union overload for variables with either type.
+              overloads = [signature]
+              if name == "id=" && input.include?("|")
+                arms = Results.arms(input)
+                if arms.size > 1
+                  overloads = arms.map { |arm| "(#{arm}) -> #{arm}" } + overloads
+                end
+              end
+              written = define(name, overloads)
               if written && !answered_otherwise?(name)
                 @unsaved[name] = Signatures.optional(result) if held && name == "id" && result != "untyped"
                 if (name == "id=" ? input : result) == "untyped"

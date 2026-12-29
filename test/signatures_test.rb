@@ -275,6 +275,9 @@ class SignaturesTest < Minitest::Test
     string = alternate.with(reads: "::String", writes: "::String", type: "ActiveModel::Type::String")
     assert_equal "(::String | ::Integer)", Sigfactory::Signatures.assignments(text.with(attributes: [id, string]))["id"]
     assert_equal "::String", Sigfactory::Signatures.key_input(string.with(type: "CustomString"))
+    flag = alternate.with(type: "ActiveModel::Type::Boolean", reads: "bool", writes: "bool")
+    assert_equal "(bool | 0 | 1)", Sigfactory::Signatures.assignments(same.with(attributes: [id, flag]))["id"]
+    assert_equal "bool", Sigfactory::Signatures.key_input(flag.with(type: "CustomBoolean"))
   end
 
   def test_a_physical_id_does_not_type_the_primary_key_methods
