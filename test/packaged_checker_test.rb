@@ -29,7 +29,7 @@ class PackagedCheckerTest < Minitest::Test
         "SIGFACTORY_LEDGER" => "1"
       }
       lib = File.expand_path("../lib", __dir__)
-      output, status = Open3.capture2e(env, RbConfig.ruby, "-I", lib, "-rsigfactory",
+      output, status = Open3.capture2e(env, RbConfig.ruby, "-I", lib, "-rbundler/setup", "-rsigfactory",
         "-e", 'exit Sigfactory::CLI.new.run(["rbs"])', chdir: root)
       assert status.success?, output
       refute File.exist?(File.join(root, "called"))
