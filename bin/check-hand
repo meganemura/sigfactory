@@ -1886,7 +1886,7 @@ module CheckHand
 
     # An optional message follows the operands. Never treat it as one.
     case node.name
-    when :assert, :refute, :assert_nil, :refute_nil
+    when :assert, :refute, :assert_nil, :refute_nil, :assert_empty, :refute_empty
       return args.first if args.size.between?(1, 2)
     when :assert_equal, :refute_equal, :assert_same, :refute_same
       return node unless args.size.between?(2, 3)

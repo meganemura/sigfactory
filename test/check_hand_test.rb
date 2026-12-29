@@ -750,6 +750,10 @@ class CheckHandTest < Minitest::Test
       review.call(source.sub("Parcel.label", "#{prefix}Parcel.label#{suffix}"), rows)
     end
     assert_equal 1, asserted.call("assert_nil ").size
+    assert_equal 1, asserted.call("assert_empty ").size
+    assert_equal 1, asserted.call("refute_empty ", ', "missing"').size
+    assert_empty asserted.call('assert_empty "", ')
+    assert_empty asserted.call("other.assert_empty ")
     assert_equal 1, asserted.call("assert_same nil, ").size
     assert_equal 1, asserted.call("refute_same ", ', false, "unexpected"').size
     assert_empty asserted.call("assert_same reset_stub, ")
