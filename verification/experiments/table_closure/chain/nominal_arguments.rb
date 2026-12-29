@@ -34,11 +34,31 @@ module Chain
 
     def target?(type,call,key,d)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
-      owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
+      if key.last == "initialize"
+        return false unless type == "singleton(#{key.first})" && lookup(name,true,"new") == ["Class",false,0]
+        owner,eigen,info = lookup(name,false,"initialize")
+      else
+        owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
+      end
       return false unless Array === info && ["::#{owner}",eigen,info[2]] == key
       line = d.location.start_line
       _,file,start = @locations.find { |limit,*| limit >= line }
       file && info[0] == "/runbox/app#{file}" && info[1] == line-start
+    end
+
+    def constructor_calls(key)
+      name = key.first.delete_prefix("::")
+      return :indirect if key[1] || @sites.key?(:initialize)
+      return :subclass if @modules.any? { |k,m| k != name && m["objects"]&.include?(name) }
+      calls = []
+      @sites.fetch(:new,[]).each do |call|
+        recv = call.receiver
+        return :dynamic_new unless Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
+        type = seed(recv,key)
+        return :dynamic_new unless type
+        calls << call if type == "singleton(#{key.first})"
+      end
+      calls
     end
 
     def argument_batch(graph,tree,rbs)
@@ -46,13 +66,17 @@ module Chain
       @barriers = {}
       batch = {}
       defs.each do |key,ds|
-        next unless ds.one? && key.last != "initialize" && (params = ds.first.parameters)
+        next unless ds.one? && (params = ds.first.parameters)
         params.compact_child_nodes.each do |p|
           next unless p.respond_to?(:name) && p.name
           id = parameter_id(key,p.name)
           edges = graph.rows.fetch(id,[])
           next unless edges.one? && %i[no_visible_call parameter_shape].include?(edges.first.stop) && !facts.key?(id)
-          calls = @sites.fetch(key.last.to_sym,[])
+          calls = key.last == "initialize" ? constructor_calls(key) : @sites.fetch(key.last.to_sym,[])
+          if Symbol === calls
+            @barriers[id] = calls
+            next
+          end
           @barriers[id] = :absent
           next if calls.empty?
           @needs = Set[:fixed_definitions,:all_calls,:body_identity]

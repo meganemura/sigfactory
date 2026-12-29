@@ -8438,3 +8438,17 @@ shape 35, receiver 33, context 31, constructor 16, lookup 7, actual 5 and
 other 3. Neither newly matched slot yielded a type. At 393 decisions the
 original and fixed-definition totals remain 1300/1028/262 and 1311/1039/263
 (all, excluding action returns, currently untyped). No new product comparisons.
+
+### 490 — Constructor arguments
+
+Under the existing all-calls premise, join explicit class constructions
+only when native Class#new and the exact indexed initialize body both
+resolve. Reject subclasses, explicit initialize calls and any unresolved
+new receiver in the application. This deliberately broad veto blocked all
+16 remaining constructor slots in the shape cohort. No new comparisons.
+Original 1300/1028/262 and fixed 1311/1039/263 remain unchanged at 393.
+
+Retrospective: changing parameter binding alone over rounds 488–490
+removed two shape barriers but resolved no slots. Next work shifts to
+receiver provenance and proving disjoint targets before joining calls.
+Unknown receivers still prevent inference when overlap cannot be excluded.

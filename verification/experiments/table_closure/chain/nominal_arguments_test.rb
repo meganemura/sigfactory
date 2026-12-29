@@ -17,6 +17,15 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("take(x: value)",formal: "**x").facts[id]
   end
 
+  def test_constructor
+    id = "p:::Shop#initialize(x)"
+    assert_equal Set["::Integer"],infer("Shop.new(value)",ctor: true).facts[id]
+    assert_nil infer("Shop.new(value)",ctor: true,override: true).facts[id]
+    assert_nil infer("Shop.new(value)",Set[["Shop","initialize"]],ctor: true).facts[id]
+    assert_nil infer("Shop.new(value); klass.new(false)",ctor: true).facts[id]
+    assert_nil infer("Shop.new(value); initialize(false)",ctor: true).facts[id]
+  end
+
   def test_defaults
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer","nil"],infer("s = self; s.take; s.take(value)",formal: "x = nil").facts[id]
@@ -46,16 +55,21 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("s = self; items.each { s.take(1) }; s.take(value)").facts[id]
     assert_nil infer("s = self; later = -> { s = other }; s.take(value)").facts[id]
   end
-  def infer(body,late = Set.new,formal: "x")
-    source = "class Shop\n def take(#{formal}); x; end\n def run; #{body}; end\n def value; return 1; end\nend"
+  def infer(body,late = Set.new,formal: "x",ctor: false,override: false)
+    method = ctor ? :initialize : :take
+    source = "class Shop\n def #{method}(#{formal}); x; end\n def run; #{body}; end\n def value; return 1; end\nend"
     tree = Prism.parse(source)
     assert tree.success?
-    methods = %w[take run value].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
+    methods = %W[#{method} run value].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
+    if ctor
+      table["modules"]["Shop"].merge!("itself"=>["<Shop>","Class"],"own"=>override ? {"new"=>["custom",1,"new"]} : {})
+      table["modules"]["Class"] = {"methods"=>{"new"=>0}}
+    end
     scan = Chain::NominalArguments.new(table,late)
     graph = Chain::Graph.new
-    graph.add("p:::Shop#take(x)",:pass,stop: formal == "x" ? :no_visible_call : :parameter_shape)
-    %w[take run value].each { |name| graph.add("m:::Shop##{name}",:return,stop: :control_flow) }
+    graph.add("p:::Shop##{method}(x)",:pass,stop: formal == "x" ? :no_visible_call : :parameter_shape)
+    %W[#{method} run value].each { |name| graph.add("m:::Shop##{name}",:return,stop: :control_flow) }
     scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil)
     scan
   end
