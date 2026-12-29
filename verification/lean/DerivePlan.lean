@@ -123,3 +123,30 @@ theorem resultEvidence {gamma reach sub p owner item text}
 #print axioms ivarEvidence
 #print axioms resultEvidence
 end Sigfactory.CoreRuby.Chain
+
+namespace Sigfactory.CoreRuby.Chain
+
+/-- One failed program guard suffices for all queries in this plan. -/
+theorem dispatch_havoc {p : Program} (blocked : p.hasHavoc = true)
+    (rule gamma reach sub owner item) :
+    dispatch rule gamma reach sub p owner item = none := by
+  unfold dispatch
+  split <;> simp [deriveIvar, deriveResult, deriveRead, inferIvarType,
+    inferResultType, inferResultTypeFuel, blocked, emit]
+
+#print axioms dispatch_havoc
+
+/-- A successful read query spells a type of the observed value, conditional
+on the named origin premise. This says nothing about uninitialized reads. -/
+theorem dispatchRead_sound {lib gamma reach sub p owner item text self entry final v}
+    (answer : dispatch "read" gamma reach sub p owner item = some text)
+    (origin : WriteOrigin lib p reach owner item self entry)
+    (read : Eval lib p self (.ivarRead item) entry final (.val v)) (anc) :
+    readKey owner item ∈ gamma ∧ ∃ r, Spells r text ∧ r.holds anc v := by
+  obtain ⟨r, derived, spells⟩ := emit_spec
+    (show emit (deriveRead gamma reach sub p owner item) = some text from answer)
+  obtain ⟨named, holds⟩ := deriveRead_sound derived origin read anc
+  exact ⟨named, r, spells, holds⟩
+
+#print axioms dispatchRead_sound
+end Sigfactory.CoreRuby.Chain
