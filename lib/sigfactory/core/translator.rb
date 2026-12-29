@@ -45,6 +45,7 @@ module Sigfactory
       # @rbs @aliases: Array[AliasDef]
       # @rbs @const_aliases: Array[ConstAlias]
       # @rbs @havocs: Array[Havoc]
+      # @rbs @defined_constants: Set[String]
       # @rbs @defined_methods: Set[Symbol]
       # @rbs @attr_writers: Hash[String, Set[String]]
       # @rbs @all_attr_writer_names: Set[String]
@@ -264,6 +265,7 @@ module Sigfactory
         @aliases = [] #: Array[AliasDef]
         @exact_results = Set.new
         @body_names = Hash.new { |h, k| h[k] = Set.new }
+        @defined_constants = Set.new
         @defined_methods = Set.new
         @attr_writers = Hash.new { |h, k| h[k] = Set.new }
         @all_attr_writer_names = Set.new
@@ -312,8 +314,11 @@ module Sigfactory
         when Prism::ClassNode, Prism::ModuleNode
           raw_path = node.constant_path.slice
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
+          @defined_constants << inner.join("::")
           node.compact_child_nodes.each { |child| collect_defined_methods(child, inner) }
           return
+        when Prism::ConstantWriteNode
+          @defined_constants << (nesting + [node.name.to_s]).join("::")
         when Prism::DefNode
           @defined_methods << node.name
         when Prism::AliasMethodNode
@@ -618,6 +623,19 @@ module Sigfactory
         false
       end
 
+      # A relative parent may resolve inside the lexical nesting. A
+      # top-level edge alone cannot account for those overrides. Never
+      # assume file order tells us which constant was visible at runtime.
+      #: (String, Array[String]) -> bool
+      def shadowed_parent?(path, nesting)
+        return false if path.start_with?("::")
+
+        first = path.partition("::").first
+        nesting.each_index.any? do |i|
+          @defined_constants.include?((nesting.take(i + 1) + [first]).join("::"))
+        end
+      end
+
       def translate_class(node, nesting)
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
@@ -626,7 +644,7 @@ module Sigfactory
         superclass = parent&.slice&.delete_prefix("::")
         # The reach table accepts a literal constant path. A source
         # expression such as (Cart) is not itself the name of a class.
-        if parent && !literal_parent?(parent)
+        if parent && (!literal_parent?(parent) || shadowed_parent?(parent.slice, nesting))
           record_havoc("unresolved_superclass", parent)
         end
         methods = [] #: Array[MethodDef]

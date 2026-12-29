@@ -65,6 +65,25 @@ class CoreObservationsTest < Minitest::Test
     end
   end
 
+  def test_nested_parent_cannot_hide_an_override_behind_a_top_level_name
+    item = Item.new("Shop::Cart", "price", "::Integer", false)
+    definitions = "class Cart; end; module Shop; class Cart; def price; 7; end; end; end"
+    ["Cart", "::Cart", "::Shop::Cart"].each do |parent|
+      child = "module Shop; class Basket < #{parent}; def price; :free; end; end; end"
+      ["a.rb", "z.rb"].each do |path|
+        files = { "defs.rb" => definitions, path => child }
+        [false, true].each do |enabled|
+          row = Sigfactory::CoreObservations.collect([], [item], files, line_premises: enabled).fetch(0)
+          if parent == "::Cart"
+            assert_equal "::Integer", row.derived
+          else
+            assert_nil row.derived
+          end
+        end
+      end
+    end
+  end
+
   def test_reopening_a_subclass_does_not_hide_an_override
     item = Item.new("Cart", "price", "::Integer", false)
     ["Cart", "::Cart", "(Cart)", ":: Cart", "choose_parent", "choose_parent::Cart"].each do |parent|

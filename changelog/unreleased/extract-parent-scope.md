@@ -1,0 +1,1 @@
+- Leave a derived comparison unconfirmed when a relative superclass name may refer to a nested constant and the reach table only models the outer constant.
