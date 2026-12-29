@@ -632,9 +632,6 @@ module Sigfactory
       # : (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
       def only_write: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
 
-      # : (Prism::Node) -> bool
-      def bare_return?: (Prism::Node) -> bool
-
       # What Ruby runs first of a node.
       # : (Prism::Node) -> Prism::Node?
       def first_asked: (Prism::Node) -> Prism::Node?

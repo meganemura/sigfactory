@@ -12,6 +12,7 @@ class ScaffoldCheckTest < Minitest::Test
       before_action :find_order, only: :label
       before_action :pick_order, only: :total
       before_action :ask_order, only: :ticket
+      before_action :seek_order, only: :receipt
       before_action(only: :show) { fresh_when(@order) }
 
       def show = nil
@@ -62,6 +63,12 @@ class ScaffoldCheckTest < Minitest::Test
 
       def ticket = nil
 
+      def receipt
+        return head(:not_found) unless @order
+
+        render plain: @order.created_at.iso8601
+      end
+
       def index = render(json: @order.note) # raises
 
       private
@@ -75,6 +82,10 @@ class ScaffoldCheckTest < Minitest::Test
 
       def ask_order
         @order = Order.find_by(id: params[:id]) || (return not_found)
+      end
+
+      def seek_order
+        @order = Order.find_by(id: params[:id]) || return
       end
 
       def pick_order
@@ -136,7 +147,7 @@ class ScaffoldCheckTest < Minitest::Test
       FileUtils.mkdir_p([File.join(dir, "app/controllers"), File.join(dir, "app/views/notes")])
       # A service of the shop writes an @order that no text shows the class of.
       FileUtils.rm_rf(File.join(dir, "app/services"))
-      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources(:notes, except: :edit) { get :card, on: :member; get :sheet, on: :member; get :slip, on: :collection; get :label, on: :collection; get :total, on: :collection; get :ticket, on: :member }\nend\n")
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources(:notes, except: :edit) { get :card, on: :member; get :sheet, on: :member; get :slip, on: :collection; get :label, on: :collection; get :total, on: :collection; get :ticket, on: :member; get :receipt, on: :member }\nend\n")
       File.write(File.join(dir, "app/controllers/notes_controller.rb"), CONTROLLER)
       File.write(File.join(dir, "app/helpers/notes_helper.rb"), HELPER)
       File.write(File.join(dir, "app/views/notes/show.html.erb"), SHOW)
