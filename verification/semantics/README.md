@@ -171,3 +171,15 @@ The two lists show ordinary diagnostics and NoMethod entries from the
 test premises separately. A moved line or changed message appears as a
 removal and an addition. The comparison cannot determine whether the
 application change caused an entry or whether a test will actually fail.
+
+To compare the same inferred types in two reports, save the output of
+`sigfactory assumed --derived --line-premises --json` on each revision
+and run `bundle exec ruby verification/semantics/derived_changes.rb before.jsonl after.jsonl`.
+A gain requires an opaque step in the original ordinary comparison,
+a match under the old plan premises and an ordinary match for the same
+type on the new revision. Checker site evidence is excluded. The report
+lists prior plan premises and remaining ones by rule. These are shared
+assumptions, not proof that every listed line affects every result.
+Changed or missing types, new places and lost matches are separate.
+Singleton methods are outside the comparison. To attribute a gain to one
+edit, keep the environment fixed and vary just that line as in the fixture.

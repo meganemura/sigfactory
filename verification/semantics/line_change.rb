@@ -4,6 +4,7 @@ require "json"
 require "open3"
 require "tmpdir"
 require "rbconfig"
+require_relative "derived_changes"
 
 # A controlled experiment on fresh Shop copies. Keep the requested type
 # fixed and vary just one statement. A match is relative to Core Ruby.
@@ -62,6 +63,8 @@ module LineChange
     eligible = matches(before.last(2)) - matches(before.first(2))
     confirmed = matches(after.first(2)) & eligible
     remaining = after.last(2).flat_map { _1.fetch("hypotheses") }.uniq
+    delta = DerivedChanges.compare(before, after)
+    raise "comparison disagrees" unless delta.fetch(:gained).map { _1[:key] + [_1[:type]] }.sort == confirmed.sort
     puts JSON.generate(line:, conditional: eligible, new_matches: confirmed, count: confirmed.size, remaining:)
     raise "unexpected change" unless confirmed.map { _1[2] }.sort == %w[label price] && remaining.empty?
   end
