@@ -1292,3 +1292,17 @@ is restricted to subsets of the 129 with their frozen labels. The graph
 has no dynamic message edges in this run. Ordinary.forced states the
 necessary condition and Ordinary.transfer requires valid initial labels
 and label-preserving edges. No lookup completeness is established.
+
+### Distinguishing robustness from disjoint support
+
+Run chain/resilience.rb with the same roots. Partition rival class bits
+by the number of names they lack. The first populated layer gives the
+minimum deletions to admit a rival. Of the 143 singleton profiles, 84
+lose uniqueness on one deletion. The other 59 include 28 typed, 11
+untyped, ten interface and ten absent reference slots. Enumerating
+bipartitions shows that 58 have two disjoint sets of names that each
+isolate the same candidate. Resilience.survives proves the one-deletion
+implication. The converse fails even for three names, each shared by
+the chosen class and a different rival. Any pair suffices but two
+disjoint pairs cannot fit. Disjoint names may share an implementation
+or an invalid assumption. They do not establish independent evidence.

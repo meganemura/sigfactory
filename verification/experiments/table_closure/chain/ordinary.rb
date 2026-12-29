@@ -62,6 +62,7 @@ module Chain
           counts[sets.include?(0) ? :missing : :conflict] += 1
         when 1
           counts[:single] += 1
+          yield id, names.to_a, sets, bits, classes.size if block_given?
           counts[:"minimum_#{Ordinary.minimum(sets, bits)}"] += 1
           type = "::#{classes.fetch(bits.bit_length - 1)}"
           status, label = reference[id]
