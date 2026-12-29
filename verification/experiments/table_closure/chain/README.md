@@ -1584,3 +1584,22 @@ at one lexical and two contextual reads, without growing either global
 union. This is a sensitivity test for super or indirect dispatch.
 Neither projection covers classes absent from the recorded ancestry,
 runtime changes or writes outside the source model.
+
+### Writer budget for the lexical selection
+
+Run chain/store_budget.rb with alternating source and project roots
+for all four apps. Pool even overridden contexts, allowing indirect
+entry. Keep app identities distinct. For each of 1,024 subsets count
+source reads whose entire observed writer set is included. Of 273 reads,
+87 need one writer and 186 need two. Maximum counts at budgets zero
+through ten are 0, 47, 176, 223, 233, 242, 251, 260, 267, 271, 273.
+The optimum at every budget is unique. All 176 reads at budget two
+require both selected inputs. The best singleton is outside that pair.
+StoreBudget.pair and missing state this joint requirement.
+
+Six writer slots have comparable simple reference unions. Adding nil
+for possible fresh objects, the resulting bounds agree within each
+covered read. These assumptions cover 204 reads touching 41 fields
+and 128 methods. Adding zero to four other writer assumptions gives
+maxima 204, 251, 259, 269 and 273. This is a structural review budget,
+not proof of label validity or a count of newly typed slots.
