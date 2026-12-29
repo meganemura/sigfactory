@@ -3154,3 +3154,45 @@ On the original snapshot, prepayment moves automatic outcomes from
 coverage rises from 1252 to 1260. Against the separate 1967 automatic
 and 1574 follower targets the deficits are 1614 and 667. Distinguish
 the shift to zero cost from newly reachable outcomes.
+
+### Require a specific value source
+
+Run producer_links.rb with the same pairs. Use the input-cut fixture
+and replace only identified edges. For a local read require a named
+method formal in the same scope with no local write, no detected
+reflective access and a unique definition. A default or keyword formal
+is still a real producer even when its actual arguments are unknown.
+The edge requires lexical binding and no hidden writes. Reassigning
+price or changing it through binding.local_variable_set blocks it.
+A block parameter shadowing a method parameter cannot stand in for it.
+
+On the original snapshot the formal edge removes 47 blocked rows and
+adds 2 automatic outcomes and 45 followers at 393 (45 without action
+returns and 20 untyped). Conditional transaction tails, filter receivers
+and map tails remove only 1, 3 and 1 blocked rows respectively. Combined
+with the formal edge they reduce 1977 to 1925, adding 6 automatic and
+46 conditional followers. A transaction requires accounting for nil on
+rollback. A map result wraps the tail in an array and filter requires an
+element upper bound, not identity. These edges measure availability only.
+
+Run formal_transfer.rb to isolate just the formal edge in the original
+external-input model. Automatic outcomes rise to 343. At 393, gains
+are 924 / 701 / 210, up 14 / 14 / 4 on the original snapshot. Saturation
+moves from 963 to 1009 followers. No call coverage or default value is
+fabricated for the newly referenced parameters.
+
+### Unseen callers
+
+Run incoming_link.rb on the same pairs. Among 271 parameters with no
+visible direct call, 119 have no same-name send in the scanned bodies,
+51 lack a unique eligible definition, 42 fail the receiver or argument
+shape checks, 47 lack usable argument sources, and 12 have a candidate.
+Apply this trial alone. Require every candidate argument at its position.
+At 393 the original snapshot gains 2 / 2 / 3 followers, plus one
+automatic outcome. The total reaches 974 followers at saturation.
+
+The candidate requires actual dispatch to this definition, coverage
+of all callers, stable field identity and lexical binding. A payment
+adapter can answer charge even when only one shop definition has that
+name in the application. A call through send can supply another type.
+No same-name match alone is safe for a product signature.
