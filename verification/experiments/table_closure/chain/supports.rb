@@ -27,13 +27,13 @@ module Chain
     end
 
     # Every source is required. Distinct proofs of a source are alternatives.
-    def self.solve(graph, choices)
+    def self.solve(graph, choices, literals: false)
       table = graph.rows.keys.to_h { |id| [id, choices.include?(id) ? [Set[id]] : []] }
       loop do
         changed = false
         graph.rows.each do |id, edges|
-          next if edges.empty? || edges.any? { |e| e.message || !e.source }
-          inputs = edges.map(&:source).uniq.map { table.fetch(_1, []) }
+          next if edges.empty? || edges.any? { |e| e.message || (!e.source && !(literals && e.literal)) }
+          inputs = edges.filter_map(&:source).uniq.map { table.fetch(_1, []) }
           next if inputs.any?(&:empty?)
           ways = inputs.reduce([Set.new]) { |a, b| minimal(a.product(b).map { |x, y| x | y }) }
           merged = minimal(table[id] + ways)
@@ -49,21 +49,33 @@ end
 
 module Chain
   class Frontier
-    attr_reader :ways, :population
+    attr_reader :ways, :population, :baseline, :barriers
 
     def initialize
       @ways = {}
       @population = 0
+      @baseline = 0
+      @barriers = Hash.new(0)
     end
 
-    def add(index, graph, missing, original, writers:)
+    def add(index, graph, missing, original, writers:, literals: false)
       ids = original.reject { |id| id.start_with?("m:") && id.end_with?("#initialize") }
       @population += ids.size
       targets = ids - missing
       choices = writers ? targets.grep(/^v:/) : targets
-      proofs = Supports.solve(graph, choices.to_set)
+      proofs = Supports.solve(graph, choices.to_set, literals: literals)
       targets.each do |id|
         paths = proofs.fetch(id).reject { _1.include?(id) }
+        if paths.any?(&:empty?)
+          @baseline += 1
+          next
+        end
+        if paths.empty?
+          edges = graph.rows.fetch(id)
+          reason = edges.filter_map(&:stop).uniq.sort
+          reason = edges.any?(&:message) ? :dispatch : :blocked if reason.empty?
+          barriers[reason] += 1
+        end
         next if paths.empty?
         ways[[index, id]] = paths.map { |s| s.map { |x| [index, x] }.to_set }
       end
@@ -141,7 +153,7 @@ module Chain
     def report
       exact, greedy, picks = curves
       concepts = closed
-      p population: population, reached: ways.size, alternatives: ways.values.map(&:size).tally,
+      p population: population, baseline: baseline, barriers: barriers, reached: ways.size, alternatives: ways.values.map(&:size).tally,
         proofs: ways.values.flatten.map(&:size).tally, components: components.map { _1.first.size }.tally,
         closed: concepts.size, top: concepts.sort_by { |s, n, gain| [-n, -gain, s.size] }.first(5).map { |s,n,g| [s.size,n,g] }
       p first: picks.first(4).map { |set| set.map { _1.last[0] } }
@@ -153,11 +165,62 @@ module Chain
   end
 end
 
+module Chain
+  module Replay
+    module_function
+
+    # Symbolic union. Keep literal strings distinct from decision tokens.
+    def evaluate(graph, seeds)
+      known = seeds.to_h { |id| [id, Set[[:decision, id]]] }
+      loop do
+        before = known.size
+        graph.rows.each do |id, edges|
+          next if known.key?(id) || edges.empty?
+          next unless edges.all? { |e| !e.message && (e.literal || known.key?(e.source)) }
+          known[id] = edges.reduce(Set.new) { |s, e| e.literal ? s.add(e.literal) : s.merge(known.fetch(e.source)) }
+        end
+        break if before == known.size
+      end
+      known
+    end
+
+    def verify(runs, frontier)
+      exact, _, picks = frontier.curves
+      summaries = {}
+      bases = runs.map { |graph,| evaluate(graph, []).keys }
+      picks.each_with_index do |chosen, k|
+        seeds = chosen.to_set
+        tally = Hash.new(0)
+        runs.each_with_index do |(graph, missing, original), i|
+          local = chosen.filter_map { |app, id| id if i == app }
+          known = evaluate(graph, local)
+          gained = ((known.keys & original) - missing - bases[i] - local).grep_v(/^m:.*#initialize$/)
+          expected = frontier.ways.filter_map { |(app, id), paths|
+            id if app == i && !local.include?(id) && paths.any? { _1.subset?(seeds) }
+          }
+          raise "Replay mismatch" unless gained.sort == expected.sort
+          gained.each do |id|
+            tally[known.fetch(id).any?(String) ? :mixed : :transfer] += 1
+          end
+        end
+        raise "Wrong score" unless tally.values.sum == exact[k]
+        summaries[k] = tally if [2, 10, picks.size - 1].include?(k)
+      end
+      summaries
+    end
+  end
+end
+
 if $PROGRAM_NAME == __FILE__
   runs = ARGV.each_slice(2).map { Chain::Supports.load(*_1) }
-  [true, false].each do |writers|
+  [[true, false], [false, false], [false, true]].each do |writers, literals|
     frontier = Chain::Frontier.new
-    runs.each_with_index { |args, i| frontier.add(i, *args, writers: writers) }
+    runs.each_with_index { |args, i| frontier.add(i, *args, writers: writers, literals: literals) }
     frontier.report
+    next unless literals
+    p agreement: runs.sum { |graph, missing, original|
+      ((graph.close.keys & original) - missing).grep_v(/^m:.*#initialize$/).size
+    }
+    p replay: Chain::Replay.verify(runs, frontier)
   end
 end

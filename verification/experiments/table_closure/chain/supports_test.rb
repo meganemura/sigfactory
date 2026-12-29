@@ -48,4 +48,17 @@ class SupportsTest < Minitest::Test
       end
     end
   end
+
+  def test_mixed_literal_is_preserved_in_replay
+    g = Chain::Graph.new
+    g.add("a", :write, stop: :external)
+    g.add("b", :return, literal: "nil")
+    %w[a b].each { |id| g.add("c", :pass, source: id) }
+    f = Chain::Frontier.new
+    run = [g, [], g.rows.keys]
+    f.add(0, *run, writers: false, literals: true)
+    assert_equal 1, f.baseline
+    assert_equal({ 1 => { mixed: 1 } }, Chain::Replay.verify([run], f))
+    assert_equal Set["nil", [:decision, "a"]], Chain::Replay.evaluate(g, ["a"]).fetch("c")
+  end
 end

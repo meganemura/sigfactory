@@ -2028,3 +2028,24 @@ isolates transfers and does not credit any separate baseline.
 | 200 | 284 | 255 |
 | 229 | 297 | 255 |
 | 393 | 297 | 255 |
+
+### Static symbolic union frontier
+
+The third run admits literal and construction sources. Known inputs carry
+symbolic decision tokens plus fixed tags, joined by union. Replay every
+optimum from scratch against the equations and compare target sets.
+Results assume supplied contracts cover all normal inputs, complete
+producer lists and all local edge premises. No production types follow.
+
+Of 3,934 locations, 211 have decision-free expressions (200 also pass
+the existing agreement filter), 317 have nontrivial proofs, 11 are
+excluded bridges and 3,395 have no proof beyond a direct decision.
+There are 387 minimal nontrivial proofs and 299 nonempty supported closed
+sets. The top pair adds 25 transfer results and two mixed unions. At 247
+decisions the maximum saturates at 317 (284 pure and 33 mixed in one
+witness). Positive greedy saturates at 274. Even the optimistic expression
+model lacks 1,756 baseline and 1,257 following locations against 50/40
+percent rounded to nearest. The 393-decision budget leaves 146 unused
+for maximizing followers. The three largest single-stop groups are
+receiver (821), external call (581) and parameter shape (406).
+A reason shared by several rows is not a shared type contract.
