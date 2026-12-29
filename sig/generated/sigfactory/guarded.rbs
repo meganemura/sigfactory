@@ -327,6 +327,11 @@ module Sigfactory
     # : (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
     def self.callback_data?: (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
 
+    # Only a single literal return supplies a known collection. Never
+    # run an application method to find out what it returns.
+    # : (Assigned::Code, String, Symbol) -> bool
+    def self.literal_binding?: (Assigned::Code, String, Symbol) -> bool
+
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
     # the container to another writer before a symbol block iterates.

@@ -546,7 +546,7 @@ module Sigfactory
       known = {} #: Hash[[String?, Symbol], bool]
       writers = Set.new #: Set[String?]
       texts.each do |text|
-        next unless text.include?("params") && text.include?("self")
+        next unless text.match?(/\b(?:params|session|flash|cookies)\b/) && text.include?("self")
 
         Trees.parse(text).value.statements.body.each do |statement|
           next unless controller_in_params?(statement)
@@ -563,6 +563,8 @@ module Sigfactory
                          writers.none? do |writer|
                            !writer || !target || code.chain(target).include?(writer) || code.chain(writer).include?(target)
                          end
+                       elsif !name.to_s.start_with?("@")
+                         !!target && literal_binding?(code, target, name)
                        else
                          literal_receiver?(texts, name, known.fetch([target, :params], writers.empty?), target, controllers, code)
                        end
@@ -591,6 +593,12 @@ module Sigfactory
         if node.is_a?(Prism::ConstantWriteNode)
           binding_key = "#{nesting}::#{node.name}"
           options[binding_key] = options.key?(binding_key) ? nil : option_body(node.value)
+          literal = options[binding_key]
+          if owner
+            binding_id = [owner, node.name] #: [String?, Symbol]
+            known[binding_id] = !known.key?(binding_id) && (literal.is_a?(Prism::StringNode) ? literal.unescaped.match?(/\A[a-zA-Z0-9_-]+\z/) :
+              literal.is_a?(Prism::CallNode) && literal.name == :freeze && literal.receiver.is_a?(Prism::ArrayNode) && callback_data?(literal))
+          end
         elsif node.is_a?(Prism::CallNode) && node.name == :const_get
           options.each { |key, literal| options[key] = nil if literal.is_a?(Prism::ArrayNode) }
         elsif node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
@@ -763,7 +771,8 @@ module Sigfactory
         handed = false
         pending = [scope]
         while (node = pending.pop)
-          params = true if node.is_a?(Prism::CallNode) && node.name == :params
+          params = true if node.is_a?(Prism::CallNode) && %i[params session flash cookies].include?(node.name)
+          handed = true if node.is_a?(Prism::CallNode) && node.name == :itself
           node.compact_child_nodes.each do |child|
             if child.is_a?(Prism::DefNode)
               scopes << child
@@ -801,17 +810,25 @@ module Sigfactory
     #: (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
     def self.callback_data?(node, separate = nil)
       case node
+      when Prism::ParenthesesNode
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.one? && callback_data?(body.body.first, separate)
+      when Prism::InstanceVariableOrWriteNode then separate ? separate.call(node.name) : false
       when Prism::InterpolatedStringNode, Prism::RegularExpressionNode then true
       when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
-      when Prism::InstanceVariableReadNode then separate ? separate.call(node.name) : false
+      when Prism::ConstantReadNode, Prism::InstanceVariableReadNode then separate ? separate.call(node.name) : false
       when Prism::ArrayNode then node.elements.all? { callback_data?(_1) }
       when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && callback_data?(_1.key) && callback_data?(_1.value) }
       when Prism::CallNode
         if (block = node.block)
-          return false unless !node.arguments && block.is_a?(Prism::BlockArgumentNode)
+          return false if node.arguments
+          if block.is_a?(Prism::BlockNode)
+            send_node = element_send(block)
+            return %i[map collect].include?(node.name) && !send_node.nil? && DATA_READERS.include?(send_node.name) && callback_data?(node.receiver, separate)
+          end
           # A selection only removes elements. A map replaces them
           # with the result of the call, which must itself be data.
-          return callback_data?(node.receiver, separate) if %i[select reject filter keep_if delete_if].include?(node.name)
+          return callback_data?(node.receiver, separate) if %i[select reject filter keep_if delete_if sort_by].include?(node.name)
           return false unless %i[map collect filter_map].include?(node.name)
 
           name = literal_name(block.expression)
@@ -819,17 +836,27 @@ module Sigfactory
         end
 
         source = node.receiver
-        return !separate.nil? && !node.arguments && node.name == :params && separate.call(:params) if !source || source.is_a?(Prism::SelfNode)
+        if !source || source.is_a?(Prism::SelfNode)
+          return false unless separate
+          if node.name == :Array && (args = node.arguments) && args.arguments.one?
+            return callback_data?(args.arguments.first, separate)
+          end
+          return !node.arguments && separate.call(node.name)
+        end
+        if separate && source.is_a?(Prism::CallNode) && %i[headers env].include?(source.name) && %i[[] fetch].include?(node.name)
+          key = node.arguments&.arguments&.first
+          return separate.call(key.name) if key.is_a?(Prism::ConstantReadNode) && node.arguments&.arguments&.one?
+        end
         return false unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
 
         # Request headers expose the Rails environment, including the
         # controller itself. Keep only ordinary HTTP field names.
-        if separate && source.is_a?(Prism::CallNode) && source.name == :headers && !source.arguments && !source.block
+        if separate && source.is_a?(Prism::CallNode) && %i[headers env].include?(source.name) && !source.arguments && !source.block
           first = node.arguments&.arguments&.first
           return %i[[] fetch].include?(node.name) && (first.is_a?(Prism::StringNode) || first.is_a?(Prism::SymbolNode)) && first.unescaped.match?(/\A[a-zA-Z0-9_-]+\z/)
         end
         if separate && source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
-          return true if %i[session flash cookies].include?(source.name) && %i[[] fetch dig to_h to_hash].include?(node.name)
+          return separate.call(:params) if %i[session flash cookies].include?(source.name) && %i[[] fetch dig to_h to_hash].include?(node.name)
           return true if source.name == :request && %i[headers params parameters query_parameters path_parameters request_parameters path path_info fullpath original_fullpath url original_url host port query_string request_method remote_ip user_agent referer referrer content_type media_type protocol port_string subdomain domain host_with_port].include?(node.name)
         end
         DATA_READERS.include?(node.name) && callback_data?(source, separate)
@@ -837,6 +864,16 @@ module Sigfactory
       end
     end
     private_class_method :callback_data?
+
+    # Only a single literal return supplies a known collection. Never
+    # run an application method to find out what it returns.
+    #: (Assigned::Code, String, Symbol) -> bool
+    def self.literal_binding?(code, target, name)
+      definition = code.find(target, name)&.last or return false
+      body = definition.node.body
+      body.is_a?(Prism::StatementsNode) && body.body.one? && callback_data?(body.body.first)
+    end
+    private_class_method :literal_binding?
 
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
@@ -864,8 +901,8 @@ module Sigfactory
             next unless node.name == name
             return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
             return false unless parent.arguments&.arguments.to_a.all? { callback_data?(_1) }
-            return false unless outer.is_a?(Prism::StatementsNode) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map clear].include?(parent.name)
-          when Prism::InstanceVariableWriteNode
+            return false unless outer.is_a?(Prism::StatementsNode) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map sort_by clear].include?(parent.name)
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
             if node.name == name
               value = node.value
               if value.is_a?(Prism::CallNode) && %i[dup clone].include?(value.name) && !value.arguments && !value.block &&
@@ -876,7 +913,7 @@ module Sigfactory
 
               written = true
             end
-          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
             return false if node.name == name
           end
           node.compact_child_nodes.each { pending << [_1, node, parent] }
@@ -910,6 +947,17 @@ module Sigfactory
     #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
     def self.in_callback(block, found, separate)
       elements = Set.new #: Set[Integer]
+      # A local immediately bound to a literal can be consumed by the
+      # next statement without a call intervening.
+      if (body = block.body).is_a?(Prism::StatementsNode)
+        body.body.each_cons(2) do |pair|
+          first, second = pair
+          next unless first.is_a?(Prism::LocalVariableWriteNode) && callback_data?(first.value)
+          next unless second.is_a?(Prism::CallNode) && !second.arguments && (local = second.receiver).is_a?(Prism::LocalVariableReadNode)
+          next unless local.name == first.name && (passed = second.block).is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
+          elements << second.object_id if %i[each map collect select reject sort_by].include?(second.name)
+        end
+      end
       pending = block.compact_child_nodes.dup #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
@@ -933,7 +981,7 @@ module Sigfactory
           # An array containing self or an unknown value can call a writer.
           if callback_data?(receiver, separate)
             next unless (passed = node.block)
-            if %i[each map collect select reject filter filter_map].include?(node.name) && !node.arguments
+            if %i[each map collect select reject filter filter_map sort_by].include?(node.name) && !node.arguments
               next if passed.is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
               if passed.is_a?(Prism::BlockNode) && (send_node = element_send(passed))
                 elements << send_node.object_id
