@@ -241,3 +241,8 @@ raise unless [false, tea].reject { 0 }.empty?
 raise unless [nil].compact.empty? && [nil].compact.all?
 raise if [false].compact.empty? || [false].compact.all?
 raise unless [nil, false, tea].compact.one?
+
+raise unless [tea, tea].uniq.one?
+raise if [0, 0.0].uniq.one?
+raise unless [0, 0.0].uniq { :same }.one?
+raise unless [false, nil, tea, tea].uniq.one?
