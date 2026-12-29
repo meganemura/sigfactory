@@ -299,6 +299,10 @@ module Sigfactory
     # : (Prism::Node, Set[Symbol?]) -> void
     def self.callback_option: (Prism::Node, Set[Symbol?]) -> void
 
+    # These readers on a controller return request objects, unless
+    # the application replaces them (checked in harmless?).
+    REQUEST_READERS: Set[Symbol]
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode

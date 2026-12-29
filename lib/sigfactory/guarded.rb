@@ -537,9 +537,10 @@ module Sigfactory
     #: (Array[String], Set[String]) -> Hash[[String?, String?], Set[Symbol?]]
     def self.nameless(texts, controllers)
       effects = {} #: Hash[[String?, String?], Set[Symbol?]]
-      # Only a single literal binding in the same class body can stand
-      # in for an option. Ambiguous references stay unknown.
-      options = {} #: Hash[Integer, Hash[Symbol, Prism::Node?]]
+      # Walk each file in source order so a later reopening of the
+      # same controller sees a preceding literal option. A mutable
+      # list can have gained conditions since its assignment.
+      options = {} #: Hash[[String, Symbol], Prism::Node?]
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
@@ -556,17 +557,12 @@ module Sigfactory
                   nesting if node.is_a?(Prism::ClassNode) && controllers.include?(nesting)
                 when Prism::StatementsNode then owner
                 end
-        if scope && node.is_a?(Prism::StatementsNode)
-          bindings = {} #: Hash[Symbol, Prism::Node?]
-          node.body.each do |statement|
-            if statement.is_a?(Prism::ConstantWriteNode)
-              bindings[statement.name] = bindings.key?(statement.name) ? nil : statement.value
-            elsif statement.is_a?(Prism::CallNode) && !bindings.empty?
-              options[statement.object_id] = bindings.dup
-            end
-          end
+        options.clear if node.is_a?(Prism::ProgramNode)
+        if owner && node.is_a?(Prism::ConstantWriteNode)
+          binding_key = [owner, node.name] #: [String, Symbol]
+          options[binding_key] = options.key?(binding_key) || node.value.is_a?(Prism::ArrayNode) ? nil : node.value
         end
-        node.compact_child_nodes.each { pending << [_1, nesting, scope] }
+        node.compact_child_nodes.reverse_each { pending << [_1, nesting, scope] }
         next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || %i[set_callback rate_limit content_security_policy].include?(node.name)) && !node.name.start_with?("skip_")
 
         # A condition on a named filter runs at that filter's position
@@ -589,7 +585,7 @@ module Sigfactory
 
               value = option.value
               if owner && value.is_a?(Prism::ConstantReadNode)
-                value = options.dig(node.object_id, value.name) || value
+                value = options[[owner, value.name]] || value
               end
               callback_option(value, found)
             end
@@ -613,6 +609,8 @@ module Sigfactory
         block = value.block
         if value.receiver.nil? && %i[proc lambda].include?(value.name) && !value.arguments && block.is_a?(Prism::BlockNode)
           in_callback(block, found)
+        elsif value.name == :freeze && !value.arguments && !block && (original = value.receiver)
+          callback_option(original, found)
         else
           found << nil
         end
@@ -621,6 +619,10 @@ module Sigfactory
       end
     end
     private_class_method :callback_option
+
+    # These readers on a controller return request objects, unless
+    # the application replaces them (checked in harmless?).
+    REQUEST_READERS = %i[request response session params cookies flash headers].to_set.freeze #: Set[Symbol]
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
@@ -638,8 +640,21 @@ module Sigfactory
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
           receiver = node.receiver
-          next if receiver.is_a?(Prism::ArrayNode) && receiver.elements.empty? && node.name == :each
-          next if receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :params && !receiver.arguments && !receiver.block && node.name == :delete && !node.block
+          # The method on a request object is not a controller call.
+          # Still visit the receiver, arguments and body of any block.
+          if receiver.is_a?(Prism::CallNode) && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
+             REQUEST_READERS.include?(receiver.name) && !receiver.arguments && !receiver.block && !node.block
+            next
+          end
+          # A symbol block on a literal collection runs on the elements.
+          # An array containing self or an unknown value can call a writer.
+          if receiver.is_a?(Prism::ArrayNode) && %i[each map collect select reject filter filter_map].include?(node.name) &&
+             !node.arguments && (passed = node.block).is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
+            next if receiver.elements.all? { |item| item.is_a?(Prism::StringNode) || item.is_a?(Prism::SymbolNode) || item.is_a?(Prism::IntegerNode) }
+          end
+
+          next if !node.block && (receiver.is_a?(Prism::HashNode) || receiver.is_a?(Prism::ArrayNode) ||
+                                 receiver.is_a?(Prism::StringNode) || receiver.is_a?(Prism::SymbolNode) || receiver.is_a?(Prism::IntegerNode))
 
           # A symbol passed to tap can call a writer on self. A receiver
           # such as itself can also return the controller.
@@ -1655,9 +1670,7 @@ module Sigfactory
         effects.all? do |(owner, filter), names|
           next true if filter && filter != method
           next true if owner && !family.include?(owner)
-          # A custom params can return self, making even params.delete
-          # a call to a controller method.
-          next false if names.include?(:params) && (@code.find(controller.name, :params) || @modules.key?(:params))
+          next false if names.any? { |name| name && REQUEST_READERS.include?(name) && (@code.find(controller.name, name) || @modules.key?(name)) }
           names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }
         end
       end
