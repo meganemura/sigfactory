@@ -4499,3 +4499,21 @@ indexed lookup. No dynamic replacement or argument compatibility
 proof is claimed, hence zero unconditional dispatch proofs and zero
 waivers. There are 884 rows with an unknown receiver. For example,
 an array literal fixes Array but the first element can have any class.
+
+### Receiver pass 3: constructor branches in cached readers
+
+Run cached_receivers.rb. Match the pinned original method by file,
+line and name. Require a single memoizing assignment whose RHS ends
+in the expected constructor spelling. The candidate class is one
+possible value, conditional on constant identity and ordinary new.
+The cached branch, dynamic replacement and external values remain
+unknown. In particular the parameter setter can store a truthy
+non-hash unchanged. A preexisting cache bypasses allocation.
+
+There are 88 parameter and 48 error roots including low-frequency
+ones. Keep unknown in the actual run. Counts stay at 14 finite,
+four conditionally unique in the index, zero established without
+lookup premises and zero waived. The second output is a separate
+counterfactual assuming exact cache and constructor identity. It
+would reach 76 finite and 66 index-singleton targets, 62 more
+of each. Do not promote this sensitivity to the measured series.

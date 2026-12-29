@@ -11,8 +11,7 @@ module Chain
       Set[AllocationPool::LITERALS.fetch(syntax,UNKNOWN)]
     end
 
-    def self.steps(request,modules)
-      values = root(request)
+    def self.steps(request,modules,values = root(request))
       request.last.map do |message|
         receivers = values
         values = Set[UNKNOWN]
@@ -39,7 +38,7 @@ module Chain
         next if gates.empty?
         requests = run[5].fetch(id,[])
         mapped = requests.each_with_index.flat_map { |r,i| PathPrice.keys(id,i,r,false) }
-        paths = requests.flat_map { |request| steps(request,modules) }
+        paths = requests.flat_map { |request| steps(request,modules,block_given? ? yield(request) : root(request)) }
         raise "Unexpected check" unless (mapped - gates).empty?
         (gates - mapped).each { paths << [Set[UNKNOWN],Set[UNKNOWN]] }
         [status(paths),paths]
