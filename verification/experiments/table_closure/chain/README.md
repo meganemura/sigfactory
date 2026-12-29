@@ -5726,3 +5726,14 @@ lexical stores. 29 pairs pass this syntactic screen, allowing at most
 once before storage and return it unchanged. The screen supplies no
 candidate type and does not exclude outside writes, pre-initialization
 reads or nonlocal exits. Defer the sub-40 saving.
+
+### 295. Consumer screens on isolated call results
+
+Run singleton_consumers.rb with eager triples. Intersect recorded
+ordinary-class support for subsequent selectors from request roots
+and direct lexical receiver uses. Among 820 slots, 682 have no
+screened use (577 results, 70 fields, 35 arguments). Four have no
+indexed match, 12 have one, nine have two to five, 113 have more.
+Even the one-to-five screen is below 40. Conditional uses can demand
+different classes on separate paths. Neither a finite receiver set
+nor a free review follows from the snapshot.
