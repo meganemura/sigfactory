@@ -2154,3 +2154,20 @@ One common set retains 28 original decisions, reaches 119 instead of
 over all 14 scenarios is 21 versus 34 originally. This policy sacrifices
 nominal reach. It does not address simultaneous missing categories,
 nor does it establish that any proposed type is safe.
+
+### Value of one advance check
+
+Run chain/information.rb on the four pairs. Assume at most one withheld
+category, a perfectly informative check on one category and no charge
+against the 42 decisions. If absent, the scenario is known and regret
+can be zero. Otherwise use a common set across the remaining scenarios.
+Every pair of remaining scenarios gives a lower bound by averaging
+their two losses. Evaluate all pairs and retain the strongest bound
+for each check.
+
+Only dispatch gives a bound below 19. Checking dispatch yields a lower
+bound of 16, attained by a common set with 126 nominal followers on
+the recorded input order. If dispatch is absent, choose the separate
+61-follower optimum. Thus this check uniquely minimizes worst regret
+in this experiment, reducing it from 21 to 16. A global dispatch check
+may itself require many reviews. No such check has been implemented.
