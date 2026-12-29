@@ -3307,3 +3307,25 @@ For updated ceilings pass PaidFormal.gather runs to PaidLimits.prepare,
 then PaidLimits.trials and JointLimits.trials. A newly explicit dependency
 remains charged even in a free-stop trial, so the updated joint ceiling
 can fall. No RBS contract has been made free.
+
+### Are missing callers in templates?
+
+Run entry_limits.rb then view_limits.rb on the paid formal graph.
+Of the 74 residual parameters, 55 have a view token (+63 ceiling),
+one only a support token (+1) and 18 neither (+20). For 46 there
+is a same-name ERB send with compatible syntax. Four have only
+other calls and five no parsed call. The screen skips broken extracts
+and never renders a template. A match in text or a call on an unrelated
+object cannot justify passing an argument to this definition.
+
+| Trial | All | Without action results | Product untyped |
+| --- | ---: | ---: | ---: |
+| Current | 1275 | 1003 | 255 |
+| Grant all 46 | 1327 | 1055 | 275 |
+| Free values and one check per app and message name | 1292 | 1020 | 256 |
+
+The last row intentionally undercharges individual call checks by
+sharing across occurrences, owners and parameters. It bounds this
+screened subset if each new send requires an independent review and
+no existing fees disappear. Even that ceiling adds only 17. Defer
+this path. Neither optimistic trial changes the accepted score.
