@@ -21,6 +21,7 @@ ruby "$d/chain/permit_test.rb"
 ruby "$d/chain/params_test.rb"
 ruby "$d/chain/request_test.rb"
 ruby "$d/chain/reads_test.rb"
+ruby "$d/chain/pass_test.rb"
 (cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"

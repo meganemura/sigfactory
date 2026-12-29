@@ -50,6 +50,7 @@ module Chain
       consumers = {}
       sends = []
       arguments = []
+      @eligible = Set.new
       defs.each do |context, bodies|
         owner, singleton, _ = context
         next if singleton || !bodies.one?
@@ -78,6 +79,7 @@ module Chain
                              elsif parameters.key?(dest) && parameters.fetch(dest).size == outer.arguments.size &&
                                    !enclosing.block && !enclosing.safe_navigation? &&
                                    outer.arguments.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) }
+                               @eligible << call.location.start_offset
                                :positional
                              else
                                :complex

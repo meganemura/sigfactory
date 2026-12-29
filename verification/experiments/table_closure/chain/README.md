@@ -356,3 +356,13 @@ syntactic chains rooted at params. These structurally support 75 of
 750 targets. The chains may include later sends whose results do not
 share the input bound. Counts of matched lexical sites and structural
 inputs have different populations. Neither establishes dispatch coverage.
+
+Run pass.rb with the same arguments as reads.rb. It
+replaces only the eligible argument edges with one symbolic bound.
+All competing incoming edges remain mandatory. The 19 occurrences
+reach 14 distinct parameter slots. Supplying the bound unlocks eight
+of those slots and two further parameters, all in one application.
+No method result or field becomes structurally available. The six
+blocked slots have six unresolved source edges and one local binding
+stop. These are dependency counts, with types erased. An external
+bound on a collection of values does not imply a single concrete tag.
