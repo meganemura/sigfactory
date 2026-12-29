@@ -17,6 +17,8 @@ SHOP = {
         before_action :report, if: active
         OPTIONS = { if: :audit_enabled? }.freeze
         before_action :publish, **OPTIONS
+        before_action(**OPTIONS) { @seen = true }
+        before_action(if: active) { @other = true }
         before_action :notify, if: LedgerChecks::ACTIVE
         before_action :read, if: Proc.new { true }
         before_action :remember, if: (-> { true })

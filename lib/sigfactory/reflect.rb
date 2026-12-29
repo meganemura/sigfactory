@@ -6602,7 +6602,10 @@ def self.check_scripts = @check_scripts
         # Resolve arrays, splats and shared options as Rails saw them,
         # including any edits made before registration.
         predicates = others + rest
-        conditions = if root && callback.filter.is_a?(Symbol) && !predicates.empty?
+        # A block is itself executable. Keep its location along with
+        # its predicates so resolving the latter never hides a write.
+        predicates << callback.filter unless callback.filter.is_a?(Symbol)
+        conditions = if root && !predicates.empty?
                        predicates.filter_map do |predicate|
                          case predicate
                          when Symbol then predicate.to_s

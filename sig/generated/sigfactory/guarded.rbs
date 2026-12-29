@@ -330,8 +330,8 @@ module Sigfactory
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
     # the container to another writer before a symbol block iterates.
-    # : (Array[String], Symbol) -> bool
-    def self.literal_receiver?: (Array[String], Symbol) -> bool
+    # : (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
+    def self.literal_receiver?: (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.

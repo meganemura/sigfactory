@@ -994,7 +994,7 @@ end
     )
 
     class ActionCallback
-      # The booted chain gives the names and places of all conditions
+      # The booted chain gives the names and places of all predicates and any filter block
       # or none if any of them cannot be located.
       #: (method: String?, only: Array[String]?, except: Array[String], conditional: bool, ?conditions: Array[String | Place]?) -> void
       def initialize(method:, only:, except:, conditional:, conditions: nil) = super

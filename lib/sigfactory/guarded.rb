@@ -543,7 +543,7 @@ module Sigfactory
       # list can have gained conditions since its assignment.
       options = {} #: Hash[String, Prism::Node?]
       registrations = Set.new #: Set[Integer]
-      known = {} #: Hash[Symbol, bool]
+      known = {} #: Hash[[String?, Symbol], bool]
       writers = Set.new #: Set[String?]
       texts.each do |text|
         next unless text.include?("params") && text.include?("self")
@@ -555,7 +555,19 @@ module Sigfactory
           writers << (name if name && controllers.include?(name))
         end
       end
-      separate = ->(name) { known.fetch(name) { known[name] = literal_receiver?(texts, name) } } #: ^(Symbol) -> bool
+      target = nil #: String?
+      separate = ->(name) do
+        key = [target, name] #: [String?, Symbol]
+        known.fetch(key) do
+          known[key] = if name == :params
+                         writers.none? do |writer|
+                           !writer || !target || code.chain(target).include?(writer) || code.chain(writer).include?(target)
+                         end
+                       else
+                         literal_receiver?(texts, name, known.fetch([target, :params], writers.empty?), target, controllers, code)
+                       end
+        end
+      end #: ^(Symbol) -> bool
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
@@ -608,9 +620,7 @@ module Sigfactory
         # A sibling's request is independent. A shared registration or
         # a write in an ancestor or descendant may see the same request.
         target = node.receiver ? nil : owner
-        known[:params] = writers.none? do |writer|
-          !writer || !target || code.chain(target).include?(writer) || code.chain(writer).include?(target)
-        end
+        separate.call(:params)
         found = effects[[target, method]] ||= Set.new
         [*node.arguments&.arguments, node.block].compact.each do |given|
           case given
@@ -644,13 +654,16 @@ module Sigfactory
           end
         end
       end
-      known[:params] = writers.empty?
-      # Prefer the actual predicates of a named callback to a guess
+
+      # Prefer the actual predicates and block of a callback to a guess
       # from its registration. Include every block on an ambiguous line.
       hosts.each do |host|
         host.callbacks.each do |callback|
           conditions = callback.conditions
-          next unless callback.method && conditions && !conditions.empty?
+          next unless conditions && !conditions.empty?
+
+          target = host.name
+          separate.call(:params)
 
           registered = Set.new #: Set[Symbol?]
           conditions.each do |condition|
@@ -797,12 +810,12 @@ module Sigfactory
         end
 
         source = node.receiver
-        return !separate.nil? && node.name == :params && !node.arguments && separate.call(:params) if !source || source.is_a?(Prism::SelfNode)
+        return !separate.nil? && !node.arguments && (node.name == :headers || (node.name == :params && separate.call(:params))) if !source || source.is_a?(Prism::SelfNode)
         return false unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
 
         if separate && source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
           return true if source.name == :session && %i[to_h to_hash].include?(node.name)
-          return true if source.name == :request && %i[headers params parameters path path_info fullpath original_fullpath url original_url host port query_string request_method remote_ip].include?(node.name)
+          return true if source.name == :request && %i[headers params parameters path path_info fullpath original_fullpath url original_url host port query_string request_method remote_ip user_agent referer referrer content_type media_type protocol port_string subdomain domain host_with_port].include?(node.name)
         end
         DATA_READERS.include?(node.name) && callback_data?(source, separate)
       else false
@@ -813,20 +826,29 @@ module Sigfactory
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
     # the container to another writer before a symbol block iterates.
-    #: (Array[String], Symbol) -> bool
-    def self.literal_receiver?(texts, name)
+    #: (Array[String], Symbol, bool, String?, Set[String], Assigned::Code) -> bool
+    def self.literal_receiver?(texts, name, parameters, target, controllers, code)
+      data = ->(reader) { reader == :params && parameters } #: ^(Symbol) -> bool
       written = false
       texts.each do |text|
         next unless text.include?(name.to_s.delete_prefix("@"))
         return false if text.match?(/\b(?:attr_accessor|attr_writer|instance_variable_set)\b/)
 
-        pending = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        pending = [] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
+        Trees.parse(text).value.statements.body.each do |statement|
+          if target && statement.is_a?(Prism::ClassNode) && statement.constant_path.is_a?(Prism::ConstantReadNode)
+            other = "::#{statement.constant_path.name}"
+            next if controllers.include?(other) && !code.chain(target).include?(other) && !code.chain(other).include?(target)
+          end
+          pending << [statement, nil, nil]
+        end
         while (pair = pending.pop)
-          node, parent = pair
+          node, parent, outer = pair
           case node
           when Prism::InstanceVariableReadNode
             next unless node.name == name
             return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !parent.arguments
+            return false unless outer.is_a?(Prism::StatementsNode) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map clear].include?(parent.name)
           when Prism::InstanceVariableWriteNode
             if node.name == name
               value = node.value
@@ -834,14 +856,14 @@ module Sigfactory
                  (source = value.receiver).is_a?(Prism::InstanceVariableReadNode) && source.name == name
                 next
               end
-              return false unless callback_data?(value)
+              return false unless callback_data?(value, data)
 
               written = true
             end
           when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
             return false if node.name == name
           end
-          node.compact_child_nodes.each { pending << [_1, node] }
+          node.compact_child_nodes.each { pending << [_1, node, parent] }
         end
       end
       written
