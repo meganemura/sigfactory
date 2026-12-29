@@ -7417,3 +7417,22 @@ Neither one site nor recorded agreement excludes unknown callers.
 No added type assumption, waiver, guard or credit. Next examine
 receiver evidence at the 22 signatures without merging actuals from
 different calls.
+
+### 415 — Receiver roots at joint entry sites
+
+Run joint_entries.rb as in 414. Inspect each unknown receiver,
+following a single earlier plain local store as a syntactic candidate.
+Keep ambiguous stores, nested scopes and unknown calls unresolved.
+Field routes appear for 21 targets, other explicit sends for 19,
+implicit or explicit self sends for four and formal reads for four.
+Routes can overlap. A lexical slot need not exist in the graph.
+
+Partition by whether any candidate reaches the paid closure. Of
+52/52/31 targets, 12/12/7 have no candidate slot, 30/30/17 have
+candidates only outside the closure and 10/10/7 have a closed route.
+The latter have a paid slot symbol (four), a nullable symbol (four)
+or an unknown conversion result (two). None has independent literal
+evidence. No new finite receiver, waiver or guard. Defer these
+subgroups. Next examine the 37 wider signatures (90 targets) without
+a named site in indexed bodies for registration or forwarding syntax
+that identifies a potential caller outside those bodies.

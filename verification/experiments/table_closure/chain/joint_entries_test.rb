@@ -21,4 +21,10 @@ class JointEntriesTest < Minitest::Test
     refute survey("total(price: item.price, tax: 2)").key?(:matched_pair)
     refute survey("item.total(price: 1, tax: 2)").key?(:match)
   end
+
+  def test_local_receiver_sources_and_rebinding
+    assert survey("x = @cart; x.total(price: 1, tax: 2)").key?(:field)
+    assert survey("x = @cart; x = other; x.total(price: 1, tax: 2)").key?(:rebound)
+    assert survey("cart.total(price: 1, tax: 2)").key?(:self_result)
+  end
 end

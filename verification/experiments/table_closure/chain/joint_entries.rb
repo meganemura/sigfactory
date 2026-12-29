@@ -1,9 +1,59 @@
 # frozen_string_literal: true
 
 require_relative "entry_dispatch"
+require_relative "symbolic_results"
 
 module Chain
   class JointEntries < EntryDispatch
+    def evidence(row,known,paid)
+      @known = known
+      @terms = SymbolicResults.new(row,paid)
+    end
+
+    def receiver_origin(call)
+      key = @owners.fetch(call)
+      node = call.receiver
+      seen = Set.new
+      while seen.add?(node)
+        if block_given?
+          slot = case node
+                 when Prism::InstanceVariableReadNode then field(key,node.name) unless key[1]
+                 when Prism::CallNode
+                   dest = origin(node,key)
+                   method_id(dest) if dest && dest.last != "initialize" && !node.safe_navigation?
+                 end
+          yield slot if slot
+        end
+        case node
+        when Prism::LocalVariableReadNode
+          rows = defs.fetch(key)
+          return :scope unless rows.one? && node.depth.zero?
+          params = rows.first.parameters&.compact_child_nodes || []
+          writes = ResponseRoute.nodes(rows.first).select do |n|
+            n.type.to_s.start_with?("local_variable_") && !(Prism::LocalVariableReadNode === n) &&
+              n.name == node.name && n.location.start_offset < node.location.start_offset
+          end
+          if writes.empty?
+            return :local unless params.any? { |p| p.respond_to?(:name) && p.name == node.name }
+            yield parameter_id(key,node.name) if block_given?
+            return :parameter
+          end
+          return :rebound unless writes.one? && Prism::LocalVariableWriteNode === writes.first
+          node = writes.first.value
+        when Prism::InstanceVariableReadNode then return :field
+        when Prism::CallNode
+          if node.name == :new && (Prism::ConstantReadNode === node.receiver || Prism::ConstantPathNode === node.receiver)
+            return :constructed
+          end
+          return :self_result if !node.receiver || Prism::SelfNode === node.receiver
+          return :other_result
+        else
+          return AllocationPool::LITERALS.key?(node.type) ? :literal : node.type
+        end
+      end
+      :cycle
+    end
+
     def survey_joint(table,entries)
       @owners = {}.compare_by_identity
       defs.each do |owner,rows|
@@ -30,6 +80,15 @@ module Chain
           yield :joint,actual.keys
           status = destination(table,call,key)
           yield status,actual.keys
+          if status == :receiver
+            evidence = :no_slot
+            family = receiver_origin(call) do |id|
+              next unless @known
+              evidence = @known.include?(id) ? SymbolicResults.kind(@terms.terms(id)) : :outside
+            end
+            yield family,actual.keys
+            yield [:evidence,evidence],actual.keys
+          end
           tagged = actual.select { |_,expr| AllocationPool::LITERALS.key?(expr.type) }.keys
           yield :tagged,tagged if tagged.size >= 2
           next unless status == :match
@@ -42,8 +101,9 @@ module Chain
 
     def self.report(data,roots,projects,tables)
       groups = Hash.new { |h,k| h[k] = Set.new }
-      EntryStores.report(data,roots,projects) do |i,_,entries,_|
+      EntryStores.report(data,roots,projects) do |i,_,entries,_,known,chosen|
         scan = new
+        scan.evidence(data[i],known,chosen.filter_map { |app,id| id if app == i }.to_set)
         root = roots[i]
         Dir.glob("#{root}/app/**/*.rb").reject { |f| f.include?("/vendor/") }.each do |file|
           scan.add_file(Prism.parse_file(file).value,file.sub(root,"/runbox/app"))
@@ -52,6 +112,10 @@ module Chain
           groups[label].merge(ids.map { |id| [i,id] })
         end
       end
+      closed = groups.select { |k,_| Array === k && !%i[no_slot outside].include?(k.last) }.values.reduce(Set.new,:|)
+      groups[:closed_any] = closed
+      groups[:no_candidate] = groups[:receiver] - groups[[:evidence,:outside]] - closed
+      groups[:outside_only] = groups[[:evidence,:outside]] - closed
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each do |label,ids|
         p [label,ids.map { |i,id| [i,SignatureFloor.method_key(id)] }.uniq.size,CohortCurve.counts(ids,masks)]
