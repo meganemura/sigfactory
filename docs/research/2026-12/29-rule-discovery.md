@@ -409,3 +409,13 @@ Run `ruby break_race.rb >/tmp/R.lean && lean /tmp/R.lean`. Independently insert 
 On 57,600 panels per consumer over length-four words of nil, false, zero and empty string, all three tests agree with exhaustive insertion. Treating the breaks separately adds 1,632 impossible A and 4,848 impossible B labels per consumer for any, none and all. For one these counts rise to 5,088 and 11,568. At gap zero both alone are possible but only A wins a tie. Shop probes also swap the order and place a truthy return first.
 
 Lean proves all three existential equivalences for independent intervals given a fixed cutoff (first gap where normal short-circuiting has already happened, or beyond the last gap). This abstracts round 43's monotone counts. The proof assumes the cutoff and tie convention. Counts (a) 1, (b) 27, (c) 27, (d) unmeasured. What summary suffices when positions are coupled and corners are infeasible?
+
+## 46. What if the two break positions share a choice?
+
+Run `ruby coupled_race.rb >/tmp/C.lean && lean /tmp/C.lean`. Search 40 representative selectors per result. Five order filters (unrestricted or either direction with or without equality) expose tie sensitivity. Minimize or maximize either coordinate, their minimum or their maximum to test joint versus marginal information. Require every tied optimum to work and an empty selection to predict absence.
+
+Training on 144 two-world panels for any over length-two Boolean words leaves two equivalent selectors each for A and B and one for normal. Among pairs with A first including ties, minimize A. Among pairs with B strictly first, minimize B. In either group minimizing the smaller coordinate is identical. For normal maximize the smaller coordinate across all feasible pairs. Retain at most three feasible witnesses.
+
+All survivors transfer to 4,480 three-world panels per method over length-three words of zero and nil. Using independent interval bounds instead adds 94 A, 588 B and 431 normal labels for each of any, none and all. For one these counts are 162, 648 and 422. In Shop, gaps (0,1) or (1,0) around a truthy event allow either payload. Combining the marginal maxima invents (1,1) and a normal true return.
+
+Lean proves preservation for any feasible subset covering each eligible pair by an equally good or better eligible representative under the selected score. Finite extrema supply this premise when present. The proof assumes a common cutoff across worlds and does not certify a Ruby selector implementation. Counts (a) 1, (b) 27, (c) 27, (d) unmeasured. When the cutoff also changes with the shared choice, can a relative score replace absolute gap positions?

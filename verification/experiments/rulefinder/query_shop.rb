@@ -212,3 +212,9 @@ raise unless results == [:payload, :payload, false]
 raise unless [:a, :b, tea].any? { |x| break x } == :a
 raise unless [:b, :a, tea].any? { |x| break x } == :b
 raise unless [tea, :b, :a].any? { |x| break x if x != tea; x } == true
+
+coupled = [[:a, tea, :b], [:b, tea, :a]].map do |events|
+  events.any? { |x| break x unless x == tea; x }
+end
+raise unless coupled == [:a, :b]
+raise unless [tea, :a, :b].any? { |x| break x unless x == tea; x } == true
