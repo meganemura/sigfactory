@@ -7334,3 +7334,25 @@ enough types. Change the question to joint coverage at method entry:
 how many of the 452 belong to the same signatures, and can one
 independent entry contract constrain several parameters and stores?
 Keep guard counts separate and unknown callers open.
+
+### 411 — Entry concentration and direct parameter stores
+
+Run entry_stores.rb with source, graph project and audit project per
+app. At fixed payments the 452/452/200 forced parameters from 410
+group into 323 app-local signatures. Width counts only these targets:
+230 singles, 66 pairs, 22 triples, three groups of four and two of
+six. Even perfect evidence for all 93 wider groups covers 222/222/109.
+At least 22 of the singles must also be covered to reach the necessary
+244. A signature group is not a unit of payment.
+
+Screen plain instance variable writes from a same-name local read
+in a unique instance method body. Eleven parameter targets match,
+eight in wider groups. This syntax may include rebound or shadowed
+locals. Nine open fields match. Granting all 452 together in the
+unchanged graph adds 32/32/18 beyond those grants: 23/23/11 other
+parameters, these nine fields (9/9/7), and no returns. The 23 were
+counted directly in the all-parameter experiment in 410. Field identity
+overlap does not prove an individual causal link. Defer the sub-40
+store route. No new assumption, guard or score credit. Next separate
+the 230 singles by entry shape and independent default evidence, keeping
+explicit supplies and unobserved callers open.
