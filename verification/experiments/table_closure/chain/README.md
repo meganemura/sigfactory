@@ -3697,3 +3697,28 @@ splits into individual ceilings of 35, 33 and 29. No family alone
 reaches 40. A nullable reader can give nil, a scoped method can
 return a different object and a generated association can be
 overridden. Declaration presence is insufficient to remove a check.
+
+### Is lookup evidence uniform across indexed owners?
+
+Run lookup_limits.rb with the four pairs. Screen the 1300 review
+steps whose paths have a mapped root. Keep contract costs and remove
+only the steps of the trial class. A method name with a single
+recorded owner is a lead, not evidence of complete dispatch coverage.
+
+| Name-level lookup evidence | Steps | Free gain |
+| --- | ---: | ---: |
+| Both source and opaque or alias entries | 770 | 193 |
+| Multiple source locations | 350 | 54 |
+| One owner and source | 115 | 18 |
+| Different owners at one source line | 53 | 6 |
+| No usable source location | 12 | 1 |
+
+Run owner_returns.rb with the RBS directory before the pairs. For
+the 770 mixed-quality steps, 576 have concrete standard signature
+candidates for only some owners, 194 for none and zero for all.
+Removing just the partially covered steps could reach 1432 / 1158 /
+313, but the missing owners prevent this inference. Even full name
+coverage would still require checking applicability and agreement:
+two methods with concrete declarations can return Integer and String
+respectively. Generated definitions sharing a source line can capture
+different values. Keep all these review costs in the measured graph.
