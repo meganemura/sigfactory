@@ -5447,3 +5447,16 @@ Of 40, 17 direct Array/Hash defaults plus one dependent lack element
 or entry types. That leaves 21 scalar entry checks and one structural
 dependent at most, including 15 boolean defaults. Even accepting both
 booleans may reject an intentional nil. Defer this sub-40 screen.
+
+### 269. Independent required argument positions
+
+Run partial_formals.rb. Among 123 targets, 111 have no syntactic
+direct destination in indexed bodies, one lacks a matching position
+and 11 can isolate a position at every direct occurrence despite a
+rejected full layout. Six of the 11 encounter unresolved positions
+when widened to same-name calls. Across all 123, 56 have no name
+match, eight no usable position, 25 partial coverage, 24 full layouts
+and ten complete position-only matches. A leading positional before
+a splat can be identified, but a later splat in keywords may override
+an earlier pair. Neither direct syntax nor same names prove dispatch.
+Defer the 11. These are structural ceilings, including dependents.
