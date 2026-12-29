@@ -19,6 +19,8 @@ class GuardedTest < Minitest::Test
     [%q{return send("h" "ead", :ok)}, %q{return send(["he","ad"].join(""), :ok)},
      "return if send(:performed?)", "return if 1 != 1"].each { refute returns.(_1), _1 }
     ["return if send(:unknown)", "return if 1 != 2", %q{return send(["he","ad"].join("_"), :ok)}].each { assert returns.(_1), _1 }
+    ["return if nil != response_body", "return unless response_body == nil", %q{return send("%s%s" % ["he", "ad"], :ok)}].each { refute returns.(_1), _1 }
+    ["return if nil == response_body", "return unless response_body != nil", "return if performed? != nil"].each { assert returns.(_1), _1 }
     ["return if response.committed?", "return unless response_body.nil?", "return if !response_body.nil?",
      "return true.then { head :ok }"].each { refute returns.(_1), _1 }
     ["return if response_body.nil?", "return unless response.committed?", "return nil&.then { head :ok }",
@@ -83,6 +85,8 @@ class GuardedTest < Minitest::Test
       end
       Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).page_type(page, writes)
     end
+    assert_equal "::Item", loaded.("new\n    done = response_body", "!done.nil?")
+    assert_nil loaded.("new\n    done = performed?", "!done.nil?")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done")
     assert_nil loaded.("new\n    done = blank?", "done")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done.present?")

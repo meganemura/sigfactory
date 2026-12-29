@@ -1224,12 +1224,44 @@ module Sigfactory
         positive_test(receiver)
       end
 
+      # Which expression cannot be nil on this branch? This does not
+      # imply truthiness: performed? can itself return false.
+      #: (Prism::Node, bool) -> Prism::Node?
+      def non_nil_value(test, truth)
+        node = ungrouped_test(test)
+        return unless node.is_a?(Prism::CallNode) && !node.block && !node.safe_navigation? && !@code.may_define?(node.name)
+        receiver = grouped_value(node.receiver) or return
+        unless (args = node.arguments)
+          return receiver if !truth && node.name == :nil?
+          return non_nil_value(receiver, !truth) if node.name == :!
+          return
+        end
+        return unless args.arguments.one? && node.name == (truth ? :!= : :==) && !@code.may_define?(:==)
+
+        right = grouped_value(args.arguments.first)
+        return receiver if right.is_a?(Prism::NilNode)
+
+        right if receiver.is_a?(Prism::NilNode)
+      end
+
+      #: (Prism::Node?) -> bool
+      def response_body_read?(node)
+        node.is_a?(Prism::CallNode) && node.name == :response_body && !node.arguments && !node.block &&
+          (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && !@code.may_define?(:response_body)
+      end
+
       # A local bound immediately before the test still has the result
       # of performed?, or the method object about to be called. Do not
       # substitute through a block or across intervening assignments.
       #: (Prism::Node, Prism::Node) -> bool
       def saved_response?(previous, part)
         return false unless previous.is_a?(Prism::LocalVariableWriteNode)
+        if response_body_read?(grouped_value(previous.value)) &&
+           ((part.is_a?(Prism::IfNode) && !part.subsequent) || (part.is_a?(Prism::UnlessNode) && !part.else_clause)) &&
+           (branch = part.statements) && branch.body.one? && branch.body.first.is_a?(Prism::ReturnNode)
+          read = non_nil_value(part.predicate, part.is_a?(Prism::IfNode))
+          return true if read.is_a?(Prism::LocalVariableReadNode) && read.name == previous.name
+        end
         return false unless part.is_a?(Prism::IfNode) && !part.subsequent && (body = part.statements) && body.body.one?
 
         exit_node = body.body.first
@@ -1381,13 +1413,13 @@ module Sigfactory
             (responded_on?(node.left, runs_right) || responded_on?(node.right, truth))
         when Prism::CallNode
           receiver = grouped_value(node.receiver)
+          return true if response_body_read?(non_nil_value(node, truth))
           # Rails performs a response when it has a body or the
           # response is committed. performed? itself can be false.
           if receiver.is_a?(Prism::CallNode) && !node.arguments && !node.block && !receiver.arguments && !receiver.block &&
              (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
              !@code.may_define?(receiver.name) && !@code.may_define?(node.name)
             return truth if receiver.name == :response && node.name == :committed?
-            return !truth if receiver.name == :response_body && node.name == :nil? && !node.safe_navigation?
           end
           return responded_on?(receiver, !truth) if receiver && node.name == :! && !node.safe_navigation? && !@code.may_define?(:!)
           if receiver && !node.block && (args = node.arguments) && args.arguments.one? && !@code.may_define?(node.name)
@@ -1442,6 +1474,12 @@ module Sigfactory
         if node.is_a?(Prism::InterpolatedStringNode)
           pieces = node.parts.filter_map { response_string(_1) }
           return pieces.size == node.parts.size ? pieces.join : nil
+        end
+        if node.is_a?(Prism::CallNode) && node.name == :% && !node.block && !@code.may_define?(:%) &&
+           (args = node.arguments) && args.arguments.one? && (array = args.arguments.first).is_a?(Prism::ArrayNode) &&
+           (format = response_string(node.receiver)) && format == "%s" * array.elements.size
+          pieces = array.elements.filter_map { response_string(_1) }
+          return pieces.join if pieces.size == array.elements.size
         end
         if node.is_a?(Prism::CallNode) && node.name == :join && !node.block &&
            (array = node.receiver).is_a?(Prism::ArrayNode) && !@code.may_define?(:join)
