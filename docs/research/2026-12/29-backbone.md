@@ -1234,3 +1234,76 @@ Next, test how much weaker than determinism the condition can be.
 Compare independently recombined output pairs per input with the
 feasible pairs after the second guard. Can a nonrectangular relation
 still preserve every possible post-call type for this guard?
+
+## Which guards tolerate separate output summaries?
+
+Use the two surviving input pairs from the preceding experiment.
+Each has one set of possible (state, type) outputs. There are 16
+sets per input, giving 256 distinct experiments after ignoring the
+two rejected inputs. Each represents 256 of the previous relations.
+
+```sh
+ruby "$b/guard_projection.rb"
+ruby "$b/guard_projection_test.rb"
+```
+
+For each input i let R_i be its output pairs and B_i the Cartesian
+product of its state and type projections. Write L(G,R) for the types
+of rows in R accepted by guard G. The separate forward summary uses
+the union of L(G,B_i). The exact result uses the union of L(G,R_i).
+This baseline keeps each input pair intact.
+
+For the diagonal guard, (a,b,c,d) = (54,42,144,16 empty). The summary
+also invents surviving outcomes in seven empty cases. Thus 207 answers
+are exact. Check every omitted output pair for each extra. Of 160
+single-row additions, 76 preserve the answer and 84 destroy it.
+An addition destroys fixation exactly when the guard accepts its row
+with the other type.
+
+| Required agreement | Exact out of 256 |
+|---|---:|
+| Fixed guard, both inputs together | 207 |
+| Fixed guard, any subset of inputs | 169 |
+| Any guard, both inputs together | 158 |
+| Any guard, any subset of inputs | 100 |
+
+For a fixed guard, every label admitted by a box must have some real
+accepted witness, possibly at another input. For arbitrary input
+subsets, apply this condition per input by selecting one input alone.
+For arbitrary guards, the union of boxes must equal the union of
+relations because a guard can isolate any missing pair. Requiring
+both freedoms forces R_i = B_i for every input. This allows multiple
+outputs, so determinism is sufficient but unnecessary.
+
+### What can be certified from the summary alone?
+
+The 256 experiments yield 100 distinct pairs of boxes. Nineteen allow
+different answers with the same summary. Seven even admit opposite
+singletons. For example, take one active input and output pairs 01
+and 10. Adding 00 fixes the diagonal result at String. Adding 11
+instead fixes it at Integer. Both have the same full box. No procedure
+using only those projections can distinguish them.
+
+For any proposed result set S, delete from each box every guard-passing
+row whose label is outside S. The set S is realizable exactly when
+each remainder still has the original state and type projections and
+their combined guard-passing labels equal S. Necessity follows because
+any realizing relation must be contained in the remainders. For
+sufficiency take the remainders themselves. This also handles S empty.
+
+A label is individually forced if some input containing it accepts
+that label at every available state, or that input has only that label
+and some accepted state. Otherwise its accepted pairs can all be
+deleted without losing a projection. Individual necessity does not
+settle emptiness. A guard accepting every label at state zero and
+none at state one forces a nonempty result from a full box without
+forcing a particular label.
+
+Checked against enumeration for every guard on two binary input
+boxes and on a single two-state, three-label box. These are synthetic
+finite results. Missing application dispatch and effect information
+remain open.
+
+Next, test sequential guards. If two checks each preserve the exact
+type set in isolation, does their conjunction still do so? Find a
+minimal counterexample and a condition for reusing a summary.
