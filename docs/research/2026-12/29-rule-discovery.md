@@ -894,3 +894,13 @@ Run ruby joint_rank.rb with the round 71 roots. Joint, actual, extra-actual, res
 Of 195 keys, 173 have one matched slot, thirteen have two, five have three, two have four, one has eight and one has 22. Four template pair-slot incidences are uncertain across all keys. The 34 here and round 86's 34 use different screens and are not interchangeable. No new eligible key. Defer cache to fetch. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. No grammar or theorem change.
 
 Next measure overlap of the two leaders and their terminal consumers. Test whether a shared bound on normal request values would settle a slot even when scalarity is unavailable. Check shipped request-value and finder contracts first. Keep ambiguous template evidence out of verified counts.
+
+### Round 96 — Can normal completion help without assuming scalar IDs?
+
+Run ruby request_overlap.rb with the round 71 roots. Request overlap and joint tests passed. Keep the round 95 keys. All four matched find writes overlap lookup writes, leaving 22 distinct matched slots including seven actuals (one uncertain ERB). The fourth source-only screen has 28 distinct targets, no overlap under its narrower path definitions. No product conclusion follows for them.
+
+The fifteen matched writes end at find (four), OR (two), a raw lookup (one), a direct conversion (three), or another operation (five). RequestValues already supplies a conditional union for arguments, including arrays, uploads, nil and nested parameters. It does not make an arbitrary field read scalar. The shipped finder overloads do not cover this entire domain with a concrete result. For a single primary key, scalar and list inputs can yield different shapes. Normal completion alone does not choose one.
+
+The three conversion fields contain eight indexed writes: four integer literals and four to_i calls recognized on isolated RHS text by the shipped RequestConversions detector. Given the standard request domain and conversion dispatch, normal writes agree on Integer without scalarity. This is existing behavior at expression level, not proof of field initialization, full-file eligibility, or all writes. No new credit or specialization. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
+
+Move to the 70 receiver diagnostics from round 88. Align the named receiver expression and its immediate consumer, then union identical keys with the joint ranking. Check whether a different operation now reaches ten before search.

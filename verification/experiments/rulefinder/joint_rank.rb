@@ -37,27 +37,29 @@ class JointRank
   end
 end
 
-if __FILE__ == $PROGRAM_NAME
+def joint_rank(argv)
   results = Hash.new { |h, k| h[k] = ResultSites.new }
   writes = Hash.new { |h, k| h[k] = WriteSites.new }
-  files(ARGV.first) do |file, src, app|
+  files(argv.first) do |file, src, app|
     next unless file.start_with?("app/", "lib/")
     results[app].index(file, src)
     writes[app].index(file, src)
   end
   rank = JointRank.new
   extras = Hash.new(0)
-  rank_slots(ARGV, graph_class: ExtraActual) do |g, pool, unknown, app|
+  rank_slots(argv, graph_class: ExtraActual) do |g, pool, unknown, app|
     unless unknown
+      yield g, pool, nil, nil, nil if block_given?
       g.expanded.each { |key, ids| extras[[*key, :receiver]] += (ids & pool).size }
       g.nested.each { |key, ids| extras[key] += (ids & pool).size }
       next
     end
     code = { "codetriage" => "ct", "writebook" => "wb", "lobsters" => "lo", "campfire" => "cf" }.fetch(app)
     rows = Hash.new { |h, k| h[k] = [] }
-    inventory(File.join(ARGV[1], "#{code}.jsonl")) { |id, row| rows[id] << row.fetch("reason") }
+    inventory(File.join(argv[1], "#{code}.jsonl")) { |id, row| rows[id] << row.fetch("reason") }
     paths = pool.filter_map { |id| rows.fetch(id).first[/\Athe value passed at (.+?):\d+ is untyped/, 1] if id.first == :p }
-    g.load_extra(ARGV.first, app, paths)
+    g.load_extra(argv.first, app, paths)
+    yield g, pool, rows, writes[app], rank if block_given?
     pool.each do |id|
       reasons = rows.fetch(id)
       case [id.first, reasons.map { diagnostic(_1) }.uniq]
@@ -70,6 +72,11 @@ if __FILE__ == $PROGRAM_NAME
       end
     end
   end
+  return rank, extras
+end
+
+if __FILE__ == $PROGRAM_NAME
+  rank, extras = joint_rank(ARGV)
   counts = rank.counts
   p [counts.size, counts.values.map { _1.values.sum }.tally]
   p counts.values.flat_map { |v| v.flat_map { |k,n| [k] * n } }.tally
