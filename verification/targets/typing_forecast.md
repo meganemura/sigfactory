@@ -43,3 +43,28 @@ predictions that could not be attempted. Separate results confirmed by
 minute 30 from later verification. Compare with the same budget under
 the previous selection procedure. A newly allowed rename is a tool
 verdict. Confirm it with an actual edit and tests before relying on it.
+
+## Comparing two 30-minute runs
+
+Start independent writers from the same baseline with the same model,
+effort, tools, time limit and verification rules. Record the actual model
+and effort. Give only the ranked run the plan. Charge selection time to
+each run, including any extra baseline work needed for ranking. Record
+shared preparation separately. Keep the control blind to the plan until
+its edits are frozen.
+
+At minutes 10, 20 and 30 save the edits and the last completed checks.
+Record derived, handwritten and hand-dependent positions, losses, new
+diagnostics, leaks, assumptions, dropped declarations and wrong / reviewed
+samples. Count verified declarations individually. Keep unchecked values
+unknown. Verify the frozen edits fully even if this finishes after minute
+30, recording elapsed time and both sets of results separately.
+
+For each predicted name, use its original list in `requirements`, including
+sources selected in earlier steps. Compare with the positions actually
+retained in each snapshot. Record all, some or none matched, or unknown
+for ambiguous matches. Track skipped and untouched sources separately
+from discarded drafts. Cross-tabulate these groups against rename gains,
+unchanged refusals and unknown outcomes. Keep every prediction in the
+overall comparison. A retained declaration need not resolve a receiver,
+and a gain can come from an unrelated edit.

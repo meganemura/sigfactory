@@ -55,6 +55,7 @@ module TypingForecast
       pending.select! { |_, needs| needs.all? { missing.include?(_1) } }
     end
     excluded = places.size - pending.size - skipped if inventory
+    requirements = pending
     choices = []
     predictions = []
     # Prefer the largest immediate gain per new source, allowing a pair
@@ -70,7 +71,8 @@ module TypingForecast
       predictions.concat(targets)
       pending = pending.except(*targets).transform_values { _1 - sources }
     end
-    { sources: choices, predictions: predictions.sort, skipped: skipped, excluded_by_inventory: excluded, outside_budget: pending.size,
+    { sources: choices, predictions: predictions.sort, requirements: requirements.slice(*predictions.sort),
+      skipped: skipped, excluded_by_inventory: excluded, outside_budget: pending.size,
       limits: "Private leads only. Assumes every selected source resolves its receivers. Verify declarations and rerun rename checks." }
   end
 end

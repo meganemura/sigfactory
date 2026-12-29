@@ -20,6 +20,8 @@ class TypingForecastTest < Minitest::Test
     assert_equal %w[one two], first[:predictions]
     assert_equal 2, first[:outside_budget]
     assert_equal places.keys.sort, trial(places, 2)[:predictions]
+    assert_equal [a, b], trial(places, 2)[:requirements].fetch("both")
+    assert_equal({ "one" => [a], "two" => [a] }, first[:requirements])
     assert_empty trial({ "both" => [a, b] }, 1)[:sources]
     assert_equal [a, b], trial({ "both" => [a, b] }, 2)[:sources]
   end
