@@ -753,6 +753,13 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(method.sub("def test_", "private; def test_"), sends)
     assert_empty review.call(method.sub("ActiveSupport::TestCase", "Object"), sends)
     assert_empty review.call(method.sub("test_missing_label", "test_missing_label(arg)"), sends)
+    repeated = source.sub("Parcel.stubs", "Parcel.stubs(:label).returns('paid')\n    Parcel.stubs")
+    twice = calls.take(2) + calls.drop(1).map { |row| row.merge("start" => row["start"].merge("line" => row["start"]["line"] + 1)) }
+    assert_match(/:4: Review ::Parcel.label.*nil/, review.call(repeated, twice).fetch(0))
+    assert_empty review.call(repeated.sub("'paid'", "nil").sub("returns(nil)\n    Parcel.label", "returns('paid')\n    Parcel.label"), twice)
+    assert_empty review.call(repeated.sub("'paid'", "fetch"), twice)
+    assert_empty review.call(repeated, twice.values_at(0, 2, 3))
+    assert_empty review.call(repeated, twice.values_at(0, 1, 3))
     asserted = lambda do |prefix, suffix = ""|
       rows = calls.take(2) + [calls.last.merge("start" => { "line" => 4, "column" => 4 + prefix.size })]
       review.call(source.sub("Parcel.label", "#{prefix}Parcel.label#{suffix}"), rows)
