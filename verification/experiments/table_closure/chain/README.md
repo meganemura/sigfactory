@@ -3913,3 +3913,29 @@ Only 12 of 50 matching initializer definitions have this syntax.
 The individual mechanisms each gain fewer than 40 even with free
 answers. The union would require both input and result evidence.
 No transfer is admitted.
+
+### Repeated producers at method exits
+
+Run producer_limits.rb. Within each app, inspect unique definitions
+except initialize. Ignore literal alternatives for grouping only.
+Require at least one call and a single selector across the remaining
+screened leaves including explicit returns. For calls exclusively on
+self use the first indexed definition at the lexical owner, grouping
+by destination and location. Other calls use only the selector. Keep
+groups of two or more results. Compare independent free outcome proofs.
+
+| Screen | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| At least one other receiver | 623 | 1840 | 1540 | 450 |
+| Self without matched location | 102 | 1405 | 1132 | 276 |
+| Self with matched location | 359 | 1386 | 1075 | 291 |
+| Of these, groups of 2–6 | 110 | 1348 | 1069 | 287 |
+| Of these, groups of 7+ | 249 | 1334 | 1030 | 266 |
+| Union | 1084 | 2038 | 1698 | 488 |
+
+The widest located groups gain only 38. Defer them. The largest
+remaining opportunity requires resolving receivers. Neither the
+selector nor a lexical lookup fixes dynamic dispatch. Even one
+implementation can return an argument of varying type. A proof must
+also include skipped literal alternatives, safe navigation and exits
+from blocks. No new type or review credit is taken.
