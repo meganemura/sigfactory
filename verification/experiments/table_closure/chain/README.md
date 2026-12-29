@@ -856,3 +856,31 @@ excluded from the packing because its strict ancestor set is empty.
 Thus the respective bounds at 393 decisions are 1,523 and 1,573.
 No other cycle deduction is combined with the packing. These upper
 bounds do not certify attainability, dispatch, or a typed solution.
+
+### Selecting decisions on the relaxed panel
+
+Run `ruby "$d/chain/selection.rb" ROOT...` in panel order. The 302
+original structural answers are outside the search. Count only newly
+reachable non-seeds. Both models still grant all unrepresented work
+for free. Neither estimates the number of sound Ruby signatures.
+
+| Candidate calls | Any input, optimum at 393 | Minimum for 1,574 with any input | Every input, same seeds | Every input, reselected | Every input, upper |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unique supported | 1,523 | 444 | 1,104 | 1,293 | 1,378 |
+| Including ambiguous | 1,573 | 394 | 1,132 | 1,317 | 1,418 |
+
+The greedy search replays each witness from scratch. For any-input
+closure, each reached slot belongs to a single seed's reach. Charge
+selected high-overlap targets once. In the remaining sets charge a
+threshold per seed plus all positive excesses over the threshold.
+Subtract the seed count. At threshold two this gives a constant plus
+the budget, proving the two minimum budgets when combined with replay.
+
+For every-input closure, a target requiring a leaf can follow only
+if that leaf is a seed. Match targets to distinct required leaves,
+or to bounded copies of each leaf. Each decision covers at most the
+copy count among matched targets. The other candidates are counted
+in full. The search also tests fractional charges split over required
+leaves. These bounds leave gaps of 85 and 101. Selection.single,
+Selection.relax and Selection.leaf prove the reachability facts.
+The numerical certificates are checked separately by Ruby.
