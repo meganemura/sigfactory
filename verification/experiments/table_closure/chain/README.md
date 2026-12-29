@@ -5057,3 +5057,30 @@ may require guarding several writes. No checks are installed.
 Support including the guarded row: 366 reach one, 26 two, ten three,
 five four and one six. Union 448, leaving 342 outside guard reach.
 Guards do not prove dispatch. No guarded type enters the score.
+
+### 236. Checkpoint and nil-only sensitivity
+
+Run guard_overlap.rb with the fixed projects and use the current
+product inventory for cohort masks only after choosing candidates.
+All counts are conditional. The separate interface screen remains
+183 and contributes zero to these columns.
+
+| Metric | Without A | A | A and B |
+| --- | ---: | ---: | ---: |
+| Decisions | 393 | 393 | 393 |
+| Definition premises included | 0 | 4 | 4 |
+| Derived | 1296 | 1292 | 1292 |
+| Excluding action results | 1024 | 1020 | 1020 |
+| Product untyped | 262 | 259 | 259 |
+| Logical guard sites proposed | 0 | 0 | 408 |
+| Guard-supported outside derived | 0 | 0 | 298 |
+
+Of 448 guard-supported candidates, 150 overlap A. Reject all 272
+nil-only guards and their dependents. The remaining 136 guards
+cover 191 open inputs and support 146 targets (120 singleton, nine
+pairs, three triples, four quadruples, with overlaps). 123 are outside
+A, including 120 excluding actions and 50 product untyped. These
+hypotheses may reject valid values. No runtime change was made.
+Without A retains the largest score. Next measure the same guard
+support against that baseline and isolate choices that only test
+the object returned by a call without assuming dispatch.
