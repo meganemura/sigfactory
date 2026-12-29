@@ -613,9 +613,10 @@ module Sigfactory
       # : (Prism::Node?, Enumerable[Symbol]) -> bool
       def own_call?: (Prism::Node?, Enumerable[Symbol]) -> bool
 
-      # Whether a callback of the controller may give the variable a value.
-      # : (String) -> bool
-      def given?: (String) -> bool
+      # What the callbacks leave in the variable ahead of the action, nil where
+      # none of them settles it, and otherwise where none may write it.
+      # : (String, String, Array[Results::Assignment], String?) -> String?
+      def given: (String, String, Array[Results::Assignment], String?) -> String?
 
       # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
@@ -631,7 +632,8 @@ module Sigfactory
       # The one write of the variable in a callback's body, where each run that
       # goes on to the action has made it: a statement of the body, or what a
       # statement asks first, as in `(@item = find) or head(:not_found)`. A
-      # rescue that answers the request reaches no action.
+      # rescue that answers the request reaches no action. A `return` in the
+      # value, as in `@item = find || return`, leaves with nothing written.
       # : (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
       def only_write: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
 
