@@ -720,3 +720,12 @@ Of 117 matched slots, 46 overlap receiver screens and 71 are new to the index (5
 * A URL helper into redirect_to at position zero reaches ten uncompared returns, all outside prior screens. Eight have a unique direct tail. A helper result may be irrelevant to the outer return type.
 
 These are opportunities only. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. Next audit the two leaders together for alternate exits, conditional writes and whether the outer result even depends on the inner type before search.
+
+### Round 78 — Is the inner argument necessary?
+
+Run ruby argument_paths.rb with the round 71 roots and both argument tests. Keep round 77 slot keys. For first positional arguments classify unique exits, simple assignment results, explicit returns, nested writes and competing writes. The Shop controls include ||= and a conditional field assignment. This refines coverage only. No new rule or proof.
+
+* Indexed lookup into find: eight uncompared returns end with a plain field assignment whose RHS matches. Ruby returns that RHS normally. Four fields have a single indexed standalone write (one matched), seven have competing writes (two matched), with at least one different expression each. The twelve simple slots include distinct return and field targets even when they share an expression. A standalone write does not establish initialization before every read. The shipped signatures.rb key overloads distinguish scalar from array IDs for a single key. An array of IDs defeats a record-only conclusion. Composite keys, dispatch, model and ID domain remain open.
+* URL helper into redirect_to: eight direct returns, two if tails, all uncompared. The shipped controller_results.json overload gives Integer for accepted options including String, Proc and Array, with an untyped fallback. Argument evidence can enable this existing overload. A URL helper is not uniquely necessary and its name alone proves neither option type nor actual dispatch. No new rule credited.
+
+Three flat rounds. Move past raw argument nesting to the question of whether an argument class can be established statically for the twelve simple find targets. Measure before synthesis, including how many have evidence for a single key and scalar input. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
