@@ -6502,3 +6502,14 @@ remaining 142, lookup using the lexical owner for self, constant
 spelling or scalar syntax gives same-name app/gem locations for all
 sends in 22/17/1. Other 120/111/24 unresolved. Lexical self can be
 overridden and unqualified constants shadowed. No credit.
+
+### 359. Immediate producers behind opaque send receivers
+
+Run opaque_producers.rb with four root/project/probe-directory/gems
+tuples. Among 248, another nested call intervenes for 72/70/51,
+the immediate producer has dynamic receiver syntax for 40/38/21,
+lookup is opaque for 47/47/13 and explicit def matching fails for
+27/27/14. Of 62 remaining, 19 end in memoization, 13 forward calls,
+eight conditionals and four constructor shapes. No literal endpoints.
+Counterfactual lexical lookup does not resolve inherited overrides,
+constant identity or unknown inputs. No credit.
