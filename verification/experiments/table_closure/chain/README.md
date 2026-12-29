@@ -5631,3 +5631,13 @@ name (350 send results, 211 complex, 144 receiver, 86 external),
 once. Top 1/10/50/100 names cover 39/244/495/606 slots. 42 names
 span multiple categories and account for 333 slots. These are
 lexical counts. Neither block semantics nor dispatch is inferred.
+
+### 286. Unions of explicit core returns on singleton sends
+
+Run singleton_unions.rb. In the 820 isolated call targets, at least
+one terminal name is absent from the locked core instance declaration
+index for 459. Another 328 are unknown or outside the scalar screen.
+18 admit one scalar, eight more admit scalar unions and seven more
+allow nil. Retain aliases as unknown. Even all 33 fall below 40.
+This is only a hypothesis for B. Neither contract truth nor dispatch
+is assumed, and an override could return an unrelated value.
