@@ -406,6 +406,22 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_a_stub_group_can_have_a_literal_type_but_no_skip_metadata
+    eligible = lambda do |args|
+      group = Prism.parse("RSpec.describe(#{args}) do; end").value.statements.body.first
+      CheckHand.stub_group?(group)
+    end
+    assert eligible.call("Parcel")
+    assert eligible.call("Parcel, type: :model")
+    refute eligible.call("skip: true")
+    refute eligible.call("*args, type: :model")
+    refute eligible.call("{ skip: true }, type: :model")
+    refute eligible.call("Parcel, skip: true")
+    refute eligible.call("Parcel, type: :model, skip: true")
+    refute eligible.call("Parcel, type: chosen")
+    refute eligible.call("Parcel, **options")
+  end
+
   def test_true_false_and_nil_match_their_own_classes
     literals = { "true" => "TrueClass", "false" => "FalseClass", "nil" => "NilClass" }
     literals.each do |source, matching|

@@ -535,7 +535,7 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"
-          RSpec.describe ParcelProbe do
+          RSpec.describe ParcelProbe, type: :model do
             it "changes the status" do
               allow(ParcelProbe).to receive(:state).and_return(:paid)
               ParcelProbe.state
@@ -557,6 +557,12 @@ class DraftHelpersShopTest < Minitest::Test
             before { skip "disabled" }
             it "never reads a replacement after a skip" do
               allow(ParcelProbe).to receive(:label).and_return("open")
+              ParcelProbe.label
+            end
+          end
+          RSpec.describe ParcelProbe, type: :model, skip: true do
+            it "does not use this replacement" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
               ParcelProbe.label
             end
           end

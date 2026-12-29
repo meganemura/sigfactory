@@ -1,0 +1,1 @@
+- Draft checks review RSpec stub results in groups with a literal `type:` symbol and no other metadata.
