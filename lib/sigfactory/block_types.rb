@@ -84,6 +84,28 @@ module Sigfactory
       [found.sort_by { _1.lines.first }, written(text, edits)]
     end
 
+    # A change to the elements cannot change what this yield gives.
+    # Ask only about a def whose entire result is the iterator's call
+    # and whose receiver stands independently of those elements
+    # (CalledEnds). The caller still checks that the iterator keeps self,
+    # that no other code gets the block, and that self is handed whole.
+    # @rbs node: Prism::DefNode
+    def self.yields_self?(node) #: bool
+      body = node.body
+      return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      call = body.body.first
+      return false unless call.is_a?(Prism::CallNode) && call.name == :each && !call.arguments &&
+        call.receiver.is_a?(Prism::InstanceVariableReadNode)
+      block = call.block
+      return false unless block.is_a?(Prism::BlockNode) && (inside = block.body).is_a?(Prism::StatementsNode)
+
+      yields = yields_of(node)
+      return false unless yields && yields.one? && (one = yields.first) && inside.body.include?(one)
+      args = one.arguments&.arguments
+      !args.nil? && args.one? && args.first.is_a?(Prism::SelfNode)
+    end
+
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode
     #: (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]

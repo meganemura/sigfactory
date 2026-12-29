@@ -108,6 +108,66 @@ class BlockTypesTest < Minitest::Test
     end
   end
 
+  # Changing the packing history holds the values the block sees, but
+  # cannot change the self that Hash#each keeps for the yield.
+  def packing_list(value, more = "")
+    <<~APP
+      class PackingList
+        def initialize
+          @items = {}
+          @empty = Hash.new { raise }
+          @current = @empty
+          @items[:one] = {label: "parcel"}
+        end
+
+        def pack
+          history = [1]
+          history << "box"
+          @empty = history
+        end
+
+        def each
+          @items.each do |key, item|
+            @current = item
+            yield #{value}
+            @current = @empty
+          end
+        end
+
+        def ready? = true
+      end
+      class PackingNotice
+        def label
+          PackingList.new.each { |list| list.ready? }
+        end
+      end
+      #{more}
+    APP
+  end
+
+  def test_a_yield_of_self_does_not_read_the_changed_elements
+    in_project(packing_list("self")) do |root|
+      sig = written(root)
+      assert_includes sig, "def each: () ?{ (self) -> untyped } -> ::Hash[untyped, untyped]"
+      assert_includes sig, "@items: ::Hash[untyped, untyped]"
+      assert_equal sig, written(root)
+    end
+  end
+
+  def test_the_yield_still_needs_the_same_self_and_nothing_else
+    [
+      packing_list("item"),
+      packing_list("@current"),
+      packing_list("self", "class PackingList; def to_ary = [1, 2]; end"),
+      packing_list("self").sub("yield self", "item.instance_exec { yield self }"),
+      packing_list("self").sub("yield self", "yield self; yield item"),
+      packing_list("self").sub("@items = {}", "@items = {}; @items.define_singleton_method(:each) { |&b| Object.new.instance_exec(&b); self }"),
+      packing_list("self").sub("@items.each", "@items[:one].each")
+    ].each do |text|
+      in_project(text) { |root| assert_includes written(root), "def each: () ?{ (?) -> untyped }", text }
+    end
+  end
+
   # What stays `(?)` has the reason in its comment.
   def test_a_project
     found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]", "in_a_loop" => "", "written_again" => "::Integer | ::String" }

@@ -61,6 +61,14 @@ module Sigfactory
     # : (String) -> [Array[Found], String]
     def self.read: (String) -> [ Array[Found], String ]
 
+    # A change to the elements cannot change what this yield gives.
+    # Ask only about a def whose entire result is the iterator's call
+    # and whose receiver stands independently of those elements
+    # (CalledEnds). The caller still checks that the iterator keeps self,
+    # that no other code gets the block, and that self is handed whole.
+    # @rbs node: Prism::DefNode
+    def self.yields_self?: (Prism::DefNode node) -> bool
+
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode
     # : (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]

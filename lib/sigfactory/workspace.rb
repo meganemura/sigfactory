@@ -6589,6 +6589,7 @@ module Sigfactory
       # the values of its def hold.
       moved = Set.new #: Set[[String, Integer]]
       held_back = Set.new #: Set[[String, Integer]]
+      block_holds = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       definitions = Redefined.definitions(texts)
@@ -6937,7 +6938,19 @@ module Sigfactory
         moved.merge(affected) if affected
         # The defs whose locals or calls the checker may read wrong, though
         # what they give stands apart from that.
-        held_back = reasons.keys.to_set | changed_defs | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
+        other_defs = reasons.keys.to_set | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
+        held_back = other_defs | changed_defs
+        block_holds = doubted | held_back
+        # An iterator may give the block self even where a changed
+        # collection holds the def. Keep the hold on every other use,
+        # and every other reason for holding the block itself.
+        unless yielding_texts.empty? || result_apart.empty?
+          standing = result_apart.select { |place| BlockTypes.yields_self?(collections.doubtful.fetch(place).entry.node) }.to_set
+          unless standing.empty?
+            defs_left, lines_left = collections.without { |place| widened.stands?(place) || standing.include?(place) }
+            block_holds = other_lines | other_defs | defs_left | lines_left
+          end
+        end
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, code_text(_1)] })
         unless current.empty?
           current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached + paged, names + page_names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
@@ -7078,7 +7091,7 @@ module Sigfactory
           # A block's own code may settle more once the checker knows what it is
           # handed, and that is asked again under what then settles, until the
           # types that the decisions stand on are the ones that they give.
-          handed_now = handed_blocks(decisions, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielded)
+          handed_now = handed_blocks(decisions, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, block_holds, called, local_notes.notes, yielded)
           project.locals_at(local_notes.notes)
           handed_now = handed_now.reject { |row| row.types.all?("untyped") }
           if handed_now.to_set != decisions.blocks.to_set
@@ -7380,7 +7393,7 @@ module Sigfactory
         decisions = without_followers(decisions, unbodied, ruled, bodied, around, &hinted) if unbodied && !bodied.empty?
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
-      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, &hinted) if check
+      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, block_holds, called, local_notes.notes, yielding_texts, &hinted) if check
       if check
         exits = lambda do |tried, places|
           project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))

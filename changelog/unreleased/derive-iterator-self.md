@@ -1,0 +1,1 @@
+- A method that yields `self` directly inside an iterator can keep that block parameter type when a change to the collection affects only its contents.
