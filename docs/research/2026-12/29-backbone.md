@@ -1616,3 +1616,53 @@ on all 3876 four-row multisets including duplicates.
 Next, distinguish breaking robustness from breaking a specific fixed
 query. Find the cheapest edits making every pair admit String while
 the whole family still excludes it, without dropping any constraints.
+
+### Minimum widening without changing the query
+
+Run `ruby verification/experiments/keystone_backbone/fixed_widening.rb`.
+Keep every row and the full input domain. Integer always accepts
+every input. Add individual String entries while preserving at least
+one rejection in every input column. A width k miss means every
+k-row intersection is nonempty although the full intersection is
+empty. This exactly models the earlier block propagation since
+Integer keeps every input alive.
+
+For an initially excluded String, such a widening exists iff the
+missing entries contain a matching of size k+1 between rows and
+inputs. Necessity follows by taking a minimal subfamily with empty
+intersection after editing. It has at least k+1 rows. Omitting each
+row yields a distinct witness input rejected by that row, hence an
+originally missing entry. Conversely, in each matched column fill
+all entries except its matched hole. Leave other columns alone.
+Any k rows avoid at least one matched row and share its column.
+Thus the maximum matching size is the smallest check width guaranteed
+to detect exclusion after every widening preserving fixation.
+
+To minimize cost, process one column at a time. Choose any proper
+superset of its support or keep it unchanged, always excluding the
+full row set. Charge the number of additions. Record the cheapest
+cost per union of witnessed k-row subsets. Future column choices
+depend only on which subsets remain uncovered. The final full
+coverage cost is exact. This enumeration is exponential in the number
+of blocks. Checked it and matching feasibility independently against
+single-entry edit paths for both k=2 and k=3 on all 3876 four-row
+multisets over four inputs.
+
+On 1820 distinct four-row families at k=2, (a,b,c,d) =
+(1455,91,274,0) before edits, no cutoff. Of the 1546 fixed cases
+the minimum costs 0 through 5 occurred 91, 414, 585, 349, 96 and
+11 times respectively. No fixed case here was unreachable. With
+duplicates, two empty rows and two universal rows cannot be widened
+to a miss because a witness for the two empty rows would satisfy all.
+For the 91 existing misses, single additions kept 292 and lost 236.
+
+The fixed-query cost exceeded the earlier triangle distance in 838
+families by up to two entries. Take the empty set and {01,02,12}
+where digits are input names. A triangle exists already. The empty
+row needs two additions to intersect all three others, and adding
+0 and 1 there suffices. No single edit to another row helps.
+
+Next, relax the universal Integer assumption. Determine whether
+matching on surviving inputs alone is sufficient when local checks
+can prune inputs, then test a third type where input pruning itself
+may fail.
