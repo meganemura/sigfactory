@@ -186,7 +186,19 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("if ok; s = self; else; t = self; end; s.take(value)").facts[id]
   end
 
+  def test_shared_early_exits
+    id = "m:::Shop#run"
+    calls = "take(external); take(1)"
+    assert_equal Set["::Integer","nil"],infer(calls,callee: "return if ok; x").facts[id]
+    assert_equal Set["::Integer","::String"],infer(calls,callee: 'return x if ok; "s"').facts[id]
+    assert_equal Set["::Integer","nil"],infer(calls,callee: "if ok; return x if done; nil; else; x; end").facts[id]
+    assert_nil infer(calls,callee: "return external if ok; x").facts[id]
+    assert_nil infer(calls,callee: "x = external; return 1 if ok; x").facts[id]
+    assert_nil infer(calls,callee: "return x, 1 if ok; x").facts[id]
+  end
+
   def test_branch_projection
+
     id = "m:::Shop#run"
     calls = "take(external); take(1)"
     assert_equal Set["::Integer","nil"],infer(calls,callee: "x if ok").facts[id]

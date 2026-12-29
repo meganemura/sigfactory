@@ -76,13 +76,27 @@ module Chain
       fetch_types(token)
     end
 
-    # Only inspect a single expression with no writes or escaping control.
+    # Cache the exit expressions, never the caller-specific actuals.
+    def projection_exits(d)
+      return unless Prism::StatementsNode === d.body && d.parameters
+      return unless d.parameters.compact_child_nodes.all? { |p|
+        Prism::RequiredParameterNode === p || Prism::RequiredKeywordParameterNode === p
+      }
+      nodes = ResponseRoute.nodes(d.body)
+      return if nodes.any? do |n|
+        n.type.to_s.match?(/write|target/) ||
+          %i[block_node lambda_node def_node class_node module_node singleton_class_node
+            rescue_node ensure_node retry_node break_node redo_node].include?(n.type) ||
+          (Prism::CallNode === n && %i[eval binding local_variable_set].include?(n.name))
+      end
+      (nodes.grep(Prism::ReturnNode) + [d.body.body.last]).uniq
+    end
+
     def projected_exit(expr,bindings)
       case expr
       when nil then Set["nil"]
       when Prism::StatementsNode
-        throw :unknown unless expr.body.one?
-        projected_exit(expr.body.first,bindings)
+        projected_exit(expr.body.last,bindings)
       when Prism::IfNode, Prism::UnlessNode
         other = Prism::IfNode === expr ? expr.subsequent : expr.else_clause
         projected_exit(expr.statements,bindings) | projected_exit(other,bindings)
@@ -140,30 +154,14 @@ module Chain
       throw :unknown unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
       bindings = nominal_bindings(d.parameters,call)
       throw :unknown unless Hash === bindings
-      # A direct projection preserves the type of this particular actual.
-      # Defaults can reassign a formal before the body starts.
-      if Prism::StatementsNode === d.body && d.body.body.one? &&
-          d.parameters && d.parameters.compact_child_nodes.all? { |p|
-            Prism::RequiredParameterNode === p || Prism::RequiredKeywordParameterNode === p
-          }
-        expr = d.body.body.first
-        if %i[if_node unless_node case_node].include?(expr.type)
-          nodes = ResponseRoute.nodes(expr)
-          safe = nodes.none? do |n|
-            n.type.to_s.match?(/write|target/) ||
-              %i[block_node lambda_node def_node return_node rescue_node ensure_node].include?(n.type) ||
-              (Prism::CallNode === n && %i[eval binding local_variable_set].include?(n.name))
-          end
-        else
-          safe = Prism::LocalVariableReadNode === expr ||
-            (Prism::ReturnNode === expr && expr.arguments&.arguments&.one? &&
-             Prism::LocalVariableReadNode === expr.arguments.arguments.first)
+      @projection_cache ||= {}
+      exits = @projection_cache.fetch(d) { @projection_cache[d] = projection_exits(d) }
+      if exits
+        @needs << :body_identity << :ordinary_control
+        projected = catch(:unknown) do
+          exits.reduce(Set.new) { |out,expr| out | projected_exit(expr,bindings) }
         end
-        if safe
-          @needs << :body_identity << :ordinary_control
-          projected = catch(:unknown) { projected_exit(expr,bindings) }
-          return projected if projected
-        end
+        return projected if projected
       end
       fetch_types(method_id(dest))
     end

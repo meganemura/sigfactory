@@ -8966,3 +8966,15 @@ candidates and three had implicit receivers. Eight candidate constants
 across all inputs, none promoted. Fixed four retained 395 + 949, 1072
 excluding actions, 266 currently untyped and 12 scored contracts. No
 changed concrete results. Legacy 1300.
+
+### 528 — shared exit expressions with caller-specific arguments
+
+Cache each eligible definition's explicit returns and tail expression.
+Substitute actuals separately at each call and require every exit to be
+known. Reject writes, optional parameters, escaping scopes and handlers.
+Shop covers early nil, nested exits, different actuals, unknown arms,
+reassignment and multiple return values. Two definitions reached the
+multi-exit cache on four fixed inputs. The same 395 base and 949 followers
+remained (1072 excluding action returns, 266 currently untyped), 12
+contracts, unchanged concrete results and legacy 1300. Three rounds of
+shared returns produced no gains. Move to the 136 external-call stops.
