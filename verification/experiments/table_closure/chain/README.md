@@ -463,3 +463,25 @@ In the earlier pilot 35 setter and 12 indexed edges gave six conditional
 answers. Four agreed exactly with simple reference tags and two literal
 truth values were narrower than a Boolean reference. None propagated
 further. All counts exclude decisions and no signatures were written.
+
+## Preserving a receiver
+
+Run preserve.rb with one source root and its reference project.
+Hypothesize that a selected implementation returns its receiver on
+ordinary completion. Restrict tap and each to literal blocks with no
+syntactic break, and freeze and itself to calls without blocks.
+Exclude safe navigation and argument lists. The check cannot rule out
+all nonlocal control flow or overrides. In particular, arbitrary each
+implementations need not return self. Preserve.exact separates ordinary
+and escaping results in this abstract model and gives a counterexample
+to ignoring the latter.
+
+The initial scan saw 17 candidate tap edges, 26 each edges and two
+freeze edges, with one more tap rejected for its block shape. The
+combined replay exposed one additional nested freeze. The structural
+forced count fell from 3,426 to 3,420 and downstream reach increased
+from 381 to 387. The each intervention alone achieved those changes.
+All six newly unblocked targets could be reached individually from a
+single producer with types erased. No new typed target was obtained
+from source closure or by restoring eligible simple reference inputs
+one at a time on those dependencies in the earlier pilot.
