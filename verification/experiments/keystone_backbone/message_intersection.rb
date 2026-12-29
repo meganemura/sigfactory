@@ -17,8 +17,8 @@ class MessageIntersection
     end
   end
 
-  def initialize(source)
-    @scan = Chain::Source.new.initialize_mode(%i[branch short_circuit receiver])
+  def initialize(source, scanner: Chain::Source.new)
+    @scan = scanner.initialize_mode(%i[branch short_circuit receiver])
     @scan.scan(Prism.parse(source).value)
     @rows = @scan.build.rows
     @closed = @scan.graph.close

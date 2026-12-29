@@ -2299,3 +2299,67 @@ writes from missing writes and unclosed sources. Test finite
 multi-label propagation through those sources without dropping
 opaque alternatives. Keep the same sites and report joint-only
 changes separately from method-only wins.
+
+### Do finite upstream domains help the 224 open fields?
+
+No new ticket comments at start. Run on the same four static roots.
+
+```sh
+ruby "$b/field_domains_test.rb"
+ruby "$b/field_domains.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Keep the 227 demanded fields and the wide inventory of the preceding
+experiment. For the 224 whose earlier forward set was universal,
+classify the immediate edges in priority order. There were 34 fields
+absent from graph rows, 11 marked no visible write, 11 with only
+container stops, 139 with another stop (possibly mixed), 6 with a
+dispatch edge but no stop, and 23 remaining upstream references.
+A missing graph row does not imply absence of runtime writes.
+
+Propagate finite unions to convergence from the full domain. A
+single opaque alternative keeps a union open. Cycles without
+independent closure remain open. Dispatch follows only the original
+closed receiver and otherwise stays unrestricted. Compare leaving
+container literals opaque, treating each as either Array or Hash,
+and retaining its actual syntactic constructor. Unknown writes
+are never dropped. R keeps the same method-name assumptions and
+label inventory. No observed runtime values enter the comparison.
+
+| evidence | a | b | c | d empty | joint only |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| original or union F | 2 | 0 | 225 | 0 | 0 |
+| coarse F | 2 | 0 | 225 | 0 | 0 |
+| literal F | 13 | 0 | 214 | 0 | 0 |
+| R only | 0 | 26 | 67 | 134 | 0 |
+| original or union F and R | 1 | 25 | 67 | 134 | 0 |
+| coarse F and R | 1 | 28 | 64 | 134 | 3 |
+| literal F and R | 10 | 24 | 59 | 134 | 0 |
+
+No cutoffs. F alone needs no successful-call premise. R assumes
+successful calls, stable slot identity and complete modeled method
+names. No field narrowed by propagation alone. Both container modes
+narrowed eleven. Of four coarse container singletons, one Hash was
+already fixed by R. One other Hash and two Arrays were joint only.
+Each agrees with literal F alone. The remaining two Array conflicts
+in addition to the earlier conflict include present?, missing from
+the core inventory. These are model conflicts, not runtime errors.
+
+Adding two unknown implementations to the inventory leaves four
+of the 28 coarse extras and none of the 24 literal extras. All four
+container cases survive adding nil as an extra forward possibility.
+All four lose fixation under an opaque outside write admitting the
+unknown labels or unrestricted dynamic support on known classes.
+Thus the three joint-only cases measure a deliberately coarsened
+baseline. There is no gain over reading the literal kinds.
+
+In Shop a helper genuinely returns either literal kind. Its field
+requires key?, also supported by other inventory classes. The joint
+answer is Hash, even with two outside labels, since neither can
+flow through the helper. Assuming dynamic support on Array destroys
+this result. A separate opaque branch prevents the same conclusion.
+
+Next, trace the 139 other stops and 23 upstream references to the
+first missing source facts. Check whether static constructor and
+local-binding evidence can expose a real multi-label choice on
+the same demanded fields while retaining all unknown alternatives.
