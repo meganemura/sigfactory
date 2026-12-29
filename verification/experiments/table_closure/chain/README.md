@@ -7068,3 +7068,22 @@ and eight include other sends or expressions. Thus no single tail rule
 covers 40. Even the render-only subset needs actual lookup, callback
 selection and result evidence. No waiver. Defer individual subsets.
 Next screen the 135 non-self cases for shared receiver-producing paths.
+
+### 399 — Producer reuse among non-self callback receivers
+
+Run callback_sources.rb with the callback_hosts arguments. Follow
+recorded local substitutions and the receiver spine to the first
+lexical slot candidate or unresolved root. Preserve intervening send
+names for classification only. They do not transfer a receiver type.
+
+Of 135/130/57 targets, 33/32/27 reach 29 app-local slot keys.
+26 keys occur once, two twice and one three times. Of 30 open slot
+cases, 19 are direct and 11 have intervening sends. Of three in the
+structural closure, two are direct and one still needs another result.
+Shared keys cover just seven targets, with no proof of equal values.
+39/37/13 start from constant syntax and 50/49/13 from unresolved
+self sends (42 direct and eight through another send or more).
+The remaining 13/12/4 include mixed paths and unhandled syntax.
+No waiver. End the three flat callback rounds. Next ask across
+families whether self sends missing a lexical slot have an inherited
+producer in the recorded chains, including the 50 above.
