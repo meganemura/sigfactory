@@ -14,7 +14,7 @@ class DerivedReportTest < Minitest::Test
 
   def test_json_records_both_denominators_and_preserves_sites
     rows = [Sigfactory::CoreObservations::Row.new(
-      "ivar", "Cart", "@count", "::Integer", nil, "havoc", ["H_checker_site"], ["cart.rb:2:@count"]
+      "ivar", "Cart", "@count", "::Integer", nil, "havoc", ["H_checker_site"], ["cart.rb:2:@count"], []
     )]
     @cli.send(:print_derived, rows, json: true)
     ivar, result = @output.string.lines.map { JSON.parse(_1) }
@@ -27,11 +27,12 @@ class DerivedReportTest < Minitest::Test
 
   def test_text_counts_exact_matches
     rows = [Sigfactory::CoreObservations::Row.new(
-      "result", "Cart", "price", "::Integer", "::Integer", "same", [], []
+      "result", "Cart", "price", "::Integer", "::Integer", "same", [], [], ["deriveResult"]
     )]
     @cli.send(:print_derived, rows, json: false)
     assert_includes @output.string, "result: 1/1"
     assert_includes @output.string, "Cart price: same (no named hypotheses)"
+    assert_includes @output.string, "[deriveResult]"
   end
 
   def test_fresh_report_runs_the_generated_checker_and_restores_signatures

@@ -16,6 +16,9 @@ class CoreObservationsTest < Minitest::Test
     assert_equal ["different spelling or type", "same", "singleton"], rows.map(&:reason)
     assert_equal ["nil | ::Integer", "::Integer", nil], rows.map(&:derived)
     assert_equal "::Integer", variable.type
+    assert_includes rows[0].evidence, "initial nil and all reachable writes"
+    assert_includes rows[1].evidence, "one reachable definition on Cart"
+    assert_empty rows[2].evidence
     assert_empty rows[1].hypotheses
     assert_empty rows[1].sites
   end

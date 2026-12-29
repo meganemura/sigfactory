@@ -14,6 +14,16 @@ comparison and restore the previous signatures afterwards. Add `--json`
 for one record per rule with counts and individual decisions. This can
 take as long as generating the signatures.
 
+A successful answer includes `evidence` even if its spelling differs
+from the existing type. It names the generated rule and the supplied
+reach set for the canonical owner. The closure check concerns that
+table. It cannot establish that every Ruby class is represented.
+`ivarEvidence` ties the emitted union to initial nil and the reachable
+writes. `resultEvidence` establishes the unique reachable definition and
+the exclusion of method aliases targeting that set. These are necessary
+facts about the translated plan. They do not identify a minimal set of
+source dependencies. Unanswered comparisons have empty evidence.
+
 The denominator includes every typed decision for that rule, including
 singleton methods. The current comparison supplies no named hypotheses or
 Steep site types to the derivation. The decisions being compared can still

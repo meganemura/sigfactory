@@ -18,7 +18,8 @@ module Sigfactory
       :derived, #: String?
       :reason, #: String
       :hypotheses, #: Array[String]
-      :sites #: Array[String]
+      :sites, #: Array[String]
+      :evidence #: Array[String]
     )
 
     #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]], ?line_premises: bool) -> Array[Row]
@@ -42,7 +43,7 @@ module Sigfactory
     rescue StandardError, SystemStackError => error
       raise unless targets
       targets.flat_map do |rule, items|
-        items.map { |item| Row.new(rule, item.owner, item.name, item.type, nil, error.class.to_s, [], []) }
+        items.map { |item| Row.new(rule, item.owner, item.name, item.type, nil, error.class.to_s, [], [], []) }
       end
     end
 
@@ -59,9 +60,11 @@ module Sigfactory
         havoc = unknown
       end
       by_key = {} #: Hash[[String, String], String?]
+      canonical = {} #: Hash[[String, String], String]
       key = rule == "ivar" ? "ivar" : "method"
       plan.fetch("queries").zip(answers).each do |query, answer|
         id = query.fetch_values("klass", key)
+        canonical[id] = query.fetch("canon") if answer
         by_key[id] = by_key.key?(id) ? nil : answer
       end
       items.map do |item|
@@ -81,7 +84,22 @@ module Sigfactory
                  else
                    "different spelling or type"
                  end
-        Row.new(rule, item.owner, item.name, item.type, derived, reason, hypotheses, sites)
+        # These are necessary guards of the successful generated rule.
+        # Reach is the supplied table, not a minimal dependency set.
+        evidence = [] #: Array[String]
+        if derived && ["same", "different spelling or type"].include?(reason)
+          owner = canonical.fetch(id)
+          reach = plan.fetch("reach").fetch(owner) { [owner] }
+          evidence << (rule == "ivar" ? "deriveIvar" : "deriveResult")
+          evidence << "closed reach for #{owner}: #{reach.join(", ")}"
+          if rule == "ivar"
+            evidence << "initial nil and all reachable writes"
+          else
+            evidence << "one reachable definition on #{owner}"
+            evidence << "no method alias targeting this reach"
+          end
+        end
+        Row.new(rule, item.owner, item.name, item.type, derived, reason, hypotheses, sites, evidence)
       end
     end
   end
