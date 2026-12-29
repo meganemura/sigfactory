@@ -130,13 +130,15 @@ jobs:
               fi
               # Probes are skipped only when every changed file is known not to
               # reach them. bin/probe loads test_helper.rb and what that file
-              # requires, so under test/ the test files alone are known.
+              # requires. The diagnostic constants and init helpers belong
+              # only to the unit tests, which keep their own full routing.
               probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/ISSUE_TEMPLATE/[^/]+\.md\z|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
+              probes_unread+='|^test/(init_fixture|shop_diagnostics)[.]rb\z'
               # These commands consume the library or inspect the diff.
               # Neither bin/probe nor the generator loads them. Keep the
               # caller tests (including Shop), and keep probes on any
               # change to their inputs, even in the same pull request.
-              probes_unread+='|^bin/(?:business-shop|check-hand|lane|typing-list|typing-loss)\z'
+              probes_unread+='|^bin/(?:business-shop|changelog|check-hand|lane|typing-list|typing-loss)\z'
               if grep -zqvP "$probes_unread" "$paths"; then
                 :
               elif [ "$?" = 1 ]; then
@@ -180,14 +182,14 @@ jobs:
                 esac
               done < "$paths"
               echo "smoke=$smoke" >> "$GITHUB_OUTPUT"
-              # A workflow edit alongside the architecture or proof jobs
-              # still exercises the probe command. None of those jobs'
-              # sources feed the generator. Keep the test matrix separate.
+              # Changing the selector or workflow exercises one shard when
+              # the other edits only affect tests or verification jobs.
+              # Keep the ordinary test matrix and collection independent.
               probe_smoke="$smoke"
-              if grep -zFxq '.github/workflows/ci.yml' "$paths"; then
-                wiring='^([.]github/workflows/ci[.]yml|Archspec[.]rb|bin/lane|test/probes/[^/]+/README[.]md|verification/README[.]md)\z'
-                proofs='^(verification/(architecture|semantics|lean)|lean_to_ruby)/[^/]+\z'
-                if grep -zqvP "$wiring|$proofs" "$paths"; then
+              wiring='^([.]github/workflows/ci[.]yml|test/ci_impact[.]rb)\z'
+              if grep -zqP "$wiring" "$paths"; then
+                checks='^(Archspec[.]rb|test/probes/[^/]+/README[.]md|lean_to_ruby/[^/]+)\z'
+                if grep -zqvP "$wiring|$checks|$probes_unread" "$paths"; then
                   :
                 elif [ "$?" = 1 ]; then
                   probe_smoke=true
@@ -268,13 +270,7 @@ jobs:
       # release order would cost one git log per entry and cannot affect validity.
       - name: Check unreleased entries
         if: steps.paths.outputs.entries == 'true'
-        shell: ruby {0}
-        run: |
-          load "bin/changelog"
-          bad = Dir["changelog/unreleased/*.md"].flat_map do |path|
-            Changelog.problems(Changelog::Entry.new(name: File.basename(path), text: File.read(path)))
-          end
-          abort bad.join("\n") unless bad.empty?
+        run: ruby bin/changelog check-entries
       # Validate the generated files and run Scarp on the same checkout
       # before asking for the test and probe runners. A stale signature
       # used to fail in seconds while the other jobs ran for minutes.
