@@ -29,6 +29,22 @@ theorem send {lib p i s recv k name args block t}
     subst k
     exact dispatch _ _ _ _ _ _ hr ha hb _ _ _ heap anc found _ _ body
 
+-- The class may vary across executions. Coverage is checked at the actual
+-- dispatch state. A list of matching names alone cannot discharge it.
+theorem family {lib p i s recv name args block t}
+    (allowed : ClassId → Prop)
+    (cover : ∀ a rid k, Eval lib p i recv s a (.val (.obj rid k)) → allowed k)
+    (dispatch : ∀ k, allowed k → ∀ a b c rid vs vb,
+      Eval lib p i recv s a (.val (.obj rid k)) →
+      EvalList lib p i args a b vs → EvalOpt lib p i block b c vb →
+      Lookup lib p c k name t) :
+    Returns lib p i s (.call (some recv) name args block) t := by
+  intro u v run
+  cases run with
+  | callRecv hr ha hb heap anc found body =>
+    exact dispatch _ (cover _ _ _ hr) _ _ _ _ _ _ hr ha hb _ _ _ heap anc found _ _ body
+
+#print axioms family
 namespace Shop
 
 def program : Program := ⟨[], []⟩

@@ -70,3 +70,25 @@ empty solutions and has no finite evidence. The trace covers initial nil,
 an intermediate write and a later value. Translation from Ruby execution
 to those paths remains an explicit obligation. Neither theorem verifies
 the scanner or the generated reference inventory.
+
+## Varying receivers
+
+Run family.rb with the same three arguments as trial.rb. For a paired run
+use another private file and append arity as a fourth argument. Buckets 0,
+1 and 2 represent no lexical body, one body and at least two bodies.
+Only previously unresolved receiver edges are changed. The intervention
+requires every normal send to land in the selected instance bodies. Arity
+excludes definite mismatches for simple required-argument lists. Splats,
+forwarding and keyword shapes stay conservative.
+
+Across all four source trees, 908 of 1,057 such send sites had no
+same-name instance body. Of those 908, 712 had another call as receiver.
+The remaining sites had one body in 82 cases and multiple bodies in 67.
+The name-only intervention yielded five extra conditional answers but
+produced a disagreement in a separate signature holdout pilot. An unrelated
+method shared the name and took a different number of arguments. Filtering
+by arity removed that disagreement. Equal arity still cannot establish
+coverage. No experimental answers are exported. Receiver.family permits
+different receiver classes on different executions, provided the class
+set covers every normal object receiver and lookup holds after argument
+and block evaluation for each such class.
