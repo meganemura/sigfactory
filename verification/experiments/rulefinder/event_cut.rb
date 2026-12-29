@@ -10,6 +10,7 @@ puts <<~LEAN
       else gap v (if x == v then skip - 1 else skip) xs + 1
 LEAN
 
+EVENT_RULES = {}
 %i[any? none? all? one?].each do |m|
   train = (0..4).flat_map { |n| [false, true].repeated_permutation(n).to_a }.flat_map do |xs|
     (0..xs.size).map do |i|
@@ -38,6 +39,7 @@ LEAN
   v, skip, offset, missing, normal = fits.first
   raise unless offset == 1 && missing == 1
   op = m.to_s.delete_suffix("?")
+  EVENT_RULES[op] = [v, skip, normal]
   rank = op == "one" ? "(if seen then 0 else #{skip})" : skip
   puts <<~LEAN
     theorem event_#{op} {A : Type} (z : A) (seen : Bool) (xs : List Bool)

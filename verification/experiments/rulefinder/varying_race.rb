@@ -75,10 +75,12 @@ fits.each do |y, ((group, _, dir))|
   guard = { all: "true", le: "decide (x.i ≤ x.j)", gt: "decide (x.i > x.j)" }.fetch(group)
   score = dir == :min ? "delta" : "(fun x => -delta x)"
   puts <<~LEAN
-    theorem selected_#{y} (xs : List World) :
-        (∃ x ∈ xs, race x.k x.i x.j = .#{y}) ↔
+    def choose_#{y} (xs : List World) :=
         (pick #{score} (xs.filter (fun #{group == :all ? "_" : "x"} => #{guard}))).map
-          (fun z => race z.k z.i z.j) = some .#{y} := by
+          (fun z => race z.k z.i z.j)
+    theorem selected_#{y} (xs : List World) :
+        (∃ x ∈ xs, race x.k x.i x.j = .#{y}) ↔ choose_#{y} xs = some .#{y} := by
+      unfold choose_#{y}
       apply witness
       · intro x h
         unfold race at h

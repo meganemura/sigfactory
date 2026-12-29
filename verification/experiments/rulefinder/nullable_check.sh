@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -f "$tmp/Test.lean"; rmdir "$tmp"' EXIT
 ruby query_shop.rb
-for generator in nullable fetch block_fetch yield_index boolean_probes values_at aliases ranks pairs pair_rows endpoints partial filter_end uncertain correlated retained_fetch fallback_bounds shared_bounds interleaved joint requests predicates singleton map_predicates predicate_transfer break_window varying_race event_cut; do
+for generator in nullable fetch block_fetch yield_index boolean_probes values_at aliases ranks pairs pair_rows endpoints partial filter_end uncertain correlated retained_fetch fallback_bounds shared_bounds interleaved joint requests predicates singleton map_predicates predicate_transfer break_window event_selection; do
   ruby "$generator.rb" > "$tmp/Test.lean"
   if [ "$generator" = ranks ]; then ruby groups.rb >> "$tmp/Test.lean"; fi
   if [ "$generator" = requests ]; then ruby reuse.rb >> "$tmp/Test.lean"; fi
