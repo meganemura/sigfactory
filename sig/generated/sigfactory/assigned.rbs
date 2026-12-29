@@ -377,6 +377,16 @@ module Sigfactory
       # : (Symbol, ?in_sight: bool) -> bool
       def may_define?: (Symbol, ?in_sight: bool) -> bool
 
+      # Whether nothing but the defs written in the bodies of the class, of the
+      # classes above it, and of the ones below it gives an object of these a
+      # method of the name: no alias, macro, or `define_method` does, and no
+      # module that the texts write has one, since any of these classes may
+      # mix it in or have it prepended. A def that a second one replaces
+      # counts as one that is not read. A definition on another class is no
+      # doubt.
+      # : (String, Symbol) -> bool
+      def defs_alone?: (String, Symbol) -> bool
+
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
       UNKNOWN: Symbol
@@ -1026,6 +1036,10 @@ module Sigfactory
       # class or of a class the texts derive from it.
       # : (String, Symbol) -> Array[[String, Def]]
       def reached: (String, Symbol) -> Array[[ String, Def ]]
+
+      # Whether the defs that `reached` gives are all that can answer.
+      # : (String, Symbol) -> bool
+      def read_whole?: (String, Symbol) -> bool
 
       # The def of the name above the class, where super goes.
       # : (String, Symbol) -> [String, Def]?

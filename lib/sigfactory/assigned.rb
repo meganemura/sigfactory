@@ -543,6 +543,23 @@ module Sigfactory
         in_sight ? definitions.any? { ClosedWorld.gives?(_1, name.to_s) } : ClosedWorld.may_define?(@files, name.to_s, definitions:)
       end
 
+      # Whether nothing but the defs written in the bodies of the class, of the
+      # classes above it, and of the ones below it gives an object of these a
+      # method of the name: no alias, macro, or `define_method` does, and no
+      # module that the texts write has one, since any of these classes may
+      # mix it in or have it prepended. A def that a second one replaces
+      # counts as one that is not read. A definition on another class is no
+      # doubt.
+      #: (String, Symbol) -> bool
+      def defs_alone?(owner, name)
+        related = family(owner).flat_map { chain(_1) }.to_set
+        given = (@definitions ||= Redefined.definitions(@files)).select { !_1.singleton && ClosedWorld.gives?(_1, name.to_s) }
+        near = given.reject do |one|
+          one.owners&.all? { |each| @classes.key?("::#{each.delete_prefix("::")}") && !related.include?("::#{each.delete_prefix("::")}") }
+        end
+        near.all?(&:def) && near.size == related.count { @classes[_1]&.defs&.key?(name) }
+      end
+
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
       UNKNOWN = :"(a name the text does not spell)" #: Symbol
@@ -1980,6 +1997,10 @@ module Sigfactory
       #: (String, Symbol) -> Array[[String, Def]]
       def reached(klass, name) = @code.family(klass).filter_map { @code.find(_1, name) }.uniq { _1.last.node }
 
+      # Whether the defs that `reached` gives are all that can answer.
+      #: (String, Symbol) -> bool
+      def read_whole?(klass, name) = reached(klass, name).any? && @code.defs_alone?(klass, name)
+
       # The def of the name above the class, where super goes.
       #: (String, Symbol) -> [String, Def]?
       def above(klass, name)
@@ -2323,6 +2344,8 @@ module Sigfactory
           step(node.arguments, state)
           :gone
         when Prism::BlockNode, Prism::LambdaNode
+          # The default of a parameter runs ahead of the body.
+          maybe(node.parameters, state)
           step(node.body, state)
           state
         when Prism::SuperNode, Prism::ForwardingSuperNode
@@ -2379,8 +2402,9 @@ module Sigfactory
 
         # A helper can call the reader before the first write. Where the
         # object is one that `new` made in sight, each def is read below, and
-        # a call of the reader in it counts there.
-        @unsettled << node.location if !at && @verdict.reader? && !still?(node) && !(@inline && @verdict.in_sight? && @verdict.reached(@klass, node.name).any?)
+        # a call of the reader in it counts there, as long as no other method
+        # can answer in place of one.
+        @unsettled << node.location if !at && @verdict.reader? && !still?(node) && !(@inline && @verdict.in_sight? && @verdict.read_whole?(@klass, node.name))
         inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
@@ -2467,6 +2491,7 @@ module Sigfactory
         return unless inline.add?(found)
 
         flow = Flow.new(@verdict, @klass, @name, halts: false, inline:, at: klass)
+        flow.run(found.parameters, false)
         flow.run(found.body, false)
         @unsettled.concat(flow.unsettled)
       end

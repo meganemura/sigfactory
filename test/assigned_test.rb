@@ -699,6 +699,32 @@ end
   # A reader that Ruby writes gives no nil where every class below runs the
   # `initialize` that writes the variable ahead of all else. The type of the
   # variable keeps its nil, since that asks for more.
+  # A method that initialize calls is read whole, though a reader gives the
+  # variable, where no other method can answer in its place.
+  def test_a_method_that_initialize_calls_is_read_for_an_early_read
+    built = lambda do |body, rest = "", owner: "Page"|
+      text = "class #{owner}\n  attr_reader :words\n  def initialize(text)\n    @words = parse(text)\n  end\n  def count = words.size\n#{body}\nend\n#{rest}"
+      Sigfactory::Assigned.built({ "page.rb" => text }).keys.any? { _1.last == "@words" }
+    end
+    plain = "def parse(text) = tidy(text).split\ndef tidy(text) = text.strip"
+    apart = "class Other\n  attr_reader :parse\n  def tidy(text) = nil\n  def self.parse(text) = nil\nend\n"
+    assert built.(plain)
+    assert built.(plain, apart)
+    assert built.(plain, "module Admin\n  class Other\n    attr_reader :parse\n  end\nend\n", owner: "Admin::Page")
+    assert built.(plain, "class Low < Page\n  def tidy(text) = text.strip.downcase\nend\n")
+    assert built.("def parse(text) = self.class.cut(text)\ndef self.cut(text) = text.split")
+
+    ["def parse(text) = text.split.first(count)", "def parse(text, most = count) = text.split.first(most)", "def parse(text, most: @words.size) = text.split.first(most)",
+     "def parse(text) = [text].map { |one, most = count| one[0, most] }", "def parse(text) = ->(one, most = count) { one[0, most] }.call(text)",
+     "def parse(text) = cut(text)\ndef cut(text, most = count) = text[0, most]",
+     "def parse(text) = text.split\ndef loud(text) = text.split.first(count)\nalias parse loud",
+     "def parse(text) = text.split\ndef loud(text) = text.split.first(count)\nalias_method :parse, :loud",
+     "def parse(text) = text.split\ndefine_method(:parse) { |text| text.split.first(count) }"].each { refute built.(_1), _1 }
+    loud = "module Loud\n  def tidy(text) = super.first(count)\nend\n"
+    ["#{loud}class Low < Page\n  include Loud\nend\n", "#{loud}Page.prepend(Loud)\n", "class Low < Page\n  def tidy(text) = text.first(count)\nend\n",
+     "class Low < Page\n  attr_reader :tidy\nend\n"].each { refute built.(plain, _1), _1 }
+  end
+
   def test_a_class_below_that_calls_super_first_leaves_the_variable_built
     built = lambda do |low, body = "@lines = []", rest: "", head: "def initialize"|
       text = "class Other; def go(name) = public_send(name); end; class Cart; attr_reader :lines; #{head}; #{body}; end; #{rest}; end; #{low}"

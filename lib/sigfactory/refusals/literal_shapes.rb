@@ -209,7 +209,7 @@ module Sigfactory
       when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then around = nil
       end
       found = node.compact_child_nodes.flat_map { method_names(_1, around) }
-      found << FilteredLists.over(node.location, around.name.inspect) if around && node.is_a?(Prism::CallNode) && node.name == :__method__ && node.receiver.nil? && node.arguments.nil?
+      found << FilteredLists.over(node.location, "(#{around.name.inspect})") if around && node.is_a?(Prism::CallNode) && node.name == :__method__ && node.receiver.nil? && node.arguments.nil?
       found
     end
 

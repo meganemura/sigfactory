@@ -278,6 +278,8 @@ class BuiltValuesTest < Minitest::Test
         end
 
         def pairs = enum_for(__method__) { 1 }
+        def event = { name:__method__ }
+        def year(text) = text =~ /(\\d+)/ ? $1.upcase : event
         def named = __method__.lenght # wrong
       end
     RUBY
