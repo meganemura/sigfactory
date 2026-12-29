@@ -208,6 +208,8 @@ class GuardedTest < Minitest::Test
     assert held.(receiver.sub("@tags.reset_parcel", "@tags.sort.reset_parcel"))
     mapped = receiver.sub("@tags.reset_parcel", "@tags.map(&:reset_parcel)")
     assert held.(mapped)
+    assert held.(mapped.sub("[]", "'a,b'.split(',')"))
+    refute held.(mapped.sub("[]", "unknown.split(',')"))
     refute held.(mapped.sub("[]", "[self]"))
     refute held.("#{mapped}; def change; @tags << self; end")
     assert held.("before_action { request.path.dup.reset_parcel }")
@@ -239,6 +241,13 @@ class GuardedTest < Minitest::Test
     safe = "before_action :remember, if: -> { @parcel.present? }"
     assert held.(safe)
     assert held.("before_action :remember, if: proc { true }")
+    ["Proc.new { true }", "(-> { true })"].each do |option|
+      assert held.("before_action :remember, if: #{option}")
+      refute held.("before_action :remember, if: #{option.sub('true', 'reset_parcel; false')}")
+    end
+    assert held.("CHECKS = [:active?]; before_action :remember, if: CHECKS")
+    refute held.("CHECKS = [:reset_parcel]; before_action :remember, if: CHECKS")
+    refute held.("CHECKS = []; list = CHECKS; list << :reset_parcel; before_action :remember, if: CHECKS")
     refute held.("before_action :remember, if: proc { reset_parcel; false }")
     assert held.("CHECK = -> { true }; before_action :remember, if: CHECK")
     assert held.("module Checks; ACTIVE = -> { true }; end; before_action :remember, if: Checks::ACTIVE")

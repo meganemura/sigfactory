@@ -562,7 +562,14 @@ module Sigfactory
         options.clear if node.is_a?(Prism::ProgramNode)
         if node.is_a?(Prism::ConstantWriteNode)
           binding_key = "#{nesting}::#{node.name}"
-          options[binding_key] = options.key?(binding_key) || node.value.is_a?(Prism::ArrayNode) ? nil : node.value
+          options[binding_key] = options.key?(binding_key) ? nil : node.value
+        elsif node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+          # A mutable option can escape through any earlier use. The
+          # registration itself is visited before its argument nodes.
+          leaf = "::#{node.name}"
+          options.each do |key, literal|
+            options[key] = nil if key.end_with?(leaf) && literal.is_a?(Prism::ArrayNode)
+          end
         end
         node.compact_child_nodes.reverse_each { pending << [_1, nesting, scope] }
         next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || %i[set_callback rate_limit content_security_policy].include?(node.name)) && !node.name.start_with?("skip_")
@@ -596,7 +603,12 @@ module Sigfactory
               value = option.value
               if owner && (value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode))
                 option_path = value.slice.gsub(/\s+/, "")
-                value = options[option_path.start_with?("::") ? option_path : "#{owner}::#{option_path}"] || value
+                local = option_path.start_with?("::") ? option_path : "#{owner}::#{option_path}"
+                if options.key?(local)
+                  value = options[local] || value
+                elsif value.is_a?(Prism::ConstantPathNode) && !option_path.start_with?("::")
+                  value = options["::#{option_path}"] || value
+                end
               end
               callback_option(value, found, separate)
             end
@@ -614,11 +626,20 @@ module Sigfactory
     #: (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
     def self.callback_option(value, found, separate)
       case value
+      when Prism::ParenthesesNode
+        body = value.body
+        if body.is_a?(Prism::StatementsNode) && !body.body.empty?
+          callback_option(body.body.fetch(-1), found, separate)
+        else
+          found << nil
+        end
       when Prism::ArrayNode then value.elements.each { callback_option(_1, found, separate) }
       when Prism::BlockNode, Prism::LambdaNode then in_callback(value, found, separate)
       when Prism::CallNode
         block = value.block
-        if value.receiver.nil? && %i[proc lambda].include?(value.name) && !value.arguments && block.is_a?(Prism::BlockNode)
+        makes_proc = (value.receiver.nil? && %i[proc lambda].include?(value.name)) ||
+                     (value.name == :new && %w[Proc ::Proc].include?(value.receiver&.slice.to_s))
+        if makes_proc && !value.arguments && block.is_a?(Prism::BlockNode)
           in_callback(block, found, separate)
         elsif value.name == :freeze && !value.arguments && !block && (original = value.receiver)
           callback_option(original, found, separate)
@@ -657,10 +678,10 @@ module Sigfactory
         return false if node.block
 
         source = node.receiver
-        return node.name == :params && !node.arguments if !source || source.is_a?(Prism::SelfNode)
+        return !separate.nil? && node.name == :params && !node.arguments if !source || source.is_a?(Prism::SelfNode)
         return false unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
 
-        if source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
+        if separate && source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
           return true if source.name == :session && %i[to_h to_hash].include?(node.name)
           return true if source.name == :request && %i[headers params parameters path path_info fullpath original_fullpath url original_url host port query_string request_method remote_ip].include?(node.name)
         end
@@ -689,8 +710,6 @@ module Sigfactory
             return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !parent.arguments
           when Prism::InstanceVariableWriteNode
             if node.name == name
-              return false unless node.value.is_a?(Prism::ArrayNode) || node.value.is_a?(Prism::HashNode) || node.value.is_a?(Prism::StringNode)
-
               return false unless callback_data?(node.value)
 
               written = true

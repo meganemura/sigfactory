@@ -3,10 +3,18 @@
 SHOP = {
   "write" => {
     "app/controllers/ledger_controller.rb" => <<~RUBY
+      module LedgerChecks
+        ACTIVE = -> { true }
+      end
       class LedgerController < ActionController::Base
         before_action :count, if: :reset
         before_action { reset }
         before_action :load_total
+        CHECKS = [:audit_enabled?]
+        before_action :record, if: CHECKS
+        before_action :notify, if: LedgerChecks::ACTIVE
+        before_action :read, if: Proc.new { true }
+        before_action :remember, if: (-> { true })
         module Checks
           ACTIVE = -> { true }
         end
@@ -43,9 +51,13 @@ SHOP = {
         def delete(id) = @total = nil
         def strip = @total = nil
         def clear = @total = nil
+        def record = nil
+        def notify = nil
+        def read = nil
+        def remember = nil
         def inspect_total = nil
         def load_total
-          @tags = [" tag "]
+          @tags = " one, two ".split(",")
           @total = 7
         end
         def reset = @total = nil
