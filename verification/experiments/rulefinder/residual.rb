@@ -10,7 +10,10 @@ class Residual < ArgumentPaths
   end
 
   def bind
-    super { |_, _, id, _| @bound << id }
+    super do |call, owner, id, expr|
+      @bound << id
+      yield call, owner, id, expr if block_given?
+    end
   end
 
   def visit(n, owner = nil, method = nil)
