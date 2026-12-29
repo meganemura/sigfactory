@@ -2049,3 +2049,22 @@ percent rounded to nearest. The 393-decision budget leaves 146 unused
 for maximizing followers. The three largest single-stop groups are
 receiver (821), external call (581) and parameter shape (406).
 A reason shared by several rows is not a shared type contract.
+
+### Unknown stopping budget
+
+Run chain/prefix.rb on the same inputs. Compare a single irrevocable
+order against the separate optimum at each budget. Rank additional
+bundles of size at most two by net new followers per decision. Within
+each bundle take the larger immediate gain first. Across disconnected
+components density is a weighted average, so search each separately.
+
+The first two budgets force worst additive regret at least seven.
+Enumerate every within-component pair in its better order. Across
+components the best two singleton scores simultaneously maximize the
+first and second gains. Waiting cannot improve the bound. On both
+datasets the width-two policy attains seven across the whole curve,
+certifying minimax regret here. In the union model its first gains are
+0, 27, 34, 40 and it ends with 312 followers. Width one ends with 274
+and worst regret 43. Starting with the best singleton then committing
+to the pair yields 7, 7, 34, 40. These are empirical policy comparisons
+for symbolic contracts, with no guarantee on unseen graphs.
