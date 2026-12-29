@@ -3832,3 +3832,42 @@ of 2135. Of 1999 nonempty method groups only two cover seven or
 more direct obligations. The calculation even permits counting a
 target in both a signature and an existing bucket. No new free
 evidence has been claimed in any of these trials.
+
+### Can a common calling convention establish results across classes?
+
+Run family_limits.rb, family_contracts.rb, family_shapes.rb and
+family_evidence.rb with the four pairs. Within one app, group distinct
+owners by method name, receiver mode, required and optional positional
+counts, keyword names and requiredness. Exclude rest, block and
+destructured parameters. Require a shared ancestor outside the listed
+generic roots for the common group. These are free complete-target
+ceilings. No type or review is accepted from a name match.
+
+| Candidate set | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| All repeated shapes | 743 | 1770 | 1416 | 412 |
+| Common ancestry excluding constructors | 685 | 1716 | 1362 | 394 |
+| Controller group | 374 | 1468 | 1115 | 305 |
+| Other shared ancestors | 194 | 1451 | 1178 | 327 |
+| Record group | 117 | 1389 | 1117 | 292 |
+| Common ancestor has same selector | 71 | 1357 | 1085 | 285 |
+
+The last group excludes the owners being compared as evidence
+providers. It has 46 results and 25 parameters. The remaining
+common groups contain 278 results from families entirely composed of
+actions and 265 other results plus 71 parameters. Granting the 278
+action results alone reaches 1390 / 1037 / 280. Ignoring an action's
+return at a framework boundary does not establish its Ruby type.
+
+A separate screen compares outcome trees, whole method trees and
+literal source text. The tree key keeps send names, safe navigation,
+assignment mode, selected read names and child structure. Literal
+values may differ, and it is not a semantic equivalence test.
+Matching outcome trees or stronger forms cover 182 targets (+97),
+whole trees or identical text 118 (+57), and identical text 108
+(+55). Of 94 identical-text results, 52 share direct inputs without
+a direct stop or gate. Granting those 52 changes 343 + 953 into
+360 + 936, a net zero. Another 21 still have a stop or review (+24)
+and 21 have different direct rows (+17). Even identical source such
+as a call to price on self can select different implementations.
+An ancestor definition is not a contract for its overrides.
