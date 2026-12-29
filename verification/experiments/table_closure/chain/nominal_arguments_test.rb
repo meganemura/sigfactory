@@ -118,6 +118,10 @@ class NominalArgumentsTest < Minitest::Test
       scan.review_routes.values
     end
     assert_equal [target,target],check.call("x = item; x.price")
+    assert_equal [target,target],check.call("x = item; y = x.price; audit(y); z = y; z")
+    assert_empty check.call("x = item; y = x.price; y = external; y")
+    assert_empty check.call("x = item; y = x.price if ok; y")
+    assert_empty check.call("x = item; y = x.price; binding; y")
     assert_empty check.call("x = item; x.price",Set[["Shop","price"]])
     assert_empty check.call("x = item; x = external; x.price")
     assert_empty check.call("return 1 if ok; x = item; x.price")

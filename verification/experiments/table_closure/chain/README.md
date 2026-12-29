@@ -9113,3 +9113,17 @@ had a typed root and application lookup, four with one value edge and
 one with three. Lookup alone does not establish the returned expression.
 Same 399 + 946, 1073 excluding action returns, 266 currently untyped,
 12 signatures and unchanged concrete results. Legacy 1300.
+
+### 538 — trace returned aliases back to checked calls
+
+Among five typed roots, three terminal calls lacked a verified receiver
+producer, one result passed through a local and one had multiple exits.
+Follow unique dominating assignments from a final local read, preserving
+the controls on reflection, alternate exits and writes. Shop checks an
+alias chain, reassignment, conditional initialization and binding.
+
+Four inputs replaced one review path with a callee dependency. Replay
+still selected 72 reviews. One parameter left the follower set and a
+method entered. Neither was the rewritten row. No concrete type changes.
+Base 399, followers 946, 1073 excluding actions, 266 currently untyped,
+12 signatures, legacy 1300. Next verify receiver-producing calls.

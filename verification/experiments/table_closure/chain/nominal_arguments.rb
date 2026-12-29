@@ -54,6 +54,24 @@ module Chain
       routes.first
     end
 
+    def reviewed_exit(d)
+      body = d.body
+      return unless Prism::StatementsNode === body
+      nodes = ResponseRoute.nodes(d)
+      return if nodes.any? { |n| %i[return_node block_node lambda_node rescue_node ensure_node].include?(n.type) }
+      expr = body.body.last
+      if Prism::LocalVariableReadNode === expr
+        writes = nodes.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
+        locals = dominating_locals(body,writes)
+        while Prism::LocalVariableReadNode === expr
+          write = locals[expr.name]
+          return unless expr.depth.zero? && write && write.location.end_offset <= expr.location.start_offset
+          expr = write.value
+        end
+      end
+      expr if Prism::CallNode === expr && @contexts.key?(expr)
+    end
+
     def apply(row,tree,locations,rbs)
       graph,*rest = super
       @review_routes = {}
@@ -68,11 +86,8 @@ module Chain
         next unless gates.each_with_index.all? { |g,i| g.source == "review:" + JSON.generate([id,0,i]) }
         path = paths.first
         next unless path.kind == :return && path.requires.include?(:free_result)
-        body = ds.first.body
-        next unless Prism::StatementsNode === body
-        call = body.body.last
-        next unless Prism::CallNode === call && @contexts.key?(call)
-        next if ResponseRoute.nodes(ds.first).any? { |n| %i[return_node block_node lambda_node rescue_node ensure_node].include?(n.type) }
+        call = reviewed_exit(ds.first)
+        next unless call
         @needs = Set.new
         @signatures = []
         @rbs = rbs
