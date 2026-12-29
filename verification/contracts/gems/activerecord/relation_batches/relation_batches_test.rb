@@ -29,7 +29,7 @@ class RelationBatchesTest < Minitest::Test
 
   def test_the_relation_the_collection_and_the_model_yield_the_records
     parcel = sheet("Parcel", collection: true)
-    text, report = written("relation_batches", models: [parcel], sources: {}, seen: {}, text: "class ::Parcel\nend\n")
+    text, report = written("relation_batches", models: [parcel], sources: {}, seen: Contracts::RelationBatches::SEEN, text: "class ::Parcel\nend\n")
     assert_equal "class ::Parcel\nend\n", text
     assert parcel.members(:relation).start_with?(FIND_EACH), parcel.members(:relation)
     assert_includes parcel.members(:relation), "{ (::Array[::Parcel]) -> void } -> nil\n"
@@ -44,6 +44,11 @@ class RelationBatchesTest < Minitest::Test
     assert_equal "no conformance ran", report.fetch(:unresolved)
     assert_equal "", parcel.members(:relation)
     assert_equal 0, parcel.entries
+  end
+
+  def test_another_count_stops_the_run
+    counts = Contracts::RelationBatches::SEEN.fetch(:counts).merge("delete none" => [0, 2, nil])
+    assert_raises(RuntimeError) { written("relation_batches", models: [sheet("Parcel", collection: true)], sources: {}, seen: { counts: }) }
   end
 
   # The gem gets the types of the classes Active Record makes for each
