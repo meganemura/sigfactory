@@ -4,11 +4,11 @@ require "test_helper"
 require_relative "../verification/targets/typing_forecast"
 
 class TypingForecastTest < Minitest::Test
-  def trial(places, count)
+  def trial(places, count, inventory: nil)
     rows = places.transform_values do |sources|
       sources.map { |source| ["use.rb", 1, "the receiver is untyped", source, nil] }
     end
-    TypingForecast.plan({ "places" => rows, "tydy_failed" => 0 }, count)
+    TypingForecast.plan({ "places" => rows, "tydy_failed" => 0 }, count, inventory:)
   end
 
   def test_a_shared_blocker_only_counts_once_all_sources_are_selected
@@ -22,6 +22,22 @@ class TypingForecastTest < Minitest::Test
     assert_equal places.keys.sort, trial(places, 2)[:predictions]
     assert_empty trial({ "both" => [a, b] }, 1)[:sources]
     assert_equal [a, b], trial({ "both" => [a, b] }, 2)[:sources]
+  end
+
+  def test_every_required_source_must_be_a_missing_slot
+    inventory = { "files" => { "box.rb" => [
+      { "subject" => "Box#items", "missing" => [{ "slot" => ["result"] }] },
+      { "subject" => "Box.put", "missing" => [{ "slot" => ["key", "item"], "name" => "item" }] },
+      { "subject" => "Box @key", "missing" => [{ "slot" => ["ivar", "@key"] }] }
+    ] } }
+    item = "parameter item of ::Box.put"
+    places = { "a" => [item, "app method ::Box#items returns untyped", "instance variable @key of ::Box"],
+               "b" => [item, "app method ::Box.put returns untyped"], "c" => ["parameter item of ::Box#put"] }
+    report = trial(places, 3, inventory:)
+    assert_equal ["a"], report[:predictions]
+    assert_equal 2, report[:excluded_by_inventory]
+    assert_nil trial(places, 3)[:excluded_by_inventory]
+    assert_raises(ArgumentError) { trial(places, 3, inventory: inventory.merge("provisional" => true)) }
   end
 
   def test_skips_mixed_reasons_and_generated_names

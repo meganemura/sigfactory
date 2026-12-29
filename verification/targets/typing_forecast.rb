@@ -3,6 +3,7 @@
 # Rank leads from a private free_refusals.json before changing signatures.
 # A source is an investigation lead, never evidence for a particular type.
 require "json"
+require "set"
 
 module TypingForecast
   module_function
@@ -23,13 +24,37 @@ module TypingForecast
     end.uniq.sort
   end
 
-  def plan(report, budget)
+  # Use the final typing-list from the same baseline. Match individual
+  # gaps: a missing parameter does not make the return type a candidate.
+  def missing_sources(inventory)
+    raise ArgumentError, "Expected a final typing-list" if inventory["provisional"]
+
+    inventory.fetch("files").values.flatten.flat_map do |row|
+      subject = row.fetch("subject")
+      row.fetch("missing").filter_map do |gap|
+        kind, variable = gap.fetch("slot")
+        case kind
+        when "result" then "app method ::#{subject} returns untyped"
+        when "ivar" then "instance variable #{variable} of ::#{subject.delete_suffix(" #{variable}")}"
+        else
+          "parameter #{gap["name"]} of ::#{subject}" if gap["name"]
+        end
+      end
+    end.to_set
+  end
+
+  def plan(report, budget, inventory: nil)
     raise ArgumentError, "Expected a positive source budget" unless budget.positive?
     raise ArgumentError, "Incomplete rename run" unless report.fetch("tydy_failed").zero?
 
     places = report.fetch("places")
     pending = places.transform_values { required(_1) }.compact
     skipped = places.size - pending.size
+    if inventory
+      missing = missing_sources(inventory)
+      pending.select! { |_, needs| needs.all? { missing.include?(_1) } }
+    end
+    excluded = places.size - pending.size - skipped if inventory
     choices = []
     predictions = []
     # Prefer the largest immediate gain per new source, allowing a pair
@@ -45,12 +70,13 @@ module TypingForecast
       predictions.concat(targets)
       pending = pending.except(*targets).transform_values { _1 - sources }
     end
-    { sources: choices, predictions: predictions.sort, skipped: skipped, outside_budget: pending.size,
+    { sources: choices, predictions: predictions.sort, skipped: skipped, excluded_by_inventory: excluded, outside_budget: pending.size,
       limits: "Private leads only. Assumes every selected source resolves its receivers. Verify declarations and rerun rename checks." }
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "usage: ruby typing_forecast.rb FREE_REFUSALS.json BUDGET" unless ARGV.size == 2
-  puts JSON.pretty_generate(TypingForecast.plan(JSON.parse(File.read(ARGV.first)), Integer(ARGV.last, 10)))
+  abort "usage: ruby typing_forecast.rb FREE_REFUSALS.json BUDGET [TYPING_LIST.json]" unless (2..3).cover?(ARGV.size)
+  inventory = JSON.parse(File.read(ARGV[2])) if ARGV[2]
+  puts JSON.pretty_generate(TypingForecast.plan(JSON.parse(File.read(ARGV.first)), Integer(ARGV[1], 10), inventory:))
 end

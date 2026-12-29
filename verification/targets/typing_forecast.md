@@ -7,9 +7,17 @@ for a paired measurement.
 
 ```sh
 umask 077
-ruby verification/targets/typing_forecast.rb "$before/free_refusals.json" 10 > plan.json
+ruby verification/targets/typing_forecast.rb "$before/free_refusals.json" 10 typing-list.json > plan.json
 ruby -rjson -e 'puts JSON.generate(JSON.parse(File.read("plan.json")).fetch("predictions"))' > predictions.json
 ```
+
+Use the final JSON from `bin/typing-list` for the same baseline. A name
+with even one required source missing from that inventory is counted in
+`excluded_by_inventory` and consumes no budget. This includes places that
+already have an interface and sources whose spelling cannot be matched.
+Omit the third argument to explore all leads, including already typed
+positions. The excluded count is then unknown. Matching a gap does not
+establish that its source is safe to annotate.
 
 Freeze both files before starting. The budget counts distinct source
 descriptions, not minutes or RBS lines. Each step picks the remaining set
