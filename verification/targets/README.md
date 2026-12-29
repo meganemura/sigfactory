@@ -330,6 +330,11 @@ are excluded. A miss is a gain the forecast omitted. A false positive is
 an eligible prediction without a gain. A missing answer is unknown.
 Keep the inputs private. The report prints counts only.
 
+Use `snapshots` for each run’s own allowed and free counts. The counts
+`became_free` and `became_fixed` track changes of scope only when both
+answers are known. A newly free name may still have blockers. An unknown
+answer on one side can also change the totals without a change of scope.
+
 For a 30-minute trial, keep the baseline, time spent generating, active
 editing time, waiting time and latest fully checked result at the deadline.
 Record later verification separately. Compare with a run using the previous

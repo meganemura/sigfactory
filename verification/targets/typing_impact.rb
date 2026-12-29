@@ -55,6 +55,12 @@ module TypingImpact
     names
   end
 
+  def totals(rows)
+    counts = rows.values.tally
+    { free: rows.size - counts.fetch(:unknown, 0) - counts.fetch(:fixed, 0),
+      allowed: counts.fetch(:allowed, 0), unknown: counts.fetch(:unknown, 0) }
+  end
+
   def compare(before, after, predictions = nil)
     raise ArgumentError, "Method inventories differ" unless before.keys.sort == after.keys.sort
     raise ArgumentError, "Empty method inventory" if before.empty?
@@ -67,9 +73,12 @@ module TypingImpact
     current = allowed.call(after)
     gained = current - prior
     report = { asked: names.size, unknown: unknown.size, fixed_either: fixed.size,
+               snapshots: { before: totals(before), after: totals(after) },
+               became_free: fixed.count { after[_1] != :fixed },
+               became_fixed: fixed.count { before[_1] != :fixed },
                common_free: free.size, before: prior.size, after: current.size,
                gained: gained.size, lost: (prior - current).size,
-               limits: "Common free names with both verdicts only. Gem-dependent approvals excluded. Batch effects only." }
+               limits: "Gains and losses use common free names with both verdicts only. Gem-dependent approvals excluded. Batch effects only." }
     unless predictions.nil?
       unless predictions.is_a?(Array) && predictions.uniq == predictions && (predictions - names).empty?
         raise ArgumentError, "Expected unique predictions from the original inventory"

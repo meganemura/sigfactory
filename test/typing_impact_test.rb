@@ -4,6 +4,17 @@ require "test_helper"
 require_relative "../verification/targets/typing_impact"
 
 class TypingImpactTest < Minitest::Test
+  def test_a_changing_denominator_does_not_create_gains
+    before = { a: :fixed, b: :fixed, c: :allowed, d: :unknown, e: :blocked, f: :fixed }
+    after = { a: :blocked, b: :allowed, c: :fixed, d: :allowed, e: :unknown, f: :fixed }
+    report = TypingImpact.compare(before, after, [:b])
+    assert_equal({ free: 2, allowed: 1, unknown: 1 }, report[:snapshots][:before])
+    assert_equal({ free: 3, allowed: 2, unknown: 1 }, report[:snapshots][:after])
+    assert_equal [2, 1, 2], report.values_at(:became_free, :became_fixed, :unknown)
+    assert_equal [0, 0, 0], report.values_at(:common_free, :gained, :lost)
+    assert_equal 1, report[:forecast][:excluded]
+  end
+
   def test_counts_reversals_and_forecast_errors
     before = { a: :allowed, b: :blocked, c: :blocked, d: :fixed, e: :allowed, f: :unknown, g: :on_gems }
     after = { g: :allowed, f: :allowed, e: :fixed, d: :allowed, c: :blocked, b: :allowed, a: :blocked }
