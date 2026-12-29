@@ -4695,3 +4695,16 @@ not proof of instance identity or dispatch. Among complete rows,
 generated Rails readers and scopes account for 66 (26 attributes,
 20 associations, 18 scopes, 2 current). No single subgroup reaches
 40. Test whether a shared generated-definition check covers them.
+
+### 212. Generated-source screening
+
+Run joint_generators.rb. Require a locked package or checkout prefix,
+a readable installed source line matching a generation marker and
+either matching owner and name in model metadata (no types read)
+or a literal symbol under the lexical owner in app model syntax.
+Of 66 paired targets, 21 attributes and 20 associations match
+metadata and 4 scopes match syntax. 17 miss name evidence and 4
+lack the marker. The 45 are a screening ceiling only. A declaration
+can be conditional, a generated method can be overridden, and
+matching an attribute name says nothing about its cast or nilability.
+Keep dynamic definitions unknown.
