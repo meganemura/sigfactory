@@ -1745,3 +1745,15 @@ incremental coverage. One field matches partially, 24 have no recognized
 origin and one has no recorded writer. Among 25 incomplete writer sets,
 seven stop at receivers and five at parameters. Both directions share the
 lookup snapshot. Neither establishes complete writes or actual dispatch.
+
+### Finder argument shape
+
+Seven receiver-only barriers cover ten assignments. Four fields include
+a find with a direct parameter read or a disjunction of such reads. Two
+have only that shape. Across the four sources, 22 of 23 explicit-receiver
+block-free find calls directly assigned to instance variables in scanned
+unique instance methods have that parameter shape. This is syntax, with no
+guarantee of Rails dispatch, request reachability or scalar keys.
+QueryCardinality.lean models normal finder outcomes. An empty array can
+return an empty batch, while a nonempty array can encode a composite key.
+Even perfect receiver identification leaves a scalar-result obligation.
