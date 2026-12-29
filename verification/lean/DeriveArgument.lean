@@ -26,11 +26,11 @@ theorem agreeArgs_mem {t es e} (ok : agreeArgs t es = true) (mem : e ∈ es) :
     · exact ok.1
     · exact ih ok.2 h
 
-theorem deriveArgument_sound {lib p self es e s₁ s₂ v r}
+theorem deriveArgument_value {lib p self es e s₁ s₂ v r}
     (hd : deriveArgument es = some r)
     (covered : e ∈ es)
-    (he : Eval lib p self e s₁ s₂ (.val v)) (anc) :
-    r.holds anc v := by
+    (he : Eval lib p self e s₁ s₂ (.val v)) :
+    ∃ t, r = ofTy t ∧ v.hasTy t := by
   cases es with
   | nil => contradiction
   | cons a rest =>
@@ -41,12 +41,20 @@ theorem deriveArgument_sound {lib p self es e s₁ s₂ v r}
       split at hd
       next ok =>
         cases hd
-        apply ofTy_holds
+        refine ⟨t, rfl, ?_⟩
         apply literalValue _ he
         rcases List.mem_cons.mp covered with rfl | h
         · exact ht
         · exact agreeArgs_mem ok h
       · contradiction
+
+theorem deriveArgument_sound {lib p self es e s₁ s₂ v r}
+    (hd : deriveArgument es = some r)
+    (covered : e ∈ es)
+    (he : Eval lib p self e s₁ s₂ (.val v)) (anc) :
+    r.holds anc v := by
+  obtain ⟨t, rfl, h⟩ := deriveArgument_value hd covered he
+  exact ofTy_holds anc h
 
 example : deriveArgument [] = none := by decide
 example : deriveArgument [.lit .int, .lit .str] = none := by decide
@@ -70,4 +78,30 @@ theorem writeArgument_sound {lib p self es calls e s₁ s₂ v text}
     exact ⟨r, hs, deriveArgument_sound hr (order.mem_iff.mpr covered) first anc⟩
 
 #print axioms writeArgument_sound
+/-- The binding premise tracks values, without supplying a type. Every
+successful read at a reachable annotated write must come from a covered
+single argument. Reassignment and unaccounted callers need separate evidence. -/
+def ArgumentOrigin (lib : LibStep) (p : Program) (inner : Expr) (calls : List Expr) : Prop :=
+  ∀ self s₁ s₂ v, Eval lib p self inner s₁ s₂ (.val v) →
+    ∃ caller e before after, e ∈ calls ∧ EvalList lib p caller [e] before after [v]
+
+private theorem ofTy_injective {a b : Ty} (h : ofTy a = ofTy b) : a = b := by
+  cases a <;> cases b <;> simp_all [ofTy]
+
+theorem argumentGivenSound {lib Γ p reach sub c x₀}
+    (sites : ∀ site ty inner,
+      Expr.given site ty inner ∈ Program.writesReachable reach c x₀ p →
+      ∃ inventory calls, List.Perm inventory calls ∧
+        deriveArgument inventory = some (ofTy ty) ∧ ArgumentOrigin lib p inner calls) :
+    GivenSound lib Γ p reach sub c x₀ := by
+  intro x ts self site ty inner s₁ s₂ v _ mem _ read
+  obtain ⟨inventory, calls, order, derived, origin⟩ := sites site ty inner mem
+  obtain ⟨caller, e, before, after, covered, args⟩ := origin self s₁ s₂ v read
+  have member := order.mem_iff.mpr covered
+  cases args with
+  | cons first _ =>
+    obtain ⟨t, eq, value⟩ := deriveArgument_value derived member first
+    exact (ofTy_injective eq).symm ▸ value
+
+#print axioms argumentGivenSound
 end Sigfactory.CoreRuby.Chain

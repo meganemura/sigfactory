@@ -266,3 +266,18 @@ sources again with fewer library premises. Removing a name from a fixed
 plan alone cannot show that the translator no longer needs it. Every run
 compares Lean and the generated checker. Answers are conditional plan
 results, not counts of matches with inferred application signatures.
+
+### From a caller to an instance variable write
+
+A conditional inventory may also identify a direct write. This requires a
+method body consisting solely of an ordinary instance variable assignment
+from the required parameter. The location refers to one write, never the
+whole instance variable. Other writes and the initial nil still matter.
+
+`argumentGivenSound` proves the Core Ruby checker premise for a variable
+when every reachable annotated write has a matching inventory and every
+successful evaluation of its RHS comes from that inventory. The latter
+condition quantifies over Core Ruby evaluations. The source shape alone
+cannot establish it. In particular the ordinary translator models a local
+read as a literal named `unknown`. Do not annotate that placeholder with
+the inventory answer. The source experiment leaves the plan unchanged.

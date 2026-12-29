@@ -49,4 +49,15 @@ class ArgumentInventoryTest < Minitest::Test
       assert answer("cart.add(7)", source)[:refused], source
     end
   end
+
+  def test_direct_argument_write_only
+    result = answer("cart.add(1)", "def add(n); @count = n; end")
+    assert_equal ["cart.rb", 1, "@count"], result[:direct_write]
+    assert_equal "::Integer", result[:conditional]
+    ["n = nil; @count = n", "@count = other", "@count ||= n", "@count = n.to_s",
+     "@count = n if n", "run { |n| @count = n }", "begin; @count = n; ensure; n = nil; end"].each do |body|
+      refute answer("cart.add(1)", "def add(n); #{body}; end").key?(:direct_write), body
+    end
+    refute answer("cart.add(1)", "def add(n); @count = n; end", hypotheses: []).key?(:direct_write)
+  end
 end

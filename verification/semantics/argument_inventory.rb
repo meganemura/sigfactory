@@ -26,7 +26,7 @@ module ArgumentInventory
         node.compact_child_nodes.reverse_each { |child| pending << [child, enclosing] }
         case node
         when Prism::DefNode
-          defs << node if node.name == name
+          defs << [path, node] if node.name == name
         when Prism::AliasMethodNode
           names = [node.new_name, node.old_name]
           unless names.all? { _1.is_a?(Prism::SymbolNode) && _1.unescaped != name.to_s }
@@ -58,13 +58,26 @@ module ArgumentInventory
         end
       end
     end
-    return { refused: "ambiguous definition" } unless defs.one? && !defs.first.receiver
+    return { refused: "ambiguous definition" } unless defs.one? && !defs.first.last.receiver
 
-    params = defs.first.parameters
+    path, definition = defs.first
+    params = definition.parameters
     return { refused: "unsupported parameters" } unless params && params.requireds.size == 1 &&
       params.requireds.first.is_a?(Prism::RequiredParameterNode) && params.compact_child_nodes.size == 1
 
-    { expressions:, sites:, premise: "H_all_callers_covered:#{name}" }
+    inventory = { expressions:, sites:, premise: "H_all_callers_covered:#{name}" }
+    # A single assignment cannot run earlier statements that rebind the
+    # argument. Never treat the local read in the ordinary plan as typed.
+    body = definition.body
+    if body.is_a?(Prism::StatementsNode) && body.body.one?
+      write = body.body.first
+      if write.is_a?(Prism::InstanceVariableWriteNode) &&
+          write.value.is_a?(Prism::LocalVariableReadNode) &&
+          write.value.depth.zero? && write.value.name == params.requireds.first.name
+        inventory[:direct_write] = [path, write.location.start_line, write.name.to_s]
+      end
+    end
+    inventory
   end
 
   def compare(texts, name, hypotheses: [])
