@@ -1005,6 +1005,9 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(source.sub(":label", ":code"), calls)
     assert_empty review.call(source.sub("Parcel.label", "Parcel.stubs(:label).returns('ok'); Parcel.label"), calls)
     with_hook = ->(hook) { source.sub(/end\n\z/, "  #{hook}\nend\n") }
+    reopened = source + "class ::ParcelTest; setup { skip }; end\n"
+    assert_empty review.call(reopened, calls)
+    assert_equal messages, review.call(reopened.sub("::ParcelTest", "OtherTest"), calls)
     assert_empty review.call(with_hook.call('setup { skip "disabled" }'), calls)
     assert_empty review.call(with_hook.call("def setup; skip; end"), calls)
     assert_equal messages, review.call(with_hook.call("setup { skip if disabled? }"), calls)
