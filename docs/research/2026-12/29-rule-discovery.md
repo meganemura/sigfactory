@@ -76,3 +76,23 @@ Lean's filter_bridge connects arbitrary lists, predicates and natural limits to 
 Run `sh verification/experiments/rulefinder/query_check.sh` from the repository root. Keep all 425 examples, the same six tag definitions and four facts. Replace six within-family targets by all 63 nonempty subsets of the generated tags. Compare guard and target together. All seven original combinations recur, including the optional row. Lean checks all 18 resulting implications, including one uninformative full union. No new method pair is counted.
 
 One of the 11 additions requires only an empty filtered result. If argument shape is unknown within the supported domain, nil or an empty array suffices without source typing. Four splatted argument probes exercise both outcomes. A scalar-only prediction fails already for a zero limit. The tag design and head/take semantics remain human inputs. Cumulative (a) 1, (b) 6, (c) 6, (d) unmeasured. Next, withhold zero limits or empty selections during discovery and test whether Lean catches the resulting overgeneralizations.
+
+## 8. Can a biased training set fool the proof check?
+
+From verification/experiments/rulefinder run the following.
+
+```sh
+sh query_check.sh
+ruby withheld.rb > /tmp/Withheld.lean && lean /tmp/Withheld.lean
+```
+
+Keep all signed cubes and use the tightest observed tag union per supported cube, dropping any literal whose removal preserves that union. This is equivalent to the all-subsets search for the full data. The regression check still sees 7 and 18 guards. Split before deduplication. For each hypothesis failing on held-out cases, emit a proof of its negation using a specific Run witness. Prove the others by cases. The next iteration adds the first counterexample in deterministic rule and input order. Held-out cases become training feedback after the initial test.
+
+| Withheld | Raw held out | Initial rules | Initially refuted | Rows added to recover all 18 |
+|---|---:|---:|---:|---:|
+| Zero limit | 85 | 15 | 4 | 2 |
+| Empty filtered result | 75 | 11 | 8 | 5 |
+| Either | 145 | 6 | 6 | 7 |
+| Source includes foreign element | 350 | 11 | 7 | 8 |
+
+For instance, a typed populated result with a limit need not yield a nonempty array. One retained row and limit zero suffice. Across rounds Lean checks 18 distinct positive proofs and 64 distinct refutations. A refutation exhibits an abstract execution. The Ruby generator supplies a finite list witness separately. No change to dispatch assumptions or counts (a) 1, (b) 6, (c) 6, (d) unmeasured. Can fewer than 12 distinct rows recover all 18 rules?
