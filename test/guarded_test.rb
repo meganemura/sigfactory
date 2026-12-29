@@ -227,7 +227,8 @@ class GuardedTest < Minitest::Test
   end
 
   def test_a_neighbor_can_call_the_action_without_running_its_filter
-    ["try(:show)", "tap(&:show)", "(other = self; other.show)", "forward"].each do |call|
+    ["instance_eval('show')", "Presenter.render(self)", "send_action(:show)", ":show.to_proc.call(self)", "send(:try, :show)", "to_enum(:show).first", "public_send(:send, :try!, :show)",
+     "try(:show)", "tap(&:show)", "(other = self; other.show)", "forward"].each do |call|
       defs = "def show = @parcel.label; def index = #{call}; def forward = try!(:show)"
       text = CHAINED.sub(/def show = nil.*def index = nil/m, defs)
       line = text.lines.index { _1.include?(defs) } + 1

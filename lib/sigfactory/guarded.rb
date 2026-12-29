@@ -1542,17 +1542,31 @@ module Sigfactory
         while (node = pending.pop)
           pending.concat(node.compact_child_nodes)
           case node
-          when Prism::SuperNode, Prism::ForwardingSuperNode then return true
+          when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::SelfNode then return true
           when Prism::BlockArgumentNode
             literal = node.expression
             return true unless literal.is_a?(Prism::SymbolNode)
             called = literal.unescaped.to_sym
           when Prism::CallNode
             called = node.name
-            if BY_NAME.include?(called) || %i[try try! instance_method public_instance_method].include?(called)
-              first = node.arguments&.arguments&.first
+            # A send may name another dispatcher. Follow the arguments
+            # until we know the final name, including deferred calls.
+            arguments = node.arguments&.arguments.to_a
+            offset = 0
+            while BY_NAME.include?(called) || %i[try try! instance_method public_instance_method send_action process_action to_enum enum_for].include?(called)
+              first = arguments[offset]
               return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
               called = first.unescaped.to_sym
+              return true if called == name
+              offset += 1
+            end
+            return true if %i[eval instance_eval class_eval module_eval binding].include?(called)
+            if called == :to_proc
+              symbol = node.receiver
+              return true unless symbol.is_a?(Prism::SymbolNode)
+
+              called = symbol.unescaped.to_sym
             end
           else next
           end
