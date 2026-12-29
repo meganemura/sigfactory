@@ -5860,3 +5860,14 @@ of normal literal exits without needing the identity of self for
 the value. It does not prove that this body is selected. Other rows
 are 108 results, 40 parameters and 67 fields. Keep the conditional
 score unchanged.
+
+### 307. Snapshot agreement for literal bodies
+
+Run base_lookup.rb with eager triples. For all 128 literal results the
+owner lookup matches the indexed definition and source slice. Inspect
+both instance chains of named classes and singleton chains of named
+classes and modules, including extensions. 112 have matching first
+entries throughout those chains, four have a different first entry
+somewhere and 12 have no recorded receiver chain in this screen.
+An override need not change the result type. Anonymous receivers,
+dynamic definitions and unobserved loads remain unknown. No waiver.
