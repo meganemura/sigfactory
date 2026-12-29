@@ -2204,3 +2204,98 @@ sigfactory-1689. Compare forward evidence alone, required methods
 alone and their intersection on identical sites and candidates.
 Separate the successful-call assumption, count new joint-only
 fixations and record dynamic dispatch and method_missing controls.
+
+### Coordinator proposal: forward results crossed with required methods
+
+Checked new ticket comments before starting. Run on the four pinned
+source roots described above, using installed RBS 4.4.0 core declarations.
+
+```sh
+ruby "$b/message_intersection_test.rb"
+ruby "$b/message_intersection.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Reuse Chain::Source with branch, short_circuit and receiver enabled.
+Query the same 183 message result positions as Dispatch, and separately
+all lexical instance fields in unique instance bodies plus field
+endpoints. The populations can overlap. This gives 575 fields, 227
+with demands. The earlier Keystone report used 573 fields and generated
+class inventories. No lookup cache was available here. Neither identity
+of the 227 sites across studies nor reproduction of its 87/78 counts
+is claimed. No application was loaded. Within each comparison, sites
+and the per-application domain are identical for all three treatments.
+
+F is the union of one-step forward outcomes using closed sources and
+literals, splitting bool into true and false. An opaque input or an
+unknown implementation admits the entire domain. Unlike the old
+Graph.close comparison, a singleton of this union counts as forward
+even in the lexical sensitivity run. R requires the same receiver label
+to support all direct ordinary method names recorded at the slot.
+The base inventory includes lexical definition owners, literal types
+and six standard atoms. Count a name as supported if listed directly
+on the lexical instance owner, in its RBS core instance definition or
+on Object. This last fallback assumes ordinary Object behavior.
+The wide inventory adds all 316 RBS core class names with literal
+aliases normalized. The two outside labels in the next widening
+represent distinct possible implementations supporting every name.
+
+Each query enumerates candidate labels independently. A label is a
+joint solution exactly when it belongs to both sets. Excluding the
+sole member leaves no solution. Joint-only fixation requires both
+sets to have alternatives and exactly one common label. These unary
+constraints can also be solved by local intersection. This would be
+a gain over forward-only evidence, not over closure that already
+intersects both directions.
+
+Open implementation lookup, no successful-call premise, F only:
+
+| sites | a | b | c | d empty |
+| --- | ---: | ---: | ---: | ---: |
+| results | 0 | 0 | 183 | 0 |
+| fields | 50 | 0 | 525 | 0 |
+
+Conditional on successful lookup, stable label across demanded uses,
+and completeness of the modeled names, results follow below. R alone
+starts from the whole domain, so its singleton counts as b relative
+to no forward evidence. In both, a requires the F singleton to survive.
+No cutoffs. The final column counts only b absent from R alone.
+
+| sites | inventory | evidence | a | b | c | d empty | joint only |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| results | base | R | 0 | 8 | 148 | 27 | 0 |
+| results | base | both | 0 | 8 | 148 | 27 | 0 |
+| results | wide | R | 0 | 1 | 161 | 21 | 0 |
+| results | wide | both | 0 | 1 | 161 | 21 | 0 |
+| fields | base | R | 0 | 39 | 385 | 151 | 0 |
+| fields | base | both | 49 | 38 | 337 | 151 | 0 |
+| fields | wide | R | 0 | 26 | 415 | 134 | 0 |
+| fields | wide | both | 49 | 25 | 367 | 134 | 0 |
+
+Checking each base singleton for the same surviving label on widening
+retains 1/8 result extras, 24/39 R-only fields and 23/38 joint fields.
+Two new joint field singletons arise from previously empty intersections.
+Allowing two outside implementations leaves no b in either population.
+Both then give (0,0,183,0) and (49,0,525,1). Allowing dynamic methods
+on known classes too restores F exactly. Closed lexical dispatch also
+gave zero joint-only sites. Empty models diagnose assumptions or gaps
+in the inventory, not application faults.
+
+Why zero? All 46 demanded results and 224 of 227 demanded fields
+have full F. Two fields have a singleton F, one agreeing and one
+conflicting with R. The only proper nonsingleton F has true and
+false and requires !, supported by both. On the 227 demanded fields
+alone base F/R/both give (2,0,225,0), (0,39,37,151), (1,38,37,151).
+
+Shop supplies a positive control. Writes give A or B and shop_price
+is declared by A and C. Only A survives even after adding unknown
+classes outside F. Adding the method to B destroys fixation. A
+method_missing fallback or define_method on B makes the lexical
+absence test invalid even when the call succeeds. Calls can also
+fail, be unreachable, or operate on different writes. No runtime
+type or production change follows.
+
+Next, for the 224 demanded fields with full F, separate unknown
+writes from missing writes and unclosed sources. Test finite
+multi-label propagation through those sources without dropping
+opaque alternatives. Keep the same sites and report joint-only
+changes separately from method-only wins.
