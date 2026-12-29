@@ -9116,7 +9116,7 @@ module Sigfactory
       # @rbs @either: String
       # @rbs @joinless: bool
       # @rbs @extended: ExtendedRelations
-      # @rbs @divergent_key: bool?
+      # @rbs @key_family: Array[Facts::Model]?
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @string_keys: Array[String]
@@ -9684,7 +9684,7 @@ module Sigfactory
         attributes = @model.attributes + @model.virtual_attributes
         # An attribute alias reads and writes the physical column even
         # when PrimaryKey redirects id. An RBS alias would follow id.
-        distinct = @model.primary_key != "id" || divergent_key?
+        distinct = @model.primary_key != "id" || key_family.size > 1
         physical = attributes.find { _1.name == "id" } if distinct
         aliases = physical ? Signatures.aliased(@model, [physical]) : [] #: Array[Facts::Attribute]
         (attributes + aliases).flat_map do |attribute|
@@ -9709,12 +9709,14 @@ module Sigfactory
             # such as id_change still describes the physical id column.
             name = format(pattern, attribute.name)
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
-              key = divergent_key? ? nil : @model.key_attribute
-              result = reads == "untyped" ? "untyped" : key&.reads || "untyped"
-              input = writes == "untyped" ? "untyped" : key&.writes || "untyped"
-              optional = projected_id || emptied || !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(@model.name, key.name)
+              result = reads == "untyped" ? "untyped" : family_key_type(:reads)
+              input = writes == "untyped" ? "untyped" : family_key_type(:writes)
+              optional = projected_id || emptied || key_family.any? do |member|
+                key = member.key_attribute
+                !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(member.name, key.name)
+              end
               signature = format(type, reads: optional ? Signatures.optional(result) : Signatures.group(result),
-                                 was: Signatures.optional(result), writes: key&.null ? Signatures.optional(input) : Signatures.group(input))
+                                 was: Signatures.optional(result), writes: nullable_key? ? Signatures.optional(input) : Signatures.group(input))
               written = define(name, [signature])
               if written && !answered_otherwise?(name)
                 @unsaved[name] = Signatures.optional(result) if held && name == "id" && result != "untyped"
@@ -9740,12 +9742,11 @@ module Sigfactory
 
       # A subclass can change the cast without changing the key name.
       # Walk the descendants once for both the readers and mass assignment.
-      #: () -> bool
-      def divergent_key?
-        cached = @divergent_key
-        return cached unless cached.nil?
+      #: () -> Array[Facts::Model]
+      def key_family
+        cached = @key_family
+        return cached if cached
 
-        key = @model.key_attribute
         children = @facts.models.group_by(&:superclass)
         seen = Set[@model.name]
         family = [@model]
@@ -9754,11 +9755,23 @@ module Sigfactory
             family << child if seen.add?(child.name)
           end
         end
-        @divergent_key = family.any? do |other|
-          source = other.key_attribute
-          other.primary_key != @model.primary_key || source&.reads != key&.reads || source&.writes != key&.writes ||
-            source&.null != key&.null || source&.type != key&.type
-        end
+        @key_family = family
+      end
+
+      # Key names can differ even when every member has the same type.
+      # An unknown cast opens only the affected direction.
+      #: (:reads | :writes) -> String
+      def family_key_type(direction)
+        types = key_family.map do |member|
+          key = member.key_attribute
+          (direction == :reads ? key&.reads : key&.writes) || "untyped"
+        end.uniq
+        types.include?("untyped") ? "untyped" : types.join(" | ")
+      end
+
+      #: () -> bool
+      def nullable_key?
+        key_family.any? { |member| member.key_attribute&.null == true }
       end
 
       # Rails refuses an alias of anything but an attribute, and an alias
@@ -10356,7 +10369,10 @@ module Sigfactory
         when :attributes
           open = taken_otherwise(entry, returns)
           assignments = Signatures.assignments(@model, writers)
-          assignments["id"] = "untyped" if assignments.key?("id") && divergent_key?
+          if assignments.key?("id") && assignments["id"] != "untyped" && key_family.size > 1
+            input = family_key_type(:writes)
+            assignments["id"] = nullable_key? ? Signatures.optional(input) : Signatures.group(input)
+          end
           open ? [open] : [*named(open_keywords(assignments), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
            *permitted_parameters(entry, returns)]
         when :columns then column_overloads(entry, returns)

@@ -4773,7 +4773,7 @@ module Sigfactory
 
       @key_reads: String
 
-      @divergent_key: bool?
+      @key_family: Array[Facts::Model]?
 
       @extended: ExtendedRelations
 
@@ -5023,8 +5023,16 @@ module Sigfactory
 
       # A subclass can change the cast without changing the key name.
       # Walk the descendants once for both the readers and mass assignment.
+      # : () -> Array[Facts::Model]
+      def key_family: () -> Array[Facts::Model]
+
+      # Key names can differ even when every member has the same type.
+      # An unknown cast opens only the affected direction.
+      # : (:reads | :writes) -> String
+      def family_key_type: (:reads | :writes) -> String
+
       # : () -> bool
-      def divergent_key?: () -> bool
+      def nullable_key?: () -> bool
 
       # Rails refuses an alias of anything but an attribute, and an alias
       # that shares an attribute's name is that attribute.

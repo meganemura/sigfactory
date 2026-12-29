@@ -6,6 +6,7 @@ SHOP = {
       class CastTicket < ApplicationRecord
         self.table_name = "tracking_shipments"
         self.primary_key = "number"
+        def invalid_key = id.to_intt
         def current_key = id
         def old_key = id_was
         def database_key = id_in_database
@@ -34,6 +35,11 @@ SHOP = {
         self.primary_key = "coupon_id"
         def optional = id
         def bad_optional = id.upcase
+      end
+    RUBY
+    "app/models/scan_child.rb" => <<~RUBY,
+      class ScanChild < ScanTicket
+        self.primary_key = "id"
       end
     RUBY
     "app/models/scan_ticket.rb" => <<~RUBY,
