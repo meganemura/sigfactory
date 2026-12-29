@@ -3337,3 +3337,33 @@ earlier four conditional sites remain separate. Next rank the
 remaining no-visible-write and memoization strata, checking for
 a finite choice that can survive outside labels without duplicate
 credit for inherited reads.
+
+### Round 22 — Memoized results and missing write roots
+
+Run `ruby verification/experiments/keystone_backbone/memo_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Keep the common three premises, 4,042 slots and both outside labels.
+Compare two independent fourth premises.
+
+1. Cache provenance. Every earlier truthy cache value came from the
+   same initializer. Require exactly one lexical instance store and
+   a literal array, literal hash or recognized ordinary constructor.
+   Of 25 sites, 21 pass the sole-store screen and nine have supported
+   initializers. F gives (282,0,3760,0), cache rules alone
+   (0,9,4033,0) and both (282,9,3751,0) relative to original F.
+   All nine are forward improvements. No newly finite multiple
+   domain. Removing provenance permits a different truthy value
+   before the first observed read, bypassing the initializer.
+2. Ancestor write coverage as in round 20. The 22 no-visible-write
+   sites depend on 13 distinct fields. Eleven fields have candidate
+   ancestor writes, covering all dependencies of 18 sites. Zero
+   sites have finite bounds for all such inputs. Links alone have
+   no seeds, combined counts equal F. The control demonstrates how
+   a field and a forwarding method can depend on one missing store.
+
+No empty domain, cutoff or verified gain. Preserve the separate
+four conditional finder results. Of 79 mixed sites in the round 10
+classifier, 71 have two blocker categories, two have three, four
+have four and two have five. Next rank the 71 pairs by actual
+residual blockers after ordinary construction. A constructor tag
+may already be resolved by F, so a mixed classification need not
+require two new premises. Compare against the 18 expression sites.
