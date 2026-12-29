@@ -12,6 +12,20 @@ module Chain
         mod = opts["module"]
         next if mod && ![Prism::StringNode, Prism::SymbolNode].any? { mod.is_a?(_1) }
         scope = mod ? "#{prefix}#{mod.unescaped}/" : prefix
+        if call.name == :namespace && args.one? && args.first.is_a?(Prism::SymbolNode)
+          walk(body(call), "#{prefix}#{args.first.unescaped}/", keys, paths)
+          next
+        end
+        if call.name == :get && args.size == 2 && args.first.is_a?(Prism::StringNode) &&
+           opts["to"].is_a?(Prism::StringNode) && (opts.keys - %w[to constraints as]).empty?
+          target, action = opts["to"].unescaped.split("#", 2)
+          segments = args.first.unescaped.split("/")
+          next unless action && segments.all? { _1.match?(/\A:?[a-z_]*\z/) }
+          captures = segments.grep(/^:/).map { _1.delete_prefix(":") }
+          owner = controller(prefix + target)
+          paths[[owner, action]] << (keys + captures) if owner
+          next
+        end
         if call.name == :scope
           next unless args.one? && (opts.keys - %w[module defaults]).empty? && !opts.empty?
           defaults = opts["defaults"]
@@ -24,13 +38,16 @@ module Chain
           next
         end
         next unless %i[resource resources].include?(call.name) && args.first.is_a?(Prism::SymbolNode)
-        next unless args.size == (opts.empty? ? 1 : 2) && (opts.keys - %w[module only except]).empty?
+        next unless args.size == (opts.empty? ? 1 : 2) && (opts.keys - %w[module only except controller]).empty?
         next if opts.key?("only") && opts.key?("except")
         name = args.first.unescaped
         many = call.name == :resources
         next unless name.match?(/\A[a-z]+(?:_[a-z]+)*\z/)
         next if many ? !name.end_with?("s") || name.end_with?("ies", "ss") : name.end_with?("s")
-        owner = controller(scope + (many ? name : "#{name}s"))
+        explicit = opts["controller"]
+        next if explicit && !explicit.is_a?(Prism::StringNode)
+        plural = name.end_with?("ch", "sh", "x") ? "#{name}es" : "#{name}s"
+        owner = controller(scope + (explicit ? explicit.unescaped : many ? name : plural))
         next unless owner
         actions = %w[new create show edit update destroy]
         actions << "index" if many

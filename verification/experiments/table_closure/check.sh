@@ -90,6 +90,7 @@ ruby "$d/chain/query_cardinality_test.rb"
 ruby "$d/chain/query_path_test.rb"
 ruby "$d/chain/callback_routes_test.rb"
 ruby "$d/chain/nested_routes_test.rb"
+ruby "$d/chain/concern_routes_test.rb"
 (cd "$d" && lean chain/QueryCardinality.lean)
 (cd "$d" && lean chain/QuerySetter.lean)
 (cd "$d" && lean chain/QueryReturn.lean)

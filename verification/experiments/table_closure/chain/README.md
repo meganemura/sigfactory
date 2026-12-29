@@ -1790,3 +1790,14 @@ by adding or dropping a trailing s. The index covers a restricted DSL
 subset and excludes shallow routing and custom parameters. Unindexed paths
 and inherited actions remain unknown. Competing indexed paths missing a
 required key disqualify the corresponding action.
+
+### Included callbacks across controller classes
+
+Five callback sites expand to 17 recorded class/site contexts. All resolve
+the callback to the concern and have the selected key on indexed paths.
+Of 53 context/action pairs, 47 resolve to an application method. Four
+contexts have at least one action gap. Only three sites pass the stricter
+check across every recorded context. Missing methods can include implicit
+rendering. Method presence alone does not prove public action availability.
+The route index also recognizes literal namespaces, explicit controllers,
+simple GET captures and regular ch/sh/x plurals under conventional inflection.
