@@ -79,7 +79,11 @@ module Chain
 
     def exits(d,key,rbs = nil)
       return super unless @iterating && Prism::StatementsNode === d.body
-      @discarded = d.body.body[0...-1].filter_map do |stmt|
+      # Branch selection cannot change the union of all normal exits.
+      predicates = ResponseRoute.nodes(d).filter_map do |node|
+        node.predicate if %i[if_node unless_node case_node].include?(node.type)
+      end
+      @discarded = (d.body.body[0...-1] + predicates).filter_map do |stmt|
         next unless Prism::CallNode === stmt && Prism::BlockNode === stmt.block
         next if ResponseRoute.nodes(stmt.block).any? do |n|
           %i[return_node yield_node].include?(n.type) || n.type.to_s.match?(/variable_.*(write|target)/)

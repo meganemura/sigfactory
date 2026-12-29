@@ -8834,3 +8834,12 @@ One new textual disagreement: the final expression is self. The product
 preserves self, the class seed gives its enclosing nominal class. Both are
 valid for an instance method; the former is more precise for subclasses.
 No new unconditional results or additional RBS use.
+
+### 517 — blocks in branch predicates
+
+Allow a guarded block call as the direct predicate of if, unless or case.
+Join every normal arm including missing else as nil. Reject block returns
+and variable writes as for discarded statements. Shop exercises all three
+branches and both exclusions. Four fixed inputs retained exactly the same
+base and follower sets (395 + 949, 1072 excluding actions, 266 currently
+untyped), 12 signatures and no changed concrete results. Legacy 1300.

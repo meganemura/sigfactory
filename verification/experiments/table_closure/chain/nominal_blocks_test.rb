@@ -18,7 +18,16 @@ class NominalBlocksTest < Minitest::Test
     scan.facts["m:::Shop#run"]
   end
 
+  def test_predicate_call
+    assert_equal Set["::Integer","::String"],shop("yield",'if process(1) { true }; 1; else; "x"; end')
+    assert_equal Set["::Integer","nil"],shop("yield","2 unless process(1) { false }")
+    assert_equal Set["::Integer","nil"],shop("yield","case process(1) { true }; when true; 2; end")
+    assert_nil shop("yield","2 if process(1) { return false }")
+    assert_nil shop("yield","x = 1; x if process(1) { x = false }")
+  end
+
   def test_discarded_call
+
     assert_equal Set["::Integer"],shop("yield","process(1) { 9 }; 2")
     assert_nil shop("yield","process(1) { return false }; 2")
     assert_nil shop("yield","x = 1; process(1) { x = false }; x")
