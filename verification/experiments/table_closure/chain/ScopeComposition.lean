@@ -69,4 +69,21 @@ theorem chainBound {p : V → Prop} {x} (run : Reach p x) : p x := by
   | step _ _ link contract ih => exact contract _ _ ih link
 
 #print axioms chainBound
+
+theorem mapBound {W : Type} (rows : List V) (model : V → Prop)
+    (project : V → W) (bound : W → Prop)
+    (source : ∀ x ∈ rows, model x) (reader : ∀ x, model x → bound (project x)) :
+    ∀ y ∈ rows.map project, bound y := by
+  intro y hy
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+  exact reader x (source x hx)
+
+theorem filterBound (rows : List V) (model : V → Prop) (keep : V → Bool)
+    (source : ∀ x ∈ rows, model x) :
+    ∀ x ∈ rows.filter keep, model x := by
+  intro x hx
+  exact source x (List.mem_filter.mp hx).1
+
+#print axioms mapBound
+#print axioms filterBound
 end Chain.ScopeComposition

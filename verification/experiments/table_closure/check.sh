@@ -102,6 +102,7 @@ ruby "$d/chain/scope_composition_test.rb"
 ruby "$d/chain/through_test.rb"
 ruby "$d/chain/through_chain_test.rb"
 ruby "$d/chain/through_uses_test.rb"
+ruby "$d/chain/through_yield_test.rb"
 (cd "$d" && lean chain/ScopeComposition.lean)
 (cd "$d" && lean chain/QueryCardinality.lean)
 (cd "$d" && lean chain/QuerySetter.lean)

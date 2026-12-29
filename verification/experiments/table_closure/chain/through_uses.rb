@@ -71,7 +71,7 @@ module Chain
                      :other
                    end
             rows << [origin, role, token]
-            yield origin, role, token, node, parent if block_given?
+            yield origin, role, token, node, parent, method, key if block_given?
           end
           node.compact_child_nodes.each { visit.call(_1, node) }
         end

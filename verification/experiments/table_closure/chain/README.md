@@ -1944,3 +1944,15 @@ use lexical self and five require existing exact signature labels. All
 seven pass a symbol and eight have other consumers. These are candidates
 for a yield contract. None is a direct signature slot. The scan assumes
 lexical identity and does not infer dispatch from a name alone.
+
+### Yield result boundaries
+
+All eleven selected consumers match recorded proxy method owners. Seven
+symbol maps reach a generated attribute reader (three rely on receiver
+signatures). Four explicit blocks comprise two selects, one reject and
+one each. None directly returns the consumer expression. One enclosing
+method has only literal boolean exits and agrees with its signature even
+without association evidence. Count zero incremental method labels.
+ScopeComposition proves list map and filter bounds under normal collection
+semantics. Mapping requires a separate reader contract. A non-null column
+alone cannot establish the in-memory value for unsaved or modified records.
