@@ -20,7 +20,7 @@ def inventory(file)
 end
 
 class SlotRank
-  attr_reader :slots, :edges, :direct, :single
+  attr_reader :calls, :defs, :slots, :edges, :direct, :single
   def initialize
     @slots = Set.new
     @single = Hash.new { |h, k| h[k] = [] }
@@ -106,6 +106,7 @@ class SlotRank
         next if !n.receiver && owner != id[1]
         params.requireds.zip(args(n)).each do |par, expr|
           next unless par.respond_to?(:name) && expr && !expr.is_a?(Prism::KeywordHashNode)
+          yield n, owner, [:p, id[1], id[2], par.name.to_s], expr if block_given?
           flow(expr, [:p, id[1], id[2], par.name.to_s])
         end
         kw = args(n).last
@@ -113,6 +114,7 @@ class SlotRank
         kw.elements.each do |e|
           next unless e.is_a?(Prism::AssocNode) && e.key.is_a?(Prism::SymbolNode)
           next unless params.keywords.any? { _1.name.to_s == e.key.unescaped }
+          yield n, owner, [:p, id[1], id[2], e.key.unescaped], e.value if block_given?
           flow(e.value, [:p, id[1], id[2], e.key.unescaped])
         end
       end
