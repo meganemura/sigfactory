@@ -22,6 +22,10 @@ module Chain
 
     def lookup(name,singleton,message)
       chain = @modules.dig(name,singleton ? "itself" : "objects")
+      lookup_chain(chain,message)
+    end
+
+    def lookup_chain(chain,message)
       return unless chain
       return if chain.any? { |raw| @late.include?([raw.delete_prefix("<").delete_suffix(">"),message]) }
       chain.each do |raw|

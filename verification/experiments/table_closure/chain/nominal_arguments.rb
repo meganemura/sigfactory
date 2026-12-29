@@ -77,6 +77,8 @@ module Chain
     def index_calls(tree)
       @sites = ResponseRoute.nodes(tree).grep(Prism::CallNode).group_by(&:name)
       @contexts = {}
+      @parent_sites = Hash.new { |h,k| h[k] = [] }
+      @parent_targets = {}
       defs.each do |key,ds|
         next unless ds.one? && Prism::StatementsNode === ds.first.body
         d = ds.first
@@ -93,6 +95,26 @@ module Chain
         scope.each do |node|
           next if Prism::BlockNode === node || Prism::LambdaNode === node
           scope.concat(node.compact_child_nodes)
+        end
+        parts.each do |node|
+          next unless Prism::SuperNode === node || Prism::ForwardingSuperNode === node
+          next if key[1] || key.last == "initialize"
+          name = key.first.delete_prefix("::")
+          chain = @modules.dig(name,"objects")
+          next unless chain&.first == name && @modules.dig(name,"class")
+          owner,eigen,info = lookup_chain(chain.drop(1),key.last)
+          next unless Array === info && !eigen
+          target = ["::#{owner}",false,key.last]
+          # Reuse ordinary argument matching without changing the indexed AST.
+          template = (@parent_template ||= Prism.parse("invoke()").value.statements.body.first)
+          explicit = Prism::SuperNode === node
+          site = template.copy(name: key.last.to_sym,location: node.location,
+            arguments: explicit ? node.arguments : nil,block: node.block)
+          @parent_sites[target] << site
+          if explicit && scope.include?(node) && destination(key.first,site,key,d)
+            @contexts[site] = [key,writes.keys.to_set,local]
+          end
+          @parent_targets[site] = [owner,eigen,info]
         end
         scope.grep(Prism::CallNode).each do |call|
           @contexts[call] = [key,writes.keys.to_set,local]
@@ -118,7 +140,9 @@ module Chain
         owner = message == :__send__ ? "BasicObject" : "Kernel"
         return false unless lookup(name,type.start_with?("singleton("),message.to_s) == [owner,false,0]
       end
-      if key.last == "initialize"
+      if (parent = @parent_targets&.[](call))
+        owner,eigen,info = parent
+      elsif key.last == "initialize"
         return false unless type == "singleton(#{key.first})" && lookup(name,true,"new") == ["Class",false,0]
         owner,eigen,info = lookup(name,false,"initialize")
       else
@@ -189,7 +213,7 @@ module Chain
           id = parameter_id(key,p.name)
           edges = graph.rows.fetch(id,[])
           next unless edges.one? && %i[no_visible_call parameter_shape].include?(edges.first.stop) && !facts.key?(id)
-          calls = key.last == "initialize" ? constructor_calls(key) : @sites.fetch(key.last.to_sym,[])
+          calls = key.last == "initialize" ? constructor_calls(key) : @sites.fetch(key.last.to_sym,[]) + @parent_sites.fetch(key,[])
           if Symbol === calls
             @barriers[id] = calls
             next

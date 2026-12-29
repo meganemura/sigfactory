@@ -4,7 +4,30 @@ require "minitest/autorun"
 require_relative "nominal_arguments"
 
 class NominalArgumentsTest < Minitest::Test
+  def test_parent_argument
+    id = "p:::Shop#take(x)"
+    table = {"constants"=>%w[Shop Branch],"modules"=>{}}
+    %w[Shop Branch].each_with_index do |name,i|
+      table["modules"][name] = {"class"=>true,"objects"=>[name,"Shop"].uniq,
+        "methods"=>{"take"=>["/runbox/app/shop.rb",i+1,"take"]}}
+    end
+    run = lambda do |body,late = Set.new|
+      tree = Prism.parse("class Shop; def take(x); x; end; end\nclass Branch < Shop; def take(x); #{body}; end; end")
+      assert tree.success?
+      graph = Chain::Graph.new
+      graph.add(id,:pass,stop: :parameter_shape)
+      scan = Chain::NominalArguments.new(table,late)
+      scan.apply([graph],tree.value,[[3,"/shop.rb",0]],nil)
+      scan.facts[id]
+    end
+    assert_equal Set["::Integer"],run.call("super(1)")
+    assert_nil run.call("super(1)",Set[["Shop","take"]])
+    assert_nil run.call("super(1) if ok; super")
+    assert_nil run.call("super(external)")
+  end
+
   def test_literal_message
+
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer"],infer("send(:take, value)").facts[id]
     assert_equal Set["::Integer"],infer('public_send("take", x: value)',formal: "x:").facts[id]

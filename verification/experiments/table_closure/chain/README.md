@@ -8891,3 +8891,16 @@ candidate call and recovered none of the 87 absent parameter sites.
 The 395 base and 949 followers stayed identical (1072 excluding actions,
 266 currently untyped), with 12 contracts and no changed concrete types.
 Legacy 1300.
+
+### 522 — explicit instance super arguments
+
+Search the frozen chain after the defining class for ordinary instance
+methods, excluding constructors. Verify the child body and require the
+parent location to match before binding. Indexed implicit forwarding and
+nested block sites lack an eligible context. Shop covers literal flow,
+late definitions, mixed forwarding and an unknown argument. Seven explicit
+sites had eligible caller contexts across four inputs. None recovered the
+87 absent candidates. The same 395 base and 949 followers remained, 1072
+excluding actions and 266 currently untyped. No concrete changes or new
+contracts (12 signatures). Legacy 1300. After three flat rounds on shape
+and missing sites, switch to the 55 receiver failures.
