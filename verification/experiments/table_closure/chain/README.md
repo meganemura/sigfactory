@@ -5402,3 +5402,13 @@ receiver form required at every contributing stop. Call results 47,
 implicit or explicit self 42, constants 17, fields 3, locals 2.
 A bare word parsed as a call requires result evidence even when it
 looks like a local. Self is not necessarily the lexical owner.
+
+### 265. Repeated block shapes and recorded names
+
+Set EAGER_DIRS to the path-separated eager probe directories in
+pair order. Of 47 call-result receivers, five have one recorded
+definition per name and 42 have collisions. For self the split is
+29 and 13. Within each app, grouping by the set of names and block
+node kinds gives 23 singles, 12 pairs, seven triples, four groups
+of four and one of five. Even this ignores argument shape, actual
+dispatch and block exits. Defer the 34 single-entry cases. No credit.
