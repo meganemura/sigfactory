@@ -8416,3 +8416,13 @@ nil receivers only on safe calls, and require at least one dispatch
 before publishing any type. A false receiver still needs lookup. Among
 235 unresolved unpaid formals, shape barriers dropped from 22 to 20;
 the other two now need receiver types. The paired scores did not move.
+
+### Actual and default arguments (488)
+
+The nominal_arguments.rb iteration also covers parameter-shape stops.
+Evaluate omitted defaults in the callee and explicit arguments in the
+caller. A default alone, with no indexed call, is insufficient. Unknown
+arms prevent publication. Among 217 unresolved unpaid slots, first stops
+were absent names (87), shape (37), receiver (32), context (31),
+constructors (16), lookup (7), actual value (4) and other (3).
+No new typed results at 393 decisions.

@@ -4,6 +4,16 @@ require "minitest/autorun"
 require_relative "nominal_arguments"
 
 class NominalArgumentsTest < Minitest::Test
+  def test_defaults
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer","nil"],infer("s = self; s.take; s.take(value)",formal: "x = nil").facts[id]
+    assert_equal Set["::Integer","::String"],infer('s = self; s.take; s.take(x: "hat")',formal: "x: value").facts[id]
+    assert_equal Set["::Integer"],infer("s = self; s.take(value)",formal: "x = external").facts[id]
+    assert_nil infer("s = self; s.take; s.take(value)",formal: "x = external").facts[id]
+    assert_nil infer("unknown = 3; s = self; s.take",formal: "x = unknown").facts[id]
+    assert_nil infer("1",formal: "x: 3").facts[id]
+  end
+
   def test_block_and_short_circuit
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer"],infer("s = self; s.take(value) { false }").facts[id]
@@ -23,15 +33,15 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("s = self; items.each { s.take(1) }; s.take(value)").facts[id]
     assert_nil infer("s = self; later = -> { s = other }; s.take(value)").facts[id]
   end
-  def infer(body,late = Set.new)
-    source = "class Shop\n def take(x); x; end\n def run; #{body}; end\n def value; return 1; end\nend"
+  def infer(body,late = Set.new,formal: "x")
+    source = "class Shop\n def take(#{formal}); x; end\n def run; #{body}; end\n def value; return 1; end\nend"
     tree = Prism.parse(source)
     assert tree.success?
     methods = %w[take run value].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
     scan = Chain::NominalArguments.new(table,late)
     graph = Chain::Graph.new
-    graph.add("p:::Shop#take(x)",:pass,stop: :no_visible_call)
+    graph.add("p:::Shop#take(x)",:pass,stop: formal == "x" ? :no_visible_call : :parameter_shape)
     %w[take run value].each { |name| graph.add("m:::Shop##{name}",:return,stop: :control_flow) }
     scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil)
     scan

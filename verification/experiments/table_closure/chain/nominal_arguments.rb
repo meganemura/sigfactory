@@ -51,7 +51,7 @@ module Chain
           next unless p.respond_to?(:name) && p.name
           id = parameter_id(key,p.name)
           edges = graph.rows.fetch(id,[])
-          next unless edges.one? && edges.first.stop == :no_visible_call && !facts.key?(id)
+          next unless edges.one? && %i[no_visible_call parameter_shape].include?(edges.first.stop) && !facts.key?(id)
           calls = @sites.fetch(key.last.to_sym,[])
           @barriers[id] = :absent
           next if calls.empty?
@@ -86,7 +86,15 @@ module Chain
               throw :unknown unless types.all? { |t| target?(t,call,key,ds.first) }
               @barriers[id] = :argument
               mode,value = bindings.fetch(p.name)
-              throw :unknown unless mode == :actual
+              if mode == :default
+                # Defaults execute in the callee, not in the caller.
+                @barriers[id] = :default
+                @key,@locals = key,{}
+                nodes = ResponseRoute.nodes(params)
+                throw :unknown if nodes.any? { |n| %i[block_node lambda_node return_node].include?(n.type) }
+                throw :unknown if nodes.grep(Prism::CallNode).any? { |n| %i[binding eval local_variable_set].include?(n.name) }
+                @written = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
+              end
               out | evaluate(value)
             end
           end
