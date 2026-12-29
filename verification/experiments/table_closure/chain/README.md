@@ -5096,3 +5096,13 @@ not require inferring the called implementation. Of 56 candidates,
 16 outside on product untyped. No downstream claim is made. A guard
 can reject a legitimate return and must not be treated as evidence
 about existing executions. No source was instrumented.
+
+### 238. Static normal arms at guard candidates
+
+Run normal_arms.rb. Model unknown truthy values separately from
+nil and false. For AND only the falsey left side can reach the
+result directly. For OR only the truthy left side can. Consider
+omitted alternatives nil. Of the 56 tail candidates, 17 AND,
+eight OR and 31 conditional tails all retain a possible unknown.
+No check can be removed by this syntax screen. In particular,
+a boolean-looking AND need not exclude nil.
