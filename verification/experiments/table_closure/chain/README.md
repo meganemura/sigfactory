@@ -4655,3 +4655,14 @@ still lack evidence. Without those assumptions only six steps
 and five rows match. Thus the combined ceiling above the strict
 match count is 58 rows. No cache or lookup stability proof follows,
 and no review cost changes.
+
+### 209. Replay existing review keys
+
+Run review_overlap.rb. Match by application, target, request index
+and step, never by selector. Only step zero has evidence. Of 137
+matches (6 strict, 85 hypothetical params, 46 hypothetical errors),
+only two params checks intersect the 73 existing paid reviews.
+The other 71 have no match. Replay unchanged at 174 slots, 146
+external and 73 reviews for 343 + 953. This intersection bounds
+savings on this selection only. It says nothing about alternative
+selections. After three unchanged passes retire the cache route.
