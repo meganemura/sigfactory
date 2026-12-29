@@ -5215,3 +5215,17 @@ syntax only. In particular a conditional return can accept other
 types and neither the class test nor raise is dispatch-certified.
 Even granting all 28 at fixed decisions adds 28 including downstream
 targets. Defer below 40.
+
+### 248. Model names as guard hypotheses
+
+Run model_parameters.rb with input, fixed project and eager scratch
+directory triples. On the 3130 unanchored or deleted rows, 276
+required parameters have a unique model file basename matching the
+parameter and a direct model declaration matching that basename.
+This is a lexical screen only. In the eager test snapshot, 150 have
+at least one direct use and visible entries for all such selectors,
+111 have no qualifying use and 15 have lookup gaps. The respective
+outside counts are 111, 83 and 12 under either selection. Snapshot
+evidence belongs to the A sensitivity only. No-A sees 206 outside
+by spelling alone. A matching name may denote an ID or a test double.
+No nominal type is derived and no lookup fee is waived.
