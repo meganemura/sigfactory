@@ -4585,3 +4585,16 @@ and six match all of these checks. Five of 898 rows match throughout.
 All 16 finite rows remain finite. These five still need the actual
 lookup to agree with the index. A late prepend or a singleton override
 can change that lookup. No unconditional proof or waiver follows.
+
+### 204. Conditional slot flow (receiver pass 8)
+
+Run slot_flow.rb. Union all normal inputs, requiring every source to
+resolve from a primitive literal. Reject cycles without complete
+evidence, conversions, constructor assumptions and missing sources.
+Even granting exact bodies, dispatch, complete calls and post-init
+stores, only 3/90 result, 2/114 parameter and 0/140 field requests
+gain candidates. The other requests have 433 external keys and 242
+expressions. Finite steps rise from 29 to 34 and complete rows from
+16 to 18, still five indexed. These are sensitivity results only.
+An unobserved caller can pass a different class. Keep unknown in
+the primary count and retain every review.
