@@ -1723,3 +1723,54 @@ input and the minimum inputs needed to retain an impossible type.
 Next, allow multiple rejections per cell. Can a smaller set of local
 witnesses certify feedback without running every block, and which
 single edits remove feedback while leaving the type fixed?
+
+### Arbitrary rejection sets and edits preserving all solutions
+
+Run `ruby verification/experiments/keystone_backbone/rejection_sets.rb`.
+Three types by three inputs, with each cell independently rejected
+by any subset of m tables. Empty rejection sets are exact solutions.
+Use width two. On a line (row or column) without a solution, all
+three cells are needed for local survival. A pair of tables can
+reject any two cells. It can reject all three iff two rejection
+sets overlap, by choosing a common table and one rejecting the
+remaining cell. Thus pairwise disjointness of three nonempty sets
+certifies local support without iterating table pairs.
+
+With one real type, if all inputs are valid, b requires and suffices
+that some other row has three disjoint rejection sets. Otherwise b
+requires all inputs to survive, hence all types to support each
+invalid input. Both excluded rows and every invalid column must
+have disjoint rejection sets within each line. Conversely those
+tests preserve the entire matrix. Call the latter case feedback.
+
+| m | a | b | c | d empty | feedback | feedback with multiple rejection |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 59635425 | 12618 | 34216078 | 40353607 | 378 | 0 |
+| 4 | 24636584295 | 1337580 | 5638195486 | 38443359375 | 133380 | 113508 |
+
+No cutoffs. Count by row independence for c and d. Each excluded
+row has (2^m - 1)^3 choices. Enumerate b by the line tests above,
+fixing the survivor first and multiplying by three. Subtract from
+all single-type matrices for a. For m=3 disjoint nonempty triples
+use only singletons, explaining the unchanged 378 from the control.
+For each b remove one rejection at a time. Only removing the last
+rejection of an excluded type cell loses fixation. Kept/lost counts
+were 48168/54540 and 8759664/4513536 respectively.
+
+Now add one rejection to an already rejected cell in feedback cases.
+This preserves every solution. The miss disappears iff the new
+table already rejects another cell in an incident line without a
+solution. Such overlap kills that line, and losing any necessary
+row or column breaks feedback. With an invalid input still present
+no other kind of miss is possible. For m=3 all 5616 edits resolved
+the miss. For m=4, 2488320 resolved it and 371520 preserved it.
+For example start with the previous three-table cyclic example and
+an unrestricted fourth table. Adding only that fourth table to any
+nonempty cell creates no overlap. Tests compare every possible
+nonempty-set triple against explicit pair checks, and propagate
+each eligible edit on all m=3 feedback representatives and every
+101st m=4 representative. Counts use the full enumeration by symmetry.
+
+Next, increase the number of inputs to four. A row may now lose a
+cell and still pass. Determine when a single edit starts a cascade
+that reaches the fixed type, and when redundant witnesses stop it.
