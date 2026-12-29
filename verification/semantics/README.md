@@ -314,3 +314,17 @@ gains against the common starting point. Fixing the last expression first
 introduces a typed decision for Cart#touch. Its later confirmation counts
 only in the step comparison. The original price and label decisions still
 need both edits in either order.
+
+### Conditional parent inventory
+
+`bundle exec ruby verification/semantics/compare_parents.rb` checks both
+orders of the source files and both possible owners of a shadowed name.
+The caller supplies an inventory of observed parent names per class.
+When a single observed name is also a literal candidate declared in the
+program, the experiment can build a separate conditional plan. Each
+selected edge needs an explicit assumption identifying the file, line,
+owner and parent. The assumption includes stable direct inheritance and
+dispatch. Observing the nearest named parent once cannot rule out an
+anonymous ancestor, reopening or a later change in name resolution.
+Missing or conflicting observations keep the comparison unknown.
+The ordinary checker and its line-premise mode never enable these edges.
