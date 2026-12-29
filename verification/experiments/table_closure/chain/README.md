@@ -4926,3 +4926,12 @@ are 13 chains, ten constructors, two calls with blocks and four other
 expressions. Stored truthy values bypass the RHS. Test whether a
 complete field contract can instead supply the normal expression
 result while preserving every field and dispatch obligation.
+
+### 229. Ceiling on independent memo results
+
+Run memo_bound.rb. At the current selection 39 eligible targets
+have only memoization as a stop category. Three are paid. Grant
+all 39 outright, even without a field contract. Closure adds 36
+targets and no further consumers. Thus explaining the expression
+result alone cannot reach 40 at fixed decisions. This differs from
+also resolving the field itself. Defer this direction.
