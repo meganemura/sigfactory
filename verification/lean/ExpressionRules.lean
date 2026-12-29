@@ -126,12 +126,11 @@ open Sigfactory.CoreRubyCheck
 def valueRules : List (Expr → Option Ty) :=
   [literalExprTy, assignmentValue literalExprTy, commonBranch literalExprTy, immediateRead literalExprTy]
 
-theorem valueRules_sound {lib Γ p reach sub c} :
-    ExprTySound lib Γ p reach sub c (chooseValue valueRules) := by
+theorem allValuesSound : ValueRuleSound (chooseValue valueRules) := by
   have base : ValueRuleSound literalExprTy := by
     intro _ _ _ _ _ _ _ _ ht he
     exact literalValue ht he
-  apply chosenExprTySound
+  apply chooseValue_sound
   intro rule member
   simp only [valueRules, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl
@@ -140,7 +139,13 @@ theorem valueRules_sound {lib Γ p reach sub c} :
   · exact commonBranch_sound base
   · exact immediateRead_sound base
 
+theorem valueRules_sound {lib Γ p reach sub c} :
+    ExprTySound lib Γ p reach sub c (chooseValue valueRules) := by
+  intro _ _ _ _ _ _ _ _ ht _ he
+  exact allValuesSound ht he
+
 #print axioms valueRules_sound
+
 
 example : chooseValue [assignmentValue literalExprTy, commonBranch literalExprTy]
     (.branch (.lit .bool) (.lit .int) (.lit .int)) = some .int := by decide

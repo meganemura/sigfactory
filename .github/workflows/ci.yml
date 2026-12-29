@@ -770,6 +770,7 @@ jobs:
           bundle exec ruby verification/semantics/compare_arms.rb
           bundle exec ruby verification/semantics/compare_library.rb
           bundle exec ruby verification/semantics/compare_parents.rb
+          bundle exec ruby verification/semantics/compare_reads.rb
           bundle exec ruby verification/semantics/argument_inventory_test.rb
           bundle exec ruby verification/semantics/direct_write.rb
           bundle exec ruby verification/semantics/shop_promises.rb

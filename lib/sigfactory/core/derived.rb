@@ -938,36 +938,102 @@ module SigfactoryDerivedCore
   end
 
   def self.chain_dispatch(rule_1, gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
-    v_8 = "ivar"
+    v_8 = "read"
     v_9 = string_eq(rule_1, v_8)
     v_10 = v_9
     case v_10
     when false
-      v_11 = "result"
+      v_11 = "ivar"
       v_12 = string_eq(rule_1, v_11)
       v_13 = v_12
       case v_13
       when false
-        v_14 = None.new
-        v_14
+        v_14 = "result"
+        v_15 = string_eq(rule_1, v_14)
+        v_16 = v_15
+        case v_16
+        when false
+          v_17 = None.new
+          v_17
+        when true
+          v_18 = self.chain_value_rules()
+          v_19 = ->(arg_0) { self.chain_choose_value(v_18, arg_0) }
+          v_20 = self.chain_derive_result(gamma_2, v_19, reach_3, sub_4, p_5, owner_6, item_7)
+          v_21 = self.chain_emit(v_20)
+          v_21
+        else
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
+        end
       when true
-        v_15 = self.chain_value_rules()
-        v_16 = ->(arg_0) { self.chain_choose_value(v_15, arg_0) }
-        v_17 = self.chain_derive_result(gamma_2, v_16, reach_3, sub_4, p_5, owner_6, item_7)
-        v_18 = self.chain_emit(v_17)
-        v_18
+        v_22 = self.chain_value_rules()
+        v_23 = ->(arg_0) { self.chain_choose_value(v_22, arg_0) }
+        v_24 = self.chain_derive_ivar(gamma_2, v_23, reach_3, sub_4, p_5, owner_6, item_7)
+        v_25 = self.chain_emit(v_24)
+        v_25
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when true
-      v_19 = self.chain_value_rules()
-      v_20 = ->(arg_0) { self.chain_choose_value(v_19, arg_0) }
-      v_21 = self.chain_derive_ivar(gamma_2, v_20, reach_3, sub_4, p_5, owner_6, item_7)
-      v_22 = self.chain_emit(v_21)
-      v_22
+      v_26 = self.chain_derive_read(gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
+      v_27 = self.chain_emit(v_26)
+      v_27
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
+  end
+
+  def self.chain_derive_read(gamma_1, reach_2, sub_3, p_4, owner_5, item_6)
+    v_7 = self.chain_read_key(owner_5, item_6)
+    v_8 = self.list_elem_at_expr_hyps_in_spec_0(v_7, gamma_1)
+    case v_8
+    when false
+      v_9 = None.new
+      v_9
+    when true
+      v_10 = self.chain_value_rules()
+      v_11 = ->(arg_0) { self.chain_choose_value(v_10, arg_0) }
+      v_12 = self.infer_ivar_type(gamma_1, v_11, reach_2, sub_3, p_4, owner_5, item_6)
+      case v_12
+      when None
+        v_13 = None.new
+        v_13
+      when Some
+        val_14 = v_12.value
+        v_15 = self.program_writes_reachable(reach_2, owner_5, item_6, p_4)
+        v_16 = self.map_option(nil, nil, v_11, v_15)
+        case v_16
+        when Some
+          val_17 = v_16.value
+          case val_17
+          when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+            head_18 = val_17.first
+            tail_19 = val_17.drop(1)
+            v_20 = self.chain_of_union(val_17)
+            v_21 = Some.new(v_20)
+            v_21
+          else
+            v_22 = None.new
+            v_22
+          end
+        else
+          v_23 = None.new
+          v_23
+        end
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_read_key(owner_1, item_2)
+    v_3 = "H_read_from_write:"
+    v_4 = v_3 + owner_1
+    v_5 = ":"
+    v_6 = v_4 + v_5
+    v_7 = v_6 + item_2
+    v_7
   end
 
   def self.chain_value_rules()
@@ -1097,22 +1163,6 @@ module SigfactoryDerivedCore
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.chain_derive_ivar(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
-    v_8 = self.infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
-    case v_8
-    when None
-      v_9 = None.new
-      v_9
-    when Some
-      val_10 = v_8.value
-      v_11 = self.chain_of_union(val_10)
-      v_12 = Some.new(v_11)
-      v_12
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
@@ -2443,6 +2493,22 @@ module SigfactoryDerivedCore
         v_8 = ChainRbsUnion.new(v_6, v_7)
         v_8
       end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_derive_ivar(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
+    v_8 = self.infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
+    case v_8
+    when None
+      v_9 = None.new
+      v_9
+    when Some
+      val_10 = v_8.value
+      v_11 = self.chain_of_union(val_10)
+      v_12 = Some.new(v_11)
+      v_12
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end

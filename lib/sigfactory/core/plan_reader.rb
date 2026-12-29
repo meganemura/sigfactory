@@ -75,16 +75,18 @@ module Sigfactory::PlanReader
   def self.run(plan)
     program = decode(plan)
     rule = plan.fetch("rule", "ivar")
-    if block_given?
-      yield SigfactoryDerivedCore.program_used_hyps(program).uniq, SigfactoryDerivedCore.program_used_sites(program).uniq, SigfactoryDerivedCore.program_has_havoc(program)
-    end
     hypotheses = plan.fetch("hypotheses", []) #: Array[String]
+    if block_given?
+      used = SigfactoryDerivedCore.program_used_hyps(program)
+      used += hypotheses.select { _1.start_with?("H_read_from_write:") } if rule == "read"
+      yield used.uniq, SigfactoryDerivedCore.program_used_sites(program).uniq, SigfactoryDerivedCore.program_has_havoc(program)
+    end
     reachable = reach(plan.fetch("reach"))
     empty = {} #: Hash[String, Array[String]]
     sub = plan.fetch("sub", empty)
     descendants = reach(sub)
     plan.fetch("queries").map do |q|
-      item = q.fetch(rule == "ivar" ? "ivar" : "method")
+      item = q.fetch((rule == "ivar" || rule == "read") ? "ivar" : "method")
       answer = SigfactoryDerivedCore.chain_dispatch(rule, hypotheses, reachable, descendants, program, q.fetch("canon"), item)
       answer.value if answer.is_a?(SigfactoryDerivedCore::Some)
     end

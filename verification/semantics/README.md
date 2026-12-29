@@ -328,3 +328,19 @@ dispatch. Observing the nearest named parent once cannot rule out an
 anonymous ancestor, reopening or a later change in name resolution.
 Missing or conflicting observations keep the comparison unknown.
 The ordinary checker and its line-premise mode never enable these edges.
+
+### Reads with a known origin
+
+Run `bundle exec ruby verification/semantics/compare_reads.rb`. A read
+plan needs a separate `H_read_from_write:Owner:@field` for each query.
+It assumes every read sees a value actually stored by a covered write
+on that object. `deriveRead_sound` proves the emitted type holds for
+such a read. It cannot establish that the object was initialized,
+that no intervening writer changed the field, or that the translation
+covers all writes. The result concerns reads only. It cannot replace
+the type of the field at all program points.
+
+The ordinary field check must succeed first. The read check then
+examines the actual write expressions without accepting a checker site
+as a type. A literal nil assignment remains in the union. The default
+comparison never asks for this rule.

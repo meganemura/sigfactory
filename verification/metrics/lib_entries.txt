@@ -20,6 +20,7 @@ PlanReader semantics/compare_arms.rb
 PlanReader semantics/compare_derived.rb
 PlanReader semantics/compare_library.rb
 PlanReader semantics/compare_parents.rb
+PlanReader semantics/compare_reads.rb
 PlanReader semantics/control_derived.rb
 PlanReader semantics/direct_write.rb
 PlanReader semantics/shop_guards.rb

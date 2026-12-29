@@ -24,7 +24,7 @@ def answers (j : Json) : Except String Json := do
   let qs ← (← j.getObjVal? "queries").getArr?
   let rows ← qs.mapM fun q => do
     let owner ← q.getObjValAs? String "canon"
-    let item ← q.getObjValAs? String (if rule == "ivar" then "ivar" else "method")
+    let item ← q.getObjValAs? String (if rule == "ivar" || rule == "read" then "ivar" else "method")
     pure (toJson (Chain.dispatch rule gamma reach sub p owner item))
   return .arr rows
 
