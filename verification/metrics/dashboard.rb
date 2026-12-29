@@ -25,6 +25,7 @@ module Dashboard
   require_relative "progress"
   require_relative "coverage_history"
   require_relative "japanese"
+  require_relative "../../docs/timeline/build"
   NAV_STYLE = File.read(File.join(__dir__, "navigation.css"))
   PROGRESS_STYLE = File.read(File.join(__dir__, "progress.css"))
   # The roadmap is prose the owner edits, kept as HTML beside the docs, so
@@ -339,6 +340,8 @@ module Dashboard
     japanese, missing = Japanese.page(english)
     warn "no Japanese yet: #{missing.join(' | ')}" unless missing.empty?
     FileUtils.mkdir_p(File.join(folder, "ja"))
+    Timeline.build(File.join(folder, "ja", "timeline"))
+    japanese.sub!(%q{<a href="../learn/ja/">}, %q{<a href="./timeline/">タイムライン</a><a href="../learn/ja/">})
     File.write(File.join(folder, "ja", "index.html"), japanese)
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
   end
