@@ -274,3 +274,45 @@ runtime coverage or product signature.
 Next, among the 21 local binding stops, how many have one dominating
 assignment whose right side preserves the receiver family? Challenge
 any recovered result with a conditional overwrite and a block capture.
+
+## Does a dominating local assignment recover a receiver family?
+
+Run on the same private roots. Keep the original 183 result positions
+even when a replacement introduces another send.
+
+```sh
+ruby -Ilib "$b/local_paths.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Select the receiver sources whose only stop kind is local_binding.
+There are 21 message edges and 17 distinct source slots. Reuse the
+existing Chain::Locals substitution map on the same Prism tree. Apply
+it only to those slots. A single direct write in an earlier sibling
+statement must finish before the read. The check excludes visible
+competing writes, captured reads and recognized reflection. Binding
+identity and absence of hidden writes remain premises.
+
+Four slots serving four edges changed. Two stopped on another receiver,
+one on an external constructor and one transferred a partial family
+with one known label. None obtained complete coverage. Across the
+183 positions (a,b,c,d) remained (0,0,183,0) before and after the
+change and after adding an opaque implementation. No search cutoff.
+
+The other 17 edge occurrences split into ten block inputs, two required
+keywords, two captures, two scope or statement order failures and one
+multiple-write case. The ten block inputs came from calls on four
+call results, four fields and two locals. None used a literal array
+receiver. These are repeated uses, not distinct definitions.
+
+In Shop, assigning a choice of Book or Pen before returning the local
+gave (0,1,0,0) for the price query because both bodies return String.
+Adding an opaque implementation gave (0,0,1,0). A single Book instead
+gave (1,0,0,0) before widening. A conditional overwrite or a write
+from a block left the result variable. A sole conditional initializer
+also failed the dominance check. Without the check the skipped write
+can leave nil. A returned local alone cannot establish receiver identity.
+
+Next, can the ten block inputs be linked to explicit yield arguments
+in visible bodies? Distinguish missing bodies from incomplete yield
+coverage and challenge any agreement with a second yield site.

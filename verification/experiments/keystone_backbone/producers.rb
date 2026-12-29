@@ -21,8 +21,14 @@ class Producers < Arguments
 
   def audit(source, counts)
     scan(Prism.parse(source).value)
-    @closed = build.close
+    build
+    measure_graph(counts)
+  end
+
+  def measure_graph(counts, cohort = nil)
+    @closed = graph.close
     graph.rows.each do |id, edges|
+      next if cohort && !cohort.include?(id)
       next unless edges.any?(&:message)
       results = edges.flat_map do |edge|
         next [edge.literal || @closed[edge.source]&.type] unless edge.message
