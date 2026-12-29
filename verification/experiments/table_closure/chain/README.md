@@ -4598,3 +4598,16 @@ expressions. Finite steps rise from 29 to 34 and complete rows from
 16 to 18, still five indexed. These are sensitivity results only.
 An unobserved caller can pass a different class. Keep unknown in
 the primary count and retain every review.
+
+### 205. Whole-row ceilings (receiver pass 9)
+
+Run receiver_limits.rb. Symbols here tag missing evidence only, never
+actual classes. Later steps and unmatched gates retain unknown. Among
+898 rows, 16 are finite, 362 require multiple blocker families and 520
+have one family. Additional rows possible by resolving a single family
+(first-step requests in parentheses): other external 123 (232),
+expression 123 (242), result 58 (90), formal 55 (114), field 48 (140),
+params 32 (88), Querying 32 (65), errors 30 (48), downstream or unmapped
+19. All external families together could add 218 rows including one
+mixed row. These ceilings hold other evidence fixed. They do not
+establish a single lookup or waive a review.
