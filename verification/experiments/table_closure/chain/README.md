@@ -192,3 +192,29 @@ The 750 targets are the structural gain of the external intervention,
 not the entire application population. A supplied key is never counted
 as a target. The Shop test checks the budget curve against exhaustive
 enumeration with fresh disjoint tags.
+
+## Lossless sharing
+
+Run sharing.rb on the same roots. Replace the inputs of each group by
+their union. Count a target as affected when it receives a new input,
+even if a particular assignment happens to give that input a redundant
+tag. Added pairs count previously absent target and input pairs.
+Only inputs used by the 750 selected targets take part in these unions.
+
+| Group key | Groups | Affected targets | Added pairs |
+| --- | ---: | ---: | ---: |
+| Message and argument syntax | 386 | 463 | 1,932 |
+| Also receiver kind, with unresolved sites separate | 613 | 139 | 428 |
+| Also the set of calls on the receiver origin | 625 | 119 | 345 |
+| Separate origins | 697 | 0 | 0 |
+| Message shape and identical consumers | 667 | 0 | 0 |
+| Identical consumers alone | 631 | 0 | 0 |
+
+Sharing.exactPartition proves that grouped unions preserve all answers
+for every set assignment exactly when keys in a group have the same
+consumers. Assume each target has a tag outside its fixed literals.
+The necessity witness assigns that tag to a missing member and allows
+empty sets elsewhere. The coarsest exact partition therefore has 631
+groups across the four applications. Adding targets requires recomputing
+the partition. Grouping can reduce the number of summaries to propagate,
+but all 697 original obligations still need evidence.

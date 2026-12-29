@@ -15,7 +15,8 @@ ruby "$d/chain/minimum_test.rb"
 ruby "$d/chain/family_test.rb"
 ruby "$d/chain/contracts_test.rb"
 ruby "$d/chain/unions_test.rb"
-(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean)
+ruby "$d/chain/sharing_test.rb"
+(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
 ruby "$d/roots_test.rb"
