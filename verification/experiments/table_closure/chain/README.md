@@ -6592,3 +6592,15 @@ The largest shared recorded source key covers 19. Source-less does not
 establish native identity or exclude later changes. No waiver. Defer each
 subgroup below 40. Test whether constructor checks can be shared across
 the full graph beyond this restricted sample.
+
+### 366 — Constructor review versus result evidence across 3,934 targets
+
+With the 393 payments fixed, 27 of 1,673 path review tokens name new
+(0/3/1/23 by app). None is paid. Waiving all 27 adds zero. These tokens
+are path steps, not the 898 direct sites. Ordinary-new premises already
+occur on 76/73/34 targets. External-constructor stops occur on 62/51/9.
+Replacing just those stops with hypothetical successful inputs removes the
+last stop on 52/41/6 and adds at most 46/35/3 after closure, unchanged by
+also waiving the reviews. Keep other stops, gates and payments intact.
+No type compatibility is asserted. End the constructor series after three
+flat rounds. Next examine entry arguments across the residual population.
