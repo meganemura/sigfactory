@@ -19,6 +19,10 @@ class GuardedTest < Minitest::Test
     [%q{return send("h" "ead", :ok)}, %q{return send(["he","ad"].join(""), :ok)},
      "return if send(:performed?)", "return if 1 != 1"].each { refute returns.(_1), _1 }
     ["return if send(:unknown)", "return if 1 != 2", %q{return send(["he","ad"].join("_"), :ok)}].each { assert returns.(_1), _1 }
+    ["return if response.committed?", "return unless response_body.nil?", "return if !response_body.nil?",
+     "return true.then { head :ok }"].each { refute returns.(_1), _1 }
+    ["return if response_body.nil?", "return unless response.committed?", "return nil&.then { head :ok }",
+     "return true.then { next if ready?; head :ok }"].each { assert returns.(_1), _1 }
     ["head(:ok).tap { return }", "begin; return; ensure; head :ok; end", "return if response_body",
      "return if 2 > 3", %q{return if "x" == "y"}, "return method(:head).curry(1).call(:ok)",
      %q{return send(["he", "ad"].join, :ok)},

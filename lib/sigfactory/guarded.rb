@@ -1381,6 +1381,14 @@ module Sigfactory
             (responded_on?(node.left, runs_right) || responded_on?(node.right, truth))
         when Prism::CallNode
           receiver = grouped_value(node.receiver)
+          # Rails performs a response when it has a body or the
+          # response is committed. performed? itself can be false.
+          if receiver.is_a?(Prism::CallNode) && !node.arguments && !node.block && !receiver.arguments && !receiver.block &&
+             (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
+             !@code.may_define?(receiver.name) && !@code.may_define?(node.name)
+            return truth if receiver.name == :response && node.name == :committed?
+            return !truth if receiver.name == :response_body && node.name == :nil? && !node.safe_navigation?
+          end
           return responded_on?(receiver, !truth) if receiver && node.name == :! && !node.safe_navigation? && !@code.may_define?(:!)
           if receiver && !node.block && (args = node.arguments) && args.arguments.one? && !@code.may_define?(node.name)
             right = args.arguments.fetch(0)
@@ -1493,6 +1501,14 @@ module Sigfactory
           node.conditions.all? { |arm| (body = arm.statements) && response?(body) }
         when Prism::CallNode
           receiver = node.receiver
+          # Kernel yields once, unless safe navigation skips the call.
+          # Restrict the body to one response so next cannot bypass it.
+          if %i[then yield_self tap].include?(node.name) && !node.safe_navigation? && !node.arguments && !@code.may_define?(node.name) &&
+             (block = node.block).is_a?(Prism::BlockNode) && (body = block.body).is_a?(Prism::StatementsNode) && body.body.one?
+            only = body.body.first
+            return true if only.is_a?(Prism::CallNode) && !only.block && !only.receiver && ends?(only.name, true) &&
+                           only.arguments&.arguments.to_a.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+          end
           # The receiver runs even for safe navigation. Arguments are
           # mandatory only when the call cannot short circuit.
           return true if receiver && response?(receiver)
