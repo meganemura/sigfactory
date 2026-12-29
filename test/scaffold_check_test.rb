@@ -9,6 +9,7 @@ class ScaffoldCheckTest < Minitest::Test
   CONTROLLER = <<~RUBY
     class NotesController < ActionController::Base
       before_action :set_order, only: %i[show update destroy]
+      before_action :find_order, only: :label
       before_action(only: :show) { fresh_when(@order) }
 
       def show = nil
@@ -44,9 +45,18 @@ class ScaffoldCheckTest < Minitest::Test
         @order.destroyy! # raises
       end
 
+      def label
+        render plain: @order.created_at.iso8601
+      end
+
       def index = render(json: @order.note) # raises
 
       private
+
+      def find_order
+        @order = Order.find_by(note: params[:note])
+        redirect_to "/" unless @order
+      end
 
       def set_order
         @order = Order.find(params[:id])
@@ -82,7 +92,7 @@ class ScaffoldCheckTest < Minitest::Test
       FileUtils.mkdir_p([File.join(dir, "app/controllers"), File.join(dir, "app/views/notes")])
       # A service of the shop writes an @order that no text shows the class of.
       FileUtils.rm_rf(File.join(dir, "app/services"))
-      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources(:notes) { get :card, on: :member }\nend\n")
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources(:notes) { get :card, on: :member; get :label, on: :collection }\nend\n")
       File.write(File.join(dir, "app/controllers/notes_controller.rb"), CONTROLLER)
       File.write(File.join(dir, "app/views/notes/show.html.erb"), SHOW)
       File.write(File.join(dir, "app/views/notes/new.html.erb"), NEW)

@@ -1,2 +1,3 @@
 - Follow the tests in a template as in a Ruby file: `<% if order.note? %><%= order.note.upcase %><% end %>` and `<% if lines.any? %><%= lines.first.sku %><% end %>` had `sigfactory check` refuse the read for a nil that the test rules out.
 - Keep the class of a loaded record in a page that hands it on with a comma behind it, as `render "order", order: @order, compact: true` does. The comma was read as a multiple write, so a page of a controller with a `new` action had its columns refused for nil.
+- Keep the class of a record that a callback looked up and guarded, as `@order = Order.find_by(id: params[:id]); redirect_to root_path unless @order` does, also where another action of the controller builds a new one.

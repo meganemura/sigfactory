@@ -628,6 +628,17 @@ module Sigfactory
       # : (Facts::Controller, String, Array[Results::Assignment]) -> String?
       def callback_type: (Facts::Controller, String, Array[Results::Assignment]) -> String?
 
+      # The one write of the variable in a callback's body, where each run that
+      # goes on to the action has made it: a statement of the body, or what a
+      # statement asks first, as in `(@item = find) or head(:not_found)`. A
+      # rescue that answers the request reaches no action.
+      # : (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
+      def only_write: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
+
+      # What Ruby runs first of a node.
+      # : (Prism::Node) -> Prism::Node?
+      def first_asked: (Prism::Node) -> Prism::Node?
+
       # Whether a call on self from the class can write the variable: the
       # def it reaches in the class, in a subclass, or in a module of the app
       # clears the guard, or it is the writer attr_writer makes. A name no text of
