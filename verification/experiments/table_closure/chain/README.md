@@ -2427,3 +2427,28 @@ Fix the shared witness selection on flat stretches to reuse the cheapest
 earlier plan at equal gain. Previously a score could be correct while
 a representative spent extra decisions. Check the corrected cost and
 receiver range against a primary-only witness for every budget.
+
+### Free outer results once receivers are available
+
+Run chain/receiver_ceiling.rb on the same four pairs. Optimistically
+grant the outer result for each mapped receiver in the 889 receiver-only
+targets, retaining all other inputs. Recompute least closure, including
+downstream paths. A dependency is an availability condition only.
+No receiver type is copied to the call result. Independently replay
+representative budgets on the original graph and compare target sets.
+
+| Budget | Prior followers | Free outer results | Direct receiver targets in one optimum |
+| ---: | ---: | ---: | ---: |
+| 2 | 107 | 107 | 0 |
+| 10 | 265 | 293 | 36 |
+| 42 | 459 | 542 | 106 |
+| 100 | 589 | 731 | 177 |
+| 247 | 764 | 974 | 248 |
+| 393 | 910 | 1,120 | 297 |
+
+The conditional baseline rises from 342 to 351. Of 1,332 individually
+reachable locations, at most 1,331 can be followers together, first at
+639 decisions. The 393-budget witness spends 206 on external contracts
+and 187 on slots. Even this relaxation misses the 1,574 target by 454
+at budget 393 and by 243 at saturation. It only relaxes mapped calls.
+The counts do not establish any new result type.

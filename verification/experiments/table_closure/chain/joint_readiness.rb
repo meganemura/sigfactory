@@ -23,6 +23,11 @@ module Chain
       result
     end
 
+    def leaf(primary, secondary, selected)
+      n = score(secondary, selected)
+      RangeScore.new(score(primary, selected), n, n)
+    end
+
     # Condition on a shared decision and split the remaining scopes.
     # Keep target identities in the scopes to exclude manual choices.
     def solve(keys, rows, chosen = Set.new)
@@ -31,8 +36,7 @@ module Chain
         return (0..keys.size).map do |k|
           keys.combination(k).map do |xs|
             selected = chosen | xs
-            n = score(secondary, selected)
-            RangeScore.new(score(primary, selected), n, n)
+            leaf(primary, secondary, selected)
           end.reduce(:tie)
         end
       end
