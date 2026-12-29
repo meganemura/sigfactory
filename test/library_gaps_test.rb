@@ -21,6 +21,35 @@ class LibraryGapsTest < Minitest::Test
     %w[nil true false :tmp 1 1.5 {} [] /tmp/].each { |dir| refute known?(call.call(dir), RUN), dir }
   end
 
+  def test_spawn_reads_only_the_last_directory_and_allows_path_conversions
+    call = ->(dir) { %Q[«Open3».capture2e({"A" => "1"}, "ruby", "-v", chdir: #{dir})] }
+    assert known?(call.call('nil, chdir: "."'), RUN)
+    refute known?(call.call('".", chdir: nil'), RUN)
+    assert known?(call.call(':work'), RUN, defines: true)
+    refute known?(call.call(':work'), RUN)
+  end
+
+  def test_path_conversions_on_another_literal_or_a_model_do_not_hide_bad_directories
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      File.write(File.join(dir, "app/models/item.rb"), <<~RUBY)
+        class Item < ApplicationRecord
+          delegate_missing_to :details
+        end
+        class Symbol
+          def to_path = "."
+        end
+      RUBY
+      model = Struct.new(:name, :superclass).new("Item", "ApplicationRecord")
+      facts = Struct.new(:models).new([model])
+      writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
+      assert writes.call("to_path", "Symbol")
+      refute writes.call("to_path", "NilClass")
+      refute writes.call("method_missing", "Integer")
+      assert writes.call("method_missing", nil)
+    end
+  end
+
   def test_the_environment_of_a_process
     ["out, status = «Open3».capture2e({ \"A\" => \"1\", \"B\" => nil }, \"git\", *rest, chdir: dir)\n",
      "env = { \"A\" => \"\#{1}\" }\n«Open3».capture2e(env, \"git\")\n"].each { assert known?(_1, RUN), _1 }

@@ -121,8 +121,11 @@ module Sigfactory
     # : (Array[Prism::Node]) -> bool
     def environment?: (Array[Prism::Node]) -> bool
 
+    # The classes of these literals are disjoint. A conversion defined
+    # on a module may still reach any of them.
+    DIRECTORY_CLASSES: Hash[Class, String]
+
     # A missing chdir keyword in RBS can mask an invalid directory.
-    # Leave expressions that may implement to_path to the caller.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def possible_path?: (Prism::Node) -> bool

@@ -3281,6 +3281,12 @@ module Sigfactory
           next false unless ClosedWorld.gives?(one, name)
 
           owners = one.owners || [] #: Array[String]
+          # A conversion on one literal class does not change a sibling
+          # class. Keep modules, aliases and unresolved owners in play.
+          if one.settled && %w[def delegate_missing_to].include?(one.label) && owner && %w[to_path to_str method_missing].include?(name)
+            literals = LibraryGaps::DIRECTORY_CLASSES.values
+            next false if literals.include?(owner) && owners.any? && owners.all? { _1 != owner && (literals.include?(_1) || models.key?(_1)) }
+          end
           other = one.label == "def" && models.key?(owner) && owners.any? && owners.all? { models.key?(_1) && !above.include?(_1) }
           !other
         end

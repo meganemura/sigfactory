@@ -161,25 +161,33 @@ module Sigfactory
       options = rest.pop if rest.last.is_a?(Prism::KeywordHashNode)
       return false unless variables?(env, way) && rest.any? && rest.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) || _1.is_a?(Prism::SplatNode) }
 
-      !options.is_a?(Prism::KeywordHashNode) || options.elements.all? do |pair|
-        next false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped)
+      return true unless options.is_a?(Prism::KeywordHashNode)
 
-        key.unescaped != "chdir" || possible_path?(pair.value)
+      # Ruby evaluates all the values but passes only the last one for
+      # each keyword. A splat or an unknown option still ends the match.
+      directory = nil #: Prism::Node?
+      options.elements.each do |pair|
+        return false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped)
+
+        directory = pair.value if key.unescaped == "chdir"
       end
+      !directory || possible_path?(directory)
     end
 
+    # The classes of these literals are disjoint. A conversion defined
+    # on a module may still reach any of them.
+    DIRECTORY_CLASSES = {
+      Prism::NilNode => "NilClass", Prism::TrueNode => "TrueClass", Prism::FalseNode => "FalseClass",
+      Prism::SymbolNode => "Symbol", Prism::IntegerNode => "Integer", Prism::FloatNode => "Float",
+      Prism::HashNode => "Hash", Prism::ArrayNode => "Array", Prism::RegularExpressionNode => "Regexp"
+    }.freeze #: Hash[Class, String]
+
     # A missing chdir keyword in RBS can mask an invalid directory.
-    # Leave expressions that may implement to_path to the caller.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def possible_path?(node)
-      case node
-      when Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SymbolNode, Prism::IntegerNode,
-           Prism::FloatNode, Prism::HashNode, Prism::ArrayNode, Prism::RegularExpressionNode
-        false
-      else
-        true
-      end
+      owner = DIRECTORY_CLASSES[node.class]
+      !owner || %w[to_path to_str method_missing].any? { @defines.call(_1, owner) }
     end
 
     # Whether the node is such a hash, written out or in a local that the
