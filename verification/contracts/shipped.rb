@@ -623,6 +623,9 @@ module Contracts
       # Definitions.running checks that the host reaches this same def.
       if method == "RSpec::Matchers#expect" && row.fetch(:by).include?("RSpec::Expectations::Syntax#expect")
         held = "RSpec::Expectations::Syntax#expect@0"
+      elsif owner == "RSpec::Mocks::ExampleMethods" && %w[allow allow_any_instance_of receive].include?(name) &&
+            row.fetch(:by).include?("RSpec::Mocks::Syntax##{name}")
+        held = "RSpec::Mocks::Syntax##{name}@0"
       end
       found = compact(sources, written_in, held) if found.empty?
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?

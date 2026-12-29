@@ -170,6 +170,16 @@ module Sigfactory
       if key == "RSpec::Expectations::Syntax#expect@0"
         target = constant("RSpec::Matchers")
         return ["unloaded", "RSpec has no matcher host"] unless target
+      elsif %w[RSpec::Mocks::Syntax#allow@0 RSpec::Mocks::Syntax#allow_any_instance_of@0 RSpec::Mocks::Syntax#receive@0].include?(key)
+        target = constant("RSpec::Mocks::ExampleMethods")
+        return ["unloaded", "RSpec has no mock host"] unless target
+
+        # The methods installed by class_exec resolve their constants
+        # inside Syntax before looking in the enclosing Mocks module.
+        ctor = { "allow" => :AllowanceTarget, "allow_any_instance_of" => :AnyInstanceAllowanceTarget, "receive" => :Matchers }.fetch(match[4].to_s)
+        if Module.instance_method(:const_defined?).bind_call(owner, ctor, false)
+          return ["displaced", "the syntax module shadows #{ctor}"]
+        end
       end
       # This def sits in config.instance_exec. The receiver is the
       # existing configuration, not the module that encloses the def.

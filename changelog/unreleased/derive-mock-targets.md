@@ -1,0 +1,1 @@
+- With test checking on, sigfactory writes the return classes of `allow`, `allow_any_instance_of` and `receive` when the loaded RSpec methods and their constructors agree with the checked definitions.

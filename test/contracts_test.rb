@@ -644,6 +644,9 @@ class ContractsTest < Minitest::Test
       railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?
       railties/environment_reader: Rails::<<self#env
       rspec-expectations/expect_targets: RSpec::Matchers#expect
+      rspec-mocks/mock_targets: RSpec::Mocks::ExampleMethods#allow
+      rspec-mocks/mock_targets: RSpec::Mocks::ExampleMethods#allow_any_instance_of
+      rspec-mocks/mock_targets: RSpec::Mocks::ExampleMethods#receive
       svg-graph/graph_data: SVG::Graph::Plot#add_data
       svg-graph/graph_data: SVG::Graph::TimeSeries#add_data
       turbo-rails/turbo_elements: Turbo::FramesHelper#turbo_frame_tag

@@ -1459,6 +1459,16 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
     def self.factory_group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
+    # An example name, an ordinary label and a commented adapter setting
+    # cannot replace a constructor. Keep every interpolation and every
+    # possible definition of one of the syntax methods.
+    # : (String, Regexp) -> bool
+    def self.mock_changed?: (String, Regexp) -> bool
+
+    # A group can load a different adapter or change the lookup of a
+    # constructor after the application has booted.
+    MOCKS_CHANGED: ::Regexp
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the

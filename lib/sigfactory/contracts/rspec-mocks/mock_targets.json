@@ -1,0 +1,177 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "rspec-mocks/mock_targets: RSpec::Mocks::ExampleMethods#allow",
+      "premises": [
+        {
+          "gem": "rspec-mocks",
+          "path": "lib/rspec/mocks/syntax.rb",
+          "key": "RSpec::Mocks::Syntax#allow@0",
+          "bodies": [
+            "8eae7b5ba7dd398f2beffadcb2bb0333d3cf0ed91dba973a80eebca96b3d3824"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "RSpec::Mocks::ExampleMethods",
+          "name": "allow",
+          "gem": "rspec-mocks",
+          "path": "lib/rspec/mocks/syntax.rb",
+          "shape": "(untyped target)",
+          "type": "(untyped) ?{ (?) -> untyped } -> ::RSpec::Mocks::AllowanceTarget",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "RSpec::Mocks::Syntax#allow"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "RSpec::Mocks::AllowanceTarget"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rspec-mocks/mock_targets: RSpec::Mocks::ExampleMethods#allow_any_instance_of",
+      "premises": [
+        {
+          "gem": "rspec-mocks",
+          "path": "lib/rspec/mocks/syntax.rb",
+          "key": "RSpec::Mocks::Syntax#allow_any_instance_of@0",
+          "bodies": [
+            "a046296cf4a740d6829faa84f0b2837695d00ad482772c3209edd02cef655705"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "RSpec::Mocks::ExampleMethods",
+          "name": "allow_any_instance_of",
+          "gem": "rspec-mocks",
+          "path": "lib/rspec/mocks/syntax.rb",
+          "shape": "(untyped klass)",
+          "type": "(untyped) ?{ (?) -> untyped } -> ::RSpec::Mocks::AnyInstanceAllowanceTarget",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "RSpec::Mocks::Syntax#allow_any_instance_of"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "RSpec::Mocks::AnyInstanceAllowanceTarget"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rspec-mocks/mock_targets: RSpec::Mocks::ExampleMethods#receive",
+      "premises": [
+        {
+          "gem": "rspec-mocks",
+          "path": "lib/rspec/mocks/syntax.rb",
+          "key": "RSpec::Mocks::Syntax#receive@0",
+          "bodies": [
+            "a00fa9e89a31380a4e3f4e2bb94b19eecb31819d3fa3f95dda8b225de3ded66e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "RSpec::Mocks::ExampleMethods",
+          "name": "receive",
+          "gem": "rspec-mocks",
+          "path": "lib/rspec/mocks/syntax.rb",
+          "shape": "(untyped method_name)",
+          "type": "(untyped) ?{ (?) -> untyped } -> ::RSpec::Mocks::Matchers::Receive",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "RSpec::Mocks::Syntax#receive"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "RSpec::Mocks::Matchers::Receive"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

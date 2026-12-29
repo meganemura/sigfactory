@@ -288,6 +288,12 @@ class TestLibrariesTest < Minitest::Test
         assert_equal 0, status, [out, err].join("\n---\n")
         rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))["test_libraries"]
         assert_equal choice == ":rspec", rows.flat_map { _1.fetch("modules") }.include?("RSpec::Mocks::ExampleMethods"), rows.map { _1.except("outside") }.inspect
+        next unless choice == ":rspec"
+
+        # The first require described Support before the adapter
+        # installed the loader. The final description has to replace it.
+        support = rows.flat_map { _1.fetch("changed") }.find { _1.dig("namespace", "name") == "RSpec::Support" }
+        assert_includes support.fetch("namespace").fetch("defined_methods").map { _1.fetch("name") }, "require_rspec_mocks"
       end
     end
   end
@@ -314,6 +320,27 @@ class TestLibrariesTest < Minitest::Test
         names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
         assert_equal config ? %w[allow receive no_such_helper] : %w[no_such_helper], names, [out, err].join("\n---\n")
       end
+    end
+  end
+
+  def test_the_mock_host_and_the_constructors_are_checked_together
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true" }
+      FileUtils.mkdir_p(File.join(dir, "spec/models"))
+      File.write(File.join(dir, "spec/models/order_spec.rb"), SPEC)
+      File.write(File.join(dir, "spec/rails_helper.rb"), <<~RUBY)
+        require "rspec/rails"
+        require "rspec/mocks"
+        # config.mock_with :mocha
+        RSpec.configure { |c| c.mock_with :rspec }
+      RUBY
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, [out, err].join("\n---\n")
+      methods = File.read(File.join(dir, "sig/sigfactory/r_spec/mocks/example_methods.rbs"))
+      assert_match(/def allow: .* -> ::RSpec::Mocks::AllowanceTarget$/, methods)
+      assert_match(/def allow_any_instance_of: .* -> ::RSpec::Mocks::AnyInstanceAllowanceTarget$/, methods)
+      assert_match(/def receive: .* -> ::RSpec::Mocks::Matchers::Receive$/, methods)
     end
   end
 

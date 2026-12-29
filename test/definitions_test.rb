@@ -267,6 +267,68 @@ class DefinitionsTest < Minitest::Test
     refute_match changed, "include ::Capybara::DSL"
   end
 
+  def test_mock_constructor_names_in_comments_and_labels
+    words = Sigfactory::Workspace::SPELLED.fetch("RSpec::Mocks::ExampleMethods#receive")
+    harmless = [
+      "# config.mock_with :mocha\nconfig.mock_with :rspec",
+      'label(:notify, "Receive a receipt")',
+      'RSpec::Matchers.define :be_ready do; match { true }; end'
+    ]
+    changed = [
+      'config.mock_with :mocha',
+      'RSpec::Matchers.define :receive do; match { true }; end',
+      'RSpec::Matchers.define(name) {}',
+      'RSpec::Mocks::Syntax::Matchers = Other',
+      'stub_const("RSpec::Mocks::Matchers::Receive", Other)',
+      'label(:notice, "Receipt #{Receive.new}")'
+    ]
+    harmless.each { |line| refute Sigfactory::Workspace.mock_changed?(line, words), line }
+    changed.each { |line| assert Sigfactory::Workspace.mock_changed?(line, words), line }
+  end
+
+  def test_mock_methods_must_come_from_syntax_and_see_the_original_factories
+    source = <<~RUBY
+      module RSpec
+        module Mocks
+          module ExampleMethods
+          end
+          module Syntax
+            def self.enable(host)
+              host.class_exec do
+                def allow(object) = AllowanceTarget.new(object)
+                def allow_any_instance_of(klass) = AnyInstanceAllowanceTarget.new(klass)
+                def receive(message, &block) = Matchers::Receive.new(message, block)
+              end
+            end
+            enable(ExampleMethods)
+          end
+        end
+      end
+    RUBY
+    { allow: :AllowanceTarget, allow_any_instance_of: :AnyInstanceAllowanceTarget, receive: :Matchers }.each do |name, factory|
+      scope = Module.new
+      scope.module_eval(source, @file, 1)
+      definitions = Sigfactory::Definitions.dup
+      definitions.define_singleton_method(:constant) { |path| scope.const_get(path, false) }
+      check = -> { definitions.running("RSpec::Mocks::Syntax##{name}@0", @file, source, @dir) }
+      assert_equal ["active", nil], check.call
+      syntax = scope.const_get("RSpec::Mocks::Syntax")
+      syntax.const_set(factory, Module.new)
+      assert_equal "displaced", check.call.first
+      syntax.send(:remove_const, factory)
+      scope.const_get("RSpec::Mocks::ExampleMethods").prepend(Module.new { define_method(name) { :other } })
+      assert_equal "displaced", check.call.first
+
+      words = Sigfactory::Workspace::SPELLED.fetch("RSpec::Mocks::ExampleMethods##{name}")
+      assert_match words, "RSpec::Mocks::Syntax::#{factory} = Other"
+      assert_match words, 'stub_const("RSpec::Mocks::AllowanceTarget", Other)'
+      assert_match words, 'RSpec.configure { |c| c.mock_with :other }'
+      refute_match words, 'RSpec.configure { |c| c.mock_with :rspec }'
+      refute_match words, 'stub_const("Store::Label", Other)'
+      refute_match words, 'allow(slip).to receive(:placed)'
+    end
+  end
+
   def test_expect_must_still_be_the_definition_installed_on_matchers
     source = <<~RUBY
       module RSpec

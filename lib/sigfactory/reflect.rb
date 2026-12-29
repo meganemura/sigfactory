@@ -1278,8 +1278,14 @@ def self.check_scripts = @check_scripts
       # rows it changed are kept, once every require has run. The parts of
       # Rails stay as the boot left them: the app's own code runs on those.
       # The class of its tests is none of them (fixture_tests).
-      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) && _1.dig(:namespace, :name) != FIXTURE_TEST }.to_h { [_1.dig(:namespace, :name), _1] } #: Hash[String, Hash[Symbol, untyped]]
-      changed = reader.outside([], declared, read.keys).select { (row = read[_1.dig(:namespace, :name)]) && row[:namespace].except(:constants) != _1[:namespace].except(:constants) }
+      # A namespace can occur in both the first helper's outside rows
+      # and a later helper's named rows. Facts.tested keeps the first
+      # available description. Compare every candidate with the final one.
+      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) && _1.dig(:namespace, :name) != FIXTURE_TEST }.group_by { _1.dig(:namespace, :name) } #: Hash[String, Array[Hash[Symbol, untyped]]]
+      changed = reader.outside([], declared, read.keys).select do |row|
+        versions = read[row.dig(:namespace, :name)]
+        versions && versions.any? { _1[:namespace].except(:constants) != row[:namespace].except(:constants) }
+      end
       libraries.last&.store(:changed, changed)
       # A later helper can replace a method the first one supplied.
       # Ask only after the last require, and only about new patch modules.
@@ -1287,11 +1293,16 @@ def self.check_scripts = @check_scripts
       libraries.each do |library|
         patches = library.fetch(:patches) #: Array[Hash[Symbol, untyped]]
         names = patches.flat_map { _1[:includes] + _1[:extends] + _1[:prepends] }.to_set
+        # The mock host joins the example groups instead of patching
+        # an application class. Check its constructors in the same child.
+        mocks = "RSpec::Mocks::ExampleMethods"
+        names << mocks if Sigfactory.check_tests && library.fetch(:modules).include?(mocks)
         members = rules.select { names.include?(_1.fetch("owner")) && !booted.include?(_1.fetch("owner")) }
         next if members.empty?
 
         library[:patch_bodies] = bodies(members.flat_map { _1.fetch("bodies") }.uniq, Dir.pwd) || []
-        library[:patch_methods] = typed_methods(members, Dir.pwd) || []
+        factories = members.flat_map { _1.fetch("factories", []) }.uniq.map { { "owner" => _1, "name" => "new", "answered_by" => "Class" } }
+        library[:patch_methods] = typed_methods(members + factories, Dir.pwd) || []
       end
       libraries
     end

@@ -479,7 +479,12 @@ module Sigfactory
           member = contract.typed.first
           next unless member && contract.typed.one? && !member.expands && !member.owner.end_with?(Signatures::SINGLETON)
 
-          { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
+          entry = { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
+          if member.owner == "RSpec::Mocks::ExampleMethods"
+            entry.merge(factories: member.makes.map { Contracts.factory(_1) })
+          else
+            entry
+          end
         end
         expanded = Contracts.expanded(@contracts)
         expanded = expanded | ["current_instance_keys"] if @contracts.any? { _1.forwards.include?(CURRENT_METHOD_ADDED) }
@@ -2115,12 +2120,14 @@ module Sigfactory
       end
       typed.each do |member|
         words = SPELLED[member.method_name] || next
-        place = sources.sort.find { |_, text| text.match?(words) }&.first
+        place = sources.sort.find do |_, text|
+          member.owner == "RSpec::Mocks::ExampleMethods" ? Workspace.mock_changed?(text, words) : text.match?(words)
+        end&.first
         found[member.method_name] ||= place if place
       end
       if facts.check_tests
         typed.each do |member|
-          next unless %w[Capybara::DSL#page RSpec::Matchers#expect].include?(member.method_name)
+          next unless %w[Capybara::DSL#page RSpec::Matchers#expect].include?(member.method_name) || member.owner == "RSpec::Mocks::ExampleMethods"
 
           place = Workspace.group_override(whole, definitions, member.name)
           found[member.method_name] ||= place if place
@@ -3752,6 +3759,43 @@ module Sigfactory
       nil
     end
 
+    # An example name, an ordinary label and a commented adapter setting
+    # cannot replace a constructor. Keep every interpolation and every
+    # possible definition of one of the syntax methods.
+    #: (String, Regexp) -> bool
+    def self.mock_changed?(text, words)
+      return false unless text.match?(words)
+
+      result = Trees.of(text)
+      return true unless result.success?
+
+      code = text.b
+      gone = result.comments.map(&:location)
+      Trees.nodes(result.value).each do |node|
+        if node.is_a?(Prism::StringNode) && node.unescaped.scrub.match?(/\A[A-Z][a-z]+ [a-zA-Z][a-zA-Z ,.?()!-]*\z/)
+          gone << node.location
+        end
+        next unless node.is_a?(Prism::CallNode) && node.name == :define
+        receiver = node.receiver or next
+        next unless %w[RSpec::Matchers ::RSpec::Matchers].include?(receiver.slice)
+        args = node.arguments&.arguments
+        next unless args && args.one? && (name = args.first).is_a?(Prism::SymbolNode)
+        next if %w[allow allow_any_instance_of receive].include?(name.unescaped)
+
+        gone << receiver.location
+      end
+      gone.each { |place| code[place.start_offset, place.length] = " " * place.length }
+      code.match?(words)
+    end
+
+    # A group can load a different adapter or change the lookup of a
+    # constructor after the application has booted.
+    MOCKS_CHANGED = /
+      \b(?:const_set|autoload|ExampleGroup|include_context|shared_context|shared_examples(?:_for)?|ExampleMethods|Matchers)\b
+      | \bmock_with\b (?! \s* \(? \s* :rspec\b )
+      | \bstub_const\b (?! \s* \(? \s* ["'] (?!RSpec\b) [A-Z]\w*(?:::[A-Z]\w*)* ["'] \s*, )
+    /x
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the
@@ -3761,6 +3805,9 @@ module Sigfactory
     # Rails.env is made with a class that a text which names it may replace,
     # or give another `new`.
     SPELLED = {
+      "RSpec::Mocks::ExampleMethods#allow" => Regexp.union(MOCKS_CHANGED, /\bAllowanceTarget\b/),
+      "RSpec::Mocks::ExampleMethods#allow_any_instance_of" => Regexp.union(MOCKS_CHANGED, /\bAnyInstanceAllowanceTarget\b/),
+      "RSpec::Mocks::ExampleMethods#receive" => Regexp.union(MOCKS_CHANGED, /\b(?:Matchers|Receive)\b/),
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # Tests can install nearer constants or put a method ahead of the
