@@ -1881,7 +1881,9 @@ module CheckHand
     return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
     return unless argument.is_a?(Prism::LocalVariableReadNode) && argument.depth.zero? && argument.name == write.name
 
-    write.value if stub_literal?(write.value)
+    # Both callers validate the assigned expression with stub_value, just
+    # as they do for a result written directly in the replacement.
+    write.value
   end
 
   # A single method and its result may be supplied together. Multiple

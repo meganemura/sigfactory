@@ -1,0 +1,1 @@
+- Draft checks inspect fixed arrays and hashes assigned to a local immediately before an RSpec or Mocha replacement.

@@ -886,10 +886,22 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return([])
               ParcelProbe.label
             end
+            it "returns a saved list with a missing label" do
+              labels = [{ label: nil }]
+              allow(ParcelProbe).to receive(:label).and_return(labels)
+              ParcelProbe.label
+            end
+            it "may change the list before replacing the method" do
+              labels = [{ label: nil }]
+              labels.clear
+              allow(ParcelProbe).to receive(:label).and_return(labels)
+              ParcelProbe.label
+            end
           end
         RUBY
         nested = check.call(["Symbol", "Integer", "bool", "Array[{ label: String }]"], saved: "before")
-        assert_equal 1, nested.size, nested.join
+        assert_equal 2, nested.size, nested.join
+        assert_match(/parcel_probe_spec\.rb:17: Review ::ParcelProbe\.label/, nested.last)
         assert_includes nested.first, "Array[Hash[Symbol, nil]]"
         assert_empty check.call(["Symbol", "Integer", "bool", "Array[{ label: String? }]"], saved: "before")
       end

@@ -729,6 +729,12 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(saved.sub("value = nil", 'value = "paid"'), shifted)
     assert_empty review.call(saved.sub("returns(value)", "returns(other)"), shifted)
     assert_empty review.call(saved.sub("value = nil", "value = fetch"), shifted)
+    list = saved.sub("value = nil", "value = [{ label: nil }]")
+    assert_equal 1, review.call(list, shifted, "Array[{ label: String }]").size
+    assert_empty review.call(list, shifted, "Array[{ label: String? }]")
+    assert_empty review.call(list.sub("label: nil", "label: fetch"), shifted)
+    assert_empty review.call(list.sub("label: nil", "label: nil, **other"), shifted)
+    assert_empty review.call(list.sub("returns(value)", "returns(other)"), shifted)
     keyed = source.sub(".returns", ".with('box', 0x10).returns").sub("Parcel.label", 'Parcel.label("box", 16)')
     assert_equal 1, review.call(keyed, calls).size
     assert_equal 1, review.call(keyed.sub(".with('box', 0x10)", ""), calls).size
