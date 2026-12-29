@@ -1,0 +1,1 @@
+- `bin/check-hand` flags handwritten enum history readers that exclude a raw database default, including the first value of a change pair.
