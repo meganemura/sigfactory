@@ -599,10 +599,21 @@ module Sigfactory
       # : (ViewVariables::Page, Array[Results::Assignment]) -> String?
       def page_type: (ViewVariables::Page, Array[Results::Assignment]) -> String?
 
+      # After a conditional return, a bare return under the same test
+      # cannot run. Only repeat an unchanged local or a literal key of
+      # Rails' params, never an arbitrary predicate or a computed key.
+      # : (Prism::Node, Prism::Node) -> bool
+      def same_exit?: (Prism::Node, Prism::Node) -> bool
+
       # Only a response that runs unconditionally before the return
       # rules out the implicit page. Its arguments run before it does.
       # : (Prism::Node) -> bool
       def returns_to_page?: (Prism::Node) -> bool
+
+      # The value of a group is its final expression. Keep empty groups
+      # distinct from a missing receiver (which would mean self).
+      # : (Prism::Node?) -> Prism::Node?
+      def grouped_value: (Prism::Node?) -> Prism::Node?
 
       # Whether this outcome excludes an implicit render. For a
       # short-circuit expression, rule out every path to that outcome.
@@ -616,6 +627,9 @@ module Sigfactory
 
       # : (Prism::Node?) -> bool
       def sent_response?: (Prism::Node?) -> bool
+
+      # : (Prism::RescueNode?) -> bool
+      def rescue_responses?: (Prism::RescueNode?) -> bool
 
       # : (Prism::Node) -> bool
       def response?: (Prism::Node) -> bool

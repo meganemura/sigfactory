@@ -16,6 +16,14 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
+    ["return if 1 == 2", "return send('he' << 'ad', :ok)", "return method(:head).curry.call(:ok)"].each { refute returns.(_1), _1 }
+    ["return if 1 == 1", "return method(:head).curry(2).call(:ok)", "return method(:head).curry.call"].each { assert returns.(_1), _1 }
+    ["return (self).head(:ok)", "return (method(:head)).call(:ok)", "return 1, head(:ok)",
+     "return if performed?&.present?", "return if true == performed?", "return (head(:ok) rescue head(:gone))",
+     "return (begin; head :ok; rescue; head :gone; end)"].each { refute returns.(_1), _1 }
+    ["return (other).head(:ok)", "return (other.method(:head)).call(:ok)", "return 1, ready? && head(:ok)",
+     "return unless performed?&.blank?", "return unless true == performed?", "return (head(:ok) rescue nil)",
+     "return (begin; head :ok; rescue KeyError; head :gone; rescue; nil; end)"].each { assert returns.(_1), _1 }
     refute returns.("return send('he' + 'ad', :ok)")
     assert returns.("return send('he' + suffix, :ok)")
     assert returns.("return unless performed?&.!=(true)")
@@ -41,8 +49,8 @@ class GuardedTest < Minitest::Test
   end
 
   def test_the_type_at_an_early_exit_must_agree_with_the_last_write
-    loaded = lambda do |before|
-      source = "class Pages\n  def show\n    @item = Item.#{before}\n    return if blank?\n    @item = Item.find(2)\n  end\nend\n"
+    loaded = lambda do |before, guard = "blank?"|
+      source = "class Pages\n  def show\n    @item = Item.#{before}\n    return if #{guard}\n    @item = Item.find(2)\n  end\nend\n"
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => source })
       found = code.find("::Pages", :show).last
       page = Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: :show, found:, calls: [], ends: true)
@@ -53,6 +61,12 @@ class GuardedTest < Minitest::Test
       Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).page_type(page, writes)
     end
     assert_equal "::Item", loaded.("find(1)")
+    assert_equal "::Item", loaded.("new\n    return head(:ok) if params[:go]", "params[:go]")
+    assert_nil loaded.("new\n    return head(:ok) if params[:go]", "params[:other]")
+    assert_nil loaded.("new\n    return head(:ok) if blank?")
+    assert_nil loaded.("new\n    return head(:ok) if params[key]", "params[key]")
+    assert_equal "::Item", loaded.("new\n    head :ok")
+    assert_nil loaded.("new\n    head :ok if active?")
     assert_nil loaded.("new")
     assert_nil loaded.("find(1)\n    @item = Item.new if blank?")
   end

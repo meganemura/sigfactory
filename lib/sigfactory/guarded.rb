@@ -1186,15 +1186,42 @@ module Sigfactory
         # An early return without a response renders this page too. Each
         # such exit needs the same type, including one from the final RHS.
         prior = action_type(page.action, page.found, writes)
-        parts.take(index + 1).each do |part|
+        parts.take(index + 1).each_with_index do |part, at|
           assignment = part.is_a?(Prism::InstanceVariableWriteNode) && part.name == @name ? part : nil
           value = assignment ? assignment.value : part
           prior = nil if clears?(page.owner, value)
-          return if prior != loaded && returns_to_page?(value)
+          if prior != loaded && returns_to_page?(value)
+            return unless at.positive? && same_exit?(parts.fetch(at - 1), part)
+          end
+          break if response?(value)
 
           prior = written_type(page.found, part, writes) if assignment
         end
         loaded
+      end
+
+      # After a conditional return, a bare return under the same test
+      # cannot run. Only repeat an unchanged local or a literal key of
+      # Rails' params, never an arbitrary predicate or a computed key.
+      #: (Prism::Node, Prism::Node) -> bool
+      def same_exit?(earlier, later)
+        return false unless earlier.is_a?(Prism::IfNode) && later.is_a?(Prism::IfNode) && !earlier.subsequent && !later.subsequent
+
+        first = earlier.statements
+        second = later.statements
+        return false unless first && first.body.one? && first.body.first.is_a?(Prism::ReturnNode) &&
+                            second && second.body.one? && second.body.first.is_a?(Prism::ReturnNode)
+
+        test = later.predicate
+        return false unless earlier.predicate.slice == test.slice && earlier.predicate.class == test.class
+        return true if test.is_a?(Prism::LocalVariableReadNode)
+        return false unless test.is_a?(Prism::CallNode) && test.name == :[] && !test.block && !test.safe_navigation?
+
+        receiver = test.receiver
+        args = test.arguments
+        receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :params && !receiver.arguments && !receiver.block &&
+          !args.nil? && args.arguments.one? && (args.arguments.first.is_a?(Prism::SymbolNode) || args.arguments.first.is_a?(Prism::StringNode)) &&
+          !@code.may_define?(:params) && !@code.may_define?(:[])
       end
 
       # Only a response that runs unconditionally before the return
@@ -1211,7 +1238,7 @@ module Sigfactory
           (yes && !responded_on?(predicate, true) && returns_to_page?(yes)) ||
             (no && !responded_on?(predicate, false) && returns_to_page?(no)) || false
         when Prism::ReturnNode
-          value = node.arguments&.arguments&.first
+          value = node.arguments
           !value || !response?(value) || returns_to_page?(value)
         when Prism::AndNode, Prism::OrNode
           returns_to_page?(node.left) || (!responded_on?(node.left, node.is_a?(Prism::AndNode)) && returns_to_page?(node.right))
@@ -1232,6 +1259,18 @@ module Sigfactory
         end
       end
 
+      # The value of a group is its final expression. Keep empty groups
+      # distinct from a missing receiver (which would mean self).
+      #: (Prism::Node?) -> Prism::Node?
+      def grouped_value(node)
+        return node unless node.is_a?(Prism::ParenthesesNode)
+
+        body = node.body
+        return node unless body.is_a?(Prism::StatementsNode) && !body.body.empty?
+
+        grouped_value(body.body.fetch(-1))
+      end
+
       # Whether this outcome excludes an implicit render. For a
       # short-circuit expression, rule out every path to that outcome.
       #: (Prism::Node, bool) -> bool
@@ -1249,17 +1288,22 @@ module Sigfactory
           (truth == runs_right || responded_on?(node.left, truth)) &&
             (responded_on?(node.left, runs_right) || responded_on?(node.right, truth))
         when Prism::CallNode
-          receiver = node.receiver
+          receiver = grouped_value(node.receiver)
           return responded_on?(receiver, !truth) if receiver && node.name == :! && !node.safe_navigation? && !@code.may_define?(:!)
           # Equality with true rules out both false and nil. Inequality
           # with false alone does not, since nil is also different.
-          if receiver && !node.safe_navigation? && !node.block && (args = node.arguments) && args.arguments.one? && args.arguments.first.is_a?(Prism::TrueNode) &&
+          if receiver && (truth || !node.safe_navigation?) && !node.block && (args = node.arguments) && args.arguments.one? &&
              node.name == (truth ? :== : :!=) && !@code.may_define?(:==) && !@code.may_define?(:!=)
-            return responded_on?(receiver, true)
+            other = args.arguments.fetch(0)
+            if receiver.is_a?(Prism::IntegerNode) && other.is_a?(Prism::IntegerNode)
+              return receiver.value != other.value
+            end
+            return responded_on?(receiver, true) if grouped_value(other).is_a?(Prism::TrueNode)
+            return responded_on?(other, true) if receiver.is_a?(Prism::TrueNode)
           end
           # A present value must be truthy, but an empty response body
           # may still come from a request that has already responded.
-          if receiver && !node.arguments && !node.block && !node.safe_navigation? &&
+          if receiver && !node.arguments && !node.block && (truth || !node.safe_navigation?) &&
              (truth ? HELD.include?(node.name) : node.name == :blank?) && !@code.may_define?(node.name)
             return responded_on?(receiver, true)
           end
@@ -1276,7 +1320,7 @@ module Sigfactory
       #: (Prism::Node?) -> String?
       def response_string(node)
         return node.unescaped if node.is_a?(Prism::StringNode) && node.unescaped.ascii_only?
-        return unless node.is_a?(Prism::CallNode) && node.name == :+ && !node.block && !@code.may_define?(:+)
+        return unless node.is_a?(Prism::CallNode) && %i[+ << concat].include?(node.name) && !node.block && !@code.may_define?(node.name)
 
         args = node.arguments or return
         return unless args.arguments.one?
@@ -1292,6 +1336,14 @@ module Sigfactory
         name ? ends?(name.to_sym, true) : false
       end
 
+      #: (Prism::RescueNode?) -> bool
+      def rescue_responses?(clause)
+        return true unless clause
+
+        rescued = clause.statements or return false
+        response?(rescued) && rescue_responses?(clause.subsequent)
+      end
+
       #: (Prism::Node) -> bool
       def response?(node)
         # Use the same eager evaluation contexts as the variable walk.
@@ -1301,7 +1353,11 @@ module Sigfactory
         when Prism::BeginNode
           return true if node.ensure_clause && (ensured = node.ensure_clause.statements) && response?(ensured)
 
-          !node.rescue_clause && (body = node.statements) && response?(body) || false
+          return false unless rescue_responses?(node.rescue_clause)
+
+          ((body = node.statements) && response?(body)) || ((other = node.else_clause) && response?(other)) || false
+        when Prism::RescueModifierNode
+          response?(node.expression) && response?(node.rescue_expression)
         when Prism::AndNode, Prism::OrNode
           # For && the left can skip the response only by being falsey.
           # For || it can skip it only by being truthy.
@@ -1316,6 +1372,7 @@ module Sigfactory
           # The receiver runs even for safe navigation. Arguments are
           # mandatory only when the call cannot short circuit.
           return true if receiver && response?(receiver)
+          receiver = grouped_value(receiver)
           return true if !node.safe_navigation? && node.arguments&.arguments&.any? { response?(_1) }
           if receiver.nil? || receiver.is_a?(Prism::SelfNode)
             return true if ends?(node.name, true)
@@ -1325,10 +1382,16 @@ module Sigfactory
             end
           end
           if receiver.is_a?(Prism::CallNode) && receiver.name == :to_proc && !receiver.arguments && !receiver.block && !@code.may_define?(:to_proc)
-            receiver = receiver.receiver
+            receiver = grouped_value(receiver.receiver)
+          end
+          # All the response methods need at most one positional argument.
+          # A curry with explicit arity or a splat may still be waiting.
+          if receiver.is_a?(Prism::CallNode) && receiver.name == :curry && !receiver.arguments && !receiver.block &&
+             !@code.may_define?(:curry) && (first_arg = node.arguments&.arguments&.first) && !first_arg.is_a?(Prism::SplatNode)
+            receiver = grouped_value(receiver.receiver)
           end
           if %i[call [] yield ===].include?(node.name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name) &&
-             (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
+             (receiver.receiver.nil? || grouped_value(receiver.receiver).is_a?(Prism::SelfNode)) &&
              !@code.may_define?(receiver.name) && !@code.may_define?(node.name)
             first = receiver.arguments&.arguments&.first
             return sent_response?(first)
