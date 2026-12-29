@@ -203,6 +203,11 @@ class GuardedTest < Minitest::Test
     assert held.("before_action { [].each(&:reset_parcel) }")
     assert held.("before_action { params.delete(:id) }")
     assert held.("before_action { session.reset_parcel }")
+    ["Rails.logger", "Time.current.to_s", "ENV.fetch('PATH')", "File.basename(request.path)"].each do |source|
+      assert held.("before_action { #{source}.reset_parcel }"), source
+    end
+    refute held.("before_action { File.basename(reset_parcel).strip }")
+    refute held.("before_action { ENV.fetch('PATH', self).reset_parcel }")
     receiver = "before_action { @tags.reset_parcel }; def setup; @tags = []; end"
     assert held.(receiver)
     assert held.(receiver.sub("@tags.reset_parcel", "@tags.sort.reset_parcel"))

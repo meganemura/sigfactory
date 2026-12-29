@@ -860,6 +860,15 @@ module Sigfactory
         end
 
         source = node.receiver
+        # The value returned by a library reader is distinct from the
+        # controller. Its arguments are still visited for side effects.
+        if source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)
+          case source.slice.delete_prefix("::")
+          when "Time", "Date", "DateTime" then return !node.arguments && %i[now current today].include?(node.name)
+          when "ENV" then return %i[[] fetch].include?(node.name) && node.arguments&.arguments&.size == 1
+          when "File" then return %i[basename dirname extname expand_path join].include?(node.name)
+          end
+        end
         if !source || source.is_a?(Prism::SelfNode)
           return false unless separate
           if node.name == :Array && (args = node.arguments) && args.arguments.one?
@@ -1068,6 +1077,13 @@ module Sigfactory
           receiver = node.receiver
           next if receiver && elements.include?(receiver.object_id) && !node.block
 
+          # A logger receives the message, not the action. Never infer
+          # anything about elements yielded to a block from this fact.
+          if !node.block && receiver.is_a?(Prism::CallNode) && !receiver.block && !receiver.arguments &&
+             receiver.name == :logger && (owner = receiver.receiver) &&
+             (owner.is_a?(Prism::ConstantReadNode) || owner.is_a?(Prism::ConstantPathNode)) && owner.slice.delete_prefix("::") == "Rails"
+            next
+          end
           # The method on a request object is not a controller call.
           # Still visit the receiver, arguments and body of any block.
           if receiver.is_a?(Prism::CallNode) && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
