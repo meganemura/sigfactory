@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["later constant declaration", "class Top; class Base; def put; @x = :bad; end; end; end; class Sub < Top; end; class Cart < Sub::Base; def read; @x = 1.5; put; @x; end; end; class Sub::Base; end", "Cart.new.read", "Cart#read"],
+  ["later mixin declaration", "class Top; module Mix; def put; @x = :bad; end; end; end; class Sub < Top; end; class Cart; include Sub::Mix; def read; @x = 1.5; put; @x; end; end; module Sub::Mix; end", "Cart.new.read", "Cart#read"],
   ["extended alias installer", "module Helper; def setup; alias_method :read, :bad; end; end; class Cart; def read; 1.5; end; def bad; :bad; end; extend Helper; setup; end", "Cart.new.read", "Cart#read"],
   ["conditional replacement", "class Cart; def read; 1.5; end; if true; def read; :bad; end; end; end", "Cart.new.read", "Cart#read"],
   ["external reader", "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; end; Cart.attr_reader :read", "Cart.new.read", "Cart#read"],

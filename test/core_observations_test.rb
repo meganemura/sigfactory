@@ -473,4 +473,23 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_a_later_declaration_can_hide_an_inherited_constant
+    variable = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", variable.type, false)
+    ["class Cart < Sub::Base", "class Cart < ::Sub::Base", "Alt = Sub::Base; class Cart < Alt",
+     "class Cart; include Sub::Base", "class Cart; prepend Sub::Base"].each do |header|
+      kind = header.include?(" < ") ? "class" : "module"
+      source = <<~SOURCE
+        class Top; #{kind} Base; def put; @x = :bad; end; end; end
+        class Sub < Top; end
+        #{header}
+          def read; @x = 1.5; put; @x; end
+        end
+        #{kind} Sub::Base; end
+      SOURCE
+      rows = Sigfactory::CoreObservations.collect([variable], [method], { "cart.rb" => source }, line_premises: true)
+      rows.each { |row| assert_nil row.derived, header }
+    end
+  end
 end

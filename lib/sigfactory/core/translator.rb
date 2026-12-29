@@ -749,19 +749,26 @@ module Sigfactory
         false
       end
 
-      # A relative reference may select a lexical or inherited constant
-      # instead of the top-level one. Without a verified ancestor table,
-      # even a definition outside the lexical nesting is a candidate.
+      # A leading :: fixes only the first lookup. Each later component
+      # can be inherited until a direct definition shadows it. A source
+      # inventory alone cannot establish what existed at that instant.
       #: (String, Array[String]) -> bool
       def shadowed_reference?(path, nesting)
-        return false if path.start_with?("::") || nesting.empty?
+        parts = path.delete_prefix("::").split("::")
+        parts.each_with_index.any? do |part, index|
+          next false if index.zero? && (path.start_with?("::") || nesting.empty?)
 
-        first = path.partition("::").first
-        @defined_constants.any? { |name| name.end_with?("::#{first}") }
+          expected = parts.take(index + 1).join("::")
+          @defined_constants.any? { |name| name != expected && name.end_with?("::#{part}") }
+        end
       end
 
       def translate_class(node, nesting)
         raw_path = node.constant_path.slice
+        prefix = raw_path.rpartition("::").first
+        if !prefix.empty? && shadowed_reference?(prefix, nesting)
+          record_havoc("unresolved_namespace", node.constant_path)
+        end
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         parent = node.superclass
@@ -800,6 +807,10 @@ module Sigfactory
 
       def translate_module(node, nesting)
         raw_path = node.constant_path.slice
+        prefix = raw_path.rpartition("::").first
+        if !prefix.empty? && shadowed_reference?(prefix, nesting)
+          record_havoc("unresolved_namespace", node.constant_path)
+        end
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         methods = [] #: Array[MethodDef]
