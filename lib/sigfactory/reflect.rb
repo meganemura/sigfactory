@@ -2551,8 +2551,17 @@ def self.check_scripts = @check_scripts
           model = own && model(set)
           next { "accessor" => accessor } unless own && model && !own.empty?
 
-          { "accessor" => accessor, "model" => model, "names" => own.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ") }
+          { "accessor" => accessor, "model" => model, "names" => label_types(own) }
         end
+      end
+
+      # access_fixture pops a trailing :reload before counting records.
+      # A second label that might be that flag cannot promise an array.
+      # The string "reload" still names a row in every position.
+      # @rbs labels: Array[String]
+      #: (Array[String]) -> String
+      def self.label_types(labels)
+        labels.flat_map { |label| label == "reload" ? ['"reload"'] : [":#{label}", %("#{label}")] }.join(" | ")
       end
 
       # The names of a fixture file's fixtures, nil where the text does not

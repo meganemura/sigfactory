@@ -7,7 +7,7 @@ What a test reads of its fixtures: `users(:aki)`, `users(:aki, :bo)`, `users`.
 - For each fixture set that `fixtures :all` names, the test class gets a reader named after the set, with a `/` of a folder turned into `_`.
 - With one name of a fixture of the set, as a Symbol or a String, and an optional `:reload` or `true`, the reader gives a record of the set's model.
 - With two or more names, it gives an Array of those records. With none, or with `:reload` or `true` alone, it gives an Array of every record of the set.
-- A name in a variable can be `:reload`, which gives the Array, so a call with any other argument, as a name in a variable or a name that is no fixture of the set, takes the last overload, which is untyped.
+- A fixture named `reload` contributes only the string `"reload"` to the label types. Active Record consumes a trailing `:reload` as a flag before it counts labels. With a second argument of type `:bo | :reload`, `users(:aki, second)` can give an Array or one record, so it falls through to the untyped overload.
 
 ## What the gem ships
 
