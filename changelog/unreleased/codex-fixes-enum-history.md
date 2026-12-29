@@ -1,0 +1,1 @@
+- Include the database default type in enum history when a model default can preserve the raw value. Keep the current value typed as an enum label.
