@@ -3116,3 +3116,42 @@ The local binding investigation has reached three unchanged rounds.
 Move to the 61 external call sites in the round 10 ranking. Distinguish
 implicit calls from explicit constant receivers and check whether
 local declarations can establish a closed set of normal results.
+
+### Round 16 — Can a successful send distinguish find outcomes?
+
+Run `ruby verification/experiments/keystone_backbone/external_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Use the round 10 selector. Of 61 sites, 28 have simple constants,
+nine constant paths, 21 implicit receivers, one a call and two mixed.
+17 have only find, find_by, find_by! or where blockers. Eight have
+all blockers covered by the narrower declared-model finder trial.
+
+Premises 1–3 are round 1 coverage and identity, ordinary construction
+and the nominal domain. Add 4, exact ordinary finder outcomes for
+the matched constant and model declaration (no STI, overrides or
+alternative results). Allow model or Array for find, model or nil for
+find_by and model for find_by!. No scalar ID assumption. Preserve
+two outside labels at every open input. Finder rules alone yield six
+singletons. F rises from 282 to 289 with these rules, all forward.
+Two selected fields retain exactly model and Array. A separate
+scalar-only control gives 293 forward, so cannot earn credit here.
+
+For those two fields add 5, every stored value reaches a successful
+required send without replacement, and 6, ordinary Array lookup
+cannot implement the missing names, including via extensions or
+dynamic fallback. On 4,042 slots finder-enriched F gives 289
+singletons, the Array exclusion alone zero (both outside labels
+survive), and both 291 with 3751 alternatives, no empty or cutoff.
+Each field has a model witness and no second label under these
+premises. Removing 4 restores outside witnesses. Removing 5 allows
+a stored array followed by failure. Removing 6 allows an array
+handling the send. The two conditional gains are not unconditional.
+
+Campfire's controller sets the field before ban or unban, defined in
+User's included Bannable module. Writebook's controller follows its
+setter with trust or distrust, with disconnect_everyone on a further
+branch. All three are declared on the client. Code supports the
+names but cannot guarantee success for malformed array parameters.
+Do not export these types. Next rank finite result alternatives
+across the full fixed population, without requiring a single blocker,
+and check how often a use covers every write. Defer the two-site
+subgroup as a standalone investigation.
