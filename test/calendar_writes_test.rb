@@ -38,8 +38,20 @@ class CalendarWritesTest < Minitest::Test
     assert_equal "id", writer.destination(model, "legacy", "update_column")
     assert_equal "id", writer.destination(model, "id", "_write_attribute")
     assert_equal "placed_at", writer.destination(model, "id", "assign_attributes")
-    assert_nil writer.destination(model.with(replaced: { "id=" => "Custom" }), "id", "assign_attributes")
-    assert_nil writer.destination(model.with(replaced: { "write_attribute" => "Custom" }), "id", "[]=")
+    assert_equal "id", writer.destination(model.with(replaced: { "id=" => "Custom" }), "id", "assign_attributes")
+    assert_equal "id", writer.destination(model.with(replaced: { "write_attribute" => "Custom" }), "id", "[]=")
+  end
+
+  def test_an_override_can_forward_direct_calendar_writes
+    models = Shop.facts.models.map do |model|
+      model.name == "Order" ? model.with(replaced: { "write_attribute" => "Audit" }) : model
+    end
+    rows = diagnostics(<<~RUBY, Shop.facts.with(models: models))
+      order[:placed_at] = 41
+      order[:placed_at] ||= 42
+      order[:placed_at] &&= 43
+    RUBY
+    assert_equal [3, 4, 5], rows.map(&:line).sort
   end
 
   def test_dates_and_times_retain_numbers_from_writes_and_projections

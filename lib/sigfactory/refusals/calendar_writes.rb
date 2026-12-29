@@ -67,11 +67,13 @@ module Sigfactory
       return model.aliases.fetch(field, field) if writer == "update_column"
 
       if %w[[]= write_attribute].include?(writer)
-        return nil if writer == "[]=" && (model.replaced.key?("write_attribute") || model.unsaved.defined.key?("write_attribute"))
+        # An override can still call super. Retain the direct field
+        # check when the redirected destination cannot be established.
+        return field if writer == "[]=" && (model.replaced.key?("write_attribute") || model.unsaved.defined.key?("write_attribute"))
 
         field = model.aliases.fetch(field, field)
       elsif field == "id" && (model.replaced.key?("id=") || model.unsaved.defined.key?("id="))
-        return nil
+        return field
       end
       return field unless field == "id" && model.primary_key
 
