@@ -5697,3 +5697,13 @@ and three unsupported syntax or binding. Of six additional slots,
 three pass and three have unknown bodies. A passing layout does not
 prove the parameter type, and an unsupported layout is not necessarily
 invalid Ruby. Defer the three new matches.
+
+### 292. Hidden vertices before input projection
+
+Run projection_bridges.rb. Inspect the graph before InputCut inlining,
+with receiver-to-result edges marked and excluded from transfers.
+Its four hidden vertex counts are 6, 20, 18 and 12 outside retained
+target and external keys. None of the 1760 isolated slots touches a
+hidden vertex by a value transfer in either direction. This rules out
+recovering these connections merely by retaining those vertices. It
+does not address information lost earlier during source extraction.
