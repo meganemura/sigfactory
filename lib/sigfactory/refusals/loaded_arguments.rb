@@ -89,7 +89,7 @@ module Sigfactory
 
       asked = given.values.flatten(1).uniq { |path, value| [path, value.location.start_offset] }
       places = asked.group_by(&:first).transform_values { |rows| rows.map { |_, value| FilteredLists.over(value.location, "(#{value.slice}.#{ROW}.#{LOADED};#{value.slice})") } }
-      answers = yield(places).select { _1.message.match?(SAID) }.map { [_1.path, _1.line] }.tally
+      answers = yield(places).select { _1.message.match?(SAID) }.uniq { [_1.path, _1.line, _1.column] }.map { [_1.path, _1.line] }.tally
       # Each value of a line has to be a loaded one, since a line is all that
       # the checker's words name for sure.
       by_line = asked.group_by { |path, value| [path, value.location.start_line] }
