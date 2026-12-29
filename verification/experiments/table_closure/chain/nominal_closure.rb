@@ -127,9 +127,9 @@ module Chain
         if type.start_with?("singleton(") && call.name == :new && !call.block && [owner,eigen] == ["Class",false]
           return Set["::#{name}"]
         end
-        args = expanded_call(call).arguments&.arguments || []
-        throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
-        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block,receiver: type)
+        args,keywords = contract_arguments(call)
+        throw :unknown unless args
+        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block,receiver: type,keywords: keywords)
         throw :unknown unless values
         @signatures |= used
         @needs << :rbs
@@ -147,9 +147,9 @@ module Chain
       shared = shared_result(owner,eigen,call)
       return shared if shared
       if info.first.to_s.start_with?("/runbox/gems/") && @rbs.respond_to?(:gem_contract)
-        args = expanded_call(call).arguments&.arguments || []
-        throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
-        answer = @rbs.gem_contract(info.first,owner,eigen,info[2],actual: args.map { |a| LITERALS[a.type] },receiver: type)
+        args,keywords = contract_arguments(call)
+        throw :unknown unless args
+        answer = @rbs.gem_contract(info.first,owner,eigen,info[2],actual: args.map { |a| LITERALS[a.type] },receiver: type,keywords: keywords)
         (@gem_checks ||= {})[call.location.start_offset] = Array === answer ? :resolved : answer
         throw :unknown unless Array === answer
         values,used = answer

@@ -8992,3 +8992,21 @@ directory). Across all inputs 197 call offsets failed path checks and
 arguments. Fixed four retained 395 + 949, 1072 excluding action returns,
 266 currently untyped, 12 signatures and unchanged concrete results.
 Legacy 1300.
+
+### 530 — keyword-aware fixed contracts and ten-round review
+
+Split explicit symbol keywords from positional arguments for native and
+pinned gem calls. Require mandatory keys and reject unknown extras without
+keyword rest. Defer duplicate or dynamic keys and ambiguous positional hash
+conversion. Shop tests required and optional keys, literal expansion,
+missing and extra keys, duplicate keys and ambiguous overloads.
+
+At 393 decisions the four fixed inputs retained the same 395 base and
+949 followers, 1072 excluding actions, 266 currently untyped, 12 contracts
+and unchanged concrete results. Legacy 1300. Across all calls, checked gem
+offsets rose from 453 to 653 (275 unverified paths, 378 without signatures).
+Of 136 external-call stops, three contained checked sites, up from two.
+
+Rounds 521–530 gained zero in either column. More call shapes alone failed
+to supply contracts. Next separate unavailable sources from path mismatches
+and verify pinned source identity before any use of library bodies.

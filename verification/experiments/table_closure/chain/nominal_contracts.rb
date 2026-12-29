@@ -25,7 +25,7 @@ module Chain
       :unreadable
     end
 
-    def gem_contract(path,owner,eigen,message,actual: nil,receiver: nil)
+    def gem_contract(path,owner,eigen,message,actual: nil,receiver: nil,keywords: [])
       pair = pinned_source(path)
       return pair if Symbol === pair
       root, = pair
@@ -36,7 +36,7 @@ module Chain
       return :unverified_path unless files.all? { |p| File.realpath(p) == p }
       contracts = @bundles[dir] ||= self.class.new(@core,signature_dir: dir)
       if actual
-        return contracts.resolve(owner,eigen,message,actual.size,actual,receiver: receiver) || :no_match
+        return contracts.resolve(owner,eigen,message,actual.size,actual,receiver: receiver,keywords: keywords) || :no_match
       end
       contracts.invariant(owner,eigen,message) || :no_invariant
     rescue RBS::BaseError, SystemCallError
@@ -52,12 +52,18 @@ module Chain
       @builder = RBS::DefinitionBuilder.new(env: @env)
     end
 
-    def select(types,argc,actual = [],block: false,receiver: nil,intermediate: false)
+    def select(types,argc,actual = [],keywords: [],block: false,receiver: nil,intermediate: false)
       return unless types.all? { |m| RBS::Types::Function === m.type }
       matches = types.select do |m|
         f = m.type
         min = f.required_positionals.size + f.trailing_positionals.size
-        (block ? m.block : !m.block&.required) && f.required_keywords.empty? && argc >= min &&
+        # Do not choose between keyword passing and positional hash conversion.
+        if !keywords.empty? && f.required_keywords.empty? && f.optional_keywords.empty? &&
+            !f.rest_keywords && argc + 1 >= min && (f.rest_positionals || argc + 1 <= min + f.optional_positionals.size)
+          return
+        end
+        (block ? m.block : !m.block&.required) && (f.required_keywords.keys - keywords).empty? &&
+          (f.rest_keywords || (keywords - f.required_keywords.keys - f.optional_keywords.keys).empty?) && argc >= min &&
           (f.rest_positionals || argc <= min + f.optional_positionals.size)
       end
       actual.each_with_index do |type,i|
@@ -96,7 +102,7 @@ module Chain
       [results.first,types.map { |m| [owner,eigen,message,m.to_s] }]
     end
 
-    def resolve(owner,eigen,message,argc,actual = [],block: false,receiver: nil,intermediate: false)
+    def resolve(owner,eigen,message,argc,actual = [],keywords: [],block: false,receiver: nil,intermediate: false)
       name = RBS::TypeName.parse("::#{owner}")
       return unless @env.class_decls.key?(name)
       definition = eigen ? @builder.build_singleton(name) : @builder.build_instance(name)
@@ -105,7 +111,7 @@ module Chain
       if @signature_dir
         return unless method.method_types.all? { |t| t.location&.buffer&.name.to_s.start_with?("#{@signature_dir}/") }
       end
-      values,used = select(method.method_types,argc,actual,block: block,receiver: receiver,intermediate: intermediate)
+      values,used = select(method.method_types,argc,actual,keywords: keywords,block: block,receiver: receiver,intermediate: intermediate)
       [values,used.map { |sig| [owner,eigen,message,sig] }] if values
     end
   end
@@ -113,11 +119,25 @@ module Chain
   class NominalContracts < NominalCalls
     attr_reader :contracts, :types, :pending
 
+    def contract_arguments(call)
+      args = (expanded_call(call).arguments&.arguments || []).dup
+      keywords = []
+      if Prism::KeywordHashNode === args.last
+        args.pop.elements.each do |pair|
+          return unless Prism::AssocNode === pair && Prism::SymbolNode === pair.key
+          keywords << pair.key.unescaped.to_sym
+        end
+        return unless keywords.uniq.size == keywords.size
+      end
+      return if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
+      [args,keywords]
+    end
+
     def contract(call,key,rbs,intermediate: false)
       return unless Prism::CallNode === call && call.receiver && !call.block &&
         !call.safe_navigation? && !call.attribute_write? && call.name != :method_missing
-      args = expanded_call(call).arguments&.arguments || []
-      return if args.any? { |x| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(x.type) }
+      args,keywords = contract_arguments(call)
+      return unless args
       return if Prism::LocalVariableReadNode === call.receiver
       inner = []
       values = case call.receiver
@@ -139,7 +159,7 @@ module Chain
         name = {"nil"=>"NilClass","true"=>"TrueClass","false"=>"FalseClass"}.fetch(name,name)
         owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
         return unless info == 0
-        resolved,used = rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },receiver: type,intermediate: intermediate)
+        resolved,used = rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },receiver: type,keywords: keywords,intermediate: intermediate)
         return unless resolved
         output.merge(resolved)
         inner |= used

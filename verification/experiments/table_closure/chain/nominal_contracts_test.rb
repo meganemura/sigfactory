@@ -10,7 +10,23 @@ class NominalContractsTest < Minitest::Test
     Chain::FixedContracts.allocate.select(types.map { |t| RBS::Parser.parse_method_type(t) },1)
   end
 
+  def test_shop_keywords
+    shop = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+    parse = ->(args) { shop.contract_arguments(Prism.parse("shop.price(#{args})").value.statements.body.first) }
+    types = ["(id: ::Integer, ?tax: bool) -> ::Integer","(code: ::String) -> ::String"].map { |t| RBS::Parser.parse_method_type(t) }
+    select = ->(kw) { Chain::FixedContracts.allocate.select(types,0,keywords: kw) }
+    assert_equal Set["::Integer"],select.call(parse.call("id: 1, tax: true").last).first
+    assert_equal Set["::String"],select.call(parse.call('**{code: "a"}').last).first
+    assert_nil select.call([:tax])
+    assert_nil select.call([:id,:extra])
+    assert_nil parse.call("**options")
+    assert_nil parse.call("id: 1, id: 2")
+    types << RBS::Parser.parse_method_type("(::Hash[::Symbol, ::Integer]) -> ::Symbol")
+    assert_nil select.call([:id])
+  end
+
   def test_union_and_unknown
+
     overloads = ["(::String) -> ::Integer","(::Integer) -> ::String"].map { |t| RBS::Parser.parse_method_type(t) }
     assert_equal Set["::String"],Chain::FixedContracts.allocate.select(overloads,1,["::Integer"]).first
     assert_equal Set["::Integer"],choose("() -> ::String","(::String) -> ::Integer").first
