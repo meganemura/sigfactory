@@ -24,7 +24,7 @@ module Contracts
         "ActiveModel::SecurePassword::InstanceMethodsOnActivation#initialize: alias_method :authenticate, :authenticate_password if attribute == :password"
       ]
     at_run_time "the digest of a record", free: "the model takes the password that it was made of, or none"
-    at_run_time "bcrypt", assumed: "a digest answers is_password? with true for the text that it was made of and with false for any other; a digest of the conformance's own stands for it, since the bundle may not hold it"
+    at_run_time "bcrypt", assumed: "a digest answers is_password? with true for the text that it was made of and with false for any other, where both have at most 72 bytes; a digest of the conformance's own stands for it, since the bundle may not hold it"
     observed_by "secure_passwords_conformance"
 
     # By what was assigned to password in order, and what to its

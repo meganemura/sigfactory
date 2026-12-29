@@ -93,6 +93,20 @@ Contracts::Conformance.run("relation_batches", database: :memory, plan: :require
     end
     check.holds("in_batches on a model's class yields relations of the model and returns nil") { sliced.(record, record, ids) }
 
+    # These relations are left out of the model of the counts.
+    check.holds("a batch of a loaded relation keeps the conditions of the whole, so its write goes to every row that they match") do
+      record.where(shelf_id: stocked.id).load.in_batches(of: 2).update_all(label: "all") == 15
+    end
+    check.holds("a batch keeps the offset, so its write passes over the rows of the batch") do
+      record.where(shelf_id: stocked.id).offset(2).in_batches(of: 2).delete_all == 0 && record.where(shelf_id: stocked.id).count == 5
+    end
+    check.holds("a batch of a loaded relation with a limit deletes rows that the relation does not hold") do
+      over = shelf.create!(label: "over")
+      5.times { record.create!(shelf_id: over.id, label: "over") }
+      record.where(shelf_id: over.id).limit(3).load.in_batches(of: 2).delete_all
+      record.where(shelf_id: over.id).none?
+    end
+
     # Each call goes through one statement for each batch, and the count is
     # an Integer.
     counted = lambda do |rows, size, batches, call|

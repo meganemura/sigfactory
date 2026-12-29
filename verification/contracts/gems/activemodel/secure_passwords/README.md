@@ -8,7 +8,7 @@ customer.authenticate("right") # the customer
 customer.authenticate("wrong") # false
 ```
 
-- The model gains `password`, `password=`, `password_confirmation`, `password_challenge`, their writers, `authenticate_password`, `password_salt`, and `password_reset_token`. For `password` alone it also gains `authenticate`; `has_secure_password :recovery` gives `authenticate_recovery` and no `authenticate`.
+- The model gains `password`, `password=`, `password_confirmation`, `password_challenge`, their writers, `authenticate_password`, `password_salt`, and `password_reset_token` (which a class with no `generates_token_for`, as one of Active Model alone, answers with `NoMethodError`). For `password` alone it also gains `authenticate`; `has_secure_password :recovery` gives `authenticate_recovery` and no `authenticate`.
 - `password = nil` takes the digest away, an empty text changes nothing, and any other text makes a new digest.
 - `authenticate` gives the record for the text that its digest was made of, and `false` for any other or where there is no digest. It never gives `true` or `nil`.
 - The record is valid with a digest, a password of at most 72 bytes, and a confirmation that is `nil` or repeats the password. A `password_challenge` that is not `nil` must be the password that was saved. `validations: false` leaves these checks out.
@@ -36,6 +36,6 @@ Nothing. The contract writes no signature, and the gem ships no type from it.
 ## What it assumes
 
 - The model speaks of a new record, the four texts of the conformance and their kind (a text that is empty, one that fits in 72 bytes, and one that does not), and `password` as the name. Of any other option, state, adapter, or type of value it says nothing.
-- A digest of bcrypt answers `true` for the text that it was made of and `false` for any other of at most 72 bytes.
+- No text is longer than 72 bytes where `authenticate` is asked: bcrypt reads the first 72 bytes alone, of the text that a digest is made of and of the one it is asked for. For such texts a digest answers `true` for its own and `false` for any other.
 - No `password_challenge` is given. The model has none; the conformance holds that a wrong one makes the record invalid and the right one does not.
 - The model defines none of these methods for itself.

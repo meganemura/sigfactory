@@ -25,7 +25,7 @@ module Contracts
     about "find_each and find_in_batches on a model, its relation, and its collection: with a block they yield the model's records, " \
           "one by one or as arrays, and return nil, and without one they give an enumerator of what the block would take; " \
           "in_batches, for the gem, yields relations of the model (on a collection, untyped) and returns nil, or without a block a BatchEnumerator, " \
-          "whose delete_all and update_all give the sum of the counts of the batches."
+          "whose delete_all and update_all give the sum of the counts of the batches: the count of the rows, where the relation is not loaded and has no offset."
     after "relation_iteration"
 
     stands_on "activerecord",
@@ -54,6 +54,7 @@ module Contracts
     stands_on "activesupport",
       "lib/active_support/core_ext/module/delegation.rb" => ["def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
       "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
+    at_run_time "whether the relation is loaded, and its offset", guarded: "the model of the counts speaks of a relation that is not loaded and has no offset; the conformance holds what the others give"
     at_run_time "the rows a batch loads", free: "a batch yields whatever rows the relation loads, and the types name only the model's class, " \
       "which each loaded record is an instance of"
     # It runs both on a relation, a loaded relation, a collection, and a

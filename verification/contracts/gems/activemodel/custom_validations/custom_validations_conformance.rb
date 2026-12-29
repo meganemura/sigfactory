@@ -49,6 +49,10 @@ Contracts::Conformance.run("custom_validations", application: false, plan: :requ
       made.call { validate { order << :first }; validate(prepend: true) { order << :second } }.new.valid?
       order == %i[second first]
     end
+    check.holds("a before_validation that aborts makes the record invalid with no error, and valid? does not count an error of an after_validation") do
+      around = ->(&callbacks) { made.call { include ActiveModel::Validations::Callbacks; validate { true }; class_exec(&callbacks) }.new.then { |note| [note.valid?, note.errors.size] } }
+      [around.call { before_validation { throw :abort } }, around.call { after_validation { errors.add(:base, "late") } }] == [[false, 0], [true, 1]]
+    end
     check.holds("validate refuses an option that it does not know, as presence:, beside a name") do
       made.call { validate :look, presence: true }
       false

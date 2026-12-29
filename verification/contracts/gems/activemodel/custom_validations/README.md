@@ -38,4 +38,4 @@ Self in such a block stays what the signature of `validate` in the app's bundle 
 ## What it assumes
 
 - The model speaks of a list of checks, each added once, with no `prepend: true`, which puts a check in front. Of any other option, state, adapter, or type of value it says nothing.
-- The class defines no `validate`, `valid?`, or `run_validations!` of its own.
+- The class defines no `validate`, `valid?`, or `run_validations!` of its own, and has no `before_validation` or `after_validation` callback, as a model of Active Record may have. A `before_validation` that throws `:abort` makes the record invalid with no error, and an error that an `after_validation` adds makes a record of Active Record invalid, while `valid?` of Active Model alone stays `true` with that error. The conformance holds the cases of Active Model.
