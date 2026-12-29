@@ -5341,3 +5341,14 @@ when finding the unique unresolved source. Use report(data,joins: false)
 for 257. This relaxation gives 83 roots with one follower each, 77
 with cleared gates and 12 mixed groups. The 17 additional targets
 fall below 40. Availability does not prove compatibility at joins.
+
+### 259. Name uniqueness in the eager snapshot
+
+Run definition_names.rb with the eager_score triples. Count entries
+across both instance and singleton tables without narrowing receivers.
+Of 898 slots, nine lack count alignment, 19 have an absent name,
+808 have a collision and 62 have one entry per requested name.
+Only 27 of these 62 have exclusively gem paths. A single recorded
+entry cannot establish reachability. For instance an unrelated receiver
+can implement the name via method_missing. Retain all unknowns and
+waive no review. Defer the gem-only subset below 40.
