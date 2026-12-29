@@ -6276,3 +6276,12 @@ have only literal-shaped actuals or defaults. Unmatched sends,
 receiver identity and invocation coverage remain unresolved. The
 56 absent split into 33 other instance, 10 initializer, 5 perform
 and 8 singleton formals. No credit.
+
+### 339. Indirect tuple candidates
+
+Run indirect_tuples.rb with four pairs. Add statically parsed ERB
+calls and constant perform_now/perform_later sends for the absent 56.
+Compatible same-name ERB calls affect 21/21/6, potential job transfers
+2/2/0, incompatible shapes 8/8/1, no match 25/25/11. No templates
+rendered. The heuristic skips parse failures, does not identify view
+contexts and does not validate job serialization. Defer 23. No credit.

@@ -44,7 +44,7 @@ module Chain
             name = node.parameters.compact_child_nodes.find { |p| p.respond_to?(:name) && scan.parameter_id(key,p.name) == id }.name
             anchored << [i,id] if valid.all? { |row| Binding::LITERALS.key?(row.fetch(name).last.type) }
           end
-          yield i,key,entries,rows if block_given?
+          yield i,key,entries,rows,node,calls[i] if block_given?
         end
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
