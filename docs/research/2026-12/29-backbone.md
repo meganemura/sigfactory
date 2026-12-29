@@ -2809,3 +2809,28 @@ Each screen adds one independent hypothetical premise.
 No verified gains. Next compare F, guard constraints and both using
 actual predicate evidence at terminal branches. Keep both exits when
 truthiness is ambiguous and count new forward facts separately.
+
+### Round 6 — Can terminal truthiness eliminate an arm?
+
+Run `ruby verification/experiments/keystone_backbone/tail_truth.rb /tmp/backbone.r60xNv/*-src`.
+Same three common premises and fresh labels. Use Ruby truthiness on
+normal completion. Treat this as a forward refinement. Evaluate
+literal, assignment, parenthesized and short-circuit expressions and
+consult F for represented parameter, field and direct call reads.
+Leave unsupported expressions unknown. Only select an edge for a
+binary row when the predicate has one truth value. A known false
+method can select the else arm, but an unknown predicate can return
+either truth value. New forward facts would be ineligible.
+
+For the same 4,042 slots F, guard selection alone (no slot lookup),
+and both give (282,0,3760,0), (0,0,4042,0), (282,0,3760,0). No cutoff.
+All 257 terminal candidates remain undecided even before restricting
+to binary rows. Outer expressions comprise 159 calls, 56 short circuits,
+24 assignments, 16 variable reads and two parenthesized expressions.
+Removing slot lookup changes no decision among the 257.
+
+At 66 of 257 sites a local or instance variable read in the predicate
+has a same-name, same-kind read elsewhere in the conditional. This
+is a syntax screen only. Next test correlated uses with explicit
+binding and mutation checks. Distinguish a shared value within one
+execution from equal types across executions. No verified gain.
