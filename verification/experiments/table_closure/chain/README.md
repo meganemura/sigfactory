@@ -6251,3 +6251,15 @@ remain unresolved, including potential local aliases and discarded
 results. This screen can include nested returns and alternative exits.
 It does not establish all-path forwarding. Including the prior direct
 candidate gives 33 under these patterns. Defer. No credit.
+
+### 337. Formal groups in the empty-evidence cohort
+
+Run residual_formals.rb with four pairs. Among 228 targets, Ruby
+packaging concerns 16 positional rest, 12 keyword rest and 5 blocks.
+These do not establish element types, value types or block signatures.
+Defer 33. Required 121, literal default 39, nil default 25, other
+default 10. A default says nothing about explicit inputs. Excluding
+packaging, 58 methods have one affected formal. Another 47 methods
+group 123 affected formals (123 excluding actions, 66 untyped):
+27 pairs, 15 triples, three groups of four and two of six. A common
+caller may expose several values. Charges unchanged.
