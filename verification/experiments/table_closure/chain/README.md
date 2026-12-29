@@ -6880,3 +6880,16 @@ a nonlinear result. Zero targets have every guard validated here.
 No installation. End the three flat rounds on path-specific B checks.
 Next examine a broader question: how much of the full guard table depends
 on losing short-circuit alternatives, before considering any new checks?
+
+### 387 — Short-circuit left operand sensitivity in B
+
+On a separate four-app scan, tag left contributors of && (60/59/18 rows)
+and || (72/70/45). Filter existing anchors and transfers to falsey or
+truthy values respectively, splitting bool, leaving unknown leaks and
+right alternatives intact. This is a sensitivity analysis, not a proof
+of reachability. Relative to the unfiltered replay, 26/26/7 candidates
+change, one disappears (1/1/1), none appear. Candidates 790 to 789,
+logical checks 408 to 407, leaks 525 to 524, support 448 to 447. Losing a
+candidate explains the lower count, not a waiver. No baseline changes.
+Next test whether unresolved left inputs can reject legitimate falsey
+values when right-hand anchors are the only evidence.
