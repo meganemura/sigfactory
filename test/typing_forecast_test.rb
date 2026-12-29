@@ -2,6 +2,7 @@
 
 require "test_helper"
 require_relative "../verification/targets/typing_forecast"
+load File.expand_path("../bin/typing-list", __dir__) unless defined?(TypingList)
 
 class TypingForecastTest < Minitest::Test
   def trial(places, count, inventory: nil)
@@ -27,7 +28,7 @@ class TypingForecastTest < Minitest::Test
   end
 
   def test_every_required_source_must_be_a_missing_slot
-    inventory = { "files" => { "box.rb" => [
+    inventory = { "counts" => { "untyped" => 3 }, "files" => { "box.rb" => [
       { "subject" => "Box#items", "missing" => [{ "slot" => ["result"] }] },
       { "subject" => "Box.put", "missing" => [{ "slot" => ["key", "item"], "name" => "item" }] },
       { "subject" => "Box @key", "missing" => [{ "slot" => ["ivar", "@key"] }] }
@@ -38,6 +39,13 @@ class TypingForecastTest < Minitest::Test
     report = trial(places, 3, inventory:)
     assert_equal ["a"], report[:predictions]
     assert_equal 2, report[:excluded_by_inventory]
+    id = report[:evidence].fetch(item).first.fetch("gap").fetch("id")
+    note = { "skip" => "caller", "why" => "No matching caller" }
+    batch = TypingList.next_batch(inventory, { id => note })
+    assert_equal 1, batch[:skipped]
+    assert_equal ["Box#items", "Box @key"], batch[:batch].map { _1.fetch("subject") }
+    assert_nil trial(places, 3)[:evidence]
+    assert_raises(ArgumentError) { trial(places, 3, inventory: inventory.merge("counts" => { "untyped" => 2 })) }
     assert_nil trial(places, 3)[:excluded_by_inventory]
     assert_raises(ArgumentError) { trial(places, 3, inventory: inventory.merge("provisional" => true)) }
   end

@@ -19,6 +19,15 @@ Omit the third argument to explore all leads, including already typed
 positions. The excluded count is then unknown. Matching a gap does not
 establish that its source is safe to annotate.
 
+When an inventory is supplied, look up each selected source in
+`evidence`. Each entry includes the original review material (bodies,
+possible callers and other leads where available) and only the matching
+`gap`. Use its `id` with the original inventory and the usual
+`bin/typing-list --next` notes. Do not reorder the inventory. Check
+every match if a source points to several positions. Record decisions
+only for positions actually inspected. Keep the plan private as it can
+include source locations. Without an inventory, evidence is unknown.
+
 Freeze both files before starting. The budget counts distinct source
 descriptions, not minutes or RBS lines. Each step picks the remaining set
 of sources with the most newly covered names per source, breaking ties

@@ -3,7 +3,7 @@
 # Rank leads from a private free_refusals.json before changing signatures.
 # A source is an investigation lead, never evidence for a particular type.
 require "json"
-require "set"
+require "digest"
 
 module TypingForecast
   module_function
@@ -26,21 +26,35 @@ module TypingForecast
 
   # Use the final typing-list from the same baseline. Match individual
   # gaps: a missing parameter does not make the return type a candidate.
-  def missing_sources(inventory)
+  def evidence(inventory)
     raise ArgumentError, "Expected a final typing-list" if inventory["provisional"]
 
-    inventory.fetch("files").values.flatten.flat_map do |row|
-      subject = row.fetch("subject")
-      row.fetch("missing").filter_map do |gap|
-        kind, variable = gap.fetch("slot")
-        case kind
-        when "result" then "app method ::#{subject} returns untyped"
-        when "ivar" then "instance variable #{variable} of ::#{subject.delete_suffix(" #{variable}")}"
-        else
-          "parameter #{gap["name"]} of ::#{subject}" if gap["name"]
+    # Preserve the original order for bin/typing-list --next note IDs.
+    prefix = Digest::SHA256.hexdigest(JSON.generate(inventory))[0, 16]
+    index = 0
+    leads = {}
+    inventory.fetch("files").each_value do |rows|
+      rows.each do |row|
+        subject = row.fetch("subject")
+        row.fetch("missing").each do |gap|
+          index += 1
+          kind, variable = gap.fetch("slot")
+          source = case kind
+                   when "result" then "app method ::#{subject} returns untyped"
+                   when "ivar" then "instance variable #{variable} of ::#{subject.delete_suffix(" #{variable}")}"
+                   else
+                     "parameter #{gap["name"]} of ::#{subject}" if gap["name"]
+                   end
+          next unless source
+
+          entry = row.except("missing").merge("gap" => gap.merge("id" => "#{prefix}-#{index}"))
+          (leads[source] ||= []) << entry
         end
       end
-    end.to_set
+    end
+    raise ArgumentError, "Inventory count mismatch" unless inventory.fetch("counts").fetch("untyped") == index
+
+    leads
   end
 
   def plan(report, budget, inventory: nil)
@@ -51,8 +65,8 @@ module TypingForecast
     pending = places.transform_values { required(_1) }.compact
     skipped = places.size - pending.size
     if inventory
-      missing = missing_sources(inventory)
-      pending.select! { |_, needs| needs.all? { missing.include?(_1) } }
+      missing = evidence(inventory)
+      pending.select! { |_, needs| needs.all? { missing.key?(_1) } }
     end
     excluded = places.size - pending.size - skipped if inventory
     requirements = pending
@@ -71,7 +85,7 @@ module TypingForecast
       predictions.concat(targets)
       pending = pending.except(*targets).transform_values { _1 - sources }
     end
-    { sources: choices, predictions: predictions.sort, requirements: requirements.slice(*predictions.sort),
+    { evidence: missing&.slice(*choices), sources: choices, predictions: predictions.sort, requirements: requirements.slice(*predictions.sort),
       skipped: skipped, excluded_by_inventory: excluded, outside_budget: pending.size,
       limits: "Private leads only. Assumes every selected source resolves its receivers. Verify declarations and rerun rename checks." }
   end
