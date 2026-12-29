@@ -1902,3 +1902,14 @@ two fields and two results without adding slots. The source matcher checks
 the named filter and recorded proxy and relation methods. The association
 element type, normal query semantics and effective runtime dispatch remain
 premises. The theorem concerns possible rows, not SQL bag equality.
+
+### Through associations
+
+Among 27 indexed top-level model/reader pairs with explicit through options,
+ten match in four inputs. Nine stop at the outer declaration, seven at
+the intermediate association and one at the endpoint. Require recorded
+generated readers for all three links, a direct collection and a singular
+belongs_to endpoint. The previous branch has a matching association on
+the proposed receiver class. Receiver identity, regular inflection, effective
+declarations and standard dispatch remain premises. throughSelected proves
+the conditional branch result from the two component membership bounds.

@@ -43,4 +43,18 @@ theorem selected (model related keep : V → Prop)
 
 #print axioms sound
 #print axioms selected
+
+theorem throughSelected {M : Type} (model keep : V → Prop)
+    (via middle : M → Prop) (endpoint : M → V → Prop)
+    (first : ∀ m, via m → middle m)
+    (second : ∀ m, middle m → ∀ x, endpoint m x → model x)
+    (flag : Bool) (x : V)
+    (finder : Rows (branch model (fun y => ∃ m, via m ∧ endpoint m y) keep flag) x) :
+    model x := by
+  apply selected model _ keep _ flag x finder
+  intro y related
+  obtain ⟨m, hm, hy⟩ := related
+  exact second m (first m hm) y hy
+
+#print axioms throughSelected
 end Chain.ScopeComposition
