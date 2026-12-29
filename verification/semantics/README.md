@@ -186,3 +186,18 @@ assumptions, not proof that every listed line affects every result.
 Changed or missing types, new places and lost matches are separate.
 Singleton methods are outside the comparison. To attribute a gain to one
 edit, keep the environment fixed and vary just that line as in the fixture.
+
+### One required positional argument
+
+Run `bundle exec ruby verification/semantics/compare_arguments.rb` to
+compare the generated argument rule with Lean. It enumerates all ordered
+lists of up to three expressions drawn from eleven terms, including
+unknown types, an instance variable read and a sequence. Each list
+describes calls of one body with one required positional parameter.
+The empty list, unknown argument types and conflicting types give no answer.
+
+The premise of `writeArgument_sound` in DeriveArgument.lean is that the
+actual argument belongs to this inventory. The theorem relates the RBS
+spelling to the value of a successful Core Ruby argument evaluation.
+Caller discovery, Ruby argument binding and coverage of external calls
+remain outside the theorem. No application parameter is changed.

@@ -1,8 +1,11 @@
-import DerivePlan
+import DeriveArgument
 
 open Lean Sigfactory.CoreRuby Sigfactory.CoreRubyCheck
 
 def answers (j : Json) : Except String Json := do
+  if let .ok args := j.getObjVal? "argumentInventory" then
+    let exprs ← (← args.getArr?).mapM parseExpr
+    return toJson (Chain.writeArgument exprs.toList)
   let p ← parseProgram (← j.getObjVal? "program")
   let reach ← parseReach (← j.getObjVal? "reach")
   let sub ← match j.getObjVal? "sub" with

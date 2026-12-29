@@ -412,32 +412,42 @@ module SigfactoryDerivedCore
     end
   end
 
-  def self.chain_dispatch(rule_1, gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
-    v_8 = "ivar"
-    v_9 = string_eq(rule_1, v_8)
-    v_10 = v_9
-    case v_10
-    when false
-      v_11 = "result"
-      v_12 = string_eq(rule_1, v_11)
-      v_13 = v_12
-      case v_13
-      when false
-        v_14 = None.new
-        v_14
-      when true
-        v_15 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-        v_16 = self.chain_derive_result(gamma_2, v_15, reach_3, sub_4, p_5, owner_6, item_7)
-        v_17 = self.chain_emit(v_16)
-        v_17
+  def self.chain_write_argument(es_1)
+    v_2 = self.chain_derive_argument(es_1)
+    v_3 = self.chain_emit(v_2)
+    v_3
+  end
+
+  def self.chain_derive_argument(x_1)
+    case x_1
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_2 = None.new
+      v_2
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_3 = x_1.first
+      tail_4 = x_1.drop(1)
+      v_5 = self.sigfactory_core_ruby_check_literal_expr_ty(head_3)
+      case v_5
+      when None
+        v_6 = None.new
+        v_6
+      when Some
+        val_7 = v_5.value
+        v_8 = self.chain_agree_args(val_7, tail_4)
+        case v_8
+        when false
+          v_9 = None.new
+          v_9
+        when true
+          v_10 = self.chain_of_ty(val_7)
+          v_11 = Some.new(v_10)
+          v_11
+        else
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
+        end
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
-    when true
-      v_18 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-      v_19 = self.chain_derive_ivar(gamma_2, v_18, reach_3, sub_4, p_5, owner_6, item_7)
-      v_20 = self.chain_emit(v_19)
-      v_20
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
@@ -475,6 +485,342 @@ module SigfactoryDerivedCore
     else
       v_13 = None.new
       v_13
+    end
+  end
+
+  def self.chain_agree_args(t_1, x_2)
+    case x_2
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = true
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_2.first
+      tail_5 = x_2.drop(1)
+      v_6 = self.sigfactory_core_ruby_check_literal_expr_ty(head_4)
+      v_7 = Some.new(t_1)
+      v_8 = self.inst_beq_option_beq_at_chain_agree_args_spec_0(v_6, v_7)
+      case v_8
+      when false
+        v_8
+      when true
+        v_9 = self.chain_agree_args(t_1, tail_5)
+        v_9
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.inst_beq_option_beq_at_chain_agree_args_spec_0(x_1, x_2)
+    case x_1
+    when None
+      case x_2
+      when None
+        v_3 = true
+        v_3
+      when Some
+        val_4 = x_2.value
+        v_5 = false
+        v_5
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when Some
+      val_6 = x_1.value
+      case x_2
+      when None
+        v_7 = false
+        v_7
+      when Some
+        val_8 = x_2.value
+        v_9 = self.inst_decidable_eq_ty(val_6, val_8)
+        v_10 = v_9
+        v_10
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.inst_decidable_eq_ty(x_1, x_2)
+    v_3 = self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
+    v_3
+  end
+
+  def self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
+    case x_1
+    when TyInt
+      case x_2
+      when TyInt
+        v_3 = true
+        v_4 = v_3
+        v_4
+      when TyStr
+        v_5 = false
+        v_6 = v_5
+        v_6
+      when TyNil
+        v_7 = false
+        v_8 = v_7
+        v_8
+      when TyBool
+        v_9 = false
+        v_10 = v_9
+        v_10
+      when TySym
+        v_11 = false
+        v_12 = v_11
+        v_12
+      when TyNamed
+        c_13 = x_2.field_c
+        v_14 = false
+        v_15 = v_14
+        v_15
+      when TyUntyped
+        v_16 = false
+        v_17 = v_16
+        v_17
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when TyStr
+      case x_2
+      when TyStr
+        v_18 = true
+        v_19 = v_18
+        v_19
+      else
+        v_20 = false
+        v_21 = v_20
+        v_21
+      end
+    when TyNil
+      case x_2
+      when TyNil
+        v_22 = true
+        v_23 = v_22
+        v_23
+      else
+        v_24 = false
+        v_25 = v_24
+        v_25
+      end
+    when TyBool
+      case x_2
+      when TyBool
+        v_26 = true
+        v_27 = v_26
+        v_27
+      else
+        v_28 = false
+        v_29 = v_28
+        v_29
+      end
+    when TySym
+      case x_2
+      when TySym
+        v_30 = true
+        v_31 = v_30
+        v_31
+      else
+        v_32 = false
+        v_33 = v_32
+        v_33
+      end
+    when TyNamed
+      c_34 = x_1.field_c
+      case x_2
+      when TyNamed
+        c_35 = x_2.field_c
+        v_36 = string_eq(c_34, c_35)
+        v_37 = v_36
+        v_38 = v_37
+        v_38
+      else
+        v_39 = false
+        v_40 = v_39
+        v_40
+      end
+    when TyUntyped
+      case x_2
+      when TyUntyped
+        v_41 = true
+        v_42 = v_41
+        v_42
+      else
+        v_43 = false
+        v_44 = v_43
+        v_44
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_of_ty(x_1)
+    case x_1
+    when TyInt
+      v_2 = ChainRbsInteger.new()
+      v_2
+    when TyStr
+      v_3 = ChainRbsString.new()
+      v_3
+    when TyNil
+      v_4 = ChainRbsNil.new()
+      v_4
+    when TyBool
+      v_5 = ChainRbsBool.new()
+      v_5
+    when TySym
+      v_6 = ChainRbsSymbol.new()
+      v_6
+    when TyNamed
+      c_7 = x_1.field_c
+      v_8 = ChainRbsInst.new(c_7)
+      v_8
+    when TyUntyped
+      v_9 = ChainRbsUntyped.new()
+      v_9
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_emit(x_1)
+    case x_1
+    when None
+      v_2 = None.new
+      v_2
+    when Some
+      val_3 = x_1.value
+      v_4 = self.chain_rbs_resolved(val_3)
+      case v_4
+      when false
+        v_5 = None.new
+        v_5
+      when true
+        v_6 = self.chain_rbs_render(val_3)
+        v_7 = Some.new(v_6)
+        v_7
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_rbs_resolved(x_1)
+    case x_1
+    when ChainRbsInst
+      c_2 = x_1.field_c
+      v_3 = "Float"
+      v_4 = string_eq(c_2, v_3)
+      v_5 = v_4
+      case v_5
+      when false
+        v_6 = "Regexp"
+        v_7 = string_eq(c_2, v_6)
+        v_8 = v_7
+        v_8
+      when true
+        v_5
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when ChainRbsUntyped
+      v_9 = false
+      v_9
+    when ChainRbsUnion
+      a_10 = x_1.field_a
+      b_11 = x_1.field_b
+      v_12 = self.chain_rbs_resolved(a_10)
+      case v_12
+      when false
+        v_12
+      when true
+        v_13 = self.chain_rbs_resolved(b_11)
+        v_13
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      v_14 = true
+      v_14
+    end
+  end
+
+  def self.chain_rbs_render(x_1)
+    case x_1
+    when ChainRbsInteger
+      v_2 = "::Integer"
+      v_2
+    when ChainRbsString
+      v_3 = "::String"
+      v_3
+    when ChainRbsNil
+      v_4 = "nil"
+      v_4
+    when ChainRbsBool
+      v_5 = "bool"
+      v_5
+    when ChainRbsSymbol
+      v_6 = "::Symbol"
+      v_6
+    when ChainRbsUntyped
+      v_7 = "untyped"
+      v_7
+    when ChainRbsInst
+      c_8 = x_1.field_c
+      v_9 = "::"
+      v_10 = v_9 + c_8
+      v_10
+    when ChainRbsUnion
+      a_11 = x_1.field_a
+      b_12 = x_1.field_b
+      v_13 = self.chain_rbs_render(a_11)
+      v_14 = " | "
+      v_15 = v_13 + v_14
+      v_16 = self.chain_rbs_render(b_12)
+      v_17 = v_15 + v_16
+      v_17
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_dispatch(rule_1, gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
+    v_8 = "ivar"
+    v_9 = string_eq(rule_1, v_8)
+    v_10 = v_9
+    case v_10
+    when false
+      v_11 = "result"
+      v_12 = string_eq(rule_1, v_11)
+      v_13 = v_12
+      case v_13
+      when false
+        v_14 = None.new
+        v_14
+      when true
+        v_15 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
+        v_16 = self.chain_derive_result(gamma_2, v_15, reach_3, sub_4, p_5, owner_6, item_7)
+        v_17 = self.chain_emit(v_16)
+        v_17
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when true
+      v_18 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
+      v_19 = self.chain_derive_ivar(gamma_2, v_18, reach_3, sub_4, p_5, owner_6, item_7)
+      v_20 = self.chain_emit(v_19)
+      v_20
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1610,121 +1956,6 @@ module SigfactoryDerivedCore
     end
   end
 
-  def self.inst_decidable_eq_ty(x_1, x_2)
-    v_3 = self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
-    v_3
-  end
-
-  def self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
-    case x_1
-    when TyInt
-      case x_2
-      when TyInt
-        v_3 = true
-        v_4 = v_3
-        v_4
-      when TyStr
-        v_5 = false
-        v_6 = v_5
-        v_6
-      when TyNil
-        v_7 = false
-        v_8 = v_7
-        v_8
-      when TyBool
-        v_9 = false
-        v_10 = v_9
-        v_10
-      when TySym
-        v_11 = false
-        v_12 = v_11
-        v_12
-      when TyNamed
-        c_13 = x_2.field_c
-        v_14 = false
-        v_15 = v_14
-        v_15
-      when TyUntyped
-        v_16 = false
-        v_17 = v_16
-        v_17
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    when TyStr
-      case x_2
-      when TyStr
-        v_18 = true
-        v_19 = v_18
-        v_19
-      else
-        v_20 = false
-        v_21 = v_20
-        v_21
-      end
-    when TyNil
-      case x_2
-      when TyNil
-        v_22 = true
-        v_23 = v_22
-        v_23
-      else
-        v_24 = false
-        v_25 = v_24
-        v_25
-      end
-    when TyBool
-      case x_2
-      when TyBool
-        v_26 = true
-        v_27 = v_26
-        v_27
-      else
-        v_28 = false
-        v_29 = v_28
-        v_29
-      end
-    when TySym
-      case x_2
-      when TySym
-        v_30 = true
-        v_31 = v_30
-        v_31
-      else
-        v_32 = false
-        v_33 = v_32
-        v_33
-      end
-    when TyNamed
-      c_34 = x_1.field_c
-      case x_2
-      when TyNamed
-        c_35 = x_2.field_c
-        v_36 = string_eq(c_34, c_35)
-        v_37 = v_36
-        v_38 = v_37
-        v_38
-      else
-        v_39 = false
-        v_40 = v_39
-        v_40
-      end
-    when TyUntyped
-      case x_2
-      when TyUntyped
-        v_41 = true
-        v_42 = v_41
-        v_42
-      else
-        v_43 = false
-        v_44 = v_43
-        v_44
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
   def self.program_writes_reachable(reach_1, c_2, x_3, p_4)
     v_5 = p_4.field_classes
     v_6 = ::Array.new
@@ -1981,138 +2212,6 @@ module SigfactoryDerivedCore
         v_8 = ChainRbsUnion.new(v_6, v_7)
         v_8
       end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.chain_of_ty(x_1)
-    case x_1
-    when TyInt
-      v_2 = ChainRbsInteger.new()
-      v_2
-    when TyStr
-      v_3 = ChainRbsString.new()
-      v_3
-    when TyNil
-      v_4 = ChainRbsNil.new()
-      v_4
-    when TyBool
-      v_5 = ChainRbsBool.new()
-      v_5
-    when TySym
-      v_6 = ChainRbsSymbol.new()
-      v_6
-    when TyNamed
-      c_7 = x_1.field_c
-      v_8 = ChainRbsInst.new(c_7)
-      v_8
-    when TyUntyped
-      v_9 = ChainRbsUntyped.new()
-      v_9
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.chain_emit(x_1)
-    case x_1
-    when None
-      v_2 = None.new
-      v_2
-    when Some
-      val_3 = x_1.value
-      v_4 = self.chain_rbs_resolved(val_3)
-      case v_4
-      when false
-        v_5 = None.new
-        v_5
-      when true
-        v_6 = self.chain_rbs_render(val_3)
-        v_7 = Some.new(v_6)
-        v_7
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.chain_rbs_resolved(x_1)
-    case x_1
-    when ChainRbsInst
-      c_2 = x_1.field_c
-      v_3 = "Float"
-      v_4 = string_eq(c_2, v_3)
-      v_5 = v_4
-      case v_5
-      when false
-        v_6 = "Regexp"
-        v_7 = string_eq(c_2, v_6)
-        v_8 = v_7
-        v_8
-      when true
-        v_5
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    when ChainRbsUntyped
-      v_9 = false
-      v_9
-    when ChainRbsUnion
-      a_10 = x_1.field_a
-      b_11 = x_1.field_b
-      v_12 = self.chain_rbs_resolved(a_10)
-      case v_12
-      when false
-        v_12
-      when true
-        v_13 = self.chain_rbs_resolved(b_11)
-        v_13
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      v_14 = true
-      v_14
-    end
-  end
-
-  def self.chain_rbs_render(x_1)
-    case x_1
-    when ChainRbsInteger
-      v_2 = "::Integer"
-      v_2
-    when ChainRbsString
-      v_3 = "::String"
-      v_3
-    when ChainRbsNil
-      v_4 = "nil"
-      v_4
-    when ChainRbsBool
-      v_5 = "bool"
-      v_5
-    when ChainRbsSymbol
-      v_6 = "::Symbol"
-      v_6
-    when ChainRbsUntyped
-      v_7 = "untyped"
-      v_7
-    when ChainRbsInst
-      c_8 = x_1.field_c
-      v_9 = "::"
-      v_10 = v_9 + c_8
-      v_10
-    when ChainRbsUnion
-      a_11 = x_1.field_a
-      b_12 = x_1.field_b
-      v_13 = self.chain_rbs_render(a_11)
-      v_14 = " | "
-      v_15 = v_13 + v_14
-      v_16 = self.chain_rbs_render(b_12)
-      v_17 = v_15 + v_16
-      v_17
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
