@@ -7300,3 +7300,37 @@ consumer search. Next quantify how much of the total deficit would
 remain even with complete evidence for all method returns, keeping
 the other inputs and the decision set fixed. Separate root grants
 from downstream gains to guide the next question.
+
+### 410 — Retrospective and fixed-payment family ceilings
+
+Run family_grants.rb with source, graph project and audit project
+per app. Replay 174 slot, 146 external and 73 review decisions once.
+Grant perfect evidence simultaneously for every open eligible target
+in each selected family, then close the existing graph. Count every
+grant directly even when another grant would have implied it. Extra
+counts only other families, unlike the forced-root experiment in 396.
+The 174 paid targets and 11 missing targets remain outside the score.
+
+| Perfect evidence | Direct | Extra | Hypothetical total | Short of 3541 |
+| --- | ---: | ---: | ---: | ---: |
+| Returns | 1331 | 13 | 2640 | 901 |
+| Parameters | 818 | 12 | 2126 | 1415 |
+| Fields | 304 | 5 | 1605 | 1936 |
+| Returns and parameters | 2149 | 15 | 3460 | 81 |
+| Returns and fields | 1635 | 12 | 2943 | 598 |
+| Parameters and fields | 1122 | 3 | 2421 | 1120 |
+
+Returns alone give 2640/2257/734 and returns with parameters give
+3460/3077/1099. None enters the actual score. Under this fixed
+replay only 208 of 2453 open eligible targets may remain unresolved.
+Of 452 forced parameters with no visible caller (235) or unsupported
+parameter shape (217), at least 244 must be covered even if every
+other open target succeeds. This necessary coverage condition does
+not bound other decision sets or require 244 individual payments.
+
+Rounds 401–410 left 1296 unchanged. Package signature overlap failed
+owner verification. Syntax and consumer anchors could not recover
+enough types. Change the question to joint coverage at method entry:
+how many of the 452 belong to the same signatures, and can one
+independent entry contract constrain several parameters and stores?
+Keep guard counts separate and unknown callers open.
