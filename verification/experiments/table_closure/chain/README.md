@@ -6938,3 +6938,18 @@ all guards are unsafe. Rounds 381–390 added zero. Stop narrowing B by
 syntax. Next revisit A at the level of an individual review obligation:
 which missing conditions would have to be discharged together before an
 actual waiver changes the fixed-budget score?
+
+### 391 — A: exact unpaid checks on the fixed closure boundary
+
+Reserve four decisions for the test definition tables. Keep the other
+389 unchanged. Granting all reviews adds at most 120/118/59 to
+1,292/1,020/259. Trace back from each gain until a known row or an
+unpaid forced input. All boundaries contain only reviews. Twenty targets
+require one check, 50 two, 17 three and 33 four or more. Across these
+targets 270 distinct checks comprise 139 later steps, 72 first steps on
+paid contracts, 33 on paid-dependent slots, 22 on slots awaiting other
+reviews and four on structural base slots. Structural availability does
+not assert a concrete class. The largest exact group, 44/44/25, requires
+only first steps on paid contracts plus later checks. Next inspect the
+contract producers for that group. No waiver. Even the all-review
+counterfactual reaches only 1,412, still 2,129 below goal.
