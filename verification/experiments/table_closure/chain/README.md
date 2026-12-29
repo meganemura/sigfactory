@@ -1979,3 +1979,52 @@ CurrentStores.lean proves preservation through nil reset, bounded external
 writes, copying an already bounded value and restoring a prior value.
 A default can preserve an invariant without establishing it. Persisted
 association values still require a separate bound. No non-nil claim follows.
+
+### Paused finder survey
+
+Of six syntactic finder uses under a single candidate domain, two feed
+field assignments and one each feeds a call, fallback, local assignment
+and argument. No field or signature is credited. Path coverage, other
+writes and external inputs remain open. Stop this line here.
+
+### Decision frontier for pure transfers
+
+Run chain/supports.rb with the four source/cache pairs in order. It prints
+each aggregate budget through 10%. Keep the location proofs and optimal
+witnesses in memory. The denominator is 3,934 original non-initializer
+slots (initializer arguments included). Unwritten fields serve as bridges
+only. Every edge must transport a source without dispatch. All premises on
+edges, identical contracts at joins, closed stores and valid ancestry are
+assumed. There are zero unconditional gains. Of the known 25, seven remain
+on hold and 18 provisional, zero verified.
+
+Keep the inclusion-minimal sets of decisions for each slot by least fixed
+point, including decisions on intermediate slots. Remove self proofs when
+scoring. Intersect proof rows to enumerate nonempty closed sets with
+positive support. Count distinct targets, distinguishing occurrence in a
+proof from sufficiency. Link all decisions in alternative proofs of each
+target and the target itself if selectable elsewhere. Scores then add
+across components. Exhaust each component and combine by budget convolution.
+Greedy takes the largest positive net gain with stable traversal ties.
+Both scores exclude decisions, bridges and duplicate paths.
+
+Writer-only choices reach 45 targets with 46 proofs. Across all slot
+kinds, 260 targets have one proof, 33 have two and four have three.
+237 closed sets occur. The leading pair suffices for 25. The best
+singleton reaches seven. Components have at most five relevant decisions.
+The ceiling of 297 at 229 decisions is 7.55% of the population, leaving
+1,277 to reach 1,574 followers even with 393 decisions. This comparison
+isolates transfers and does not credit any separate baseline.
+
+| Budget | Optimal followers | Positive greedy |
+| ---: | ---: | ---: |
+| 1 | 7 | 7 |
+| 2 | 25 | 13 |
+| 3 | 32 | 19 |
+| 10 | 65 | 46 |
+| 25 | 98 | 77 |
+| 50 | 138 | 114 |
+| 100 | 188 | 164 |
+| 200 | 284 | 255 |
+| 229 | 297 | 255 |
+| 393 | 297 | 255 |
