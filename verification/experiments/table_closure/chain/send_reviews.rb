@@ -17,11 +17,11 @@ module Chain
       seen
     end
 
-    def self.trace(row,demands,id,paid)
+    def self.trace(row,demands,id,paid,family: :send)
       graph,_,_,fees = row
       seen = walk(graph,id,paid)
       stops = seen.select do |key|
-        graph.rows.fetch(key,[]).any? { |e| ResidualBoundaries.family(e.stop) == :send }
+        graph.rows.fetch(key,[]).any? { |e| ResidualBoundaries.family(e.stop) == family }
       end.to_set
       reviews = seen & fees
       raise "missing joint requirement" if stops.empty? || reviews.empty?
@@ -38,12 +38,12 @@ module Chain
       [states.one? ? states.first : :mixed,stops,reviews]
     end
 
-    def self.report(data,runs,projects)
+    def self.report(data,runs,projects,family: :send)
       groups = Hash.new { |h,k| h[k] = Set.new }
       reasons = Hash.new(0)
       FamilyCombinations.report(data,projects) do |i,id,sets,paid|
-        next unless sets == [%i[send reviews]]
-        status,stops,reviews = trace(data[i],runs[i][5],id,paid)
+        next unless sets == [[family,:reviews]]
+        status,stops,reviews = trace(data[i],runs[i][5],id,paid,family: family)
         groups[status] << [i,id]
         kinds = stops.flat_map { |key| data[i].first.rows.fetch(key).filter_map(&:stop) }.uniq.sort
         reasons[[status,kinds]] += 1

@@ -6749,3 +6749,13 @@ Even within the 36, expression plus receiver is the largest pair at 14.
 Co-location need not mean a common value. A single-body treatment covers
 only 36 confirmed cases, with five unresolved. Defer and inspect the other
 57 targets requiring both local evidence and reviews. No score change.
+
+### 378 — Local producers and review paths
+
+Reuse the unpaid receiver walk with the local family. For 34/34/16 of
+57 targets every unpaid review starts directly at a locally stopped row.
+These divide into local binding 11, memoization 11, container four, complex
+store four and expression four. Another 20/20/14 mix path states and
+3/3/2 have separate paths. No subgroup reaches 40. No review waiver or
+score credit. Next measure reuse of individual missing inputs across
+family combinations, counting distinct targets rather than paths.
