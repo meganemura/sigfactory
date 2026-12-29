@@ -8812,3 +8812,12 @@ features, 23 blocks and writes, 11 blocks and safe navigation and 23
 safe navigation alone. The rest were 12 fields and four parameters.
 The 226 block-containing bodies are candidates, not confirmed causes.
 Defer splats and test propagation from block exits to call results.
+
+### 515 — direct yield results (trial only)
+
+Join literal block exits at direct yield exits of indexed application methods,
+including explicit returns. Nonlocal exits and unknown arms veto the trial.
+Official inference continues to reject block-dependent results. Across four
+fixed inputs neither run reached a direct yield exit (19 unindexed callers,
+6 dependent). Both retained 394 + 949, 1071 excluding actions, 266 currently
+untyped, 12 shared signatures and no new product comparisons. Legacy 1300.

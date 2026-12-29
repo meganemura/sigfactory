@@ -4,7 +4,8 @@ require_relative "nominal_closure"
 
 module Chain
   class NominalBlocks < NominalClosure
-    attr_reader :block_checks
+    attr_reader :block_checks, :yield_sites
+    attr_writer :trial_yield_results
 
     def block_result(owner,eigen,info,call)
       @block_checks ||= {}
@@ -26,25 +27,38 @@ module Chain
       throw :unknown unless Prism::StatementsNode === d.body
       nodes = ResponseRoute.nodes(d)
       throw :unknown if nodes.any? { |n| n != d && %i[def_node class_node module_node ensure_node lambda_node block_node].include?(n.type) }
-      values = nodes.grep(Prism::ReturnNode).reduce(independent(d.body)) { |set,r| set | independent(r) }
+      # Block-dependent results remain unknown in the official column.
+      on_yield = lambda do
+        (@yield_sites ||= Set.new) << [method_id(@key),call.location.start_offset]
+        throw :unknown unless @trial_yield_results && Prism::BlockNode === call.block
+        parts = ResponseRoute.nodes(call.block)
+        throw :unknown if parts.any? { |n| %i[next_node break_node redo_node retry_node return_node
+          yield_node rescue_node ensure_node lambda_node].include?(n.type) }
+        @needs << :trial_yield_result
+        independent(call.block.body)
+      end
+      values = nodes.grep(Prism::ReturnNode).reduce(independent(d.body,&on_yield)) do |set,r|
+        set | independent(r,&on_yield)
+      end
       @block_checks[method_id(@key)] = :resolved
       @needs << :body_identity << :ordinary_control
       values
     end
 
-    def independent(node)
+    def independent(node,&on_yield)
       case node
+      when Prism::YieldNode then on_yield ? on_yield.call : throw(:unknown)
       when nil then Set["nil"]
-      when Prism::StatementsNode then independent(node.body.last)
-      when Prism::IfNode then independent(node.statements) | independent(node.subsequent)
-      when Prism::UnlessNode then independent(node.statements) | independent(node.else_clause)
-      when Prism::ElseNode then independent(node.statements)
+      when Prism::StatementsNode then independent(node.body.last,&on_yield)
+      when Prism::IfNode then independent(node.statements,&on_yield) | independent(node.subsequent,&on_yield)
+      when Prism::UnlessNode then independent(node.statements,&on_yield) | independent(node.else_clause,&on_yield)
+      when Prism::ElseNode then independent(node.statements,&on_yield)
       when Prism::CaseNode
-        node.conditions.reduce(independent(node.else_clause)) { |out,c| out | independent(c.statements) }
+        node.conditions.reduce(independent(node.else_clause,&on_yield)) { |out,c| out | independent(c.statements,&on_yield) }
       when Prism::ReturnNode
         args = node.arguments&.arguments || []
         throw :unknown if args.size > 1
-        independent(args.first)
+        independent(args.first,&on_yield)
       else
         Set[LITERALS.fetch(node.type) { throw :unknown }]
       end

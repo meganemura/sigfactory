@@ -4,17 +4,28 @@ require "minitest/autorun"
 require_relative "nominal_blocks"
 
 class NominalBlocksTest < Minitest::Test
-  def shop(body,call = "process(1) { 9 }")
+  def shop(body,call = "process(1) { 9 }",trial: false)
     text = "class Shop\n def process(x, &callback); #{body}; end\n def run; #{call}; end\nend"
     tree = Prism.parse(text)
     assert tree.success?
     table = {"constants"=>[], "modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
       "methods"=>{"process"=>["/runbox/app/shop.rb",2,"process"]}}}}
     scan = Chain::NominalBlocks.new(table,Set.new)
+    scan.trial_yield_results = trial
     graph = Chain::Graph.new
     graph.add("m:::Shop#run",:return,stop: :complex_call)
     scan.apply([graph],tree.value,[[4,"/shop.rb",0]],nil)
     scan.facts["m:::Shop#run"]
+  end
+
+  def test_yield_trial
+    assert_equal Set["::Integer"],shop("yield",trial: true)
+    assert_equal Set["::Integer","::String"],shop('return yield if x; "done"',trial: true)
+    assert_equal Set["::Integer","nil"],shop("yield","process(1) { 1 if ok }",trial: true)
+    assert_nil shop("yield","process(1) { next false if ok; 1 }",trial: true)
+    assert_nil shop("yield","process(1) { |v| v }",trial: true)
+    assert_nil shop("yield","process(1) { break 2 }",trial: true)
+    assert_nil shop("yield")
   end
 
   def test_ignored_block_value
