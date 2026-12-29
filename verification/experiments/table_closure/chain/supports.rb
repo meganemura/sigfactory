@@ -12,12 +12,17 @@ module Chain
       scan.index_files(root, project)
       modules = JSON.parse(File.read(File.join(project, ".sigfactory/cache/lookup-5.json"))).fetch("modules")
       scan.converge(modules)
-      expanded = Insert.attach(scan.graph, scan.slots)
+      return yield(scan, modules) if block_given?
+      stitch(scan.graph, scan.slots, modules)
+    end
+
+    def self.stitch(graph, slots, modules)
+      expanded = Insert.attach(graph, slots)
       missing = expanded.rows.keys.grep(/^v:/).select do |id|
         expanded.rows.fetch(id).all? { _1.stop == :no_visible_write }
       end
       stitched = Lineage.attach_writers(expanded, Lineage.group(expanded, modules, missing))
-      [stitched, missing, scan.graph.rows.keys]
+      [stitched, missing, graph.rows.keys]
     end
 
     def self.minimal(sets)

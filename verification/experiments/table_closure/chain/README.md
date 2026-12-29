@@ -2235,3 +2235,28 @@ the earlier one-check-per-equation model. Replay matched at every budget.
 The first five rows count conditional followers. The last two count
 units. Reviews of previously derived baseline slots remain outside this
 budget, with no credit for reuse of their premises.
+
+### Reoptimize as the existing equation set grows
+
+Run chain/stages.rb with the same four pairs. Compare the original
+equations with the existing Combination rules and Binding model, then
+add Exits for explicit returns and rescue. Reuse the same pass candidates
+and ancestor procedure. Check slot identity before solving. Replay each
+budget witness from scratch. Old choices retain the original list without
+reassigning redundant decisions. Common counts compare two witnesses,
+so they cannot establish necessity.
+
+| Model | Conditional baseline | At 42 with old choices | At 42 reoptimized | First saturation budget | Followers at saturation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 211 | 132 | 132 | 247 | 317 |
+| Combination and Binding | 325 | 136 | 138 | 299 | 382 |
+| Plus Exits | 342 | 138 | 144 | 313 | 407 |
+
+All stages preserve the leading two-decision score of 27. At 247 the
+last model yields 324 with the old choices and 365 after reoptimization.
+At 393, positive greedy reaches 360 versus 407 optimal. One saturated
+witness has 342 transfer results and 65 mixed unions. For 3,934 slots
+the conditional baseline still lacks 1,625 and followers lack 1,167
+against the rounded 50/40 percent goals. These are decision budgets
+with premise review excluded. Extra assumptions include normal results
+of conversions, argument binding, post-state and exit coverage.
