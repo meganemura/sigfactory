@@ -227,9 +227,10 @@ class GuardedTest < Minitest::Test
   end
 
   def test_a_neighbor_can_call_the_action_without_running_its_filter
-    ["instance_eval('show')", "Presenter.render(self)", "send_action(:show)", ":show.to_proc.call(self)", "send(:try, :show)", "to_enum(:show).first", "public_send(:send, :try!, :show)",
+    ["private_alias", "run_callbacks(:visit)", "instance_eval('show')", "Presenter.render(self)", "send_action(:show)", ":show.to_proc.call(self)", "send(:try, :show)", "to_enum(:show).first", "public_send(:send, :try!, :show)",
      "try(:show)", "tap(&:show)", "(other = self; other.show)", "forward"].each do |call|
       defs = "def show = @parcel.label; def index = #{call}; def forward = try!(:show)"
+      defs = "def show = @parcel.label; def index = forward; alias forward show; private :forward" if call == "private_alias"
       text = CHAINED.sub(/def show = nil.*def index = nil/m, defs)
       line = text.lines.index { _1.include?(defs) } + 1
       actions = %w[show index]

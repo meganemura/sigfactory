@@ -1561,7 +1561,7 @@ module Sigfactory
               return true if called == name
               offset += 1
             end
-            return true if %i[eval instance_eval class_eval module_eval binding].include?(called)
+            return true if %i[eval instance_eval class_eval module_eval binding run_callbacks].include?(called)
             if called == :to_proc
               symbol = node.receiver
               return true unless symbol.is_a?(Prism::SymbolNode)
@@ -1574,6 +1574,9 @@ module Sigfactory
           next unless seen.add?(called)
 
           helper = @code.find(host, called)
+          # An alias or dynamically installed body can forward to the
+          # guarded method without a def for us to traverse.
+          return true if !helper && @code.may_define?(called, in_sight: true) && !@modules.key?(called)
           pending << helper.last.node if helper
           @modules[called]&.each { |_, body| pending << body }
         end
