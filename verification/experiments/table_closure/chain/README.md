@@ -906,3 +906,31 @@ rows in each panel. Following counts move from 1,104 to 1,098 and
 grants do not establish type correctness. Guard.result requires early
 exit coverage and preservation of a postcondition before checking both
 branches. Guard.mutation shows why an unused value can still matter.
+
+### Early exits and rescue paths
+
+Run `ruby "$d/chain/opaque.rb" ROOT...` in panel order and
+`ruby "$d/chain/exits.rb" ROOT PROJECT` for each input. In the 26
+opaque-only losses of the unique panel, 20 had rescue paths, one had
+ensure and five had hidden returns. One of the 20 gained a conditional
+answer. The wider panel omitted the ensure case.
+
+The typed experiment starts with the binding replay. Collect explicit
+returns even before the final statement, include nil fallthrough, and
+use the else result on normal completion when a rescue body has else.
+Keep every handler result. Abort the rewrite when any explicit return
+is unaccounted for. Frames, nonlocal control, lookup and completeness
+of exits are assumptions. Exits.covered checks the abstract routing
+of success, early return and rescue. Exits.bypass shows why checking
+the success continuation alone is insufficient.
+
+Of 292 stopped non-initializer results, 83 had supported rescue paths,
+186 had other supported exits, 17 had hidden returns and six had ensure.
+This denominator counts directly stopped rows. The earlier 325 figure
+included descendants unlocked by a free control-flow grant. Twelve new
+conditional answers had eleven simple matches and one narrower Boolean
+candidate against the older references. The structural minimum fell
+to 3,205 with 342 initial rows and 387 followers. At 713 common simple
+decisions the induced count rose from 46 to 47. In the new replay,
+319 answers relied on premises alone and 2,855 rows remained open.
+Review cost was 1,285 local premise pairs plus the decisions.

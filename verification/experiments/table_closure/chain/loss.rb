@@ -79,6 +79,7 @@ module Chain
       end
       flow = external.slice(*by_kind.fetch(:control_flow, []))
       labels = flow.map { |id, xs| xs.map { |x| roles.fetch(id).fetch(x, :unknown) }.uniq.sort }
+      yield flow.keys.zip(labels).to_h if block_given?
       sensitivity = [[:guard], [:discard], [:guard, :discard]].map do |drop|
         relaxed = @inputs.dup
         roles.each do |id, map|

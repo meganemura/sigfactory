@@ -112,7 +112,7 @@ module Chain
         joint: sizes.tally, statuses: joint.map { reference.dig(_1, 0) }.tally }
     end
 
-    def replay(reference)
+    def bound_graph
       copy = Graph.new
       copy.rows.merge!(graph.rows)
       @events.each do |id, events|
@@ -128,6 +128,10 @@ module Chain
         end
         copy.rows[id] = edges
       end
+      copy
+    end
+
+    def replay(reference, copy = bound_graph)
       original = graph.close
       table = copy.close
       raise "Moved answer" unless original.all? { |id, answer| table[id] == answer }
