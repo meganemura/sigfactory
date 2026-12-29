@@ -8259,3 +8259,15 @@ destination matching the formal. 26/26/14 targets had an additional
 unbound same-name call. No closed-world claim or score change.
 Defer individual groups below 40. Next examine the 104 without
 named calls for entry evidence outside ordinary method bodies.
+
+### Total string cases (461)
+
+Run `ruby case_strings.rb` with four triples of source root, graph project
+and product audit project, in the fixed order. The only new normal results
+are literal strings on every arm of a case with an explicit else. Missing
+arms can return nil. A return before the final string can bypass it.
+Keep the original body identity and lexical self requirements.
+No predicate result, dispatch waiver or product label is needed to choose
+a branch. The saved graph replay at 393 decisions moves 343 + 953 to
+346 + 954 (1,028 excluding action returns, 262 currently untyped).
+The new plan uses 173 slot decisions, 146 external and 74 reviews.
