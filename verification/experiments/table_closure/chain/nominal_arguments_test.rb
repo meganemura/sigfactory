@@ -176,7 +176,18 @@ class NominalArgumentsTest < Minitest::Test
     scan
   end
 
+  def test_joined_receiver
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("if ok; s = self; else; s = 1; end; s.take(value)").facts[id]
+    assert_equal Set["::Integer"],infer("case n; when 1; s = self; else; s = self; end; s.take(value)").facts[id]
+    assert_nil infer("if ok; s = self; end; s.take(value)").facts[id]
+    assert_nil infer("unless ok; s = self; else; s = external; end; s.take(value)").facts[id]
+    assert_nil infer("if ok; s = self; else; s = self; end; s = external; s.take(value)").facts[id]
+    assert_nil infer("if ok; s = self; else; t = self; end; s.take(value)").facts[id]
+  end
+
   def test_call_specific_projection
+
     id = "m:::Shop#run"
     assert_equal Set["::Integer"],infer("take(false); take(1)").facts[id]
     assert_equal Set["::Integer"],infer("take(x: false); take(x: 1)",formal: "x:").facts[id]

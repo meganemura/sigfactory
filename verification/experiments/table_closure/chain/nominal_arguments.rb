@@ -86,9 +86,7 @@ module Chain
         next if parts.any? { |n| n != d && %i[def_node class_node module_node singleton_class_node].include?(n.type) }
         next if parts.grep(Prism::CallNode).any? { |c| %i[binding eval local_variable_set].include?(c.name) }
         writes = parts.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
-        local = writes.filter_map do |name,list|
-          [name,list.first] if list.one? && Prism::LocalVariableWriteNode === list.first && d.body.body.include?(list.first)
-        end.to_h
+        local = dominating_locals(d.body,writes)
         # Writes and reflection above include nested blocks. Only call
         # ownership stops at a block boundary, since self can change there.
         scope = [d.body]
@@ -231,6 +229,16 @@ module Chain
               @barriers[id] = :receiver
               recv = call.receiver
               (@receiver_shapes ||= {})[id] = recv&.type || :implicit
+              if Prism::LocalVariableReadNode === recv
+                write = @locals[recv.name]
+                @receiver_shapes[id] = if write
+                  [:local,write.value.type]
+                elsif @written.include?(recv.name)
+                  :non_dominating_write
+                else
+                  :no_write
+                end
+              end
               types = if !recv || Prism::SelfNode === recv
                         throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
                         Set[@key[1] ? "singleton(#{@key.first})" : @key.first]

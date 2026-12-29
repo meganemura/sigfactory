@@ -8916,3 +8916,15 @@ copy. Of 55 receiver stops, 25 are calls, 17 local reads, 7 implicit,
 5 field reads and one constant. None moved. The four inputs retained
 395 + 949, 1072 excluding actions, 266 currently untyped and 12 contracts.
 No changed concrete types. Legacy 1300.
+
+### 524 — join complete assignments at branch exits
+
+Share local binding analysis between caller contexts and method results.
+A top-level if, unless or case can supply a local only after all arms,
+including else, end with its assignment and the write inventory contains
+exactly those assignments. Shop checks incomplete exits, unknown inputs,
+different names and later writes. All 17 local receiver stops remained:
+11 had no indexed write and six had a call as their assignment source.
+Together with 25 direct calls, this makes 31 call-sourced receiver stops.
+Fixed four retained 395 + 949, 1072 excluding actions, 266 currently
+untyped, 12 contracts and identical concrete results. Legacy 1300.

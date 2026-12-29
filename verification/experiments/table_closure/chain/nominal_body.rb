@@ -69,6 +69,32 @@ module Chain
 
     def inline_block?(_node) = false
 
+    def dominating_locals(body,writes)
+      locals = writes.filter_map do |name,list|
+        [name,list.first] if list.one? && Prism::LocalVariableWriteNode === list.first && body.body.include?(list.first)
+      end.to_h
+      body.body.each do |branch|
+        arms = case branch
+               when Prism::IfNode
+                 next unless Prism::ElseNode === branch.subsequent
+                 [branch.statements,branch.subsequent.statements]
+               when Prism::UnlessNode
+                 [branch.statements,branch.else_clause&.statements]
+               when Prism::CaseNode
+                 branch.conditions.map(&:statements) + [branch.else_clause&.statements]
+               else next
+               end
+        tails = arms.map { |arm| arm&.body&.last }
+        next unless tails.all? { |w| Prism::LocalVariableWriteNode === w && w.depth.zero? }
+        first = tails.first
+        next unless writes[first.name].to_set == tails.to_set
+        # Each arm ends in the same binding. Its value is the branch
+        # result and is available only after the entire branch completes.
+        locals[first.name] = first.copy(location: branch.location,value: branch)
+      end
+      locals
+    end
+
     def exits(d,key,rbs = nil)
       return unless Prism::StatementsNode === d.body
       nodes = ResponseRoute.nodes(d)
@@ -82,12 +108,8 @@ module Chain
       @rebound = Set.new
       @needs = Set[:body_identity,:ordinary_control]
       @signatures = []
-      @locals = {}
       writes = nodes.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
-      writes.each do |name,list|
-        w = list.first
-        @locals[name] = w if list.one? && Prism::LocalVariableWriteNode === w && d.body.body.include?(w)
-      end
+      @locals = dominating_locals(d.body,writes)
       catch(:unknown) do
         values = nodes.grep(Prism::ReturnNode).reduce(evaluate(d.body)) { |set,r| set | evaluate(r) }
         values = Set["bool"] if values.size > 1 && values.subset?(Set["true","false","bool"])
