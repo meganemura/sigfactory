@@ -6704,3 +6704,14 @@ This is a hypothetical cost bound, not 46 derived types. Receiver classes,
 arguments and late changes can differ. Contracts remain separately priced.
 No waivers. After three flat rounds move to the 238 review/send targets
 and test whether a blocked value feeds the reviewed receiver.
+
+### 374 — Receiver paths behind joint send and review requirements
+
+Trace the 238/232/101 exact send-stop and review targets back to unpaid
+requirements. For 191/187/77 every unpaid review lacks a mapped receiver
+root and the only stop kind is receiver. For 14/14/8 each unpaid check
+starts directly on a stopped row. One starts on a row with a source path
+to a stop. Another 32/30/16 mix states. Exclude gates and free-result
+links from forwarding: knowing a receiver never identifies the return.
+No score credit. Next test whether the 191 unmapped cases share the same
+call occurrence for the receiver stop and review, using request indices.
