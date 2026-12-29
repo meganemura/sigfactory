@@ -2863,3 +2863,30 @@ bound would change the exact-label metric. No verified gain.
 Defer direct reuse below ten. Next move to the second ranked family
 of 40 shared-source gains. Separate returns of independent calls
 from multiple uses of a single stored value before enforcing identity.
+
+### Round 8 — Which shared sources could represent one evaluation?
+
+Run `ruby verification/experiments/keystone_backbone/shared_origins.rb /tmp/backbone.r60xNv/*-src`.
+A second scan checks identical transfer rows and associates each edge
+with its innermost source expression after local substitution. Group
+by source and expression offset, except for unrebound parameters
+grouped by parameter slot. Require two distinct destinations per
+group. This overestimates common evaluations because a site can run
+repeatedly. Two calls to the same method can return different objects.
+
+Keep the three common premises and trial premise of uniform inputs on
+selected rows. Of the original 40 gains, selecting only rows reached
+by separate call expressions retains 22 and separate field reads
+retain 18. Their union covers 40, so no overlap. Neither group
+establishes value identity. Five repeated expression groups (one
+with local substitution evidence) and 17 parameter groups select
+49 destination rows together. None of the 40 survives that filter.
+On all 4,042 slots with both fresh labels, F, filtered equations only
+and both give (282,0,3760,0), (0,0,4042,0) and (282,0,3760,0).
+No cutoff. Removing uniformity leaves F unchanged in this comparison.
+
+No verified gain. The second ranking is exhausted. The model conflates
+independent evaluations and may include paths with no normal value.
+Next rank explicit abrupt exits and short-circuit operand restrictions
+by affected unresolved slots. Compare against earlier control-flow
+work and exclude gains obtainable by improved forward propagation.
