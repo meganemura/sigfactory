@@ -5412,3 +5412,12 @@ definition per name and 42 have collisions. For self the split is
 node kinds gives 23 singles, 12 pairs, seven triples, four groups
 of four and one of five. Even this ignores argument shape, actual
 dispatch and block exits. Defer the 34 single-entry cases. No credit.
+
+### 266. Ancestor entries without visible callers
+
+Run ancestor_entries.rb with the eager triples. For the 252 slots
+blocked only by unseen calls, search strictly after the lexical owner
+on the appropriate recorded chain. 208 have no recorded ancestor
+definition of the name, 35 reach gem paths and nine opaque entries.
+Defer the 35. An overriding method can accept extra parameters, and
+a same-name ancestor establishes neither callers nor argument types.
