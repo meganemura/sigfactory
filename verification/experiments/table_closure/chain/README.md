@@ -1801,3 +1801,14 @@ check across every recorded context. Missing methods can include implicit
 rendering. Method presence alone does not prove public action availability.
 The route index also recognizes literal namespaces, explicit controllers,
 simple GET captures and regular ch/sh/x plurals under conventional inflection.
+
+### Joint path and finder dispatch
+
+PathFinder uses the same recorded dispatch and indexed action checks for
+direct actions and callbacks. Of 22 sites, four have gaps and one uses a
+fallback. Of 17 supported sites, nine use indirect receivers. Eight use
+model constants with recorded core, querying and relation finder dispatch.
+Their seven lexical targets include two nominal matches, three matches
+after unsaved-state projection and two untyped fields. This compares normal
+expression outcomes only. It does not cover other assignments or guarantee
+that the indexed paths exhaust the actual callers.
