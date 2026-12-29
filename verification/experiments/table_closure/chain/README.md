@@ -6450,3 +6450,13 @@ on success. Ten have block_given? predicates: four indirect, five
 block arguments and one direct inline block. Seven other conditions.
 No target has literal evidence for all leaves. The name-based trail
 does not establish dispatch or execution. No credit.
+
+### 354. Registration bodies at negotiation candidates
+
+Run format_callbacks.rb with the same tuples. The 43 candidates are
+direct respond_to calls. Registration syntax shows only call-ended
+callbacks 31/3/3, both bare and call-ended 4/0/1, only bare 4/0/0
+and call-ended plus other exits 4/0/0. No literal callback exit
+matched. Collector.response can select a variant or a fallback and
+a bare registration is not a proof of a nil result. The remaining
+39 with nested sends are below threshold. No credit.

@@ -42,6 +42,7 @@ module Chain
           shape = shape.merge(block: depth > 1 ? :indirect : !block ? :absent : Prism::BlockNode === block ? :present : :forwarded)
           trails[j] = [shape,depth]
         end
+        yield i,id,calls,trails if block_given?
         groups[trails.map(&:first).uniq] << [i,id]
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
