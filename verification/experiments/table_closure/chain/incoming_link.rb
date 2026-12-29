@@ -46,6 +46,7 @@ module Chain
                      end
                    end
           counts[reason] += 1
+          yield id, reason if block_given?
         end
       end
       [proposals, counts]

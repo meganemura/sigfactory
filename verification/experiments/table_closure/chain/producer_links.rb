@@ -3,14 +3,7 @@
 require_relative "call_links"
 
 module Chain
-  class ProducerLinks < CallLinks
-    attr_reader :links
-
-    def build
-      @links = {}.compare_by_identity
-      super
-    end
-
+  module FormalRead
     def formal(read, key)
       return unless read.is_a?(Prism::LocalVariableReadNode) && read.depth.zero?
       return if @rebound.include?(read.name)
@@ -22,6 +15,17 @@ module Chain
       values = params.requireds + params.optionals + params.keywords + params.posts
       return unless values.any? { _1.respond_to?(:name) && _1.name == read.name }
       parameter_id(key, read.name)
+    end
+  end
+
+  class ProducerLinks < CallLinks
+    include FormalRead
+
+    attr_reader :links
+
+    def build
+      @links = {}.compare_by_identity
+      super
     end
 
     def self.block_tail(call)

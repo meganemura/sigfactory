@@ -3257,3 +3257,53 @@ The best follower count at minimum complete cost among those subsets
 is only 452 with 3091 automatic outcomes and 391 decisions. Free grants
 can eliminate a missing input without creating a useful dependency.
 The automatic and follower goals therefore require separate measurement.
+
+### Paid coverage at 393 decisions
+
+Use the individual PathPrice convention, including one decision per
+receiver path step per request. Count base plus followers, excluding
+direct choices. The target is 3541 of 3934. The old external-only curve
+does not include those path opportunities or fees. No product type is
+a premise. The aggregate paid_limits.csv audits the frozen graph against
+four product runs at 8e505a710. Masks overlap and reflect the same
+selection, with populations 3934 / 3549 / 1330. Only the first column
+of each triple is optimized.
+
+Run paid_limits.rb with the four source/project pairs. Each trial
+replaces just the missing inputs in one class with free facts, retaining
+ordinary dependencies, external prices and review gates. Multiple
+denotes targets with mixed stops. This bounds additions confined to those
+holes with the same other obligations. It cannot bound a rule that also
+eliminates existing obligations. Neither the free facts nor the resulting
+totals are accepted evidence. joint_limits.rb grants the four classes
+together including mixed cases wholly inside the group. In omit rows
+the named class is withheld, except together which grants all four.
+Removing unseen calls, parameter binding, local definitions or receiver
+resolution from 2073 loses 320, 254, 231 or 17 respectively.
+
+The earlier occurrence relaxation leaves 1441 / 1390 / 591 blocked
+roots and 964 / 926 / 436 further descendants (blocked_reach.rb).
+Reverse reach counts overlap between causes. They do not predict gains.
+
+Run incoming_limits.rb and absent_limits.rb to subdivide unseen calls.
+Of 271 parameters, 119 lack a same-name call in indexed method bodies
+(+140 ceiling), 51 have ambiguous ownership (+60), 47 lack value
+sources (+54), 42 fail the call screen (+51), and 12 pass the screen
+(+13). Of the 119, 74 have no same-name call or symbol in app Ruby
+after separating constructors, perform and setter names (+84).
+A template, callback or external caller may supply arguments. A
+same-name call on another class or a symbol used as a key proves
+nothing about dispatch. No unseen-call grant enters the measured score.
+
+Run paid_formal.rb for the first measured addition. A depth-zero read
+of an incoming formal in a unique definition can depend on that
+parameter when no rebinding or screened reflective access occurs.
+This assumes ordinary lexical scope and no hidden write. For example,
+assigning nil to the local or changing it through binding invalidates
+transfer. The parameter still needs a producer or a paid choice.
+The structural score changes from 342 + 918 to 343 + 932. These are
+conditional availability counts, not verified concrete signatures.
+For updated ceilings pass PaidFormal.gather runs to PaidLimits.prepare,
+then PaidLimits.trials and JointLimits.trials. A newly explicit dependency
+remains charged even in a free-stop trial, so the updated joint ceiling
+can fall. No RBS contract has been made free.
