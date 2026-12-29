@@ -7982,3 +7982,24 @@ downstream result type. These are structural ceilings within this cohort.
 No assumption, check or score added. Close three flat receiver-check
 rounds. Next inspect the result side of the 70, separating explicit
 return evidence from receiver-to-result edges without a known result.
+
+### 438. Result evidence in the 70 structurally reachable rows
+
+GuardPathResults.report takes the round 437 arguments. Trace all
+value alternatives with the fixed payments and the remaining review
+and contract tokens of the 70 hypothetically available. Neither
+gate nor free_result dependencies propagate the receiver's type.
+All 70 depend on a conversion, 66/65/25 directly and 4/4/1 indirectly.
+Of these, 65/65/24 have no exact tag, 1/0/1 has only nil and 4/4/1
+have a non-nil tag on another path. None of these tags proves the
+conversion's result. No increment, waiver or installed check.
+
+22/21/14 involve only one-step matched paths and 48/48/12 involve
+longer chains. Group by final selector on matched paths, keeping
+disagreement separate. The largest groups are permit (35) and []
+(14). A selector alone gives no dispatch evidence. In the pinned
+Strong Parameters implementation require can return false for a
+single key or an array for multiple keys. A receiver check cannot
+establish a uniform return. Defer individual groups below 40.
+Next audit conversion result evidence across all 2,444 potential
+gains, distinguishing missing outputs from explicit alternative tags.

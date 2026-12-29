@@ -47,7 +47,7 @@ module Chain
     def self.report(data,runs,scans,readers,projects)
       groups = Hash.new { |h,k| h[k] = Set.new }
       counts = Hash.new(0)
-      FamilyOverlap.report(data,projects) do |needs,uses,_,_|
+      FamilyOverlap.report(data,projects) do |needs,uses,_,chosen|
         JointInputFloor.partition(needs,uses).fetch(:initial).each do |input,targets|
           i,_,token = input
           id,index,_ = JSON.parse(token.delete_prefix("review:"))
@@ -60,7 +60,7 @@ module Chain
           label = readers[i].screen(slot,name,call)
           family = JSON.parse(slot.delete_prefix("external:")).first
           group = %w[params errors].include?(family.last) ? family.last : :other
-          yield needs,input,request,label if block_given?
+          yield needs,input,request,label,chosen if block_given?
           [label,[group,label]].each do |k|
             groups[k].merge(targets)
             counts[k] += 1

@@ -36,13 +36,16 @@ module Chain
     def self.report(data,runs,scans,readers,projects)
       paths = {}
       population = nil
-      ExternalGuardCalls.report(data,runs,scans,readers,projects) do |needs,input,request,label|
+      selected = nil
+      ExternalGuardCalls.report(data,runs,scans,readers,projects) do |needs,input,request,label,chosen|
         population = needs
+        selected = chosen
         next unless %i[matched rest].include?(label)
         next unless JSON.parse(request.first.delete_prefix("external:")).first == ["::ActionController::StrongParameters",false,"params"]
         paths[input] = request
       end
       groups = audit(population,paths)
+      yield groups[:whole_path_and_reader],population,paths,selected if block_given?
       masks = CohortCurve.masks(groups[:affected],projects)
       p paths.size,paths.values.map { |r| r.last.size }.tally
       %i[affected first_only later reader whole_path first_and_reader whole_path_and_reader].each { |k| groups[k] }
