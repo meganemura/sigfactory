@@ -8271,3 +8271,18 @@ No predicate result, dispatch waiver or product label is needed to choose
 a branch. The saved graph replay at 393 decisions moves 343 + 953 to
 346 + 954 (1,028 excluding action returns, 262 currently untyped).
 The new plan uses 173 slot decisions, 146 external and 74 reviews.
+
+### Nominal seeds (477)
+
+Run `ruby nominal_seeds.rb` with four groups of source root, graph project,
+product audit project, isolated boot directory and fixed bundle directory.
+The definition-freeze premise costs one decision per app. The paired replay
+at 393 decisions is 1,300 without it and 1,296 with four decisions reserved
+before adding seeds. Three additional normal results depend on the frozen
+definition table (349 + 950, excluding actions 1,027, currently untyped 260).
+All three agreed with the product after scoring. No review was waived here.
+A constant seed represents a class object, not an instance. A native new
+must resolve first to Class. The late-name scan is lexical and conservative
+about scope and timing; computed names and eval sites are counted separately.
+Keep unavailable values unknown. Only isolated single-expression method
+results enter this first replay. Existing paid slots retain their dependencies.
