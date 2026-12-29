@@ -599,20 +599,6 @@ module Sigfactory
       # : (ViewVariables::Page, Array[Results::Assignment]) -> String?
       def page_type: (ViewVariables::Page, Array[Results::Assignment]) -> String?
 
-      # Whether the statements hold a return that may leave a callback with
-      # nothing rendered, so that Rails runs the action. Four forms show that
-      # the callback has answered, and every other one counts: more of them
-      # would only spare a finding, and each is a way to miss one.
-      # `@code.defines?` keeps out a `head` or `performed?` of the app's own.
-      # : (Array[Prism::Node]) -> bool
-      def early?: (Array[Prism::Node]) -> bool
-
-      # : (Prism::Node?) -> bool
-      def answers?: (Prism::Node?) -> bool
-
-      # : (Prism::Node?, Enumerable[Symbol]) -> bool
-      def own_call?: (Prism::Node?, Enumerable[Symbol]) -> bool
-
       # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
 
@@ -623,18 +609,6 @@ module Sigfactory
       # writer can replace an earlier value on just one path.
       # : (Facts::Controller, String, Array[Results::Assignment]) -> String?
       def callback_type: (Facts::Controller, String, Array[Results::Assignment]) -> String?
-
-      # The one write of the variable in a callback's body, where each run that
-      # goes on to the action has made it: a statement of the body, or what a
-      # statement asks first, as in `(@item = find) or head(:not_found)`. A
-      # rescue that answers the request reaches no action. A `return` in the
-      # value, as in `@item = find || return`, leaves with nothing written.
-      # : (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
-      def only_write: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
-
-      # What Ruby runs first of a node.
-      # : (Prism::Node) -> Prism::Node?
-      def first_asked: (Prism::Node) -> Prism::Node?
 
       # Whether a call on self from the class can write the variable: the
       # def it reaches in the class, in a subclass, or in a module of the app

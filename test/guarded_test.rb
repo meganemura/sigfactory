@@ -29,30 +29,6 @@ class GuardedTest < Minitest::Test
     end
   end
 
-  # Rails renders the page of an action that returned with nothing rendered.
-  def test_a_return_ahead_of_the_write_leaves_the_page_an_earlier_value
-    early = lambda do |body, extra = ""|
-      code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def show\n    #{body}\n  end\nend\n#{extra}" })
-      Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).early?(code.find("::Pages", :show).last.node.body.body)
-    end
-    ["return", "return nil if old?", "return unless performed?", "if old?\n redirect_to(:x) if new?\n return\n end", "old? and return", "items.each { return if _1 }",
-     "return gate.head(:ok)", "@item = find || (return)", "if performed?\n else\n return\n end"].each { |body| assert early.(body), body }
-    ["render(:x)", "return head(:ok) if old?", "redirect_to(:x) and return if old?", "if old?\n redirect_to :x\n return\n end", "return if performed?", "@item = find"].each { |body| refute early.(body), body }
-    assert early.("return head(:ok)", "class Pages\n  def head(status) = nil\nend\n")
-  end
-
-  def test_the_one_write_of_a_callback_says_the_class_wherever_the_action_runs
-    found = lambda do |body|
-      code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def set\n    #{body}\n  end\n  def other = @item = 2\nend\n" })
-      Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).only_write("::Pages", code.find("::Pages", :set).last.node.body)&.slice
-    end
-    ["@item = find", "@item = find or redirect_to(:x)", "(@item = find) || head(:gone)", "redirect_to(:x) unless @item = find", "if (@item = find).nil?\n head :gone\n end", "log\n @item = find\n redirect_to(:x) unless @item",
-     "return head(:gone) if old?\n @item = find", "@item = find\n rescue KeyError\n log\n redirect_to :x"].each { |body| assert_equal "@item = find", found.(body), body }
-    ["@item = find || (return head(:gone))", "@item = find || return"].each { |body| assert_equal body, found.(body) }
-    ["return if old?\n @item = find", "@item = find || return\n log", "@item = if old? then return else find end\n log", "@item = find\n rescue KeyError\n return if old?\n head :gone", "@item = find\n @item = nil", "@item = find if old?", "@item ||= find", "@item = find\n other", "@item = find\n rescue KeyError\n log", "@item = find\n yield", "old? or @item = find",
-     "@item = find\n rescue KeyError\n @item = 1\n head :gone", "items.each { @item = find }", "@item = find\n ensure\n log"].each { |body| assert_nil found.(body), body }
-  end
-
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
       before_action :find_parcel, only: [:show, :edit]
