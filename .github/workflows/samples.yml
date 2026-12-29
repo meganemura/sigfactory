@@ -102,7 +102,7 @@ jobs:
             ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$dest" --tydy "$PWD/editor-$version" > "$dest.log" 2>&1
             out+=("$dest")
             if [[ "$version" == loads ]]; then
-  BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle exec ruby -I"$PWD/editor-loads/lib" verification/targets/nil_counts.rb "$RUNNER_TEMP/rename/checked" "$dest/calls.json" "$dest/counts.json" > "$dest/analysis.log" 2>&1
+              BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle exec ruby -I"$PWD/editor-loads/lib" verification/targets/nil_counts.rb "$RUNNER_TEMP/rename/checked" "$dest/calls.json" "$dest/counts.json" > "$dest/analysis.log" 2>&1
             else
               echo "{}" > "$dest/counts.json"
             fi
