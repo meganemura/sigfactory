@@ -793,3 +793,32 @@ at least 281 of the 674 packed targets cannot follow, leaving at most
 1,298 followers. The cycle deduction is not applied again. This bound
 only covers graphs preserving the original base whose fresh dependencies
 are included in this scan. No type or feasible solution is inferred.
+
+### Optional and keyword bindings
+
+Run `ruby "$d/chain/binding.rb" --reference PROJECT ROOT` once per
+input. Match simple leading and optional positional parameters and
+explicit symbol keywords. Keep omission separate from an explicit nil.
+Reject an entire formal if any visible call has an unsupported shape.
+Calls outside lexical resolution remain an explicit coverage obligation.
+Binding.exactInputs characterizes normal values under this model and
+Binding.forward transfers the predicate under complete coverage.
+Neither theorem establishes Ruby lookup or argument matching.
+
+Of 406 previously blocked parameters, 213 had no visible call and 30
+had an unsupported case. Among the other 163, 128 used actuals only,
+14 defaults only and 21 both. The relaxed occurrence scan added 88
+potential followers. Its 1,667 candidates include a disjoint packing of
+674, hence at most 1,386 followers under 393 decisions. This scan gives
+no type evidence.
+
+The separate replay admits only direct slots and simple literals with
+all inputs in agreement. Structural decisions fell from 3,312 to 3,247
+with 325 initial rows and 362 followers. Conditional answers grew by
+20 to 307. Of the new answers, 13 matched simple references, three had
+other typed references and four were untyped. On the older reference
+cut, 727 decisions yielded 46 additional answers, leaving 2,854 open
+and 1,218 local premise pairs to review. Of all 353 derived answers,
+232 matched, 27 were narrower Boolean candidates and 94 were unchecked.
+The decision sets differ between replays. The change in counts does
+not measure the effect of holding individual decisions fixed.
