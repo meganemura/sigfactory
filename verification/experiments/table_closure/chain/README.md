@@ -2381,3 +2381,25 @@ ready. At ten decisions the optimum is 23 versus 22 greedy. At 42 it
 is 59 versus 56, with 15 to 43 untyped across optima. The maximum joint
 gain is 139 at 125 decisions because selected targets cannot also earn
 credit. Independent replay matched each of the 126 budget witnesses.
+
+### Reuse contracts on immediate inner calls
+
+Run chain/inner_contracts.rb on the same pairs. For an otherwise
+unmapped receiver inspect only the immediately nested call. Require
+a lexical destination and a matching method name on the first cached
+owner. Exclude safe navigation, blocks, attribute writes, initializers
+and local definitions. Sharing is within an application and assumes
+one contract covers all relevant returns, including the nested uses.
+Nineteen existing contract candidates occur on 51 inner edges and
+88 additional candidates on 209. A contract still costs a decision.
+
+| Eligible inner contracts | Individual targets | At 10 | At 42 | Maximum joint gain |
+| --- | ---: | ---: | ---: | ---: |
+| None | 147 | 23 | 59 | 139 |
+| Existing | 192 | 39 | 83 | 179 |
+| Existing and additional | 368 | 91 | 167 | 352 |
+
+Of 889 targets, ten remain decision-free, five blocked and 506 unmapped
+in the last model. At 42 decisions the untyped range is 45 to 57.
+The best singleton reaches 19, all outside the untyped set. These are
+receiver prerequisites only. Do not add these counts to type coverage.

@@ -19,10 +19,14 @@ module Chain
           next unless e.stop == :receiver && !@receivers.key?(e)
           recv = expr.receiver
           recv = @values.fetch(recv) if substitute?(recv)
-          @receivers[e] = [receiver_slot(recv, key), expr.name.to_s, recv&.type]
+          @receivers[e] = receiver_request(recv, key, expr.name.to_s)
         end
       end
       result
+    end
+
+    def receiver_request(recv, key, name)
+      [receiver_slot(recv, key), name, recv&.type]
     end
 
     def self.extract(root, project)
@@ -34,8 +38,12 @@ module Chain
           next unless edges.filter_map(&:stop).uniq == [:receiver]
           demands[id] = edges.select { _1.stop }.map { ext.receivers.fetch(_1) }
         end
+        ext.connect(g, extra, demands, modules)
         [g, missing, ids, extra, demands]
       end
+    end
+
+    def connect(_graph, _extra, _demands, _modules)
     end
 
     def self.plan(runs)
