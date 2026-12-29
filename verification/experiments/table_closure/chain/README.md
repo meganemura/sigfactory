@@ -1956,3 +1956,14 @@ without association evidence. Count zero incremental method labels.
 ScopeComposition proves list map and filter bounds under normal collection
 semantics. Mapping requires a separate reader contract. A non-null column
 alone cannot establish the in-memory value for unsaved or modified records.
+
+### Shared generated receivers
+
+The 36 unresolved uses split into 14 generated current-attribute reads,
+12 field reads, five locals and five other calls. One application has 13
+uses of one generated reader, including six finder consumers. Either of
+its two required names alone has one recorded named class candidate.
+The other application has one use with four named candidates, two models
+and one indexed through owner. Restricting to through owners can manufacture
+uniqueness. Neither lookup provenance nor the demand index proves the
+stored value, nil exclusion or closed-world dispatch.
