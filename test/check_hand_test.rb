@@ -735,6 +735,16 @@ class CheckHandTest < Minitest::Test
       claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
       CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims, &forward)
     end
+    method = source.sub('test "missing label" do', "def test_missing_label")
+    sends = calls.drop(1)
+    assert_equal 1, review.call(method, sends).size
+    assert_empty review.call(method, sends.drop(1))
+    assert_empty review.call(method, sends.take(1))
+    assert_empty review.call(method.sub("test_missing_label", "helper"), sends)
+    assert_empty review.call(method.sub("def test_", "def self.test_"), sends)
+    assert_empty review.call(method.sub("def test_", "private; def test_"), sends)
+    assert_empty review.call(method.sub("ActiveSupport::TestCase", "Object"), sends)
+    assert_empty review.call(method.sub("test_missing_label", "test_missing_label(arg)"), sends)
     asserted = lambda do |prefix, suffix = ""|
       rows = calls.take(2) + [calls.last.merge("start" => { "line" => 4, "column" => 4 + prefix.size })]
       review.call(source.sub("Parcel.label", "#{prefix}Parcel.label#{suffix}"), rows)

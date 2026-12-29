@@ -1951,13 +1951,28 @@ module CheckHand
     tree.value.statements.body.grep(Prism::ClassNode).flat_map do |group|
       next [] unless group.body.is_a?(Prism::StatementsNode)
 
-      next [] if skips_tests?(group.body.body)
-
-      group.body.body.grep(Prism::CallNode).filter_map do |example|
-        next unless example.name == :test && !example.receiver && example.block.is_a?(Prism::BlockNode)
-        next if example.block.parameters || !example.block.body.is_a?(Prism::StatementsNode)
-
-        body = example.block.body.body
+      members = group.body.body
+      next [] if skips_tests?(members)
+      methods = members.grep(Prism::DefNode).map(&:name).tally
+      visibility = members.grep(Prism::CallNode).any? { %i[private protected public].include?(_1.name) }
+      members.filter_map do |example|
+        required = []
+        case example
+        when Prism::DefNode
+          # Ordinary test methods have no Rails DSL call to resolve.
+          # Restrict them to direct test subclasses with unambiguous public methods.
+          next unless %w[ActiveSupport::TestCase ::ActiveSupport::TestCase].include?(group.superclass&.slice)
+          next if visibility || example.receiver || example.parameters || methods[example.name] != 1
+          next unless example.name.start_with?("test_") && example.body.is_a?(Prism::StatementsNode)
+          body = example.body.body
+        when Prism::CallNode
+          next unless example.name == :test && !example.receiver && example.block.is_a?(Prism::BlockNode)
+          next if example.block.parameters || !example.block.body.is_a?(Prism::StatementsNode)
+          required << [example, "::ActiveSupport::TestCase.test"]
+          body = example.block.body.body
+        else
+          next
+        end
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         next if local && !local.depth.zero?
         setup, read, following = body.drop(local ? 1 : 0)
@@ -1982,7 +1997,7 @@ module CheckHand
         end
         next unless entry.is_a?(Prism::CallNode) && %i[stubs expects].include?(entry.name)
         next if once && entry.name != :expects
-        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods##{entry.name}"]]
+        required << [entry, "::Mocha::ObjectMethods##{entry.name}"]
         write = read if read.is_a?(Prism::LocalVariableWriteNode)
         outer = write ? write.value : read
         read = mocha_read(outer, required)
