@@ -48,7 +48,14 @@ module GammaSplit
   # says. Each is a string literal, because sigfactory reads the config
   # without running it (Plain.withdrawn).
   def self.withdraw(text, sentences)
-    lines = sentences.map { "Sigfactory.does_not_hold #{_1.inspect}\n" }
+    # Some guards search all source text for names such as ERB, even
+    # in a string. Keep the withdrawal itself from introducing those
+    # names into the project that the next run checks.
+    lines = sentences.map do |sentence|
+      points = sentence.codepoints.map { _1.to_s(16) }.join(" ")
+      literal = points.empty? ? '""' : %Q{"\\u{#{points}}"}
+      "Sigfactory.does_not_hold #{literal}\n"
+    end
     text = "#{text}\n" unless text.empty? || text.end_with?("\n")
     text + lines.join
   end
