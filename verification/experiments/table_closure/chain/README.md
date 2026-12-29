@@ -9382,3 +9382,21 @@ known forwarded argument. No target facts changed. A 399 + 948 = 1347
 Legacy 1300 (1028, 262). Three rounds with no official gain: close the
 controller family. Next address the 139 field-rooted first steps with
 no incoming type by connecting writes in separate initialization paths.
+
+### 553 — Direct initialization writes
+
+InitializedFields checks the boot lookup and file/line for initialize,
+requires a single direct assignment, excludes early returns, competing
+stores, reflective access and writers, and evaluates the RHS in the
+existing fixed point. Preserve after-initialization, all-stores and field
+identity premises. Only export single exact labels. The store index is
+global by spelling, so unrelated classes can veto one another.
+
+The 139 unknown field-rooted first steps have 83 distinct fields across
+apps. Only three occurrences overlap the 22 eligible graph writes.
+Two of the 22 already had facts. The remaining RHSs are 18 local reads
+and two calls. No additional field resolved and no target fact changed.
+A 399 + 948 = 1347 (1075, 267), controller trial 400 + 948 = 1348
+(1076, 267), both 69 reviews. Legacy 1300 (1028, 262).
+Next distinguish independent class hierarchies in the store index while
+retaining vetoes for related classes and unknown writing contexts.
