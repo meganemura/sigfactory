@@ -1498,6 +1498,9 @@ module CheckHand
   # distinct from strings even when their unescaped text is identical.
   def stub_input(node)
     case node
+    when Prism::HashNode
+      # Explicit positional hashes are distinct from keyword arguments.
+      [node.type, node.elements.to_h { |pair| [stub_input(pair.key), stub_input(pair.value)] }]
     when Prism::ArrayNode then [node.type, node.elements.map { stub_input(_1) }]
     when Prism::StringNode, Prism::SymbolNode then [node.type, node.unescaped]
     when Prism::IntegerNode, Prism::FloatNode then [node.type, node.value]
@@ -1507,6 +1510,14 @@ module CheckHand
 
   def fixed_stub_input?(node)
     return node.elements.all? { fixed_stub_input?(_1) } if node.is_a?(Prism::ArrayNode)
+
+    if node.is_a?(Prism::HashNode)
+      keys = Set.new
+      return node.elements.all? do |pair|
+        pair.is_a?(Prism::AssocNode) && stub_literal?(pair.key) &&
+          keys.add?(stub_input(pair.key)) && fixed_stub_input?(pair.value)
+      end
+    end
 
     stub_literal?(node) || (node.is_a?(Prism::FloatNode) && node.value.finite?)
   end
