@@ -4284,3 +4284,18 @@ The validation group falls below 40. For the parameter reader,
 the first call on a parameter object and a subsequent call on
 a fetched value need separate evidence. A scalar can be fetched
 even when the reader itself returns the expected object.
+
+Run parameter_steps.rb with the four pairs. All 88 first steps
+match the original owner, name and framework file under lookup
+on ActionController::Parameters. There are 61 later steps.
+Keeping root result costs, removing just first checks gives
+1329 / 1056 / 278. Removing just later checks gives 1298 / 1026 /
+261. Removing both gives 1375 / 1102 / 292. The combined gain
+exceeds the sum of isolated gains by 44. This includes changes
+in the selected decisions.
+
+The lookup is conditional on the receiver. Assigning a truthy
+non-hash object through the parameter setter can invalidate it.
+A scalar returned by require does not inherit Parameters lookup.
+Neither isolated screen reaches 40. No check is removed from the
+baseline.
