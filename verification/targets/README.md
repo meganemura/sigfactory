@@ -309,3 +309,30 @@ Each narrower and each different line is printed in full: one of the two types i
 Wider and narrower are read from the members of the two unions, with `untyped` inside a type holding anything, a class holding its literals, and `Array[X]` holding a tuple of X; a subclass against its class prints as different.
 It then counts the ten most common reasons for untyped, with the code and places taken out, and the fields of the records the gem defines with literal members, with how many of them every call of `new` fills.
 A parameter that the key writes with no name, as a `#:` comment does, has no key.
+
+### Measuring a typing trial
+
+Keep two private output folders from `renamable.rb`, including `methods.json`
+and `refs/`. Use the same source revision, tool versions, settings and test
+scope, with fresh output folders. Change only the signatures. Before editing,
+record the exact target strings from the baseline inventory that you expect
+to become renamable as a JSON array. An empty array predicts no gains.
+Omit the file when there was no prediction.
+
+```sh
+ruby verification/targets/typing_impact.rb BEFORE AFTER predictions.json
+```
+
+Compare gains and losses separately. Only names free in both runs with
+known answers enter the comparison. A gem-dependent approval does not
+count as a safe rename. Predictions outside that group or already allowed
+are excluded. A miss is a gain the forecast omitted. A false positive is
+an eligible prediction without a gain. A missing answer is unknown.
+Keep the inputs private. The report prints counts only.
+
+For a 30-minute trial, keep the baseline, time spent generating, active
+editing time, waiting time and latest fully checked result at the deadline.
+Record later verification separately. Compare with a run using the previous
+selection procedure under the same budget. Pair this report with
+`bin/typing-origins`, diagnostic and leak checks, and receiver counts.
+A batch gain alone does not establish which declaration caused it.
