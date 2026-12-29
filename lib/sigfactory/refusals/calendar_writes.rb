@@ -93,7 +93,7 @@ module Sigfactory
         key = pair.key
         return true unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
 
-        return fields.include?(key.unescaped)
+        return fields.include?(key.unescaped.partition("(").first)
       end
       return true unless pair.is_a?(Prism::AssocSplatNode)
 
@@ -117,6 +117,10 @@ module Sigfactory
         if pair.is_a?(Prism::AssocNode)
           key = pair.key
           if key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
+            # Rails assigns multipart dates after all ordinary setters.
+            name, separator, = key.unescaped.partition("(")
+            return true if !separator.empty? && fields.include?(name)
+
             if key.class == label.class && key.unescaped == field
               inserted = true
             elsif inserted && fields.include?(key.unescaped)
