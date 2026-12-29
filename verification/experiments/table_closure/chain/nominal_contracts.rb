@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rbs"
+require "open3"
 require_relative "nominal_calls"
 
 module Chain
@@ -11,15 +12,47 @@ module Chain
       dirs = Dir.glob(File.join(gems,"ruby/*/gems/rbs-#{version}/core"))
       raise "Missing or ambiguous core" unless dirs.one?
       pins = File.read(File.join(root,"Gemfile.lock")).scan(/^    ([\w.-]+) \(([^)]+)\)$/).map { |n,v| "#{n}-#{v}" }
-      new(Pathname(dirs.first),gems: gems,pins: pins.to_set)
+      git_pins = {}
+      File.read(File.join(root,"Gemfile.lock")).split(/\n{2,}/).grep(/\AGIT\n/).each do |entry|
+        rev = entry[/^  revision: ([a-f0-9]{40})$/,1]
+        next unless rev
+        entry.scan(/^    ([\w.-]+) \(/).flatten.each { |name| git_pins[[name,rev[0,12]]] = rev }
+      end
+      new(Pathname(dirs.first),gems: gems,pins: pins.to_set,git_pins: git_pins)
+    end
+
+    # Bundler exports may lack .git. Check each source against the complete
+    # locked revision in an explicitly supplied local object cache.
+    def git_source(path)
+      match = path.match(%r{\A/runbox/gems/ruby/[\d.]+/bundler/gems/([\w.-]+-([a-f0-9]{12}))/(([\w.-]+)/)?lib/[\w./-]+\.rb\z})
+      return :unsupported_layout unless match && !path.split("/").include?("..")
+      checkout,prefix,subdir,package = match.captures
+      package ||= checkout.delete_suffix("-#{prefix}")
+      revision = @git_pins[[package,prefix]]
+      return :revision_missing unless revision
+      return :cache_missing unless @cache
+      repo = File.join(@cache,"fetch-#{checkout}")
+      return :cache_missing unless File.directory?(File.join(repo,".git"))
+      source = File.join(@gems,path.delete_prefix("/runbox/gems/"))
+      return :source_missing unless File.file?(source)
+      return :unverified_path unless File.realpath(source) == source
+      relative = path.split("/#{checkout}/",2).last
+      bytes,_,status = Open3.capture3({"GIT_NO_LAZY_FETCH"=>"1"},"git","-C",repo,"cat-file","blob","#{revision}:#{relative}",binmode: true)
+      return :blob_missing unless status.success?
+      return :source_mismatch unless bytes == File.binread(source)
+      [source.delete_suffix(relative) + subdir.to_s.delete_suffix("/"),source]
     end
 
     def pinned_source(path)
+      if @gems && path.include?("/bundler/gems/")
+        return (@verified_git ||= {})[path] ||= git_source(path)
+      end
       match = path.match(%r{\A/runbox/gems/(ruby/[\d.]+/gems/([\w.-]+))/lib/[a-zA-Z0-9_./-]+\.rb\z})
       return :unverified_path unless @gems && match && @pins.include?(match[2])
       root = File.join(@gems,match[1])
       source = File.join(@gems,path.delete_prefix("/runbox/gems/"))
-      return :unverified_path unless File.file?(source) && File.realpath(source) == source
+      return :source_missing unless File.file?(source)
+      return :unverified_path unless File.realpath(source) == source
       [root,source]
     rescue SystemCallError
       :unreadable
@@ -31,6 +64,7 @@ module Chain
       root, = pair
       dir = File.join(root,"sig")
       return :no_signature_files unless File.directory?(dir) && File.realpath(dir) == dir
+      return :unverified_signature_tree if path.include?("/bundler/gems/")
       files = Dir.glob("#{dir}/**/*.rbs")
       return :no_signature_files if files.empty?
       return :unverified_path unless files.all? { |p| File.realpath(p) == p }
@@ -43,7 +77,8 @@ module Chain
       :unreadable
     end
 
-    def initialize(core,gems: nil,pins: Set.new,signature_dir: nil)
+    def initialize(core,gems: nil,pins: Set.new,signature_dir: nil,git_pins: {},cache: ENV["KEYSTONE_GIT_CACHE"])
+      @git_pins,@cache = git_pins,cache
       @core,@gems,@pins,@signature_dir = core,gems,pins,signature_dir
       @bundles = {}
       loader = RBS::EnvironmentLoader.new(core_root: core)

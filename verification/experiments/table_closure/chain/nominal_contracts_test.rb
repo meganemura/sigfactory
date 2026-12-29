@@ -182,7 +182,33 @@ class NominalContractsTest < Minitest::Test
     end
   end
 
+  def test_locked_git_source
+    Dir.mktmpdir do |dir|
+      repo = File.join(dir,"original")
+      lib = File.join(repo,"shop/lib")
+      FileUtils.mkdir_p(lib)
+      File.write("#{lib}/shop.rb","class Shop; end")
+      assert system("git","init","-q",repo)
+      assert system("git","-C",repo,"add","shop/lib/shop.rb")
+      assert system("git","-C",repo,"-c","user.name=Shop","-c","user.email=shop@example.invalid","commit","-qm","fixture")
+      rev = IO.popen(["git","-C",repo,"rev-parse","HEAD"], &:read).strip
+      prefix = rev[0,12]
+      File.rename(repo,"#{dir}/fetch-store-#{prefix}")
+      path = "ruby/3.4.0/bundler/gems/store-#{prefix}/shop/lib/shop.rb"
+      source = File.join(dir,path)
+      FileUtils.mkdir_p(File.dirname(source))
+      core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT,
+        gems: dir,git_pins: {["shop",prefix]=>rev},cache: dir)
+      assert_equal :source_missing,core.git_source("/runbox/gems/#{path}")
+      File.write(source,"class Shop; end")
+      assert_equal source,core.git_source("/runbox/gems/#{path}").last
+      File.write(source,"class Shop; def changed; end; end")
+      assert_equal :source_mismatch,core.git_source("/runbox/gems/#{path}")
+    end
+  end
+
   def test_bundled_contract
+
     Dir.mktmpdir do |dir|
       relative = "ruby/3.4.0/gems/shop-1.0"
       root = File.join(dir,relative)

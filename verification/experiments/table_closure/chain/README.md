@@ -9010,3 +9010,19 @@ Of 136 external-call stops, three contained checked sites, up from two.
 Rounds 521–530 gained zero in either column. More call shapes alone failed
 to supply contracts. Next separate unavailable sources from path mismatches
 and verify pinned source identity before any use of library bodies.
+
+### 531 — verify exported Bundler Git sources
+
+With KEYSTONE_GIT_CACHE pointing to a local directory of fetch-<checkout>
+repositories, match package and revision against the lockfile, then compare
+the exact source bytes to the blob at the full revision. Disable lazy fetch.
+Do not trust an unchecked Git signature tree. Shop tests missing, matching
+and changed files. The cache is optional and no application is started.
+
+Of 275 previously unverified call offsets, 264 matched but had no bundled
+signatures. Eight layouts remained unsupported and three paths unverified.
+No missing source among matched layouts. All three checked external stops
+now lack signature files. Fixed four retained 395 + 949, 1072 excluding
+action returns, 266 currently untyped and 12 contracts. No changed concrete
+results. Legacy 1300. Three flat rounds end signature matching. Next use
+verified Ruby bodies to establish normal return types without signatures.
