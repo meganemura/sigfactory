@@ -1336,3 +1336,19 @@ five additional parameters (four interface labels, one untyped).
 Both typed field references allow nil alongside the surviving class.
 No result is verified. Stability of message lookup cannot show that
 a field always has a non-nil value, including before initialization.
+
+### Independent nil alternatives
+
+Run chain/nullable.rb with the same roots. Keep the five derived
+parameter slots fixed and allow nil in addition to the proposed class
+on each of the seven field decisions independently. Forward the extra
+bit along identity inputs, stopping at decisions, and check against
+stored decision provenance. The 128 subsets yield 16 distinct patterns.
+Only eight subsets leave all five unchanged. No parameter stays
+non-nullable throughout. Four field checks are necessary and sufficient
+to keep all five unchanged in this model. Nullable.exactChecks proves
+the condition using a single unreviewed input as a counterexample.
+Three parameters have some send without a recorded NilClass entry.
+That does not imply execution of the send on a nil argument. This
+sensitivity analysis ignores guards and correlations. It does not
+establish either nil reachability or the proposed classes.

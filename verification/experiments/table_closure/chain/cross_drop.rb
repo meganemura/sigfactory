@@ -33,6 +33,7 @@ module Chain
         status == :typed && label.split(" | ").sort == [type, "nil"].sort
       end
       all = graph.close(seeds)
+      yield seeds, all if block_given?
       counts[:destinations] = all.except(*graph.close.keys, *seeds.keys).keys.map { reference.dig(_1, 0) }.tally
       children = seeds.keys.flat_map { graph.dependents[_1].to_a }.uniq
       counts[:no_exit] = seeds.keys.count { graph.dependents[_1].empty? }
