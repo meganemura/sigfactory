@@ -59,12 +59,13 @@ module Chain
       indexes = pairs.map { |_,project| core(project) }
       selectors = []
       groups = Hash.new { |h,k| h[k] = Set.new }
-      OpaqueExits.report(data,pairs.map(&:first),projects) do |i,id,calls|
+      OpaqueExits.report(data,pairs.map(&:first),projects) do |i,id,calls,paid|
         label = indexes[i].classify(calls.map(&:name))
         groups[label] << [i,id]
         if label == :absent
           shape = calls.all? { |c| !c.receiver || Prism::SelfNode === c.receiver } ? :implicit_or_self : :explicit
           groups[[:absent,shape]] << [i,id]
+          yield i,id,calls,paid if block_given? && shape == :implicit_or_self
           selectors << calls.map(&:name).uniq.sort if shape == :implicit_or_self
         end
       end

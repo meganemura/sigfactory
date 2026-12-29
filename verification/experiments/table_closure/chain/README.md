@@ -7784,3 +7784,28 @@ contract assumed free, no waived checks or B credit. Of the missing
 92 have 14 distinct sets of method names, largest 42 and top five 75.
 Next check definition owners and source bodies for the largest group,
 keeping overrides and unresolved receivers separate.
+
+### 431. Recorded overrides and the downstream ceiling
+
+BlockHosts.report(data,pairs,projects,tables) reuses the frozen paid
+selection and test eager tables. Check every recorded host including
+the lexical owner in its ancestry. Require agreement on the first
+definition, original name and a matching locked gem body for a pinned
+hit. Count extra targets by closing after hypothetical grants, excluding
+the grants themselves. Apply product masks last.
+
+| Hypothetical grant | Direct (all / non-action / untyped) | Additional |
+|---|---|---|
+| respond_to |42 / 3 / 4|2 / 1 / 0|
+| Remaining implicit or self |50 / 50 / 14|4 / 4 / 1|
+| Both |92 / 53 / 18|6 / 5 / 1|
+
+All 42 agree within each table on ActionController::MimeResponds
+with no recorded override. The remaining 50 split into gaps 25/25/3,
+app lookups 13/13/5 and pinned gem bodies 12/12/6. Agreement cannot
+exclude late definitions. As in rounds 354 and 398 the selected
+callback may return a value or be absent, regardless of the registration
+block's result. No uniform result or review waiver follows. Even perfect
+coverage of these 92 yields at most 98/58/19 with fixed decisions.
+Next measure which open producers are prerequisites for many further
+targets across all families, counting joint prerequisites separately.

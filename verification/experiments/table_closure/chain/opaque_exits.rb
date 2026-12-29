@@ -51,12 +51,12 @@ module Chain
 
     def self.report(data,roots,projects)
       groups = Hash.new { |h,k| h[k] = Set.new }
-      OpaqueSites.report(data,roots,projects) do |i,scan,labels|
+      OpaqueSites.report(data,roots,projects) do |i,scan,labels,paid|
         defs = scan.defs.to_h { |key,list| [scan.method_id(key),list] }
         labels.each do |id,label|
           next unless id.start_with?("m:") && label == :unindexed
           reason = new.classify(defs.fetch(id,[])) do |calls|
-            yield i,id,calls if block_given? && calls.all?(&:block)
+            yield i,id,calls,paid if block_given? && calls.all?(&:block)
             shape = calls.map { |c| c.block ? :block : :plain }.uniq
             groups[shape.one? ? shape.first : :both] << [i,id]
           end
