@@ -70,6 +70,7 @@ require_relative "refusals/tested_values"
 require_relative "required_constants"
 require_relative "refusals/saved_records"
 require_relative "scarp_project"
+require_relative "checker/rename_calls"
 require_relative "stats"
 require_relative "trees"
 require_relative "type_breakdown"
@@ -1641,9 +1642,15 @@ module Sigfactory
       route_entries = routes.map { { "path" => _1.path, "compiled" => "#{_1.path}.rb" } }
       all = reads + routes
       project.templating(all)
+      project = project.answering_results
+      project.exact_joins(false)
       project.reread
       noted = noted_texts(project)
-      files = project.call_files(all.map(&:checked).sort + noted.keys)
+      paths = all.map(&:checked).sort + noted.keys
+      usual = project.call_files(paths)
+      project.exact_joins(true)
+      exact = project.call_files(paths)
+      files = usual.each_with_index.map { |file, i| RenameCalls.agreed(file, exact.fetch(i)) }
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
       files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
       files.sort_by! { _1.fetch("path") }
