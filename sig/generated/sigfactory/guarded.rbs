@@ -614,8 +614,10 @@ module Sigfactory
       # : (Prism::Node?) -> bool
       def response_body_read?: (Prism::Node?) -> bool
 
-      # : (Prism::Node) -> Prism::Node
-      def first_required: (Prism::Node) -> Prism::Node
+      # Follow only mandatory operands of the branch, accounting for
+      # negation on either side of an if or unless.
+      # : (Prism::Node, bool) -> Prism::Node?
+      def first_required: (Prism::Node, bool) -> Prism::Node?
 
       # A local bound immediately before the test still has the result
       # of performed?, or the method object about to be called. Do not
@@ -624,7 +626,8 @@ module Sigfactory
       def saved_response?: (Prism::Node, Prism::Node) -> bool
 
       # After a conditional return, a bare return under the same test
-      # cannot run. Only repeat an unchanged local or a literal key of
+      # cannot run. A response under that test also prevents rendering.
+      # Only repeat an unchanged local or a literal key of
       # Rails' params, never an arbitrary predicate or a computed key.
       # : (Prism::Node, Prism::Node) -> bool
       def same_exit?: (Prism::Node, Prism::Node) -> bool

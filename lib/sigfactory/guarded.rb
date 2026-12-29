@@ -1250,9 +1250,19 @@ module Sigfactory
           (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && !@code.may_define?(:response_body)
       end
 
-      #: (Prism::Node) -> Prism::Node
-      def first_required(test)
-        test.is_a?(Prism::AndNode) ? first_required(positive_test(test.left)) : test
+      # Follow only mandatory operands of the branch, accounting for
+      # negation on either side of an if or unless.
+      #: (Prism::Node, bool) -> Prism::Node?
+      def first_required(node, truth)
+        test = truth ? positive_test(node) : ungrouped_test(node)
+        if test.is_a?(Prism::CallNode) && test.name == :! && !test.block && !test.arguments &&
+           !test.safe_navigation? && !@code.may_define?(:!) && (receiver = test.receiver)
+          return first_required(receiver, !truth)
+        end
+        return first_required(test.left, true) if truth && test.is_a?(Prism::AndNode)
+        return first_required(test.left, false) if !truth && test.is_a?(Prism::OrNode)
+
+        test if truth
       end
 
       # A local bound immediately before the test still has the result
@@ -1261,22 +1271,20 @@ module Sigfactory
       #: (Prism::Node, Prism::Node) -> bool
       def saved_response?(previous, part)
         return false unless previous.is_a?(Prism::LocalVariableWriteNode)
-        if response_body_read?(grouped_value(previous.value)) &&
-           ((part.is_a?(Prism::IfNode) && !part.subsequent) || (part.is_a?(Prism::UnlessNode) && !part.else_clause)) &&
-           (branch = part.statements) && branch.body.one? && branch.body.first.is_a?(Prism::ReturnNode)
-          read = non_nil_value(part.predicate, part.is_a?(Prism::IfNode))
+        return false unless (part.is_a?(Prism::IfNode) && !part.subsequent) || (part.is_a?(Prism::UnlessNode) && !part.else_clause)
+        return false unless (body = part.statements) && body.body.one? && (exit_node = body.body.first).is_a?(Prism::ReturnNode)
+
+        truth = part.is_a?(Prism::IfNode)
+        if response_body_read?(grouped_value(previous.value))
+          read = non_nil_value(part.predicate, truth)
           return true if read.is_a?(Prism::LocalVariableReadNode) && read.name == previous.name
         end
-        return false unless part.is_a?(Prism::IfNode) && !part.subsequent && (body = part.statements) && body.body.one?
-
-        exit_node = body.body.first
-        return false unless exit_node.is_a?(Prism::ReturnNode)
-        test = positive_test(part.predicate)
-        left = first_required(test)
+        left = first_required(part.predicate, truth)
         if left.is_a?(Prism::LocalVariableReadNode) && left.name == previous.name
           return responded_on?(previous.value, true)
         end
 
+        test = ungrouped_test(part.predicate)
         # The condition must not be able to rebind the local.
         return false unless test.is_a?(Prism::LocalVariableReadNode) || parameter_test?(test)
 
@@ -1290,12 +1298,13 @@ module Sigfactory
       end
 
       # After a conditional return, a bare return under the same test
-      # cannot run. Only repeat an unchanged local or a literal key of
+      # cannot run. A response under that test also prevents rendering.
+      # Only repeat an unchanged local or a literal key of
       # Rails' params, never an arbitrary predicate or a computed key.
       #: (Prism::Node, Prism::Node) -> bool
       def same_exit?(earlier, later)
         guarded = repeated_statement(earlier, later)
-        guarded.is_a?(Prism::ReturnNode)
+        guarded.is_a?(Prism::ReturnNode) || (guarded.is_a?(Prism::CallNode) && response?(guarded))
       end
 
       # A write under the same guard covers that exit only when its own

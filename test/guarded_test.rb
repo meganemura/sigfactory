@@ -73,8 +73,8 @@ class GuardedTest < Minitest::Test
   end
 
   def test_the_type_at_an_early_exit_must_agree_with_the_last_write
-    loaded = lambda do |before, guard = "blank?"|
-      source = "class Pages\n  def show\n    @item = Item.#{before}\n    return if #{guard}\n    @item = Item.find(2)\n  end\nend\n"
+    loaded = lambda do |before, guard = "blank?", keyword = "if"|
+      source = "class Pages\n  def show\n    @item = Item.#{before}\n    return #{keyword} #{guard}\n    @item = Item.find(2)\n  end\nend\n"
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => source })
       found = code.find("::Pages", :show).last
       page = Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: :show, found:, calls: [], ends: true)
@@ -91,6 +91,10 @@ class GuardedTest < Minitest::Test
     assert_nil loaded.("new\n    done = performed?", "done || params[:stop]")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done")
     assert_nil loaded.("new\n    done = blank?", "done")
+    assert_equal "::Item", loaded.("new\n    done = performed?", "!done", "unless")
+    assert_nil loaded.("new\n    done = performed?", "done", "unless")
+    assert_equal "::Item", loaded.("new\n    head :ok if params[:go]", "params[:go]")
+    assert_nil loaded.("new\n    head :ok if params[:go]", "params[:other]")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done.present?")
     assert_nil loaded.("new\n    done = performed?", "done.blank?")
     assert_equal "::Item", loaded.("new\n    @item = Item.find(3) if params[:go]", "params[:go]")
