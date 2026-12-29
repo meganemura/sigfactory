@@ -5669,3 +5669,20 @@ used in 286, normalizing YARD Boolean to bool. Of 54 partial-coverage
 targets, 29 have unsupported annotations and 25 agree on one scalar
 among the matching notes. Unmatched implementations remain unknown.
 Defer below 40 after three unchanged rounds. No guards installed.
+
+### 290. Name and use hypotheses on isolated parameters
+
+Run singleton_names.rb with eager triples. On the fixed no-A
+selection, screen 208 unseen-call and 189 parameter-shape slots
+against all named classes in the eager snapshot. 168 lack a matching
+basename, 124 lack screened sends, 32 have no matching visible
+implementation for all sends, 11 have several. 41 have one name and
+visible uses, 21 have one visible candidate among multiple names.
+These 62 are B hypotheses with snapshot evidence only. An opaque
+method could hide another candidate. No class set is proved finite.
+
+Rounds 281-290 left 2245 to go. Optimistic transfers still leave
+1760 singleton slots. Of 820 isolated call slots, core and note
+screens give 33 and 25 hypotheses respectively. The 62 parameter
+hypotheses above merit checking argument shapes and overlap with
+the existing model-name screen before extending the approach.
