@@ -157,3 +157,58 @@ question. Actual branch coverage and dispatch remain open.
 Next, can a dispatch table map multiple receiver tags, including
 a residual unknown tag, to one result under explicit coverage
 conditions? Compare known targets with an unconstrained residual.
+
+## Can distinct dispatch targets agree on one result?
+
+Use the same four private roots and enable receiver edges alongside
+branch and short-circuit extraction.
+
+```sh
+ruby "$b/dispatch_test.rb"
+ruby "$b/dispatch.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Count distinct graph targets with at least one message edge. The
+baseline is Graph.close. Each local query selects one input for a
+normal outcome. For an unresolved receiver, enumerate lexical instance
+definitions of that name. A closed body contributes its label. Any
+unresolved body or opaque ordinary input admits every label, including
+at least two distinct labels. An empty owner list contributes no
+witness in the restricted experiment. In the open experiment add an
+opaque owner to every unresolved dispatch, even those with no match.
+
+These are separate projections for individual slots. No requirement
+couples the chosen receiver across queries. A lexical definition
+need not be reachable. The projected models do not establish that a
+choice extends to a whole-program execution.
+
+| Projection | a Forward | b Extra | c Alternative | d No model | d Cut |
+|---|---:|---:|---:|---:|---:|
+| Single input, lexical | 0 | 1 | 35 | 74 | 0 |
+| Multiple inputs, lexical | 0 | 4 | 60 | 9 | 0 |
+| All, lexical | 0 | 5 | 95 | 83 | 0 |
+| All, open | 0 | 0 | 183 | 0 | 0 |
+
+The single true result has one owner. Resolving a singleton inventory
+in the baseline moves it to a. All five single-input queries with
+multiple owners have an opaque candidate. Each of the other four
+extras (three String and one nil) omits an entire input because its
+lookup is empty. All five individually admit an alternative on opening
+lookup. In total 131 slots have a missing path. Of 52 without one,
+51 have opaque inputs. No multi-owner agreement was demonstrated here.
+
+For any nonempty projection, excluding a witness label fails exactly
+when every feasible branch and owner offers only that label. Adding
+owners preserves it exactly when each added normal outcome has that
+same label. In Shop two price bodies return String, giving (0,1,0,0).
+Changing one to Integer or adding an opaque owner gives (0,0,1,0).
+A fallback String alone can look fixed when an unlisted price method
+actually returns Integer. Exhaustive checks cover 364 lists of zero
+to five bodies over two labels plus unknown. Ruby transfer needs
+complete lookup including overrides and dynamic methods, valid body
+summaries, and coverage of all normal paths.
+
+Next, distinguish missing lexical bodies from known bodies whose result
+depends on an argument. Can substituting a call's actual argument recover
+agreement across owners? Challenge it with an omitted implementation
+and an argument rebound before return.
