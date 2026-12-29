@@ -371,3 +371,53 @@ separate from the ten application results.
 Next, can a common result survive an opaque input when the continuation
 discards that input? Compare independent constant returns with returns
 that preserve a callback value, including nonlocal exits.
+
+## Can a discarded callback value leave a result invariant?
+
+Use the same private roots. Count unique lexical method keys with one
+body, excluding initialize. A callback here is a syntactic block or yield.
+
+```sh
+ruby -Ilib "$b/continuations.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Retain Chain::Source forward answers as conditional premises. For
+unanswered slots enumerate the implicit tail alternatives of if and
+unless (including missing nil branches) and every explicit return,
+even inside a block. Unsupported expressions contribute a free label.
+Treat nested definitions, lambdas, ensure and retry as opaque. Each
+syntactic exit is a separate possible witness. This overapproximation
+can include unreachable exits. A model witness need not be executable.
+
+| Cohort | a Forward | b Extra | c Alternative | d Empty or cut |
+|---|---:|---:|---:|---:|
+| Block or yield | 10 | 0 | 404 | 0 |
+| Other methods | 123 | 1 | 1,724 | 0 |
+
+All 13 methods with return inside a block remained variable. Among
+22 methods containing yield, one was forward and 21 variable.
+The sole control extra has one explicit return and two true exits.
+Enlarging the result domain with nil, Integer and a fresh class
+preserved it. Adding a free exit destroyed it. Replaying the existing
+Chain::Exits closure also found true. No extra here survived that
+stronger baseline. This compares the candidate individually.
+
+In synthetic Shop a discarded yield followed by a String gives
+(1,0,0,0). Returning the yield itself gives (0,0,1,0). A distinct case
+is a block with a conditional nonlocal return of one String followed
+by a method tail returning another String. Both original closures miss
+this position. It gives (0,1,0,0) and survives the wider result domain.
+An extra opaque exit, replacing the early String with an Integer or
+using bare return each gives (0,0,1,0).
+
+For a nonempty set of ordinary method outcomes, invariance requires
+every possible exit to offer only the same label. A discarded input
+can vary arbitrarily if it affects only exit selection and all exits
+agree. This requires correct return ownership, coverage of control
+transfers including callbacks, and no overriding cleanup. It establishes
+neither termination nor reachability of a normal result.
+
+Next, split the 13 block-return methods by the missing evidence on
+their explicit exits and tails. Can the existing closed graph supply
+both labels when one expression is a nonliteral call?
