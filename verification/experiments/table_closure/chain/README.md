@@ -6390,3 +6390,30 @@ assignment 2, rescue modifier 2, numbered match reference 1 and mixed
 2. Expanding case with implicit nil and rescue alternatives leaves
 3/3/0 with literal-shaped evidence on every open expression. This
 does not check the other graph obligations. Defer three. No credit.
+
+### 350. Retrospective on necessary boundary coverage
+
+Run residual_boundaries.rb with four pairs. Group the 1771 targets
+by their existing open value inputs. Entry includes missing calls,
+parameter and argument shape and unknown actuals. Send includes
+receiver, external call or constructor, complex call and free result.
+Local includes local binding, expression, container, memoization,
+complex store and control flow. Everything else remains other.
+
+| family | only | touched | excluding actions | untyped | necessary targets |
+|---|---:|---:|---:|---:|---:|
+| send |711|816|745|330|606|
+| entry |562|575|575|255|365|
+| local |350|419|409|193|209|
+| other |30|85|71|32|0|
+
+Counts overlap. At unchanged payment only 210 unpaid targets can
+remain open. Ten targets touch both send and entry, so at least 1171
+of their union of 1381 must be addressed. Even granting every other
+unpaid target gives 2370. These bounds concern target cohorts, not
+necessary rules or proof paths. Alternate proofs could bypass inputs.
+
+341–350: no gain. Local syntax alone cannot cover the gap. Shift to
+the 816 send targets collectively. Measure whether existing app and
+gem definitions can supply common output evidence across call sites
+without treating receiver availability as a result type.
