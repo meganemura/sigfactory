@@ -8286,3 +8286,14 @@ must resolve first to Class. The late-name scan is lexical and conservative
 about scope and timing; computed names and eval sites are counted separately.
 Keep unavailable values unknown. Only isolated single-expression method
 results enter this first replay. Existing paid slots retain their dependencies.
+
+### Application calls (478)
+
+Run `ruby nominal_calls.rb` with the same groups as nominal_seeds.rb.
+Resolve direct nominal calls through the frozen chain and require matching
+original name, application path, definition line and argument shape.
+Keep the existing all-calls premise for parameter transfer. Require all
+same-name sends in the index to bind to the same definition and the
+values to agree. This does not prove coverage of dynamic callers.
+The four-app replay found 49 return links already present and 184
+candidate formal slots, with no newly scored slots. A remains at 1,299.
