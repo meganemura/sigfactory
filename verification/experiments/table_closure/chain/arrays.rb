@@ -79,21 +79,28 @@ module Chain
       type
     end
 
+    def valid_literal?(tag) = Graph.exact?(tag)
+
+    def combine(types)
+      return "bool" if types.size > 1 && (types - %w[true false bool]).empty?
+      types.first if types.one?
+    end
+
     def answer(id, table)
       edges = graph.rows.fetch(id)
       return if edges.any?(&:stop)
       sources = []
       types = edges.map do |edge|
-        return if edge.literal && !Graph.exact?(edge.literal)
+        return if edge.literal && !valid_literal?(edge.literal)
         next edge.literal if edge.literal
         input = table[edge.source]
         return unless input
         sources << input
         apply(input.type, operations.fetch(edge.object_id, []))
       end.uniq
-      types = ["bool"] if types.size > 1 && (types - %w[true false bool]).empty?
-      return unless types.one? && types.first
-      Answer.new(types.first, sources.flat_map { _1.decisions.to_a }.to_set,
+      type = combine(types)
+      return unless type
+      Answer.new(type, sources.flat_map { _1.decisions.to_a }.to_set,
                  (edges.flat_map(&:requires) + sources.flat_map { _1.requires.to_a }).to_set,
                  (sources.map(&:depth).max || -1) + 1)
     end

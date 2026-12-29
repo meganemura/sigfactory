@@ -529,3 +529,28 @@ matching reference tags and nine were unchecked. None triggered another
 slot. Five join occurrences lacked a supported producer shape. In
 particular, compact_blank can also apply to non-arrays. Its producer
 assumption must be checked, even when the name and syntax match.
+
+## Carrying the model through a relation
+
+Run relation.rb with a source root and generated project. Append union
+to combine distinct model tags and explicit nil writes. A qualifying
+where call needs arguments and a constant receiver. An argument-free
+where can return a chain object. A first call with a limit can return
+a collection. Exclude both. Check the class lookup owner for where and
+the model-specific relation class's instance lookup owners for where
+and first. These frozen owner checks do not establish constant identity,
+method body identity, the actual relation subclass or dispatch stability.
+
+Across the earlier inventories all 12 where-to-first occurrences came
+from one application. Nine had matching constant and lookup shapes and
+three had indirect receivers. The nine candidates targeted seven slots.
+Exact agreement among producers gave four conditional answers. Joining
+a separate nil write and combining two model alternatives gave six.
+All six matched reference tags up to union ordering. No further slot
+followed. The remaining slot also had unrelated unresolved stores.
+
+Relation.first proves the optional result for lists whose records
+satisfy a model bound. Materializing fresh rows requires that bound.
+Filtering can preserve it by membership. Relation.joined combines two
+optional results without losing the empty case. These statements do
+not prove the ORM implementation or infer that a matching row exists.
