@@ -6033,3 +6033,14 @@ store each (parenthesized 6, parse 4, view_context 1, other begin 2).
 This scan counts matching field names across a file, not all runtime
 writers. No credit. Next check which downstream messages could resolve
 even under an optimistic exact Parameters receiver.
+
+### 319. Exact Parameters counterfactual
+
+Run params_steps.rb with the same tuples as memo_receivers.rb. Assuming
+an exact Parameters receiver, every first message has an indexed
+same-name definition. Only 21/20/12 targets have all outstanding steps
+at depth one. Maximum outstanding path lengths 2, 3 and 4 account for
+28, 6 and 1 more. The longer paths start with require (28), [] (6)
+or expect (1). Rails require can return false for a present false
+parameter, so preserving the receiver class across that call is unsafe.
+No argument, result, receiver or dispatch waiver. Defer the 21.

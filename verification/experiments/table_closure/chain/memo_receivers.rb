@@ -36,6 +36,7 @@ module Chain
           cache[[i,key]] ||= inspect_token(tables[i],dirs[i],key,gems[i])
         end
         next unless shapes.all? { |shape| Array === shape }
+        yield i,id,fees,shapes if block_given?
         groups[shapes.uniq] << [i,id]
       end
       UpstreamContracts.report(data,runs,projects,on_routes: collect)
