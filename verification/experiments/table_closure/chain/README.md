@@ -554,3 +554,22 @@ satisfy a model bound. Materializing fresh rows requires that bound.
 Filtering can preserve it by membership. Relation.joined combines two
 optional results without losing the empty case. These statements do
 not prove the ORM implementation or infer that a matching row exists.
+
+## Isolated slots can still have users
+
+Run isolated.rb with all source roots. Count non-base slots with no
+incident edge to another remaining producer or consumer. Exclude self
+loops from the isolated population. The 3,040 isolated slots comprise
+1,775 method results, 905 parameters and 360 fields. For the results,
+623 had a lexical call candidate, 548 had only matching call names,
+323 had only a matching symbol and 281 had none of these markers.
+This ordering assigns the strongest available marker. Lexical matching
+does not establish dispatch. Among the 176 lexical call occurrences
+immediately inside argument lists, 100 had a destination outside the
+definition table, 74 had no resolved destination and two had unsupported
+parameter forms.
+
+Of the isolated parameters, 796 had a same-name local read at depth
+zero, 86 had only nested reads and 23 had no matching local read.
+These counts include shadowing and reassignment. They motivate a
+binding-sensitive analysis and cannot be used as flow equations.

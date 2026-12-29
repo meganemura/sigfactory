@@ -29,6 +29,7 @@ ruby "$d/chain/preserve_test.rb"
 ruby "$d/chain/arrays_test.rb"
 ruby "$d/chain/consumers_test.rb"
 ruby "$d/chain/relation_test.rb"
+ruby "$d/chain/isolated_test.rb"
 (cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean chain/Reach.lean && lean chain/Assignment.lean && lean chain/Preserve.lean && lean chain/Arrays.lean && lean chain/Relation.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
