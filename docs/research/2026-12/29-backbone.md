@@ -1666,3 +1666,60 @@ Next, relax the universal Integer assumption. Determine whether
 matching on surviving inputs alone is sufficient when local checks
 can prune inputs, then test a third type where input pruning itself
 may fail.
+
+### When invalid inputs keep impossible types alive
+
+Run `ruby verification/experiments/keystone_backbone/type_feedback.rb`.
+First suppose only one type survives globally and width k is at
+least the number of types. For any invalid input choose one rejecting
+table per type and pad to k tables. This block removes the input.
+Every valid input remains supported by the surviving type. Thus
+when widening only an excluded type while keeping it excluded, the
+previous matching and minimum cost results for that type apply on
+the valid columns alone. Edits elsewhere cannot help. For binary
+types the test compares this reduction with unrestricted edit paths
+on three String rows over four inputs and every nonempty Integer
+support. The reduction assumes that valid inputs stay fixed.
+
+For a separate controlled experiment take three tables, three inputs
+and two or three types. A cell (type,input) is either universal or
+rejected by exactly one named table. Enumerate all four choices per
+cell. Propagate both domains over all table pairs to convergence.
+The restriction on rejection counts makes these populations different
+from the earlier unrestricted binary enumeration.
+
+| types | a | b | c | d empty | masked empty | b with invalid input | kept | lost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1986 | 12 | 1369 | 729 | 0 | 0 | 0 | 36 |
+| 3 | 79677 | 1242 | 161542 | 19683 | 12 | 378 | 540 | 7452 |
+
+No cutoffs. For each b, filling a single missing entry creates a
+global witness for its type, so fixation survives exactly for edits
+to the already surviving type.
+
+In this model a row or column lacking a universal cell must contain
+all three rejection names among remaining cells to survive. Each
+pair omits just one name. Thus with one globally surviving type and
+some invalid input, a miss requires all three inputs to support an
+excluded type locally and all three types to support the invalid
+input locally. These conditions together are sufficient. Both
+excluded rows must be permutations, and every invalid column must
+be a permutation. There are three choices of survivor and six
+orders for the first excluded row. For one invalid column choose
+its position and any of four second permutations disagreeing there.
+For two invalid columns choose their positions and any of three
+permutations disagreeing at both. The survivor's cells are forced.
+This gives 3 times 6 times (12 + 9) = 378.
+
+For arbitrary width k >= 2 take k+1 tables, types and inputs numbered
+from zero. Reject each cell only in table (type + input) modulo
+(k+1), except (0,0) which is universal. All domains remain full by
+cyclic symmetry and the sole solution is (0,0). Restricting to real
+inputs beforehand would erase the miss. Removing the last type
+restores exact propagation. Checked k from two through seven. This
+attains the minimum number of types needed to retain an invalid
+input and the minimum inputs needed to retain an impossible type.
+
+Next, allow multiple rejections per cell. Can a smaller set of local
+witnesses certify feedback without running every block, and which
+single edits remove feedback while leaving the type fixed?
