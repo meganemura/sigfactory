@@ -2716,3 +2716,32 @@ even where no opaque endpoint is needed to exhibit diversity.
 Second unchanged round. Verified gains remain zero. Next move to
 the 56 field candidates and test whether write order rules out
 alternatives across all reads while retaining possible entry states.
+
+### Round 3 — Does local write order support field uniformity?
+
+Run `ruby verification/experiments/keystone_backbone/write_order.rb /tmp/backbone.r60xNv/*-src`.
+Same slots, three shared premises and two fresh labels. The fourth
+trial premise is a common label for multiple visible field inputs.
+Counts (forward, extra, alternative, empty) are F (282,0,3760,0),
+field equations alone (0,84,3947,11), both (281,56,3692,13).
+No cutoff. Removing the fourth premise loses all 56 gains.
+One forward singleton also becomes inconsistent under equality.
+
+The 56 comprise 52 fields, three results and one parameter. Among
+the 52, nine lack explicit reads, 14 have no read with an earlier
+textual write in the same method, 14 have partial coverage and 15
+have complete textual coverage. A conditional store can be skipped.
+No field among the 52 has every read as a bare expression or direct
+call receiver immediately after a matching top-level assignment.
+
+Across all unresolved fields with explicit reads in unique instance
+methods, 126/336 have some earlier textual write and 78/336 have
+one for every read. Only one passes the adjacent screen and its RHS
+is conditional. Compound updates count as reads and possible writes.
+This screen cannot exclude entry values generally, implicit accessor
+reads or different types stored between reads. Even a precise read
+would not certify every write. Defer the adjacent family below ten.
+
+Third unchanged round. No verified gains. Move to parameters (31),
+especially the three gains requiring both equations and F. Check
+whether independent call sites can supply different argument types.
