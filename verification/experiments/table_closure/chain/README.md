@@ -2290,3 +2290,23 @@ uses 162 external and 231 slot decisions. It is 664 followers short
 of 1,574. Positive greedy reaches 881. Saturation at 963 followers
 costs 476 units, or 492 when split. All counts include existing slots
 and discarded results. They are not estimates of new annotations.
+
+### Audit existing signature status after selection
+
+Run chain/placement.rb with the same pairs. Generate the graph without
+signature labels. Optimize total followers, breaking ties by minimum
+cost. Carry the minimum and maximum untyped count across those ties.
+Statuses are from the frozen inventory, never type evidence. Of 3,934
+slots, 1,330 are untyped and 30 absent. The baseline covers 39 untyped.
+
+| Budget | Without external contracts, total | Untyped range | With contracts, total | Untyped range |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 27 | 9 | 107 | 2 |
+| 42 | 144 | 37–59 | 459 | 47 |
+| 393 | 407 | 160 | 910 | 187–216 |
+
+With contracts the leading two choices cover 89 typed, 16 void and two
+untyped results. At saturation the 963 include 491 typed, 154 void,
+90 interface, 226 untyped and two absent. These labels describe potential
+placement. No new signature has been verified. Maximizing total reach
+alone can sacrifice opportunities on untyped slots.
