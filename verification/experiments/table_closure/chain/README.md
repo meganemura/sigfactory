@@ -6428,3 +6428,14 @@ positions 143/135/48 and a single indexed position per required name
 136/95/34. Twenty app-local single positions occur for more than one
 target and touch 89/49/16, including targets with other unresolved
 inputs. This is name coverage, not proof of dispatch. No credit.
+
+### 352. Recursive same-name tail screen
+
+Run residual_tails.rb with four root/project/probe-directory/gems
+tuples. Of 136, 78 stop at the initial method name, 51 at depth two,
+six at three and one at four, counting unresolved lookups. Terminal
+forms are if 60/20/6, no longer a single position 47/46/18, unmatched
+def 16/16/7, reads 5, begin 4, explicit control 2, memoization 1 and
+self 1. No direct literal or constant-constructor endpoint. This
+screen follows names without validating receivers, block behavior,
+arity or dispatch. No credit. Examine the 60 conditional tails.
