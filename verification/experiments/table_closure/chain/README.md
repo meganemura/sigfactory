@@ -6329,3 +6329,14 @@ owner methods. Six single writes touch 7/7/4 targets, multiple simple
 writes 26/26/9 and compound or target forms 9/9/5. No plain RHS
 matches the literal-tree screen. Dynamic writes remain unknown.
 A single graph row does not imply a common store. No credit.
+
+### 344. Local reads across conditional assignments
+
+Run reaching_locals.rb with four pairs. Trace projected local edges
+by AST identity. Union if/unless and short-circuit arms, preserve
+the incoming value on an omitted arm and replace it on direct writes.
+Opaque writes retain unknown. Among 98 targets, 7/7/1 have single
+reaching writes per read and 7/7/6 have multiple reaching alternatives.
+No separate unset group after excluding unknown (26/26/18) and scope
+risks (58/58/17). This syntactic screen retains infeasible arms and
+does not certify assignment or execution order. No credit.
