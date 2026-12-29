@@ -4611,3 +4611,21 @@ params 32 (88), Querying 32 (65), errors 30 (48), downstream or unmapped
 19. All external families together could add 218 rows including one
 mixed row. These ceilings hold other evidence fixed. They do not
 establish a single lookup or waive a review.
+
+### 206. Receiver retrospective and selector ceilings (pass 10)
+
+Run selector_limits.rb. Of 898 rows and 1677 checks, only indexing
+could independently cover at least 40 whole rows by selector alone.
+54 rows use only indexing (69 steps), 53 use exclusively one ordinary
+argument. None of the 69 steps has a finite receiver. Of 68 unary
+steps, 28 start from params, 6 other external, 8 formal, 15 expression,
+7 field, 2 later and 2 result. A Hash default proc and an application
+override can behave differently even at identical arity.
+
+After ten passes, finite 16, proven unique 0, waived 0. Visible
+allocations omit dynamic inputs, cached readers admit other writers,
+and indexed definitions do not exclude later replacements. Even
+perfect dispatch for all finite rows cannot clear 40. Next question:
+can a single proof of cache provenance and lookup stability cover
+multiple selectors across both framework readers? Check the joint
+ceiling with argument shape before attempting any waiver.
