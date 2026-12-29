@@ -218,3 +218,32 @@ empty sets elsewhere. The coarsest exact partition therefore has 631
 groups across the four applications. Adding targets requires recomputing
 the partition. Grouping can reduce the number of summaries to propagate,
 but all 697 original obligations still need evidence.
+
+## Sharing implementation checks
+
+Run owners.rb with a source root and its disposable generated project.
+The pilot uses only the frozen lookup cache. For each message, collect
+the first instance entry on each recorded class chain. Each incidence
+between an input and an owner plus message requires a check on either
+endpoint. A missing family or incomplete chain forces a direct check.
+A maximum matching supplies a lower bound on the remaining cost. The
+alternating search builds a cover and verifies equality to that bound.
+The Shop tests include exhaustive comparison on all 512 three by three
+incidence graphs. Cover.lower proves the injection for matched pairs.
+Cover.sound makes the dispatch and result obligations explicit.
+
+On the earlier lookup snapshots, 14 of 697 inputs lacked a family, 72
+had one recorded owner, 102 had two to four and 509 had five or more.
+The four minimum unit costs were 158, 197, 84 and 204. This gives 623
+direct checks plus 20 shared checks, with 54 fewer endpoints overall.
+Requiring a uniform receiver satisfying all the other observed syntactic
+message demands on its slot narrowed 48 families but reduced total cost
+only from 643 to 638. This assumption can fail on alternative branches.
+
+One shared check must handle every associated receiver, argument and
+state, possibly with distinct postconditions. It can be more expensive
+than a direct check. Frozen instance lookup omits dynamic dispatch,
+singleton behavior, classes outside the snapshot and changes to tables.
+Coverage for all nondirect calls is a separate obligation. A missing
+method on one class does not rule out successful dynamic dispatch.
+No results from the cost model are counted as verified types.
