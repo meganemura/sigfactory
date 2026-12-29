@@ -9440,3 +9440,20 @@ owner. Do not assign a subclass field to that owner's method slot.
 Both replays 405 + 948 = 1353 (1081, 267), reviews 69, legacy 1300
 (1028, 262). No changes in target facts. Next carry concrete receivers
 into inherited app bodies without changing the base method summary.
+
+### 556 — Call-specific self inside inherited app bodies
+
+InheritedCalls follows nullary exits on the concrete nominal receiver
+through verified inherited definitions, preserving each explicit return.
+Reject unsupported exits and cycles. No subclass result is published
+on the ancestor method. Shop tests distinguish two subclasses and keep
+the base summary intact.
+
+Four distinct receiver/definition pairs entered the evaluator across
+the fixed apps. None completed. No inherited reader link fired, including
+under the extra macro premise. Both 405 + 948 = 1353 (1081, 267), 69
+reviews. No changed facts. Legacy 1300 (1028, 262). Defer this narrow
+family. The larger remaining opportunity is argument-to-field flow:
+23 of the 35 unresolved eligible initializer RHSs in 554 were local
+reads. Revisit these together with the 112 untyped parameter-rooted
+first steps, preserving every possible caller.
