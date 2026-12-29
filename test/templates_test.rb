@@ -702,6 +702,36 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # A rename cannot follow just the arm of a branch that has a type.
+  def test_a_template_keeps_an_untyped_receiver_on_either_arm
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = "app/views/receipt_mailer/_line.html.erb"
+      FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+      File.write(File.join(dir, path), <<~ERB)
+        <%# locals: (flag:, other:) %>
+        <%= (flag ? other : "item").strip %>
+        <%= (flag ? "item" : other).strip %>
+        <%= (flag ? "one" : "two").strip %>
+        <%= ["a"][flag ? other : (0..0)]&.size %>
+        <%= ["a"][flag ? other : (0..0)].size %>
+        <%= ["a"][0..0]&.size %>
+      ERB
+      status, _, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
+      assert_equal [0, ""], [status, err]
+      files = JSON.parse(File.read(File.join(dir, "tmp/compiled/calls.json"))).fetch("files")
+      calls = files.find { _1["path"] == "#{path}.rb" }.fetch("calls")
+      strips = calls.select { _1["method_name"] == "strip" }.sort_by { _1.dig("start", "line") }
+      assert_equal %w[untyped untyped typed], strips.map { _1.fetch("kind") }
+      assert_equal ["::String#strip"], strips.last.fetch("method_decls")
+      sizes = calls.select { _1["method_name"] == "size" }.sort_by { _1.dig("start", "line") }
+      assert_equal 3, sizes.size
+      assert_equal %w[untyped untyped], sizes.take(2).map { _1.fetch("kind") }
+      sizes.take(2).each { |call| refute call.key?("method_decls") }
+      assert_equal ["::Array#size"], sizes.last.fetch("method_decls")
+    end
+  end
+
   # The folder a rename tool reads: each template compiled, with its lines
   # kept, the calls the checker found in it, and a template with no Ruby
   # listed with the reason. It is written whole each time, from the app

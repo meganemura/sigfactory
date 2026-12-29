@@ -398,7 +398,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 146,
+        sigfactory: 147,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -7306,6 +7306,16 @@ def self.check_scripts = @check_scripts
       elsif type_name == ENUM_TYPE
         mapping = klass.defined_enums.fetch(name)
         labels = mapping.keys
+        # An explicit enum default replaces the current attribute but
+        # Rails keeps the original database default for dirty tracking.
+        options = ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
+        if options&.key?(:default) && !column.is_a?(Virtual) && !column.default.nil?
+          case column.type
+          when :integer, :bigint then row[:original] = "::Integer"
+          when :string, :text then row[:original] = "::String" unless labels.include?(column.default)
+          else row[:original] = "untyped"
+          end
+        end
         row[:reads] = labels.map(&:inspect).join(" | ")
         # A redirected id writer accepts the enum's stored values too.
         # A different integer is not a key just because the column is numeric.

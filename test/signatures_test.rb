@@ -293,6 +293,42 @@ class SignaturesTest < Minitest::Test
     assert_includes rbs.fetch("comment.rbs"), "def id: () -> ::Integer"
   end
 
+  def test_enum_primary_key_history_includes_the_original_value
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      attributes = model.attributes.map { |a| a.name == "status" ? a.with(original: "::Integer") : a }
+      model.with(primary_key: "status", attributes:)
+    end
+    order = Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines).fetch("order.rbs")
+    labels = '"pending" | "paid" | "shipped"'
+    assert_includes order, "def id: () -> (#{labels})?"
+    %w[id_was id_in_database].each do |name|
+      assert_includes order, "def #{name}: () -> (#{labels} | ::Integer)?"
+    end
+    assert_includes order, "def id_change: () -> [::Order::Id?, ::Order::Id?]?"
+  end
+
+  def test_enum_database_default_only_changes_the_old_side
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(attributes: model.attributes.map { |a| a.name == "status" ? a.with(original: "::Integer") : a })
+    end
+    facts = Shop.facts.with(models: models)
+    order = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs")
+    labels = '"pending" | "paid" | "shipped"'
+    current = "(#{labels})?"
+    previous = "(#{labels} | ::Integer)?"
+    assert_includes order, "def status: () -> #{current}"
+    %w[status_was status_previously_was status_in_database status_before_last_save].each do |name|
+      assert_includes order, "def #{name}: () -> #{previous}"
+    end
+    %w[status_change status_change_to_be_saved status_previous_change saved_change_to_status].each do |name|
+      assert_includes order, "def #{name}: () -> [#{previous}, #{current}]?"
+    end
+  end
+
   # One text that reads a value from before a change takes the type of the
   # model's select away, and leaves the other models alone.
   def test_a_value_from_before_a_change_keeps_the_select_untyped

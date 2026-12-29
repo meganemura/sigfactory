@@ -37,6 +37,16 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/stage_record.rb" => <<~RUBY,
+      class StageRecord < ApplicationRecord
+        self.table_name = "orders"
+        self.primary_key = "total"
+        enum :total, { ready: 0, sent: 1 }, default: :ready
+        def label = id
+        def original = id_was
+        def stored = id_in_database
+      end
+    RUBY
     "app/models/zone_scan.rb" => <<~RUBY,
       class ZoneScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -135,6 +145,9 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["fresh enum key", nil, '"ready"', "StageRecord#label"],
+  ["original enum key", nil, "0", "StageRecord#original"],
+  ["stored enum key", nil, "0", "StageRecord#stored"],
   ["new mapped key", nil, '"local"', "ZoneScan#added"],
   ["set mapped key", nil, '"distant"', "ZoneScan#changed_key"],
   ["assign mapped key", nil, '"remote"', "ZoneScan#assigned_key"],

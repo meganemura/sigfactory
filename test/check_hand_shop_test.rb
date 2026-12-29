@@ -194,6 +194,36 @@ class CheckHandShopTest < Minitest::Test
     end
   end
 
+  def test_key_readers_in_a_draft_follow_the_models_primary_key
+    base = Shop.facts.models.first
+    id = base.attributes.first.with(name: "id", reads: "::Integer", null: false)
+    code = id.with(name: "code", reads: "::String")
+    model = base.with(name: "Ticket", primary_key: "code", attributes: [id, code], replaced: {},
+                      unsaved: base.unsaved.with(defined: {}))
+    draft = lambda do |result, target|
+      text = <<~RBS
+        class Ticket
+          def id: () -> #{result}
+          def id_was: () -> #{result}?
+          def id_in_database: () -> #{result}?
+          def id_before_last_save: () -> Integer?
+          def self.id: () -> Integer
+        end
+      RBS
+      CheckHand.reader_nils(".", [target], Sigfactory::HandLines.claims("sig/key.rbs" => text))
+    end
+    rows = draft.call("::Integer", model)
+    assert_equal 3, rows.size
+    %w[id id_was id_in_database].each do |name|
+      assert rows.one? { _1.include?("Ticket##{name} (") && _1.include?("primary key `code` (::String)") }
+    end
+    assert_empty draft.call("String", model)
+    assert_empty draft.call("Object", model)
+    assert_empty draft.call("Integer", model.with(primary_key: ["id", "code"]))
+    assert_empty draft.call("Integer", model.with(primary_key: "id"))
+    assert_equal 2, draft.call("Integer", model.with(replaced: { "id" => "Other" })).size
+  end
+
   def test_handwritten_readers_can_hide_nil_in_callbacks_and_scoped_associations
     path = "appointment.rb"
     callback = Sigfactory::Facts::Callback.new(chain: "validate", kind: "before", condition: nil,

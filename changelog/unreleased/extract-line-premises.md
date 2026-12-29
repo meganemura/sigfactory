@@ -1,0 +1,1 @@
+- Add `--line-premises` to `sigfactory assumed --derived` to compare the same types again assuming the listed lines preserve types. The extra results are conditional and never affect generated signatures.

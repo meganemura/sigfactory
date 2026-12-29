@@ -5033,8 +5033,8 @@ module Sigfactory
       def key_family: () -> Array[Facts::Model]
 
       # Key names can differ even when every member has the same type.
-      # : () -> String
-      def family_key_reads: () -> String
+      # : (bool) -> String
+      def family_key_reads: (bool) -> String
 
       # Rails refuses an alias of anything but an attribute, and an alias
       # that shares an attribute's name is that attribute.

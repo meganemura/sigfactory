@@ -86,3 +86,48 @@ no confirmation. These observations never modify a decision.
 The Lean oracle and the gem share the translator and plan builder in
 `lib/sigfactory/core/`. Comparing their answers tests extraction and plan
 decoding. It leaves the shared translation and reach tables as assumptions.
+
+### Measuring the derived checker
+
+Run `verification/semantics/measure_derived.rb` in the tool bundle from
+a disposable project copy, as for `measure_gates.rb`. Give it one mode.
+
+- `matrix` measures decisions with no named hypotheses, with the three
+  library and Rails hypotheses, and with checker site types also available.
+  The legacy gate hooks only supply the same inputs to each pass. The
+  output separates an answer from a match and records the dependencies
+  of the answers. The elapsed comparison time covers both rules together.
+- `on` runs the default comparison. `off` skips it in the same build.
+  These measure the incremental cost after loading the gem. They share the
+  same CLI, including loading the generated module. For a whole-command
+  comparison against an earlier version, time both processes externally.
+
+Use identical fresh copies and alternate which mode runs first. Compare
+their final signature trees. Do not use the matrix run for timing or
+include runs with missing decisions or checker errors in a success claim.
+
+### Unreadable lines in the comparison matrix
+
+Run `bundle exec ruby verification/semantics/unreadable_test.rb` for the
+counting controls. In matrix mode `measure_derived.rb` separately translates
+the same ordered files independently with no named hypotheses and with the three
+library and Rails hypotheses. Neither pass supplies checker site types.
+A site is a distinct translator marker, including host-specific markers.
+A line is a distinct starting line in that ordered input. Multiple markers
+can share one line. Counts by kind can overlap across kinds. Parse failure
+invalidates a measurement. Totals describe the translator's input, which
+can differ from the files on disk. No new premise is enabled by the count.
+
+### Conditional line comparisons
+
+Run `sigfactory assumed --derived --line-premises` to repeat the comparison
+on the same decisions. The first pair of rows is unchanged. With `--json`,
+the next pair has `conditional: true` and lists shared hypotheses once per
+rule. The matrix repeats each of its three settings with this option.
+
+Each name `H_line_preserves_types:path:line` assumes that all opaque steps
+represented at that source line preserve the typing assumptions. Their
+return values remain unknown. Multiple steps on a line share the name.
+A missing location, parse failure or unresolved superclass stays opaque.
+No line premise is proved here. A conditional match must never be counted
+as an unconditional match or used to change the signatures.

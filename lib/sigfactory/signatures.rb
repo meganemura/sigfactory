@@ -9711,12 +9711,16 @@ module Sigfactory
           held = (aliased || columns.include?(attribute.name)) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           emptied = @skeleton.emptied_key?(@model.name, attribute.name)
+          # Only the old side of a change can carry the database default.
+          original = attribute.original
+          previous = original ? "#{reads} | #{original}" : reads
+          previous = "untyped" if reads == "untyped" || original == "untyped"
           types = {
             reads: (projected_id || emptied || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
-            was: Signatures.optional(reads),
-            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(reads)}, #{Signatures.optional(reads)}]?"
+            was: Signatures.optional(previous),
+            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(previous)}, #{Signatures.optional(reads)}]?"
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
             next if aliased && pattern != READER && pattern != "%s="
@@ -9724,7 +9728,8 @@ module Sigfactory
             # such as id_change still describes the physical id column.
             name = format(pattern, attribute.name)
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
-              result = reads == "untyped" ? "untyped" : family_key_reads
+              history = name == "id_was" || name == "id_in_database"
+              result = reads == "untyped" ? "untyped" : family_key_reads(history)
               input = writes == "untyped" ? "untyped" : Signatures.key_input(@model.key_attribute)
               optional = projected_id || emptied || key_family.any? do |member|
                 key = member.key_attribute
@@ -9775,9 +9780,15 @@ module Sigfactory
       end
 
       # Key names can differ even when every member has the same type.
-      #: () -> String
-      def family_key_reads
-        types = key_family.map { |member| member.key_attribute&.reads || "untyped" }.uniq
+      #: (bool) -> String
+      def family_key_reads(history)
+        types = key_family.flat_map do |member|
+          key = member.key_attribute
+          values = [key&.reads || "untyped"]
+          original = key&.original
+          values << original if history && original
+          values
+        end.uniq
         types.include?("untyped") ? "untyped" : types.join(" | ")
       end
 

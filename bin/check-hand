@@ -95,11 +95,17 @@ module CheckHand
     copy
   end
 
-  def draft_names(hand)
+  def draft_names(hand, trailing = nil)
     names = Set.new
     hand.each do |path, text|
-      declarations(path, text, draft: true) do |key, _|
+      declarations(path, text, draft: true) do |key, _, member|
         owner, kind, name = key
+        if trailing && kind != :instance && member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.one?
+          function = member.overloads.first.method_type.type
+          if function.is_a?(RBS::Types::Function) && !function.trailing_positionals.empty?
+            trailing["#{owner}.#{name}"] = function.required_positionals.size
+          end
+        end
         names << key
         next unless kind == :singleton_instance
 
@@ -988,6 +994,21 @@ module CheckHand
         name = claim.name
         next if defined.key?(name)
 
+        # The physical id and the primary key can have different types.
+        # Only these readers delegate to the key. A dirty change tuple,
+        # for instance, can still belong to the physical column.
+        if %w[id id_was id_in_database].include?(name) && model.primary_key != "id"
+          key = model.key_attribute
+          next unless key && !model.replaced.key?(name)
+
+          actual = key.reads.to_s.delete_prefix("::")
+          draft = claim.type.delete_prefix("::").delete_suffix("?")
+          next unless [actual, draft].sort == %w[Integer String]
+
+          next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+               "Rails reads primary key `#{key.name}` (#{key.reads})."
+        end
+
         association = model.associations.find { _1.macro == "belongs_to" && _1.name == name && _1.model }
         attribute = model.attributes.find { _1.name == name }
         expected = association&.model || attribute&.reads
@@ -1397,9 +1418,25 @@ module CheckHand
     args&.one? ? args.first : node
   end
 
+  # A splat can shift the position and a second call can change the
+  # stub or the saved local. Keep only a single nonliteral argument.
+  def stub_argument(call)
+    return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
+
+    dynamic = call.arguments&.arguments&.reject { stub_literal?(_1) }
+    dynamic.first if dynamic&.one?
+  end
+
+  def saved_consumer(write, call)
+    return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
+
+    arg = stub_argument(call)
+    call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
+  end
+
   # Only the immediate send in the same example. A second stub, an
   # intervening call or a conditional could change what it returns.
-  def stub_review(path, setup, read, claims, sites, local, following)
+  def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
     return unless read.is_a?(Prism::CallNode) && !read.block && !read.safe_navigation?
     target = read.receiver
     if local
@@ -1414,17 +1451,46 @@ module CheckHand
     return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
     owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
     key = "::#{owner}#{local ? "#" : "."}#{read.name}"
-    claim = claims[key] or return
-    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.block && !setup.safe_navigation?
+    if consumer
+      receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::") or return
+      destination = "::#{receiver}.#{consumer.name}"
+      return if key == destination
+
+      arguments = consumer.arguments.arguments
+      position = arguments.index(stub_argument(consumer))
+      return unless position
+
+      claim = claims[[destination, "argument", position]] or return
+    else
+      claim = claims[[key, "result", nil]] or return
+    end
+    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation?
     entry = setup.receiver
     return unless entry.is_a?(Prism::CallNode) && %i[allow expect].include?(entry.name) && !entry.receiver && !entry.block &&
                   entry.arguments&.arguments&.map(&:slice) == [target.slice]
     args = setup.arguments&.arguments
     return unless args&.one?
     action = args.first
-    return unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.block && !action.safe_navigation?
-    values = action.arguments&.arguments
-    return unless values && !values.empty?
+    return unless action.is_a?(Prism::CallNode) && !action.safe_navigation?
+    if action.name == :receive
+      # Braces bind to receive, while do/end binds to the outer to.
+      return if action.block && setup.block
+
+      block = action.block || setup.block
+      return unless block.is_a?(Prism::BlockNode) && !block.parameters && block.body.is_a?(Prism::StatementsNode)
+
+      values = block.body.body
+      return unless values.one? && stub_value(values.first)
+
+      receive = action
+    else
+      return unless action.name == :and_return && !action.block && !setup.block
+
+      values = action.arguments&.arguments
+      return unless values && !values.empty?
+
+      receive = action.receiver
+    end
     # A sequence advances only across consecutive identical sends.
     # Never report an unused later value or evaluate a dynamic argument.
     calls = [read]
@@ -1441,7 +1507,11 @@ module CheckHand
     # simple literals, and require the same ones for a constrained stub.
     given = read.arguments&.arguments || []
     return unless given.all? { stub_literal?(_1) }
-    receive = action.receiver
+    if receive.is_a?(Prism::CallNode) && receive.name == :once
+      return unless entry.name == :expect && values.one? && !receive.arguments && !receive.block && !receive.safe_navigation?
+
+      receive = receive.receiver
+    end
     if receive.is_a?(Prism::CallNode) && receive.name == :with
       return if receive.block || receive.safe_navigation? || given.empty?
       expected = receive.arguments&.arguments
@@ -1449,11 +1519,12 @@ module CheckHand
 
       receive = receive.receiver
     end
-    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
+    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
     names = receive.arguments&.arguments
     return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
+    required << [consumer, destination] if consumer
     (required + calls.map { |call| [call, key] }).each do |node, expected|
       loc = node.location
       rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
@@ -1467,6 +1538,9 @@ module CheckHand
       actual = stub_value(value)
       next unless actual && excludes_stub?(type, actual)
 
+      if consumer
+        return "#{path}:#{arguments.fetch(position).location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
+      end
       return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
     end
     nil
@@ -1514,14 +1588,25 @@ module CheckHand
         # The right side runs immediately, even if assertions on the
         # saved result follow. Do not descend into conditional writes.
         value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
-        stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        argument = stub_argument(value)
+        if argument.is_a?(Prism::CallNode)
+          # A computed receiver can change the stub before arguments run.
+          next unless Sigfactory::Specs.constant(value.receiver)
+
+          next stub_review(path, setup, argument, claims, sites, local, [], value) ||
+               stub_review(path, setup, argument, claims, sites, local, [])
+        end
+        consumer = saved_consumer(read, following.first)
+        review = stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
+        review || stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
       end
     end
   end
 
   def draft_sources(root, dir, project, files, check_tests, claims, types: {})
-    results = claims.select { _1.kind == "result" }.group_by { "::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }
-                    .select { |_, rows| rows.one? }.transform_values(&:first)
+    relevant = claims.select { _1.kind == "result" || (_1.kind == "argument" && !_1.number.nil? && _1.singleton) }
+    results = relevant.group_by { ["::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}", _1.kind, _1.number] }
+                      .select { |_, rows| rows.one? }.transform_values(&:first)
     stubs = {}
     helpers = {}
     literals = files.filter_map do |path|
@@ -1537,7 +1622,7 @@ module CheckHand
       end
       if check_tests
         noted = example_text(dir, path, written)
-        stubs[path] = text if noted != written && !results.empty? && text.include?("and_return")
+        stubs[path] = text if noted != written && !results.empty? && text.include?("receive")
         written = noted
       end
       [path, written] unless written == text
@@ -1804,18 +1889,10 @@ module CheckHand
 
       owner = claim.owner
       sites = created[["::#{owner}.new"]]
-      next [] unless sites&.one? && !sites.first.keywords.empty?
+      next [] unless sites && sites.all? { !_1.keywords.empty? }
 
-      site = sites.first
-      text = sources.fetch(site.path)
-      chained = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).select do |node|
-        node.is_a?(Prism::CallNode) && node.name == claim.name.to_sym && node.location.start_line == site.line &&
-          node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :new &&
-          node.receiver.receiver&.slice&.delete_prefix("::") == owner
-      end
-      next [] unless chained.one? && calls.any? do |call|
-        call.path == site.path && call.line == site.line && call.kind == "typed" && call.reached == ["::#{owner}##{claim.name}"]
-      end
+      keys = shared_keywords(sites, sources, calls, owner, claim.name)
+      next [] if keys.empty?
 
       file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
       next [] unless original[file] && draft_sig[file] && draft_names(file => original[file]).include?(["::#{owner}", :instance, claim.name.to_sym])
@@ -1833,12 +1910,32 @@ module CheckHand
       end
       next [] unless body&.body.is_a?(Prism::StatementsNode)
 
-      literals = Sigfactory::LiteralArguments.passed(chained.first.receiver).last
-      keys = site.keywords.keys - literals.keys
-      why = "#{claim.path}:#{claim.line} declares #{owner}##{claim.name}. The #{other} may answer the call at #{site.path}:#{site.line}. " \
+      places = sites.map { "#{_1.path}:#{_1.line}" }.join(", ")
+      why = "#{claim.path}:#{claim.line} declares #{owner}##{claim.name}. The #{other} may answer #{owner}##{claim.name} at #{places}. " \
             "Try removing that declaration and compare after regeneration."
       constructor_stores(owner, source, body, keys, file, draft_sig[file]).map { "At risk: #{_1}. #{why}" }
     end.uniq
+  end
+
+  # A literal or an independent caller can preserve evidence. Only
+  # report keywords that lose support at every observed construction.
+  def shared_keywords(sites, sources, calls, owner, name)
+    return [] unless sites.uniq { [_1.path, _1.line] }.size == sites.size
+
+    sites.map do |site|
+      text = sources.fetch(site.path)
+      chained = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).select do |node|
+        node.is_a?(Prism::CallNode) && node.name == name.to_sym && node.location.start_line == site.line &&
+          node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :new &&
+          node.receiver.receiver&.slice&.delete_prefix("::") == owner
+      end
+      return [] unless chained.one? && calls.any? do |call|
+        call.path == site.path && call.line == site.line && call.kind == "typed" && call.reached == ["::#{owner}##{name}"]
+      end
+
+      literals = Sigfactory::LiteralArguments.passed(chained.first.receiver).last
+      site.keywords.keys - literals.keys
+    end.reduce(:&) || []
   end
 
   def constructor_answers(root, dir, facts)
@@ -1868,11 +1965,18 @@ module CheckHand
     readers = Sigfactory::Outline.attribute_readers(source)
     nodes = Sigfactory::Trees.nodes(body)
     statements = body.body.body
-    statements.grep(Prism::InstanceVariableWriteNode).flat_map do |write|
+    aliases = {}
+    statements.flat_map do |write|
+      if write.is_a?(Prism::LocalVariableWriteNode) && write.value.is_a?(Prism::LocalVariableReadNode)
+        aliases[write.name] = write if nodes.count { _1.respond_to?(:name) && _1.name == write.name } == 2
+      end
+      next [] unless write.is_a?(Prism::InstanceVariableWriteNode)
       value = write.value
       read = value.is_a?(Prism::CallNode) ? value.receiver : value
       next [] unless read.is_a?(Prism::LocalVariableReadNode)
 
+      direct = read == value
+      read = aliases.fetch(read.name).value if aliases.key?(read.name)
       next [] unless nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == read.name } == 1
       next [] if nodes.any? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == read.name }
 
@@ -1881,7 +1985,7 @@ module CheckHand
       next [] unless arg && type && arg.type == type.to_s
 
       risks = ["#{owner} #{write.name} (#{type})"]
-      risks << "#{owner}#initialize parameter #{arg.parameter} (#{type})" if read == value
+      risks << "#{owner}#initialize parameter #{arg.parameter} (#{type})" if direct
       readers.each do |klass, name, variable|
         next unless klass == "::#{owner}" && variable == write.name.to_s && generated[[klass, :instance, name.to_sym]] == type
 
@@ -2196,14 +2300,23 @@ module CheckHand
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
-      draft = draft_names(hand)
+      trailing = {}
+      draft = draft_names(hand, trailing)
       writers = {}
       links = []
       mirror(root, dir, hand, draft, writers:, links:)
       claims = Sigfactory::HandLines.claims(hand)
+      # A trailing required parameter can occupy an omitted optional
+      # parameter's slot. Only the leading required positions are fixed.
+      stub_claims = claims.reject do |claim|
+        next false unless claim.kind == "argument" && claim.singleton && claim.number
+
+        fixed = trailing["::#{claim.owner}.#{claim.name}"]
+        fixed && claim.number >= fixed
+      end
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
       reviews = []
-      checked = check_project(root, dir, hand, stores, err, snapshot, claims:, reviews:)
+      checked = check_project(root, dir, hand, stores, err, snapshot, claims: stub_claims, reviews:)
       return 2 unless checked
 
       project, files, loaded, assignments, diagnostics, switches = checked
@@ -2227,7 +2340,7 @@ module CheckHand
       # Only compare the saved signatures and the final draft. Mailer
       # writes may have replaced the first draft before any tests, scripts
       # or database files need to be checked.
-      elsewhere = switched_diagnostics(root, dir, loaded, claims, reviews, switches)
+      elsewhere = switched_diagnostics(root, dir, loaded, stub_claims, reviews, switches)
       if saved
         load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
         sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
@@ -2271,7 +2384,7 @@ module CheckHand
         err.puts "Numeric risks cover unresolved writes with untyped arguments and skip constructor assignments." unless numeric.empty?
         risks.concat(numeric)
         chained = constructor_calls(root, dir, snapshot, claims, original, draft_sig, sources, calls, results)
-        err.puts "Constructor call estimates cover a single observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
+        err.puts "Constructor call estimates cover matching chains at every observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
         risks.concat(chained)
         risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
         err.puts "Constructor interface estimates need matching .sigfactory/results.json and cover only a single public instance method."

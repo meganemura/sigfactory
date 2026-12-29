@@ -389,6 +389,9 @@ module Sigfactory
       # value; a nil body returns nil, as Ruby does.
       def value_exact?: (untyped node) -> untyped
 
+      # : (untyped) -> bool
+      def literal_parent?: (untyped) -> bool
+
       def translate_class: (untyped node, untyped nesting) -> untyped
 
       def translate_module: (untyped node, untyped nesting) -> untyped
