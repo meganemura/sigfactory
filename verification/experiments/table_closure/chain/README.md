@@ -4232,3 +4232,17 @@ The paid replay uses 152 slot, 139 external and 102 review decisions.
 Matching syntax does not establish a receiver or a complete set of
 callers. In particular a default can be overridden. No gain is
 credited. Only the call-valued group individually gains at least 40.
+
+Run actual_producers.rb for the 42 call-valued rows. Add a separate
+check per distinct producer expression as well as the receiving
+call and candidate checks. Granting the value still reaches only
+1302 / 1030 / 270, with 157 slot, 141 external and 95 review
+decisions. This is a sensitivity trial under these charges.
+
+For a narrower trial require all matched expressions to be simple
+self sends outside nested scopes with a located original selector
+and an existing method or external row. Keep both checks and require
+the source rows. Five parameters qualify. Replay gives 1296 / 1024 /
+262, with 174 slot, 146 external and 73 review decisions. A different
+receiver, an alias or a nil-safe call defeats this source screen.
+Neither trial proves caller completeness. No accepted change.

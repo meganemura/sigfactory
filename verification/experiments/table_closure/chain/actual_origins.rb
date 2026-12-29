@@ -33,6 +33,7 @@ module Chain
             next unless pairs.is_a?(Hash)
             tokens << "review:binding:#{method_id(key)}:#{call.location.start_offset}:#{call.location.end_offset}"
             _,expr = pairs.fetch(param.name)
+            yield id,expr if block_given?
             self.class.source_kind(expr)
           end.uniq
           rows[id] = [kinds.one? ? kinds.first : :mixed,tokens]
