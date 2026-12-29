@@ -1268,3 +1268,27 @@ WriterLookup.identify requires each observed send to be covered by
 a recorded ancestor definition and all requirements to hold for one
 actual class. Neither assumption follows from a positive cache entry.
 A synthetic subclass shows how inherited methods destroy uniqueness.
+
+### Ordinary receiver intersections
+
+Run chain/ordinary.rb with the source and generated project roots.
+Use explicit receivers resolvable to a field, formal or local method
+result outside nested scopes. Ignore safe calls and attribute writes.
+Combine message names per slot without path or arity checks. In the
+recorded class universe 754 profiles yield 143 singletons, 48 pairs
+or triples, 555 wider sets and eight empty sets (five missing names,
+three conflicts). Minimum distinguishing name counts are one for 126,
+two for 15 and three for two. Among the 143, simple reference labels
+agree in 37 cases and 106 are unchecked. Allowing one additional
+compatible outside class destroys each positive singleton.
+
+Hypothetically supply 129 renderable singleton decisions on unresolved
+original graph slots. Nine decisions support 12 further slots, all
+unchecked. To reproduce the entire resulting table, force each decision
+whose row cannot derive its label even with every source restored.
+Search remaining subsets in order of size. All six optional decisions
+can be dropped, leaving 123 decisions and 18 followers. This minimum
+is restricted to subsets of the 129 with their frozen labels. The graph
+has no dynamic message edges in this run. Ordinary.forced states the
+necessary condition and Ordinary.transfer requires valid initial labels
+and label-preserving edges. No lookup completeness is established.
