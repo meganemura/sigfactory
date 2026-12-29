@@ -7363,13 +7363,18 @@ def self.check_scripts = @check_scripts
         row[:untyped] = reason
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
-      # A temporal cast on an integer key can pass the number through,
-      # including on reload. A time-of-day cast can fail at serialization.
-      if keys.include?(name) && !column.is_a?(Virtual) && %i[integer bigint].include?(column.type)
+      # A temporal key cast can keep an integer before serialization,
+      # regardless of storage. Only integer storage keeps the number on
+      # reload. Text can parse back to nil, and time can fail to save.
+      if keys.include?(name) && row[:reads] && !DECLARED.key?(type_name)
         cast = type_name == TIME_ZONE_CONVERTER ? type.__getobj__.class.name : type_name
-        if !DECLARED.key?(type_name) && (ZONED.include?(cast) || %w[ActiveModel::Type::Date ActiveRecord::Type::Date].include?(cast))
-          row[:reads] = "#{row[:reads]} | ::Integer" if row[:reads]
-          row[:writes] = "#{row[:writes]} | ::Integer" if row[:writes] && !cast.end_with?("::Time")
+        if ZONED.include?(cast) || %w[ActiveModel::Type::Date ActiveRecord::Type::Date].include?(cast)
+          storage = column.type unless column.is_a?(Virtual)
+          row[:reads] = "#{row[:reads]} | ::Integer"
+          row[:reads] += " | nil" if %i[string text].include?(storage)
+          if row[:writes] && %i[integer bigint].include?(storage) && !cast.end_with?("::Time")
+            row[:writes] = "#{row[:writes]} | ::Integer"
+          end
         end
       end
       row

@@ -37,6 +37,15 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/text_date_scan.rb" => <<~RUBY,
+      class TextDateScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "place"
+        attribute :place, :date
+        def current_key = id
+        def stored_key = id_in_database
+      end
+    RUBY
     "app/models/calendar_scan.rb" => <<~RUBY,
       class CalendarScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -211,6 +220,9 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["fresh date on text", nil, "3", "TextDateScan#current_key"],
+  ["reloaded date on text", nil, "nil", "TextDateScan#current_key"],
+  ["stored date on text", nil, "nil", "TextDateScan#stored_key"],
   ["date key", nil, "3", "CalendarScan#current_key"],
   ["date key before change", nil, "3", "CalendarScan#before_change"],
   ["date key in database", nil, "3", "CalendarScan#stored_key"],

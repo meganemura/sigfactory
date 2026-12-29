@@ -13,6 +13,20 @@ class CalendarWritesTest < Minitest::Test
     end
   end
 
+  def test_a_numeric_key_read_does_not_always_mean_a_numeric_write_is_safe
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "assign_attributes", kind: "typed", receiver: "lvar",
+      receiver_type: "(::Order & ::Order::_Unsaved)", reached: ["::Order::_Unsaved#assign_attributes"],
+      arguments: [], keywords: { "placed_at" => "::Integer" }, spread: nil, gives: nil)
+    order = Shop.facts.model("Order")
+    key = order.attributes.find { _1.name == "placed_at" }
+    check = lambda do |attribute|
+      model = order.with(primary_key: "placed_at", attributes: [attribute])
+      Sigfactory::CalendarWrites.of({ "a.rb" => "order.assign_attributes(placed_at: 3)" }, [call], Shop.facts.with(models: [model]))
+    end
+    assert_equal 1, check.call(key.with(reads: "#{key.reads} | ::Integer | nil")).size
+    assert_empty check.call(key.with(reads: "#{key.reads} | ::Integer", writes: "#{key.writes} | ::Integer"))
+  end
+
   def test_dates_and_times_retain_numbers_from_writes_and_projections
     found = diagnostics(<<~RUBY)
       c = Coupon.new

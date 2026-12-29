@@ -22,9 +22,17 @@ module Sigfactory
       columns = {} #: Hash[String, Hash[String, String]]
       facts.models.each do |model|
         model.attributes.each do |attr|
-          next unless TYPES.include?(attr.type) && %w[::Date ::Time ::ActiveSupport::TimeWithZone].include?(attr.reads.to_s)
+          next unless TYPES.include?(attr.type)
 
-          (columns[model.name] ||= {})[attr.name] = attr.reads.to_s
+          expected = attr.reads.to_s
+          # A key can retain a number in memory even where that input
+          # cannot be saved and read back. Still flag the invalid write.
+          if attr.name == model.primary_key && !attr.writes.to_s.include?("::Integer")
+            expected = expected.delete_suffix(" | nil").delete_suffix(" | ::Integer")
+          end
+          next unless %w[::Date ::Time ::ActiveSupport::TimeWithZone].include?(expected)
+
+          (columns[model.name] ||= {})[attr.name] = expected
         end
       end
       return [] if columns.empty?
