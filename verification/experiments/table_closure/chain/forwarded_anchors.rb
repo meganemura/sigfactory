@@ -20,7 +20,10 @@ module Chain
         call = parents[parent]
         dest = scan.origin(call,owner)
         next :receiver unless dest
-        next :external unless scan.defs.fetch(dest,[]).one?
+        unless scan.defs.fetch(dest,[]).one?
+          yield call,read,dest if block_given?
+          next :external
+        end
         next :lookup unless scan.destination(table,call,dest) == :match
         params = scan.defs.fetch(dest).first.parameters
         binding = ExplicitCeiling.bind(params,call) if params

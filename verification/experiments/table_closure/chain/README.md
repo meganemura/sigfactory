@@ -7580,3 +7580,21 @@ without a unique lexical app definition, 13/13/8 lacking a lexical
 receiver, 19/19/5 indirect and 1/1/0 unresolved lookup. Next screen
 the 40 for recorded inherited or gem destinations. Absence of a
 lexical definition alone does not establish external dispatch.
+
+### 423 — Recorded destinations beyond lexical forwarding
+
+Run forwarded_lookup.rb with the entry_dispatch arguments. For the
+40/40/18 forwarding candidates without a unique lexical app body,
+require agreement across recorded self hosts or use a spelled constant
+receiver. Keep construction separate. Fifteen have lookup gaps, two
+lack a chain, three lack the definition and two need constructor
+evidence. No inherited application body matched.
+
+Eighteen point to gem entries. Ten lack verified pinned bodies,
+six have a body but no ordinary binding to this read and two (2/2/2)
+bind by expression identity. Neither bound formal has a recognized
+entry check. This does not exclude checks deeper in the implementation.
+No added credit, assumptions or installed guards. End the forwarding
+route after three flat rounds. Next test the 58 receiver-only inputs
+for B by checking whether their observed selectors discriminate
+between possible classes, retaining unknown dispatch explicitly.
