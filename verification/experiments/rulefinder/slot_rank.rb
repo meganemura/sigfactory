@@ -11,11 +11,13 @@ def inventory(file)
     row = JSON.parse(line)
     next if row["library"]
     owner = row.fetch("owner").delete_prefix("::")
-    case row.fetch("subject")
+    id = case row.fetch("subject")
     when /\Amethod (\S+)\z/ then [:r, owner, $1]
     when /\Aparameter (\S+) of method (\S+)\z/ then [:p, owner, $2, $1]
     when /\Ainstance variable (@\w+)\z/ then [:f, owner, $1]
     end
+    yield id, row if id && block_given?
+    id
   end.to_set
 end
 

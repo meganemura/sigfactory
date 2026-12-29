@@ -811,3 +811,20 @@ Run ruby route_screen.rb with the round 71 roots and both route and lookup scree
 Of 22 matched destinations, 19 had no mapped action and three had mapped actions without a matching segment. Of twelve uncompared destinations, eleven had no mapping and one was possible. Unmapped is not evidence of absence. No all-route proof. The product already has RouteReach for required segments with runtime route facts. This limited static check is not a new principle. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. No grammar extension.
 
 Three flat rounds. Leave lookup specialization. Next stratify the unchanged 766 matched slots by product-reported reason and overlap with existing pair screens. Find the largest group where a missing call result actually blocks the slot before choosing the next relationship. Do not treat diagnostic categories as pairs or combine subthreshold keys for search.
+
+### Round 88 — Which unknowns does the product attribute to call results?
+
+Run ruby diagnostic_rank.rb with the round 71 roots. Diagnostic, slot and residual tests passed. Keep the round 80 first-hit partition. Join the original full diagnostic rows on the same inventory IDs. Deduplicate 772 rows to 766 slots, keeping four returns with conflicting categories separate. No diagnostics were imputed for the fourth application.
+
+| Product reason | Receiver | Local | Argument | No edge | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unknown call result at return | 92 | 7 | 35 | 39 | 173 |
+| Unknown receiver at return | 37 | 2 | 5 | 26 | 70 |
+| Mutable array at return | 13 | 2 | 3 | 19 | 37 |
+| Untyped actual at parameter | 15 | 2 | 1 | 124 | 142 |
+| Field write naming first unknown | 64 | 6 | 12 | 57 | 139 |
+| Remaining reasons including mixed | 27 | 8 | 15 | 155 | 205 |
+
+The product explicitly names a call result at 173 returns. A candidate edge reaches 134 of them but may concern a different expression. The 113 distinct result labels reach at most eleven slots each (indexing). A label is not a pair. Project diagnostics can normalize names. No grammar or proof change. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
+
+Next align the named operation and source line with AST calls inside the actual definition. Rank adjacent operations around unique aligned blockers, separating ambiguous lines and normalized labels. Do not infer that fixing a reported blocker suffices for the entire slot.
