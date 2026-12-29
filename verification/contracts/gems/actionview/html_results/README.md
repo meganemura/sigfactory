@@ -37,7 +37,7 @@ Rails 8.2 moves `link_to` and `button_to` from `UrlHelper` to `NavigationHelper`
 
 Left out, since each can give nil or another value: `capture`, `sanitize`, `link_to_if`, `concat`, `cache`.
 
-Each of `content_tag`, an element of `tag`, `link_to`, `button_to`, and `image_tag` escapes the text it is given unless that text is `html_safe?`, or `content_tag` or an element is told not to (`escape: false`). The type does not say so, and the conformance holds it.
+Each of `content_tag`, an element of `tag`, `link_to`, `button_to`, and `image_tag` escapes the text it is given as an argument, unless that text is `html_safe?`. Two can be told not to: `content_tag(:p, text, nil, false)`, and an element of `tag` with `escape: false`. The type does not say so, and the conformance holds it.
 
 ### The elements of `tag`
 

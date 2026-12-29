@@ -1,4 +1,0 @@
-feature: Time in tests
-calls: [travel_to, travel, freeze_time]
-lean: [TraveledTime]
-checked_on: []

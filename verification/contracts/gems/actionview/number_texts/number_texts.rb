@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class NumberTexts < Contract
-    about "number_to_currency and number_with_delimiter give a String for a number or a text and nil for nil, and an html-safe one where the value is a number. Another value, as true or a Symbol, comes back from number_with_delimiter as it is."
+    about "number_to_currency and number_with_delimiter give a String for a number or a text and nil for nil, and an html-safe one where the value is a number. It speaks of nil, false, numbers, and texts alone."
     after "html_results"
 
     stands_on "actionview", "lib/action_view/helpers/number_helper.rb" => [

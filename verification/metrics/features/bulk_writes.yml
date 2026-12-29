@@ -1,4 +1,4 @@
 feature: Bulk writes
 calls: [update_all, delete_all, insert_all, upsert_all]
-lean: [RowCounts, BulkInserts, RelationBatches]
+lean: []
 checked_on: []
