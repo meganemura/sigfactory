@@ -4858,3 +4858,27 @@ only omitted bindings for 17. Among the 23 with explicit actuals,
 classes. Zero agree throughout. Same-name calls can include unrelated
 destinations. Even a matching default and actual do not prove coverage
 of callers. Defer the 23 direct candidates.
+
+### 225. Alternative unit ceilings for the 1734 direct stops
+
+Run unit_ceiling.rb. The earlier 3433 ceiling removed dependencies,
+without supplying concrete receiver classes. As a separate sensitivity
+grant all facts except the 1734 direct stops from pass 210 and the
+667 reviewed rows outside them. Ignore overlapping checks on 231
+rows, favoring the proposed units. Disjoint review sets give a
+minimum cost curve. For each prefix of descending unit widths use
+the remaining budget on that curve. The last scenario spends four
+decisions to waive every review, without asserting this is feasible.
+N is a lower bound on decisions to reach 3541 under each relaxation.
+
+| Unit | Groups | Direct top 393 | Ceiling | N | Four-decision ceiling | N |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Slot | 1734 | 393 | 1930 | 2004 | 2589 | 1345 |
+| Signature | 1290 | 837 | 2374 | 1560 | 3033 | 901 |
+| Highest indexed participating ancestor with same name and mode | 1288 | 839 | 2376 | 1558 | 3035 | 899 |
+| All signatures per owner | 534 | 1593 | 3130 | 804 | 3789 | 193 |
+
+Fields stay individual. The owner scenario includes nonpublic methods
+and modules, so it overstates a public-surface grant. External contracts
+are free already and cannot remove these stops. No decision unit or
+review cost has changed in the primary measurement.
