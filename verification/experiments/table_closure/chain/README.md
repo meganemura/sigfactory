@@ -8376,3 +8376,14 @@ literal results. A forwarded result, unknown arm or nonlocal transfer
 prevents this proof. Of 21 caller slots reaching the non-native block
 check, 16 lacked a matching indexed definition and five failed the
 independent-exit check. No added results at 393 decisions.
+
+### Safe calls and assignment results (484)
+
+Run nominal_shortcuts.rb with the same inputs. Safe navigation skips
+dispatch and RHS evaluation only for nil. A normal writer expression
+returns its RHS regardless of the setter implementation. Unknown receiver
+types for safe sends and unknown RHS values remain unresolved. Two new
+unscored results retain the individual true or false literal plus nil
+where the product reports bool plus nil. The 393-decision replay remains
+361 + 950. Across 61 attempted method results the last observed barrier
+was an unknown RHS for 36 and a missing receiver type for 23.
