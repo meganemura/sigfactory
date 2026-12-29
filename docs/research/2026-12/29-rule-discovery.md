@@ -828,3 +828,11 @@ Run ruby diagnostic_rank.rb with the round 71 roots. Diagnostic, slot and residu
 The product explicitly names a call result at 173 returns. A candidate edge reaches 134 of them but may concern a different expression. The 113 distinct result labels reach at most eleven slots each (indexing). A label is not a pair. Project diagnostics can normalize names. No grammar or proof change. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
 
 Next align the named operation and source line with AST calls inside the actual definition. Rank adjacent operations around unique aligned blockers, separating ambiguous lines and normalized labels. Do not infer that fixing a reported blocker suffices for the entire slot.
+
+### Round 89 — Does the reported result actually touch a pair?
+
+Run ruby align_results.rb with the round 71 roots. Alignment and diagnostic tests passed. Require the diagnostic file, definition line and method name, then exact expression start line and operation name within that body. Skip nested definitions, refuse ambiguous matches and do not guess normalized names. Count a return once per adjacent pair, preserving receiver versus argument index and stopping positional numbering at splats. This measures adjacency in either direction, not whole-body sufficiency.
+
+Of the 173 result diagnostics, 167 locate a unique call and six have multiple same-name calls on that line. Among the 134 with earlier screen edges, 113 have an adjacent call, 15 have none under this test and six are ambiguous. Among the 39 without earlier edges, four have adjacent calls and 35 do not. These four require separate flow validation. Of 130 keys, 122 reach one return, six reach two, one reaches three and one reaches seven. No matched key reaches ten. The fourth inventory lacks product diagnostics and was not added as zero. No grammar or proof change. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
+
+Next review the last ten rounds. Cross-check the aligned keys against the fourth source-only upper screen, preserving the two columns and measuring whether the four newly observed adjacencies occur inside block or keyword inputs. Do not treat an adjacent operation as proof that its result matters.
