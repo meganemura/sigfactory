@@ -1303,10 +1303,22 @@ module Sigfactory
       def fresh_exit?(previous, part, prior)
         return false unless previous.is_a?(Prism::InstanceVariableWriteNode) && previous.name == @name &&
                             prior && prior.match?(/\A(::[\w:]+) & \1::_Unsaved\z/)
-        return false unless part.is_a?(Prism::IfNode) && !part.subsequent
-        test = part.predicate
-        test.is_a?(Prism::CallNode) && test.name == :persisted? && !test.arguments && !test.block &&
-          (receiver = test.receiver).is_a?(Prism::InstanceVariableReadNode) && receiver.name == @name && !@code.may_define?(:persisted?)
+        return false unless (part.is_a?(Prism::IfNode) && !part.subsequent) || (part.is_a?(Prism::UnlessNode) && !part.else_clause)
+
+        impossible_for_new?(part.predicate, part.is_a?(Prism::IfNode))
+      end
+
+      # Only inspect the first operand. Even a harmless-looking call
+      # on the left could save the record before the second operand.
+      #: (Prism::Node, bool) -> bool
+      def impossible_for_new?(predicate, truth)
+        test = ungrouped_test(predicate)
+        return impossible_for_new?(test.left, truth) if (truth && test.is_a?(Prism::AndNode)) || (!truth && test.is_a?(Prism::OrNode))
+        return false unless test.is_a?(Prism::CallNode) && !test.arguments && !test.block && (receiver = test.receiver)
+        return impossible_for_new?(receiver, !truth) if test.name == :! && !test.safe_navigation? && !@code.may_define?(:!)
+
+        test.name == (truth ? :persisted? : :new_record?) && receiver.is_a?(Prism::InstanceVariableReadNode) &&
+          receiver.name == @name && !@code.may_define?(test.name)
       end
 
       # After a conditional return, a bare return under the same test
@@ -1468,7 +1480,7 @@ module Sigfactory
           # commitment flag. This implication does not hold for nil.
           if !node.safe_navigation? && node.name == (truth ? :!= : :==) && !node.block &&
              (args = node.arguments) && args.arguments.one? && args.arguments.first.is_a?(Prism::FalseNode) &&
-             receiver.is_a?(Prism::CallNode) && receiver.name == :performed? && !receiver.receiver && !receiver.arguments && !receiver.block &&
+             receiver.is_a?(Prism::CallNode) && receiver.name == :performed? && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) && !receiver.arguments && !receiver.block &&
              standard_boolean_comparison? && !@code.may_define?(:performed?)
             return true
           end

@@ -630,6 +630,11 @@ module Sigfactory
       # : (Prism::Node, Prism::Node, String?) -> bool
       def fresh_exit?: (Prism::Node, Prism::Node, String?) -> bool
 
+      # Only inspect the first operand. Even a harmless-looking call
+      # on the left could save the record before the second operand.
+      # : (Prism::Node, bool) -> bool
+      def impossible_for_new?: (Prism::Node, bool) -> bool
+
       # After a conditional return, a bare return under the same test
       # cannot run. A response under that test also prevents rendering.
       # Only repeat an unchanged local or a literal key of
