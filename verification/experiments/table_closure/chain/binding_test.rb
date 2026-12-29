@@ -40,4 +40,27 @@ class BindingTest < Minitest::Test
     assert_equal 1, result[:gained]
     assert_equal 1, result[:restored][:following]
   end
+
+  def test_two_independent_inputs_needed
+    tree = Prism.parse(<<~RUBY).value
+      class Shop
+        def price(value = 0) = nil
+        def run(x, y)
+          price(x)
+          price(y)
+          nil
+        end
+      end
+    RUBY
+    scan = Chain::Binding.new.initialize_mode([:branch, :short_circuit] + Chain::Combination::RULES)
+    scan.scan(tree)
+    scan.build
+    ref = %w[x y].to_h { |name| ["p:::Shop#run(#{name})", [:typed, "::Integer"]] }
+    paired = scan.replay(ref)[:paired]
+    assert_equal 0, paired[:extra]
+    assert_equal 1, paired[:added]
+    assert_equal({2 => 1}, paired[:joint])
+    ref["p:::Shop#run(y)"] = [:typed, "::String"]
+    assert_equal 0, scan.replay(ref)[:paired][:added]
+  end
 end

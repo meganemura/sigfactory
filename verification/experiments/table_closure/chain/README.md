@@ -822,3 +822,12 @@ and 1,218 local premise pairs to review. Of all 353 derived answers,
 232 matched, 27 were narrower Boolean candidates and 94 were unchecked.
 The decision sets differ between replays. The change in counts does
 not measure the effect of holding individual decisions fixed.
+
+The paired report holds the decisions fixed. On the 727 common cut
+decisions the induced count still rises from 39 to 46 without loss.
+Across 760 separate single restorations it rises from 45 to 50 in
+aggregate (median zero, maximum six). Two of the seven simultaneous
+gains do not appear in any single gain. Each has a sufficient pair of
+decisions and fails when either member is removed. One already had a
+typed reference and the other an interface. This is joint propagation
+within the model, with no new product claim.

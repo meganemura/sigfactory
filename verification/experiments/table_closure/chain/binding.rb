@@ -78,6 +78,40 @@ module Chain
     LITERALS = { nil_node: "nil", false_node: "false", true_node: "true",
                  string_node: "::String", integer_node: "::Integer", symbol_node: "::Symbol" }.freeze
 
+    def paired(copy, reference)
+      before = graph.close
+      after = copy.close
+      common = reference.filter_map do |id, (status, type, _)|
+        next unless graph.rows.key?(id) && status == :typed && Graph.exact?(type)
+        [id, type] unless before.key?(id) || after.key?(id)
+      end.to_h
+      effects = lambda do |seeds|
+        old = graph.close(seeds, base: before).except(*before.keys, *seeds.keys)
+        now = copy.close(seeds, base: after).except(*after.keys, *seeds.keys)
+        raise "Changed type" if old.any? { |id, a| now[id] && now[id].type != a.type }
+        [old.size, now.size, now.keys - old.keys, old.keys - now.keys - after.keys]
+      end
+      singles = common.map { |id, type| effects.call({ id => type }) }
+      cut = Minimum.new(copy).bounds[:decisions] & Minimum.new(graph).bounds[:decisions]
+      seeds = common.slice(*cut)
+      prior, current, gain, lost = effects.call(seeds)
+      joint = gain - singles.flat_map { _1[2] }
+      answers = copy.close(seeds, base: after)
+      sizes = joint.map do |id|
+        support = answers.fetch(id).decisions.to_a
+        subset = seeds.slice(*support)
+        raise "Insufficient support" unless copy.close(subset, base: after)[id] == answers[id]
+        support.each do |key|
+          raise "Redundant seed" if copy.close(subset.except(key), base: after).key?(id)
+        end
+        support.size
+      end
+      { tried: singles.size, before: singles.map(&:first).tally, after: singles.map { _1[1] }.tally,
+        extra: singles.sum { _1[2].size }, lost: singles.sum { _1[3].size },
+        common_cut: seeds.size, prior: prior, current: current, added: gain.size, removed: lost.size,
+        joint: sizes.tally, statuses: joint.map { reference.dig(_1, 0) }.tally }
+    end
+
     def replay(reference)
       copy = Graph.new
       copy.rows.merge!(graph.rows)
@@ -120,7 +154,7 @@ module Chain
       end.tally
       restored = { compared: comparisons, decisions: decisions.size, following: induced.size, reviews: reviews,
                    left: cut[:total] - derived.size - decisions.size }
-      { gained: fresh.size, checks: checks.tally, reviews: fresh.values.sum { _1.requires.size },
+      { paired: paired(copy, reference), gained: fresh.size, checks: checks.tally, reviews: fresh.values.sum { _1.requires.size },
         restored: restored, bounds: cut.except(:decisions, :cycles) }
     end
 
