@@ -91,6 +91,50 @@ class ClassChecksShopTest < Minitest::Test
     end
   end
 
+  def test_only_the_same_checked_local_can_supply_the_result
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/theme_reader.rb", <<~RUBY)
+        class ThemeReader
+          def theme(data)
+            value = data["theme"]
+            raise TypeError unless String === value
+            value
+          end
+
+          def replaced(data)
+            value = data["theme"]
+            raise TypeError unless String === value
+            value = data["other"]
+            value
+          end
+
+          def different(data)
+            value = data["theme"]
+            other = data["other"]
+            raise TypeError unless String === value
+            other
+          end
+
+          def captured(data)
+            value = data["theme"]
+            change = -> { value = data["other"] }
+            raise TypeError unless String === value
+            change.call
+            value
+          end
+        end
+      RUBY
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      result = File.read(File.join(dir, "sig/sigfactory/theme_reader.rbs"))
+      assert_match(/def theme: .* -> ::String$/, result)
+      %w[replaced different captured].each { |name| assert_match(/def #{name}: .* -> untyped$/, result) }
+    end
+  end
+
   def takes(dir)
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err

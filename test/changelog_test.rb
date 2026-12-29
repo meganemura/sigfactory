@@ -92,7 +92,64 @@ class ChangelogTest < Minitest::Test
     end
   end
 
+  def test_a_summary_takes_the_place_of_the_entries_and_links_them
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "changelog/unreleased"))
+      File.write(File.join(dir, "CHANGELOG.md"), OLD)
+      File.write(File.join(dir, "changelog/unreleased/a.md"), "- New a, see [a](docs/a.md).\n")
+      File.write(File.join(dir, "changelog/next.md"), "Short.\n\n### What is new\n\n- A.\n")
+      capture_io { assert_equal 0, Changelog.main(["release", "0.4.0"], dir) }
+      assert_equal <<~MD, section(File.read(File.join(dir, "CHANGELOG.md")), "0.4.0")
+
+        Short.
+
+        ### What is new
+
+        - A.
+
+        ### Every change
+
+        [The full list](https://github.com/meganemura/sigfactory/blob/v0.4.0/changelog/0.4.0.md) has each change on its own.
+
+      MD
+      assert_equal "# Every change in 0.4.0\n\n- New a, see [a](../docs/a.md).\n- Held a.\n- Held b.\n", File.read(File.join(dir, "changelog/0.4.0.md"))
+      refute_path_exists File.join(dir, "changelog/next.md")
+      assert_empty Dir[File.join(dir, "changelog/unreleased/*.md")]
+    end
+  end
+
+  def test_a_summary_that_release_yml_would_not_read_whole_is_refused
+    ["", "\n", "Short.\n\n## What is new\n"].each do |summary|
+      assert_raises(ArgumentError, summary) { Changelog.release(OLD, [], "0.4.0", "2026-12-20", summary: summary) }
+    end
+  end
+
+  def test_notes_too_long_for_a_github_release_need_a_summary
+    long = [entry("a.md", "- #{"a" * Changelog::NOTES_LIMIT}\n")]
+    error = assert_raises(ArgumentError) { Changelog.release(OLD, long, "0.4.0", "2026-12-20") }
+    assert_match(%r{Write a summary in changelog/next.md}, error.message)
+    assert_includes Changelog.release(OLD, long, "0.4.0", "2026-12-20", summary: "Short."), "Short."
+  end
+
+  def test_release_yml_stops_at_the_same_length
+    workflow = File.read(File.join(Changelog::ROOT, ".github/workflows/release.yml"))
+    assert_includes workflow, "-gt #{Changelog::NOTES_LIMIT} ]"
+  end
+
+  def test_check_entries_needs_no_release_notes_and_rejects_a_paragraph
+    Dir.mktmpdir do |root|
+      dir = File.join(root, "changelog/unreleased")
+      FileUtils.mkdir_p(dir)
+      path = File.join(dir, "change.md")
+      File.write(path, "Loose paragraph\n")
+      _, errors = capture_io { assert_equal 1, Changelog.main(["check-entries"], root) }
+      assert_includes errors, "change.md:1"
+      File.write(path, "- An entry\n  with a continuation.\n")
+      assert_equal ["", ""], capture_io { assert_equal 0, Changelog.main(["check-entries"], root) }
+    end
+  end
+
   def test_the_entries_in_this_repository_are_lists
-    assert_empty Changelog.entries.flat_map { Changelog.problems(_1) }
+    assert_empty Changelog.entries(release_order: false).flat_map { Changelog.problems(_1) }
   end
 end

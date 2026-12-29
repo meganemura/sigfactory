@@ -13,11 +13,14 @@ The baseline and one regeneration take most of the time, so run nothing else tha
 
 | By minute | Done |
 | --- | --- |
-| 0 | [Background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) started. Skip the suite and `assumed` for now. |
-| 0 to the baseline's end | Read source and write notes, not RBS: shared methods first, callers to producers. |
+| 0 | Start [background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) with `rbs --preview`. Skip the suite and `assumed` for now. |
+| 0 to the baseline's end | Read shared methods and trace callers to producers. If the log announces a preview directory, use `typing-list --preview DIR` to focus source review. Write notes only. |
 | baseline + 5 | Save a copy of `sig/sigfactory`. Write one batch for untyped slots only, from `typing-list`; run `check-hand` and `typing-loss --draft`. |
 | 30 minus one regeneration and 3 | Reread each draft's source for nil, `&.`, operators, test stubs and `db/` or script callers. Start the one regeneration. |
 | 30 | Remove what `after.check` or `typing-loss` rejects and report. |
+
+The preview is provisional. Never load it in a checker or cite it as evidence. Wait for success and
+run `typing-list` without `--preview` before writing signatures or counting positions.
 
 A declaration replaces the method's whole signature, so drafts written before `typing-list` redeclare typed
 places. On a slow app a baseline and a regeneration take 20 of the 30 minutes: there is room for one batch,
@@ -50,9 +53,12 @@ about one run of the suite and names the declarations that a real value breaks, 
 ## Constraints
 
 Before timing, prepare gems, caches and the database in a disposable copy. Leave the original untouched.
+In the disposable copy run `bundle exec sigfactory allow` once: each copy is a folder of its own. The person must have
+said that the app may run; never allow one that they did not name.
 [Candidate](source-review.md) · A summary hid `&.`. While leak analysis runs, recheck
 operators, branches and callers in the original source. Start with new diagnostics.
-Keep repairs outside the frozen copy. Share only aggregate results.
+Keep repairs outside the frozen copy. Read source and callers directly in the authorized private workspace.
+Keep source, paths and declarations there. Share only totals and percentages outside it.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 
 ## Progress
@@ -78,24 +84,35 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
   family at a time. Report drafted, skipped and untouched counts. Never mark unseen slots skipped.
 - Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
   between edits. Investigate every new diagnostic and gap in evidence.
+  If a new draft diagnostic remains, set aside just the declaration that caused it before
+  regenerating, even when you believe the failing path is unreachable. Keep it for separate review.
 - A draft check misses some errors that regeneration shows. Before the regeneration, check that each
   class your drafts name is one that sigfactory or a library declares: a name copied from generated
   signatures may not resolve.
 
 ## Traps
 
+- When adapting a generated signature, omit the overload containing `::Sigfactory::for_the_body_alone`.
+  It lets the checker read the body. Its alias can disappear on regeneration. Check the body with
+  the remaining signature and leave the declaration open if it fails.
+
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
+  Search tests for each drafted method name, including definitions on individual objects such as
+  `def @cart.items` in Shop. Trace calls on that object while the replacement is active.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
   A clean draft check misses an indirect loss. After regeneration read `sigfactory untyped` for the cause.
+  If `initialize(cart)` sets `@cart = cart` and loses `_Needs_price` on `cart`, look for a draft
+  on a method that calls `@cart.price`, such as Shop’s `Checkout#total`. Withdraw just that draft
+  and regenerate to see whether the interface returns.
 - A test is a caller. If a test passes nil or a bad value to see the code raise, or stubs or redefines the
   method to return something else, the type covers it or the position stays open.
 - An instance variable that a view or partial reads in an action that never wrote it is nil there.
 - Write `private def` for a method the app defines as private or protected. A plain `def` is refused as a
   false signature, `check-hand` does not say so, and RBS has no `protected`.
-- A nilable instance variable type makes a new diagnostic of every method call on it that has no nil test,
-  in controllers, mailers and views, and `check-hand` may not show them. Before the regeneration, search for
-  its readers and leave it open unless each one tests for nil.
+- A nilable parameter can make an instance variable nilable after regeneration. Follow the parameter
+  through assignments to readers in the method, other actions and templates. For either a parameter
+  or a variable, leave the type open if any reader calls a method on the value without guarding nil.
 - Before removing a declaration that matches one generated type, check its other positions.
   [Save the current signatures](../../../docs/typing-session.md#leaks) and run `typing-loss` after regeneration.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).

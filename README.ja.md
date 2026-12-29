@@ -20,7 +20,7 @@
 各指標の定義は [docs/metrics.md](docs/metrics.md) にあります。
 
 sigfactory は、起動した Rails アプリからモデル情報を読み取り、カラムや関連の RBS シグネチャと JSON 形式のメタデータ（facts）を生成します。
-生成された RBS を使うことで、標準の Steep でカラム名・関連名の打ち間違いと型の不一致を検出できます。
+たとえば、最後の注文がないお客さんに注文金額を表示しようとすると、`sigfactory check` が実行前に `nil` へのメソッド呼び出しを指摘します。
 アプリが ID に[独自の型](docs/rules/README.ja.md#独自の属性型)を使っていれば、別テーブルの ID の誤用も検出できます。
 `sigfactory check` は Steep を実行し、これらのエラーをモデルの用語で分かりやすく書き換えて報告します。
 
@@ -67,6 +67,10 @@ bundle install
 bundle exec sigfactory init
 ```
 
+アプリで最初に実行したコマンドは、すぐにはアプリを起動しません。
+アプリを起動すると、そのコードが手元のコンピュータで動くため、sigfactory は[起動してよいかをフォルダごとに一度だけ尋ねます](docs/commands/README.ja.md#sigfactory-allow-と-sigfactory-disallow)。
+コーディングエージェントには答える端末がないので、アプリを信頼できると判断したら `bundle exec sigfactory allow` を一度実行しておいてください。
+
 sigfactory は RBS コレクションなしでも動作します。
 Rails や他の gem のシグネチャは、起動したアプリから構造を読み取って生成し、型が分からない箇所を `untyped` にします。
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
@@ -77,7 +81,7 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 `sig/sigfactory/` のシグネチャは git にコミットします。
 これにより、エディタやコーディングエージェント、Steep 単体でもアプリを起動せずに型を参照でき、型の変化も差分で確認できます。
 
-CI では `RAILS_ENV=development bundle exec sigfactory check --frozen` を実行します。
+CI では `SIGFACTORY_ALLOW_BOOT=1 RAILS_ENV=development bundle exec sigfactory check --frozen` を実行します。
 アプリのテストと同じようにアプリを起動して facts を読み取り、シグネチャは書き換えません。
 実行時の `RAILS_ENV` は `sigfactory rbs` を実行するときと同じにします（指定しなければ `development` です）。
 `RAILS_ENV=test` ではルートや gem の構成が変わり、生成されるシグネチャも変わってしまうためです。
@@ -100,21 +104,25 @@ bundle exec sigfactory rbs
 bundle exec sigfactory check
 ```
 
-クエリでカラム名を打ち間違えるとエラーになり、最も近いカラム名の候補が表示されます。
+Shop アプリの `Customer` には、最後の注文を返す関連 `last_order` があります。お客さんがいても、注文があるとは限りません。次の例を `app/services/receipt.rb` に置きます。
 
 ```ruby
-Order.where(customer: @customer, staus: %w[paid shipped])
+class Receipt
+  def amount
+    customer = Customer.first!
+    customer.last_order.total
+  end
+end
 ```
 
+生成された型は `%a{pure} def last_order: () -> ::Order?` です。`?` は `nil` も返るという意味です。`bundle exec sigfactory check` の出力から、この行の指摘を抜き出しました。
+
 ```
-$ bundle exec sigfactory check
-app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
-1 diagnostic
-sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
+app/services/receipt.rb:4:24: [error]
+Type `(::Order | nil)` does not have method `total`
 ```
 
-最後の行は[コードの値についてどれだけ型が分かっているか](docs/commands/README.ja.md#最後の行の読み方)を示します。
-診断が 0 件でも、型が分からず検査していないだけの場合があるためです。
+注文がないときに金額も `nil` でよければ、`customer.last_order&.total` と書きます。これでこの指摘は消えます。`untyped` の値への呼び出しは検査されません。[出力の最後の行](docs/commands/README.ja.md#最後の行の読み方)で型が分かった範囲を確認できます。
 
 `sigfactory stats` を実行すると、検査対象ファイルの型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
 CI 向けに `--json` オプションも使えます。
@@ -256,7 +264,8 @@ Rake ファイルは Rake が実行するときと同じく、Rake の DSL を�
 `Steepfile` は Steep と同じように読み込みます。
 sigfactory は検査対象ファイルで定義されているクラスとモジュールごとに `untyped` のスケルトンを生成します。
 スケルトンにはメソッドと定数が含まれ、メンバーをシンボルリテラルで定義した `Struct.new` や `Data.define` のクラスにはリーダーメソッドと `new` も生成します。
-sigfactory 独自の型推論はまだ行いません。
+`config/sigfactory.rb` で `Sigfactory.infer_types = true` を設定すると、メソッドの戻り値とインスタンス変数の型もコードから推論します。
+`init` はこの行をコメントアウトした状態で書き出します。
 `define_method`、ブロック内の `def`、`method_missing` などソースコードだけでは確定できないものは `sigfactory untyped` に一覧表示します。
 `config/sigfactory.rb` は記述されたスイッチのみを読み取り、各スイッチは `true` または `false` を受け取ります。
 
@@ -268,6 +277,7 @@ sigfactory 独自の型推論はまだ行いません。
 | コマンド | 説明 |
 | --- | --- |
 | `sigfactory init` | `Steepfile`、`config/sigfactory.rb`、facts、RBS、`.sigfactory/baseline.json` をまとめて準備する |
+| `sigfactory allow` | このフォルダのアプリの起動を許可する（一度だけ）。`sigfactory disallow` で取り消す |
 | `sigfactory rbs` | facts とアプリ自身の RBS から `sig/sigfactory/` を生成する（入力が変わったときだけアプリを起動）。自分で書いた RBS はこのディレクトリの外に置く。中にあると sigfactory は削除せず停止する |
 | `sigfactory check [PATH ...]` | facts と RBS を更新し、Steep で型検査する（`--json`、`--frozen`、`--no-baseline`） |
 | `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
@@ -276,7 +286,7 @@ sigfactory 独自の型推論はまだ行いません。
 | `sigfactory untyped --roots` | レシーバの型が最初に失われた原因ごとに呼び出しを 1 回ずつ数え、多い順に表示する。コードの 1 行がアプリ全体のインスタンス変数の型を止めている場合は、それらの変数への呼び出しをその行に集計する。その行が `YAML.load_stream` のようにどのクラスのオブジェクトも作れる YAML の読み込みなら、型を止めない書き方を修正案として示す。型を 1 つ書けば直る件数の予測ではない。`--json` で 1 行 1 オブジェクト出力する |
 | `sigfactory untyped --lines [--passed REPORT]` | RBS を 1 行書くだけで呼び出しの型が決まるメソッドを一覧表示する。そのまま承認するだけで済むものを先に、次に候補から選ぶものを並べ、それぞれのグループ内で決まる呼び出しの多い順に表示する。型不明のレシーバをたどって引数に行き着く呼び出し数、呼び出し元の型を入れた書き始めの 1 行、private 化だけで足りるかどうかを表示し、引数に対して呼ばれているメソッドをすべて持つクラスが 3 つ以下なら候補として提示する。`sigtap run --untyped --dir DIR -- COMMAND` でテストを実行し、`sigtap report DIR --json` の出力を `--passed` に渡すと、実際に渡されたクラス・呼び出し回数・最初のテスト行も併記する。提示されるクラスは推測であり型としては書き出さない（テストが示すのはメソッドが受け取る値の一部にすぎない）。件数は 1 行で決まる上限。`--json` で 1 行 1 オブジェクト出力する |
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みレコードで実行されるなど）と、テスト内で `nil` になり得る値を呼んでいる箇所（テストを実行すれば分かる）と、`sig/` に手で書いた型のうち、型の分からない値が届くもの（ほかに何か所と一致するかも示す）と、同梱する各型の前提を一覧表示する。アプリで成り立たない前提があれば `config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書くことで、それに依存する型を `untyped` のままにできる |
-| `sigfactory assumed --leaks [SIGNATURE ...]` | `sig/` に手で書いた型ごとに、ほかの手書きの型がすべて正しいとしても、その型がまだ間違いになり得る箇所を一覧表示する。型の分からない値はその元の呼び出しを、リストやハッシュに後から入り得るものは `fill` として、sigfactory の規則なら型を付けない場合はその理由を示す。sigfactory が追えなかったものも `unread` として表示する。何も表示されない型は、ほかの手書きの型と `sigfactory assumed` が示す前提だけに基づく。同じ理由はまとめて例を1件示し、同じ引数に `--json` を付けた全件出力の行番号を添える。`Sigfactory.infer_types = true` が必要 |
+| `sigfactory assumed --leaks [SIGNATURE ...]` | `sig/` に手で書いた型ごとに、ほかの手書きの型がすべて正しいとしても、その型がまだ間違いになり得る箇所を一覧表示する。型の分からない値はその元の呼び出しを、リストやハッシュに後から入り得るものは `fill` として、sigfactory の規則なら型を付けない場合はその理由を示す。sigfactory が追えなかったものも `unread` として表示する。何も表示されない型は、ほかの手書きの型と `sigfactory assumed` が示す前提だけに基づく。`--json` を付けないと場所ごとに1行を表示し、手書きの型が多く依存する場所から順に並べ、例を1件と、同じ引数に `--json` を付けた全件出力の行番号を添える。進み具合は標準エラーに表示する。実行中は `sig/sigfactory/` が書き換わり、終わると元に戻る。シグネチャファイルを指定すると、同じ推論を回した後で、そのファイルの型だけを判定する。推論を省くのは `--preview` のほうである。`Sigfactory.infer_types = true` が必要 |
 | `sigfactory templates DIR` | アプリのテンプレートを元の行番号を保った Ruby として書き出し、型検査器が注釈付きで読む Ruby ファイルと検出した呼び出しも合わせて出力する。リネームツール向けの形式（`templates.json`、コンパイル済みファイル、`noted/`、`calls.json`） |
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換後のファイルを記録し、ルート定義の行にアクション呼び出しを配置する。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で描画されるアクションを記録する。`check_templates` をオンにするとルートも検査する |
 | `sigfactory checked [--frozen] DIR` | `templates` と同じ内容を出力する（`--frozen` 指定時は `check --frozen` と同じくコミット済みシグネチャの一致も検証する）。テンプレートは `check_templates` がオンのときだけ出力する。`check` が元ファイルの代わりに読む内容であり、`Steepfile` にはアプリ内のすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）が検査対象として含まれるため、リネームツールがすべての呼び出しを把握できる |
@@ -304,7 +314,7 @@ end
 固定先の `rbs` に型定義が含まれない標準ライブラリが `Steepfile` に書かれている場合、sigfactory はその名前を読み飛ばし、その旨を表示します。
 Steep を直接実行するとそこで止まるため、直接使う場合は `library` 行からその名前だけを外し、ほかの名前は残してください。
 sigfactory は bundle 内の `require "scarp"` からのみ scarp を探すため、bundle 外にインストールした `scarp` バイナリは使いません。
-別の `rbs` バージョン（4.3.0 など）を維持する必要があるアプリでは、`scarp` gem を入れずに Steep で検査してください。
+別の `rbs` バージョン（4.4.1 など）を維持する必要があるアプリでは、`scarp` gem を入れずに Steep で検査してください。
 
 ## しくみ
 

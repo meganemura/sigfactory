@@ -7,6 +7,7 @@ require_relative "../closed_world"
 require_relative "../redefined"
 require_relative "../trees"
 require_relative "given_names"
+require_relative "written_code"
 require_relative "../written_out"
 
 module Sigfactory
@@ -89,8 +90,27 @@ module Sigfactory
     #: (Hash[String, String]) -> bool
     def self.replaced?(texts)
       reach = OWNERS + texts.each_value.flat_map { |text| Trees.nodes(Trees.of(text).value).grep(Prism::ModuleNode).map { |node| node.is_a?(Prism::ModuleNode) ? node.name.to_s : "" } }
+      made = nil #: Array[String]?
       Redefined.definitions(texts).any? do |each|
+        # A string of code that calls `fetch` gives no Hash another one.
+        if each.label == Redefined::WRITTEN_LOAD && each.names
+          made ||= WrittenCode.names(texts.each_value.map { Trees.of(_1).value }, calls: false)
+          next true if made.nil?
+
+          each = each.with(names: made)
+        end
         next true if names?(each, UNBOUND)
+        # A missing key can supply nil to send, which asks it for a
+        # string. An overridden query can invoke the unbound method.
+        unless each.singleton
+          owners = each.owners
+          if names?(each, [:to_str]) || names?(each, ASKS)
+            next true if owners.nil? || owners.any? do |owner|
+              last = owner.split("::").last
+              reach.include?(last) || %w[NilClass UnboundMethod].include?(last) || owner.match?(/[^\w:]/)
+            end
+          end
+        end
         next false if each.singleton || !names?(each, LOOKUPS + HANDS + KEEPS)
 
         each.owners.nil? || each.owners.any? { |owner| reach.include?(owner.split("::").last) || owner.match?(/[^\w:]/) }
@@ -226,12 +246,25 @@ module Sigfactory
       return unless GivenNames.bindings(method, node.name) == 1
 
       nodes = Trees.nodes(method).drop(1)
-      return if nodes.any? { |inner| BLOCKS.any? { inner.is_a?(_1) } || (inner.is_a?(Prism::CallNode) && (inner.name == :binding || ClosedWorld::STRING_EVALS.include?(inner.name))) }
+      return if nodes.any? { |inner| BLOCKS.any? { inner.is_a?(_1) } || exposes_locals?(inner, node) }
 
       nodes.each { |inner| return inner.value if inner.is_a?(Prism::LocalVariableWriteNode) && inner.name == node.name }
       nil
     end
     private_class_method :held
+
+    # A binding obtained through reflection can rewrite the selected name
+    # without a second local assignment. Exclude the send being resolved.
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.exposes_locals?(inner, read)
+      return false unless inner.is_a?(Prism::CallNode)
+      return true if %i[binding local_variable_set].include?(inner.name) || ClosedWorld::STRING_EVALS.include?(inner.name) || ClosedWorld::METHOD_OBJECTS.include?(inner.name)
+      return false unless ClosedWorld::SENDS.include?(inner.name)
+
+      first = inner.arguments&.arguments&.first
+      !first.equal?(read) && !(first.is_a?(Prism::CallNode) && first.receiver.equal?(read))
+    end
+    private_class_method :exposes_locals?
 
     BLOCKS = [Prism::BlockNode, Prism::BlockArgumentNode, Prism::LambdaNode, Prism::DefNode].freeze #: Array[Class]
 
@@ -241,6 +274,7 @@ module Sigfactory
     # @rbs place: Place
     #: (Prism::Node?, Place) -> Prism::HashNode?
     def self.handed(node, place)
+      return unless node
       block = place.block or return
       parameters = block.parameters
       name = case parameters
@@ -257,7 +291,7 @@ module Sigfactory
       reads = inside.select { |inner| (name == :it && inner.is_a?(Prism::ItLocalVariableReadNode)) || (inner.is_a?(Prism::LocalVariableReadNode) && inner.name == name) }
       return unless reads.one? && reads.first.equal?(node)
       return if GivenNames.bindings(block, name) > (parameters.is_a?(Prism::BlockParametersNode) ? 1 : 0)
-      return if inside.any? { |inner| inner.is_a?(Prism::CallNode) && (inner.name == :binding || ClosedWorld::STRING_EVALS.include?(inner.name)) }
+      return if inside.any? { |inner| exposes_locals?(inner, node) }
 
       place.table
     end
@@ -277,6 +311,10 @@ module Sigfactory
       writes = place.bodies.flat_map { |body| body.is_a?(Prism::StatementsNode) ? body.body : [] }.select { _1.is_a?(Prism::ConstantWriteNode) && _1.name == node.name }
       write = writes.first
       return unless writes.one? && write.is_a?(Prism::ConstantWriteNode)
+
+      # The enclosing body can call an earlier method before it installs
+      # this constant. That lookup can still find an outer binding.
+      return unless write.location.end_offset < node.location.start_offset
 
       value = write.value
       table = value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze && value.arguments.nil? && value.block.nil?

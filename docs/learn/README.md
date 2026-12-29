@@ -6,7 +6,7 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 
 | Chats | What the reader learns |
 | --- | --- |
-| 1 | The mistake that sigfactory finds, and which chats to read |
+| 1 | How a missing order affects a method call, and which chats to read |
 | 2 and 3 | What a type is, and how to read RBS |
 | 4 and 5 | How to add sigfactory to an app, and how to let it check more |
 | 6 to 9 | Where a type comes from |
@@ -15,6 +15,7 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 | 15 | How an agent writes a promise and a check closes a leak |
 | RBS Basics, 1 to 8 | Signatures, Steep, optional values and blocks, top and bottom, interfaces, self, tuples and records |
 | Lean Basics, 1 to 6 | Evaluation, functions, claims, rewriting, cases and induction |
+| RBS × Lean, 1 to 3 | Reuse a branch theorem, weaken its premises and inspect axioms in the Badge example in examples/proofs.lean |
 | sigfactory cases, 1 to 6 | Contracts, withdrawal, Ruby checks, forwarding, user code and assumptions |
 
 `en/` and `ja/` hold the sources, one Markdown file per chat with the same name in both, in the form that [dialogue](https://github.com/meganemura/dialogue) reads.

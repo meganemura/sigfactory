@@ -1,0 +1,22 @@
+# Generated from lib/sigfactory/checker/rename_calls.rb with RBS::Inline
+
+module Sigfactory
+  # A rename cannot follow only the typed arm of a branch. Joining with
+  # untyped keeps both arms, but may itself change an overload: indexing an
+  # array with a range gives an array, while indexing it with an unknown
+  # value may pick the overload for an integer. Use neither answer to
+  # settle a receiver unless the two readings agree.
+  module RenameCalls
+    # The two readings of the same file. Match the whole expression, since
+    # two calls of a chain may start at the same place.
+    # @rbs usual: Hash[String, untyped]
+    # @rbs exact: Hash[String, untyped]
+    # : (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
+    def self.agreed: (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
+
+    # @rbs left: Hash[String, untyped]
+    # @rbs right: Hash[String, untyped]
+    # : (Hash[String, untyped], Hash[String, untyped]) -> bool
+    def self.same?: (Hash[String, untyped], Hash[String, untyped]) -> bool
+  end
+end

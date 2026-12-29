@@ -68,7 +68,7 @@ module CheckHand
       when RBS::AST::Members::Alias
         yield [outer, node.kind, node.new_name], node.location if draft
       when RBS::AST::Members::InstanceVariable
-        yield [outer, :ivar, node.name], node.location
+        yield [outer, :ivar, node.name], node.location, node
       end
     end
   end
@@ -95,11 +95,17 @@ module CheckHand
     copy
   end
 
-  def draft_names(hand)
+  def draft_names(hand, trailing = nil)
     names = Set.new
     hand.each do |path, text|
-      declarations(path, text, draft: true) do |key, _|
+      declarations(path, text, draft: true) do |key, _, member|
         owner, kind, name = key
+        if trailing && kind != :instance && member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.one?
+          function = member.overloads.first.method_type.type
+          if function.is_a?(RBS::Types::Function) && !function.trailing_positionals.empty?
+            trailing["#{owner}.#{name}"] = function.required_positionals.size
+          end
+        end
         names << key
         next unless kind == :singleton_instance
 
@@ -110,7 +116,61 @@ module CheckHand
     names
   end
 
+  # A call on a new record can reach the generated _Unsaved interface
+  # before the class. Keep the interface's own result and block. Only
+  # fill open keyword slots with the same name and requiredness.
+  def draft_keywords(hand)
+    found = {}
+    hand.each do |path, text|
+      declarations(path, text) do |(owner, kind, name), _, member|
+        next unless kind == :instance && member.is_a?(RBS::AST::Members::MethodDefinition)
+        next unless member.overloads.one?
+
+        function = member.overloads.first.method_type.type
+        next unless function.is_a?(RBS::Types::Function)
+        next if function.required_keywords.empty? && function.optional_keywords.empty?
+
+        found[[owner, name]] = function
+      end
+    end
+    found
+  end
+
+  def unsaved_keywords(text, keywords)
+    return text if keywords.empty? || !text.include?("::_Unsaved")
+
+    edits = {}
+    RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Interface).each do |node|
+      owner = node.name.to_s.delete_suffix("::_Unsaved")
+      next if owner == node.name.to_s
+
+      node.members.grep(RBS::AST::Members::MethodDefinition).each do |member|
+        draft = keywords[[owner, member.name]]
+        next unless draft && member.overloads.one?
+
+        current = member.overloads.first.method_type.type
+        next unless current.is_a?(RBS::Types::Function)
+
+        [[current.required_keywords, draft.required_keywords],
+         [current.optional_keywords, draft.optional_keywords]].each do |original, written|
+          original.each do |key, parameter|
+            type = written[key]&.type
+            next unless parameter.type.is_a?(RBS::Types::Bases::Any) && type
+            next if Sigfactory::OpenType.untyped?(type)
+
+            at = parameter.type.location
+            edits[at.start_pos...at.end_pos] = type.to_s
+          end
+        end
+      end
+    end
+    copy = text.dup
+    edits.sort_by { |range, _| -range.begin }.each { |range, type| copy[range] = type }
+    copy
+  end
+
   def mirror(root, dir, hand, names = draft_names(hand), writers: nil, links: nil)
+    keywords = draft_keywords(hand)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
@@ -118,6 +178,7 @@ module CheckHand
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
       text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:, links:) }
+      text = unsaved_keywords(text, keywords) if path.start_with?("sig/sigfactory/")
       File.write(target, text)
     end
   end
@@ -633,6 +694,78 @@ module CheckHand
     index.is_a?(Prism::IntegerNode) && (-size...size).cover?(index.value)
   end
 
+  def final_value(node)
+    return unless node.body.is_a?(Prism::StatementsNode)
+
+    value = unwrapped(node.body.body.last)
+    value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
+    value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
+    # A final local can carry the same value through consecutive
+    # assignments. Stop before any intervening guard or other work.
+    if value.is_a?(Prism::LocalVariableReadNode)
+      node.body.body[0...-1].reverse_each do |write|
+        break unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == value.name
+
+        value = unwrapped(write.value)
+        break unless value.is_a?(Prism::LocalVariableReadNode)
+      end
+    end
+    value
+  end
+
+  # Active Support implements these with reject or map on the receiver.
+  # Lazy overrides both. The generated Enumerable signatures leave the
+  # result untyped, so an Array draft gets no mismatch from the checker.
+  LAZY_LISTS = %w[compact_blank excluding without pluck].freeze
+
+  def review_lazy_arrays(root, project, claims, calls)
+    paths = calls.filter_map do |call|
+      call.path if LAZY_LISTS.include?(call.name) && call.receiver_type.to_s.include?("::Enumerator::Lazy[")
+    end.uniq
+    return [] if paths.empty?
+
+    arrays = claims.filter_map do |claim|
+      next unless claim.kind == "result" && claim.type.include?("Array")
+
+      type = RBS::Parser.parse_type(claim.type)
+      type = type.type if type.is_a?(RBS::Types::Optional)
+      next unless type.is_a?(RBS::Types::ClassInstance) && type.name.to_s.delete_prefix("::") == "Array"
+
+      ["::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}", claim]
+    end.to_h
+    return [] if arrays.empty?
+
+    project.call_files(paths).flat_map do |file|
+      # The two calls in lazy.compact_blank.to_a.compact_blank even
+      # start at the same place. Only the inner one sees a Lazy.
+      sites = (file["calls"] || []).filter_map do |call|
+        name = call["method_name"]
+        next unless LAZY_LISTS.include?(name) && call["kind"] == "typed" && call["return_type"] == "untyped"
+        next unless call["method_decls"] == ["::Enumerable##{name}"]
+        next unless Sigfactory::Results.arms(call["receiver_type"].to_s).all? { _1.start_with?("::Enumerator::Lazy[") }
+
+        [call.dig("end", "line"), call.dig("end", "column"), name]
+      end.to_set
+      next [] if sites.empty?
+
+      path = file.fetch("path")
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      Sigfactory::Needs.defs(path => text).flat_map do |key, defs|
+        claim = arrays[key] or next []
+
+        defs.filter_map do |definition|
+          value = final_value(definition.node)
+          next unless value.is_a?(Prism::CallNode)
+          at = value.location
+          next unless sites.include?([at.end_line, at.end_character_column, value.name.to_s])
+
+          "#{path}:#{value.message_loc&.start_line || at.start_line}: Review #{claim.subject} (#{claim.type}). " \
+            "Active Support's `#{value.name}` on Enumerator::Lazy can return another lazy enumerator."
+        end
+      end
+    end
+  end
+
   # An untyped receiver can hide the nil path of a predicate. Point to
   # the expression to review even when the checker has no type to compare.
   def review_safe_booleans(root, claims, results)
@@ -656,21 +789,7 @@ module CheckHand
         defs.filter_map do |definition|
           node = definition.node
           next unless sites.include?([node.location.start_line, node.name.to_s])
-          next unless node.body.is_a?(Prism::StatementsNode)
-
-          value = unwrapped(node.body.body.last)
-          value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
-          value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
-          # A final local can carry the same nil through consecutive
-          # assignments. Stop before any intervening guard or other work.
-          if value.is_a?(Prism::LocalVariableReadNode)
-            node.body.body[0...-1].reverse_each do |write|
-              break unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == value.name
-
-              value = unwrapped(write.value)
-              break unless value.is_a?(Prism::LocalVariableReadNode)
-            end
-          end
+          value = final_value(node)
           next unless value.is_a?(Prism::CallNode) && value.safe_navigation?
 
           "#{path}:#{value.location.start_line}: Review &. returning bool: can the receiver be nil? " \
@@ -857,6 +976,140 @@ module CheckHand
         end
       end
     end
+  end
+
+  # Rails can keep a raw database default on the old side of a change.
+  # Reuse the generated reader list, including its distinction between
+  # a single old value and a pair whose second element is the new label.
+  def history_defaults(model)
+    defaults = {}
+    model.attributes.each do |attribute|
+      original = attribute.original
+      next unless %w[::Integer ::String].include?(original)
+
+      Sigfactory::Signatures::ATTRIBUTE_METHODS.each do |pattern, result|
+        next unless result.include?("%{was}") || result.include?("%{change}")
+
+        name = format(pattern, attribute.name)
+        next if %w[id_was id_in_database].include?(name) && model.primary_key != "id"
+
+        defaults[name] = [attribute, result.include?("%{change}")]
+      end
+      if attribute.name == model.primary_key
+        %w[id_was id_in_database].each { defaults[_1] = [attribute, false] }
+      end
+    end
+    defaults
+  end
+
+  def excludes_original?(type, attribute, pair)
+    case type
+    when RBS::Types::Bases::Nil
+      true
+    when RBS::Types::Optional
+      excludes_original?(type.type, attribute, pair)
+    when RBS::Types::Union
+      type.types.all? { excludes_original?(_1, attribute, pair) }
+    when RBS::Types::Tuple
+      pair && type.types.size == 2 && excludes_original?(type.types.first, attribute, false)
+    when RBS::Types::Literal
+      return false if pair || !type.literal.is_a?(String)
+
+      # Reflect records a raw string only when it is outside the labels.
+      # An extra literal in a draft may itself be that code.
+      attribute.original == "::Integer" ||
+        Sigfactory::Results.arms(attribute.reads.to_s).include?(type.literal.inspect)
+    else
+      !pair && excludes_stub?(type, attribute.original.delete_prefix("::"), nil)
+    end
+  end
+
+  # A handwritten result replaces the saved reader and can also hide the
+  # optional result used on the path from a validation to a read.
+  def reader_nils(root, models, claims)
+    parameterized = claims.select { !_1.singleton && %w[argument rest].include?(_1.kind) }.to_set { [_1.owner, _1.name] }
+    by_owner = claims.select do |claim|
+      claim.kind == "result" && !claim.singleton && !parameterized.include?([claim.owner, claim.name])
+    end.group_by(&:owner)
+    models.flat_map do |model|
+      readers = by_owner[model.name] or next []
+      defined = model.unsaved.defined
+      defaults = history_defaults(model)
+      held = Sigfactory::Signatures.unsaved_readers(model)
+      sites = nil
+      readers.filter_map do |claim|
+        name = claim.name
+        next if defined.key?(name)
+
+        if (history = defaults[name]) && !model.replaced.key?(name)
+          source, pair = history
+          if excludes_original?(RBS::Parser.parse_type(claim.type), source, pair)
+            next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+                 "The old value can be the database default (#{source.original})."
+          end
+        end
+
+        # The physical id and the primary key can have different types.
+        # Only these readers delegate to the key. A dirty change tuple,
+        # for instance, can still belong to the physical column.
+        attribute = model.attributes.find { _1.name == name }
+        if %w[id id_was id_in_database].include?(name) && model.primary_key != "id"
+          key = model.key_attribute
+          next unless key && !model.replaced.key?(name)
+
+          actual = key.reads.to_s.delete_prefix("::")
+          draft = claim.type.delete_prefix("::").delete_suffix("?")
+          if [actual, draft].sort == %w[Integer String]
+            next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+                 "Rails reads primary key `#{key.name}` (#{key.reads})."
+          end
+
+          # A matching id declaration can still hide nil in a validation.
+          next unless name == "id"
+
+          attribute = key
+        end
+
+        association = model.associations.find { _1.macro == "belongs_to" && _1.name == name && _1.model }
+        expected = association&.model || attribute&.reads
+        next unless expected && expected != "untyped" && claim.type.delete_prefix("::") == expected.delete_prefix("::")
+        next if claim.type.match?(/[?|]/)
+
+        place = "#{claim.path}:#{claim.line}: #{model.name}##{name}"
+        if association && !association.held
+          "#{place} removes nil from the generated association reader. Remove the declaration or use #{claim.type}?."
+        elsif held.include?(name)
+          sites ||= unsaved_reads(root, model)
+          reads = sites[name]
+          next if reads.empty?
+
+          "#{place} removes nil before save. Read at #{reads.uniq.join(", ")}. " \
+            "Remove the handwritten reader to preserve the saved and unsaved types."
+        end
+      end
+    end
+  end
+
+  def unsaved_reads(root, model)
+    paths = model.unsaved.defined.values.map(&:path) + model.unsaved.callbacks.map(&:path)
+    files = paths.compact.uniq.select { File.file?(File.join(root, _1)) }.to_h do |path|
+      [path, Sigfactory::Inputs.text(File.join(root, path))]
+    end
+    sites = Hash.new { |hash, key| hash[key] = [] }
+    trees = Sigfactory::Unsaved::Trees.new(files)
+    Sigfactory::Unsaved.reached(files, [model]).each do |row|
+      node = trees.spanning(row.path, row.first, row.last) or next
+      pending = node.compact_child_nodes
+      until pending.empty?
+        child = pending.pop
+        next if child.is_a?(Prism::DefNode)
+        if child.is_a?(Prism::CallNode) && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode)) && !child.arguments
+          sites[child.name.to_s] << "#{row.path}:#{child.location.start_line} (#{row.through})"
+        end
+        pending.concat(child.compact_child_nodes)
+      end
+    end
+    sites
   end
 
   # A reflective write can bypass a typed writer. A name match alone
@@ -1135,11 +1388,434 @@ module CheckHand
     targets
   end
 
+  # Keep the group's generated self only where the last boot wrote it.
+  def example_text(root, path, text)
+    return text unless path.start_with?("spec/")
+    tree = Sigfactory::Trees.of(text)
+    return text unless tree.success?
+
+    lines = text.lines
+    Sigfactory::Specs.groups(tree.value, path).each do |group|
+      file = File.join(root, "sig/sigfactory", Sigfactory::Signatures.path_of(group.name))
+      next unless File.file?(file)
+      rbs = Sigfactory::Inputs.text(file)
+      next unless rbs.lines.any? { _1.start_with?("class ::#{group.name} < ::") }
+
+      lines[group.line - 1] = Sigfactory::Implements.ending(lines.fetch(group.line - 1), "@implements ::#{group.name}")
+    end
+    lines.join
+  end
+
+  def draft_helpers(root, dir, project, helpers)
+    path = File.join(root, Sigfactory::Workspace::FACTS)
+    return unless File.file?(path)
+
+    facts = Sigfactory::Facts.load(path)
+    return unless facts.check_tests && !facts.infer_types
+
+    project.constructor_helpers(facts, Sigfactory::Workspace.new(root), helpers) do |signature|
+      file = File.join(dir, signature)
+      Sigfactory::Inputs.text(file) if File.file?(file)
+    end
+  rescue Sigfactory::Facts::Invalid
+    # The draft checker also accepts partial facts without a full boot.
+    nil
+  end
+
+  # A union rules out the literal only when every arm does. Leave aliases,
+  # interfaces and unknown classes to the checker.
+  def excludes_stub?(type, actual, value)
+    case type
+    when RBS::Types::Union
+      type.types.all? { excludes_stub?(_1, actual, value) }
+    when RBS::Types::Optional
+      actual != "nil" && excludes_stub?(type.type, actual, value)
+    when RBS::Types::Literal
+      case value
+      when Prism::SymbolNode
+        !type.literal.is_a?(Symbol) || type.literal.to_s != value.unescaped
+      when Prism::StringNode then type.literal != value.unescaped
+      when Prism::IntegerNode then type.literal != value.value
+      when Prism::TrueNode then type.literal != true
+      when Prism::FalseNode then type.literal != false
+      else true
+      end
+    when RBS::Types::Bases::Nil
+      actual != "nil"
+    when RBS::Types::Bases::Bool
+      actual != "bool"
+    when RBS::Types::ClassInstance
+      name = type.name.to_s.delete_prefix("::")
+      %w[String Integer Symbol Float Array Hash].include?(name) && actual != name
+    else
+      false
+    end
+  end
+
+  def stub_literal?(node)
+    case node
+    when Prism::StringNode then !node.slice.start_with?("<<")
+    when Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+    else false
+    end
+  end
+
+  # Only compare the outer class. A matching collection says nothing
+  # about its element types. Do not follow splats or computed elements.
+  def stub_value(node)
+    case node
+    when Prism::NilNode then "nil"
+    when Prism::TrueNode, Prism::FalseNode then "bool"
+    when Prism::StringNode then "String"
+    when Prism::IntegerNode then "Integer"
+    when Prism::SymbolNode then "Symbol"
+    when Prism::FloatNode then "Float"
+    when Prism::ArrayNode
+      "Array" if node.elements.all? { stub_literal?(_1) }
+    when Prism::HashNode
+      "Hash" if node.elements.all? { _1.is_a?(Prism::AssocNode) && stub_literal?(_1.key) && stub_literal?(_1.value) }
+    end
+  end
+
+  # The argument of expect runs before the matcher. A block passed to
+  # expect may run later, or not at all.
+  def expected_value(node)
+    return node unless node.is_a?(Prism::CallNode) && %i[to not_to to_not].include?(node.name)
+    call = node.receiver
+    return node unless call.is_a?(Prism::CallNode) && call.name == :expect && !call.receiver && !call.block
+
+    args = call.arguments&.arguments
+    args&.one? ? args.first : node
+  end
+
+  # A splat can shift the position and a second call can change the
+  # stub or the saved local. Keep only a single nonliteral argument.
+  def stub_argument(call)
+    return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
+
+    args = call.arguments&.arguments or return
+    dynamic = []
+    args.each_with_index do |arg, index|
+      unless arg.is_a?(Prism::KeywordHashNode)
+        dynamic << [arg, index] unless stub_literal?(arg)
+        next
+      end
+
+      # A later keyword or splat can overwrite the replacement.
+      names = Set.new
+      arg.elements.each do |pair|
+        return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+        name = pair.key.unescaped
+        return unless names.add?(name)
+
+        value = pair.value
+        if value.is_a?(Prism::ImplicitNode)
+          value = value.value
+          return unless value.is_a?(Prism::LocalVariableReadNode)
+        end
+        dynamic << [value, name] unless stub_literal?(value)
+      end
+    end
+    dynamic.first if dynamic.one?
+  end
+
+  def saved_consumer(write, call)
+    return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
+
+    arg, = stub_argument(call)
+    call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
+  end
+
+  # Only the immediate send in the same example. A second stub, an
+  # intervening call or a conditional could change what it returns.
+  def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
+    return unless read.is_a?(Prism::CallNode) && !read.block && !read.safe_navigation?
+    target = read.receiver
+    if local
+      return unless local.is_a?(Prism::LocalVariableWriteNode) && local.depth.zero?
+      return unless target.is_a?(Prism::LocalVariableReadNode) && target.depth.zero? && target.name == local.name
+      constructor = local.value
+      return unless constructor.is_a?(Prism::CallNode) && constructor.name == :new && !constructor.block && !constructor.safe_navigation?
+      constant = constructor.receiver
+    else
+      constant = target
+    end
+    return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
+    owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
+    key = "::#{owner}#{local ? "#" : "."}#{read.name}"
+    if consumer
+      receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::") or return
+      destination = "::#{receiver}.#{consumer.name}"
+      return if key == destination
+
+      argument, position = stub_argument(consumer)
+      return unless position
+
+      claim = claims[[destination, "argument", position]] or return
+    else
+      claim = claims[[key, "result", nil]] or return
+    end
+    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation?
+    entry = setup.receiver
+    return unless entry.is_a?(Prism::CallNode) && %i[allow expect].include?(entry.name) && !entry.receiver && !entry.block &&
+                  entry.arguments&.arguments&.map(&:slice) == [target.slice]
+    args = setup.arguments&.arguments
+    return unless args&.one?
+    action = args.first
+    return unless action.is_a?(Prism::CallNode) && !action.safe_navigation?
+    if action.name == :receive
+      # Braces bind to receive, while do/end binds to the outer to.
+      return if action.block && setup.block
+
+      block = action.block || setup.block
+      return unless block.is_a?(Prism::BlockNode) && !block.parameters && block.body.is_a?(Prism::StatementsNode)
+
+      values = block.body.body
+      return unless values.one? && stub_value(values.first)
+
+      receive = action
+    else
+      return unless action.name == :and_return && !action.block && !setup.block
+
+      values = action.arguments&.arguments
+      return unless values && !values.empty?
+
+      receive = action.receiver
+    end
+    # A sequence advances only across consecutive identical sends.
+    # Never report an unused later value or evaluate a dynamic argument.
+    calls = [read]
+    if values.size > 1
+      return unless values.all? { stub_value(_1) }
+
+      following.take(values.size - 1).each do |other|
+        break unless other.is_a?(Prism::CallNode) && other.slice == read.slice
+
+        calls << other
+      end
+    end
+    # Evaluating an argument could install a different stub. Only accept
+    # simple literals, and require the same ones for a constrained stub.
+    given = read.arguments&.arguments || []
+    return unless given.all? { stub_literal?(_1) }
+    if receive.is_a?(Prism::CallNode) && receive.name == :once
+      return unless entry.name == :expect && values.one? && !receive.arguments && !receive.block && !receive.safe_navigation?
+
+      receive = receive.receiver
+    end
+    if receive.is_a?(Prism::CallNode) && receive.name == :with
+      return if receive.block || receive.safe_navigation? || given.empty?
+      expected = receive.arguments&.arguments
+      return unless expected && expected.all? { stub_literal?(_1) } && expected.map(&:slice) == given.map(&:slice)
+
+      receive = receive.receiver
+    end
+    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
+    names = receive.arguments&.arguments
+    return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+    declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
+    required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
+    required << [consumer, destination] if consumer
+    return unless stub_declarations?(sites, required + calls.map { |call| [call, key] })
+    type = RBS::Parser.parse_type(claim.type)
+    calls.each_with_index do |call, index|
+      value = values.fetch(index)
+      actual = stub_value(value)
+      next unless actual && excludes_stub?(type, actual, value)
+
+      if consumer
+        return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
+      end
+      return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+    end
+    nil
+  end
+
+  # A filtered hook only skips some examples. Require a plain before
+  # hook whose first statement skips every example in this group.
+  def skips_examples?(hook)
+    return false unless hook.name == :before && !hook.receiver && hook.block.is_a?(Prism::BlockNode)
+    args = hook.arguments&.arguments || []
+    unless args.empty?
+      return false unless args.one? && args.first.is_a?(Prism::SymbolNode) && %w[each example].include?(args.first.unescaped)
+    end
+
+    starts_with_skip?(hook.block.body)
+  end
+
+  def starts_with_skip?(body)
+    return false unless body.is_a?(Prism::StatementsNode)
+
+    first = body.body.first
+    first.is_a?(Prism::CallNode) && first.name == :skip && !first.receiver && !first.block
+  end
+
+  # Follow only literal nested groups. An example declared in a hook or
+  # passed to a shared example can reach a different set of replacements.
+  def stub_examples(group)
+    block = group.block
+    return [] unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
+
+    calls = block.body.body.grep(Prism::CallNode)
+    return [] if calls.any? { skips_examples?(_1) }
+
+    calls.flat_map do |node|
+      next [] if node.receiver
+      next [node] if %i[it example specify].include?(node.name)
+      next [] unless %i[context describe].include?(node.name) && Sigfactory::Specs.opening(node)
+      args = node.arguments&.arguments
+      next [] unless args&.one? && args.first.is_a?(Prism::StringNode)
+
+      stub_examples(node)
+    end
+  end
+
+  def stub_declarations?(sites, required)
+    required.all? do |node, expected|
+      loc = node.location
+      rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
+      rows&.one? && rows.first["kind"] == "typed" && rows.first["method_decls"] == [expected]
+    end
+  end
+
+  def skips_tests?(members)
+    setups = members.grep(Prism::DefNode).select { _1.name == :setup && !_1.receiver }
+    return true if setups.one? && starts_with_skip?(setups.first.body)
+
+    members.grep(Prism::CallNode).any? do |hook|
+      hook.name == :setup && !hook.receiver && !hook.arguments &&
+        hook.block.is_a?(Prism::BlockNode) && starts_with_skip?(hook.block.body)
+    end
+  end
+
+  # Mocha's stubs returns untyped. Require the Mocha declaration on
+  # the same constant and a direct read before any other statement.
+  def mocha_reviews(path, tree, sites, claims)
+    # A setup in a later reopening also runs before earlier tests.
+    groups = tree.value.statements.body.grep(Prism::ClassNode).select { _1.body.is_a?(Prism::StatementsNode) }
+    groups.group_by { Sigfactory::Specs.constant(_1.constant_path)&.delete_prefix("::") }.flat_map do |class_name, parts|
+      next [] unless class_name
+
+      members = parts.flat_map { _1.body.body }
+      next [] if skips_tests?(members)
+
+      members.grep(Prism::CallNode).filter_map do |example|
+        next unless example.name == :test && !example.receiver && example.block.is_a?(Prism::BlockNode)
+        next if example.block.parameters || !example.block.body.is_a?(Prism::StatementsNode)
+
+        setup, read = example.block.body.body
+        next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
+        entry = setup.receiver
+        next unless entry.is_a?(Prism::CallNode) && entry.name == :stubs
+        next unless read.is_a?(Prism::CallNode) && !read.arguments && read.receiver
+        next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
+        next unless entry.receiver&.slice == read.receiver.slice
+        owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
+        key = "::#{owner}.#{read.name}"
+        claim = claims[[key, "result", nil]] or next
+        names = entry.arguments&.arguments
+        next unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+        values = setup.arguments&.arguments
+        next unless values&.one?
+        value = values.first
+        actual = stub_value(value) or next
+        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"], [read, key]]
+        next unless stub_declarations?(sites, required)
+        next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
+
+        "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+      end
+    end
+  end
+
+  def stub_reviews(path, text, calls, claims)
+    sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
+    tree = Sigfactory::Trees.of(text)
+    return [] unless tree.success?
+    return mocha_reviews(path, tree, sites, claims) if path.start_with?("test/")
+    tree.value.statements.body.flat_map do |group|
+      next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
+      group_args = group.arguments&.arguments
+      next [] unless group_args&.one? && !group.safe_navigation?
+      # The sole argument can itself be metadata such as skip: true.
+      next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
+
+      stub_examples(group).flat_map do |example|
+        next [] unless example.block.is_a?(Prism::BlockNode)
+        args = example.arguments&.arguments
+        next [] if args && !(args.one? && args.first.is_a?(Prism::StringNode))
+        next [] if example.block.parameters
+
+        statements = example.block.body
+        next [] unless statements.is_a?(Prism::StatementsNode)
+        body = statements.body
+        local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
+        setup, read, *following = body.drop(local ? 1 : 0)
+        # The right side runs immediately, even if assertions on the
+        # saved result follow. Do not descend into conditional writes.
+        value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
+        argument, = stub_argument(value)
+        if argument.is_a?(Prism::CallNode)
+          # A computed receiver can change the stub before arguments run.
+          next [] unless Sigfactory::Specs.constant(value.receiver)
+
+          consumer = value
+          value = argument
+        else
+          consumer = saved_consumer(read, following.first)
+        end
+        # A result and the parameter it flows into can both need review.
+        reviews = []
+        reviews << stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
+        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        reviews.compact
+      end
+    end
+  end
+
+  def draft_sources(root, dir, project, files, check_tests, claims, types: {})
+    relevant = claims.select { _1.kind == "result" || (_1.kind == "argument" && _1.singleton) }
+    results = relevant.group_by { ["::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}", _1.kind, _1.number || _1.parameter] }
+                      .select { |_, rows| rows.one? }.transform_values(&:first)
+    stubs = {}
+    helpers = {}
+    literals = files.filter_map do |path|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      if check_tests && ((path.start_with?("test/") && text.include?(".new")) ||
+                         (path.start_with?("spec/") && text.include?("let")))
+        helpers[path] = text
+      end
+      written = Sigfactory::Project.literal_calls(text)
+      unless types.empty?
+        notes = Sigfactory::ModuleSelf.notes(text, types)
+        written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
+      end
+      if check_tests
+        noted = example_text(dir, path, written)
+        stubs[path] = text if noted != written && !results.empty? && text.include?("receive")
+        stubs[path] = text if path.start_with?("test/") && !results.empty? && text.include?("stubs") && text.include?("returns")
+        written = noted
+      end
+      [path, written] unless written == text
+    end.to_h
+    project.saying_anew(literals) unless literals.empty?
+    draft_helpers(root, dir, project, helpers) unless helpers.empty?
+    [stubs, results]
+  end
+
+  def collect_stubs(project, stubs, results, reviews)
+    unless stubs.empty?
+      project.call_files(stubs.keys).each do |file|
+        path = file.fetch("path")
+        reviews.concat(stub_reviews(path, stubs.fetch(path), file["calls"] || [], results))
+      end
+    end
+  end
+
   # The full check also reads db/, the tests and the scripts when the
   # app's switches say so. A draft can be wrong only there, so report
   # those files too, apart from the evidence collected from the app.
-  def switched_diagnostics(root, dir, loaded)
-    switches = switches(root)
+  def switched_diagnostics(root, dir, loaded, claims, reviews, switches)
     return [] unless switches.values_at(:check_tests, :check_db, :check_scripts).any?
 
     thaw(root, dir, Sigfactory::Project.open(root).scripts) if switches[:check_scripts]
@@ -1153,13 +1829,10 @@ module CheckHand
     added = (project.checked_files - before).select { Sigfactory::Project.ruby?(_1) }
     return [] if added.empty?
 
-    literals = added.filter_map do |path|
-      text = Sigfactory::Inputs.text(File.join(root, path))
-      written = Sigfactory::Project.literal_calls(text)
-      [path, written] unless written == text
-    end.to_h
-    project.saying_anew(literals) unless literals.empty?
-    project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
+    stubs, results = draft_sources(root, dir, project, added, switches[:check_tests], claims)
+    diagnostics = project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
+    collect_stubs(project, stubs, results, reviews)
+    diagnostics
   end
 
   # The search for scripts starts at the root and does not enter a linked
@@ -1186,67 +1859,708 @@ module CheckHand
     found
   end
 
-  def run(root, out, err)
+  def module_receivers(root, dir, project, files, workspace, facts)
+    return {} unless facts
+
+    declared = Sigfactory::Declarations.read(dir, project.libraries(Sigfactory::CLI::SIGNATURE))
+    outlines = workspace.outlines(facts, project.checked_files)
+    texts = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    mixed = texts.values.flat_map { Sigfactory::Outline.mixed_at_top(_1, %w[include extend prepend]) }
+    types = Sigfactory::Signatures.mixed_selves(facts, declared, outlines, workspace.contracts, mixed)
+    types.merge(Sigfactory::Signatures.module_selves(facts, declared, outlines, workspace.contracts))
+  end
+
+  def generated_types(draft_sig, owners)
+    generated = {}
+    draft_sig.each do |path, text|
+      next unless path.start_with?("sigfactory/")
+
+      declarations(path, text) do |key, _, member|
+        next unless member && owners.include?(key.first)
+        kind = key[1]
+        type = if kind == :ivar
+                 member.type
+               elsif member.overloads.one?
+                 member.overloads.first.method_type.type.return_type
+               end
+        next unless type && type.to_s != "void" && !Sigfactory::OpenType.untyped?(type)
+
+        generated[key] = type
+      end
+    end
+    generated
+  end
+
+  def written_numbers(signatures)
+    declarations = Sigfactory::Declarations.new
+    signatures.each_value { declarations.add(RBS::Parser.parse_signature(_1).last, app: true) }
+    declarations.written_numbers
+  end
+
+  # The duration rule matches a reader by name, even in a symbol. A
+  # newly declared numeric pair can therefore affect an unrelated def.
+  def number_risks(sources, hand, original, draft_sig, calls, results, assignments, facts)
+    writes = calls.select do |call|
+      call.name.match?(Sigfactory::DurationSums::WRITER) && call.reached.empty? && call.arguments.any? { |_, type| type == "untyped" }
+    end
+    return [] if writes.empty?
+
+    names = written_numbers(hand)
+    return [] if names.empty?
+
+    names -= written_numbers(original.reject { |path, _| path.start_with?("sigfactory/") })
+    writes.select! { names.include?(_1.name.delete_suffix("=")) }
+    return [] if writes.empty?
+    return [] unless facts&.stand_ins&.any? { Sigfactory::ClassTests::READ.include?(_1) } ||
+                     sources.values.any? { _1.scrub.match?(Sigfactory::ClassTests::TIMED) }
+
+    library = ->(_) { false }
+    numbers = Sigfactory::DurationSums.given(writes, {}, library:, numbers: names) & names
+    return [] if numbers.empty?
+
+    typed = generated_types(draft_sig, results.to_set(&:owner))
+    stores = assignments.group_by(&:path)
+    columns = facts ? Sigfactory::DurationSums.columns(facts) : Set.new
+    by_path = calls.group_by(&:path)
+    risks = {}
+    results.group_by(&:path).each do |path, rows|
+      text = sources[path] or next
+      numbers.each do |name|
+        next unless text.include?(name)
+
+        write = writes.find { _1.name == "#{name}=" } or next
+        reads = by_path.fetch(path, []).select { _1.name == name && _1.arguments.empty? && _1.keywords.empty? }
+        found = Sigfactory::DurationSums.scan(text, reads, Set.new, timed: false, library:, given: Set[name], columns:)
+        next if found.lines.empty?
+
+        reason = "The duration check matches `#{name}` by name. " \
+                 "Check the untyped value passed to `#{name}=` at #{write.path}:#{write.line} before regenerating."
+        stores.fetch(path, []).each do |store|
+          # Initialization can retain a type through a separate construction path.
+          next if store.within == "initialize"
+          next unless store.owner && !store.singleton && found.lines.include?(store.line)
+
+          type = typed[[store.owner, :ivar, store.name.to_sym]] or next
+          key = "#{store.owner.delete_prefix("::")} #{store.name}"
+          risks[key] ||= "At risk: #{key} (#{type}) at #{path}:#{store.line}. #{reason}"
+        end
+        rows.each do |row|
+          next unless row.owner && found.defs.key?(row.line)
+
+          key = "#{row.owner.delete_prefix("::")}#{row.singleton ? "." : "#"}#{row.name}"
+          type = typed[[row.owner, row.singleton ? :singleton : :instance, row.name.to_sym]] or next
+
+          risks[key] ||= "At risk: #{key} (#{type}) at #{path}:#{row.line}. #{reason}"
+        end
+      end
+    end
+    risks.values
+  end
+
+  # Follow one step from a generated result or variable at risk. A
+  # discarded read or a call on another object does not qualify.
+  def returned_reads(sources, results, seeds)
+    owners = seeds.keys.map(&:first).to_set
+    readers = {}
+    results.reject(&:singleton).select { owners.include?(_1.owner) }.group_by(&:path).each do |path, rows|
+      text = sources[path] or next
+      methods = rows.group_by { |row| [row.line, row.name] }
+      Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).grep(Prism::DefNode).each do |node|
+        matches = methods[[node.location.start_line, node.name.to_s]]
+        next unless matches&.one? && !node.receiver
+
+        owner = matches.first.owner
+        next unless node.body.is_a?(Prism::StatementsNode)
+
+        last = node.body.body.last
+        last = last.right if last.is_a?(Prism::OrNode)
+        if last.is_a?(Prism::CallNode) && !last.arguments && !last.block
+          last = last.receiver if last.receiver && !last.receiver.is_a?(Prism::SelfNode)
+        end
+        key = case last
+              when Prism::InstanceVariableReadNode then [owner, :ivar, last.name]
+              when Prism::CallNode
+                next if last.arguments || last.block || (last.receiver && !last.receiver.is_a?(Prism::SelfNode))
+                [owner, :instance, last.name]
+              end
+        next unless key && seeds.key?(key)
+
+        readers[[owner, :instance, node.name]] =
+          "The return at #{path}:#{last.location.start_line} depends on `#{last.location.slice}`, whose generated type is at risk"
+      end
+    end
+    readers
+  end
+
+  # A newly signed reader of a mutable collection can invalidate a
+  # previously inferred return or write. Compare the same rule used in
+  # the rounds, keeping only places with a generated type in the draft.
+  def collection_risks(root, sources, project, hand, original, draft_sig, assignments, calls, results)
+    names, owners = Sigfactory::Declarations.listing(hand.values)
+    return [] if names.empty?
+
+    _, old = Sigfactory::Declarations.listing(original.reject { |path, _| path.start_with?("sigfactory/") }.values)
+    owners -= old
+    return [] if owners.empty?
+
+    other = Sigfactory::Workspace.new(root).other_texts(sources.keys)
+    signed = Sigfactory::SignedLists.new(sources, other, names, owners)
+    accepted = Sigfactory::CollectionFlow.typed(project.local_writes(sources.keys), assignments, calls) { false }.stores
+    defs, sites = signed.affected(calls, accepted)
+    return [] if defs.empty?
+
+    risks = {}
+    results.each do |row|
+      why = defs[[row.path, row.line]]
+      next unless why && row.owner
+
+      # An unresolved dynamic send anywhere can be the first place
+      # SignedLists names. It does not establish a mutation there.
+      reader = why[/collection that (`[^`]+`) gives\z/, 1]
+      source = reader ? "the collection returned by #{reader}" : "a handwritten collection"
+      risks[[row.owner, row.singleton ? :singleton : :instance, row.name.to_sym]] =
+        "In the definition at #{row.path}:#{row.line}, the checker cannot rule out changes to #{source}"
+    end
+    assignments.each do |write|
+      next unless write.owner && !write.singleton && sites.include?([write.path, write.line])
+
+      risks[[write.owner, :ivar, write.name.to_sym]] = "The write at #{write.path}:#{write.line} is in code where the checker cannot rule out collection changes"
+    end
+    sources.each_value do |source|
+      Sigfactory::Outline.attribute_readers(source).each do |owner, name, variable|
+        why = risks[[owner, :ivar, variable.to_sym]]
+        risks[[owner, :instance, name.to_sym]] ||= why if why
+      end
+    end
+    owners = risks.keys.map(&:first).to_set
+    generated = generated_types(draft_sig, owners)
+    seeds = risks.slice(*generated.keys)
+    return [] if seeds.empty?
+
+    dependent = returned_reads(sources, results, seeds)
+    dependent.merge(seeds).filter_map do |key, why|
+      type = generated[key] or next
+      owner, kind, name = key
+      separator = { ivar: " ", singleton: ".", instance: "#" }.fetch(kind)
+      subject = "#{owner.delete_prefix("::")}#{separator}#{name}"
+      "At risk: #{subject} (#{type}). #{why}. Check the collection writes before regenerating."
+    end
+  end
+
+  # Once a method has a handwritten result, OverriddenCalls no longer
+  # skips it as a generated method. A competing definition can then
+  # invalidate nonliteral arguments on the same line, even in Foo.new(...).run.
+  def constructor_calls(root, dir, facts, claims, original, draft_sig, sources, calls, results)
+    return [] unless facts&.infer_types
+
+    created = calls.select { _1.name == "new" && _1.kind == "typed" }.group_by(&:reached)
+    answers = nil
+    claims.flat_map do |claim|
+      next [] unless claim.kind == "result" && !claim.singleton
+
+      owner = claim.owner
+      sites = created[["::#{owner}.new"]]
+      next [] unless sites && sites.all? { !_1.keywords.empty? }
+
+      keys = shared_keywords(sites, sources, calls, owner, claim.name)
+      next [] if keys.empty?
+
+      file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
+      next [] unless original[file] && draft_sig[file] && draft_names(file => original[file]).include?(["::#{owner}", :instance, claim.name.to_sym])
+
+      answers ||= constructor_answers(root, dir, facts)
+      other = answers.call(owner, false, claim.name, Set[[owner, false]], false)
+      next [] unless other
+
+      definition = results.find { _1.owner == "::#{owner}" && !_1.singleton && _1.name == "initialize" }
+      next [] unless definition
+
+      source = sources.fetch(definition.path)
+      body = Sigfactory::Trees.nodes(Sigfactory::Trees.of(source).value).find do |node|
+        node.is_a?(Prism::DefNode) && node.name == :initialize && node.location.start_line == definition.line
+      end
+      next [] unless body&.body.is_a?(Prism::StatementsNode)
+
+      places = sites.map { "#{_1.path}:#{_1.line}" }.join(", ")
+      why = "#{claim.path}:#{claim.line} declares #{owner}##{claim.name}. The #{other} may answer #{owner}##{claim.name} at #{places}. " \
+            "Try removing that declaration and compare after regeneration."
+      constructor_stores(owner, source, body, keys, file, draft_sig[file]).map { "At risk: #{_1}. #{why}" }
+    end.uniq
+  end
+
+  # A literal or an independent caller can preserve evidence. Only
+  # report keywords that lose support at every observed construction.
+  def shared_keywords(sites, sources, calls, owner, name)
+    return [] unless sites.uniq { [_1.path, _1.line] }.size == sites.size
+
+    sites.map do |site|
+      text = sources.fetch(site.path)
+      chained = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).select do |node|
+        node.is_a?(Prism::CallNode) && node.name == name.to_sym && node.location.start_line == site.line &&
+          node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :new &&
+          node.receiver.receiver&.slice&.delete_prefix("::") == owner
+      end
+      return [] unless chained.one? && calls.any? do |call|
+        call.path == site.path && call.line == site.line && call.kind == "typed" && call.reached == ["::#{owner}##{name}"]
+      end
+
+      literals = Sigfactory::LiteralArguments.passed(chained.first.receiver).last
+      site.keywords.keys - literals.keys
+    end.reduce(:&) || []
+  end
+
+  def constructor_answers(root, dir, facts)
+    workspace = Sigfactory::Workspace.new(root)
+    project = Sigfactory::Project.open(dir)
+    project.checking_tests(true, apart: facts.test_patches.any?)
+    files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
+    sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    other = Sigfactory::Assigned.run(workspace.left_out(files + facts.templates.map(&:path)))
+    texts = workspace.by_own_names(other.merge(sources))
+    outlines = workspace.outlines(facts, project.checked_files)
+    unread = other.except(*facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) })
+    overrides = Sigfactory::Overrides.new(texts, outlines, facts.namespaces.to_set(&:name), unread:, hooks: Sigfactory::Workspace::HOOKS)
+    declared = Sigfactory::Declarations.read(dir, project.libraries(Sigfactory::CLI::SIGNATURE))
+    writer = Sigfactory::Signatures::Writer.new(facts, declared, outlines, workspace.contracts, files: false)
+    boot = Sigfactory::ClosedWorld.boot(texts, workspace.hooks(facts), Sigfactory::Redefined.definitions(texts))
+    writer.answering_first(overrides, workspace.at_boot(texts, boot, workspace.ran(facts)))
+  end
+
+  # A send on the parameter may leave it with an interface. In that
+  # case report only the stored value and its generated readers.
+  def constructor_stores(owner, source, body, keys, file, signature)
+    generated = generated_types({ file => signature }, ["::#{owner}"])
+    args = Sigfactory::HandLines.claims(file => signature).select do |arg|
+      arg.owner == owner && !arg.singleton && arg.name == "initialize" && arg.kind == "argument" && keys.include?(arg.parameter)
+    end
+    readers = Sigfactory::Outline.attribute_readers(source)
+    nodes = Sigfactory::Trees.nodes(body)
+    statements = body.body.body
+    aliases = {}
+    statements.flat_map do |write|
+      if write.is_a?(Prism::LocalVariableWriteNode) && write.value.is_a?(Prism::LocalVariableReadNode)
+        aliases[write.name] = write if nodes.count { _1.respond_to?(:name) && _1.name == write.name } == 2
+      end
+      next [] unless write.is_a?(Prism::InstanceVariableWriteNode)
+      value = write.value
+      read = value.is_a?(Prism::CallNode) ? value.receiver : value
+      next [] unless read.is_a?(Prism::LocalVariableReadNode)
+
+      direct = read == value
+      read = aliases.fetch(read.name).value if aliases.key?(read.name)
+      next [] unless nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == read.name } == 1
+      next [] if nodes.any? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == read.name }
+
+      arg = args.find { _1.parameter == read.name.to_s }
+      type = generated[["::#{owner}", :ivar, write.name]]
+      next [] unless arg && type && arg.type == type.to_s
+
+      risks = ["#{owner} #{write.name} (#{type})"]
+      risks << "#{owner}#initialize parameter #{arg.parameter} (#{type})" if direct
+      readers.each do |klass, name, variable|
+        next unless klass == "::#{owner}" && variable == write.name.to_s && generated[[klass, :instance, name.to_sym]] == type
+
+        risks << "#{owner}##{name} (#{type})"
+      end
+      risks
+    end
+  end
+
+  # A constructor parameter can get its interface solely from what the
+  # object's public methods do with a stored value. A handwritten method
+  # can remove that evidence even when initialize itself is unchanged.
+  def constructor_risks(root, facts, claims, original, draft_sig)
+    path = File.join(root, Sigfactory::Workspace::RESULTS)
+    return [] unless facts && File.file?(path)
+
+    saved = JSON.parse(Sigfactory::Inputs.text(path))
+    return [] unless saved.is_a?(Hash) && saved["parameters"].is_a?(Array)
+
+    saved["parameters"].filter_map do |row|
+      next unless row.is_a?(Hash) && row["kept"] && row["method"] == "initialize"
+      type = row["interface"]
+      next unless type.to_s.start_with?("::Sigfactory::_Needs_")
+
+      owner = row["owner"].to_s.delete_prefix("::")
+      space = facts.namespace(owner) or next
+      public_methods = space.defined_methods.reject { _1.singleton || _1.visibility != "public" || _1.name == "initialize" }
+      next unless public_methods.one?
+
+      name = public_methods.first.name
+      claim = claims.find { _1.owner == owner && !_1.singleton && _1.kind == "result" && _1.name == name }
+      next unless claim
+
+      file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
+      before = original[file] or next
+      after = draft_sig[file] or next
+      next unless draft_names(file => before).include?(["::#{owner}", :instance, name.to_sym])
+
+      parameter = row["parameter"]
+      next unless Sigfactory::HandLines.claims(file => after).any? do |arg|
+        arg.owner == owner && !arg.singleton && arg.name == "initialize" &&
+          arg.parameter == parameter && arg.kind == "argument" && arg.type == type
+      end
+
+      "At risk: #{owner}#initialize parameter #{parameter} (#{type}). " \
+        "#{claim.path}:#{claim.line} declares #{owner}##{name}, the only public instance method supporting this inference. " \
+        "Try removing that declaration and compare after regeneration."
+    end
+  rescue JSON::ParserError
+    []
+  end
+
+  # A saved return type can still appear in the inventory after its
+  # supporting body stops producing a type. Compare only unchanged defs
+  # outside the handwritten declarations and report the observed change.
+  def lost_bodies(before, after, draft, saved)
+    known = before.to_h { |row| [[row.path, row.line, row.owner, row.name, row.singleton], row] }
+    typed = nil
+    after.filter_map do |row|
+      next unless row.owner && [row.body, *row.returns].include?("untyped")
+      next if draft.include?([row.owner, row.singleton ? :singleton : :instance, row.name.to_sym])
+
+      old = known[[row.path, row.line, row.owner, row.name, row.singleton]]
+      next unless old && ![old.body, *old.returns].include?("untyped")
+
+      key = "#{row.owner.delete_prefix("::")}#{row.singleton ? "." : "#"}#{row.name}"
+      typed ||= Sigfactory::Stats.typed_method_keys(saved.select { |path, _| path.start_with?("sigfactory/") }.values)
+      next unless typed.include?(key)
+
+      "#{row.path}:#{row.line}: #{key} still has a generated signature, but the checker lost a return type in its body. " \
+        "Check the edited calls it returns and confirm the result after regeneration."
+    end
+  end
+
+  # If a draft gives a previously untyped write a type, a mailer's
+  # templates can start reporting calls even when no signature of the
+  # view was edited. Follow the same write and render decisions once.
+  def mailer_writes(root, dir, files, assignments, previous, facts, unsettled)
+    old = previous.group_by { [_1.owner, _1.name] }
+    changed = assignments.filter_map do |write|
+      key = [write.owner, write.name]
+      next if write.singleton || !write.owner || write.type == "untyped"
+      next unless old.fetch(key, []).any? { _1.type == "untyped" }
+
+      key
+    end.to_set
+    return false if changed.empty?
+
+    workspace = Sigfactory::Workspace.new(root)
+    return false unless facts&.check_templates
+
+    mailers = facts.namespaces.select { !_1.mailer_actions.empty? }.to_set { "::#{_1.name}" }
+    changed.select! { |owner, _| mailers.include?(owner) }
+    return false if changed.empty?
+
+    # An existing declaration also owns the value seen by the view.
+    # Do not infer a second type for its template from the assignment.
+    declared = Set.new
+    Dir.glob("sig/**/*.rbs", base: dir).each do |path|
+      declarations(path, Sigfactory::Inputs.text(File.join(dir, path)), draft: true) do |(owner, kind, name), _|
+        declared << [owner, name.to_s] if kind == :ivar
+      end
+    end
+    changed.subtract(declared)
+    return false if changed.empty?
+
+    texts = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    variables = Sigfactory::Assigned.variables(texts, facts.controllers, templates: facts.templates,
+                                               plain: facts.read_from == "text", models: facts.models.map(&:name),
+                                               library: workspace.library(facts, texts.keys))
+    settled = variables.select(&:settled?).map { [_1.owner, _1.name] }
+    rows = Sigfactory::Results.variables(assignments, declared: declared, settled: settled)
+    views = workspace.view_variables(texts, facts)
+    rows += views.variables(rows, assignments) if views
+    additions = rows.filter_map do |row|
+      next unless row.type && changed.include?([row.owner.delete_prefix(Sigfactory::Templates::VIEWS), row.name])
+
+      [[row.owner, :ivar, row.name.to_sym], row.type]
+    end.to_h
+    return false if additions.empty?
+
+    declared.each { |owner, name| additions.delete([owner, :ivar, name.to_sym]) }
+    return false if additions.empty?
+
+    # A later round can discard element types when a collection escapes.
+    # No collection flow was proved here. Keep the actual draft intact
+    # and leave those additional variables for the final check.
+    collections = Sigfactory::Widened.new
+    additions.delete_if do |(owner, _, name), type|
+      next false unless type.match?(/::(?:Array|Hash|Set)\[/) && !collections.wide?(type)
+
+      unsettled << [owner.delete_prefix(Sigfactory::Templates::VIEWS), name]
+      true
+    end
+    return false if additions.empty?
+
+    body = additions.map { |(owner, _, name), type| "class #{owner}\n  #{name}: #{type}\nend\n" }
+    folder = Dir.mktmpdir("preview", File.join(dir, "sig/sigfactory"))
+    File.write(File.join(folder, "mailers.rbs"), body.join)
+    # Only the view decisions know which variables stay unchanged while
+    # rendering. Read them through locals as the full check does.
+    Sigfactory::ViewVariables.nilable(rows.select { additions.key?([_1.owner, :ivar, _1.name.to_sym]) })
+  end
+
+  def check_project(root, dir, hand, stores, err, snapshot, locals: {}, claims: [], reviews: [])
+    project = Sigfactory::Project.open(dir)
+    # A short Steepfile can omit standard libraries the app loaded.
+    # Read the last boot's list as check does, without booting again.
+    facts = File.join(root, Sigfactory::Workspace::FACTS)
+    if File.file?(facts)
+      loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
+      loaded &= Sigfactory::Signatures::STANDARD_LIBRARIES.to_a
+      project.reading(loaded)
+    end
+    files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
+    ignored = hand.keys.reject { project.reads?(_1) }
+    unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
+      err.puts "Check the Steepfile reads generated signatures and Ruby sources. #{files.size} Ruby files, ignored signatures: #{ignored.join(", ")}"
+      return nil
+    end
+    project.exact_joins(true)
+    workspace = Sigfactory::Workspace.new(root)
+    if snapshot&.check_templates
+      pages = Sigfactory::Templates.read(snapshot, workspace.contracts) + Sigfactory::Templates.routes(snapshot)
+      available = pages.select { File.file?(File.join(root, _1.path)) }
+      err.puts "Skipped #{pages.size - available.size} missing template or route files." unless pages.size == available.size
+      project.templating(available)
+      project.view_locals(locals) unless locals.empty?
+    end
+    types = module_receivers(root, dir, project, files, workspace, snapshot)
+    switches = switches(root)
+    stubs, stub_results = draft_sources(root, dir, project, files, switches[:check_tests], claims, types:)
+    # Both checkers can report an incompatible assignment only as a hint.
+    # Ask for those rows before counting writes as evidence for a draft.
+    diagnostics = if stores.empty?
+                    project.diagnostics
+                  else
+                    project.with_missed_nils(true) { project.diagnostics(hints: true) }
+                  end
+    assignments = project.assignments(files)
+    targets = {}
+    diagnostics = diagnostics.select do |row, _|
+      next true if %w[warning error].include?(row.severity)
+      next false unless row.id == "Ruby::IncompatibleAssignment"
+
+      sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
+      stores.include?(sites[[row.line, row.column]])
+    end
+    collect_stubs(project, stubs, stub_results, reviews)
+    [project, files, loaded, assignments, diagnostics, switches]
+  end
+
+  # Compare the same Ruby sources and switches. A saved sig tree already
+  # contains its own hand declarations, so do not overlay today's draft.
+  def baseline(root, saved, stores, err, snapshot)
+    unless Dir.glob("sigfactory/**/*.rbs", base: saved).any?
+      err.puts "Expected a saved copy of sig/ including sigfactory/."
+      return
+    end
+    Dir.mktmpdir("check-hand-before") do |dir|
+      (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
+        File.symlink(File.join(root, name), File.join(dir, name))
+      end
+      Dir.glob("**/*.rbs", base: saved).each do |path|
+        target = File.join(dir, "sig", path)
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(File.join(saved, path), target)
+      end
+      hand = Sigfactory::Declarations.app_files(dir).to_h { [_1, nil] }
+      checked = check_project(root, dir, hand, stores, err, snapshot)
+      return unless checked
+
+      project, files, loaded, assignments, diagnostics, switches = checked
+      elsewhere = switched_diagnostics(root, dir, loaded, [], [], switches)
+      [diagnostics + elsewhere, assignments, project.results(files)]
+    end
+  end
+
+  # Compare before overlaying any draft members. The generator can
+  # overwrite marked files and refuses unfamiliar files in its directory.
+  def generated_edits(root, saved)
+    paths = Dir.glob("sigfactory/**/*.rbs", base: File.join(root, "sig"))
+    (paths | Dir.glob("sigfactory/**/*.rbs", base: saved)).sort.filter_map do |path|
+      current = File.join(root, "sig", path)
+      prior = File.join(saved, path)
+      unless File.file?(current)
+        next "sig/#{path}: missing since the snapshot. Restore the generated copy before comparing the draft."
+      end
+      next if File.file?(prior) && FileUtils.compare_file(current, prior)
+
+      text = File.binread(current)
+      effect = if text.empty? || text.start_with?(Sigfactory::Signatures::MARK)
+                 "regeneration can replace or remove this file"
+               else
+                 "regeneration refuses unmarked files here"
+               end
+      "sig/#{path}: changed inside generated signatures since the snapshot; #{effect}. " \
+        "Keep handwritten declarations in sig/hand/ and restore the generated copy before comparing."
+    end
+  end
+
+  # The next inference run can withdraw a flag-dependent interface
+  # when a newly typed call no longer fits. Keep the call visible, but
+  # distinguish that case from a mismatch with a handwritten overload.
+  def flag_reviews(fresh, draft_sig, calls)
+    candidates = {}
+    fresh.each do |row, _|
+      match = row.message.match(/\ACannot find compatible overloading of method `([^`]+)` of type `(::[\w:]+)`/)
+      next unless match
+
+      candidates[row] = [match[2], :instance, match[1].to_sym]
+    end
+    return {} if candidates.empty?
+
+    flags = {}
+    draft_sig.each do |path, text|
+      next unless path.start_with?("sigfactory/")
+
+      declarations(path, text) do |key, _, member|
+        next unless candidates.value?(key) && member && member.overloads.size == 2
+
+        narrow, full = member.overloads.map { _1.method_type.type }
+        next unless [narrow, full].all? { _1.is_a?(RBS::Types::Function) && _1.required_positionals.one? }
+        next unless narrow.required_positionals.first.type.to_s == "untyped"
+        next unless full.required_positionals.first.type.to_s.start_with?("::Sigfactory::_Needs_")
+
+        next unless narrow.required_keywords.one? && full.required_keywords.empty?
+        next unless narrow.optional_keywords.values.all? { _1.type.to_s == "untyped" }
+
+        narrow.required_keywords.each do |name, param|
+          next unless param.type.to_s == "false | nil" && full.optional_keywords[name]&.type.to_s == "bool"
+
+          next unless full.optional_keywords.except(name) == narrow.optional_keywords
+
+          flags[key] = name.to_s
+        end
+      end
+    end
+    reviews = {}
+    candidates.each do |row, key|
+      flag = flags[key] or next
+      here = calls.select { _1.path == row.path && _1.line == row.line && _1.name == key.last.to_s }
+      next unless here.one? && here.first.keywords[flag] == "bool"
+
+      call = here.first
+      next unless call.arguments.one? && !call.spread && Sigfactory::Results.arms(call.arguments.first.last).include?("nil")
+
+      reviews[row] = "#{row.path}:#{row.line}:#{row.column}: Review #{key.first}##{key.last}. " \
+                     "This call does not fit the saved overloads for `#{flag}`. " \
+                     "They may change on regeneration. Check whether the first argument can be nil when `#{flag}` is true."
+    end
+    reviews
+  end
+
+  def run(root, out, err, saved: nil)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
              "Run sigfactory rbs, check and assumed --leaks before accepting changes."
+    if saved && Dir.glob("sigfactory/**/*.rbs", base: saved).any?
+      edits = generated_edits(root, saved)
+      edits.each { out.puts _1 }
+      return 2 unless edits.empty?
+    end
     unless File.file?(File.join(root, "Steepfile")) && Dir.glob("sig/sigfactory/**/*.rbs", base: root).any?
       err.puts "Need a Steepfile and generated signatures. Run sigfactory rbs first."
       return 2
     end
+    snapshot = Sigfactory::Workspace.new(root).facts
+    unless snapshot
+      err.puts "Missing or incomplete boot facts. Cannot check saved templates, mailer propagation or module receivers. " \
+               "Keep .sigfactory/facts.json and .sigfactory/facts/ together from the same generation."
+    end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
-      draft = draft_names(hand)
+      trailing = {}
+      draft = draft_names(hand, trailing)
       writers = {}
       links = []
       mirror(root, dir, hand, draft, writers:, links:)
-      project = Sigfactory::Project.open(dir)
-      # A short Steepfile can omit standard libraries the app loaded.
-      # Read the last boot's list as check does, without booting again.
-      facts = File.join(root, Sigfactory::Workspace::FACTS)
-      if File.file?(facts)
-        loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
-        loaded &= Sigfactory::Signatures::STANDARD_LIBRARIES.to_a
-        project.reading(loaded)
-      end
-      files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
-      ignored = hand.keys.reject { project.reads?(_1) }
-      unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
-        err.puts "Check the Steepfile reads generated signatures and Ruby sources. #{files.size} Ruby files, ignored signatures: #{ignored.join(", ")}"
-        return 2
-      end
-      project.exact_joins(true)
-      # The temporary project links source directories. Make literal
-      # edits visible even to checkers whose globs skip these links.
-      literals = files.filter_map do |path|
-        text = Sigfactory::Inputs.text(File.join(root, path))
-        written = Sigfactory::Project.literal_calls(text)
-        [path, written] unless written == text
-      end.to_h
-      project.saying_anew(literals) unless literals.empty?
       claims = Sigfactory::HandLines.claims(hand)
-      stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
-      # Both checkers can report an incompatible assignment only as a hint.
-      # Ask for those rows before counting writes as evidence for a draft.
-      diagnostics = if stores.empty?
-                      project.diagnostics
-                    else
-                      project.with_missed_nils(true) { project.diagnostics(hints: true) }
-                    end
-      assignments = project.assignments(files)
-      targets = {}
-      diagnostics = diagnostics.select do |row, _|
-        next true if %w[warning error].include?(row.severity)
-        next false unless row.id == "Ruby::IncompatibleAssignment"
+      # A trailing required parameter can occupy an omitted optional
+      # parameter's slot. Only the leading required positions are fixed.
+      stub_claims = claims.reject do |claim|
+        next false unless claim.kind == "argument" && claim.singleton && claim.number
 
-        sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
-        stores.include?(sites[[row.line, row.column]])
+        fixed = trailing["::#{claim.owner}.#{claim.name}"]
+        fixed && claim.number >= fixed
       end
-      elsewhere = switched_diagnostics(root, dir, loaded)
-      diagnostics.each { |diagnostic, _| out.puts diagnostic }
-      elsewhere.each { |diagnostic, _| out.puts diagnostic }
-      calls = project.calls(files)
+      stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
+      reviews = []
+      checked = check_project(root, dir, hand, stores, err, snapshot, claims: stub_claims, reviews:)
+      return 2 unless checked
+
+      project, files, loaded, assignments, diagnostics, switches = checked
+      if saved
+        prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
+        return 2 unless prior
+        unsettled = Set.new
+        locals = mailer_writes(root, dir, files, assignments, earlier, snapshot, unsettled)
+        unsettled.each do |owner, name|
+          err.puts "Not projected: #{owner} #{name}. Collection element types may change during inference. " \
+                   "Check its readers and templates after regeneration."
+        end
+        if locals
+          checked = check_project(root, dir, hand, stores, err, snapshot, locals:)
+          return 2 unless checked
+
+          project, files, loaded, assignments, diagnostics, switches = checked
+        end
+      end
+
+      # Only compare the saved signatures and the final draft. Mailer
+      # writes may have replaced the first draft before any tests, scripts
+      # or database files need to be checked.
+      elsewhere = switched_diagnostics(root, dir, loaded, stub_claims, reviews, switches)
+      if saved
+        load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
+        sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+        original = TypingLoss.read(saved)
+        draft_sig = TypingLoss.read(File.join(dir, "sig"))
+        losses = TypingLoss.report(sources, original, draft_sig)[:newly_untyped]
+        losses.each do |loss|
+          out.puts "Draft loses #{loss[:subject]} (#{loss[:slot].join(" ")})."
+          previous = loss[:restoring_line]
+          out.puts "#{previous[:path]}:#{previous[:line]}: previous declaration: #{previous[:previous]}" if previous
+        end
+        err.puts "#{losses.size} directly lost types. Regeneration can still drop declarations, change callers or lose indirect types. Only newly typed mailer writes are propagated to views."
+        counts = prior.map(&:first).tally
+        fresh = (diagnostics + elsewhere).reject do |row, _|
+          next false unless counts.fetch(row, 0).positive?
+
+          counts[row] -= 1
+          true
+        end
+        calls = project.calls(files)
+        provisional = flag_reviews(fresh, draft_sig, calls)
+        provisional.each_value { out.puts _1 }
+        err.puts "Saved overload mismatches to review after regeneration: #{provisional.size}." unless provisional.empty?
+        fresh.reject! { |row, _| provisional.key?(row) }
+        fresh.each { |diagnostic, _| out.puts diagnostic }
+        err.puts "#{fresh.size} new diagnostics against saved signatures. Evidence and reviews below include existing issues."
+      else
+        diagnostics.each { |diagnostic, _| out.puts diagnostic }
+        elsewhere.each { |diagnostic, _| out.puts diagnostic }
+      end
+      calls ||= project.calls(files)
       results = project.results(files)
+      risks = saved ? lost_bodies(bodies, results, draft, original) : []
+      if saved
+        collections = collection_risks(root, sources, project, hand, original, draft_sig, assignments, calls, results)
+        unless collections.empty?
+          err.puts "Collection risks are estimates. Only one step through simple return expressions is followed."
+        end
+        risks.concat(collections)
+        numeric = number_risks(sources, hand, original, draft_sig, calls, results, assignments, snapshot)
+        err.puts "Numeric risks cover unresolved writes with untyped arguments and skip constructor assignments." unless numeric.empty?
+        risks.concat(numeric)
+        chained = constructor_calls(root, dir, snapshot, claims, original, draft_sig, sources, calls, results)
+        err.puts "Constructor call estimates cover matching chains at every observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
+        risks.concat(chained)
+        risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
+        err.puts "Constructor interface estimates need matching .sigfactory/results.json and cover only a single public instance method."
+      end
+      risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
@@ -1259,7 +2573,8 @@ module CheckHand
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
-      reviews = review_safe_booleans(root, claims, results)
+      reviews.concat(review_lazy_arrays(root, project, claims, calls))
+      reviews.concat(review_safe_booleans(root, claims, results))
       reviews.concat(review_writers(writers, claims, writer_receivers(root, files, links))) unless writers.empty?
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
@@ -1271,8 +2586,11 @@ module CheckHand
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
       writes = reflective_writes(root, project.checked_files, claims)
+      writes.concat(reader_nils(root, snapshot.models, claims)) if snapshot
       writes.each { out.puts _1 }
-      return 1 unless diagnostics.empty? && elsewhere.empty?
+      return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
+      return 3 unless risks.empty? && (!saved || provisional.empty?)
+      return 3 if saved && (!losses.empty? || !unsettled.empty?)
       return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
@@ -1283,4 +2601,9 @@ module CheckHand
   end
 end
 
-exit CheckHand.run(Dir.pwd, $stdout, $stderr) if $PROGRAM_NAME == __FILE__
+if $PROGRAM_NAME == __FILE__
+  unless ARGV.empty? || (ARGV.size == 2 && ARGV.first == "--since-sig")
+    abort "usage: bin/check-hand [--since-sig SAVED_SIG_DIRECTORY]"
+  end
+  exit CheckHand.run(Dir.pwd, $stdout, $stderr, saved: ARGV[1])
+end

@@ -8,7 +8,7 @@ Sora adds sigfactory to a Rails app, reads the first result, and runs it in CI.
 
 ## 1. Install
 
-**Sora**: Where do I start?
+**Sora**: When I review an agent’s changes to my app, I want to catch calls on values that might be `nil`. Where do I start?
 
 **Haru**: Add it to the development group of your `Gemfile`, and run two commands.
 
@@ -36,7 +36,9 @@ gem "sigfactory",
   require: false
 ```
 
-**Haru**: `init` also starts your app once.
+**Sora**: `init` stopped and asks me `[y/N]`.
+
+**Haru**: `init` starts your app once, and starting an app runs its code on your computer. sigfactory does that only in a folder you have allowed. It’s your own app, so answer `y`. It won’t ask again in this folder.
 
 **Sora**: It starts my app? I thought it only reads code.
 
@@ -76,15 +78,15 @@ wrote .sigfactory/baseline.json
 
 ## 2. The first result
 
-**Sora**: Then it said this.
+**Sora**: After `init` I added `Receipt` from [chat 1 (the missing order)](the-typo.md) and ran `bundle exec sigfactory check`. Here’s the finding and the count.
 
 ```
-Order has no column staus.
-Did you mean status?
-1 diagnostic (33 in the baseline)
+app/services/receipt.rb:4:24: [error]
+Type `(::Order | nil)` does not have method `total`
+1 diagnostic (31 in the baseline)
 ```
 
-**Sora**: A diagnostic must be a finding. I will fix the typo. But what is "33 in the baseline"?
+**Sora**: One finding about `total`. What does “31 in the baseline” mean?
 
 **Haru**: When you add a check to an app that already exists, it often finds many things on the first day.
 What if you had to fix all of them before you could use it?
@@ -94,39 +96,22 @@ What if you had to fix all of them before you could use it?
 **Haru**: So the findings about the code you already have go into a list, called the **baseline**.
 From then on, you see only what is new.
 
-**Sora**: Does my typo go into the baseline and disappear?
+**Sora**: What if `last_order.total` had been there from the start?
 
-**Haru**: No. A wrong column or association never goes there. You see it every time until you fix it.
+**Haru**: A call on a possible `nil` can go into the baseline. We added ours later, so it showed up as new. Wrong column or association names stay out of the baseline.
 
-**Haru**: The baseline holds other findings about types, such as "you call `name` on something that may be `nil`". It also holds notices that a call could not be checked. The next chat is about those.
+## 3. The everyday routine
 
-**Sora**: What if the finding itself is wrong? Will I see it forever?
-
-**Haru**: Write `# steep:ignore` at the end of the line, and that line stays quiet.
-
-## 3. Every day
-
-**Sora**: I changed it to `status`.
+**Sora**: I want `nil` for the amount when there’s no order, so I changed the call to `customer.last_order&.total`.
 
 ```
 $ bundle exec sigfactory check
 0 diagnostics (31 in the baseline)
 ```
 
-**Haru**: +🎉
+**Sora**: The new finding is gone. The same 31 are still in the baseline.
 
-**Sora**: 33 became 31.
-
-**Haru**: The line you fixed looks like this.
-
-```ruby
-Order.where(customer: @customer, status: %w[paid shipped])
-     .order(placed_at: :desc).includes(:line_items)
-```
-
-**Haru**: While `where` was wrong, the `.order` and `.includes` after it counted as "could not be checked". After your fix, sigfactory can check those two as well.
-
-**Haru**: `check` counts only what is still there. To take the 2 solved ones out of the file, run `sigfactory baseline`.
+**Haru**: Yes. Once you fix an old finding too, update the list with `sigfactory baseline`.
 
 ::: pin
 | When | Command |
@@ -147,6 +132,10 @@ Order.where(customer: @customer, status: %w[paid shipped])
 **Sora**: What does `--frozen` change?
 
 **Haru**: It never changes the RBS. It asks the app, as `check` does, and compares the RBS that you committed with what the app gives now.
+
+**Sora**: Who answers `y` in CI?
+
+**Haru**: Nobody can, so you set `SIGFACTORY_ALLOW_BOOT=1` for that job. CI runs your app’s tests anyway.
 
 **Sora**: What if I forget to commit the new RBS?
 

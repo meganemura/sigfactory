@@ -226,6 +226,9 @@ module Sigfactory
     # whether it is an alias, and its members.
     def initialize: () -> void
 
+    # Explicit optional instance variables for checking guarded reads.
+    attr_reader optional_variables: Array[[ String, String, String ]]
+
     # Each class or module by name: its type parameters, whether a
     # declaration names its superclass or a self type, and its members.
     attr_reader entries: Hash[String, Hash[Symbol, untyped]]

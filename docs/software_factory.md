@@ -73,20 +73,18 @@ In meganemura/sigfactory follow AGENTS.md and .agents/skills/sigfactory-lean-ver
 In meganemura/sigfactory follow AGENTS.md and .agents/skills/sigfactory-ci-speed/SKILL.md. Resume unfinished work and check new requests and evidence. Measure a bottleneck and demonstrate a reproducible speedup with identical results. If idle, compare critical paths across recent green runs. Report only new findings or changes.
 ```
 
-## Independent review
+## Verdict on a change
+
+No role judges the changes of others. The maker starts a new agent for each judged head, with this prompt and nothing about why the change is right.
 
 ```text
-/goal In meganemura/sigfactory follow AGENTS.md and .agents/skills/sigfactory-verdict/SKILL.md. Deliver an independent exact-SHA CLEAR or HOLD with controls and limits. While waiting, build a missing control for a prior counterexample.
-```
-
-```text
-In meganemura/sigfactory follow AGENTS.md and .agents/skills/sigfactory-verdict/SKILL.md. Resume unfinished work and check new requests and evidence. Deliver an independent exact-SHA CLEAR or HOLD with controls and limits. If idle, build a missing control for a prior counterexample. Report only new findings or changes.
+In meganemura/sigfactory follow AGENTS.md and .agents/skills/sigfactory-verdict/SKILL.md. You did not write this change. Decide CLEAR or HOLD for HEAD <full SHA> against BASE <full SHA>, checked out at <folder>, and record it on the commit with the cases that ran.
 ```
 
 ## Leak diagnostics
 
 ```text
-/goal In meganemura/sigfactory follow AGENTS.md and .agents/skills/sigfactory-verdict/SKILL.md. Audit handwritten signature leak reports for missed flows and false positives. Reproduce and document each discrepancy. While waiting, compare collection writes with the existing leak fixtures.
+/goal In meganemura/sigfactory follow AGENTS.md and the attacks of .agents/skills/sigfactory-verdict/SKILL.md. Audit handwritten signature leak reports for missed flows and false positives. Reproduce and document each discrepancy. While waiting, compare collection writes with the existing leak fixtures.
 ```
 
 ```text

@@ -206,6 +206,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @overloads: DeclaredOverloads?
+
     @known: ^(String) -> bool
 
     @self_of: ^(String) -> String?
@@ -230,6 +232,8 @@ module Sigfactory
 
     @setups: Hash[String, SetUp::Narrowed]
 
+    @test_results: Hash[String, String]
+
     @in_place: Hash[String, String]
 
     @signed: Hash[String, String]
@@ -240,10 +244,6 @@ module Sigfactory
 
     @written_out: Hash[String, String]
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @overloads: DeclaredOverloads?
-
     @library_texts: [ untyped, Hash[String, String] ]?
 
     @plain_inference: bool
@@ -253,6 +253,8 @@ module Sigfactory
     @picks: Array[Symbol]
 
     @conversions: Set[[ Symbol, String ]]
+
+    @checked_reads: Set[[ String, Integer, Integer, Symbol ]]
 
     @raise_ends: Set[[ String, Integer, Integer ]]
 
@@ -277,6 +279,8 @@ module Sigfactory
     @scripts: bool
 
     @beside: Set[String]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
@@ -644,6 +648,16 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
+
+    # Inspect all original sources for replacements. Only the temporary
+    # project receives the refined signatures, including any draft edits.
+    # : (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
+    def constructor_helpers: (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
+
+    # Use the signatures only while checking tests, leaving the files that
+    # inference wrote untouched.
+    # : (Hash[String, String]) -> void
+    def test_results: (Hash[String, String]) -> void
 
     # Apply setup facts only to the check, after signature inference.
     # : (Hash[String, SetUp::Narrowed]) -> void
@@ -1049,6 +1063,10 @@ module Sigfactory
     # the checker reads.
     # : (Set[[String, Integer, Integer]]) -> void
     def raise_ends: (Set[[ String, Integer, Integer ]]) -> void
+
+    # The final reads guarded by a class whose === the app has not replaced.
+    # : (Set[[String, Integer, Integer, Symbol]]) -> void
+    def checked_reads: (Set[[ String, Integer, Integer, Symbol ]]) -> void
 
     # Whether a signature declares a class or module of the name.
     # @rbs name: String

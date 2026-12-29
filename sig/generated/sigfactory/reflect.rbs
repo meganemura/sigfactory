@@ -816,8 +816,8 @@ module Sigfactory
       # the tree does not hold.
       # @rbs args: untyped
       # @rbs name: untyped
-      # : (untyped, untyped) -> bool
-      def self.computed_first?: (untyped, untyped) -> bool
+      # : (untyped, untyped, Array[String]) -> bool
+      def self.computed_first?: (untyped, untyped, Array[String]) -> bool
 
       # Whether an argument is a Symbol or a String with nothing put in it.
       # @rbs node: untyped
@@ -849,6 +849,13 @@ module Sigfactory
       # @rbs root: String
       # : (String) -> Array[Hash[String, String]]
       def self.read: (String) -> Array[Hash[String, String]]
+
+      # access_fixture pops a trailing :reload before counting records.
+      # A second label that might be that flag cannot promise an array.
+      # The string "reload" still names a row in every position.
+      # @rbs labels: Array[String]
+      # : (Array[String]) -> String
+      def self.label_types: (Array[String]) -> String
 
       # The names of a fixture file's fixtures, nil where the text does not
       # settle them: ERB that writes at the start of a line can make a key,

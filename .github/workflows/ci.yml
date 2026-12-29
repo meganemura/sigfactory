@@ -23,9 +23,20 @@ on:
       - "bin/check-hand"
       - "bin/typing-list"
       - "bin/typing-loss"
+      - "bin/typing-origins"
       - "test/check_hand_test.rb"
       - "test/typing_list_test.rb"
       - "test/typing_loss_test.rb"
+      - "test/typing_origins_test.rb"
+      - "test/typing_forecast_test.rb"
+      - "test/typing_impact_test.rb"
+      - "test/typing_receivers_test.rb"
+      # The PR runs changed Shop suites. Reviews compares probe
+      # cases on main, even when the test workflow does not start.
+      - "test/check_hand_shop_test.rb"
+      - "test/draft_helpers_shop_test.rb"
+      - "test/probes/*/cases.rb"
+      - "test/probes/*/*_cases.rb"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
   # job selects checks when ready. A draft publishes no required check.
@@ -74,9 +85,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
+      checked: ${{ steps.preflight.outcome == 'success' }}
       probes: ${{ steps.paths.outputs.probes }}
       notes: ${{ steps.paths.outputs.notes }}
+      standalone: ${{ steps.paths.outputs.standalone }}
       smoke: ${{ steps.paths.outputs.smoke }}
+      probe_smoke: ${{ steps.paths.outputs.probe_smoke }}
+      collection: ${{ steps.paths.outputs.collection }}
       verified: ${{ steps.paths.outputs.verified }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,6 +106,7 @@ jobs:
           tests=true
           probes=true
           verified=true
+          collection=true
           if [ "$EVENT" = pull_request ]; then
             # git quotes a name such as "docs/caf\303\251.rb" unless -z is given,
             # and no rule below would know the quoted one, so each name ends with
@@ -119,9 +135,18 @@ jobs:
               fi
               # Probes are skipped only when every changed file is known not to
               # reach them. bin/probe loads test_helper.rb and what that file
-              # requires, so under test/ the test files alone are known.
+              # requires. The diagnostic constants and init helpers belong
+              # only to the unit tests, which keep their own full routing.
               probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/ISSUE_TEMPLATE/[^/]+\.md\z|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
-              if ! grep -zqvP "$probes_unread" "$paths"; then
+              probes_unread+='|^test/(init_fixture|shop_diagnostics)[.]rb\z'
+              # These commands consume the library or inspect the diff.
+              # Neither bin/probe nor the generator loads them. Keep the
+              # caller tests (including Shop), and keep probes on any
+              # change to their inputs, even in the same pull request.
+              probes_unread+='|^bin/(?:business-shop|changelog|check-hand|lane|typing-list|typing-loss|typing-origins)\z'
+              if grep -zqvP "$probes_unread" "$paths"; then
+                :
+              elif [ "$?" = 1 ]; then
                 probes=false
               fi
               # A push to main that changes verification/ or docs/ alone starts no
@@ -162,57 +187,161 @@ jobs:
                 esac
               done < "$paths"
               echo "smoke=$smoke" >> "$GITHUB_OUTPUT"
+              # Changing the selector or workflow exercises one shard when
+              # the other edits only affect tests or verification jobs.
+              # Keep the ordinary test matrix and collection independent.
+              probe_smoke="$smoke"
+              wiring='^([.]github/workflows/ci[.]yml|test/ci_impact[.]rb)\z'
+              if grep -zqP "$wiring" "$paths"; then
+                checks='^(Archspec[.]rb|test/probes/[^/]+/README[.]md|lean_to_ruby/[^/]+)\z'
+                if grep -zqvP "$wiring|$checks|$probes_unread" "$paths"; then
+                  :
+                elif [ "$?" = 1 ]; then
+                  probe_smoke=true
+                fi
+              fi
+              echo "probe_smoke=$probe_smoke" >> "$GITHUB_OUTPUT"
+
+              # The types of gems and Rails read otherwise beside an installed
+              # collection, and no other job installs one. A change to such a
+              # type once passed here and turned main red, unseen for 90
+              # minutes. The probes and the other tools install none.
+              collected='^(lib|exe)/|^Gemfile(\.lock)?$|^bin/test$|^test/(?!probes/)'
+              if [ "$smoke" = true ] || ! grep -zqP "$collected" "$paths"; then
+                collection=false
+              fi
               # These reporting tools load the library. Neither the library
               # nor probes load them. On a tools-only PR run their tests on
               # this runner before changes can succeed. Keep the ordinary
               # jobs if a command or its test has gone away.
+              targets=false
+              target_missing=false
+              hand_shop=false
               tools=false
               while IFS= read -r -d '' path; do
                 case "$path" in
-                  bin/check-hand|bin/typing-loss|bin/typing-list|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb) tools=true ;;
+                  test/typing_forecast_test.rb|test/typing_impact_test.rb|test/typing_receivers_test.rb|\
+                  verification/targets/typing_forecast.rb|verification/targets/typing_impact.rb|verification/targets/typing_receivers.rb)
+                    tools=true
+                    targets=true
+                    [[ -f "$path" ]] || target_missing=true ;;
+                  verification/targets/README.md|verification/targets/typing_forecast.md|verification/targets/typing_impact.md|verification/targets/typing_receivers.md) continue ;;
+                  test/check_hand_shop_test.rb|test/draft_helpers_shop_test.rb) tools=true; hand_shop=true ;;
+                  bin/check-hand|bin/typing-loss|bin/typing-list|bin/typing-origins|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb|test/typing_origins_test.rb) tools=true ;;
                   docs/*.md|.agents/skills/*/SKILL.md|changelog/unreleased/*.md) continue ;;
                   *) tools=false; break ;;
                 esac
               done < "$paths"
               if [ "$tools" = true ]; then
-                for tool in check-hand typing-loss typing-list; do
+                for tool in check-hand typing-loss typing-list typing-origins; do
                   if [[ ! -f "bin/$tool" || ! -f "test/${tool//-/_}_test.rb" ]]; then
                     tools=false
                     break
                   fi
                 done
               fi
+              # A mixed change can introduce a collection reader in any
+              # suite. A target report and its test must appear together.
+              if [ "$tools" = true ]; then
+                suites=(test/{check_hand,typing_loss,typing_list,typing_origins,check_hand_shop,draft_helpers_shop}_test.rb)
+                # The forecast calls typing-list. Include its test when the
+                # command alone changes, even on branches without the other reports.
+                for name in typing_forecast typing_impact typing_receivers; do
+                  report="verification/targets/$name.rb"
+                  suite="test/${name}_test.rb"
+                  if [[ -f "$report" || -f "$suite" ]]; then
+                    [[ -f "$report" && -f "$suite" ]] || tools=false
+                    suites+=("$suite")
+                  fi
+                done
+                if [ "$target_missing" = true ] || [ "$tools" != true ] || ! ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' "${suites[@]}"; then
+                  tools=false
+                  tests=true
+                  collection=true
+                elif [ "$hand_shop" = true ]; then
+                  echo "hand_shop=true" >> "$GITHUB_OUTPUT"
+                  echo "preflight=true" >> "$GITHUB_OUTPUT"
+                fi
+              fi
               if [ "$tools" = true ]; then
                 tests=false
                 probes=false
+                if [ "$targets" = true ]; then
+                  echo "preflight=true" >> "$GITHUB_OUTPUT"
+                fi
+                # Learning examples still need the Lean job.
+                if [ "$targets" = true ] && [ "$verified" = true ] && ! grep -zqP '^docs/learn/examples/' "$paths"; then
+                  echo "layout=true" >> "$GITHUB_OUTPUT"
+                  verified=false
+                fi
                 echo "tools=true" >> "$GITHUB_OUTPUT"
+              fi
+              # The architecture rules inspect lib and lean_to_ruby. The
+              # derived checker also reads the Shop and probe inputs. Only
+              # skip these jobs for known independent reports and notes.
+              writing='^(docs/.*|changelog/unreleased/[^/]+|[.]agents/skills/[^/]+/SKILL)[.]md\z'
+              if [ "$tools" = true ]; then
+                echo "standalone=true" >> "$GITHUB_OUTPUT"
+              elif grep -zqvP "$writing|$reports" "$paths"; then
+                :
+              elif [ "$?" = 1 ]; then
+                echo "standalone=true" >> "$GITHUB_OUTPUT"
               fi
             fi
           fi
+          if [ "$tests" = false ]; then collection=false; fi
+          if [ "$EVENT" = pull_request ] && [ "$tests" = true ]; then
+            echo "preflight=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "collection=$collection" >> "$GITHUB_OUTPUT"
           echo "probes=$probes" >> "$GITHUB_OUTPUT"
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
+      # What the merge needs beside green CI. It is a notice and no check: a
+      # verdict comes after the run has started, and the runner's own Ruby
+      # reads the change as it is on the pull request. Who merges runs
+      # bin/lane from main.
+      - name: Say how this change goes into main
+        if: github.event_name == 'pull_request'
+        run: |
+          lane=$(ruby bin/lane --diff HEAD^1 HEAD)
+          echo "::notice title=Merge::$(head -n 1 <<< "$lane")"
+          { echo "### Merge"; echo; sed 's/^/    /' <<< "$lane"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        if: steps.paths.outputs.entries == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
+        if: steps.paths.outputs.entries == 'true' || steps.paths.outputs.preflight == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
         with:
           ruby-version: "4.1"
-          bundler-cache: ${{ steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true' }}
+          bundler-cache: ${{ steps.paths.outputs.preflight == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true' }}
       # Fail before the matrices start, even on a Markdown-only PR. The
       # release order would cost one git log per entry and cannot affect validity.
       - name: Check unreleased entries
         if: steps.paths.outputs.entries == 'true'
-        shell: ruby {0}
+        run: ruby bin/changelog check-entries
+      # Validate the generated files and run Scarp on the same checkout
+      # before asking for the test and probe runners. A stale signature
+      # used to fail in seconds while the other jobs ran for minutes.
+      - name: Check signatures before starting the matrices
+        id: preflight
+        if: steps.paths.outputs.preflight == 'true' && !inputs.steep
         run: |
-          load "bin/changelog"
-          bad = Dir["changelog/unreleased/*.md"].flat_map do |path|
-            Changelog.problems(Changelog::Entry.new(name: File.basename(path), text: File.read(path)))
-          end
-          abort bad.join("\n") unless bad.empty?
+          bundle exec rbs-inline --output=sig/generated lib
+          git add --intent-to-add sig
+          git diff --exit-code sig
+          bundle exec rbs -r sigfactory validate
+          bundle exec scarp check --severity-level=hint
       - run: bash verification/check.sh --fast
         if: steps.paths.outputs.layout == 'true'
+      - uses: ./.github/actions/shop-bundle
+        if: steps.paths.outputs.hand_shop == 'true'
+      - name: Test both Shop callers of check-hand
+        if: steps.paths.outputs.hand_shop == 'true'
+        env:
+          SIGFACTORY_CHECKER: scarp
+          SIGFACTORY_FIXTURE: required
+        run: bundle exec bin/test test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb
       # A change to one report can break its callers. Use a fresh Ruby
       # for each so a preceding test cannot supply a missing dependency.
-      - name: Test all three reporting tools
+      - name: Test the reporting tools and their callers
         if: steps.paths.outputs.tools == 'true'
         env:
           SIGFACTORY_CHECKER: scarp
@@ -221,6 +350,10 @@ jobs:
           bundle exec bin/test test/check_hand_test.rb
           bundle exec bin/test test/typing_loss_test.rb
           bundle exec bin/test test/typing_list_test.rb
+          bundle exec bin/test test/typing_origins_test.rb
+          for suite in test/typing_{forecast,impact,receivers}_test.rb; do
+            if [ -f "$suite" ]; then bundle exec bin/test "$suite"; fi
+          done
 
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
@@ -282,7 +415,7 @@ jobs:
   # run here (test/collection_readers.rb); the test job runs the rest the same.
   collection:
     needs: changes
-    if: needs.changes.outputs.tests == 'true' && !(github.workflow == 'CI' && github.event_name == 'pull_request')
+    if: needs.changes.outputs.collection == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -313,7 +446,7 @@ jobs:
   # against them.
   types:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && needs.changes.outputs.checked != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -342,7 +475,7 @@ jobs:
 
   scarp:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && needs.changes.outputs.checked != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -375,7 +508,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 3 || 20 }}
       matrix:
-        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]') }}
+        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.probe_smoke == 'true' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]') }}
     env:
       # A path with .. in it is one that actions/cache refuses with a warning.
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
@@ -406,7 +539,8 @@ jobs:
       # Every row the Reviews workflow kept, since a new case moves the ones
       # after it to another shard, and then what this shard kept before, for
       # a rerun.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: combined
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
           key: probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
@@ -420,6 +554,19 @@ jobs:
           restore-keys: |
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # Only the single wiring job can switch partitions. Read a shard
+      # already published on main if the full cache is still pending.
+      - id: early
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: >-
+          github.workflow == 'CI' && github.event_name == 'pull_request' &&
+          needs.changes.outputs.probe_smoke == 'true' && steps.key.outputs.head == steps.key.outputs.trees &&
+          !startsWith(steps.combined.outputs.cache-matched-key, format('probes-all-{0}-{1}-', hashFiles('bin/probe'), steps.key.outputs.head))
+        continue-on-error: true
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-early-2of12-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-any
+          restore-keys: probes-early-2of12-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-
       # A row that does not parse stops bin/probe, and a kept cache cannot be
       # written again. Without the row, the case runs.
       - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
@@ -428,7 +575,11 @@ jobs:
       # A case that holds here cannot fail the job, so its base does not run
       # (--new-holes), which halves a run that finds no rows. The Reviews
       # workflow runs both sides in full after the merge.
-      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/20 test/probes
+      # Only a wiring PR with unchanged generator inputs and no matching
+      # main cache attempts the early restore. On a clean miss, exercise
+      # the same command with every tenth group from shard zero. Both
+      # Shop and plain groups start at zero. Restore errors retain 0/20.
+      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes ${{ steps.early.outcome == 'success' && steps.early.outputs.cache-matched-key && '--stable-shops --shard 2/12' || steps.early.outcome == 'success' && '--shard 0/200' || format('--shard {0}/20', matrix.shard) }} test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()
@@ -572,13 +723,117 @@ jobs:
           [ "$status" -le 1 ]
           tail -n 1 "$lines" | jq -r '.result | "::notice title=Safe commits::\(.safe) of \(.commits) commits are safe, \(.read) to read"'
 
+  # Run alongside the existing jobs. The fixture owns its bundle and
+  # creates and drops a database on this runner only.
+  business-shop:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true' || needs.changes.outputs.verified == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "3.4.10"
+          bundler-cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/business-shop-bundle
+          key: business-shop-3.4.10-${{ hashFiles('verification/business_shop/Gemfile.lock') }}
+      - working-directory: verification/business_shop
+        env:
+          BUNDLE_GEMFILE: Gemfile
+        run: |
+          bundle config set --local path "$HOME/business-shop-bundle"
+          bundle config set --local frozen true
+          bundle install
+      - run: bundle exec bin/business-shop
+
+  derivation:
+    needs: changes
+    if: needs.changes.outputs.standalone != 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ hashFiles('verification/lean/lean-toolchain') }}
+      - name: Install Lean
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lean" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
+              sh -s -- -y --default-toolchain "$(cat verification/lean/lean-toolchain)"
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile the standalone example in a fresh directory
+        run: |
+          cmp verification/lean/lean-toolchain lean_to_ruby/lean-toolchain
+          if grep -ri sigfactory lean_to_ruby; then exit 1; fi
+          cp -R lean_to_ruby "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP/lean_to_ruby"
+          ruby test.rb
+      - name: Regenerate and compare the derived checker
+        run: |
+          bundle exec ruby verification/semantics/generate.rb
+          git diff --exit-code -- lib/sigfactory/core/derived.rb sig/derived.rbs
+          bundle exec ruby verification/semantics/render_shop_test.rb
+          bundle exec ruby verification/semantics/control_derived.rb
+          bundle exec ruby verification/semantics/compare_derived.rb
+          bundle exec ruby verification/semantics/compare_probes.rb
+      - name: Type check the generated Ruby against the generated signatures
+        run: |
+          export BUNDLE_GEMFILE="$PWD/Gemfile"
+          dir=$(mktemp -d)
+          mkdir "$dir/lib" "$dir/sig"
+          cp lib/sigfactory/core/derived.rb "$dir/lib/"
+          cp sig/derived.rbs "$dir/sig/"
+          cd "$dir"
+          printf 'target :lib do\n  signature "sig"\n  check "lib"\nend\n' > Steepfile
+          bundle exec scarp check --severity-level=hint
+          bundle exec steep check -j 1
+
+  architecture:
+    needs: changes
+    if: needs.changes.outputs.standalone != 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/verification/architecture/Gemfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "3.4.10"
+          bundler-cache: true
+      - run: bundle exec ruby verification/architecture/check.rb
+
   # A skipped check counts as success. Never give a draft the required
   # name, even when it runs after ready_for_review on the same commit.
   # Every ready run reports CI passed, including on failed dependencies.
   passed:
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Awaiting review readiness' || 'CI passed' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, test, collection, types, scarp, probes, verified]
+    needs: [changes, test, collection, types, scarp, probes, verified, business-shop, architecture, derivation]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

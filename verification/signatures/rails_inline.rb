@@ -18,6 +18,7 @@ module RailsInline
       raise ArgumentError, "#{path}: #{tree.errors.first.message}" unless tree.success?
 
       @path = path
+      @text = text
       @encoding = tree.source.encoding
       @constants = constants
       index_constants(tree.value) if constants
@@ -189,18 +190,35 @@ module RailsInline
 
     def attribute(node, owner, eigen, hidden, access)
       line = node.location.end_line
-      return unless @comments[line]&.trailing? && @types.key?(line)
-      return unless node.arguments&.arguments&.one?
-      argument = node.arguments.arguments.first
-      return unless Prism::SymbolNode === argument || Prism::StringNode === argument
+      comment = @comments[line]
+      return unless comment&.trailing? && @types.key?(line)
+      return unless @text.byteslice(node.location.end_offset...comment.location.start_offset).strip.empty?
 
-      name = argument.unescaped
-      type = @types.delete(line)
-      key = "#{owner}#{'::<<self' if eigen}##{name}"
+      arguments = node.arguments&.arguments
+      return unless arguments && !arguments.empty? && arguments.all? { Prism::SymbolNode === _1 || Prism::StringNode === _1 }
+
+      type, result = attribute_types(@types.delete(line))
       visibility = hidden ? :nodoc : access
       visibility = :unknown if @dynamic || owner.empty?
-      record(node, key, visibility, ["() -> #{type}"], :reader) unless node.name == :attr_writer
-      record(node, "#{key}=", visibility, ["(#{type}) -> #{type}"], :writer) unless node.name == :attr_reader
+      arguments.each do |argument|
+        key = "#{owner}#{'::<<self' if eigen}##{argument.unescaped}"
+        record(node, key, visibility, ["() -> #{result}"], :reader) unless node.name == :attr_writer
+        record(node, "#{key}=", visibility, ["(#{type}) -> #{result}"], :writer) unless node.name == :attr_reader
+      end
+    end
+
+    # A trailing annotation is a type, not a method signature. Exclude
+    # trailing documentation and group a union or intersection after ->.
+    def attribute_types(text)
+      type = RBS::Parser.parse_type(text, require_eof: true)
+      return [text, text] unless type
+
+      source = type.location.source
+      grouped = RBS::Types::Union === type || RBS::Types::Intersection === type
+      [source, grouped ? "(#{source})" : source]
+    rescue RBS::ParsingError
+      # Keep the original input for the invalid signature report.
+      [text, text]
     end
   end
 end

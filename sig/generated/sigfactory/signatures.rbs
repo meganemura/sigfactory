@@ -1749,6 +1749,12 @@ module Sigfactory
       # : (String) -> Facts::Namespace?
       def namespace_named: (String) -> Facts::Namespace?
 
+      # A collection can describe both classes but omit the delegation.
+      # Consult their runtime methods without reopening the message itself.
+      # @rbs name: String
+      # : (String) -> Facts::Namespace?
+      def mailer_namespace: (String) -> Facts::Namespace?
+
       # The first patch of the facts with the name, nil when there is none,
       # from an index as namespace_named keeps one.
       # @rbs name: String
@@ -1869,6 +1875,14 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> bool
       def expanded_owner?: (String) -> bool
+
+      # A controller can have route parameters without a view class.
+      # Its instance helpers needs the same view as its class method.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs source: String?
+      # : (String, bool, String?) -> bool
+      def answers_on?: (String, bool, String?) -> bool
 
       # Whether the class is a controller whose `helpers` gives a view of
       # its own (Reflect::ControllerHelpers), one that sigfactory writes a
@@ -2587,8 +2601,9 @@ module Sigfactory
       # @rbs singleton: bool
       # @rbs method: String
       # @rbs but: Array[String] -- the classes and modules that do not count
-      # : (String, bool, String, ?but: Array[String]) -> bool
-      def library_above?: (String, bool, String, ?but: Array[String]) -> bool
+      # @rbs endpoint: bool -- the route runs the helper on a Grape endpoint
+      # : (String, bool, String, ?but: Array[String], ?endpoint: bool) -> bool
+      def library_above?: (String, bool, String, ?but: Array[String], ?endpoint: bool) -> bool
 
       # Whether a library adds the method to a class or module of Ruby's own
       # that an object which runs the owner's answers from, as Active Support
@@ -3373,7 +3388,9 @@ module Sigfactory
       # : () -> Array[String]
       def endpoint_names: () -> Array[String]
 
-      # The routes whose block reads a param with a type.
+      # Allocate route numbers from the booted inputs. The checker sees
+      # those inputs too, but not which keys later writes disqualified.
+      # Dropping a route here would shift every following self annotation.
       # : () -> Array[Facts::EndpointInput]
       def endpoint_inputs: () -> Array[Facts::EndpointInput]
 
@@ -3990,6 +4007,13 @@ module Sigfactory
 
       # : () -> Array[String]
       def mixins: () -> Array[String]
+
+      # sigfactory can give a generic module no argument but untyped, and
+      # RBS would read that one in place of the argument a signature of the
+      # app's own gives it. So where the module is mixed in by a signature,
+      # the line is left to that signature.
+      # : (String, Symbol) -> String?
+      def mixin_line: (String, Symbol) -> String?
 
       # The lines that take the type of a route helper away from a test where
       # another method may answer the name first (Writer#ahead_of_routes). A

@@ -165,8 +165,8 @@ module Sigfactory
     # does any call, since it may hand them on. `proc { }` straight in the body
     # of a class is no name where no text gives a class another `proc`.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[Prism::Node]
-    def self.handlers: (Prism::Node) -> Array[Prism::Node]
+    # : (Prism::Node, ?entities: Set[String]) -> Array[Prism::Node]
+    def self.handlers: (Prism::Node, ?entities: Set[String]) -> Array[Prism::Node]
 
     # Each `proc { }` and `lambda { }` that the body of a class or a module
     # runs itself, so on the class. In a def or a block self may be any object,

@@ -91,18 +91,59 @@ module RailsInlineOrigins
       row.merge(entry.slice(:path, :line, :types))
     end
   end
+
+  # Search all definitions, including files where the last annotation
+  # disappeared. An unchanged comment and an unchanged body are separate facts.
+  def self.compare(rows, source, target)
+    before = RailsInline::Snapshot.index(source.rows)
+    after = RailsInline::Snapshot.index(target.rows)
+    rows.map do |row|
+      next row unless row.fetch(:commit) == source.sha
+
+      id = [row.fetch(:path), row.fetch(:source)]
+      definitions = before.fetch(id)
+      entry = definitions.first
+      matches = after.fetch(id, [])
+      body = definitions.one? ? RailsInline::Snapshot.compare(entry, after) : :ambiguous
+      result = {commit: target.sha, body:, annotation: annotation(row.fetch(:types), matches)}
+      result.merge!(matches.first.slice(:line, :types)) if matches.one?
+      if body == :same
+        result[:local_calls] = RailsInline.local_calls(entry, before, after)
+        result[:local_constants] = RailsInline.local_constants(entry, source.constants, target.constants)
+      end
+      row.merge(comparison: result)
+    end
+  end
+
+  def self.annotation(types, matches)
+    return :absent if matches.empty?
+    return :ambiguous unless matches.one?
+
+    other = matches.first
+    return :unannotated if other.fetch(:types).empty?
+    return :invalid unless other.fetch(:invalid).empty?
+
+    other[:types] == types ? :same : :changed
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby rails_inline_origins.rb [RAILS_REPO]" if ARGV.size > 1
+  abort "Usage: ruby rails_inline_origins.rb [RAILS_REPO [TARGET]]" if ARGV.size > 2
   require_relative "../../lib/sigfactory"
   rows = RailsInlineOrigins.report(Sigfactory::Contracts.shipped)
-  if ARGV.first
-    rows.map { _1.fetch(:commit) }.uniq.each do |sha|
-      snapshot = RailsInline::Snapshot.new(ARGV.first, sha)
+  repo, ref = ARGV
+  if repo
+    sources = rows.map { _1.fetch(:commit) }.uniq.map do |sha|
+      snapshot = RailsInline::Snapshot.new(repo, sha, local_calls: !!ref, local_constants: !!ref)
       raise "Wrong Rails commit" unless snapshot.sha == sha
 
       rows = RailsInlineOrigins.locate(rows, snapshot)
+      snapshot
+    end
+    if ref
+      paths = rows.map { _1.fetch(:path) }.to_set
+      target = RailsInline::Snapshot.new(repo, ref, paths:, local_constants: true)
+      sources.each { |source| rows = RailsInlineOrigins.compare(rows, source, target) }
     end
   end
   puts JSON.pretty_generate(rows)

@@ -9,6 +9,9 @@
 # core and standard library signatures alone (unconditional), and a
 # method typed only while they hold is conditional. A contract with no
 # such sentence stands on reviewed bodies alone and is not withdrawn.
+# The split counts names. A retained name can change from a value to
+# void. gem_results compares the saved result spellings separately,
+# including when the measure also counts methods from own_results.rb.
 #
 #   ruby verification/targets/gamma_split.rb <app> <output folder> [--measure gem|own] [--each]
 #
@@ -45,7 +48,14 @@ module GammaSplit
   # says. Each is a string literal, because sigfactory reads the config
   # without running it (Plain.withdrawn).
   def self.withdraw(text, sentences)
-    lines = sentences.map { "Sigfactory.does_not_hold #{_1.inspect}\n" }
+    # Some guards search all source text for names such as ERB, even
+    # in a string. Keep the withdrawal itself from introducing those
+    # names into the project that the next run checks.
+    lines = sentences.map do |sentence|
+      points = sentence.codepoints.map { _1.to_s(16) }.join(" ")
+      literal = points.empty? ? '""' : %Q{"\\u{#{points}}"}
+      "Sigfactory.does_not_hold #{literal}\n"
+    end
     text = "#{text}\n" unless text.empty? || text.end_with?("\n")
     text + lines.join
   end
@@ -103,6 +113,33 @@ module GammaSplit
     gem | JSON.parse(File.read("#{work}/typed.json")).fetch("methods").keys
   end
 
+  # Keep a missing decision apart from a decision to leave a result
+  # untyped. A type with the same spelling can still depend on a
+  # different interface or on a different set of premises.
+  def self.results(dir)
+    rows = JSON.parse(File.read("#{dir}/.sigfactory/results.json")).fetch("methods")
+    rows.to_h do |row|
+      key = [row.fetch("owner"), row.fetch("singleton"), row.fetch("name")]
+      [key, row["type"]]
+    end
+  end
+
+  def self.result_changes(full, bare)
+    shared = full.keys & bare.keys
+    typed = shared.select { full[_1] && bare[_1] }
+    changed = typed.reject { full[_1] == bare[_1] }
+    {
+      "removed_places" => (full.keys - shared).size,
+      "added_places" => (bare.keys - shared).size,
+      "lost_type" => shared.count { full[_1] && !bare[_1] },
+      "gained_type" => shared.count { !full[_1] && bare[_1] },
+      "same_spelling" => typed.size - changed.size,
+      "stayed_void" => typed.count { full[_1] == "void" && bare[_1] == "void" },
+      "changed_spelling" => changed.size,
+      "changed_to_void" => changed.count { bare[_1] == "void" }
+    }
+  end
+
   # The hypotheses the app lists in `sigfactory assumed`: the ones its
   # types can stand on.
   def self.listed(app, all)
@@ -130,6 +167,7 @@ module GammaSplit
       end
     end
     result = { "measure" => measure, "hypotheses" => all.size }.merge(split(full, bare, one))
+    result["gem_results"] = result_changes(results("#{work}/full/app"), results("#{work}/bare/app"))
     File.write("#{work}/split.json", JSON.pretty_generate(result))
     puts JSON.pretty_generate(result.except("methods"))
   end

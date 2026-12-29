@@ -1,0 +1,1 @@
+- Accept a Symbol in where and where.not for a string column while retaining diagnostics on writes.

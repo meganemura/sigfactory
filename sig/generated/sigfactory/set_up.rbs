@@ -46,6 +46,29 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
+    # A setup in a different file may replace the helper or its
+    # constructor before the example runs. A dynamic stub can name
+    # either. Treat receive as a matcher only with RSpec in use.
+    # : (Array[String], String, String, rspec: bool, ?constructor: bool) -> bool
+    def self.helper_stubbed?: (Array[String], String, String, rspec: bool, ?constructor: bool) -> bool
+
+    # A new inherited from an application superclass may be a factory
+    # returning an unrelated object. Do not rely on a synthesized .new
+    # declaration when that lookup has changed.
+    # : (Facts, String) -> bool
+    def self.ordinary_new?: (Facts, String) -> bool
+
+    # A top-level test can have the same last name as a test nested
+    # under a constant. A reference elsewhere, including one in a
+    # module body, could reopen the test or make a subclass.
+    # : (Array[String], String) -> bool
+    def self.single_helper_owner?: (Array[String], String) -> bool
+
+    # A helper with one constructor expression can use the result already
+    # checked at that call. Never guess a class from the helper's name.
+    # : (String) -> Array[[String, String, Prism::CallNode]]
+    def self.constructors: (String) -> Array[[ String, String, Prism::CallNode ]]
+
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).
     KEEPS: Set[Symbol]

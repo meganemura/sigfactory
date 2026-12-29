@@ -1,0 +1,1 @@
+- A plain class that delegates to its own `@attributes` no longer takes the types away from model columns.

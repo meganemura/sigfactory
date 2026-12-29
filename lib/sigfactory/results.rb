@@ -404,6 +404,12 @@ module Sigfactory
           next decision.with(type: nil, reason: "#{class_unforwarded[key]}, so sigfactory leaves its result untyped") if class_unforwarded.key?(key)
 
           target = class_forwards.fetch(key, nil) or next decision
+          # Delegation generates an assignment. Its value is the argument,
+          # even when the instance writer returns something else.
+          if decision.name.match?(/\A[a-zA-Z_]\w*=\z/)
+            next decision.with(type: nil, reason: "the class writer returns its argument, whose type is unknown")
+          end
+
           forwarded(decision, target, final.fetch([target[0], target[1], false], nil))
         end #: Array[Decision]
       end

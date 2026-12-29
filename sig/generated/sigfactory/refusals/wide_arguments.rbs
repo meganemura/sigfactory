@@ -145,6 +145,13 @@ module Sigfactory
     # : (Diagnostic, Call, Hash[String, String], Prism::KeywordHashNode | Prism::HashNode, Array[Prism::Node]) -> [Diagnostic, (Call | Read)?]?
     def pairs: (Diagnostic, Call, Hash[String, String], Prism::KeywordHashNode | Prism::HashNode, Array[Prism::Node]) -> [ Diagnostic, (Call | Read)? ]?
 
+    # ImmutableString#serialize passes a Symbol's name to the database.
+    # A write can expose the Symbol itself through before_type_cast.
+    # @rbs call: Call
+    # @rbs name: String
+    # : (Call, String) -> bool
+    def string_predicate?: (Call, String) -> bool
+
     # How one pair stands to what the call takes under its key.
     # @rbs diagnostic: Diagnostic
     # @rbs call: Call

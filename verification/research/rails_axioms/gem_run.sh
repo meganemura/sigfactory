@@ -10,7 +10,7 @@
 # its own: the measure is what sigfactory derives without one.
 set -u
 co=$1; run=$2; app=$3
-export LANG=C.UTF-8 RAILS_ENV=test CI=true
+export LANG=C.UTF-8 RAILS_ENV=test CI=true SIGFACTORY_ALLOW_BOOT=1
 /usr/bin/rm -rf "$run"; mkdir -p "$run"
 cd "$app"
 /usr/bin/rm -rf .sigfactory/results.json sig/sigfactory

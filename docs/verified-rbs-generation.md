@@ -5,6 +5,64 @@ The [research goals](goals.md) measure how much Rails code a developer can check
 and rename with confidence. This work asks what justifies each generated type
 and whether the generator discarded information it could have kept.
 
+## Comparing inference with Core Ruby
+
+With body inference enabled, `sigfactory rbs` compares typed instance
+variables and method returns after the inference rounds settle. It keeps
+the existing decisions. Run `sigfactory assumed --derived` to repeat that
+comparison and restore the previous signatures afterwards. Add `--json`
+for one record per rule with counts and individual decisions. This can
+take as long as generating the signatures.
+
+The denominator includes every typed decision for that rule, including
+singleton methods. The current comparison supplies no named hypotheses or
+Steep site types to the derivation. The decisions being compared can still
+come from Steep. A match requires the derived spelling to parse as an RBS
+type and equal the existing spelling. For example, a write of an integer
+can leave the variable with type `nil | ::Integer` because an earlier read
+can see `nil`. That does not confirm a decision of `::Integer`.
+
+A singleton method, a missing query or a refusal is unconfirmed. A
+`havoc` means that the translation includes effects the rule cannot
+account for. A spelling difference alone does not decide which type is
+right. The report concerns inferred decisions before writing. It does
+not certify the complete generated signature tree.
+
+[DeriveRbs.lean](../verification/lean/DeriveRbs.lean) relates values from
+Core Ruby executions to RBS types and their printed form. The theorems
+assume the stated invariants on the heap, library steps, reachability
+and expression typing. [DeriveShop.lean](../verification/lean/DeriveShop.lean)
+constructs executions satisfying the premises. The gem runs Ruby generated
+from the Lean definitions. Translating Prism trees, building reachability
+tables, compiling Lean to Ruby, parsing RBS and relating the model to the
+Ruby VM remain outside the proof. See the [comparison commands](../verification/semantics/README.md)
+for the checks on these boundaries.
+
+### Comparing one edit
+
+Run `sigfactory assumed --derived --line-premises --json` on both
+revisions. The first two records are the ordinary comparison. The next
+two assume that opaque operations at the named lines preserve types.
+This assumption supplies no return value. Parse failures and unresolved
+superclasses can still prevent a match. A conditional match is a question
+for review. It never changes the signature.
+
+For example, in the [one-line experiment](../verification/semantics/line_change.rb),
+an opaque call in `Cart#touch` blocks both `Cart#price` and `Cart#label`.
+Replacing it with `nil` in the fixture gives two ordinary matches while
+the types of those methods stay fixed. The earlier report identifies a
+limitation of the checker. It does not imply that either method calls
+`touch` or that removing a call in a real application is safe.
+
+Separately, a change to a result type can affect the tests. With
+`Sigfactory.check_tests = true`, compare both `sigfactory check --json
+--no-baseline` and `sigfactory assumed --json`. A call on a possibly
+absent value inside a test can appear only in the latter. In the
+[Shop example](../verification/semantics/shop_change.rb), a shipping
+code that can now be nil puts the model's `upcase` in the check and the
+test's `upcase` in the assumptions. Review whether the test can reach
+the nil case. Neither safe navigation call needs that premise.
+
 ## Current scope
 
 Start with `bundle exec ruby verification/lean/selection_test.rb`. The shop

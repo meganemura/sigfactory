@@ -19,6 +19,9 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [22 — When does a type have to go, instead of getting one more rule?](2026-12/22.md)
 - [December](2026-12/) · [23 — What can a signature say when the class is not known?](2026-12/23.md)
 - [December](2026-12/) · [25 — Places grew, names did not, and what an application keeps to](2026-12/25.md) · [24 — Which count is the number, and how far can one day go?](2026-12/24.md)
+- [December](2026-12/) · [26 — Where can a written type break?](2026-12/26.md)
+- [December](2026-12/) · [27 — How much of an edit can generation skip?](2026-12/27.md)
+- [December](2026-12/) · [28 — Why did one delegate suppress column readers?](2026-12/28.md)
 
 ## How to add an entry
 

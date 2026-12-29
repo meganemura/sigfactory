@@ -1,0 +1,1 @@
+- Keep dynamic dispatch unresolved when a missing table key, a changed local, a late constant or a method query can change the result.

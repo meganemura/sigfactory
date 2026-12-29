@@ -4,7 +4,7 @@ Paste the prompt below at the root of your Rails repository. You can stop
 early and keep the private results. The [typing skill](../.agents/skills/sigfactory-type-app/SKILL.md)
 and [issue form](../.github/ISSUE_TEMPLATE/tried-on-my-app.md) come from the same checkout.
 
-Use Ruby 3.4 or newer. Before isolation, cache the locked gems for your platform
+Use Ruby 4.0 or newer. Before isolation, cache the locked gems for your platform
 and the checkout’s Steep 2.2.x dependencies outside the app. Fetch trusted
 archives and verify checksums without running the app. Point BUNDLE_CACHE_PATH
 at that cache and set BUNDLE_NO_PRUNE=true so Bundler keeps the checker gems.
@@ -22,6 +22,7 @@ the tool and required checker changes in this copy. Record and freeze those vers
 Put $src/exe on PATH. Verify bundle info sigfactory --path resolves to $src.
 Use an existing RBS collection if configured. Load and verify the schema in the
 disposable test database before running bundle exec sigfactory init for a new setup.
+By pasting this I allow sigfactory to start the app in this copy: run bundle exec sigfactory allow there.
 If setup fails, report the blocker and elapsed time privately and clean up.
 
 Follow $src/.agents/skills/sigfactory-type-app/SKILL.md with its stage and ETA updates.

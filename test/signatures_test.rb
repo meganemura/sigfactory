@@ -37,7 +37,7 @@ class SignaturesTest < Minitest::Test
       { "controller" => name, "templates" => "bot", "partials" => "bot" }
     end
     routes = rows.map { { "controller" => _1.fetch("controller"), "names" => ":id", "parameters" => "RouteParams" } }
-    facts = Shop.facts.with(expansions: (Shop.facts.expansions || {}).merge("controller_renders" => rows, "route_parameters" => routes))
+    facts = Shop.facts.with(expansions: (Shop.facts.expansions || {}).merge("controller_renders" => rows, "route_parameters" => routes, "controller_helpers" => [{ "controller" => "LocalController" }]))
     outlines = Sigfactory::Outline.of("class LocalController; end")
     writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, outlines)
     assert writer.controller_renders?("LocalController")
@@ -45,6 +45,8 @@ class SignaturesTest < Minitest::Test
     refute writer.controller_renders?("Order")
     assert writer.route_parameters?("LocalController")
     refute writer.route_parameters?("EngineController")
+    assert writer.answers_on?("LocalController", false, "ActionController::StrongParameters")
+    refute writer.answers_on?("LocalController", false, "ActionController::Helpers")
   end
 
   # What the signatures would be if the app's own files were these.
@@ -59,6 +61,28 @@ class SignaturesTest < Minitest::Test
     end
   end
 
+  # Compare the names in the actual checker annotations with the
+  # declarations read or written for the same application.
+  def test_the_shop_declares_the_receivers_named_in_checker_annotations
+    declared = Sigfactory::Declarations.read(Shop::DIR, [Shop.library])
+    readers = Sigfactory::Signatures.known(Shop.facts, declared, Shop.outlines, checking: true)
+    texts = Shop.checked.to_h do |path|
+      source = File.read(File.join(Shop::DIR, path))
+      [path, Sigfactory::Implements.annotate(source, *readers, path)]
+    end
+    written.each_value { |text| declared.add(RBS::Parser.parse_signature(text).last) }
+    names = texts.flat_map do |path, text|
+      text.lines.flat_map do |line|
+        note = line[/# @(?:implements |type self: )(.+)$/, 1]
+        next [] unless note
+
+        note.scan(/::[A-Z_]\w*(?:::[A-Z_]\w*)*/).map { |name| [path, name.delete_prefix("::")] }
+      end
+    end
+    refute_empty names
+    assert_empty names.reject { |_, name| declared.declared?(name) }
+  end
+
   # The endpoints of a Grape API, in RBS alone: a class for each set of
   # helpers, one that answers every helper for the blocks a note has no
   # place in, and one for each route whose params have types.
@@ -70,9 +94,9 @@ class SignaturesTest < Minitest::Test
       places: [["app/api/orders_api.rb", 3, 0], ["app/api/orders_api.rb", 9, 0], ["app/api/health_api.rb", 2, 1]].map { |path, line, set| Sigfactory::Facts::EndpointPlace.new(path: path, line: line, helpers: set) },
       files: ["app/api/orders_api.rb"],
       scopes: ["OrdersApi"],
-      inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
+      inputs: [Sigfactory::Facts::EndpointInput.new(declared: true, path: "app/api/orders_api.rb", line: 9, reason: nil,
         params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
-        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
+        Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
       entities: [], answering: []
     )
     facts = Shop.facts.with(endpoints: endpoints)
@@ -117,14 +141,39 @@ class SignaturesTest < Minitest::Test
       class ::Sigfactory::Endpoints::Route1 < ::Sigfactory::Endpoints::Helpers1
         %a{pure}
         def params: () -> ::Sigfactory::Endpoints::Params1
+        def declared: (::Sigfactory::Endpoints::Params1) -> ::Sigfactory::Endpoints::Params1
       end
     RBS
     left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
     assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
+    replaced = { "Grape::Endpoint#declared" => "extras/late.rb:2" }
+    refute_includes written_with(app, facts: facts, written: replaced).fetch("_endpoints.rbs"), "def declared:"
     # What another text of the app writes takes the type of its key, or all.
     late = { "Grape::Endpoint#params id" => "extras/late.rb:2" }
     assert_includes written_with(app, facts: facts, written: late).fetch("_endpoints.rbs"), "def []: (:note | \"note\") -> ::String?\n"
     refute_includes written_with(app, facts: facts, written: { "Grape::Endpoint#params *" => "lib/late.rake:2" }).fetch("_endpoints.rbs"), "Params1"
+    # A route still needs its helpers after losing its last typed key.
+    # The next route must keep its own number and its own parameter.
+    first, second = endpoints.inputs
+    first = first.with(params: first.params.take(1))
+    second = second.with(reason: nil, params: [param.call("other", "::String", false)])
+    pair = facts.with(endpoints: endpoints.with(inputs: [first, second]))
+    Dir.mktmpdir do |dir|
+      app.each { Probe.write(dir, _1, _2) }
+      declared = Sigfactory::Declarations.read(dir, [Shop.library])
+      _, _, receiver = Sigfactory::Signatures.known(pair, declared, Shop.outlines, checking: true)
+      pair.endpoints.inputs.each.with_index(1) do |route, number|
+        assert_equal "::Sigfactory::Endpoints::Route#{number}", receiver.call("<endpoint:#{route.path}:#{route.line}>")
+      end
+    end
+    { "*" => [], "id" => [2], "other" => [1], "absent" => [1, 2] }.each do |key, typed|
+      text = written_with(app, facts: pair, written: { "Grape::Endpoint#params #{key}" => "script/log.rb:2" }).fetch("_endpoints.rbs")
+      [1, 2].each do |number|
+        parent = number == 1 ? "Sigfactory::Endpoints::Helpers1" : "Grape::Endpoint"
+        assert_includes text, "class ::Sigfactory::Endpoints::Route#{number} < ::#{parent}\n"
+        assert_equal typed.include?(number), text.include?("class ::Sigfactory::Endpoints::Params#{number} "), key
+      end
+    end
     reasons = written_with(app, facts: facts, untyped: true, written: late).map { |_, row| "#{row.subject}: #{row.reason}" }
     assert_includes reasons, "params[:id]: extras/late.rb:2 writes it"
     assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
@@ -209,6 +258,26 @@ class SignaturesTest < Minitest::Test
     selects = order.scan(/^  def (?:self\.)?select: \(:id key, \*\((:id \| [^)]*)\) columns\) -> (.*)\n +\| \(\*\(.*\)\) -> untyped$/)
     assert_equal [either, "::Order::ActiveRecord_Relation", "::Order::ActiveRecord_AssociationRelation", "::Order::ActiveRecord_AssociationRelation"], selects.map(&:last)
     selects.each { |columns, _| refute_includes columns, "::String" }
+  end
+
+  def test_enum_database_default_only_changes_the_old_side
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(attributes: model.attributes.map { |a| a.name == "status" ? a.with(original: "::Integer") : a })
+    end
+    facts = Shop.facts.with(models: models)
+    order = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs")
+    labels = '"pending" | "paid" | "shipped"'
+    current = "(#{labels})?"
+    previous = "(#{labels} | ::Integer)?"
+    assert_includes order, "def status: () -> #{current}"
+    %w[status_was status_previously_was status_in_database status_before_last_save].each do |name|
+      assert_includes order, "def #{name}: () -> #{previous}"
+    end
+    %w[status_change status_change_to_be_saved status_previous_change saved_change_to_status].each do |name|
+      assert_includes order, "def #{name}: () -> [#{previous}, #{current}]?"
+    end
   end
 
   # One text that reads a value from before a change takes the type of the
@@ -341,6 +410,20 @@ class SignaturesTest < Minitest::Test
         def self.prepended: (?untyped base) ?{ () [self: singleton(::ShippingQuote)] -> untyped } -> untyped
       end
     RBS
+  end
+
+  def test_a_shared_api_concern_runs_on_each_api_class
+    concern = Shop.facts.namespace("Labelled").with(name: "Defaults", self_type: "Grape::API", defined_methods: [])
+    hosts = %w[BooksApi MapsApi].map do |name|
+      Shop.facts.namespace("ShippingQuote").with(name: name, superclass: "Grape::API", includes: ["Defaults"], prepends: [])
+    end
+    app = Shop.app_signatures.merge("sig/grape.rbs" => "module Grape\n  class API\n  end\nend\n")
+    write = lambda do |classes|
+      facts = Shop.facts.with(namespaces: Shop.facts.namespaces + [concern, *classes])
+      written_with(app, facts: facts).fetch("defaults.rbs")
+    end
+    assert_includes write.call(hosts.reverse), "[self: singleton(::BooksApi) | singleton(::MapsApi)]"
+    assert_includes write.call(hosts.take(1)), "[self: singleton(::BooksApi)]"
   end
 
   def test_a_concern_runs_its_included_block_on_the_class_that_includes_it

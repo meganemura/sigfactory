@@ -276,6 +276,8 @@ class ParametersTest < Minitest::Test
       { "item" => reason } == found || ({ "item" => "::Integer" } == found ? false : flunk(found.inspect))
     end
     %w[stow initialize].each do |name|
+      refute opened.(name, 2, "RSpec.describe(Crate) do\n  let(:item) { super() }\nend")
+      assert opened.(name, 2, "RSpec.describe(Crate) do\n  let(:item) { super(5) }\nend")
       ["module Loud\n  def #{name}(x) = super(5)\nend", "module Loud\n  def #{name}(x) = super\nend", "class Case < pick(Crate)\n  def #{name}(x) = super(5)\nend",
        "Class.new(Crate) do\n  def #{name}(x) = super(5)\nend", "class << crate\n  def #{name}(x) = [1].each { super(_1) }\nend",
        "class Other\n  def crate.#{name}(x) = super(5)\nend", "class Case < Crate\n  define_method(name) { |x| super(5) }\nend"].each do |text|

@@ -2259,6 +2259,9 @@ module Sigfactory
         return application_object? if name == Facts::APPLICATION_OBJECT
         return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
         return true if @facts.views.any? { "#{Templates::VIEWS}#{_1.owner}" == "::#{name}" }
+        if name.start_with?("Sigfactory::Views::") && name.end_with?("::HelperProxy")
+          return true if controller_helpers?(name.delete_prefix("Sigfactory::Views::").delete_suffix("::HelperProxy"))
+        end
         return !@facts.tested_view.nil? if name == TESTED_VIEW
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
@@ -2809,6 +2812,14 @@ module Sigfactory
       #: (String) -> Facts::Namespace?
       def namespace_named(name) = (@namespaces_by_name ||= @facts.namespaces.reverse.to_h { [_1.name, _1] })[name]
 
+      # A collection can describe both classes but omit the delegation.
+      # Consult their runtime methods without reopening the message itself.
+      # @rbs name: String
+      #: (String) -> Facts::Namespace?
+      def mailer_namespace(name)
+        namespace_named(name) || (@facts.outside || []).find { _1.namespace.name == name }&.namespace
+      end
+
       # The first patch of the facts with the name, nil when there is none,
       # from an index as namespace_named keeps one.
       # @rbs name: String
@@ -2982,6 +2993,18 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> bool
       def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner) || controller_helpers?(owner)
+
+      # A controller can have route parameters without a view class.
+      # Its instance helpers needs the same view as its class method.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs source: String?
+      #: (String, bool, String?) -> bool
+      def answers_on?(owner, singleton, source)
+        return controller_helpers?(owner) if source == "ActionController::Helpers"
+
+        model_made?(owner, singleton) || (singleton ? controller_helpers?(owner) : expanded_owner?(owner) || inherits_in_core?(owner))
+      end
 
       # Whether the class is a controller whose `helpers` gives a view of
       # its own (Reflect::ControllerHelpers), one that sigfactory writes a
@@ -4545,12 +4568,17 @@ module Sigfactory
       # @rbs singleton: bool
       # @rbs method: String
       # @rbs but: Array[String] -- the classes and modules that do not count
-      #: (String, bool, String, ?but: Array[String]) -> bool
-      def library_above?(owner, singleton, method, but: [])
+      # @rbs endpoint: bool -- the route runs the helper on a Grape endpoint
+      #: (String, bool, String, ?but: Array[String], ?endpoint: bool) -> bool
+      def library_above?(owner, singleton, method, but: [], endpoint: false)
         side = singleton ? :singleton : :instance #: Symbol
         held = holders.fetch([owner, side], Set.new).to_a
         outer = singleton ? [] : mixed_outside(owner) #: Array[[String, Symbol]]
-        return true if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
+        if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
+          return true unless endpoint
+
+          outer << [ENDPOINT, :instance]
+        end
 
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
         above.uniq.any? { |name, kind| !but.include?(name) && outside?(name) && answers?(name, kind, method) }
@@ -5751,7 +5779,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (singleton ? controller_helpers?(owner) : expanded_owner?(owner) || inherits_in_core?(owner))
+              next unless answers_on?(owner, singleton, member.answered_by)
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -6120,12 +6148,15 @@ module Sigfactory
         end
       end
 
-      # The routes whose block reads a param with a type.
+      # Allocate route numbers from the booted inputs. The checker sees
+      # those inputs too, but not which keys later writes disqualified.
+      # Dropping a route here would shift every following self annotation.
       #: () -> Array[Facts::EndpointInput]
       def endpoint_inputs
         return [] if endpoint_names.empty? || !known?(MAPPING)
 
-        settled_inputs.select { |input| input.params.any?(&:type) }
+        inputs = @facts.endpoints&.inputs || []
+        settled_inputs.each_with_index.filter_map { |input, index| input if inputs.fetch(index).params.any?(&:type) }
       end
 
       # What the booted app says of each route's params, less what another
@@ -6155,9 +6186,15 @@ module Sigfactory
         mapping = "::#{MAPPING}#{"[#{arguments.join(", ")}]" if arguments.any?}"
         endpoint_inputs.each.with_index(1).map do |input, number|
           place = @facts.endpoints&.places&.find { _1.path == input.path && _1.line == input.line }
+          parent = endpoint_names.fetch(place&.helpers || 0)
+          # Without a typed key, inherit the ordinary params method.
+          next "class ::#{ROUTE}#{number} < ::#{parent}\nend\n" unless input.params.any?(&:type)
+
           reads = input.params.filter_map { |param| "(:#{param.name} | \"#{param.name}\") -> #{param.type}#{"?" if param.nil}" if param.type }
+          params = "::Sigfactory::Endpoints::Params#{number}"
+          copy = input.declared && !@written["Grape::Endpoint#declared"] ? "  def declared: (#{params}) -> #{params}\n" : ""
           "class ::Sigfactory::Endpoints::Params#{number} < #{mapping}\n  %a{pure}\n  def []: #{[*reads, "(untyped key) -> untyped"].join("\n        | ")}\nend\n\n" \
-            "class ::#{ROUTE}#{number} < ::#{endpoint_names.fetch(place&.helpers || 0)}\n  %a{pure}\n  def params: () -> ::Sigfactory::Endpoints::Params#{number}\nend\n"
+            "class ::#{ROUTE}#{number} < ::#{parent}\n  %a{pure}\n  def params: () -> #{params}\n#{copy}end\n"
         end
       end
 
@@ -6626,7 +6663,7 @@ module Sigfactory
         # so the scope reaches the class and its relations too.
         return "the scope of an association that holds #{target} may group" if subjects.include?("grouped proxy")
 
-        if (path = @written[GroupedScopes::KEY])
+        if (path = @written[GroupedScopes::KEY] || @written[GroupedScopes::KEY + ":" + target])
           return "a file of the app calls a class method on a grouped relation, or merges one into another in place (#{path})"
         end
         call = GROUPING_CALLS.find { @written.key?(_1) } or return nil
@@ -6884,6 +6921,13 @@ module Sigfactory
           text = @facts.model(name) ? model_of(name).to_rbs : Skeleton.new(namespace_of(name), self).to_rbs
           (texts[Signatures.path_of(name)] ||= []) << text if text
         end
+        # When the collection owns the delivery class, keep its delegated
+        # calls with the other additions to Action Mailer.
+        if !names.include?(DELIVERY) && @declared.declared?(DELIVERY) && !@declared.module?(DELIVERY) && !@declared.alias?(DELIVERY) &&
+           @facts.namespaces.any? { !_1.mailer_actions.empty? } && mailer_namespace(DELIVERY)
+          delivery = Skeleton.new(namespace_of(DELIVERY), self).to_rbs
+          (texts[Signatures.path_of(MAILER_BASE)] ||= []) << delivery if delivery
+        end
         helpers_module = @declared.declared?(URL_HELPERS_MODULE) && !@facts.route_helpers.empty?
         if helpers_module || @facts.namespaces.any? { _1.url_helpers || _1.includes.include?(Outline::ROUTES) || _1.extends.include?(Outline::ROUTES) }
           texts[ROUTE_HELPERS_PATH] = helpers_module ? [route_helpers, url_helpers_module] : [route_helpers]
@@ -7026,12 +7070,19 @@ module Sigfactory
         owned = views.map do |view|
           view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, route_helpers_of(view), [view])
         end
+        # Class helpers extend an empty view with the helper modules.
+        # Only a controller instance builds a view with the route set.
+        proxies = views.filter_map do |view|
+          next unless controller_helpers?(view.owner.delete_prefix("::"))
+
+          view_class("#{Templates::VIEWS}#{view.owner}::HelperProxy", view.helpers, view.helper_methods, [], [view])
+        end
         namespaces = views.flat_map do |view|
           parts = view.owner.delete_prefix("::").split("::")
           (1...parts.size).map { "module #{Templates::VIEWS}::#{parts.take(_1).join("::")}\nend\n" }
         end
         shared_module = shared.empty? ? [] : ["module #{Templates::SHARED}\nend\n", *shared] #: Array[String]
-        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned, *shared_module].join("\n")
+        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned, *proxies, *shared_module].join("\n")
       end
 
       # Whether `helper` of the library's spec groups gives the view the
@@ -7659,15 +7710,28 @@ module Sigfactory
           next if name == Outline::ROUTES
           next if selfless && (@writer.declared.self_type?(name) || @writer.self_typed?(name))
 
-          known(name, "include")&.then { "include #{_1}" }
+          mixin_line(name, :include)
         end
-        prepends = @namespace.prepends.filter_map { |name| known(name, "prepend")&.then { "prepend #{_1}" } }
+        prepends = @namespace.prepends.filter_map { |name| mixin_line(name, :prepend) }
         extensions = @namespace.extends.filter_map do |name|
           next if name == Outline::ROUTES
 
-          known(name, "extend")&.then { "extend #{_1}" }
+          mixin_line(name, :extend)
         end
         includes + prepends + route_helpers + extensions + queries
+      end
+
+      # sigfactory can give a generic module no argument but untyped, and
+      # RBS would read that one in place of the argument a signature of the
+      # app's own gives it. So where the module is mixed in by a signature,
+      # the line is left to that signature.
+      #: (String, Symbol) -> String?
+      def mixin_line(name, how)
+        written = known(name, how.to_s) or return nil
+        generic = !@writer.declared.type_params(name).empty?
+        return nil if generic && @writer.declared.mixes?([@name.delete_prefix("::")], how, name.delete_prefix("::"))
+
+        "#{how} #{written}"
       end
 
       # The lines that take the type of a route helper away from a test where
@@ -7935,10 +7999,19 @@ module Sigfactory
         return [] unless @namespace.kind == "module" && base && @writer.known?(base)
         return [] unless @namespace.extends.include?("ActiveSupport::Concern") && !@writer.included_by_module?(@name)
 
+        receiver = "singleton(::#{base})"
+        # Grape installs its DSL on the API subclasses. A shared concern
+        # can use only calls accepted by every class that includes it.
+        if base == "Grape::API" && !@writer.patched_into(@name)
+          hosts = @writer.mixing(@name)
+          if hosts.size > 1 && hosts.all? { _1.kind == "class" && @writer.known?(_1.name) && _1.superclass == "Grape::API" }
+            receiver = hosts.map { "singleton(::#{_1.name})" }.sort.join(" | ")
+          end
+        end
         HOOK_NAMES.filter_map do |name|
           next if defines?(true, name) || declared?(:singleton, name) || (name == "prepended" && !@writer.prepended?(@name))
 
-          "def self.#{name}: (?untyped base) ?{ () [self: singleton(::#{base})] -> untyped } -> untyped"
+          "def self.#{name}: (?untyped base) ?{ () [self: #{receiver}] -> untyped } -> untyped"
         end
       end
 
@@ -8051,7 +8124,19 @@ module Sigfactory
           leave("methods from its library", "the app opens #{@name}, and its library defines #{@namespace.gem_methods.size} of its methods, which sigfactory writes untyped, as the booted app reports them",
                 "declare them in a signature file under sig/")
         end
-        @namespace.defined_methods.filter_map { defined_method(_1) }
+        lines = @namespace.defined_methods.filter_map { defined_method(_1) }
+        # MessageDelivery delegates missing calls to the message. Expose
+        # those calls without making a delivery a subtype of Mail::Message.
+        if @name == DELIVERY && (message = @writer.mailer_namespace(MESSAGE))
+          local = (@writer.mailer_namespace(DELIVERY)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+          lines += message.defined_methods.filter_map do |method|
+            next if method.singleton || method.visibility != "public" || local.include?(method.name) || written?(false, method.name)
+            next if @writer.declared.answers?("Object", :instance, method.name) || @writer.declared.answers?("Delegator", :instance, method.name)
+            name = spell(method.name) or next
+            "def #{name}: #{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"
+          end
+        end
+        lines
       end
 
       # The line of one of them, or nil where a signature declares it
@@ -8177,7 +8262,6 @@ module Sigfactory
         return [] if @namespace.mailer_actions.empty? || @writer.model?(@name)
 
         delivery = "::#{DELIVERY}" if @writer.known?(DELIVERY)
-        delivery = "(#{delivery} & ::#{MESSAGE})" if delivery && @writer.known?(MESSAGE)
         delivery ||= leave("what its actions return", "the signatures the app reads do not declare #{DELIVERY}, so it is untyped", UNDECLARED_FIX) || "untyped"
         @namespace.mailer_actions.filter_map do |method|
           next if written?(true, method.name) || @namespace.generated_methods.any? { _1.singleton && _1.name == method.name }
@@ -8215,7 +8299,7 @@ module Sigfactory
       def parameterized_interface
         return "" unless parameterized?
 
-        delivery = @writer.known?(MESSAGE) ? "(::#{PARAMETERIZED_DELIVERY} & ::#{MESSAGE})" : "::#{PARAMETERIZED_DELIVERY}"
+        delivery = "::#{PARAMETERIZED_DELIVERY}"
         actions = @namespace.mailer_actions.filter_map do |method|
           # A name RBS cannot spell is already left out of the class methods.
           next if method.name.include?("`")
@@ -9597,12 +9681,16 @@ module Sigfactory
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           emptied = @skeleton.emptied_key?(@model.name, attribute.name)
+          # Only the old side of a change can carry the database default.
+          original = attribute.original
+          previous = original ? "#{reads} | #{original}" : reads
+          previous = "untyped" if reads == "untyped" || original == "untyped"
           types = {
             reads: (projected_id || emptied || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
-            was: Signatures.optional(reads),
-            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(reads)}, #{Signatures.optional(reads)}]?"
+            was: Signatures.optional(previous),
+            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(previous)}, #{Signatures.optional(reads)}]?"
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
             written = define(format(pattern, attribute.name), [format(type, **types)])

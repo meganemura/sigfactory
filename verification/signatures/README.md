@@ -156,8 +156,18 @@ recorded commit. The checkout must contain those commits.
 ```sh
 bundle exec ruby verification/signatures/rails_inline_origins.rb
 bundle exec ruby verification/signatures/rails_inline_origins.rb "$RAILS"
+bundle exec ruby verification/signatures/rails_inline_origins.rb "$RAILS" "$TARGET"
 bundle exec ruby verification/signatures/rails_inline_origins_test.rb
 ```
+
+Pass a target Rails revision to compare each source method with the
+definition at the same path and owner. The `comparison` object reports
+the target commit, body comparison and annotation comparison separately.
+An unchanged comment can accompany a changed body. A target method with
+no comment is `unannotated`. A missing definition is `absent`. For a
+unique match the report includes its line and types. Matching bodies
+also get the local call and constant checks described below. These checks
+do not establish the runtime receiver, alias or return type.
 
 Each entry in `RailsInlineOrigins::ORIGINS` names the source method, the
 full Rails commit, the shipped member and which part was adopted. Add
@@ -203,6 +213,11 @@ removal and an addition. The comparison targets are independent of this
 history. A missing target file counts as absent.
 
 Each row lists the adjacent overloads or a trailing attribute annotation.
+For a list of literal names, one attribute annotation applies to each name.
+An accessor contributes both a reader and a writer, so count rows separately
+from source comments. A list with a computed name stays unattached.
+A union or intersection stays a single type in the generated result.
+Attribute rows have no method body to compare and do not count as matches.
 Check invalid syntax and unattached comments first. Visibility and owners
 are lexical estimates. Calls that install methods dynamically, aliases,
 reopenings and later overrides require separate review. The direct contract

@@ -27,7 +27,10 @@ module BootstrapReplay
     rescue NameError
       return [events, nil]
     end
-    installed = RubyVM::InstructionSequence.of(method) if method.owner == owner && method.original_name == :relay
+    # Keep the fixture from entering the forwarded call.
+    receiver = owner.new
+    def receiver.scoping = nil
+    installed = method.bind(receiver) if method.owner == owner && method.original_name == :relay
     [events, installed]
   end
 
@@ -35,14 +38,15 @@ module BootstrapReplay
     lines = ["import DelegationBootstrap", "open Sigfactory.DelegationBootstrap"]
     check = lambda do |owner, expected, &block|
       events, installed = capture(owner, &block)
-      hit = events.one? && events.first.last && events.first.first.equal?(installed) && !installed.nil?
+      # Number the compiled events locally. Only a call entering that
+      # compilation gives the installed method the same number.
+      match = events.index { |iseq, _| installed && iseq && SelectorReplay.enters?(iseq, installed) }
+      hit = events.one? && events.first.last && match == 0
       raise "unexpected capture: #{events.inspect}" unless hit == expected
-      # Locally number retained objects. No identity crosses processes.
-      ids = {}.compare_by_identity
-      rows = events.map { |iseq, reviewed| "⟨#{ids[iseq] ||= ids.size},#{reviewed}⟩" }
-      actual = installed ? "(some #{ids[installed] ||= ids.size})" : "none"
+      rows = events.each_with_index.map { |(_, reviewed), index| "⟨#{index},#{reviewed}⟩" }
+      actual = installed ? "(some #{match || events.size})" : "none"
       lines << "#guard (capture [#{rows.join(',')}] #{actual}).isSome == #{expected}"
-      installed if hit
+      events.first.first if hit
     end
 
     fresh = Class.new
@@ -50,7 +54,9 @@ module BootstrapReplay
     pin = check.call(fresh, true) { install(fresh, namespace) }
     warm = Class.new
     check.call(warm, false) { install(warm, namespace) }
-    raise unless RubyVM::InstructionSequence.of(warm.instance_method(:relay)).equal?(pin)
+    receiver = warm.new
+    def receiver.scoping = nil
+    raise unless SelectorReplay.enters?(pin, receiver.method(:relay))
     old = Object.new
     install(Class.new, old, "def relay(...); 99; end")
     owner = Class.new

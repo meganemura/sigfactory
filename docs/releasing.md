@@ -8,11 +8,13 @@ Nobody pushes a `v*` tag or runs `gem push` by hand.
 
 1. Write one commit that sets `VERSION` in `lib/sigfactory/version.rb` to the new version and runs `bin/changelog release <version>`.
    The script moves the entries of `changelog/unreleased/` and what `CHANGELOG.md` holds under `## [Unreleased]` into a new `## [<version>]` section, and deletes the entry files.
-   Commit `CHANGELOG.md` and the deleted files together.
+   When `changelog/next.md` holds a summary, the section gets the summary, and the entries go to `changelog/<version>.md`. Read the summary against the entries first, since entries may have come after it.
+   Commit `CHANGELOG.md`, `changelog/`, and the deleted files together.
 2. Push the commit to `main`.
 3. The push to `main` starts the Release workflow.
    The `check` job reads the version and stops with nothing to do when the tag `v<version>` exists.
-   It also fails while a review issue (`queue: soundness` or `queue: runtime`) is open (`bin/review-pending --check` lists them with the age of each merge), since such a change merged before its review. The Reviews workflow opens those issues on each push to main, from what the push did to the written types.
+   It also fails while a review issue (`queue: soundness` or `queue: runtime`) is open (`bin/review-pending --check` lists them with the age of each merge), since such a change merged before its review. The Reviews workflow opens those issues for the merges since its last run, from what they did to the written types.
+   The job fails too while Reviews has not read a merge that can change a type. Wait for its run on `main` to end, look at the issues it opened, and rerun the job.
    Otherwise it reads the `## [<version>]` section of `CHANGELOG.md`, and fails when that section is missing or empty, or when an entry is left in `changelog/unreleased/`, before anything is published.
    The `test` job then runs `.github/workflows/ci.yml` on the commit.
 4. Approve the `release` environment when the `publish` job asks for it.

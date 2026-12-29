@@ -31,6 +31,7 @@ def courses(html, file, ja)
     ["main", "the-typo", "a-promise", ja ? "本編" : "Main series"],
     ["rbs", "rbs-first", "tuples-and-records", ja ? "RBS 基礎編" : "RBS Basics"],
     ["lean", "lean-first", "lean-induction", ja ? "Lean 基礎編" : "Lean Basics"],
+    ["proofs", "reuse-a-theorem", "axioms-and-facts", "RBS × Lean"],
     ["cases", "prove-a-contract", "what-proofs-rest-on", ja ? "実例集" : "Case studies"]
   ]
   if file == "index.html"

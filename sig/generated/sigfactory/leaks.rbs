@@ -121,12 +121,30 @@ module Sigfactory
     # : (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
     def self.groups: (Array[Leak], ?by_file: bool) -> Array[Array[Integer]]
 
+    # One place in the code can break many written types, and a person
+    # changes a place once. So the listing has one entry for each place,
+    # the one that most types depend on first. A row with no place goes
+    # by its reason instead.
+    # : (Array[Leak]) -> Array[Array[Integer]]
+    def self.places: (Array[Leak]) -> Array[Array[Integer]]
+
+    # : (Array[Leak], Array[Integer]) -> Integer
+    def self.types: (Array[Leak], Array[Integer]) -> Integer
+
+    # The entry of one place from places. The example is the first row of
+    # the reason that the most rows there share.
+    # : (Array[Leak], Array[Integer]) -> String
+    def self.describe_place: (Array[Leak], Array[Integer]) -> String
+
     # A check to make in the application, never evidence that it passed.
     # : (String) -> String?
     def self.inspection: (String) -> String?
 
     # : (Array[Leak], Array[Integer], ?location: String?) -> String
     def self.describe: (Array[Leak], Array[Integer], ?location: String?) -> String
+
+    # : (Leak, ?location: String?, at: String?) -> String
+    def self.example: (Leak, at: String?, ?location: String?) -> String
 
     # These are one-based line numbers in the ungrouped JSON stream.
     # : (Array[Integer]) -> String
@@ -147,9 +165,12 @@ module Sigfactory
     # @rbs method: Parameters::Method
     # @rbs names: Array[Parameters::Name]
     # @rbs calls: Array[Parameters::Call]
-    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone) -> Array[Parameters::Decision]
-    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
-    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]]) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    # @rbs &decide: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool unread, Set[[String, Integer]] gone, String? except) -> Array[Parameters::Decision]
+    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]], String?) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+    def self.behind: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], ?limit: Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]], String?) -> Array[Parameters::Decision] } -> Hash[String, Array[String]]
+
+    # : (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], Array[Parameters::Decision], Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[String, Integer]], String?) -> Array[Parameters::Decision] } -> Array[String]
+    def self.behind_parameter: (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], Array[Parameters::Decision], Integer) { (Parameters::Method, Array[Parameters::Name], Array[Parameters::Call], bool, Set[[ String, Integer ]], String?) -> Array[Parameters::Decision] } -> Array[String]
 
     TEMPLATE: Regexp
 
@@ -244,9 +265,10 @@ module Sigfactory
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs files: ^() -> Array[String]
+    # @rbs wanted: Array[String]
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
-    def self.of: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
+    # : (Hash[String, String], Judged, Early, ?files: ^() -> Array[String], ?wanted: Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String], ?wanted: Array[String]) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
 
     NO_WRITE: String
 

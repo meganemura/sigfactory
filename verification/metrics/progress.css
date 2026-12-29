@@ -204,6 +204,7 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .example pre,.example p {margin:0}
 .example pre {font-size:clamp(.88rem,2vw,1.15rem)}
 .example p {margin-top:8px}
+.example p + pre {margin-top:14px}
 .actions {display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-top:20px}
 .actions a:first-child {background:#ac123c;color:white;border-radius:8px;padding:12px 18px;text-decoration:none;font-weight:650}
 .actions a:first-child:hover {text-decoration:underline}

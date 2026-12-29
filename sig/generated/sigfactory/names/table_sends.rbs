@@ -133,6 +133,11 @@ module Sigfactory
     # : (Prism::LocalVariableReadNode, Prism::DefNode?) -> Prism::Node?
     def self.held: (Prism::LocalVariableReadNode, Prism::DefNode?) -> Prism::Node?
 
+    # A binding obtained through reflection can rewrite the selected name
+    # without a second local assignment. Exclude the send being resolved.
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.exposes_locals?: (Prism::Node, Prism::Node) -> bool
+
     BLOCKS: Array[Class]
 
     # The table that `then` hands its block, where the block reads it once:

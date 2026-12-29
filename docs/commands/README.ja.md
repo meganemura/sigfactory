@@ -38,6 +38,39 @@
 最後に、コミットすべきファイルと次に使う 2 つのコマンドを案内します。
 ベースラインを作成できなかった場合は終了コード 1、それ以外は 0 で終了します。
 
+## `sigfactory allow` と `sigfactory disallow`
+
+sigfactory はモデル情報を読み取るためにアプリを起動します。
+アプリが起動時に実行するものは、すべて手元のコンピュータで、あなたの権限で動きます。
+そのため sigfactory は、許可されたフォルダでだけアプリを起動します。
+Rails アプリで最初にコマンドを実行すると、そのことを説明し、`Steepfile` も含めてアプリのコードを何も実行しないうちに止まります。
+
+- 端末では `[y/N]` と尋ね、`y` と答えると続行します。
+- コーディングエージェントから実行した場合など、端末がないときは終了コード 2 で終わります。
+  アプリを信頼すると決めてから、アプリのルートで `bundle exec sigfactory allow` を一度実行してください。
+- CI やコンテナでは、ジョブに `SIGFACTORY_ALLOW_BOOT=1` を設定します。
+  `1` 以外の値や `CI=true` では許可されません。
+
+尋ねるのはフォルダごとに一度だけで、コード、gem、sigfactory 自体が変わっても尋ね直しません。
+同じリポジトリの git worktree は、元の checkout と許可を共有します。
+どれか一つで許可すれば、ほかの worktree では尋ねません。
+`sigfactory disallow` で許可を取り消せます。
+どの worktree で実行しても、すべての worktree の許可が消えます。
+同じリポジトリの別のアプリ、別の clone、移動したあとのアプリでは、改めて尋ねます。
+
+許可は `$XDG_DATA_HOME/sigfactory/allowed/`（未設定なら `~/.local/share/sigfactory/allowed/`）に、フォルダのパスを書いたファイルとして残ります。
+アプリが自分で許可を持ち込めないように、アプリの中にある許可は読みません。
+
+次のものは、この許可の対象ではありません。
+
+- `Gemfile` は、sigfactory が始まる前に Bundler が実行します。
+  `bundle install` は gem のコードを実行することもあります。
+  信頼できない clone では、どちらも実行しないでください。
+- 許可したフォルダで別のブランチに切り替えても、新しい worktree を作っても、許可は有効です。
+  他人のブランチを調べるときは、別の clone を使ってください。
+- `bin/rails` のない gem は、コードをテキストとして読むだけなので許可は不要です。
+  ただし `Steepfile` は Steep が実行します。
+
 ## `sigfactory facts [--json]`
 
 アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` に書き出します。
@@ -52,9 +85,11 @@ facts はキャッシュです。
 いずれもコードを変更するたびに変わりやすく、git に含めるとブランチ間で頻繁に衝突するためです。
 
 以前の sigfactory で facts をコミットしていたアプリは、一度だけ次を実行して git から除外します。
+最後のコミットの後に sigfactory が facts を書き換えていることがあるため、`git rm` には `-f` が要ります。
+消した facts は `sigfactory rbs` が作り直します。
 
 ```sh
-git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+git rm -r -f --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
 bundle exec sigfactory rbs
 git add .sigfactory/.gitignore
 ```
@@ -120,6 +155,8 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
 
 - sigfactory が書き換えた診断は、ベースラインに含まれず常に表示されます。
   ただし、レコードを保存する前の読み取り（kind は `unsaved_read`）はベースラインに入ります。
+- 検査できなかったコード（後述）も常に表示されます。
+  そのため `baseline` の直後でも `check` が診断を出すことがあり、ベースラインに入れられない件数を併記します（例: `2 diagnostics (84 in the baseline; 2 cannot go in it)`）。
 - 同じ診断がベースラインの件数より多く発生した場合は、ファイル内で後ろに出現した分から表示します。
 - ベースラインにある診断が発生しなくなった、または件数が減った場合は、その件数と `run sigfactory baseline` を標準エラー出力に案内します（終了コードは失敗にしません）。
 - `PATH` を指定した場合は、指定されたファイルの分だけをベースラインと比較します。
@@ -136,6 +173,7 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   `Steepfile` の設定にかかわらず常にエラーとして報告され、ベースラインには入りません。
   Steep はこれらを hint として扱うか出力しないため、実際には検査されていないのに問題なしと見えるのを防ぐためです。
   構文エラーのあるファイル、誤った `@type` 注釈などで Steep が途中で検査を止めたファイル、Steep が内部エラーを起こしたノードが該当します。
+  メッセージには実際に使われたチェッカー（`scarp` または `Steep`）の名前が出ます。
 - **アプリ自身の RBS の誤り（`Sigfactory::FalseSignature`）**
   アプリ自身の RBS ファイルの宣言が起動したアプリの実態と食い違っている場合、RBS の該当箇所にエラーを出力します。
   検査内容の詳細は [アプリ自身の RBS の誤り](../diagnostics/README.ja.md#アプリ自身の-rbs-の誤り) を参照してください。
@@ -199,6 +237,7 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
   CI 向けのオプションです。
+  ジョブには [`SIGFACTORY_ALLOW_BOOT=1`](#sigfactory-allow-と-sigfactory-disallow) を設定してください。
   コミット済みの `sig/sigfactory/` を `sigfactory rbs` が書くはずのものと比べ、シグネチャのファイルは書き換えません。
   違うファイルがあれば、最初の 1 つと、実行した Ruby と `RAILS_ENV` を表示して終了コード 2 で終了します（例: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`）。
   さらに、ベースラインにすでに解消された診断が残っている場合も終了コード 2 で終了するため、ベースラインが減る方向にしか進まないことを保証できます。

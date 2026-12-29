@@ -15,6 +15,18 @@ class LibraryGapsTest < Minitest::Test
 
   RUN = "Cannot find compatible overloading of method `capture2e` of type `singleton(::Open3)`"
 
+  def test_a_spawn_directory_can_change_before_it_reaches_spawn
+    # A conversion, a wrapper or a copy of the options can turn :work
+    # into a path. Run each in isolation so the patches cannot escape.
+    %w[spawn_directory/app/services computed_directory/lib wrapped_directory/lib copied_directory/lib].each do |folder|
+      file = File.join(__dir__, "probes/command-line-options", folder, "path_job.rb")
+      text = File.readlines(file).find { _1.include?("def custom") }
+      assert known?(text.sub("Open3", "«Open3»"), RUN), folder
+      assert system(RbConfig.ruby, "-W0", "-r#{file}", "-e", "exit PathJob.new.custom.last.success?"), folder
+    end
+    assert known?('«Open3».capture2e({ "A" => "1" }, "ruby", "-v", chdir: nil, chdir: ".")', RUN)
+  end
+
   def test_the_environment_of_a_process
     ["out, status = «Open3».capture2e({ \"A\" => \"1\", \"B\" => nil }, \"git\", *rest, chdir: dir)\n",
      "env = { \"A\" => \"\#{1}\" }\n«Open3».capture2e(env, \"git\")\n"].each { assert known?(_1, RUN), _1 }

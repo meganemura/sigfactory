@@ -6,6 +6,15 @@ require "sigfactory/names/elsewhere"
 # What a file that the checker does not read may call. The calls are run by
 # test/probes/unread-templates; here each way to write one is told apart.
 class ElsewhereTest < Minitest::Test
+  def test_present_takes_a_known_entity_as_a_class
+    handlers = ->(text) { Sigfactory::Elsewhere.handlers(Prism.parse(text).value, entities: Set["OrderEntity"]) }
+    assert_empty handlers.call("present order, with: OrderEntity")
+    ["present order, with: Other", "present order, with: name", "options = { with: OrderEntity }",
+     "rescue_from Error, with: OrderEntity", "present order, with: OrderEntity, before_add: name"].each do |text|
+      refute_empty handlers.call(text), text
+    end
+  end
+
   # A private method that the text does not spell.
   def by_value(text, path = "a.rb") = Sigfactory::Elsewhere.new({ path => text }).reason("other", ["::Shop"], built: false)
 

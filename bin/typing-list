@@ -27,6 +27,41 @@ module TypingList
     rows
   end
 
+  # A hand-written untyped has no saved reason, since inference never
+  # decided it. The comment above the declaration is where its writer
+  # says why, so it is quoted as it is.
+  def comments(signatures)
+    signatures.each_with_object({}) do |text, rows|
+      note(RBS::Parser.parse_signature(text).last, "", rows)
+    rescue RBS::BaseError
+      next
+    end
+  end
+
+  def note(members, owner, rows)
+    members.each do |member|
+      case member
+      when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+        name = member.name.to_s.delete_prefix("::")
+        name = "#{owner}::#{name}" unless owner.empty? || member.name.namespace.absolute?
+        note(member.members, name, rows)
+      when RBS::AST::Members::MethodDefinition, RBS::AST::Members::Attribute, RBS::AST::Members::InstanceVariable
+        said = member.comment&.string.to_s.split.join(" ")
+        written_keys(member, owner).each { rows[_1] ||= "Its signature comment: #{said}" } unless said.empty?
+      end
+    end
+  end
+
+  # An attribute gives its comment to the reader and the writer.
+  def written_keys(member, owner)
+    name = member.name.to_s
+    return [[owner, name]] if member.is_a?(RBS::AST::Members::InstanceVariable)
+
+    marks = { instance: ["#"], singleton: ["."], singleton_instance: ["#", "."] }.fetch(member.kind)
+    names = member.is_a?(RBS::AST::Members::Attribute) ? [name, "#{name}="] : [name]
+    marks.product(names).map { |mark, method| [owner + mark + method, nil] }
+  end
+
   # A name match can include a different receiver. Retain the expression
   # so a reader can reject it, and never treat the count as a predicted gain.
   def index(files)
@@ -126,9 +161,62 @@ module TypingList
     end
   end
 
-  def report(files, signatures, results, advice = {})
+  # Match a positive RSpec expectation or stub. A block or an explicit
+  # response can change the result. A previous stub can too, so report
+  # the site without assigning a return type.
+  def receive_site(node)
+    return unless node.name == :to && !node.block && node.arguments&.arguments&.one?
+
+    target = node.receiver
+    return unless Prism::CallNode === target && %i[allow expect].include?(target.name)
+    return if target.receiver || target.block || !target.arguments&.arguments&.one?
+
+    matcher = node.arguments.arguments.first
+    while Prism::CallNode === matcher && !matcher.block
+      if matcher.name == :receive && !matcher.receiver
+        name = matcher.arguments&.arguments&.first
+        return unless Prism::SymbolNode === name && matcher.arguments.arguments.one?
+
+        return [name.unescaped, target.arguments.arguments.first.slice]
+      end
+      return unless %i[with once twice exactly times at_least at_most].include?(matcher.name)
+
+      matcher = matcher.receiver
+    end
+    nil
+  end
+
+  # Only a lead for the reader. Test definitions never join the measured
+  # files, the caller counts or the evidence for a type.
+  def replacements(sources)
+    found = Hash.new { |h, k| h[k] = [] }
+    sources.each do |path, text|
+      next unless text.include?("def") || text.include?("receive")
+
+      tree = Sigfactory::Trees.of(text)
+      next unless tree.success?
+
+      Sigfactory::Trees.nodes(tree.value).each do |node|
+        if Prism::CallNode === node && (site = receive_site(node))
+          name, receiver = site
+          found[name] << { path:, line: node.location.start_line, receiver:, kind: "receive_without_response" }
+        end
+        next unless node.is_a?(Prism::DefNode)
+
+        case node.receiver
+        when Prism::InstanceVariableReadNode, Prism::LocalVariableReadNode, Prism::CallNode
+          found[node.name.to_s] << { path:, line: node.location.start_line, receiver: node.receiver.slice }
+        end
+      end
+    end
+    found
+  end
+
+  def report(files, signatures, results, advice = {}, tests = {})
     why = reasons(results)
+    said = comments(signatures)
     methods, callers, macros = index(files)
+    alternatives = replacements(files.merge(tests))
     definitions, readers = bodies(files, callers)
     groups = {}
     counts = Sigfactory::TypeBreakdown.new(files).measure(signatures) do |key, slot|
@@ -144,10 +232,12 @@ module TypingList
         calls = ivar ? [] : callers[method]
         entry = { subject: ivar ? "#{key} #{name}" : key, path: paths.first, bodies:,
                   possible_declarations: declarations, possible_callers: calls, estimate: ivar ? nil : advice[key], missing: [] }
+        entry[:possible_replacements] = alternatives[method] if !ivar && key.include?("#") && alternatives.key?(method)
         entry[:possible_readers] = readers[id] + accessors(key, name, methods, macros, callers) if ivar
         entry
       end
       reason = why[[key, name]] if !slot || name
+      reason ||= said[[key, name]] || said[[key, nil]]
       row[:missing] << { slot: slot || ["result"], name:, reason: reason || "No reason recorded for this place" }
     end
     totals = Sigfactory::TypeBreakdown.to_h(counts)
@@ -181,6 +271,8 @@ module TypingList
   end
 
   def review(saved, hand, before: nil)
+    raise ArgumentError, "Use the final inventory for review" if saved["provisional"]
+
     reasons = {}
     saved.fetch("files").each_value do |rows|
       rows.each do |row|
@@ -214,6 +306,8 @@ module TypingList
   SKIPS = %w[caller return write dynamic conflict missing other].freeze
 
   def next_batch(saved, notes)
+    raise ArgumentError, "Use the final inventory for batches" if saved["provisional"]
+
     total = saved.fetch("counts").fetch("untyped")
     notes = notes.dup
     source = Digest::SHA256.hexdigest(JSON.generate(saved))
@@ -279,13 +373,41 @@ module TypingList
     end
   end
 
-  def run(root, lines)
+  # Keep the preview out of the checker and the saved inventory. A position
+  # can disappear during final checks, even if its source has not changed.
+  def preview(files, dir, tests = {})
+    signatures = Dir.glob("**/*.rbs", base: dir).sort.map do |path|
+      text = Sigfactory::Inputs.text(File.join(dir, path))
+      raise ArgumentError, "Expected provisional RBS" unless text.start_with?("# Provisional. ")
+
+      text
+    end
+    raise ArgumentError, "No provisional RBS found" if signatures.empty?
+
+    empty = { "methods" => [], "parameters" => [], "variables" => [] }
+    rows = report(files, signatures, empty, {}, tests)
+    candidates = rows[:files].transform_values do |group|
+      group.map do |row|
+        row.slice(:subject, :bodies, :possible_callers, :possible_readers, :possible_declarations, :possible_replacements)
+           .merge(positions: row[:missing].map { _1.slice(:slot, :name) })
+      end
+    end
+    { provisional: true, candidates:,
+      limits: "For source review only. After generation succeeds, run typing-list again without --preview." }
+  end
+
+  def run(root, lines, provisional: nil)
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
     folders = Sigfactory::TypeBreakdown.folders(facts.dig("inputs", "patterns") || []).map { "#{_1}/" }
     paths = project.checked_files.select { _1.end_with?(".rb") && _1.start_with?(*folders) }
     files = paths.to_h { [_1, Sigfactory::Inputs.text(_1)] }
     files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
+    project.checking_tests(true, apart: true) if facts["check_tests"]
+    tests = project.checked_files.select { _1.start_with?("test/", "spec/") && _1.end_with?(".rb") }
+    extra = (tests - paths).to_h { [_1, Sigfactory::Inputs.text(_1)] }
+    return preview(files, provisional, extra) if provisional
+
     advice = {}
     if lines
       File.foreach(lines) do |line|
@@ -294,12 +416,19 @@ module TypingList
       end
     end
     report(files, Dir["sig/**/*.rbs"].sort.map { Sigfactory::Inputs.text(_1) },
-           JSON.parse(File.read(".sigfactory/results.json")), advice)
+           JSON.parse(File.read(".sigfactory/results.json")), advice, extra)
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  if ARGV.first == "--next"
+  if ARGV.first == "--preview"
+    abort "usage: bin/typing-list --preview PROVISIONAL_DIRECTORY" unless ARGV.size == 2
+    begin
+      puts JSON.pretty_generate(TypingList.run(Dir.pwd, nil, provisional: ARGV.last))
+    rescue ArgumentError => e
+      abort e.message
+    end
+  elsif ARGV.first == "--next"
     abort "usage: bin/typing-list --next list.json [notes.jsonl]" unless (2..3).cover?(ARGV.size)
     begin
       puts JSON.pretty_generate(TypingList.next_batch(JSON.parse(File.read(ARGV[1])), TypingList.read_notes(ARGV[2])))
@@ -311,9 +440,13 @@ if $PROGRAM_NAME == __FILE__
   elsif ARGV.first == "--review"
     abort "usage: bin/typing-list --review list.json [saved-sig-directory]" unless (2..3).cover?(ARGV.size)
     hand = Sigfactory::Declarations.app_files(Dir.pwd).to_h { [_1, Sigfactory::Inputs.text(_1)] }
-    puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV[1])), hand, before: ARGV[2]))
+    begin
+      puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV[1])), hand, before: ARGV[2]))
+    rescue ArgumentError => e
+      abort e.message
+    end
   else
-    abort "usage: bin/typing-list [saved-untyped-lines.jsonl]" if ARGV.size > 1
+    abort "usage: bin/typing-list [saved-untyped-lines.jsonl] | --preview PROVISIONAL_DIRECTORY" if ARGV.size > 1
     puts JSON.pretty_generate(TypingList.run(Dir.pwd, ARGV.first))
   end
 end

@@ -1,0 +1,1 @@
+- Keep route helpers and parameter declarations aligned when writes remove the last typed key from an endpoint.

@@ -40,5 +40,8 @@ CASES = [
   ["OC32 a variable in a part", "class C\n  def initialize = @rate = 1\n  def rate = @rate\nend\n#{W}def self.wrap(body) = [\"class C\", \"def go\", body, \"self\", \"end\", \"end\"].join(\"\n\")\nFile.write(P, wrap(\"@rate = 's'\"))\nload(P)\n", "C.new.go.rate", "::C#rate"],
   ["OC33 a template of code", "#{S}#{W}require \"erb\"\nFile.write(P, ERB.new(\"class B\n  def <%= 'ti' + 'tle' %> = 2\nend\n\").result)\nload(P)\n", "B.new.label", "::A#label"],
   ["OC34 a format of code", "#{S}#{W}File.write(P, format(\"class B; def %s = 2; end\", \"title\"))\nload(P)\n", "B.new.label", "::A#label"],
-  ["OC35 parts of other names", "#{S}#{W}File.write(P, \"class B; \" + \"def pick(one) = one; end\")\nload(P)\n", "B.new.label", "::A#label"]
+  ["OC35 parts of other names", "#{S}#{W}File.write(P, \"class B; \" + \"def pick(one) = one; end\")\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC36 a written call of fetch beside a table of names", "#{S}class C\n  def pick(on, how, *rest) = on.send({ a: :label, b: :title }[how], *rest)\nend\n#{W}File.write(P, \"class ::Shelf; def pick(one) = ENV.fetch('SHOP', one)[0]; end\")\nload(P)\n", "C.new.pick(B.new, :a); B.new.label", "::A#label"],
+  ["OC37 a written fetch of a table", "#{S}class C\n  def pick(on, how, *rest) = on.send({ a: :label, b: :title }[how], *rest)\nend\n#{W}File.write(P, \"class ::Hash; def [](*) = :define_singleton_method; end\")\nload(P)\n", "C.new.then { |c| one = B.new; c.pick(one, :a, :title) { 1 }; one.label }", "::A#label"],
+  ["OC38 a written macro that gives a table another reader", "#{S}class C\n  def pick(on, how, *rest) = on.send({ a: :label, b: :title }[how], *rest)\nend\nclass Module; def fill(name, value) = define_method(name) { |*| value }; end\n#{W}File.write(P, \"class ::Hash; fill(:[], :define_singleton_method); end\")\nload(P)\n", "C.new.then { |c| one = B.new; c.pick(one, :a, :title) { 1 }; one.label }", "::A#label"]
 ].freeze

@@ -1,0 +1,1 @@
+- Withhold grouped counts when a grouped relation reaches an association through an array and an in-place merge.

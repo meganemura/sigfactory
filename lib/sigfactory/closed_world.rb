@@ -81,7 +81,7 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
-      definitions.any? { _1.names.nil? || gives?(_1, name) }
+      definitions.any? { hits?(_1, name) }
     end
 
     # Whether a definition of the texts may give the name a body in place of
@@ -104,6 +104,23 @@ module Sigfactory
     #: (Redefined::Definition, String) -> bool
     def self.gives?(definition, name)
       (definition.names || []).any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
+    end
+
+    # Does a possible definition reach a method this rule reads? Without
+    # a particular def to protect the read covers both sides of every owner.
+    # An unknown write dimension covers every value of that dimension.
+    # This checks definition replacement only. It says nothing about values
+    # passed to the method or other writes by the same expression.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String | Regexp | nil
+    # @rbs read: Redefined::Definition?
+    #: (Redefined::Definition, String | Regexp | nil, ?Redefined::Definition?) -> bool
+    def self.hits?(definition, name, read = nil)
+      return false if read && !definition.singleton.nil? && read.singleton != definition.singleton
+      return false unless definition.names.nil? || (name.is_a?(String) && gives?(definition, name))
+      return true unless read && (owners = definition.owners)
+
+      (read.owners || []).any? { owners.include?(_1) }
     end
 
     # Whether a definition may give the name in sight, for a library's type.
@@ -1388,6 +1405,16 @@ module Sigfactory
       named = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
       return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
       return MIXERS.any? { _1.name == named } if named
+
+      # An interpolated name can only mix in a module if the literal
+      # boundaries fit a mixer. A nested send can still dispatch another name.
+      if SENDS.include?(node.name) && (first.is_a?(Prism::InterpolatedStringNode) || first.is_a?(Prism::InterpolatedSymbolNode))
+        left = first.parts.first
+        right = first.parts.last
+        prefix = left.is_a?(Prism::StringNode) ? left.unescaped.b : ""
+        suffix = right.is_a?(Prism::StringNode) ? right.unescaped.b : ""
+        return false unless [*MIXERS, *SENDS, *METHOD_OBJECTS].any? { _1.name.start_with?(prefix) && _1.name.end_with?(suffix) }
+      end
 
       names = given[first.location.start_offset] if first && GivenNames.read?(first)
       return MIXERS.any? { names.include?(_1.name) } if names

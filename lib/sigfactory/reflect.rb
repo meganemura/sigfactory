@@ -398,7 +398,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 146,
+        sigfactory: 147,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2369,13 +2369,13 @@ def self.check_scripts = @check_scripts
         when :symbol, :symbol_literal
           return true if handed_send?(node[1])
         when :method_add_arg
-          return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3])
+          return true if sent?(node[1]) && computed_first?(node[2], node[1].first == :fcall ? node[1][1] : node[1][3], names)
           return true if node[1].is_a?(Array) && assigns_computed?(node[1].first == :fcall ? node[1][1] : node[1][3], node[2])
         when :command
-          return true if send_name?(node[1]) && computed_first?(node[2], node[1])
+          return true if send_name?(node[1]) && computed_first?(node[2], node[1], names)
           return true if assigns_computed?(node[1], node[2])
         when :command_call
-          return true if send_name?(node[3]) && computed_first?(node[4], node[3])
+          return true if send_name?(node[3]) && computed_first?(node[4], node[3], names)
           return true if assigns_computed?(node[3], node[4])
         end
         node.any? { lookup_moved?(_1, names) }
@@ -2452,8 +2452,8 @@ def self.check_scripts = @check_scripts
       # the tree does not hold.
       # @rbs args: untyped
       # @rbs name: untyped
-      #: (untyped, untyped) -> bool
-      def self.computed_first?(args, name)
+      #: (untyped, untyped, Array[String]) -> bool
+      def self.computed_first?(args, name, names)
         args = args[1] if args.is_a?(Array) && args.first == :arg_paren
         args = args[1] if args.is_a?(Array) && args.first == :args_add_block
         return false unless args.is_a?(Array)
@@ -2465,6 +2465,20 @@ def self.check_scripts = @check_scripts
         return true if EVALS.include?(name[1])
         return false if CALLERS.include?(name[1]) && args.length < 2
 
+        # Ripper keeps escapes as written. Only use plain fragments, and
+        # keep a name that can hand the next argument to another send.
+        if CALLERS.include?(name[1]) && %i[string_literal dyna_symbol].include?(first.first) && first[1].is_a?(Array) && first[1].first == :string_content
+          parts = first[1].drop(1)
+          if parts.any? { _1.first == :string_embexpr }
+            left = parts.first
+            right = parts.last
+            prefix = left.first == :@tstring_content ? left[1] : ""
+            suffix = right.first == :@tstring_content ? right[1] : ""
+            if /\A[a-zA-Z0-9_!?=]*\z/.match?(prefix + suffix) && !(prefix.empty? && suffix.empty?)
+              return [*names, *SENDS, *ASSIGNED, "output_buffer=", "raw_buffer="].any? { _1.start_with?(prefix) && _1.end_with?(suffix) }
+            end
+          end
+        end
         !literal?(first)
       end
 
@@ -2537,8 +2551,17 @@ def self.check_scripts = @check_scripts
           model = own && model(set)
           next { "accessor" => accessor } unless own && model && !own.empty?
 
-          { "accessor" => accessor, "model" => model, "names" => own.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ") }
+          { "accessor" => accessor, "model" => model, "names" => label_types(own) }
         end
+      end
+
+      # access_fixture pops a trailing :reload before counting records.
+      # A second label that might be that flag cannot promise an array.
+      # The string "reload" still names a row in every position.
+      # @rbs labels: Array[String]
+      #: (Array[String]) -> String
+      def self.label_types(labels)
+        labels.flat_map { |label| label == "reload" ? ['"reload"'] : [":#{label}", %("#{label}")] }.join(" | ")
       end
 
       # The names of a fixture file's fixtures, nil where the text does not
@@ -7289,6 +7312,16 @@ def self.check_scripts = @check_scripts
         untyped << { subject: "attribute #{name}", reason: shown, fix: nil }
       elsif type_name == ENUM_TYPE
         labels = klass.defined_enums.fetch(name).keys
+        # An explicit enum default replaces the current attribute but
+        # Rails keeps the original database default for dirty tracking.
+        options = ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
+        if options&.key?(:default) && !column.is_a?(Virtual) && !column.default.nil?
+          case column.type
+          when :integer, :bigint then row[:original] = "::Integer"
+          when :string, :text then row[:original] = "::String" unless labels.include?(column.default)
+          else row[:original] = "untyped"
+          end
+        end
         row[:reads] = labels.map(&:inspect).join(" | ")
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
       elsif (declared = DECLARED.fetch(type_name, nil))

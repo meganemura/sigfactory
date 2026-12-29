@@ -251,7 +251,11 @@ class TemplatesTest < Minitest::Test
     assert_equal told.named, held.named
     # Another page of the view gets a new order, and this one a loaded one.
     loaded = Sigfactory::Templates.with_locals(read, [], [], { "@order" => "::Order" })
-    assert_includes loaded.text, "template(); order_ = ::Order.first!; x = 1; if order_; "
+    assert_includes loaded.text, "template(); # @type ivar @order: ::Order\norder_ = @order; x = 1; if order_; "
+    assert_equal [1, 0], Sigfactory::Templates.place(loaded, 2)
+    assert_equal [2, 0], Sigfactory::Templates.place(loaded, 3)
+    assert_equal :line, Sigfactory::Templates.written(loaded, code, 3, 0)
+    assert_equal :handler, Sigfactory::Templates.written(loaded, code, 1, 0)
     writing = read.with(text: read.text.sub("x = 1", "@order = 1"))
     assert_same writing, Sigfactory::Templates.with_locals(writing, [], [], { "@order" => "::Order" })
   end
@@ -699,6 +703,36 @@ class TemplatesTest < Minitest::Test
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_match %r{^config/routes/extra.rb:2:0.*missing}, on
       refute_match %r{^config/routes.rb:9:}, on
+    end
+  end
+
+  # A rename cannot follow just the arm of a branch that has a type.
+  def test_a_template_keeps_an_untyped_receiver_on_either_arm
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = "app/views/receipt_mailer/_line.html.erb"
+      FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+      File.write(File.join(dir, path), <<~ERB)
+        <%# locals: (flag:, other:) %>
+        <%= (flag ? other : "item").strip %>
+        <%= (flag ? "item" : other).strip %>
+        <%= (flag ? "one" : "two").strip %>
+        <%= ["a"][flag ? other : (0..0)]&.size %>
+        <%= ["a"][flag ? other : (0..0)].size %>
+        <%= ["a"][0..0]&.size %>
+      ERB
+      status, _, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
+      assert_equal [0, ""], [status, err]
+      files = JSON.parse(File.read(File.join(dir, "tmp/compiled/calls.json"))).fetch("files")
+      calls = files.find { _1["path"] == "#{path}.rb" }.fetch("calls")
+      strips = calls.select { _1["method_name"] == "strip" }.sort_by { _1.dig("start", "line") }
+      assert_equal %w[untyped untyped typed], strips.map { _1.fetch("kind") }
+      assert_equal ["::String#strip"], strips.last.fetch("method_decls")
+      sizes = calls.select { _1["method_name"] == "size" }.sort_by { _1.dig("start", "line") }
+      assert_equal 3, sizes.size
+      assert_equal %w[untyped untyped], sizes.take(2).map { _1.fetch("kind") }
+      sizes.take(2).each { |call| refute call.key?("method_decls") }
+      assert_equal ["::Array#size"], sizes.last.fetch("method_decls")
     end
   end
 

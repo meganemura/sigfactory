@@ -1,0 +1,1 @@
+- With `check_tests` enabled, checks can follow a verified no-argument constructor, `nil` or a symbol returned by an RSpec `let` or `let!` helper. A stub for an unrelated constructor no longer hides a literal result.

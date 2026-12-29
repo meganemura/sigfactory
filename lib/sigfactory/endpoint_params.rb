@@ -128,8 +128,9 @@ module Sigfactory
     # another params. In a test, a stub names the params of what it stubs.
     # @rbs test: bool
     # @rbs readers: ^(String) -> bool
-    #: (bare: bool, ?test: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
-    def writes_on_others(bare:, test: false, readers: ->(_) { true })
+    # @rbs fresh: bool
+    #: (bare: bool, ?test: bool, ?fresh: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
+    def writes_on_others(bare:, test: false, fresh: false, readers: ->(_) { true })
       tree = @text.match?(WORDS) || Outline.hides_name?(@text) ? root : nil
       return {} unless tree
 
@@ -144,7 +145,14 @@ module Sigfactory
 
         evaluated.include?(node) || (bare && !own.include?(node))
       end
-      all.each { |node| EndpointParams.any(found, node) if EndpointParams.reaches?(node, readers) }
+      # A nested scope may inherit a different Module from a library.
+      top = fresh && tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
+      all.each do |node|
+        next unless EndpointParams.reaches?(node, readers)
+        next if top.include?(node) && EndpointParams.empty_extension?(node)
+
+        EndpointParams.any(found, node)
+      end
       found
     end
 
@@ -171,6 +179,19 @@ module Sigfactory
     def modules
       tree = @text.include?("module") ? root : nil
       tree ? EndpointParams.nodes(tree).filter_map { _1.name.to_s if _1.is_a?(Prism::ModuleNode) } : []
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.empty_extension?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :extend && !node.block
+
+      given = node.arguments&.arguments || []
+      argument = given.first
+      return false unless given.size == 1 && argument.is_a?(Prism::CallNode) && argument.name == :new && !argument.arguments && !argument.block
+
+      owner = argument.receiver
+      owner.is_a?(Prism::ConstantReadNode) && owner.name == :Module
     end
 
     # Whether code outside an endpoint may reach the params of one in a way
@@ -255,6 +276,28 @@ module Sigfactory
     #: (Integer) -> bool
     def route?(line)
       routes.include?(line) && opening.fetch(line).one?
+    end
+
+    # A signature for declared covers every call in the route. Give it
+    # only for direct reads of fresh copies. A copy kept in a variable
+    # could be changed independently of params.
+    # @rbs line: Integer
+    #: (Integer) -> bool
+    def declared_reads?(line)
+      block = opening.fetch(line, []).first
+      return false unless block && route?(line)
+
+      nodes = EndpointParams.nodes(block).filter_map { _1 if _1.is_a?(Prism::CallNode) }
+      calls = nodes.select { _1.name == :declared }
+      return false if calls.empty?
+
+      reads = nodes.filter_map { _1.receiver if _1.name == :[] }
+      calls.all? do |call|
+        given = call.arguments&.arguments || []
+        input = given.first
+        reads.include?(call) && !call.receiver && !call.block && given.size == 1 &&
+          input.is_a?(Prism::CallNode) && !input.receiver && !input.block && EndpointParams.params?(input)
+      end
     end
 
     # The writes in a node, of the reads of params that the block takes,

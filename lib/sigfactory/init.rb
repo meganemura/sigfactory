@@ -63,6 +63,7 @@ module Sigfactory
 
       # sigfactory reads the switches in this file as they are written, and
       # runs none of it: each takes true or false.
+      # The next line reads types from the bodies of the methods as well.
       # Sigfactory.infer_types = true
     RUBY
 

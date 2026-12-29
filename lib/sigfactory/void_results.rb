@@ -314,9 +314,10 @@ module Sigfactory
     # @rbs asked: Array[Asked]
     # @rbs related: ^(String?, String) -> bool
     # @rbs called: ^(String?, String) -> bool
-    #: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
-    def dropped(asked, related, called: related)
-      left = asked.select { |method| candidate?(method, related, called) }
+    # @rbs helpers: Set[String]
+    #: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool, ?helpers: Set[String]) -> Array[Asked]
+    def dropped(asked, related, called: related, helpers: Set.new)
+      left = asked.select { |method| candidate?(method, related, called, helpers) }
       loop do
         lines = left.flat_map(&:places).to_set
         kept = left.select { |method| places(method, related).all? { |place| place.how != "given" || lines.include?([place.path, place.line]) } }
@@ -432,8 +433,9 @@ module Sigfactory
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
     # @rbs called: ^(String?, String) -> bool
-    #: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
-    def candidate?(method, related, called)
+    # @rbs helpers: Set[String]
+    #: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool, Set[String]) -> bool
+    def candidate?(method, related, called, helpers)
       return false if (method.places.empty? && !method.name.match?(/\w=\z/)) || method.places.any? { @opened[_1] > 1 }
       return false if method.through == RUNS_CHANNEL && @named.key?(EVERY)
       return false if GIVES.fetch(method.through, []).any? { |name| @named.fetch(name, []).any? { _1.line.nil? && _1.counts.nil? && _1.how != "dropped" } }
@@ -442,6 +444,17 @@ module Sigfactory
       return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| passed?(name, method, related) })
 
       found = places(method, related)
+      # The API class need not include its helpers. A route's call
+      # can reach one if the checker resolved it on the endpoint.
+      if !method.singleton && helpers.include?("#{method.owner}##{method.name}")
+        return false if open_calls.any? do |_, _, _, call|
+          first = call.arguments&.arguments&.first
+          !first || !SENDS.include?(call.name.to_s) || VoidResults.name_shape(first).match?(method.name)
+        end
+
+        return !found.empty? && found.all? { _1.how == "dropped" }
+      end
+
       # A call that only the method itself makes, as its own super, does not
       # say that the app is what calls it.
       return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, called) }
@@ -583,7 +596,7 @@ module Sigfactory
     #: (String) -> bool
     def given?(name)
       @given.fetch(name) do
-        @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } || (spelled && @listed && (one.names.nil? || ClosedWorld.gives?(one, name))) }
+        @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } || (spelled && @listed && ClosedWorld.hits?(one, name)) }
       end
     end
 

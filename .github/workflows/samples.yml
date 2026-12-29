@@ -15,6 +15,17 @@ on:
       - "Gemfile.lock"
       - "sigfactory.gemspec"
       - "verification/targets/*"
+      # These reports and their tests read results after generation.
+      # Keep new files, target pins and the sample readers in scope.
+      - "!verification/targets/README.md"
+      - "!verification/targets/gamma_split.rb"
+      - "!verification/targets/gamma_split_test.rb"
+      - "!verification/targets/object_definitions.rb"
+      - "!verification/targets/object_definitions_test.rb"
+      - "!verification/targets/typing_forecast.md"
+      - "!verification/targets/typing_forecast.rb"
+      - "!verification/targets/typing_impact.rb"
+      - "!verification/targets/typing_receivers.rb"
       - ".github/workflows/samples.yml"
   workflow_dispatch:
 
@@ -52,6 +63,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      SIGFACTORY_ALLOW_BOOT: "1"
       TARGET: ${{ matrix.target }}
       LANG: C.UTF-8
     steps:

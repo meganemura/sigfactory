@@ -27,6 +27,11 @@ class FixtureSetsTest < Minitest::Test
     YAML
   end
 
+  def test_only_the_string_reload_is_always_a_label
+    assert_equal ':one | "one" | "reload"', Sigfactory::Reflect::FixtureSets.label_types(%w[one reload])
+    assert_equal '"reload"', Sigfactory::Reflect::FixtureSets.label_types(["reload"])
+  end
+
   def test_defaults_is_no_fixture
     assert_equal %w[aki], names("DEFAULTS: &defaults\n  name: x\naki:\n  <<: *defaults\n")
   end

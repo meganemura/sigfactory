@@ -1,0 +1,1 @@
+- Report nullable arguments rejected by generated flag-dependent overloads separately for review after regeneration.

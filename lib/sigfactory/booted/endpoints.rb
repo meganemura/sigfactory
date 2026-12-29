@@ -122,7 +122,8 @@ module Sigfactory
         reasons = each.filter_map { _1[:reason] } #: Array[String?]
         reasons = ["its block is not written at the route"] unless reading(File.join(root, path)).route?(line)
         reason = reasons.first
-        { path: path, line: line, reason: reason, params: reason ? [] : agreed(each.map { _1.fetch(:params) }) }
+        declared = !reason && reading(File.join(root, path)).declared_reads?(line) && each.all? { _1[:declared] }
+        { path: path, line: line, reason: reason, declared: declared, params: reason ? [] : agreed(each.map { _1.fetch(:params) }) }
       end
     end
 
@@ -158,7 +159,38 @@ module Sigfactory
         type, why = nil, "it is part of the path, and code that runs before the check may write it" if type && path.include?(name) && !segments.include?(name)
         { name: name, type: type, nil: type ? !(segments.include?(name) || present?(own)) : true, reason: why }
       end
-      { reason: nil, params: params }
+      { reason: nil, params: params, declared: declared?(endpoint, params) }
+    end
+
+    # Grape copies declared leaves into another indifferent hash.
+    # A rename can overwrite a different leaf. Nested declarations and
+    # contract maps rebuild values, and a path key can be absent altogether.
+    # @rbs endpoint: untyped
+    # @rbs params: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> bool
+    def self.declared?(endpoint, params)
+      return false unless defined?(::Grape::DeclaredParamsHandler)
+
+      root = File.dirname(Object.const_source_location("Grape::Endpoint")&.first.to_s)
+      method = endpoint.class.instance_method(:declared)
+      return false unless method.source_location&.first == File.join(root, "dsl/declared.rb")
+
+      handler = Object.const_get("Grape::DeclaredParamsHandler") #: untyped
+      source = File.join(root, "declared_params_handler.rb")
+      return false unless %i[initialize call recursive_declared declared_hash declared_hash_attr declare_leaf build_memo_key handle_passed_param empty_value_for].all? do |name|
+        handler.instance_method(name).source_location&.first == source
+      end
+
+      setting = endpoint.inheritable_setting
+      return false unless setting.route_renamed_params.empty? && setting.contract_key_maps.empty?
+
+      keys = setting.route_declared_params.map(&:key)
+      return false unless keys.all? { _1.is_a?(Symbol) || _1.is_a?(String) }
+
+      leaves = keys.map(&:to_s)
+      params.all? { !_1[:type] || leaves.include?(_1.fetch(:name)) }
+    rescue NameError
+      false
     end
 
     # Why the endpoint's params are not the ones Grape itself gives, if so.

@@ -1,0 +1,126 @@
+# Generated from lib/sigfactory/names/data_members.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the trees of the app's texts and the calls and defs that a reader of
+  # them found in, the values that code gives a member of a `Data` out, or nil
+  # where the texts do not show each of them:
+  #
+  #   Hook = Data.define(:name, :block)
+  #   Hook.new(name: "late", block:)
+  #
+  # BlockSymbols asks it where a block is kept in such an object and runs
+  # later (`object.instance_exec(&hook.block)`). A `new` counts on the name of
+  # the class, on a name below it, and on self in one of them, so a text that
+  # holds the class as a value, or spells its name, settles nothing.
+  # It knows Prism and nothing of files.
+  class DataMembers
+    # The calls with a member's name that make no member of it.
+    READS: Array[Symbol]
+
+    # The calls on a class that may hand it on.
+    HANDS_ON: Array[Symbol]
+
+    # The calls that make a class from a block.
+    MAKERS: Array[String]
+
+    # each value that a constant holds, and each superclass, with the name of the class
+    @named: Array[[ Prism::Node, Symbol ]]
+
+    @handed: Array[Symbol]?
+
+    # the class body around each def and call
+    @bodies: Hash[Prism::Node, Prism::Node]
+
+    # the other calls that take the name, by the name
+    @others: Hash[String, Array[Symbol]]
+
+    @members: Hash[String, Array[[ Prism::CallNode, Integer ]]]
+
+    @initializers: Array[Prism::DefNode]
+
+    @spelled: Set[String]
+
+    @calls: Hash[Symbol, Array[[ Prism::CallNode, Prism::Node ]]]
+
+    @trees: Array[Prism::Node]
+
+    # @rbs trees: Array[Prism::Node]
+    # @rbs calls: Hash[Symbol, Array[[Prism::CallNode, Prism::Node]]]
+    # @rbs initializers: Array[Prism::DefNode]
+    # @rbs spelled: Set[String]
+    # : (Array[Prism::Node], calls: Hash[Symbol, Array[[Prism::CallNode, Prism::Node]]], initializers: Array[Prism::DefNode], spelled: Set[String]) -> void
+    def initialize: (Array[Prism::Node], calls: Hash[Symbol, Array[[ Prism::CallNode, Prism::Node ]]], initializers: Array[Prism::DefNode], spelled: Set[String]) -> void
+
+    # @rbs name: String
+    # : (String) -> bool
+    def member?: (String) -> bool
+
+    # Each value that code gives the member, with the def or the text around
+    # it, nil where the name is no member or one of them is not shown.
+    # @rbs name: String
+    # : (String) -> Array[[Prism::Node, Prism::Node]]?
+    def values: (String) -> Array[[ Prism::Node, Prism::Node ]]?
+
+    private
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> void
+    def index: (Prism::Node) -> void
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def members: (Prism::CallNode) -> void
+
+    # The values that one call gives the member, nil where it may give one
+    # that it does not show.
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    # @rbs place: Integer?
+    # : (Prism::CallNode, String, Integer?) -> Array[Prism::Node]?
+    def given: (Prism::CallNode, String, Integer?) -> Array[Prism::Node]?
+
+    # Whether a call may make an object of the class that a Data.define made,
+    # or of one below it, none of which the texts hand on as a value.
+    # @rbs call: Prism::CallNode
+    # @rbs made: Prism::CallNode
+    # @rbs family: Array[Symbol]
+    # : (Prism::CallNode, Prism::CallNode, Array[Symbol]) -> bool
+    def makes?: (Prism::CallNode, Prism::CallNode, Array[Symbol]) -> bool
+
+    # Whether self in a body may be one of the classes.
+    # @rbs body: Prism::Node?
+    # @rbs made: Prism::CallNode
+    # @rbs family: Array[Symbol]
+    # : (Prism::Node?, Prism::CallNode, Array[Symbol]) -> bool
+    def on?: (Prism::Node?, Prism::CallNode, Array[Symbol]) -> bool
+
+    # Whether a text may hold one of the classes as a value, which a call on
+    # another receiver may then make an object of.
+    # @rbs family: Array[Symbol]
+    # : (Array[Symbol]) -> bool
+    def kept?: (Array[Symbol]) -> bool
+
+    # The constants that stand for themselves in some place, and not in front
+    # of a call or a name.
+    # : () -> Array[Symbol]
+    def handed: () -> Array[Symbol]
+
+    # The names of the class that a Data.define made, and of each one below.
+    # @rbs made: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol]
+    def family: (Prism::CallNode) -> Array[Symbol]
+
+    # The last name of a constant that is read.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def constant: (Prism::Node) -> Symbol?
+
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> Symbol
+    def last: (Prism::ClassNode) -> Symbol
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def receiver: (Prism::CallNode) -> String?
+  end
+end

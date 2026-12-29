@@ -5,6 +5,20 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
 
+## Definitions on individual objects
+
+In the isolated target environment, run `ruby verification/targets/object_definitions.rb TARGET`
+to count explicit receivers other than `self`, such as `def client.ready? = true`.
+The reader parses Ruby files under app, lib, test and spec without loading them.
+It prints only totals and stops on missing sources or invalid Ruby.
+
+These counts describe source occurrences. A named class in the receiver position
+also counts. Two occurrences can define a method on the same object, and a
+definition in a loop can reach many objects. Keep this inventory separate from
+declaration coverage. Each parameter form counts once, including forwarding
+and destructuring. The prohibition `**nil` takes no argument. Body categories
+describe syntax only. A call still needs evidence for its return type.
+
 ## The patch of a target
 
 A target is measured at its pinned commit, with one exception.
@@ -245,6 +259,33 @@ Each answer stays under `refs/` in the output folder, so a second run asks only 
 `summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks. `summary.json` holds the verdicts and the refusals by reason.
 One `tydy refs` takes several seconds on a real app, so a target with a thousand methods takes about half an hour.
 
+### Did the same calls gain known receivers?
+
+Before interpreting a change in rename counts, check the two private
+Scarp reports generated with the same source, checker, library and test
+settings. Use a fresh output folder for each run.
+
+```sh
+bundle exec ruby verification/targets/typing_receivers.rb before/calls.json after/calls.json before/checked after/checked
+```
+
+Use the two prepared copies that produced these reports. The optional
+roots require `check_tests` in saved facts, matching inference and template
+settings, and matching Ruby file sets under test and spec, including hidden
+files. Use a copy without symbolic links in these trees. Without roots
+`test_inputs_checked` is false and the test counts are exploratory. Adding
+test paths to a checker alone does not prepare test signatures. The check
+cannot prove the supplied copies produced the reports.
+
+A signature error can leave every Ruby file unread even when the checker
+wrote JSON. The comparison rejects unread files and changes to the file
+set. Confirm the intended files were included on both sides. A missing
+test group is unknown. The report uses the receiver counts from
+`sigfactory stats`, so a demand interface alone supplies no class.
+Calls with ambiguous or unmatched locations remain in the totals but
+cannot establish a gain or loss. Check both directions even if the totals
+match. An increase in known receivers alone does not establish a safe rename.
+
 ## Count what the checker's own result types would change
 
 `own_results.rb` asks what would change if the gem wrote, for each method of the app's own classes, the result type the checker gives its body, and for each instance variable the types the code assigns to it:
@@ -295,3 +336,51 @@ Each narrower and each different line is printed in full: one of the two types i
 Wider and narrower are read from the members of the two unions, with `untyped` inside a type holding anything, a class holding its literals, and `Array[X]` holding a tuple of X; a subclass against its class prints as different.
 It then counts the ten most common reasons for untyped, with the code and places taken out, and the fields of the records the gem defines with literal members, with how many of them every call of `new` fills.
 A parameter that the key writes with no name, as a `#:` comment does, has no key.
+
+## Comparing typed places
+
+Run `ruby verification/targets/declaration_coverage.rb --changes TARGET BEFORE_SIG AFTER_SIG`
+in the isolated environment. Use two generated signature directories for
+the same source tree. The tool uses the folders of declaration coverage.
+
+A delegate can exchange one positional parameter for rest parameters.
+The report counts removed and added places separately, including how many
+were typed on their respective side. Only shared places can lose or gain
+a type. Among places typed in both runs, the report compares the sorted
+set of type spellings for each place. A change to void is a subset of
+changed spellings. As in the ordinary count, only concrete results
+decide whether the result is void. An untyped overload can change
+the spelling without changing that decision. Equal spelling does not establish equal meaning or
+dependencies, and the comparison does not check overload correlations.
+
+## Measuring a typing trial
+
+Keep two private output folders from `renamable.rb`, including `methods.json`
+and `refs/`. Use the same source revision, tool versions, settings and test
+scope, with fresh output folders. Change only the signatures. Before editing,
+record the exact target strings from the baseline inventory that you expect
+to become renamable as a JSON array. An empty array predicts no gains.
+Omit the file when there was no prediction.
+
+```sh
+ruby verification/targets/typing_impact.rb BEFORE AFTER predictions.json
+```
+
+Compare gains and losses separately. Only names free in both runs with
+known answers enter the comparison. A gem-dependent approval does not
+count as a safe rename. Predictions outside that group or already allowed
+are excluded. A miss is a gain the forecast omitted. A false positive is
+an eligible prediction without a gain. A missing answer is unknown.
+Keep the inputs private. The report prints counts only.
+
+Use `snapshots` for each run’s own allowed and free counts. The counts
+`became_free` and `became_fixed` track changes of scope only when both
+answers are known. A newly free name may still have blockers. An unknown
+answer on one side can also change the totals without a change of scope.
+
+For a 30-minute trial, keep the baseline, time spent generating, active
+editing time, waiting time and latest fully checked result at the deadline.
+Record later verification separately. Compare with a run using the previous
+selection procedure under the same budget. Pair this report with
+`bin/typing-origins`, diagnostic and leak checks, and receiver counts.
+A batch gain alone does not establish which declaration caused it.

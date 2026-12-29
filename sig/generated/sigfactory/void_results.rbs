@@ -350,8 +350,9 @@ module Sigfactory
     # @rbs asked: Array[Asked]
     # @rbs related: ^(String?, String) -> bool
     # @rbs called: ^(String?, String) -> bool
-    # : (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
-    def dropped: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool) -> Array[Asked]
+    # @rbs helpers: Set[String]
+    # : (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool, ?helpers: Set[String]) -> Array[Asked]
+    def dropped: (Array[Asked], ^(String?, String) -> bool, ?called: ^(String?, String) -> bool, ?helpers: Set[String]) -> Array[Asked]
 
     # The places that may call a method on a controller, but for Rails' own
     # dispatch, or nil where the texts do not show them all: a controller is
@@ -404,8 +405,9 @@ module Sigfactory
     # @rbs method: Asked
     # @rbs related: ^(String?, String) -> bool
     # @rbs called: ^(String?, String) -> bool
-    # : (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
-    def candidate?: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool) -> bool
+    # @rbs helpers: Set[String]
+    # : (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool, Set[String]) -> bool
+    def candidate?: (Asked, ^(String?, String) -> bool, ^(String?, String) -> bool, Set[String]) -> bool
 
     # Whether a body that is no def takes the name, as the block of
     # `define_singleton_method(:present)`, in a text where a super may read

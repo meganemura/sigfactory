@@ -249,7 +249,7 @@ module Sigfactory
         rows = @new.filter_map do |one|
           types = one.places.flat_map { @types.fetch([one.name, _1], [nil]) }.uniq
           type = types.first
-          [one.path, one.name, type] if types.one? && type && type.match?(/\A::[\w:]+\z/) && one.type.include?("#{type} & #{type}::_Unsaved")
+          [one.path, one.name, type] if types.size == 1 && type && type.match?(/\A::[\w:]+\z/) && one.type.include?("#{type} & #{type}::_Unsaved")
         end #: Array[[String, String, String]]
         rows.group_by(&:first).transform_values { |found| found.to_h { |_, name, type| [name, type] } }
       end

@@ -352,6 +352,7 @@ module Sigfactory
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
     # @rbs @conversions: Set[[Symbol, String]]
+    # @rbs @checked_reads: Set[[String, Integer, Integer, Symbol]]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -378,6 +379,7 @@ module Sigfactory
     # @rbs @missed_nils: bool
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
     # @rbs @setups: Hash[String, SetUp::Narrowed]
+    # @rbs @test_results: Hash[String, String]
     # @rbs @in_place: Hash[String, String]
     # @rbs @signed: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
@@ -483,6 +485,7 @@ module Sigfactory
       @generic_tails = false
       @picks = []
       @conversions = Set.new
+      @checked_reads = Set.new
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -514,6 +517,7 @@ module Sigfactory
       @told_at = {}
       @missed_nils = false
       @setups = {}
+      @test_results = {}
       @in_place = {}
       @signed = {}
       @said_anew = {}
@@ -1008,6 +1012,104 @@ module Sigfactory
       @unmarked ? RequestConversions.written(picked, @conversions) : picked
     end
 
+    # Inspect all original sources for replacements. Only the temporary
+    # project receives the refined signatures, including any draft edits.
+    #: (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
+    def constructor_helpers(facts, workspace, texts)
+      files = texts.select { |path, text| path.start_with?("test/") && text.include?(".new") }
+      candidates = files.transform_values { SetUp.constructors(_1) }.reject { |_, rows| rows.empty? }
+      specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") && (text.include?("create") || text.include?(".new")) }
+                   .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
+      literals = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") }
+                      .transform_values { Specs.literal_lets(_1) }.reject { |_, lines| lines.empty? }
+      return if specs.empty? && candidates.empty? && literals.empty?
+
+      sources = workspace.other_texts([])
+      all = sources.merge(texts)
+      changes = {} #: Hash[String, String]
+      unless specs.empty? && literals.empty?
+        overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
+        memoized = workspace.memoized(all, facts)
+        counts = memoized.map { |_, group, name, _, _| [group, name] }.tally
+        memoized.each do |path, group, name, line, refused|
+          next if refused || counts.fetch([group, name]) != 1 || !name.match?(/\A[a-z_]\w*\z/)
+
+          if (literal = literals.dig(path, line))
+            owner = group.delete_prefix("::")
+            next if SetUp.helper_stubbed?(sources.values, name, owner, rspec: true, constructor: false)
+
+            signature = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
+            original = changes[signature] || yield(signature)
+            next unless original && original.include?("class ::#{owner} < ")
+
+            pattern = /^(  def #{Regexp.escape(name)}: \(\)(?: \?\{ \(\?\) -> untyped \})? -> )untyped$/
+            next unless original.scan(pattern).one?
+
+            changes[signature] = original.sub(pattern) { "#{Regexp.last_match(1)}#{literal}" }
+            next
+          end
+          call = specs.dig(path, line) or next
+          next if call.name == :create && overridden
+          (candidates[path] ||= []) << [group.delete_prefix("::"), name, call]
+        end
+      end
+      if candidates.empty?
+        test_results(changes) unless changes.empty?
+        return
+      end
+
+      rspec = facts.test_libraries.nil? || !!facts.test_libraries&.any? { _1.feature.include?("rspec") }
+      call_files(candidates.keys).each do |file|
+        calls = file["calls"] or next
+        candidates.fetch(file.fetch("path")).each do |owner, name, call|
+          memoized_helper = file.fetch("path").start_with?("spec/")
+          next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
+          sites = calls.select do |row|
+            row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
+              row.dig("start", "column") == call.location.start_character_column && row.dig("end", "line") == call.location.end_line &&
+              row.dig("end", "column") == call.location.end_character_column
+          end
+          site = sites.first
+          type = site&.fetch("return_type", nil)
+          next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
+          if call.name == :create
+            # Steep gives self without its enclosing class. The exact
+            # helper declaration and memoized block above identify it.
+            next unless site["receiver_type"] == "self"
+            next if site.key?("self_type") && site["self_type"] != "::#{owner}"
+            next unless site["method_decls"] == ["::FactoryBot::Syntax::Methods#create"]
+            next unless type.match?(/\A(?:::[A-Z]\w*)+\z/) && facts.model(type.delete_prefix("::"))
+          else
+            target = call.receiver&.slice or next
+            next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
+            next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
+            next unless site["receiver_type"] == "singleton(::#{target})"
+            next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
+            next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
+            next unless SetUp.ordinary_new?(facts, target)
+          end
+
+          path = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
+          original = changes[path] || yield(path)
+          next unless original && original.include?("class ::#{owner} < ") && (memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n"))
+
+          pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
+          next unless original.scan(pattern).one?
+
+          changes[path] = original.sub(pattern) { "#{Regexp.last_match(1)}#{type}" }
+        end
+      end
+      test_results(changes) unless changes.empty?
+    end
+
+    # Use the signatures only while checking tests, leaving the files that
+    # inference wrote untouched.
+    #: (Hash[String, String]) -> void
+    def test_results(signatures)
+      @test_results = signatures
+      reread
+    end
+
     # Apply setup facts only to the check, after signature inference.
     #: (Hash[String, SetUp::Narrowed]) -> void
     def setup_reads(edits)
@@ -1069,6 +1171,8 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> String
     def source(path)
+      return @test_results.fetch(path) if @test_results.key?(path)
+
       text = noted_text(path)
       notes = @widened_at.fetch(path, nil)
       BackReferences.numbered(notes ? Implements.locals(text, notes) : text)
@@ -1801,6 +1905,12 @@ module Sigfactory
     #: (Set[[String, Integer, Integer]]) -> void
     def raise_ends(places)
       @raise_ends = places
+    end
+
+    # The final reads guarded by a class whose === the app has not replaced.
+    #: (Set[[String, Integer, Integer, Symbol]]) -> void
+    def checked_reads(places)
+      @checked_reads = places
     end
 
     # Whether a signature declares a class or module of the name.
@@ -3554,6 +3664,14 @@ module Sigfactory
     #: (untyped, Hash[untyped, untyped]) -> bool
     def tested_local?(read, parents)
       name = read.children.first
+      at = read.location.expression
+      if @checked_reads.include?([at.source_buffer.name, at.line, at.column, name])
+        previous = parents[read]&.children&.fetch(-2, nil)
+        if previous&.type == :if && previous.children[1].nil?
+          reject = previous.children[2]
+          return true if reject&.type == :send && raise_ends?(reject) && !written_in_block?(read, name, parents)
+        end
+      end
       node = read
       while (parent = parents[node]) && !LOCAL_SCOPES.include?(parent.type) && !%i[block numblock itblock].include?(parent.type)
         from = case parent.type

@@ -104,7 +104,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 146 #: Integer
+    FORMAT = 147 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -255,8 +255,19 @@ module Sigfactory
       :reads, #: String?
       :writes, #: String?
       :type, #: String
-      :untyped #: String?
+      :untyped, #: String?
+      :original #: String?
     )
+
+    class Attribute
+      # @rbs!
+      #   def self.new: (String, bool, String?, String?, String, String?) -> instance
+      #               | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
+      #               | ...
+
+      #: (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, ?original: String?) -> void
+      def initialize(name:, null:, reads:, writes:, type:, untyped:, original: nil) = super
+    end
 
     # model is nil when sigfactory cannot name the model it holds; the model's
     # untyped list says why. ids is the ids reader of a collection.
@@ -886,6 +897,7 @@ end
       :path, #: String
       :line, #: Integer
       :reason, #: String?
+      :declared, #: bool
       :params #: Array[EndpointParam]
     )
 
@@ -1669,7 +1681,8 @@ end
           params = input.each("params") do |param|
             EndpointParam.new(name: param.fetch("name", String), type: param.optional("type", String), nil: param.boolean("nil"), reason: param.optional("reason", String))
           end
-          EndpointInput.new(path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
+          declared = input.fetch_keys.include?("declared") && input.boolean("declared")
+          EndpointInput.new(declared: declared, path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
         end
         entities = each("entities") do |entity|
           reads = entity.each("reads") do |read|
@@ -1861,6 +1874,7 @@ end
           reads: rbs("reads"),
           writes: rbs("writes"),
           type: fetch("type", String),
+          original: rbs("original"),
           untyped: optional("untyped", String)
         )
       end

@@ -1,0 +1,88 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Measure a clean copy. No application database or saved facts are inputs.
+require "bundler"
+require "fileutils"
+require "open3"
+require "securerandom"
+require "tmpdir"
+require_relative "../verification/targets/declaration_coverage"
+
+ROOT = File.expand_path("..", __dir__)
+SHOP = File.join(ROOT, "verification/business_shop")
+CHECK = [RbConfig.ruby, "-I#{ROOT}/lib", "#{ROOT}/exe/sigfactory"].freeze
+EXPECTED = %w[nmae referance emal emial strip name refrence note tracking?].freeze
+
+def fixture(dir, *args)
+  settings = { "SHOP_DATABASE" => ENV.fetch("SHOP_DATABASE"), "DATABASE_URL" => nil, "RAILS_ENV" => "development" }
+  Bundler.with_unbundled_env do
+    system(settings, *args, chdir: dir, exception: true)
+  end
+end
+
+def bugs(dir)
+  found = {}
+  Dir.glob("app/**/*.rb", base: dir).sort.each do |path|
+    File.foreach(File.join(dir, path)).with_index(1) do |line, number|
+      next unless (name = line[/# bug: (\S+) - /, 1])
+
+      abort "Stale bug marker at #{path}:#{number}" unless line.split("# bug:").first.include?(name)
+      found[[path, number]] = name
+    end
+  end
+  abort "Review the bug inventory" unless found.values.sort == [*EXPECTED, "<="].sort
+  found
+end
+
+def measure(dir)
+  inventory = bugs(dir)
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  output, status = Open3.capture2(*CHECK, "check", "--json", "--no-baseline", chdir: dir)
+  abort "check failed" unless [0, 1].include?(status.exitstatus)
+  rows = output.lines.map { JSON.parse(_1) }
+  abort "incomplete check" if rows.any? { _1.fetch("id") == "Sigfactory::NotChecked" }
+  detected = []
+  unexpected = rows.reject do |row|
+    name = inventory[[row.fetch("path"), row.fetch("line")]]
+    next false unless name && row["id"] == "Ruby::NoMethod"
+
+    message = row.fetch("message")
+    unsaved = name == "<=" && row.values_at("kind", "model", "name") == %w[unsaved_read Order starts_at] &&
+      message.end_with?("nil has no method <=.")
+    next false unless unsaved || message.include?("method `#{name}`")
+
+    detected << name
+    true
+  end
+  signatures = Dir.glob("#{dir}/sig/sigfactory/**/*.rbs").map { File.read(_1) }
+  coverage = Sigfactory::TypeBreakdown.new(DeclarationCoverage.sources(dir)).measure(signatures).fetch(:total)
+  elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+  puts "Typed #{coverage.fetch(:typed)}/#{coverage.fetch(:total)} (#{coverage.fetch(:percentage)}%), false positives #{unexpected.size}, bugs #{detected.uniq.size}/#{inventory.size}, #{elapsed.round(2)}s"
+  inventory.each { |(path, line), name| puts "#{path}:#{line} #{name} #{detected.include?(name) ? 'found' : 'missed'}" }
+  unexpected.each { warn JSON.generate(_1) }
+  system(*CHECK, "untyped", "--all", chdir: dir, exception: true) if ARGV.include?("--why")
+  abort "Unexpected diagnostics or lost detections" unless unexpected.empty? && (EXPECTED - detected).empty?
+end
+
+Dir.mktmpdir("business-shop") do |dir|
+  %w[.bundle app bin config db script test Gemfile Gemfile.lock Rakefile Steepfile].each do |file|
+    source = File.join(SHOP, file)
+    FileUtils.cp_r(source, dir) if File.exist?(source)
+  end
+  ENV["RAILS_ENV"] = "development"
+  # The copy is a new folder each time, and the app is this repository's own.
+  ENV["SIGFACTORY_ALLOW_BOOT"] = "1"
+  ENV.delete("DATABASE_URL")
+  ENV["SHOP_DATABASE"] = "shop_#{SecureRandom.hex(10)}"
+  # pg belongs to the fixture bundle only. libpq takes its connection
+  # settings from PGHOST, PGUSER and the other standard PG variables.
+  admin = 'db = PG.connect(dbname: "postgres"); name = db.quote_ident(ENV.fetch("SHOP_DATABASE")); db.exec("#{ARGV.fetch(0)} DATABASE #{name}")'
+  fixture(dir, "bundle", "exec", "ruby", "-rpg", "-e", admin, "CREATE")
+  begin
+    fixture(dir, "bin/rails", "db:schema:load")
+    measure(dir)
+  ensure
+    fixture(dir, "bundle", "exec", "ruby", "-rpg", "-e", admin, "DROP")
+  end
+end

@@ -9,10 +9,38 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
 For a first pass over the whole application, follow [the Rails typing skill](../.agents/skills/sigfactory-type-app/SKILL.md).
 Use the steps below to investigate the remaining gaps.
 
+### Applying the procedure to a plain Ruby gem
+
+Run `bundle exec sigfactory init` to create a Steepfile if the gem has none.
+Review its targets before measuring. In a gem that uses only `lib/`, the
+`check_tests` and `check_scripts` switches cannot extend a target that checks
+`app/`. Add an explicit `check` path for each Rake task the checker should
+read, such as `check "lib/tasks/example.rake"`. A directory check like
+`check "lib"` finds Ruby files ending in `.rb`. Include `test/` or `spec/`
+in an appropriate Steepfile target when you want static checks of test code.
+
+Save the output of `sigfactory check --no-baseline --json` for the first
+measurement. `init` records existing diagnostics in the baseline, so a
+subsequent plain `check` reports only the differences. In a gem that
+conditionally uses Rails, an unknown Rails constant can lead to further
+diagnostics about its macros. Check which dependency signatures the target
+loads before adding handwritten types for the gem.
+
+The `types.total` denominator counts method results, method parameters,
+and instance variables. The default counts cover `.rb` files in the measured
+folders. Pass a Rake task's path to `sigfactory stats --json` to get its
+place counts. A gem with only constants and Rake task blocks can have zero
+counted places. Report its coverage as unavailable and list any handwritten
+constant types separately.
+
+### Typing procedure
+
 1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile,
    sigfactory revision and checker.
    Boot in the test environment. Use a disposable offline
    environment with no secrets and prefetch the locked dependencies first.
+   Run `bundle exec sigfactory allow` once in the copy, or set
+   `SIGFACTORY_ALLOW_BOOT=1` in the container.
    Keep temporary gem caches and extra source checkouts outside the app.
    Bundler can copy a local dependency's source into the project, where
    sigfactory may read its Ruby files as part of the app.
@@ -60,6 +88,12 @@ Use the steps below to investigate the remaining gaps.
 
    Here every input is allowed because the method handles unmatched values.
    An integer-only parameter would exclude a call with an existing amount.
+
+   `top` answers no method, so a body that calls `is_a?` or `to_s` on the value
+   refuses it. Do not write `Object` in its place to mean any value: an object
+   of a class below `BasicObject`, such as a `SimpleDelegator`, is not an
+   `Object`. Name the methods the body calls in an interface of your own, or
+   leave the value `untyped`.
 5. **Check the batch.**
    Have the agent write related declarations together. Repeat the draft check
    against the same generated signatures as you revise them. A clean diff
@@ -88,20 +122,21 @@ Use the steps below to investigate the remaining gaps.
 With a sigfactory checkout matching the app's bundle, run the following
 from the app root. Use a private temporary directory outside the app.
 Keep the Ruby sources, generated signatures and Steepfile fixed between
-runs. The first run records existing diagnostics before you edit RBS.
+runs. Save the entire signature tree before editing.
 
 ```sh
 tool=/path/to/sigfactory/bin/check-hand
 work=$(mktemp -d)
-bundle exec ruby "$tool" > "$work/before"
+cp -R sig "$work/before"
 # Write or revise declarations in sig/hand/.
-bundle exec ruby "$tool" > "$work/after"
-diff -u "$work/before" "$work/after"
+bundle exec ruby "$tool" --since-sig "$work/before"
 ```
 
-Read the summary on stderr for each run. Exit 1 means diagnostics were
-found, including existing ones. Exit 3 means no ordinary diagnostics but incomplete
-evidence or a possible nil value to review. Review each untracked declaration, including aliases and overloads.
+Read the summary on stderr. Exit 1 means new diagnostics. Without
+`--since-sig`, exit 1 includes existing diagnostics. Exit 2 means the
+comparison failed. Exit 3 can mean a direct loss of a typed slot, missing
+evidence or a value to review. Evidence and review notes cover all
+handwritten declarations, including aliases and overloads.
 A `self?.` declaration covers both the class and instance method. Check
 that the report has evidence for each side.
 If a run fails to load the project or
@@ -115,11 +150,16 @@ target supplies no caller evidence.
 The tool uses scarp when available, otherwise Steep. It copies signatures
 into a temporary directory and removes generated definitions of the same
 methods and instance variables there. This avoids duplicate definitions.
+For a handwritten constant, regenerate in a copy to check the resulting
+signature tree. A draft check can report a duplicate generated constant,
+and a clean regenerated check can still leave the constant without
+assignment evidence. See [handwritten constants in draft checks](open-questions/handwritten-constants-in-draft-checks.md).
+
 It checks the Ruby files in the Steepfile together so a caller in another
 file can reveal a bad argument. It also lists handwritten types for which
 a value was untyped or no value could be followed.
 
-A clean diff cannot establish a type. The checker trusts the saved
+A clean draft cannot establish a type. The checker trusts the saved
 signatures, including results that may change after regeneration. It can
 miss dynamic calls and calls on untyped receivers. It does not boot Rails,
 apply the full set of sigfactory checks, or measure gains. Finish with

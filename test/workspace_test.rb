@@ -126,7 +126,7 @@ class WorkspaceTest < Minitest::Test
   # unset; a label outside ASCII must still compare equal on the second run.
   # A service that is handed a Grape endpoint may lie in any folder.
   def test_any_text_of_the_app_may_write_the_params_of_an_endpoint
-    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
+    input = Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
     endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: ["app/api/orders_api.rb"], scopes: [], inputs: [input], entities: [], answering: [])
     facts = Shop.facts.with(endpoints:)
     changed = ->(path, text) { Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { path => text }, {}, {}, facts) }
@@ -138,6 +138,50 @@ class WorkspaceTest < Minitest::Test
     assert_equal({ "Grape::Endpoint#params id" => "extras/late.rb:2" }, changed.("extras/late.rb", bare))
     %w[app/controllers/orders_controller.rb engines/a/app/controllers/late.rb app/api/orders_api.rb spec/late_spec.rb].each { |path| assert_empty changed.(path, bare), path }
     assert_empty Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { "extras/late.rb" => late }, {}, {}, Shop.facts)
+  end
+
+  def test_only_a_fresh_empty_module_leaves_endpoint_params_alone
+    input = Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/orders.rb", line: 2, reason: nil, params: [])
+    endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [input], entities: [], answering: [])
+    facts = Shop.facts.with(endpoints:)
+    changed = lambda do |code, extra = ""|
+      texts = { "script/log.rb" => code, "lib/other.rb" => extra }
+      Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, texts, {}, {}, facts)
+    end
+    empty = "logger = Rails.logger; logger.extend(Module.new)"
+    assert_empty changed.(empty)
+    refute_empty changed.("class Log < Library; #{empty}; end")
+    ["Module.new { def params = {} }", "Module.new(&body)", "Module.new, Other", "Other", "replacement"].each do |argument|
+      refute_empty changed.("api.extend(#{argument})"), argument
+    end
+    [
+      "Module = Factory", "class Module; end", "module Store::Module; end", "Object.const_set(name, Factory)",
+      "def Module.new = Other", "class Class; def new = Other; end", "Module.singleton_class.define_method(:new) { Other }"
+    ].each { |extra| refute_empty changed.(empty, extra), extra }
+  end
+
+  def test_an_empty_extension_does_not_override_a_library_method
+    workspace = Sigfactory::Workspace.new(Dir.tmpdir)
+    extensions = lambda do |text, other = ""|
+      texts = { "script/log.rb" => text, "lib/extra.rb" => other }
+      definitions = Sigfactory::Redefined.definitions(texts)
+      workspace.send(:overriding, texts, definitions).select { _1.label == Sigfactory::Redefined::EXTENDED }
+    end
+    log = "logger.extend(Module.new)"
+    assert_empty extensions.(log)
+    assert_empty extensions.("#{log}.extend(Module.new)")
+    assert_empty extensions.("controller.send(:itself).extend(Module.new)")
+    assert_empty extensions.("Rails.public_send(ENV.fetch('LOG_NAME')).extend(Module.new)")
+    ["extend(patch)", "extend(Module.new { def head(*) = :changed })", "send(:extend, patch)", "__send__(:extend, patch)", "public_send(:send, :extend, patch)", "try(:extend, patch)", "try!(:extend, patch)"].each do |inner|
+      refute_empty extensions.("controller.#{inner}.extend(Module.new)"), inner
+      refute_empty extensions.("controller.#{inner}.itself.extend(Module.new)"), inner
+    end
+    assert_equal 1, extensions.("#{log}; controller.extend(replacement)").size
+    assert_equal 1, extensions.("controller.extend(Module.new { def head(*) = :changed })").size
+    assert_equal 1, extensions.("controller.extend(Module.new(&body))").size
+    assert_equal 1, extensions.(log, "def Module.new = Replacement").size
+    assert_equal 1, extensions.(log, "Module = Factory").size
+    assert_equal 1, extensions.("def run; #{log}; end").size
   end
 
   def test_a_label_outside_ascii_is_written_once

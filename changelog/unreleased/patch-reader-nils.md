@@ -1,0 +1,1 @@
+- Show where handwritten non-null readers hide optional values in callbacks and belongs_to associations.

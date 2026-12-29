@@ -19,6 +19,7 @@ require "rbconfig"
 require_relative "translator"
 require_relative "ivar_checker"
 require_relative "../../lib/sigfactory/assigned"
+require_relative "../../lib/sigfactory/parameters"
 
 module Sigfactory
   module Semantics

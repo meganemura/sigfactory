@@ -1,0 +1,410 @@
+# Generated from lib/sigfactory/core/translator.rb with RBS::Inline
+
+module Sigfactory
+  module Semantics
+    class Lit < Data
+      attr_reader ty(): untyped
+
+      def self.new: (untyped ty) -> instance
+                  | (ty: untyped) -> instance
+
+      def self.members: () -> [ :ty ]
+
+      def members: () -> [ :ty ]
+    end
+
+    class IvarRead < Data
+      attr_reader name(): untyped
+
+      def self.new: (untyped name) -> instance
+                  | (name: untyped) -> instance
+
+      def self.members: () -> [ :name ]
+
+      def members: () -> [ :name ]
+    end
+
+    class IvarWrite < Data
+      attr_reader name(): untyped
+
+      attr_reader rhs(): untyped
+
+      def self.new: (untyped name, untyped rhs) -> instance
+                  | (name: untyped, rhs: untyped) -> instance
+
+      def self.members: () -> [ :name, :rhs ]
+
+      def members: () -> [ :name, :rhs ]
+    end
+
+    class Seq < Data
+      attr_reader exprs(): untyped
+
+      def self.new: (untyped exprs) -> instance
+                  | (exprs: untyped) -> instance
+
+      def self.members: () -> [ :exprs ]
+
+      def members: () -> [ :exprs ]
+    end
+
+    class Branch < Data
+      attr_reader cond(): untyped
+
+      attr_reader then_branch(): untyped
+
+      attr_reader else_branch(): untyped
+
+      def self.new: (untyped cond, untyped then_branch, untyped else_branch) -> instance
+                  | (cond: untyped, then_branch: untyped, else_branch: untyped) -> instance
+
+      def self.members: () -> [ :cond, :then_branch, :else_branch ]
+
+      def members: () -> [ :cond, :then_branch, :else_branch ]
+    end
+
+    class Loop < Data
+      attr_reader cond(): untyped
+
+      attr_reader body(): untyped
+
+      def self.new: (untyped cond, untyped body) -> instance
+                  | (cond: untyped, body: untyped) -> instance
+
+      def self.members: () -> [ :cond, :body ]
+
+      def members: () -> [ :cond, :body ]
+    end
+
+    class Call < Data
+      attr_reader recv(): untyped
+
+      attr_reader name(): untyped
+
+      attr_reader args(): untyped
+
+      attr_reader blk(): untyped
+
+      def self.new: (untyped recv, untyped name, untyped args, untyped blk) -> instance
+                  | (recv: untyped, name: untyped, args: untyped, blk: untyped) -> instance
+
+      def self.members: () -> [ :recv, :name, :args, :blk ]
+
+      def members: () -> [ :recv, :name, :args, :blk ]
+    end
+
+    class Ext < Data
+      attr_reader hyps(): untyped
+
+      attr_reader recv(): untyped
+
+      attr_reader args(): untyped
+
+      attr_reader blk(): untyped
+
+      def self.new: (untyped hyps, untyped recv, untyped args, untyped blk) -> instance
+                  | (hyps: untyped, recv: untyped, args: untyped, blk: untyped) -> instance
+
+      def self.members: () -> [ :hyps, :recv, :args, :blk ]
+
+      def members: () -> [ :hyps, :recv, :args, :blk ]
+    end
+
+    class Given < Data
+      attr_reader site(): untyped
+
+      attr_reader ty(): untyped
+
+      attr_reader inner(): untyped
+
+      def self.new: (untyped site, untyped ty, untyped inner) -> instance
+                  | (site: untyped, ty: untyped, inner: untyped) -> instance
+
+      def self.members: () -> [ :site, :ty, :inner ]
+
+      def members: () -> [ :site, :ty, :inner ]
+    end
+
+    class HavocAt < Data
+      attr_reader host(): untyped
+
+      attr_reader reason(): untyped
+
+      attr_reader node_class(): untyped
+
+      attr_reader line(): untyped
+
+      def self.new: (untyped host, untyped reason, untyped node_class, untyped line) -> instance
+                  | (host: untyped, reason: untyped, node_class: untyped, line: untyped) -> instance
+
+      def self.members: () -> [ :host, :reason, :node_class, :line ]
+
+      def members: () -> [ :host, :reason, :node_class, :line ]
+    end
+
+    class Havoc < Data
+      attr_reader reason(): untyped
+
+      attr_reader node_class(): untyped
+
+      attr_reader line(): untyped
+
+      def self.new: (untyped reason, untyped node_class, untyped line) -> instance
+                  | (reason: untyped, node_class: untyped, line: untyped) -> instance
+
+      def self.members: () -> [ :reason, :node_class, :line ]
+
+      def members: () -> [ :reason, :node_class, :line ]
+    end
+
+    class MethodDef < Data
+      attr_reader name(): untyped
+
+      attr_reader body(): untyped
+
+      def self.new: (untyped name, untyped body) -> instance
+                  | (name: untyped, body: untyped) -> instance
+
+      def self.members: () -> [ :name, :body ]
+
+      def members: () -> [ :name, :body ]
+    end
+
+    class Mixin < Data
+      attr_reader host(): untyped
+
+      attr_reader kind(): untyped
+
+      attr_reader target(): untyped
+
+      def self.new: (untyped host, untyped kind, untyped target) -> instance
+                  | (host: untyped, kind: untyped, target: untyped) -> instance
+
+      def self.members: () -> [ :host, :kind, :target ]
+
+      def members: () -> [ :host, :kind, :target ]
+    end
+
+    class ConstAlias < Data
+      attr_reader name(): untyped
+
+      attr_reader target(): untyped
+
+      def self.new: (untyped name, untyped target) -> instance
+                  | (name: untyped, target: untyped) -> instance
+
+      def self.members: () -> [ :name, :target ]
+
+      def members: () -> [ :name, :target ]
+    end
+
+    class AliasDef < Data
+      attr_reader owner(): untyped
+
+      attr_reader new_name(): untyped
+
+      attr_reader old_name(): untyped
+
+      def self.new: (untyped owner, untyped new_name, untyped old_name) -> instance
+                  | (owner: untyped, new_name: untyped, old_name: untyped) -> instance
+
+      def self.members: () -> [ :owner, :new_name, :old_name ]
+
+      def members: () -> [ :owner, :new_name, :old_name ]
+    end
+
+    class ClassDef < Data
+      attr_reader name(): untyped
+
+      attr_reader superclass(): untyped
+
+      attr_reader methods(): untyped
+
+      attr_reader singleton_methods(): untyped
+
+      attr_reader body_exprs(): untyped
+
+      def self.new: (untyped name, untyped superclass, untyped methods, untyped singleton_methods, untyped body_exprs) -> instance
+                  | (name: untyped, superclass: untyped, methods: untyped, singleton_methods: untyped, body_exprs: untyped) -> instance
+
+      def self.members: () -> [ :name, :superclass, :methods, :singleton_methods, :body_exprs ]
+
+      def members: () -> [ :name, :superclass, :methods, :singleton_methods, :body_exprs ]
+    end
+
+    class ModuleDef < Data
+      attr_reader name(): untyped
+
+      attr_reader methods(): untyped
+
+      attr_reader singleton_methods(): untyped
+
+      attr_reader body_exprs(): untyped
+
+      def self.new: (untyped name, untyped methods, untyped singleton_methods, untyped body_exprs) -> instance
+                  | (name: untyped, methods: untyped, singleton_methods: untyped, body_exprs: untyped) -> instance
+
+      def self.members: () -> [ :name, :methods, :singleton_methods, :body_exprs ]
+
+      def members: () -> [ :name, :methods, :singleton_methods, :body_exprs ]
+    end
+
+    class Program < Data
+      attr_reader classes(): untyped
+
+      attr_reader modules(): untyped
+
+      attr_reader mixins(): untyped
+
+      attr_reader const_aliases(): untyped
+
+      attr_reader aliases(): untyped
+
+      attr_reader top_level(): untyped
+
+      attr_reader havocs(): untyped
+
+      def self.new: (untyped classes, untyped modules, untyped mixins, untyped const_aliases, untyped aliases, untyped top_level, untyped havocs) -> instance
+                  | (classes: untyped, modules: untyped, mixins: untyped, const_aliases: untyped, aliases: untyped, top_level: untyped, havocs: untyped) -> instance
+
+      def self.members: () -> [ :classes, :modules, :mixins, :const_aliases, :aliases, :top_level, :havocs ]
+
+      def members: () -> [ :classes, :modules, :mixins, :const_aliases, :aliases, :top_level, :havocs ]
+    end
+
+    class Translator
+      @foreign_attr_writes: Hash[String, Array[IvarWrite]]
+
+      @all_attr_writer_names: Set[String]
+
+      @attr_writers: Hash[String, Set[String]]
+
+      @defined_methods: Set[Symbol]
+
+      @havocs: Array[Havoc]
+
+      @const_aliases: Array[ConstAlias]
+
+      @aliases: Array[AliasDef]
+
+      @mixins: Array[Mixin]
+
+      @modules: Array[ModuleDef]
+
+      @classes: Array[ClassDef]
+
+      @site_types: Hash[String, String | [ String, String ]]
+
+      @rails_generated: Set[String]
+
+      @hypotheses: Set[String]
+
+      # [class or module name, method name] of each instance method whose body
+      # the translation keeps value-exact (VALUE_EXACT_NODES).
+      attr_reader exact_results: Set[[ String, String ]]
+
+      # Class or module name => each literal Symbol or String passed to a call on
+      # self in its body (attr_reader :x, delegate :x, has_many :x, ...): a name
+      # code outside the translation may define a method by.
+      attr_reader body_names: Hash[String, Set[String]]
+
+      # Short allowlist of Ruby core methods that are non-havoc under the stated
+      # premise: no object allocation that skips `initialize`, no reflection or
+      # metaprogramming on receiver/arguments, and no arbitrary code execution.
+      # Any call whose name is neither defined in the program nor in this list
+      # is mapped conservatively to Havoc.
+      SAFE_CORE_METHODS: untyped
+
+      MIXIN_CALLS: untyped
+
+      REFLECTION_CALLS: untyped
+
+      SEND_CALLS: untyped
+
+      # Ruby core methods that write instance variables, define, alias, or
+      # remove methods, change ancestors or constants, run code for another
+      # self, or hand out a callable for any method name. The named
+      # hypotheses speak of library code that leaves an app object alone;
+      # these methods are how the app itself does the opposite, so a call of
+      # one stays havoc under every hypothesis (each was a counterexample
+      # under the first cut, which read them as library calls).
+      CORE_META_CALLS: untyped
+
+      # Deserializers allocate objects of any class and write their instance
+      # variables from data, so no hypothesis makes a load leave app objects
+      # alone.
+      DESERIALIZERS: untyped
+
+      DESERIALIZE_CALLS: untyped
+
+      def initialize: (?hypotheses: untyped, ?rails_generated: untyped, ?site_types: untyped) -> untyped
+
+      # Prism::Node subclasses explicitly handled by translate_node.
+      # Any Prism::Node subclass not listed here is mapped to Havoc.
+      # Node kinds whose translation keeps the value Ruby gives, not only the
+      # writes: the method result rule reads a body's value, the ivar rule reads
+      # only its writes. Anything else (return, next, break, and/or, case,
+      # rescue, ensure, multiple assignment, ...) is translated for its writes
+      # alone, so a method whose body holds one gets no result type (allowlist).
+      VALUE_EXACT_NODES: untyped
+
+      # Calls the translator answers with nil whatever Ruby returns.
+      VALUE_INEXACT_CALLS: untyped
+
+      HANDLED_NODES: untyped
+
+      def self.all_prism_node_classes: () -> untyped
+
+      def self.unhandled_node_classes: () -> untyped
+
+      def translate: (untyped source) -> untyped
+
+      # Parse in file scope. Keep the virtual line numbers used by site
+      # hypotheses, without sharing local variables or __END__ markers.
+      # : (Array[String]) -> Program
+      def translate_files: (Array[String]) -> Program
+
+      private
+
+      def attach_foreign_attr_writes!: () -> untyped
+
+      def collect_defined_methods: (untyped node, untyped nesting) -> untyped
+
+      def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped
+
+      def record_havoc: (untyped reason, untyped node) -> untyped
+
+      # : (Prism::Node?) -> String?
+      def constant_name: (Prism::Node?) -> String?
+
+      # : (Prism::Node?) -> String?
+      def literal_sym_or_str: (Prism::Node?) -> String?
+
+      # : (Prism::Node?, Array[String]) -> Data
+      def translate_node: (Prism::Node?, Array[String]) -> Data
+
+      def collect_body_names: (untyped node, untyped owner) -> untyped
+
+      # Whether every node of a method body is one whose translation keeps its
+      # value; a nil body returns nil, as Ruby does.
+      def value_exact?: (untyped node) -> untyped
+
+      # : (untyped) -> bool
+      def literal_parent?: (untyped) -> bool
+
+      def translate_class: (untyped node, untyped nesting) -> untyped
+
+      def translate_module: (untyped node, untyped nesting) -> untyped
+
+      def translate_call: (untyped node, untyped nesting) -> untyped
+
+      # Why a call outside the program is the app's own metaprogramming
+      # rather than a library call a hypothesis covers, or nil.
+      def core_meta_reason: (untyped node) -> untyped
+
+      def meta_name?: (untyped name) -> untyped
+
+      def contains_ivar_write?: (untyped expr) -> untyped
+    end
+  end
+end

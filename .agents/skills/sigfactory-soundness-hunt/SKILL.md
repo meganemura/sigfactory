@@ -5,13 +5,13 @@ description: Reproduce and repair a type that excludes a real Ruby value, or inv
 
 ## Outcome
 
-Keep a runtime witness as a regression. For assigned repairs, fix the narrowest unsupported premise, obtain independent review and replay after integration.
+Keep a runtime witness as a regression. For assigned repairs, fix the narrowest unsupported premise, get its [verdict](../sigfactory-verdict/SKILL.md) and replay after integration.
 
 ## Evidence
 
 `bundle exec bin/probe CASES.rb` should reproduce HOLE on base and pass after repair. Check adjacent spellings and a typed positive control. Run `bundle exec bin/test` and quantify lost precision with `bin/typediff BASE.json HEAD.json`. Report scope and untested paths. Give the author the case file, source, emitted type and runtime value for a forward fix.
 Recheck crashes, annotations and returns on both checkers. Compare a valid caller and a typo with `sigfactory check --no-baseline` on both revisions. Report diagnostics lost to `untyped`.
-Before independent review, vary one matching [regression](references/cases.md#checks-to-repeat-after-a-repair) and retain its control.
+Before the verdict, vary one matching [regression](references/cases.md#checks-to-repeat-after-a-repair) and retain its control.
 
 ## Constraints
 

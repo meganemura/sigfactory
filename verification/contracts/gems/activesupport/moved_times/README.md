@@ -51,4 +51,15 @@ That holds only while such a class answers no move itself. So every type here st
 
 ## Taken for granted
 
-A time in the zone holds a zone. `ActiveSupport::TimeWithZone.new(time, nil)` can be written, but the object raises when it is read or printed.
+Each ActiveSupport::TimeWithZone used for a move must hold a time zone.
+This assumption covers construction and later writes to `@time_zone`.
+With a supplied period, Rails 8.1.4.1
+can read and print a value with no zone. Adding seconds then gives a plain Time.
+
+```ruby
+utc = Time.utc(2025, 1, 1)
+period = ActiveSupport::TimeZone["Tokyo"].period_for_utc(utc)
+value = ActiveSupport::TimeWithZone.new(utc, nil, nil, period)
+value.to_s
+(value + 1).class # Time
+```

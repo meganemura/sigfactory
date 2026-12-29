@@ -378,12 +378,23 @@ module Sigfactory
 
       attr_reader untyped(): String?
 
-      def self.new: (String name, bool null, String? reads, String? writes, String type, String? untyped) -> instance
+      attr_reader original(): String?
+
+      def self.new: (String name, bool null, String? reads, String? writes, String type, String? untyped, String? original) -> instance
+                  | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, original: String?) -> instance
+
+      def self.members: () -> [ :name, :null, :reads, :writes, :type, :untyped, :original ]
+
+      def members: () -> [ :name, :null, :reads, :writes, :type, :untyped, :original ]
+    end
+
+    class Attribute
+      def self.new: (String, bool, String?, String?, String, String?) -> instance
                   | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
+                  | ...
 
-      def self.members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
-
-      def members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+      # : (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, ?original: String?) -> void
+      def initialize: (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, ?original: String?) -> void
     end
 
     # model is nil when sigfactory cannot name the model it holds; the model's
@@ -1320,14 +1331,16 @@ module Sigfactory
 
       attr_reader reason(): String?
 
+      attr_reader declared(): bool
+
       attr_reader params(): Array[EndpointParam]
 
-      def self.new: (String path, Integer line, String? reason, Array[EndpointParam] params) -> instance
-                  | (path: String, line: Integer, reason: String?, params: Array[EndpointParam]) -> instance
+      def self.new: (String path, Integer line, String? reason, bool declared, Array[EndpointParam] params) -> instance
+                  | (path: String, line: Integer, reason: String?, declared: bool, params: Array[EndpointParam]) -> instance
 
-      def self.members: () -> [ :path, :line, :reason, :params ]
+      def self.members: () -> [ :path, :line, :reason, :declared, :params ]
 
-      def members: () -> [ :path, :line, :reason, :params ]
+      def members: () -> [ :path, :line, :reason, :declared, :params ]
     end
 
     # A param with the type Grape converts it to, or the reason it has none.

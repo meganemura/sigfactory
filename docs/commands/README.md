@@ -22,6 +22,24 @@ Every 30 seconds, `init` prints the current stage and elapsed time to standard e
 
 It ends with the files to commit and the two commands that matter from there. It exits 1 when it could not write the baseline, and 0 otherwise.
 
+## `sigfactory allow` and `sigfactory disallow`
+
+To read the models, sigfactory starts the app, so everything the app runs when it starts runs on your computer with your rights. sigfactory does this only in a folder that you have allowed. The first command in a Rails app says so and stops before it runs anything of the app, the `Steepfile` included:
+
+- At a terminal it asks `[y/N]`, and goes on when you answer `y`.
+- Anywhere else, as under a coding agent, it exits 2. Run `bundle exec sigfactory allow` once in the app's root, after you have decided to trust the app.
+- In CI or a container, set `SIGFACTORY_ALLOW_BOOT=1` for the job. No other value allows anything, and neither does `CI=true`.
+
+sigfactory asks once for each folder, and not again when the code, the gems, or sigfactory itself changes. The git worktrees of a repository share one permission with its main checkout: allow the app in any of them, and `sigfactory disallow` in any of them takes it back from all. sigfactory asks again for another app of the same repository, in a second clone, and after you moved the app.
+
+The permission is a file in `$XDG_DATA_HOME/sigfactory/allowed/`, or `~/.local/share/sigfactory/allowed/`, that holds the path of the folder. sigfactory never reads one from inside the app, since an app could then bring its own.
+
+What the permission does not cover:
+
+- Bundler runs the app's `Gemfile` before sigfactory starts, and `bundle install` may run code of its gems. In a clone you do not trust, run neither.
+- A folder stays allowed when you check out another branch there, and so does a new worktree. To read a stranger's branch, use a clone of its own.
+- A gem with no `bin/rails` needs no permission, since sigfactory reads its code as text. Steep still runs its `Steepfile`.
+
 ## `sigfactory facts [--json]`
 
 Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--json` it also prints the facts to stdout. When the app does not boot, it prints the app's own error and one line explaining the failure, and exits 1.
@@ -30,10 +48,10 @@ Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--js
 
 The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. They change with most changes of the code, so in git two branches would often conflict there.
 
-An app that committed its facts with an older sigfactory takes them out of git once:
+An app that committed its facts with an older sigfactory takes them out of git once. sigfactory may have changed them since the last commit, so `git rm` needs `-f`; `sigfactory rbs` makes them again:
 
 ```sh
-git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+git rm -r -f --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
 bundle exec sigfactory rbs
 git add .sigfactory/.gitignore
 ```
@@ -146,6 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RAILS_ENV: test
+      SIGFACTORY_ALLOW_BOOT: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -191,6 +210,7 @@ Brings the facts and signatures up to date, then type checks the app with its `S
 When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the baseline and prints how many were hidden: `3 diagnostics (84 in the baseline)`.
 
 - A diagnostic sigfactory rewrote is always printed, but for a read before the record is saved (kind `unsaved_read`), which the baseline holds.
+- Unchecked code (below) is always printed too. So `check` can print diagnostics right after `baseline`, and says how many of them the baseline cannot hold: `2 diagnostics (84 in the baseline; 2 cannot go in it)`.
 - When a file has more occurrences of a diagnostic than the baseline holds, the last ones in the file are printed.
 - When the baseline holds a diagnostic that no longer occurs, or occurs fewer times, `check` prints how many and `run sigfactory baseline` on stderr, and does not fail.
 - With a `PATH` argument, it judges the baseline for those files only: a run that did not check a file cannot know whether its entries still occur.
@@ -198,7 +218,7 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 ### Additional checks
 
 - **Untyped calls (`Sigfactory::UntypedCall`).** With a baseline, each call whose receiver Steep types as `untyped` is reported as a warning: ``path:line:column: [warning] Steep cannot check the call to `METHOD`: its receiver is untyped``. Steep checks neither the method nor the arguments of such a call. The baseline records how many of these each file has per method, so new code cannot add one unnoticed, and a call that becomes typed makes the baseline stale. These are all the calls Steep cannot check (as `steep stats` counts them); `sigfactory unchecked` lists only the query calls among them, and why.
-- **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on.
+- **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on. The message names the checker that ran, `scarp` or `Steep`.
 - **False application signatures (`Sigfactory::FalseSignature`).** Claims in the app's own signature files that the booted app denies are reported as errors at the place the signature writes them. See [Where the app's own signatures are wrong](../diagnostics/README.md#where-the-apps-own-signatures-are-wrong). They have no kind, so the baseline holds them like any other unrewritten diagnostic, and fixing a signature makes the baseline stale. Passing a signature file path selects its findings.
 
 ### What the last line says
@@ -231,7 +251,7 @@ A method of a model that Rails does not run before the row is written is checked
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
 - `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
-- `--frozen` is for CI. It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
+- `--frozen` is for CI. The job sets [`SIGFACTORY_ALLOW_BOOT=1`](#sigfactory-allow-and-sigfactory-disallow). It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`
 

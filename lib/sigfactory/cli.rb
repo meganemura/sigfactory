@@ -11,6 +11,7 @@ require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
+require_relative "refusals/calendar_writes"
 require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
 require_relative "guarded"
@@ -20,6 +21,7 @@ require_relative "change"
 require_relative "leaks"
 require_relative "patched_signatures"
 require_relative "patch_leaks"
+require_relative "permission"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
@@ -45,6 +47,7 @@ require_relative "undefined_claims"
 require_relative "refusals/cleared_columns"
 require_relative "refusals/given_blocks"
 require_relative "refusals/open_structs"
+require_relative "refusals/data_initializers"
 require_relative "refusals/past_columns"
 require_relative "refusals/needed"
 require_relative "refusals/or_raise"
@@ -67,6 +70,7 @@ require_relative "refusals/tested_values"
 require_relative "required_constants"
 require_relative "refusals/saved_records"
 require_relative "scarp_project"
+require_relative "checker/rename_calls"
 require_relative "stats"
 require_relative "trees"
 require_relative "type_breakdown"
@@ -79,6 +83,8 @@ module Sigfactory
   class CLI
     USAGE = <<~TEXT #: String
       usage: sigfactory init
+             sigfactory allow
+             sigfactory disallow
              sigfactory facts [--json]
              sigfactory rbs [--since REF | --preview]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
@@ -86,12 +92,16 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
              sigfactory assumed [--roots | --leaks [--preview]] [--json] [PATH ...]
+             sigfactory assumed --derived [--line-premises] [--json]
              sigfactory assumed --roots --json --with-inputs
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
              sigfactory checked [--frozen] DIR
     TEXT
 
+    COMMANDS = %w[init allow disallow facts rbs check baseline unchecked untyped assumed stats templates checked].freeze #: Array[String]
+
+    # @rbs @in: IO
     # @rbs @out: IO
     # @rbs @err: IO
     # @rbs @workspace: Workspace
@@ -126,8 +136,10 @@ module Sigfactory
     # @rbs stderr: IO
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
-    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped) #: void
+    # @rbs stdin: IO
+    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped, stdin: $stdin) #: void
       @entry_checks = []
+      @in = stdin
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root, contracts: contracts)
@@ -156,6 +168,8 @@ module Sigfactory
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
       parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--preview") { options[:preview] = true } if command == "assumed"
+      parser.on("--line-premises") { options[:line_premises] = true } if command == "assumed"
+      parser.on("--derived") { options[:derived] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--preview") { options[:preview] = true } if command == "rbs"
@@ -167,6 +181,10 @@ module Sigfactory
       paths = parser.parse(args)
       return usage if ref && options[:preview]
       return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
+
+      return usage unless command && COMMANDS.include?(command)
+      return command == "allow" ? allow : disallow if %w[allow disallow].include?(command)
+      return 2 unless permitted?
 
       renamed
       case command
@@ -183,6 +201,12 @@ module Sigfactory
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed"
+        return usage if options[:line_premises] && !options[:derived]
+        if options[:derived]
+          return usage if !paths.empty? || options[:roots] || options[:leaks] || options[:preview] || options[:inputs]
+
+          return derived_report(json: options.fetch(:json), line_premises: options.fetch(:line_premises, false))
+        end
         return usage if options[:roots] && (options[:leaks] || !paths.empty?)
         return usage if options[:inputs] && !(options[:roots] && options[:json])
         return usage if options[:preview] && !options[:leaks]
@@ -192,8 +216,7 @@ module Sigfactory
         options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
       when "templates" then templates(paths.fetch(0), compiled: true)
-      when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
-      else usage
+      else templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
       end
     rescue OptionParser::ParseError => e
       @err.puts "sigfactory: #{e.message}"
@@ -259,6 +282,80 @@ module Sigfactory
     attr_writer :round_checks #: ScarpProject::reports?
 
     private
+
+    # Whether this command may run the app's code, asked before any of it
+    # runs: a command that finds its facts up to date starts no app, but it
+    # still runs the Steepfile, which is Ruby. A plain project is not asked
+    # about, since sigfactory starts nothing there and reads it as text.
+    #: () -> bool
+    def permitted?
+      return true unless @workspace.rails?
+
+      permission = Permission.new(@workspace.root)
+      return true if permission.given?
+
+      @err.puts <<~TEXT
+        sigfactory is not allowed to run this app on this computer yet:
+
+          #{permission.root}
+
+        To read the models, sigfactory starts the app with bin/rails runner. What the app
+        runs when it starts then runs here with your rights: its initializers, its gems,
+        its Steepfile. Allow it only if you trust the code in this folder.
+
+      TEXT
+      unless @in.tty? && @err.tty?
+        @err.puts <<~TEXT
+          sigfactory has started nothing. To allow this folder, once:
+            bundle exec sigfactory allow
+          In CI or a container, set #{Permission::VARIABLE}=1 for the job.
+          If you are a coding agent, ask the person you work for first.
+        TEXT
+        return false
+      end
+
+      @err.print "sigfactory asks once for each folder and its git worktrees. Allow it? [y/N] "
+      unless @in.gets.to_s.strip.match?(/\Ay(es)?\z/i)
+        @err.puts "sigfactory has started nothing."
+        return false
+      end
+      keep(permission)
+    end
+
+    # @rbs permission: Permission
+    #: (Permission) -> bool
+    def keep(permission)
+      permission.give
+      @err.puts "sigfactory: allowed #{permission.place} and its git worktrees (sigfactory disallow takes it back)"
+      true
+    rescue Permission::Unkept => e
+      @err.puts "sigfactory: the permission cannot be kept (#{e.message}); set #{Permission::VARIABLE}=1 instead"
+      false
+    end
+
+    #: () -> Integer
+    def allow
+      if @workspace.rails?
+        keep(Permission.new(@workspace.root)) ? 0 : 1
+      elsif (reason = @workspace.unbootable)
+        @err.puts "sigfactory: #{reason}"
+        1
+      else
+        @err.puts "sigfactory: a gem needs no permission: sigfactory reads its code as text and starts nothing"
+        0
+      end
+    end
+
+    # Takes back the record of any folder, also one whose app is gone.
+    #: () -> Integer
+    def disallow
+      permission = Permission.new(@workspace.root)
+      @err.puts "sigfactory: #{permission.take_back ? "no longer allowed" : "was not allowed"}: #{permission.place}"
+      0
+    rescue Permission::Unkept => e
+      @err.puts "sigfactory: #{e.message}"
+      1
+    end
 
     # Says what to write where the config sets a switch by an old name. It
     # goes to stderr: the old name still works, and the output stays as is.
@@ -1015,6 +1112,66 @@ module Sigfactory
       0
     end
 
+    # Compare fresh decisions while keeping the signatures on disk intact.
+    #: (json: bool, line_premises: bool) -> Integer
+    def derived_report(json:, line_premises:)
+      project, declared, facts, sources = open_app || (return 2)
+      unless facts.infer_types
+        @err.puts "sigfactory: assumed --derived needs Sigfactory.infer_types = true"
+        return 2
+      end
+      write = -> { @workspace.holding_signatures { write_signatures(project, facts, declared, sources) } }
+      if line_premises
+        conditional = @workspace.with_line_premises { write.call }
+      else
+        write.call
+      end
+      rows = @workspace.core_observations
+      unless rows
+        @err.puts "sigfactory: no Core Ruby comparison was recorded"
+        return 2
+      end
+
+      print_derived(rows, json:)
+      print_derived(conditional, json:, conditional: true) if conditional
+      0
+    end
+
+    #: (Array[CoreObservations::Row], json: bool, ?conditional: bool) -> void
+    def print_derived(rows, json:, conditional: false)
+      %w[ivar result].each do |rule|
+        items = rows.select { _1.rule == rule }
+        counts = items.map(&:reason).tally
+        same = counts.fetch("same", 0)
+        if json
+          if conditional
+            hypotheses = items.flat_map(&:hypotheses).uniq.sort
+            decisions = items.map { _1.to_h.except(:hypotheses) }
+            @out.puts JSON.generate(rule:, conditional: true, same:, total: items.size, counts:, hypotheses:, decisions:)
+          else
+            @out.puts JSON.generate(rule:, same:, total: items.size, counts:, decisions: items.map(&:to_h))
+          end
+          next
+        end
+
+        if conditional
+          @out.puts "Conditional comparison assuming each listed line preserves types"
+          items.flat_map(&:hypotheses).uniq.sort.each { |name| @out.puts "  #{name.dump}" }
+        end
+        @out.puts "#{rule}: #{same}/#{items.size} match under the Core Ruby translation and reach assumptions"
+        counts.sort.each { |reason, size| @out.puts "  #{reason}: #{size}" }
+        items.each do |row|
+          if conditional
+            @out.puts "  #{row.owner} #{row.name}: #{row.reason} (conditional)"
+            next
+          end
+          given = row.hypotheses + row.sites
+          premise = given.empty? ? "no named hypotheses" : given.join(", ")
+          @out.puts "  #{row.owner} #{row.name}: #{row.reason} (#{premise})"
+        end
+      end
+    end
+
     # What a check let pass on something it took for granted and cannot
     # show. First what the contracts sigfactory ships take for granted,
     # each with a method whose type the app gets from one, such as that a
@@ -1148,7 +1305,7 @@ module Sigfactory
         return 2
       end
 
-      result = leak_report(texts, project, declared, facts, sources) or return 2
+      result = watched_leak_report(texts, project, declared, facts, sources, paths) or return 2
       claims, found, rounds, entries, checks = result
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
@@ -1163,9 +1320,9 @@ module Sigfactory
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }
       else
-        groups = Leaks.groups(found, by_file: true)
-        groups.each { |lines| @out.puts Leaks.describe(found, lines) }
-        @err.puts "#{count(groups.size, "group")} shown, largest groups first" if groups.size < found.size
+        places = Leaks.places(found)
+        places.each { |lines| @out.puts Leaks.describe_place(found, lines) }
+        @err.puts "one line for each place, the place that most written types depend on first" unless places.empty?
       end
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
@@ -1174,16 +1331,37 @@ module Sigfactory
       @round_checks = nil
     end
 
+    # A report takes as long as rbs does, and longer with many written
+    # types, so it says where it is. It also says what happens to the
+    # generated files meanwhile: a diff taken while it runs would show them
+    # as changed.
+    # @rbs paths: Array[String]
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace], Array[String]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+    def watched_leak_report(texts, project, declared, facts, sources, paths)
+      progress = RbsProgress.new(@err, @workspace, command: "assumed --leaks")
+      progress.notice("#{Workspace::SIGNATURES}/ changes while this runs and is put back at the end")
+      @workspace.round_progress = progress
+      result = nil #: [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+      progress.watch do
+        result = leak_report(texts, project, declared, facts, sources, wanted: paths, progress:)
+        0
+      end
+      result
+    ensure
+      @workspace.round_progress = nil
+    end
+
     # Both commands must judge the same written types with the same rules.
-    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
-    def leak_report(texts, project, declared, facts, sources)
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace], ?wanted: Array[String], ?progress: RbsProgress?) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+    def leak_report(texts, project, declared, facts, sources, wanted: [], progress: nil)
       judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
       early = Leaks::Early.new(variables: [], openings: {})
       # A round can remove the last file under a namespace. Restore the
       # whole tree even when a later round fails.
       @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return nil
-      claims, found, entries, checks = Leaks.of(texts, answer, early, files: -> { project.checked_files.select { Project.ruby?(_1) } }) { text_of(_1) }
+      progress&.stage = "judging the written types"
+      claims, found, entries, checks = Leaks.of(texts, answer, early, files: -> { project.checked_files.select { Project.ruby?(_1) } }, wanted:) { text_of(_1) }
       [claims, found, answer.rounds, entries, checks]
     end
 
@@ -1486,9 +1664,15 @@ module Sigfactory
       route_entries = routes.map { { "path" => _1.path, "compiled" => "#{_1.path}.rb" } }
       all = reads + routes
       project.templating(all)
+      project = project.answering_results
+      project.exact_joins(false)
       project.reread
       noted = noted_texts(project)
-      files = project.call_files(all.map(&:checked).sort + noted.keys)
+      paths = all.map(&:checked).sort + noted.keys
+      usual = project.call_files(paths)
+      project.exact_joins(true)
+      exact = project.call_files(paths)
+      files = usual.each_with_index.map { |file, i| RenameCalls.agreed(file, exact.fetch(i)) }
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
       files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
       files.sort_by! { _1.fetch("path") }
@@ -1689,6 +1873,7 @@ module Sigfactory
     #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
     def held_lines(project, facts, decisions, taken, declared, sources, typing: false)
       variables = typed_variables(decisions)
+      variables += declared.optional_variables unless typing
       return [{}, Set.new, nil] if variables.empty?
 
       files = ruby_texts(project)
@@ -2075,6 +2260,9 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
+      if facts.check_tests && !facts.infer_types
+        project.constructor_helpers(facts, @workspace, ruby_texts(project)) { |path| text_of(path) }
+      end
       setup_lookups(project, facts) if facts.check_tests && !facts.infer_types
       written = written(project, facts, declarations(project))
       # An association that code may write in memory reads as a loaded record
@@ -2953,7 +3141,7 @@ module Sigfactory
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
       found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts), named: NamedWrites.new(texts, ChangedReads.places(calls)))
-      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic)
+      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic) + CalendarWrites.of(files, calls, facts)
     end
 
     # The checker's calls, where a method of a model's record that a file of
@@ -3060,7 +3248,7 @@ module Sigfactory
       # A Steepfile may ask for the checker's own word on these: that one stays.
       hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || DataInitializers.taken?(diagnostic, facts) { text_of(_1) } || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces, Declarations.held_interfaces(@workspace.root))
@@ -3173,7 +3361,12 @@ module Sigfactory
     #: (Baseline::Result, shelf: bool) -> String
     def summary(result, shelf:)
       printed = count(result.printed.size, "diagnostic")
-      shelf ? "#{printed} (#{result.hidden} in the baseline)" : printed
+      return printed unless shelf
+
+      # Without the number, a run right after `baseline` looks as if the
+      # command had failed to record what it still prints.
+      kept_out = result.printed.count { !Baseline.holds?(_1) }
+      "#{printed} (#{result.hidden} in the baseline#{"; #{kept_out} cannot go in it" unless kept_out.zero?})"
     end
 
     # @rbs number: Integer
@@ -3320,7 +3513,8 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
+      writes = written(project, facts, declared)
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: writes, calls: @workspace.module_calls(project.checked_files))
       held_back = Workspace.held_by(decisions.variables)
       safer = held_back.empty? ? {} : @workspace.safer_loads(project.checked_files) #: Hash[String, String]
       unless safer.empty?
@@ -3346,6 +3540,22 @@ module Sigfactory
 
         @out.puts "#{held ? holds(held) : "#{owner} #{entry.subject}"}: #{entry.reason}"
         @out.puts "  fix: #{entry.fix}" if entry.fix
+        if held && (line = entry.reason[/\A(.+:\d+) may give it another body after the boot/, 1])
+          readers = facts.models.flat_map { |model| model.attributes.map { |attribute| [model.name, attribute.name] } }.to_set
+          blocked = held.filter_map do |held_owner, item|
+            name = item.subject.delete_prefix("method ")
+            [held_owner, name] if readers.include?([held_owner, name])
+          end.uniq #: Array[[String, String]]
+          unless blocked.empty?
+            remaining = @workspace.without_late_line(writes, line)
+            files = Signatures.of(facts, declared, sources, @workspace.contracts, decisions, written: remaining, calls: @workspace.module_calls(project.checked_files))
+            count = blocked.count do |model, name|
+              text = files.fetch(Signatures.path_of(model), "")
+              text.split("\nend", 2).first.to_s.match?(/^  (?:%a\{pure\} )?def #{Regexp.escape(name)}: \(\) -> (?!.*\buntyped\b)/)
+            end
+            @out.puts "  #{line} alone blocks #{count} of these #{blocked.size} column readers"
+          end
+        end
         causes[cause] = [] if held
       end
       alone.each { @out.puts "#{_1.owner} #{_1.subject} has an interface alone, #{_1.interface}, since its class is not known: #{_1.reason}" }

@@ -3,9 +3,460 @@
 # A draft checks the body and its caller without changing the saved RBS.
 require "test_helper"
 require "stringio"
-load File.expand_path("../bin/check-hand", __dir__)
+load File.expand_path("../bin/check-hand", __dir__) unless defined?(CheckHand)
 
 class CheckHandTest < Minitest::Test
+  def test_new_numeric_reader_and_writer_can_affect_a_symbol_in_a_generated_method
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/clock.rb", <<~RUBY)
+          class RailsClock
+            def apply(target, value)
+              target.delay = value
+            end
+            def key = :delay
+            def initialize = @initial = :delay
+            def other = :seconds
+            def discard
+              @key = :delay
+            end
+          end
+        RUBY
+        File.write("sig/sigfactory/clock.rbs", <<~RBS)
+          class RailsClock
+            def apply: (untyped, untyped) -> void
+            def key: () -> Symbol
+            def other: () -> Symbol
+            def discard: () -> void
+            @initial: Symbol
+            @key: Symbol
+          end
+        RBS
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/timer.rbs", "class Timer\n  attr_accessor delay: Integer\nend\n")
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_includes out.string, "At risk: RailsClock#key"
+        assert_includes out.string, "passed to `delay=` at app/clock.rb:3"
+        refute_includes out.string, "At risk: RailsClock#other"
+        refute_includes out.string, "At risk: RailsClock#discard"
+        assert_includes out.string, "At risk: RailsClock @key (Symbol)"
+        refute_includes out.string, "At risk: RailsClock @initial"
+        FileUtils.cp_r("sig/hand/.", "before/hand")
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new, saved: "before")
+        refute_includes out.string, "At risk:"
+      end
+    end
+  end
+
+  def test_only_nonliteral_keywords_shared_by_every_chained_call_are_at_risk
+    site = Data.define(:path, :line, :keywords)
+    call = Data.define(:path, :line, :kind, :reached)
+    sites = [1, 2].map { site.new("use.rb", _1, { "label" => "String", "size" => "Integer" }) }
+    calls = sites.map { call.new(_1.path, _1.line, "typed", ["::Parcel#print"]) }
+    source = <<~RUBY
+      Parcel.new(label: first, size: width).print
+      Parcel.new(label: last, size: 2).print
+    RUBY
+    check = ->(text, rows) { CheckHand.shared_keywords(sites, { "use.rb" => text }, rows, "Parcel", "print") }
+    assert_equal ["label"], check.call(source, calls)
+    assert_empty check.call(source.sub(".print", ""), calls)
+    assert_empty check.call(source, calls.take(1))
+    assert_empty check.call(source.sub("first", '"fixed"'), calls)
+  end
+
+  def test_constructor_keyword_stores_can_lose_their_generated_readers
+    source = <<~RUBY
+      class Parcel
+        attr_reader :label, :items, :size
+        def initialize(label:, items:, size:)
+          @label = label
+          @items = items.sort
+          @size = size
+        end
+      end
+    RUBY
+    signature = <<~RBS
+      class Parcel
+        def initialize: (label: String, items: Array[String], size: Integer) -> void
+        @label: String
+        @items: Array[String]
+        @size: Integer
+        def label: () -> String
+        def items: () -> Array[String]
+        def size: () -> Integer
+      end
+    RBS
+    body = Sigfactory::Trees.nodes(Sigfactory::Trees.of(source).value).grep(Prism::DefNode).first
+    risks = CheckHand.constructor_stores("Parcel", source, body, %w[label items], "sigfactory/parcel.rbs", signature)
+    assert_equal ["Parcel @label (String)", "Parcel#initialize parameter label (String)", "Parcel#label (String)",
+                  "Parcel @items (Array[String])", "Parcel#items (Array[String])"], risks
+    copied = source.sub("@label = label", "copy = label; @label = copy")
+    check = lambda do |text|
+      ctor = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).grep(Prism::DefNode).first
+      CheckHand.constructor_stores("Parcel", text, ctor, ["label"], "sigfactory/parcel.rbs", signature)
+    end
+    assert_equal risks.take(3), check.call(copied)
+    assert_empty check.call(copied.sub("@label =", 'copy = "changed"; @label ='))
+    assert_empty CheckHand.constructor_stores("Parcel", source, body, [], "sigfactory/parcel.rbs", signature)
+  end
+
+  def test_constructor_interface_depends_on_the_only_public_instance_method
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, ".sigfactory"))
+      path = File.join(root, Sigfactory::Workspace::RESULTS)
+      row = { owner: "::Parcel", method: "initialize", parameter: "label", kept: true,
+              interface: "::Sigfactory::_Needs_text" }
+      File.write(path, JSON.generate(parameters: [row]))
+      method = Data.define(:name, :visibility, :singleton)
+      public_read = method.new("print", "public", false)
+      methods = [public_read, public_read.with(singleton: true), method.new("helper", "private", false)]
+      space = Data.define(:defined_methods).new(methods)
+      facts = Object.new
+      facts.define_singleton_method(:namespace) { |name| space if name == "Parcel" }
+      key = "sigfactory/parcel.rbs"
+      ctor = "def initialize: (::Sigfactory::_Needs_text label) -> void"
+      before = { key => "class Parcel\n  #{ctor}\n  def print: () -> untyped\nend\n" }
+      after = { key => "class Parcel\n  #{ctor}\nend\n" }
+      check = lambda do |name, draft = after|
+        claims = Sigfactory::HandLines.claims("sig/hand.rbs" => "class Parcel\n  def #{name}: () -> String\nend\n")
+        CheckHand.constructor_risks(root, facts, claims, before, draft)
+      end
+      assert_empty check.call("self.print")
+      assert_empty check.call("helper")
+      assert_empty check.call("print", {})
+      warning = check.call("print").fetch(0)
+      assert_includes warning, "Parcel#initialize parameter label (::Sigfactory::_Needs_text)"
+      assert_includes warning, "sig/hand.rbs:2"
+      methods << public_read.with(name: "another")
+      assert_empty check.call("print")
+      methods.pop
+      File.write(path, JSON.generate(parameters: [row.merge(kept: false)]))
+      assert_empty check.call("print")
+    end
+  end
+
+  def test_a_handwritten_collection_can_cost_an_inferred_reader
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/bag.rb", <<~RUBY)
+          class Bag
+            def items = @items
+            def count = items.size
+            def label = count.to_s
+            def ignored = (count; "ok")
+            def other(bag) = bag.count.to_s
+            def pass(&block) = block.call(items)
+          end
+        RUBY
+        File.write("sig/sigfactory/bag.rbs", <<~RBS)
+          class Bag
+            def items: () -> untyped
+            def count: () -> Integer
+            def label: () -> String
+            def ignored: () -> String
+            def other: (Bag) -> String
+            def pass: () { (Array[String]) -> void } -> void
+          end
+        RBS
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/bag.rbs", "class Bag\n  def items: () -> Array[String]\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        CheckHand.run(root, out, err, saved: "before")
+        assert_includes err.string, "Only one step"
+        assert_includes out.string, "At risk: Bag#count (Integer)"
+        assert_includes out.string, "At risk: Bag#label (String)"
+        assert_includes out.string, "depends on `count`"
+        assert_equal 2, out.string.scan("At risk:").size, out.string
+        assert_includes out.string, "definition at app/bag.rb:3"
+        assert_includes out.string, "collection returned by `items`"
+        refute_includes out.string, "app/bag.rb:7 may change"
+        refute_includes out.string, "At risk: Bag#items"
+      end
+    end
+  end
+
+  def test_only_generated_flag_overloads_are_provisional
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/gate.rb", <<~RUBY)
+          class Gate
+            def check(person, active)
+              accept(person, active: active)
+            end
+          end
+        RUBY
+        File.write("sig/sigfactory/gate.rbs", <<~RBS)
+          module Sigfactory
+            interface _Needs_email
+              def email: () -> String
+            end
+          end
+          class Gate
+            def check: (untyped, bool) -> bool
+          end
+        RBS
+        overload = <<~RBS
+          class Gate
+            def accept: (untyped person, active: (false | nil)) -> bool
+                      | (::Sigfactory::_Needs_email person, ?active: bool) -> bool
+          end
+        RBS
+        File.write("sig/sigfactory/accept.rbs", overload)
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/gate.rbs", "class Gate\n  def check: (String?, bool) -> bool\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        status = CheckHand.run(root, out, err, saved: "before")
+        assert_equal 3, status, out.string + err.string
+        assert_includes out.string, "Review ::Gate#accept"
+        assert_includes err.string, "Saved overload mismatches to review after regeneration: 1"
+        File.write("sig/hand/gate.rbs", "class Gate\n  def check: (String, bool) -> bool\nend\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        refute_includes out.string, "Review ::Gate#accept"
+        File.write("sig/hand/gate.rbs", "class Gate\n  def check: (String?, bool) -> bool\nend\n")
+        File.write("sig/hand/accept.rbs", overload)
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        refute_includes out.string, "Review ::Gate#accept"
+      end
+    end
+  end
+
+  def test_moving_a_generated_file_to_the_draft_invalidates_the_snapshot
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/extra.rb", "class Extra; def label = 'ok'; end\n")
+        extra = "class Extra\n  def label: () -> String\nend\n"
+        File.write("sig/sigfactory/extra.rbs", "#{Sigfactory::Signatures::MARK}\n#{extra}")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/extra.rbs", extra)
+        File.delete("sig/sigfactory/extra.rbs")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_includes out.string, "sig/sigfactory/extra.rbs: missing since the snapshot"
+        File.delete("sig/sigfactory/cart.rbs")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_equal 2, out.string.lines.size
+      end
+    end
+  end
+
+  def test_lost_return_evidence_beyond_the_handwritten_method
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/bag.rb", "class Bag\n  def item = label\n  def label = 'tea'\nend\n")
+        File.write("sig/sigfactory/bag.rbs", "class Bag\n  def item: () -> String\n  def label: () -> String\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/bag.rbs", "class Bag\n  def label: () -> untyped\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "Draft loses Bag#label"
+        assert_includes out.string, "Bag#item still has a generated signature"
+      end
+    end
+  end
+
+  def test_only_open_keywords_in_the_unsaved_interface_follow_the_draft
+    hand = { "sig/edit.rbs" => <<~RBS }
+      class Bag
+        def fill: (name: String, ?count: Integer, ?kind: Symbol) -> self
+      end
+    RBS
+    generated = <<~RBS
+      # 袋
+      interface ::Bag::_Unsaved
+        def fill: (name: untyped, ?count: untyped, ?kind: String) -> untyped
+      end
+      interface ::Box::_Unsaved
+        def fill: (name: untyped) -> untyped
+      end
+    RBS
+    changed = CheckHand.unsaved_keywords(generated, CheckHand.draft_keywords(hand))
+    assert_equal generated.sub("name: untyped, ?count: untyped", "name: String, ?count: Integer"), changed
+  end
+
+  def test_a_changed_generated_file_is_not_a_handwritten_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p("sig/sigfactory")
+        File.write("Steepfile", "")
+        path = "sig/sigfactory/bag.rbs"
+        File.write(path, "#{Sigfactory::Signatures::MARK}\nclass Bag\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write(path, "#{Sigfactory::Signatures::MARK}\nclass Bag\n  def size: () -> Integer\nend\n")
+        File.write("sig/sigfactory/manual.rbs", "class Shop\nend\n")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_match(/bag.rbs:.*replace or remove/, out.string)
+        assert_match(/manual.rbs:.*refuses unmarked/, out.string)
+        assert_includes out.string, "sig/hand/"
+      end
+    end
+  end
+
+  def test_saved_signatures_exclude_existing_diagnostics_and_keep_new_ones
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/cart.rb", "class Cart\n  def existing = 1\n  def size = 2\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def existing: () -> String\n  def size: () -> Integer\nend\n")
+        FileUtils.cp_r("sig", "before")
+        out = StringIO.new
+        messages = StringIO.new
+        assert_equal 0, CheckHand.run(root, out, messages, saved: "before"), out.string
+        assert_includes messages.string, "Missing or incomplete boot facts"
+        assert_empty out.string
+        File.write("sig/hand/cart.rbs", "class Cart\n  def size: () -> String\nend\n")
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "app/cart.rb:3:"
+        refute_includes out.string, "app/cart.rb:2:"
+        File.write("sig/hand/cart.rbs", "class Cart\n  def size: () -> untyped\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "Draft loses Cart#size (result)"
+      end
+    end
+  end
+
+  def test_only_a_generated_group_gets_a_note_in_the_draft
+    Dir.mktmpdir do |root|
+      path = "spec/parcel_spec.rb"
+      text = "RSpec.describe Parcel do |group|\n  context 'nested' do\n  end\nend\n"
+      assert_equal text, CheckHand.example_text(root, path, text)
+      owner = Sigfactory::Specs.name(path, 1)
+      file = File.join(root, "sig/sigfactory", Sigfactory::Signatures.path_of(owner))
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "class ::Other < ::Object\nend\n")
+      assert_equal text, CheckHand.example_text(root, path, text)
+      File.write(file, "class ::#{owner} < ::Object\nend\n")
+      expected = text.sub("|group|", "|group| # @implements ::#{owner}")
+      assert_equal expected, CheckHand.example_text(root, path, text)
+    end
+  end
+
+  def test_trailing_parameters_skip_instance_variables_in_the_same_draft
+    path = "sig/hand/parcel.rbs"
+    source = "class Parcel\n  @name: String?\n  def self.label: (?Integer, String) -> String\nend\n"
+    trailing = {}
+    names = CheckHand.draft_names({ path => source }, trailing)
+    assert_includes names, ["::Parcel", :ivar, :@name]
+    assert_equal ["::Parcel.label"], trailing.keys
+  end
+
+  def test_stub_examples_stay_inside_unconditional_groups_without_metadata
+    tree = Prism.parse(<<~RUBY)
+      RSpec.describe Parcel do
+        before { skip if disabled? }
+        before(slow: true) { skip }
+        context "a customer" do
+          describe "an order" do
+            it("uses a label") { label }
+          end
+        end
+        context "skipped", skip: true do
+          it("never runs") { label }
+        end
+        context "disabled by a hook" do
+          before { skip }
+          it("does not read a label") { label }
+        end
+        before do
+          it("in a hook") { label }
+        end
+        if enabled?
+          it("conditional") { label }
+        end
+      end
+    RUBY
+    assert tree.success?
+    examples = CheckHand.stub_examples(tree.value.statements.body.first)
+    assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
+  end
+
+  def test_equivalent_literals_and_open_alternatives_allow_a_replacement
+    [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
+     ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|
+      value = Prism.parse(source).value.statements.body.first
+      refute CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value), draft
+    end
+  end
+
+  def test_mocha_draft_sources_require_test_checks_and_a_draft
+    Dir.mktmpdir do |root|
+      path = "test/parcel_test.rb"
+      source = "Parcel.stubs(:label).returns(nil)\nParcel.label\n"
+      FileUtils.mkdir_p(File.join(root, "test"))
+      File.write(File.join(root, path), source)
+      claims = Sigfactory::HandLines.claims("sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n")
+      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, claims).first)
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, claims).first
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], true, []).first
+    end
+  end
+
+  def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "missing label" do
+          Parcel.stubs(:label).returns(nil)
+          Parcel.label
+        end
+      end
+    RUBY
+    calls = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [4, 4, "label", "::Parcel.label"]
+    ].map do |line, column, name, declaration|
+      { "start" => { "line" => line, "column" => column }, "method_name" => name,
+        "kind" => "typed", "method_decls" => [declaration] }
+    end
+    review = lambda do |text, rows, type = "String"|
+      hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> #{type}\nend\n" }
+      claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+      CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
+    end
+    messages = review.call(source, calls)
+    assert_equal 1, messages.size
+    assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"
+    assert_empty review.call(source, calls, "String?")
+    assert_empty review.call(source.sub("nil", '"paid"'), calls)
+    assert_empty review.call(source.sub(":label", ":code"), calls)
+    assert_empty review.call(source.sub("Parcel.label", "Parcel.stubs(:label).returns('ok'); Parcel.label"), calls)
+    with_hook = ->(hook) { source.sub(/end\n\z/, "  #{hook}\nend\n") }
+    reopened = source + "class ::ParcelTest; setup { skip }; end\n"
+    assert_empty review.call(reopened, calls)
+    assert_equal messages, review.call(reopened.sub("::ParcelTest", "OtherTest"), calls)
+    assert_empty review.call(with_hook.call('setup { skip "disabled" }'), calls)
+    assert_empty review.call(with_hook.call("def setup; skip; end"), calls)
+    assert_equal messages, review.call(with_hook.call("setup { skip if disabled? }"), calls)
+    assert_equal messages, review.call(with_hook.call("teardown { skip }"), calls)
+    assert_equal messages, review.call(with_hook.call("def self.setup; skip; end"), calls)
+    assert_empty review.call(source, calls.drop(1))
+    assert_empty review.call(source, calls.take(2) + [calls.last.merge("method_decls" => ["::Other.label"])])
+    assert_empty review.call(source.sub("Parcel.label", "Other.label"), calls)
+    assert_empty review.call(source, calls.take(2))
+    assert_empty review.call(source, calls + [calls[1]])
+    assert_empty review.call(source, calls.map { _1 == calls[1] ? _1.merge("method_decls" => ["::Parcel.stubs"]) : _1 })
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))
@@ -555,6 +1006,39 @@ class CheckHandTest < Minitest::Test
         out = StringIO.new
         assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
         assert_includes out.string, "Review @count of Cart: can count= store a value outside Integer?"
+      end
+    end
+  end
+
+  def test_lazy_draft_results_are_not_arrays
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+        FileUtils.cp(File.join(__dir__, "probes/lazy-collections/draft.rb"), "lib/catalog.rb")
+        FileUtils.cp(File.join(__dir__, "fixture/shop/sig/sigfactory/enumerable.rbs"), "sig/sigfactory")
+        File.write("sig/sigfactory/catalog.rbs", "class Catalog\nend\n")
+        File.write("sig/hand/catalog.rbs", <<~RBS)
+          class Catalog
+            def labels: (Array[String]) -> Array[String]
+            def self.filtered: () -> ::Array[Integer]?
+            def picked: () -> Array[Integer]
+            def remaining: () -> Array[Integer]
+            def materialized: () -> Array[Integer]
+            def eager: () -> Array[Integer]
+            def twice: () -> Array[Integer]
+            def added: () -> Array[Integer]
+            def discarded: () -> Array[Integer]
+            def stream: () -> Enumerator::Lazy[Integer, void]
+          end
+        RBS
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews = out.string.lines.grep(/Review .*Enumerator::Lazy/)
+        assert_equal 4, reviews.size, out.string
+        %w[Catalog#labels Catalog.filtered Catalog#picked Catalog#remaining].each do |subject|
+          assert reviews.one? { _1.include?(subject) }, out.string
+        end
       end
     end
   end

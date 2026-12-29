@@ -682,7 +682,7 @@ module Sigfactory
     # a method_missing answers.
     #: () -> String?
     def taken
-      found = @definitions.find { |each| !each.def && each.label != "alias" && (each.names.nil? || ClosedWorld.gives?(each, "to_a")) } || named(:any, "method_missing", @definitions).first
+      found = @definitions.find { |each| !each.def && each.label != "alias" && ClosedWorld.hits?(each, "to_a") } || named(:any, "method_missing", @definitions).first
       found && "#{found.label} at #{found.path}:#{found.line}"
     end
 

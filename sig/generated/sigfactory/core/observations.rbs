@@ -1,0 +1,39 @@
+# Generated from lib/sigfactory/core/observations.rb with RBS::Inline
+
+module Sigfactory
+  # Compare without editing the decisions. Evidence here is conditional on
+  # the translation and the reach tables shared with the Lean oracle.
+  module CoreObservations
+    class Row < Data
+      attr_reader rule(): String
+
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader existing(): String?
+
+      attr_reader derived(): String?
+
+      attr_reader reason(): String
+
+      attr_reader hypotheses(): Array[String]
+
+      attr_reader sites(): Array[String]
+
+      def self.new: (String rule, String owner, String name, String? existing, String? derived, String reason, Array[String] hypotheses, Array[String] sites) -> instance
+                  | (rule: String, owner: String, name: String, existing: String?, derived: String?, reason: String, hypotheses: Array[String], sites: Array[String]) -> instance
+
+      def self.members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites ]
+
+      def members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites ]
+    end
+
+    # : (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]], ?line_premises: bool) -> Array[Row]
+    def self.collect: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [ String, String ]], ?line_premises: bool) -> Array[Row]
+
+    def self.typed: (untyped items) -> untyped
+
+    def self.compare: (untyped rule, untyped items, untyped plan) -> untyped
+  end
+end

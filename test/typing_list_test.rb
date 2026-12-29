@@ -33,6 +33,32 @@ class TypingListTest < Minitest::Test
     "variables" => [{ "owner" => "::Item", "name" => "@amount", "reason" => "unknown store" }]
   }.freeze
 
+  def test_preview_gives_source_locations_without_a_saved_inventory
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "item.rbs")
+      File.write(path, "# Provisional. For drafting only. Recheck against the final signatures.\n" + RBS)
+      result = JSON.parse(JSON.generate(TypingList.preview(FILES, dir)))
+      assert result.fetch("provisional")
+      rows = result.fetch("candidates").fetch("lib/item.rb")
+      price = rows.find { _1.fetch("subject") == "Item#price" }
+      assert_equal ["key", "result"], price.fetch("positions").map { _1.fetch("slot").first }.sort
+      assert_equal "lib/use.rb", price.fetch("possible_callers").first.fetch("path")
+      refute_includes JSON.generate(result), "Integer"
+      refute_includes JSON.generate(result), "reason"
+      assert_raises(ArgumentError) { TypingList.next_batch(result, {}) }
+      assert_raises(ArgumentError) { TypingList.review(result, {}) }
+    end
+  end
+
+  def test_preview_rejects_an_empty_or_mixed_directory
+    Dir.mktmpdir do |dir|
+      assert_raises(ArgumentError) { TypingList.preview(FILES, dir) }
+      File.write(File.join(dir, "draft.rbs"), "# Provisional. For drafting only.\n" + RBS)
+      File.write(File.join(dir, "final.rbs"), RBS)
+      assert_raises(ArgumentError) { TypingList.preview(FILES, dir) }
+    end
+  end
+
   def test_next_batch_preserves_context_and_requires_an_account_for_every_slot
     saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
     original = JSON.generate(saved)
@@ -57,6 +83,35 @@ class TypingListTest < Minitest::Test
     assert_raises(ArgumentError) { TypingList.next_batch(saved.merge("limits" => "changed"), notes) }
     assert_raises(ArgumentError) { TypingList.next_batch(saved, ids.first => { "skip" => "caller" }) }
     assert_raises(ArgumentError) { TypingList.next_batch(saved, ids.first => { "skip" => "busy", "why" => "later" }) }
+  end
+
+  def test_a_hand_written_untyped_shows_its_signature_comment
+    files = { "lib/order.rb" => <<~RUBY }
+      class Order
+        attr_reader :note
+        def add(item) = item
+        def total = @total
+      end
+    RUBY
+    rbs = <<~RBS
+      module Shop
+      end
+      class Order
+        # Whatever the scanner read.
+        def add: (untyped) -> untyped
+
+        # Set by the
+        # importer.
+        attr_reader note: untyped
+
+        def total: () -> untyped
+      end
+    RBS
+    rows = TypingList.report(files, [rbs], { "methods" => [], "parameters" => [], "variables" => [] })[:files].values.flatten
+    reasons = rows.flat_map { |row| row[:missing].map { [row[:subject], _1[:reason]] } }.group_by(&:first)
+    assert_equal ["Its signature comment: Whatever the scanner read."], reasons.fetch("Order#add").map(&:last).uniq
+    assert_equal ["Its signature comment: Set by the importer."], reasons.fetch("Order#note").map(&:last)
+    assert_equal ["No reason recorded for this place"], reasons.fetch("Order#total").map(&:last)
   end
 
   def test_batches_stop_at_the_file_boundary_and_keep_methods_whole
@@ -153,6 +208,81 @@ class TypingListTest < Minitest::Test
       assert_equal 4, rows.size
       assert rows.all? { _1[:prior_reason].nil? }
       assert_equal [[2]] * 4, rows.map { |row| row[:previous].map { _1[:line] } }
+    end
+  end
+
+  def test_object_replacements_are_name_matches_only_for_instance_methods
+    path = "test/shop_test.rb"
+    tests = { path => <<~RUBY }
+      def @item.price = nil
+      item = Item.new
+      def item.price = 1
+      def other.price = 2
+      def Item.price = 3
+      def self.price = 4
+      def @item.size = 5
+    RUBY
+    report = TypingList.report(FILES, [RBS], RESULTS, {}, tests)
+    assert_equal TypingList.report(FILES, [RBS], RESULTS)[:counts], report[:counts]
+    rows = report[:files].fetch("lib/item.rb")
+    price = rows.find { _1[:subject] == "Item#price" }
+    expected = [[path, 1, "@item"], [path, 3, "item"], [path, 4, "other"]]
+    assert_equal expected, price.fetch(:possible_replacements).map { _1.values_at(:path, :line, :receiver) }.sort
+    assert_equal [price], rows.select { _1.key?(:possible_replacements) }
+    assert_equal 1, price.fetch(:possible_callers).size
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "item.rbs"), "# Provisional. For drafting only.\n" + RBS)
+      preview = TypingList.preview(FILES, dir, tests)[:candidates].fetch("lib/item.rb")
+      assert_equal price[:possible_replacements], preview.find { _1[:subject] == "Item#price" }.fetch(:possible_replacements)
+    end
+  end
+
+  def test_receive_without_an_explicit_response_is_a_lead_for_the_reader
+    path = "spec/item_spec.rb"
+    tests = { path => <<~RUBY }
+      allow(item).to receive(:price)
+      expect(@cart.item).to receive(:price).with(1).exactly(2).times
+      expect(item).not_to receive(:price)
+      allow(item).to receive(:price).and_return(1)
+      expect(item).to receive(:price) { 2 }
+      allow(item).to receive(:price).and_call_original
+      expect(item).to receive(dynamic_name)
+      expect(item).to receive(:price).with(1) do
+        2
+      end
+      other.allow(item).to receive(:price)
+      expect(item).to receive(:price).and_raise("missing")
+      allow(item).to receive(:size)
+    RUBY
+    original = TypingList.report(FILES, [RBS], RESULTS)
+    report = TypingList.report(FILES, [RBS], RESULTS, {}, tests)
+    price = report[:files].fetch("lib/item.rb").find { _1[:subject] == "Item#price" }
+    assert_equal [
+      { path:, line: 1, receiver: "item", kind: "receive_without_response" },
+      { path:, line: 2, receiver: "@cart.item", kind: "receive_without_response" }
+    ], price.delete(:possible_replacements)
+    assert_equal original, report
+  end
+
+  def test_tests_outside_the_inventory_can_supply_replacement_sites
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        FileUtils.mkdir_p(%w[app test sig .sigfactory])
+        File.write("Steepfile", "target :app do\n  check \"app\"\n  signature \"sig\"\nend\n")
+        File.write("app/item.rb", FILES.fetch("lib/item.rb"))
+        File.write("test/item_test.rb", "def @item.price = nil\n@item.price\n")
+        File.write("sig/item.rbs", RBS)
+        File.write(".sigfactory/results.json", JSON.generate(RESULTS))
+        read = lambda do |enabled|
+          File.write(".sigfactory/facts.json", JSON.generate(check_tests: enabled))
+          TypingList.run(dir, nil)[:files].fetch("app/item.rb").find { _1[:subject] == "Item#price" }
+        end
+        original = read.call(false)
+        refute original.key?(:possible_replacements)
+        checked = read.call(true)
+        assert_equal [{ path: "test/item_test.rb", line: 1, receiver: "@item" }], checked.delete(:possible_replacements)
+        assert_equal original, checked
+      end
     end
   end
 

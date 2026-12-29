@@ -41,7 +41,8 @@ else
   # A timeout can also arrive after the method report was written.
   # Preserve explicit comparison failures, never a stale success.
   rm -f "$destination.tmp"
-  if ! ruby -rjson -e 'exit(JSON.parse(File.read(ARGV.fetch(0))).fetch("measured") == false)' "$methods" 2>>"$destination.log"; then
+  # Require JSON after RUBYOPT has activated the bundle when run under Bundler.
+  if ! ruby -e 'require "json"; exit(JSON.parse(File.read(ARGV.fetch(0))).fetch("measured") == false)' "$methods" 2>>"$destination.log"; then
     echo '{"format":1,"measured":false,"failure":"the comparison failed or timed out"}' >"$methods"
   fi
 fi
