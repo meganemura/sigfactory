@@ -1884,3 +1884,84 @@ Next, bound the largest minimal set as a function of input count
 in this model. Can the four-requirement example be extended to
 two private requirements per invalid column while still forcing
 every such column to remain necessary?
+
+### Sharp bounds up to seven invalid inputs
+
+Run `ruby verification/experiments/keystone_backbone/core_bound.rb`.
+In the same three-table model use one true cell and n invalid inputs.
+All other cells have exactly one rejection. Count impossible types
+in an inclusion-minimal type set retaining an invalid input.
+
+At the fixed point every selected impossible type must remain.
+Otherwise dropping it preserves that fixed point. Each must be the
+sole provider of some bit at a surviving invalid column. If not,
+deleting it leaves every remaining row and column supported. Since
+the true type already supplies one bit (the base) per invalid column,
+there are at most 2n such types.
+
+Equality forces all n columns to survive and each to have two
+distinct private providers, all 2n providers different. Every other
+entry in that column must be its base. If three columns have the
+same base, remove one of those columns and both its providers.
+Every remaining row still sees that base in at least one of the
+other two columns since it differs from the base in only one invalid
+column. The remaining columns keep their providers. This contradicts
+minimality. Three possible bases therefore force n <= 6 at equality.
+For n >= 7 the upper bound improves to 2n - 1.
+
+For each ordered base sequence construct both providers per column
+by replacing just that entry. In the valid column give each provider
+the first missing bit in order 1,2,4, or repeat the replacement if
+none is missing. This rule produces one family per sequence, not
+all matrices. The true type gets 7 at the valid column.
+
+| n | a | b | all 2n essential | kept | lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 | 6 | 3 | 3 | 6 | 36 |
+| 3 | 18 | 9 | 6 | 18 | 216 |
+| 4 | 24 | 57 | 54 | 228 | 2280 |
+| 5 | 30 | 213 | 90 | 1065 | 12780 |
+| 6 | 36 | 693 | 90 | 4158 | 58212 |
+| 7 | 42 | 2145 | 0 | 15015 | 240240 |
+
+Here c and d are zero by construction. Removing one rejection in
+each b preserves fixation only at the n true-row entries. All
+2n(n+1) other removals give an alternative. Checked propagation by
+explicit pairs and every single provider deletion for the minimal
+examples. Base sequences 11, 124, 1122, 11224 and 112244 attain
+the respective bounds for n=2 through 6. Append a constant column
+of ones to the last case. It is removed immediately, leaving the
+same twelve essential types. Thus n=7 has exact maximum twelve.
+
+Next, when the bound is short by one, a provider may serve multiple
+columns. Determine whether that shared dependency permits 2n - 1
+essential types at n=8, or sharpens the upper bound further.
+
+To rule out 2n - 1 for n >= 7, all columns must survive. Among the
+2n nonbase requirements either one has multiple providers and all
+others have distinct sole providers, or all are unique and just
+one row owns two requirements.
+
+In the first case set aside the column with the multiple providers.
+If three ordinary columns share a base, delete one and its two
+owners as before. At most one of the three choices can remove all
+providers of the multiple requirement since the owner pairs are
+disjoint. Otherwise the ordinary columns have exactly two of each
+base. They sustain their own owners without the exceptional column,
+since every owner sees all three bases even after its one change.
+
+In the second case choose a base occurring at least three times.
+If at least two of its columns are untouched by the shared owner,
+delete one untouched column with its owners. The shared owner still
+sees the base in the other untouched column, and every other
+remaining row changes at most one entry. The only remaining case
+has exactly three occurrences, two touched by the shared owner.
+Any other repeated triple could be used instead, so the counts
+must be 3,2,2. Delete a touched column and only its nonshared owner.
+The shared row still sees all three bases in untouched columns,
+and the other remaining rows see the deleted base at least once.
+In every case a smaller supported set retains invalid inputs.
+
+Thus the maximum at seven is twelve. For n >= 8 the bounds so far
+are max(12,n) through 2n - 2. Next, investigate the two-requirement
+deficit at eight and seek a general bound by counting shared owners.
