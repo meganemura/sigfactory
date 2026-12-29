@@ -18,7 +18,7 @@ module Chain
       :outside
     end
 
-    def self.report(data,runs,projects)
+    def self.report(data,runs,projects, on_routes: nil)
       groups = Hash.new { |h,k| h[k] = Set.new }
       direct = Hash.new { |h,k| h[k] = Set.new }
       JointRoots.report(data,runs,projects) do |i,id,seen,model,known|
@@ -36,6 +36,7 @@ module Chain
                 elsif linked.any? { |_,step| step > 0 } then :chain
                 elsif linked.all? { |kind,_| kind == :direct } then :direct
                 else :upstream end
+        on_routes&.call(i,id,group,seen & fees)
         groups[group] << [i,id]
         if group == :direct
           roots = (seen & fees).map do |token|

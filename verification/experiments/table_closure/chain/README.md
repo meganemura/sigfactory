@@ -6008,3 +6008,15 @@ other calls (one mixed with an explicit body), 15 no call, 4 attribute
 macros and 2 dynamic definition calls. A call at that line is a clue,
 not proof of code generation. Even a constructor tail may reuse a
 previously assigned value or invoke an overridden new. No credit.
+
+### 317. Generated source lines and longer paths
+
+Run receiver_macros.rb with the same tuples as receiver_bodies.rb.
+The 67 direct targets with other calls split into attribute generation
+25, association generation 7, proc 17, delegate 12 and class/module
+attributes 6 (one mixed). Including 119 longer paths, even counting
+mixed cases, these families touch 28, 11, 25, 27 and 6 respectively.
+Defer each. A source line alone cannot verify generated semantics.
+Across both groups 69 targets (68 excluding action returns, 28 untyped)
+have only non-constructor memoization shapes at recorded roots, with
+three additional mixed cases. Investigate the RHS and all other stores.

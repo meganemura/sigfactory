@@ -17,6 +17,8 @@ module Chain
       memo ? :memo_other : super
     end
 
+    def self.macro(_calls,_file,_line) = :other_call
+
     def self.inspect_token(table,dir,token,gem_dir)
       shape = super
       return shape unless shape == :unknown
@@ -33,7 +35,7 @@ module Chain
       calls = ResponseRoute.nodes(tree.value).grep(Prism::CallNode).select { |n| n.location.start_line == info[1] }.map(&:name)
       return :dynamic if (calls & %i[define_method define_singleton_method class_eval module_eval]).any?
       return :attribute if (calls & %i[attr_reader attr_accessor]).any?
-      calls.empty? ? :no_call : :other_call
+      calls.empty? ? :no_call : macro(calls,file,info[1])
     end
 
     def self.report(data,runs,projects,tables,dirs,gems)
