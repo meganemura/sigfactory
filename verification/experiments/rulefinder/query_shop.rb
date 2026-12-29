@@ -139,3 +139,10 @@ puts "Four retained fetch controls passed"
   raise unless picks.fetch(2, nil).nil?
 end
 puts "Uncertain fetch bounds passed"
+
+[false, true].each do |flag|
+  xs = [flag && tea, !flag && 0].filter_map(&:itself)
+  raise unless xs.fetch(-1, :missing) == (flag ? tea : 0)
+  raise unless xs.fetch(1, :missing) == :missing
+end
+puts "Shared flag count controls passed"
