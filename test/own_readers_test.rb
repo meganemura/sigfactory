@@ -22,8 +22,10 @@ class OwnReadersTest < Minitest::Test
         @current_order ||= Order.find_by(id: session[:order_id])
       end
 
+      def signed_in? = !current_customer.nil?
+
       def require_customer
-        redirect_to "/login" unless current_customer
+        redirect_to "/login" unless signed_in?
       end
     end
   RUBY
@@ -85,6 +87,16 @@ class OwnReadersTest < Minitest::Test
     assert_equal [], edits(text, { "b.rb" => "class Box\n  alias owner size\nend\n" })
     assert_equal [], edits(text, { "b.rb" => "class Box\n  define_method(:owner) { nil }\nend\n" })
     assert_equal [[3, 10], [7, 11]], edits(text, { "b.rb" => "class Box\n  helper_method :owner\nend\n" })
+  end
+
+  def test_a_question_about_the_value_alone
+    text = "class Cart\n  def owner = @owner\n  def owned? = owner.present?\n  def a = (1 if owned?)\nend\nclass Box < Cart\n  def b = owned? || other.owned?\nend\n"
+    written = ->(body, more = {}) { Sigfactory::OwnReaders.edits({ "a.rb" => text.sub("owner.present?", body) }, more, [["::Cart", "@owner"]]).fetch("a.rb", []).filter_map { |place| [place[0], place[5]] if place[0] > 3 } }
+    { "owner.present?" => "(@owner.present?)", "!!owner" => "(!!@owner)", "!owner.nil?" => "(!@owner.nil?)", "@owner.blank?" => "(@owner.blank?)" }.each do |body, asked|
+      assert_equal [[4, asked], [7, asked]], written.(body), body
+    end
+    ["owner", "owner&.present?", "owner.big?", "owner.present?(1)", "owner.nil? { 1 }", "size.present?", "@size.nil?", "(log; owner.present?)", "owner.present? && open?"].each { |body| assert_equal [], written.(body), body }
+    assert_equal [], written.("owner.present?", { "b.rb" => "class Box\n  def owned? = true\nend\n" })
   end
 
   def test_an_attribute_reader

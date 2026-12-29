@@ -45,6 +45,25 @@ class TestedValuesTest < Minitest::Test
         order.line_items.first.sku # wrong
       end
 
+      def other_branch
+        order = Order.first!
+        if order.line_items.empty?
+          clear(order)
+        else
+          line = order.line_items.first
+          line.sku.to_s + line.id.to_s
+        end
+        return if order.line_items.empty?
+
+        if ENV["A"]
+          clear(order)
+          order.line_items.first.sku # wrong
+        else
+          order.line_items.first.sku
+        end
+        order.line_items.first.sku # wrong
+      end
+
       def again
         lines = Order.first!.line_items
         return unless lines.any?

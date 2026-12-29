@@ -206,7 +206,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @known: ^(String) -> bool
+    @overloads: DeclaredOverloads?
 
     @self_of: ^(String) -> String?
 
@@ -244,7 +244,7 @@ module Sigfactory
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @overloads: DeclaredOverloads?
+    @alias_builder: untyped
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -282,35 +282,37 @@ module Sigfactory
 
     @beside: Set[String]
 
-    @modules_at: Hash[String, Hash[Integer, String]]
-
-    @raking: bool
-
-    @file_owners: Hash[String, String]
-
-    @templates: Hash[String, Templates::Read]
-
-    @pages: Array[Templates::Read]
-
-    @pages_as_files: bool
-
-    @moved: Set[Diagnostic]
-
-    @view_locals: Hash[String, Array[String]]
-
-    @view_loaded: Hash[String, Hash[String, String]]
-
-    @view_held: Hash[String, Array[String]]
-
-    @loaded: bool
-
-    @checked: Hash[Pathname, untyped]
-
-    @failed: Hash[String, String]
+    @known: ^(String) -> bool
 
     @unmarked: String?
 
-    @alias_builder: untyped
+    @failed: Hash[String, String]
+
+    @checked: Hash[Pathname, untyped]
+
+    @loaded: bool
+
+    @view_held: Hash[String, Array[String]]
+
+    @view_loaded: Hash[String, Hash[String, String]]
+
+    @view_locals: Hash[String, Array[String]]
+
+    @moved: Set[Diagnostic]
+
+    @pages_as_files: bool
+
+    @asking: bool?
+
+    @pages: Array[Templates::Read]
+
+    @templates: Hash[String, Templates::Read]
+
+    @file_owners: Hash[String, String]
+
+    @raking: bool
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -894,6 +896,12 @@ module Sigfactory
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def in_templates: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # Whether what the checker says of a page counts where the page does not
+    # write the name.
+    # @rbs on: bool
+    # : (bool) -> void
+    def asking: (bool) -> void
 
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
