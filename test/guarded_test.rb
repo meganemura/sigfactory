@@ -203,8 +203,10 @@ class GuardedTest < Minitest::Test
     refute held.("before_action :remember, if: -> { reset_parcel; false }")
     safe = "before_action :remember, if: -> { @parcel.present? }"
     assert held.(safe)
+    assert held.("#{safe}; before_action :audit, if: :reset_parcel, only: :edit")
+    assert held.(safe, others: { "vault.rb" => "module Vault; class ParcelsController; before_action :remember, if: :reset_parcel; end; end" })
     %w[OtherController ApplicationController].each do |owner|
-      other = "class #{owner}; before_action :audit, if: :reset_parcel; end"
+      other = "class #{owner}; before_action :remember, if: :reset_parcel; end"
       assert_equal owner == "OtherController", held.(safe, others: { "other.rb" => other })
     end
   end

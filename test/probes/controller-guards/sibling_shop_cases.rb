@@ -4,8 +4,13 @@ SHOP = {
   "write" => {
     "app/controllers/ledger_controller.rb" => <<~RUBY
       class LedgerController < ActionController::Base
+        before_action :count, if: :reset
         before_action :load_total
         before_action :audit, if: :audit_enabled?
+        before_action :refresh, only: :edit, if: :reset
+        def edit = head :ok
+        def count = nil
+        def refresh = nil
         def show
           $given = @total.succ
           head :ok
@@ -16,6 +21,13 @@ SHOP = {
         def reset = @total = nil
         def audit_enabled? = true
         def audit = nil
+      end
+      module Vault
+        class LedgerController < ActionController::Base
+          before_action :audit, if: :reset
+          def audit = nil
+          def reset = @count = nil
+        end
       end
       class CoinController < ActionController::Base
         before_action :count, if: :reset
