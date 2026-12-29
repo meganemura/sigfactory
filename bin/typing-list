@@ -161,17 +161,46 @@ module TypingList
     end
   end
 
+  # Match a positive RSpec expectation or stub. A block or an explicit
+  # response can change the result. A previous stub can too, so report
+  # the site without assigning a return type.
+  def receive_site(node)
+    return unless node.name == :to && !node.block && node.arguments&.arguments&.one?
+
+    target = node.receiver
+    return unless Prism::CallNode === target && %i[allow expect].include?(target.name)
+    return if target.receiver || target.block || !target.arguments&.arguments&.one?
+
+    matcher = node.arguments.arguments.first
+    while Prism::CallNode === matcher && !matcher.block
+      if matcher.name == :receive && !matcher.receiver
+        name = matcher.arguments&.arguments&.first
+        return unless Prism::SymbolNode === name && matcher.arguments.arguments.one?
+
+        return [name.unescaped, target.arguments.arguments.first.slice]
+      end
+      return unless %i[with once twice exactly times at_least at_most].include?(matcher.name)
+
+      matcher = matcher.receiver
+    end
+    nil
+  end
+
   # Only a lead for the reader. Test definitions never join the measured
   # files, the caller counts or the evidence for a type.
   def replacements(sources)
     found = Hash.new { |h, k| h[k] = [] }
     sources.each do |path, text|
-      next unless text.include?("def")
+      next unless text.include?("def") || text.include?("receive")
 
       tree = Sigfactory::Trees.of(text)
       next unless tree.success?
 
       Sigfactory::Trees.nodes(tree.value).each do |node|
+        if Prism::CallNode === node && (site = receive_site(node))
+          name, receiver = site
+          found[name] << { path:, line: node.location.start_line, receiver:, kind: "receive_without_response" }
+        end
         next unless node.is_a?(Prism::DefNode)
 
         case node.receiver
