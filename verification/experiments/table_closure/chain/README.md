@@ -8941,3 +8941,15 @@ No receiver recovered. The four inputs retained 395 + 949, 1072 excluding
 actions, 266 currently untyped, 12 signatures and unchanged concrete types.
 Legacy 1300. After three flat receiver rounds, shift upstream to deriving
 method results reusable by multiple callers.
+
+### 526 — share class objects across method boundaries
+
+Of 22 missing method facts traced at receiver failures, nine ended in
+constant reads, five in conditionals and eight in calls. Retain a resolved
+class constant as an internal singleton result for downstream dispatch.
+Do not score the singleton itself. Shop checks two consumers, an unknown
+alternative and a late constructor. Four inputs held one method fact
+containing a singleton. All 31 call-sourced receiver stops remained.
+The same 395 base and 949 followers remained (1072 outside action returns,
+266 currently untyped), 12 contracts and no changed concrete types.
+Legacy 1300.

@@ -245,6 +245,15 @@ module Chain
 
     def evaluate(node)
       return super unless @iterating
+      # Preserve class objects across method boundaries for dispatch only.
+      # Graph.exact? excludes singleton values from the scored rows.
+      if Prism::ConstantReadNode === node || Prism::ConstantPathNode === node
+        type = seed(node,@key)
+        if type&.start_with?("singleton(")
+          @needs << :fixed_definitions
+          return Set[type]
+        end
+      end
       if Prism::LocalVariableReadNode === node && !@locals.key?(node.name)
         throw :unknown if @written.include?(node.name) || !node.depth.zero?
         return fetch_types(parameter_id(@key,node.name))

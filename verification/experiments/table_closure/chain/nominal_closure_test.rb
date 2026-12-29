@@ -17,7 +17,26 @@ class NominalClosureTest < Minitest::Test
     scan.facts["m:::Shop#start"]
   end
 
+  def test_shared_class_object
+    shop = {"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>","Class"],"own"=>{},
+      "methods"=>{"middle"=>["/runbox/app/shop.rb",2,"middle"]}}
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>shop,"Class"=>{"methods"=>{"new"=>0}}}}
+    run = lambda do |expr,late = Set.new|
+      tree = Prism.parse("class Shop\n def middle; #{expr}; end\n def start; middle.new; end\n def other; middle.new; end\nend").value
+      scan = Chain::NominalClosure.new(table,late)
+      graph = Chain::Graph.new
+      %w[start middle other].each { |name| graph.add("m:::Shop##{name}",:return,stop: :receiver) }
+      result = scan.apply([graph],tree,[[6,"/shop.rb",0]],nil).first.close
+      assert_nil result["m:::Shop#middle"]
+      %w[start other].map { |name| result["m:::Shop##{name}"]&.type }
+    end
+    assert_equal ["::Shop","::Shop"],run.call("Shop")
+    assert_equal [nil,nil],run.call("ok ? Shop : external")
+    assert_equal [nil,nil],run.call("Shop",Set[["Shop","new"]])
+  end
+
   def test_generated_reader
+
     shop = {"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>","Module"],
       "own"=>{},"methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>shop,"Module"=>{"methods"=>{"attr_reader"=>0}}}}
