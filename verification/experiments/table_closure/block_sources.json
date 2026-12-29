@@ -1,0 +1,16 @@
+{
+  "3.4.13": {
+    "insns.def": "b33341bcd9405b95402b28a563adca86ae90e6dbfe9ff6bc3c856250bbfff988",
+    "vm_insnhelper.c": "4e7f7f293cfdc67d55c9638614fa95aae24fb1d961efd591e4da7fd3a4271e32",
+    "vm_core.h": "da56dc548a547f4a9a5650672eeb3fd268347fdb4c4fb97773a84f5348e2c304",
+    "vm.c": "075cceac6c2044d269b1a1dbc82322dbf39e2f9fc67b65b2ef1046449b56eb8c",
+    "proc.c": "7cf203b71ed58601d8abbf12e538ee6b22c8f907eb5b1a298d941259808aa929"
+  },
+  "4.0.10": {
+    "insns.def": "f9bc7354b0a117e6f78827d271ee865d22796eef6205509282d4fd50117d5bb1",
+    "vm_insnhelper.c": "e80c2baded277eda9c00bb81d90b2a719d50c74b369af3489ae1b26ac89d7cd3",
+    "vm_core.h": "df8ce9b6dde9b349fe7b72abb57697652a79339a958b2a39053d01423903852a",
+    "vm.c": "cb0b4e98eb1a6df58713b93f1bf690ea5537b76f5d5ac0106f4334938aad20f6",
+    "proc.c": "e9551ce6b68365f18dccfb70a303a17a9817b059aa951df0ea34b7c93f545cfb"
+  }
+}

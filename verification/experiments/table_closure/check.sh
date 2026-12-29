@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Run from the repository root with a fresh private output directory.
+set -euo pipefail
+work=${1:?new output directory}
+shift
+test "$#" -gt 0 || { echo "Supply each disposable source directory" >&2; exit 2; }
+mkdir -m 700 "$work"
+export LEAN_PATH="$(cd "$work" && pwd)"
+d=verification/experiments/table_closure
+(cd verification/lean && lean -o "$LEAN_PATH/CoreRuby.olean" CoreRuby.lean)
+(cd "$d" && lean -o "$LEAN_PATH/Closure.olean" Closure.lean && lean Prune.lean)
+ruby "$d/guards_test.rb"
+ruby "$d/transfer_test.rb"
+ruby "$d/roots_test.rb"
+ruby "$d/renderer_test.rb"
+ruby "$d/predicates_test.rb"
+ruby "$d/mail_test.rb"
+ruby "$d/rename_test.rb"
+ruby "$d/response_test.rb"
+ruby "$d/withdrawal_test.rb"
+ruby "$d/source_slots_test.rb"
+ruby "$d/nil_sites_test.rb"
+ruby "$d/setup_reads_test.rb"
+ruby "$d/setup_report_test.rb"
+ruby "$d/keyword_views_test.rb"
+ruby "$d/view_inventory_test.rb"
+ruby "$d/config_control_test.rb"
+ruby "$d/review_index_test.rb"
+ruby "$d/control_report_test.rb"
+if [[ -n "${SCARP:-}" ]]; then
+  ruby "$d/bindings_test.rb"
+  ruby "$d/record_test.rb"
+  ruby -W0 -Ilib "$d/change_test.rb"
+fi
+(cd "$d" && lean Transfer.lean && lean Protocol.lean)
+ruby "$d/compare_test.rb"
+ruby "$d/counterexamples.rb"
+ruby -W0 -Ilib "$d/rank.rb" "$@"
+ruby -W0 -Ilib "$d/measure.rb" "$work/out" "$@"
+ruby -W0 -Ilib "$d/ceiling.rb" "$@"
+for file in "$work"/out/*.lean; do lean "$file"; done
+(cd "$d/entry" && lean -o "$LEAN_PATH/Entry.olean" Entry.lean)
+(cd "$d/fields" && lean -o "$LEAN_PATH/Fields.olean" Fields.lean)
+for branch in entry fields; do
+  ruby "$d/$branch/shop.rb"
+  ruby "$d/$branch/pilot.rb" "$work/$branch" "$@"
+done
+for file in "$work"/entry/*.lean "$work"/fields/*/Stores.lean; do lean "$file"; done
