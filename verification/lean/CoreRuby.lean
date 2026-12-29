@@ -1359,6 +1359,10 @@ mutual
         match exprTy (.lit t) with
         | some t' => some [t']
         | none => none
+    | .ivarWrite x rhs =>
+        match exprTy (.ivarWrite x rhs) with
+        | some t' => some [t']
+        | none => none
     | .ivarRead x => inferIvarType Γ exprTy reach sub p c x
     | .seq _ e2 => inferExprResultTy fuel Γ exprTy reach sub p c e2
     | .branch _ t e =>
@@ -1751,6 +1755,21 @@ private theorem eval_exprResult_sound {fuel : Nat} {lib : LibStep} {Γ : List St
         refine ⟨by simp, ?_⟩
         intro v hvEq; cases hvEq
         exact ⟨t', List.Mem.head _, hpre.exprTy_sound "" [Ty.untyped] self _ s1 s1 _ t' hlt hinvTop heval⟩
+  | .ivarWrite x rhs =>
+    simp only [inferExprResultTy] at hty
+    cases hlt : exprTy (.ivarWrite x rhs) with
+    | none => simp [hlt] at hty
+    | some t' =>
+      simp only [hlt, Option.some.injEq] at hty
+      subst hty
+      have hinvTop : IvarInv Γ p reach sub c "" [Ty.untyped] s1 :=
+        ⟨fun _ _ _ _ => ⟨Ty.untyped, List.Mem.head _, by simp [Val.hasTy]⟩, hinv.1,
+         hinv.2.2.1, hinv.2.2.2.1, hinv.2.2.2.2.1, hinv.2.2.2.2.2.1, hinv.2.2.2.2.2.2.1⟩
+      cases hlit : heval with
+      | ivarWrite _ =>
+        refine ⟨by simp, ?_⟩
+        intro v hvEq; cases hvEq
+        exact ⟨t', List.Mem.head _, hpre.exprTy_sound "" [Ty.untyped] self _ s1 _ _ t' hlt hinvTop heval⟩
   | .ivarRead x =>
     simp only [inferExprResultTy] at hty
     cases heval with
@@ -1867,7 +1886,7 @@ private theorem eval_exprResult_sound {fuel : Nat} {lib : LibStep} {Γ : List St
                   rw [← hmdBody] at hty hbodyEval
                   exact eval_exprResult_sound (fuel := fuel') hpre hnoHavoc hhypsP hal hrc
                     md.body hty hnhB hhyB hnaB hmcB hwrB hinv ho hsub hbodyEval
-  | .ivarWrite _ _ | .loop _ _ | .mixin _ _ | .singletonDef _ _ _ | .singletonCall _ _ _
+  | .loop _ _ | .mixin _ _ | .singletonDef _ _ _ | .singletonCall _ _ _
   | .constAlias _ _ | .aliasMethod _ _ _ | .ext _ _ _ _ | .given _ _ _ | .havocAt _ _ | .havoc _ =>
     simp [inferExprResultTy] at hty
 termination_by (fuel, sizeOf e)

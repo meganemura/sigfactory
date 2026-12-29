@@ -1,0 +1,1 @@
+- Compare the result of an instance variable assignment with its assigned value. The derived checker can also use a common literal type across both branches of a write.

@@ -28,7 +28,7 @@ module CompareDerived
       source = "class Cart; def price; #{value}; end; def add; @x = #{value}; end; end"
       plans = plans_for(source)
       answers = plans.map { Sigfactory::PlanReader.run(_1) }
-      expected = [["nil | ::#{name}"], ["::#{name}", nil]]
+      expected = [["nil | ::#{name}"], ["::#{name}", "::#{name}"]]
       raise "unexpected literal class answers" unless answers == expected
       answers.flatten.compact.each do |text|
         type = RBS::Parser.parse_type(text, require_eof: true)
@@ -129,4 +129,12 @@ if $PROGRAM_NAME == __FILE__
   CompareDerived.compare("Line premises", CompareDerived.line_plans)
   CompareDerived.compare("Literal classes", CompareDerived.literal_class_plans)
   CompareDerived.compare("Hegel", CompareDerived.random_plans)
+  expressions = ["@count = 1", "@count = if true; 1; else; 2; end", "@count = if true; 1; else; nil; end"]
+  plans = expressions.flat_map do |expr|
+    CompareDerived.plans_for("class Cart; def price; #{expr}; end; end")
+  end
+  CompareDerived.compare("Assignment", plans)
+  answers = plans.map { Sigfactory::PlanReader.run(_1) }
+  expected = [["nil | ::Integer"], ["::Integer"], ["nil | ::Integer"], [nil], [nil], [nil]]
+  raise "unexpected assignment answers: #{answers.inspect}" unless answers == expected
 end

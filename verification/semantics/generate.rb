@@ -8,7 +8,7 @@ require_relative "../../lean_to_ruby/signatures"
 root = File.expand_path("../..", __dir__)
 output = ARGV.fetch(0, File.join(root, "lib/sigfactory/core/derived.rb"))
 Dir.mktmpdir do |dir|
-  %w[CoreRuby CoreRubyCheck DeriveRbs DerivePlan DeriveArgument DeriveLibrary].each do |name|
+  %w[CoreRuby CoreRubyCheck DeriveRbs ExpressionRules DerivePlan DeriveArgument DeriveLibrary].each do |name|
     FileUtils.cp("#{root}/verification/lean/#{name}.lean", dir)
   end
   driver = File.join(dir, "Generate.lean")

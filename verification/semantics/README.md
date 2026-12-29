@@ -69,8 +69,9 @@ The variable rule keeps the initial nil. The older external observation
 gate removes that member and can also keep a wider product type.
 `DeriveRbs.lean` relates the derived type to values in the Core Ruby semantics
 and specifies a spelling for the output. `DeriveShop.lean` constructs a
-nonempty heap and executions of both rules. `DerivePlan.lean` proves the
-literal expression oracle sound. The proofs assume the runtime invariants,
+nonempty heap and executions of both rules. `ExpressionRules.lean` proves the
+literal, assignment and common branch rules sound in any order.
+`DerivePlan.lean` supplies that composition to both dispatch paths. The proofs assume the runtime invariants,
 library steps and any supplied site types stated in their premises. They do
 not verify Prism translation, the compiler, the Ruby emitter, class name
 resolution, the RBS parser, or correspondence with the actual Ruby VM.

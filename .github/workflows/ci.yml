@@ -761,6 +761,7 @@ jobs:
       - name: Regenerate and compare the derived checker
         run: |
           bundle exec ruby verification/semantics/generate.rb
+          bin/lean-run --check verification/lean/ExpressionRules.lean
           git diff --exit-code -- lib/sigfactory/core/derived.rb sig/derived.rbs
           bundle exec ruby verification/semantics/render_shop_test.rb
           bundle exec ruby verification/semantics/control_derived.rb

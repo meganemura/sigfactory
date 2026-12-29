@@ -915,18 +915,112 @@ module SigfactoryDerivedCore
         v_14 = None.new
         v_14
       when true
-        v_15 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-        v_16 = self.chain_derive_result(gamma_2, v_15, reach_3, sub_4, p_5, owner_6, item_7)
-        v_17 = self.chain_emit(v_16)
-        v_17
+        v_15 = self.chain_value_rules()
+        v_16 = ->(arg_0) { self.chain_choose_value(v_15, arg_0) }
+        v_17 = self.chain_derive_result(gamma_2, v_16, reach_3, sub_4, p_5, owner_6, item_7)
+        v_18 = self.chain_emit(v_17)
+        v_18
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when true
-      v_18 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-      v_19 = self.chain_derive_ivar(gamma_2, v_18, reach_3, sub_4, p_5, owner_6, item_7)
-      v_20 = self.chain_emit(v_19)
-      v_20
+      v_19 = self.chain_value_rules()
+      v_20 = ->(arg_0) { self.chain_choose_value(v_19, arg_0) }
+      v_21 = self.chain_derive_ivar(gamma_2, v_20, reach_3, sub_4, p_5, owner_6, item_7)
+      v_22 = self.chain_emit(v_21)
+      v_22
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_value_rules()
+    v_1 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
+    v_2 = ->(arg_0) { self.chain_assignment_value(v_1, arg_0) }
+    v_3 = ->(arg_0) { self.chain_common_branch(v_1, arg_0) }
+    v_4 = ::Array.new
+    v_5 = [v_3] + v_4
+    v_6 = [v_2] + v_5
+    v_7 = [v_1] + v_6
+    v_7
+  end
+
+  def self.chain_assignment_value(child_1, x_2)
+    case x_2
+    when ExprIvarWrite
+      name_3 = x_2.field_name
+      rhs_4 = x_2.field_rhs
+      v_5 = child_1.call(rhs_4)
+      v_5
+    else
+      v_6 = None.new
+      v_6
+    end
+  end
+
+  def self.chain_common_branch(child_1, x_2)
+    case x_2
+    when ExprBranch
+      cond_3 = x_2.field_cond
+      then_branch_4 = x_2.field_then_branch
+      else_branch_5 = x_2.field_else_branch
+      v_6 = child_1.call(then_branch_4)
+      v_7 = child_1.call(else_branch_5)
+      v_8 = self.chain_same_value(v_6, v_7)
+      v_8
+    else
+      v_9 = None.new
+      v_9
+    end
+  end
+
+  def self.chain_same_value(x_1, x_2)
+    case x_1
+    when Some
+      val_3 = x_1.value
+      case x_2
+      when Some
+        val_4 = x_2.value
+        v_5 = self.inst_decidable_eq_ty(val_3, val_4)
+        v_6 = v_5
+        case v_6
+        when false
+          v_7 = None.new
+          v_7
+        when true
+          x_1
+        else
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
+        end
+      else
+        v_8 = None.new
+        v_8
+      end
+    else
+      v_9 = None.new
+      v_9
+    end
+  end
+
+  def self.chain_choose_value(x_1, x_2)
+    case x_1
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = None.new
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_1.first
+      tail_5 = x_1.drop(1)
+      v_6 = head_4.call(x_2)
+      case v_6
+      when None
+        v_7 = self.chain_choose_value(tail_5, x_2)
+        v_7
+      when Some
+        val_8 = v_6.value
+        v_6
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
@@ -2777,75 +2871,92 @@ module SigfactoryDerivedCore
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
-    when ExprIvarRead
+    when ExprIvarWrite
       name_16 = x_8.field_name
-      v_17 = self.infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_16)
-      v_17
-    when ExprSeq
-      first_18 = x_8.field_first
-      second_19 = x_8.field_second
-      v_20 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_19)
-      v_20
-    when ExprBranch
-      cond_21 = x_8.field_cond
-      then_branch_22 = x_8.field_then_branch
-      else_branch_23 = x_8.field_else_branch
-      v_24 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_22)
-      case v_24
+      rhs_17 = x_8.field_rhs
+      v_18 = expr_ty_3.call(x_8)
+      case v_18
+      when None
+        v_19 = None.new
+        v_19
       when Some
-        val_25 = v_24.value
-        v_26 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, else_branch_23)
-        case v_26
+        val_20 = v_18.value
+        v_21 = ::Array.new
+        v_22 = [val_20] + v_21
+        v_23 = Some.new(v_22)
+        v_23
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when ExprIvarRead
+      name_24 = x_8.field_name
+      v_25 = self.infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_24)
+      v_25
+    when ExprSeq
+      first_26 = x_8.field_first
+      second_27 = x_8.field_second
+      v_28 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_27)
+      v_28
+    when ExprBranch
+      cond_29 = x_8.field_cond
+      then_branch_30 = x_8.field_then_branch
+      else_branch_31 = x_8.field_else_branch
+      v_32 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_30)
+      case v_32
+      when Some
+        val_33 = v_32.value
+        v_34 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, else_branch_31)
+        case v_34
         when Some
-          val_27 = v_26.value
-          v_28 = val_25 + val_27
-          v_29 = Some.new(v_28)
-          v_29
+          val_35 = v_34.value
+          v_36 = val_33 + val_35
+          v_37 = Some.new(v_36)
+          v_37
         else
-          v_30 = None.new
-          v_30
+          v_38 = None.new
+          v_38
         end
       else
-        v_31 = None.new
-        v_31
+        v_39 = None.new
+        v_39
       end
     when ExprCall
-      recv_32 = x_8.field_recv
-      name_33 = x_8.field_name
-      args_34 = x_8.field_args
-      blk_35 = x_8.field_blk
-      case recv_32
+      recv_40 = x_8.field_recv
+      name_41 = x_8.field_name
+      args_42 = x_8.field_args
+      blk_43 = x_8.field_blk
+      case recv_40
       when None
-        case args_34
+        case args_42
         when ->(xs) { xs.is_a?(::Array) && xs.empty? }
-          case blk_35
+          case blk_43
           when None
             case fuel_1
             when 0
-              v_36 = None.new
-              v_36
+              v_44 = None.new
+              v_44
             when (1..)
-              n_37 = fuel_1 - 1
-              v_38 = self.infer_result_type_fuel(n_37, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_33)
-              v_38
+              n_45 = fuel_1 - 1
+              v_46 = self.infer_result_type_fuel(n_45, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_41)
+              v_46
             else
               ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           else
-            v_39 = None.new
-            v_39
+            v_47 = None.new
+            v_47
           end
         else
-          v_40 = None.new
-          v_40
+          v_48 = None.new
+          v_48
         end
       else
-        v_41 = None.new
-        v_41
+        v_49 = None.new
+        v_49
       end
     else
-      v_42 = None.new
-      v_42
+      v_50 = None.new
+      v_50
     end
   end
 end
