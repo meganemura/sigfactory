@@ -4207,3 +4207,28 @@ be a cache key. A symbol block takes its receiver from the first
 yielded value, so a single yield need not supply any method argument.
 Computed names and unrecognized registration APIs remain outside this
 screen. Defer all groups.
+
+### Cost of confirming compatible indirect argument bindings
+
+Run actual_origins.rb on the current graph. For 78 possible actuals
+and 18 default-only matches with a parameter shape stop, classify
+all compatible bindings by expression kind. The paid sensitivity
+keeps existing direct checks and adds one per call span and candidate
+destination, shared across its parameters. This gives 157 distinct
+checks before selection. Values are granted for free in both screens.
+
+| Candidates | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| All free | 96 | 1421 | 1149 | 339 |
+| With checks | 96 | 1356 | 1084 | 302 |
+| Calls as values | 42 | 1355 | 1083 | 300 |
+| Mixed | 26 | 1329 | 1057 | 285 |
+| Literal | 12 | 1309 | 1037 | 268 |
+| Local | 9 | 1307 | 1035 | 268 |
+| Field | 4 | 1301 | 1029 | 265 |
+| Other | 3 | 1300 | 1028 | 262 |
+
+The paid replay uses 152 slot, 139 external and 102 review decisions.
+Matching syntax does not establish a receiver or a complete set of
+callers. In particular a default can be overridden. No gain is
+credited. Only the call-valued group individually gains at least 40.
