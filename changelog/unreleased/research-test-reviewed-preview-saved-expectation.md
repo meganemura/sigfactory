@@ -1,0 +1,1 @@
+- Draft checks follow a saved RSpec stub result into a method called in the argument of an immediate expectation. They skip deferred expectation blocks.

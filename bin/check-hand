@@ -1793,7 +1793,7 @@ module CheckHand
           consumer = value
           value = argument
         else
-          consumer = saved_consumer(read, following.first)
+          consumer = saved_consumer(read, expected_value(following.first))
         end
         # A result and the parameter it flows into can both need review.
         reviews = []

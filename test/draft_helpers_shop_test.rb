@@ -486,6 +486,31 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 3, evidence.size, evidence.join
         evidence.each { assert_includes _1, "the value has no type at spec/parcel_probe_spec.rb:" }
         assert_equal findings, listed
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "checks the saved value before matching" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              expect(ParcelProbe.render(label)).to eq("")
+            end
+            it "does not assume the expectation block runs" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              expect { ParcelProbe.render(label) }.not_to raise_error
+            end
+            it "converts the saved value before matching" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              expect(ParcelProbe.render(label.to_s)).to eq("")
+            end
+          end
+        RUBY
+        saved = check.call("String")
+        assert_equal 1, saved.size, saved.join
+        assert_match(/parcel_probe_spec\.rb:6: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label/, saved.first)
+        assert_empty check.call("String?")
         assert_equal generated, File.binread("sig/sigfactory/parcel_probe.rbs")
       end
     end
