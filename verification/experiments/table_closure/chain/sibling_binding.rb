@@ -44,7 +44,7 @@ module Chain
           name = key.last == "initialize" && !key[1] ? :new : key.last.to_sym
           sites = calls.fetch(name,[])
           labels = sites.filter_map do |call|
-            binding = SiblingBinding.bind(params,call)
+            binding = self.class.bind(params,call)
             next unless binding
             expr = binding.fetch(param.name)
             [destination(table,call,key),expr ? AllocationPool::LITERALS.fetch(expr.type,:unknown) : :omitted]

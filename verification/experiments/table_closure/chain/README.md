@@ -7515,3 +7515,33 @@ sent to a different implementation. No complete caller evidence or
 new credit. Defer this route below 40. Next quantify how many of
 the 818 parameters could even receive explicit argument evidence in
 indexed bodies, across all layouts supported by either binder.
+
+### 420 — Retrospective and explicit supply ceiling
+
+Run explicit_ceiling.rb with the entry_dispatch arguments. Combine
+Binding.match and SiblingBinding.bind over indexed bodies. Among 818
+open parameters, 33 are outside ordinary binding, 175 lack a named
+call, 35 lack an accepted layout and 22 have omissions only. Of the
+553 with at least one explicit supply, 194 lack a location match for
+that supply, 336 have matches without a literal and 23 have at least
+one matched literal tag. One tag does not cover all callers.
+
+Replay the same 393 decisions. Grant all 1635 open eligible returns
+and fields, plus the following nested parameter sets. Close once,
+excluding paid targets and missing rows. Extra counts parameters
+not already granted, so the 12 from round 410 are never double counted.
+
+| Explicit supply screen | Granted | Extra | Total | Gap | Of 452 forced entries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Any compatible name and shape | 553 | 0 | 3484 | 57 | 193 |
+| Recorded location match | 359 | 2 | 3292 | 249 | 30 |
+| Match with a literal | 23 | 12 | 2966 | 575 | 5 |
+
+These are hypothetical ceilings only for these evidence sets. Even
+the broad grant includes unrelated namesakes and covers 51 fewer
+forced entries than the 244 required at fixed payments. Actual
+1296/1024/262 did not move in rounds 411–420. End the binding screen.
+Change the question to B at the 265 unsupplied parameters: how many
+are unused, forwarded unchanged, transformed or used for dispatch?
+Measure which checks could protect downstream uses without claiming
+that unused arguments have a known type.
