@@ -76,9 +76,12 @@ module Sigfactory
       path = if indexed
         writer == "[]=" ? ["[]=", "write_attribute"] : ["write_attribute"]
       elsif field == "id"
-        ["id=", "_write_attribute"]
+        [writer, "id=", "_write_attribute", "public_send"]
       else
         return field
+      end
+      if %w[assign_attributes attributes=].include?(writer)
+        path.concat(%w[sanitize_for_mass_assignment _assign_attributes _assign_attribute])
       end
       return field if path.any? { |name| model.replaced.key?(name) || model.unsaved.defined.key?(name) }
 

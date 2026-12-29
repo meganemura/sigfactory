@@ -44,6 +44,13 @@ class CalendarWritesTest < Minitest::Test
       assert_equal "id", writer.destination(custom, "id", "[]=")
       assert_equal "placed_at", writer.destination(custom, "id", "assign_attributes")
     end
+    %w[sanitize_for_mass_assignment _assign_attributes _assign_attribute].each do |name|
+      custom = model.with(replaced: { name => "Custom" })
+      assert_equal "id", writer.destination(custom, "id", "assign_attributes")
+      assert_equal "id", writer.destination(custom, "id", "attributes=")
+      assert_equal "placed_at", writer.destination(custom, "id", "update_attribute")
+      assert_equal "placed_at", writer.destination(custom, "placed_at", "attributes=")
+    end
     custom = model.with(replaced: { "_write_attribute" => "Custom" })
     assert_equal "id", writer.destination(custom, "id", "update_attribute")
     assert_equal "placed_at", writer.destination(custom, "id", "[]=")
