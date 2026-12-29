@@ -54,6 +54,8 @@ SHOP = {
           reload.id
         end
         def written = (self.id = 1).succ
+        def computed = (self.id = "1".to_i).succ
+        def nonzero = FlagScan.new(id: 2, place: "East").tap(&:save!).reload.id
         def bad = (self.id = 1).upcase
       end
     RUBY
@@ -169,6 +171,8 @@ CASES = [
   ["set boolean key", nil, "false", "FlagScan#changed_key"],
   ["assign boolean key", nil, "true", "FlagScan#assigned_key"],
   ["boolean key input", nil, "2", "FlagScan#written"],
+  ["computed boolean input", nil, "2", "FlagScan#computed"],
+  ["nonzero boolean input", nil, "true", "FlagScan#nonzero"],
   ["fresh enum key", nil, '"ready"', "StageRecord#label"],
   ["original enum key", nil, "0", "StageRecord#original"],
   ["stored enum key", nil, "0", "StageRecord#stored"],

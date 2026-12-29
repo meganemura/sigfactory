@@ -9066,7 +9066,7 @@ module Sigfactory
     def self.key_input(key)
       writes = key&.writes || "untyped"
       return writes unless key
-      return "bool | 0 | 1" if key.type == "ActiveModel::Type::Boolean" && writes == "bool"
+      return "bool | ::Integer" if key.type == "ActiveModel::Type::Boolean" && writes == "bool"
       return writes unless writes == "::String"
 
       case key.type
