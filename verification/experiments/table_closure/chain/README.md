@@ -4763,3 +4763,14 @@ contracts. Separate paid checks already exceed this gain even
 with one candidate per step. This rejects blanket per-candidate
 review, not every subset or a future shared proof. External inputs
 remain unknown. No finite union is assumed in the primary graph.
+
+### 217. Identical call nodes across review keys
+
+Run shared_calls.rb. Group within each app by Prism node identity.
+1668 checks map to 1553 call nodes. Nine memo checks stay separate.
+1450 nodes occur once, 94 twice, six three times and three four
+times. All 103 repeated nodes agree on root key and selector prefix,
+involving 98 targets. The 115 duplicate keys bound possible savings
+over all occurrences. Identical text at different nodes does not
+qualify. Neither node identity nor matching prefixes establish the
+class on all invocations. Keep individual fees for the main score.
