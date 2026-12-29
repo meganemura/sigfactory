@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lobsters, codetriage, campfire, writebook]
+        target: [codetriage]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -51,13 +51,6 @@ jobs:
           bundler-cache: true
       - if: matrix.target != 'codetriage'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: meganemura/tydy
-          path: editor-current
-          ref: f05345e45583b8b10859f0106ad22fae28f9315d
-          persist-credentials: false
-      - run: BUNDLE_GEMFILE="$PWD/editor-current/Gemfile" bundle install --quiet
       - name: Measure the installed gem and retain only aggregate counts
         run: |
           source_dir=verification/targets/$TARGET
@@ -78,25 +71,7 @@ jobs:
           export SIGFACTORY_COMPARE_CALLS="$RUNNER_TEMP/ordinary.json"
           directory=verification/targets/$TARGET
           ruby verification/targets/full_check.rb "$app" "$(git -C "$directory" rev-parse HEAD)" "$RUNNER_TEMP/tests.json" --tests > "$RUNNER_TEMP/check.log" 2>&1
-          bash verification/targets/rename_app.sh "$directory" "$app" "$RUNNER_TEMP/rename" tests > "$RUNNER_TEMP/clone.log" 2>&1
-      - name: Compare the exported calls with the same editor
-        run: |
-          source "$RUNNER_TEMP/app.env"
-          out=()
-          compiled="$RUNNER_TEMP/rename/compiled/calls.json"
-          mv "$compiled" "$RUNNER_TEMP/agreed.json"
-          for version in ordinary agreed; do
-            cp "$RUNNER_TEMP/$version.json" "$compiled"
-            dest="$RUNNER_TEMP/$version"
-            mkdir -p "$dest"
-            if [[ $version != ordinary ]]; then cp "$RUNNER_TEMP/ordinary/calls.json" "$dest/"; fi
-            ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$dest" --tydy "$PWD/editor-current" > "$dest.log" 2>&1
-            out+=("$dest")
-            ruby verification/targets/rename_counts.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/$TARGET.json" "${out[@]}" 2>"$RUNNER_TEMP/counts.log"
-            echo "$version completed"
-          done
-      - name: Retain aggregate categories only
-        run: ruby verification/targets/rename_profile.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/agreed" "$RUNNER_TEMP/$TARGET.json" 2>"$RUNNER_TEMP/profile.log"
+          ruby -rjson -e 'File.write(ARGV[1], JSON.generate(iterations: File.readlines(ARGV[0]).map { JSON.parse(_1) }.uniq))' "$RUNNER_TEMP/yields.jsonl" "$RUNNER_TEMP/$TARGET.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

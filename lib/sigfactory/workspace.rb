@@ -6931,6 +6931,21 @@ module Sigfactory
         # The defs whose locals or calls the checker may read wrong, though
         # what they give stands apart from that.
         held_back = reasons.keys.to_set | changed_defs | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
+        if (file = ENV["SIGFACTORY_YIELD_COUNTS"])
+          causes = {collection: doubts, changed: changed_defs, early: early_lines, repeated: repeat_lines, captured: captured_lines,
+                    turned: turned_lines, calls: turned_calls.keys, reason: reasons.keys, others: other_lines, held: held_back,
+                    lost: unfollowed_lines, loose: unfollowed.map { |k| k.rpartition(":").then { |path, _, line| [path, line.to_i] } }}
+          reasons_seen = Hash.new(0)
+          yielding_texts.each do |path, (nodes, _)|
+            nodes.select { _1.name == "each" }.each do |found|
+              lines = found.lines.map { |n| [path,n] }
+              kinds = causes.select { |_, points| lines.any? { |place| points.include?(place) } }.keys
+              kinds << :direct_self if texts.fetch(path).lines[(found.lines.first - 1)..(found.lines.last - 1)].join.match?(/yield\s+self/)
+              reasons_seen[kinds.sort.join(" ")] += 1
+            end
+          end
+          File.open(file,"a") { _1.puts JSON.generate(reasons_seen) }
+        end
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, code_text(_1)] })
         unless current.empty?
           current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached + paged, names + page_names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
@@ -8356,7 +8371,13 @@ module Sigfactory
               elsif found.yields.flatten.any? { |local| types.fetch([path, local], []).include?("untyped") } then "unknown"
               else "candidate"
               end
-            counters[reason] += 1
+            detail = [reason]
+            detail << "self" if texts.fetch(path).lines[(found.lines.first - 1)..(found.lines.last - 1)].join.match?(/yield\s+self/)
+            detail << "lost self" if found.bound.any? { |_, blocks| !blocks.all? { kept.call(row.path, _1) } }
+            detail << "can destructure" unless lone.call(key[0])
+            detail << "missing value" if found.yields.flatten.any? { |local| types.fetch([path,local], []).empty? }
+            detail << "unknown value" if found.yields.flatten.any? { |local| types.fetch([path,local], []).include?("untyped") }
+            counters[detail.join(" / ")] += 1
           end
         end
         File.open(file,"a") { _1.puts JSON.generate(counters) }
