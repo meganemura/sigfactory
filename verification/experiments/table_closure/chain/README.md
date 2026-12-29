@@ -2930,3 +2930,21 @@ combined gain is checked against the restricted optimum.
 The previous protected adaptive order already met the individual upper
 bound at 393. The hull order saves two decisions at the shared threshold
 but loses one follower at the individual budget. Both orders reach 1600.
+
+### Can a prefix still reach 1600?
+
+Run extendible.rb on the same pairs. There are 1601 potential followers.
+Reaching 1600 rules out directly selecting two of them. For each zero
+or one target choice, add all non-target inputs, which cannot reduce
+credit. Exactly two resulting sets reach 1600 under each pricing model.
+Every extendible prefix is contained in one of them, and any subset of
+either can extend to 1600. This concerns final gain, without a deadline.
+
+Optimize separately on each set and take the pointwise maximum. Across
+all budgets the result equals the protected optimum, although this
+does not certify that every protected prefix can extend. The first
+conflict with unrestricted optimality is k=8 under both prices. Worst
+deficits are 10 at 597 (individual) and 9 at 194 (shared). At 393 the
+unavoidable deficits are 8 and 7. The earliest 1574 compatible with
+eventual 1600 is 1680 or 1387 respectively. These are per-budget
+bounds, not a claim of one jointly optimal ordering.
