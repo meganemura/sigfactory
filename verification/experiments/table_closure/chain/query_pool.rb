@@ -48,6 +48,7 @@ module Chain
           inputs = needs.fetch([id, key], [])
           token = QueryPool.producer(call, inputs.map { labels.dig(_1, 1) }, modules)
           groups[token] << [id, inputs] if token
+          yield token, call, key, bodies.first if token && block_given?
         end
       end
       { roots: QueryPool.indirect(tree).map { QueryPool.root(_1) }.tally,

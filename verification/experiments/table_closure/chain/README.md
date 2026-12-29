@@ -1687,3 +1687,14 @@ five calls to one generated association reader on the non-nil branch.
 Exclude calls inside nested scopes. The reader identity does not establish
 collection cardinality, element class, subclass dispatch or finder semantics.
 Count these as five sites, not five inferred signature slots.
+
+### Joining a collection query with a direct query
+
+One explicit has_many class_name, consistent recorded subclass readers and
+two finder lookups cover five conditional expression bounds in one input.
+Assume effective declarations, model-preserving scopes, stable dispatch and
+complete stores. Four setter arguments remain open at the destination.
+One branch joins a direct finder at a single assignment with two graph edges.
+The return and field bounds both agree with existing signatures. The field
+check conservatively requires a unique write spelling across the entire input.
+QueryReturn.joinedField allows different relations on the two arms.

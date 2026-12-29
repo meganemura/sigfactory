@@ -25,4 +25,22 @@ theorem queryToField (model : V → Prop) (relation : List V → Prop)
   | unchanged _ ih => exact ih
 
 #print axioms queryToField
+
+theorem joinedField (model : V → Prop) (direct related : List V → Prop)
+    (a : ∀ rows, direct rows → ∀ x ∈ rows, model x)
+    (b : ∀ rows, related rows → ∀ x ∈ rows, model x)
+    (returns : Option V → Prop)
+    (arms : ∀ x, returns (some x) →
+      (∃ rows, direct rows ∧ x ∈ rows) ∨ (∃ rows, related rows ∧ x ∈ rows))
+    {value} (history : Stored returns value) :
+    ∀ x, value = some x → model x := by
+  apply queryToField model (fun rows => direct rows ∨ related rows) returns _ _ history
+  · intro rows h
+    exact h.elim (a rows) (b rows)
+  · intro x hx
+    rcases arms x hx with ⟨rows, h, mem⟩ | ⟨rows, h, mem⟩
+    · exact ⟨rows, Or.inl h, mem⟩
+    · exact ⟨rows, Or.inr h, mem⟩
+
+#print axioms joinedField
 end Chain.QueryReturn
