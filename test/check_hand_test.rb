@@ -433,6 +433,20 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_stub_records_keep_key_identity_and_tuples_keep_order
+    conflicts = lambda do |source, draft|
+      value = Prism.parse(source).value.statements.body.first
+      CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value)
+    end
+    assert conflicts.call('{"name" => "Aki"}', "{ name: String }")
+    assert conflicts.call('{name: "Aki"}', '{ "name" => String }')
+    refute conflicts.call('{name: "Aki", extra: 3}', "{ name: String, ?size: Integer }")
+    refute conflicts.call('{1 => nil, 0x1 => "paid"}', '{ 1 => String }')
+    assert conflicts.call('[1, "paid"]', "[String, Integer]")
+    refute conflicts.call('[1, "paid"]', "[Integer, String]")
+    refute conflicts.call('[1]', "[Integer, String] | Array[Integer]")
+  end
+
   def test_only_surviving_literal_hash_entries_can_contradict_a_stub
     conflicts = lambda do |source, draft|
       value = Prism.parse(source).value.statements.body.first
