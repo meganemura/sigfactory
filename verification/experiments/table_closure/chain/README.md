@@ -4570,3 +4570,18 @@ does not identify a particular native implementation. An extension
 can replace it without providing a Ruby file location. Keep the
 actual counts at 16 finite, five indexed, zero unconditional and
 zero waived. No arity check alone establishes argument types.
+
+### Receiver pass 7: match the pinned implementation
+
+Run pinned_dispatch.rb. For a singleton receiver class, compare the
+indexed location to a locked package version or Git checkout revision
+prefix, require a file inside the installed gem tree, parse the
+original owner, mode, selector and line, and check the argument
+layout. A matching checkout name alone is insufficient. Do not
+use product signatures or a presumed native implementation.
+
+Of 1677 steps, 1648 remain unknown, 23 lack usable indexed source,
+and six match all of these checks. Five of 898 rows match throughout.
+All 16 finite rows remain finite. These five still need the actual
+lookup to agree with the index. A late prepend or a singleton override
+can change that lookup. No unconditional proof or waiver follows.
