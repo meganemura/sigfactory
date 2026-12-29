@@ -70,6 +70,7 @@ module Chain
         answer.type == type ? :same : :conflict
       end
       derived = table.except(*decisions.keys)
+      yield decisions, derived if block_given?
       summary.merge(feasible: true, reasons: retained_reasons, partial: partial, kept: chosen.size, decisions: decisions.size,
                     checked: compare(expected, table), gained: (table.keys - expected.keys).size,
                     unconditional: base.values.count { _1.requires.empty? }, conditional: base.values.count { !_1.requires.empty? }, following: derived.size - base.size,

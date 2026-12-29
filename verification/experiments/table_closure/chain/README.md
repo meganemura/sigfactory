@@ -1005,3 +1005,30 @@ untyped. The structural minimum is 3,050, with 497 initial rows and
 426 premise-only rows, 46 followers and 2,850 open. Local review pairs
 increase from 1,370 to 1,961. This comparison uses the older panel,
 with the first three inputs also replayed on the refreshed references.
+
+### Review units for response contracts
+
+Run `ruby "$d/chain/reviews.rb" ROOT PROJECT` with the reference facts
+and results together. Compare the retained ledgers before and after the
+response model. Of the 591 additional row/premise pairs, 360 relate to
+responses (91 rows, 87 with integer status) and 231 are other checks.
+The 91 rows have 127 syntactic sites. Charge lookup at each site and
+integer status at each of 122 redirects. If the implementation and
+wrappers have uniform contracts within each application and message,
+the two shared obligations cost 14 checks. This gives 1,601 untouched
+pairs plus 249 local and 14 shared checks, or 1,864 in all. This is a
+conditional cost model, not measured human time. A site-based ledger
+without sharing would charge 2,104. No application is assumed to share
+a proof merely because it uses the same framework version.
+
+The first options hash can supply status even when no explicit status
+appears in the second argument. In the inspected Rack version a custom
+conversion can participate. Of 122 redirects, 29 have syntactic default
+status under ordinary hash and wrapper behavior. Of 93 unknown first
+arguments, 89 have route-like spelling. Of these, 47 are implicit named
+routes with no indexed conflict, override or extension, 37 report an
+override candidate and five use explicit receivers. The 47 would select
+the default if their results were known non-hashes. They still require
+dispatch and return contracts. No such cost reduction is booked.
+Reviews.share isolates the local obligations and Reviews.priority
+shows why the first argument matters.
