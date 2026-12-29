@@ -303,6 +303,8 @@ module Sigfactory
       # @rbs @fetches_any: bool
       # @rbs @files: Hash[String, String]
       # @rbs @definitions: Array[Redefined::Definition]?
+      # @rbs @definitions_apart: Array[Redefined::Definition]?
+      # @rbs @apart: Hash[String, String]
       # @rbs @action_calls: Set[Symbol]
       # @rbs @any_action: bool
       # @rbs @loud: bool
@@ -401,6 +403,7 @@ module Sigfactory
         # build an object of it as directly as a checked one. A test runs in no
         # app.
         apart = Assigned.run(@library.others).keys.filter_map { |path| (result = others.fetch(0)[path]) && [path, result.value] } + views #: Array[[String, Prism::Node]]
+        @apart = apart.first(apart.size - views.size).to_h { |path, _| [path, @library.others.fetch(path)] } #: Hash[String, String]
         apart.each do |_, tree|
           surveyed(tree)
           allocations(tree, nil)
@@ -549,15 +552,21 @@ module Sigfactory
       # module that the texts write has one, since any of these classes may
       # mix it in or have it prepended. A def that a second one replaces
       # counts as one that is not read. A definition on another class is no
-      # doubt.
+      # doubt. A file that the check leaves out, as one under lib/ or an
+      # initializer, is asked the same, and no def of it is read. A name that
+      # Enumerable or Comparable gives may run `each` or `<=>` in a class
+      # below, which reads the object.
       #: (String, Symbol) -> bool
       def defs_alone?(owner, name)
+        return false if [Enumerable, Comparable].any? { _1.method_defined?(name) }
+
         related = family(owner).flat_map { chain(_1) }.to_set
-        given = (@definitions ||= Redefined.definitions(@files)).select { !_1.singleton && ClosedWorld.gives?(_1, name.to_s) }
+        apart = (@definitions_apart ||= Redefined.definitions(@apart))
+        given = ((@definitions ||= Redefined.definitions(@files)) + apart).select { !_1.singleton && ClosedWorld.gives?(_1, name.to_s) }
         near = given.reject do |one|
           one.owners&.all? { |each| @classes.key?("::#{each.delete_prefix("::")}") && !related.include?("::#{each.delete_prefix("::")}") }
         end
-        near.all?(&:def) && near.size == related.count { @classes[_1]&.defs&.key?(name) }
+        (near & apart).empty? && near.all?(&:def) && near.size == related.count { @classes[_1]&.defs&.key?(name) }
       end
 
       # What defined_names gives for a method defined under a name the text

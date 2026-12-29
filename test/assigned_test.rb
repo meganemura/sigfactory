@@ -702,9 +702,9 @@ end
   # A method that initialize calls is read whole, though a reader gives the
   # variable, where no other method can answer in its place.
   def test_a_method_that_initialize_calls_is_read_for_an_early_read
-    built = lambda do |body, rest = "", owner: "Page"|
+    built = lambda do |body, rest = "", owner: "Page", others: {}|
       text = "class #{owner}\n  attr_reader :words\n  def initialize(text)\n    @words = parse(text)\n  end\n  def count = words.size\n#{body}\nend\n#{rest}"
-      Sigfactory::Assigned.built({ "page.rb" => text }).keys.any? { _1.last == "@words" }
+      Sigfactory::Assigned.built({ "page.rb" => text }, library: Sigfactory::Assigned::UNREAD.with(others:)).keys.any? { _1.last == "@words" }
     end
     plain = "def parse(text) = tidy(text).split\ndef tidy(text) = text.strip"
     apart = "class Other\n  attr_reader :parse\n  def tidy(text) = nil\n  def self.parse(text) = nil\nend\n"
@@ -723,6 +723,12 @@ end
     loud = "module Loud\n  def tidy(text) = super.first(count)\nend\n"
     ["#{loud}class Low < Page\n  include Loud\nend\n", "#{loud}Page.prepend(Loud)\n", "class Low < Page\n  def tidy(text) = text.first(count)\nend\n",
      "class Low < Page\n  attr_reader :tidy\nend\n"].each { refute built.(plain, _1), _1 }
+    # A file that the check leaves out.
+    assert built.(plain, others: { "lib/other.rb" => "class Other\n  def cut(text) = nil\nend\n" })
+    refute built.(plain, "class Low < Page\n  include Loud\nend\n", others: { "lib/loud.rb" => loud })
+    refute built.(plain, others: { "lib/low.rb" => "class Low < Page\n  def tidy(text) = text.first(count)\nend\n" })
+    refute built.(plain, others: { "config/initializers/page.rb" => "Rails.application.config.to_prepare do\n  Page.class_eval do\n    def tidy(text) = text.first(count)\n  end\nend\n" })
+    refute built.("def parse(text) = first(text)\ndef first(text) = text.split\ndef each = @words.each", "class Low < Page\n  include Enumerable\nend\n")
   end
 
   def test_a_class_below_that_calls_super_first_leaves_the_variable_built

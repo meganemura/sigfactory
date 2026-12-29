@@ -241,8 +241,6 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
-      @library: Library
-
       @hooked: Set[String]
 
       @opened: Set[String]
@@ -256,6 +254,10 @@ module Sigfactory
       @any_action: bool
 
       @action_calls: Set[Symbol]
+
+      @apart: Hash[String, String]
+
+      @definitions_apart: Array[Redefined::Definition]?
 
       @definitions: Array[Redefined::Definition]?
 
@@ -273,37 +275,39 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @given: GivenNames
-
-      @at: String
-
-      @sends: Hash[String, Hash[Integer, Array[String]]]
-
-      @timed: Hash[Prism::Node, Symbol]
-
-      @runs_hooks: bool
-
-      @changes_array: bool
-
-      @reopened: Set[String]
-
-      @followed: Set[String]
-
-      @values: Hash[String?, Array[Prism::Node?]]
-
-      @receives: bool
-
-      @foreign: Set[Symbol]
-
-      @replaced: Set[Symbol]?
-
-      @mixes: Hash[String, Array[Prism::Node]]
-
-      @kernel_covered: bool
+      @published: ^(String) -> bool
 
       @objects_listed: bool
 
-      @published: ^(String) -> bool
+      @kernel_covered: bool
+
+      @mixes: Hash[String, Array[Prism::Node]]
+
+      @replaced: Set[Symbol]?
+
+      @foreign: Set[Symbol]
+
+      @receives: bool
+
+      @values: Hash[String?, Array[Prism::Node?]]
+
+      @followed: Set[String]
+
+      @reopened: Set[String]
+
+      @changes_array: bool
+
+      @runs_hooks: bool
+
+      @timed: Hash[Prism::Node, Symbol]
+
+      @sends: Hash[String, Hash[Integer, Array[String]]]
+
+      @at: String
+
+      @given: GivenNames
+
+      @library: Library
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
@@ -383,7 +387,10 @@ module Sigfactory
       # module that the texts write has one, since any of these classes may
       # mix it in or have it prepended. A def that a second one replaces
       # counts as one that is not read. A definition on another class is no
-      # doubt.
+      # doubt. A file that the check leaves out, as one under lib/ or an
+      # initializer, is asked the same, and no def of it is read. A name that
+      # Enumerable or Comparable gives may run `each` or `<=>` in a class
+      # below, which reads the object.
       # : (String, Symbol) -> bool
       def defs_alone?: (String, Symbol) -> bool
 
