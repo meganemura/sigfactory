@@ -3470,3 +3470,43 @@ gap is proof that a value reaches a required use. Next rank explicit
 failure guards and successful uses after assignment by the number
 of distinct slots they cover, separating failure before storage from
 failure after storage. Count forward-only narrowing separately.
+
+### Round 26 — Does a rejecting use follow every store?
+
+Run `ruby verification/experiments/keystone_backbone/store_use.rb /tmp/backbone.r60xNv/*-src`.
+Use the round 17 finder baseline (four premises). Of 575 lexical
+fields, 488 remain open or multi-valued. 419 have observed writes
+in unique instance bodies, including 14 finite choices. Count each
+field once per screen. Textual order is an upper screen only.
+Prior and later failures can be on other branches, and syntax
+inside a RHS can include a deferred block.
+
+| syntax in the same method | some store | every store | every store and finite choice |
+| --- | ---: | ---: | ---: |
+| later direct non-safe send | 78 | 53 | 1 |
+| first receiver in next sibling statement | 40 | 25 | 1 |
+| same, no arguments or block | 27 | 22 | 1 |
+| same, method missing on nil | 21 | 17 | 0 |
+| same, method missing on Array | 18 | 14 | 0 |
+| bare raise or fail after store | 21 | 16 | 0 |
+| bare raise or fail before assignment | 19 | 7 | 0 |
+| bare raise or fail inside assignment | 2 | 2 | 0 |
+
+With the two extra successful-use and ordinary lookup premises,
+restrict Array or nil exclusions to the corresponding every-store
+screens. On 4,042 widened slots F and combined give (290,0,3752,0),
+exclusions alone (0,0,4042,0). Outside labels survive at every
+eligible field. No cutoff. The sole finite choice with immediate
+argument-free use is tested by nil?, which accepts nil.
+
+Of the four earlier conditional Array cases, two have a later send
+for some store. Only one has adjacent sends after all ambiguous
+finder writes. Both of its calls evaluate arguments, including a
+parameter requirement that may fail after storage and before dispatch.
+Zero have argument-free adjacency for every ambiguous write. This
+leaves the earlier four hypothetical and zero verified. A failed
+RHS can prevent storage, while a later exception cannot undo it.
+
+Next examine the 53 later-send sites for intervening branches,
+overwrites and argument effects. Rank the sources of their open
+domains to identify what would enable the 14 Array exclusions.
