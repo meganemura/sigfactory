@@ -44,6 +44,7 @@ class MemoBoundary < InheritedFields
     f = models(:none, wide: true)
     req = demands(:all)
     chosen = {}.compare_by_identity
+    eligible = {}.compare_by_identity
     roots = Set.new
     @ids.each do |id|
       next if req[id].empty? || !f[id].include?(:other1)
@@ -60,6 +61,7 @@ class MemoBoundary < InheritedFields
           field && @stores[field].one?
         end
         c[:sole] += 1
+        pairs.each { |_, e| eligible[e] = true }
         pairs.each do |_, e|
           label = rhs(@expressions.fetch(e).value)
           chosen[e] = [label] if label
@@ -73,6 +75,7 @@ class MemoBoundary < InheritedFields
         c[:bounded] += 1 if ids.all? { |k| sources(k).all? { |s| @finite.key?(s) } }
       end
     end
+    yield chosen, eligible if block_given?
     c[:roots] += roots.size
     c[:with_parent] += roots.count { |k| !sources(k).empty? }
     [false, true].each do |forward|

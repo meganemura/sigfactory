@@ -3432,3 +3432,41 @@ the number of distinct slots newly bounded only when both forward
 rules apply. Start with finder, collection and cache transfers.
 Test whether these create new finite multiple domains on which a
 use requirement can discriminate. Keep prior finder gains separate.
+
+### Round 25 — Do forward rules expose new choices together?
+
+Run `ruby verification/experiments/keystone_backbone/combined_transfers.rb /tmp/backbone.r60xNv/*-src`.
+Reuse the exact finder, collection and memoization screens from
+rounds 17, 18 and 22. Keep the three common premises and add one
+per enabled transfer. The motivation is to bound mixed-input slots
+that would still admit outside labels under either rule alone.
+
+| rules | forward fixed | finite multiple | finite only with every listed rule |
+| --- | ---: | ---: | ---: |
+| none | 282 | 26 | — |
+| collection | 315 | 26 | 33 |
+| finder | 290 | 39 | 21 |
+| cache | 291 | 26 | 9 |
+| collection and cache | 324 | 26 | 0 |
+| finder and collection | 323 | 39 | 0 |
+| finder and cache | 299 | 39 | 0 |
+| all | 332 | 39 | 0 |
+
+With all three rules, eight of 39 finite choices have direct demands.
+Add successful use and ordinary Array rejection as in round 17.
+Across 4,042 widened slots enriched F gives (332,0,3710,0),
+Array exclusion alone (0,0,4042,0), and blanket application
+(330,4,3706,2). No cutoff. The same two conflicts preclude a global
+solution. No new finite choice relative to finder alone. Restrict
+the four previous conditional results to their separate slot trials.
+
+As a separate extension recognize finder and collection results
+inside eligible cache initializers. This adds one forward singleton
+and no new choice. The control with a finder on one arm and map on
+the other demonstrates a genuine joint-only bound, absent here.
+
+After three unchanged rounds, retire this combination. The leading
+gap is proof that a value reaches a required use. Next rank explicit
+failure guards and successful uses after assignment by the number
+of distinct slots they cover, separating failure before storage from
+failure after storage. Count forward-only narrowing separately.

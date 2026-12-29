@@ -9,7 +9,9 @@ class BlockResults < TracedBoundary
     super(source, stop: :complex_call)
   end
 
-  def result(node, symbolic)
+  def result(node, symbolic) = BlockResults.result(node, symbolic)
+
+  def self.result(node, symbolic)
     return if node.safe_navigation? || !LABELS.key?(node.name)
     case node.block
     when Prism::BlockNode
