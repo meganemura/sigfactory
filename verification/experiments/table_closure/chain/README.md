@@ -6905,3 +6905,15 @@ This is possible exposure, not evidence that the left returns nil. The
 screen omits mixed anchors and is narrower than the exit audit in 386.
 Defer below 40. Next examine the other direction: falsey left alternatives
 discarded by || and whether right-side fallbacks have independent anchors.
+
+### 389 — Independent fallback syntax on disjunctions
+
+Pair left and right contributions by occurrence and inspect the right
+expression with the literal syntax recognizer. Of 72/70/45 rows, nine
+have matching literal-backed fallbacks throughout: eight still require a
+guard (8/8/4) and one is pruned. Of 61 without this syntax evidence, 48
+are pruned, ten require guards and three survive without their own guard.
+Two mixed rows require guards. Right-side evidence cannot constrain an
+unknown truthy left value. No added derivations. Close the three flat
+short-circuit rounds. Next review B across the entire table, separating
+support that depends on risky guards from independently retained support.
