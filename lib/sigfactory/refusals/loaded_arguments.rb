@@ -34,7 +34,6 @@ module Sigfactory
     ROW = "_sigfactory_row" #: String
     SAID = /\AType `::String` does not have method `#{LOADED}`/ #: Regexp
 
-    # @rbs @known: Set[String]
     # @rbs @loaded: Hash[HandedNils::Taken, String]
 
     # @rbs texts: Hash[String, String]
@@ -43,7 +42,9 @@ module Sigfactory
     #: (Hash[String, String], Array[Parameters::Decision], Array[Diagnostic]) -> void
     def initialize(texts, decided, refused)
       super(texts, [], [], Set.new)
-      @known = texts.keys.to_set
+      # Ruby calls these by another name than the def's: Rails runs a job by its
+      # class, `new` runs initialize, and an assignment is no call to look at.
+      decided = decided.select { |row| row.method.delete_prefix("self.").match?(/\A\w+[?!]?\z/) && !%w[initialize perform].include?(row.method) }
       @loaded = {}
       rows = decided.filter_map { |row| (record = LoadedArguments.record(row.type)) && [row, record] } #: Array[[Parameters::Decision, String]]
       by_path = refused.group_by(&:path)
@@ -79,13 +80,17 @@ module Sigfactory
     end
 
     # The refused parameters that hold a loaded record at each caller, or what
-    # another such parameter hands on. The block gives what the checker says of
+    # another such parameter hands on. Every call of the def's name counts, on
+    # any receiver, since the checker may name another method for it, or none,
+    # where a class hands it on to an object. unread are the app's other
+    # texts, which nobody asks what they hand on. The block gives what the checker says of
     # texts with something else at the places it is given.
-    # @rbs calls: Array[Parameters::Call]
+    # @rbs unread: Hash[String, String]
     # @rbs &said: (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic]
-    #: (Array[Parameters::Call]) { (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic] } -> Array[HandedNils::Taken]
-    def settled(calls, &said)
-      given = @loaded.keys.filter_map { |one| (values = given(one, calls)) && [one, values] }.to_h #: Hash[HandedNils::Taken, Array[[String, Prism::Node]]]
+    #: (Hash[String, String]) { (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic] } -> Array[HandedNils::Taken]
+    def settled(unread, &said)
+      written = calls(@loaded.keys.map { called(_1) }.to_set, unread)
+      given = @loaded.keys.filter_map { |one| (values = given(one, written)) && [one, values] }.to_h #: Hash[HandedNils::Taken, Array[[String, Prism::Node]]]
       held = @loaded.keys & given.keys
       return [] if held.none?(&:refused)
 
@@ -114,20 +119,60 @@ module Sigfactory
 
     private
 
-    # What each call hands on for the parameter, by the file it is in, and nil
-    # where a call does not show it, or none is there. A file that the check
-    # says nothing of, as a Rake task, is none of the texts, and its calls count.
+    # The name that a call of the parameter's def has.
     # @rbs one: HandedNils::Taken
-    # @rbs calls: Array[Parameters::Call]
-    #: (HandedNils::Taken, Array[Parameters::Call]) -> Array[[String, Prism::Node]]?
-    def given(one, calls)
-      found = calls.select { _1.reached.include?(one.name) }.group_by { [_1.path, _1.line] }.flat_map do |(path, _), rows|
-        values = rows.any?(&:spread) || !@known.include?(path) ? [] : handed(one, rows) #: Array[Prism::Node]
-        return nil if values.size < rows.size || values.any? { _1.location.start_line != _1.location.end_line }
+    #: (HandedNils::Taken) -> String
+    def called(one) = one.name[/\w+[?!]?\z/].to_s
 
-        values.map { [path, _1] } #: Array[[String, Prism::Node]]
+    # The calls of each name, by the file they are in, and nil for a name that
+    # a text nobody asks may call, or a `super` in a def of it. A call with no
+    # argument runs no def that has to have one.
+    # @rbs names: Set[String]
+    # @rbs unread: Hash[String, String]
+    #: (Set[String], Hash[String, String]) -> Hash[String, Array[[String, Prism::CallNode]]?]
+    def calls(names, unread)
+      found = names.to_h { [_1, []] } #: Hash[String, Array[[String, Prism::CallNode]]?]
+      spelled = /(?<!\w)(?:#{names.map { Regexp.escape(_1) }.join("|")})(?!\w)/
+      unread.each_value { |text| text.scan(spelled) { found[$&.to_s] = nil } }
+      @texts.each do |path, text|
+        next unless text.match?(spelled)
+
+        waiting = [[tree(path), nil]] #: Array[[Prism::Node, String?]]
+        while (node, inside = waiting.pop)
+          case node
+          when Prism::DefNode then inside = node.name.to_s
+          when Prism::SuperNode, Prism::ForwardingSuperNode then found[inside] = nil if inside && names.include?(inside)
+          when Prism::CallNode then found[node.name.to_s]&.push([path, node]) if node.arguments
+          end
+          node.compact_child_nodes.each { waiting << [_1, inside] }
+        end
       end
-      found unless found.empty?
+      found
+    end
+
+    # What each call hands on for the parameter, by the file it is in, and nil
+    # where a call does not show it, or none is there.
+    # @rbs one: HandedNils::Taken
+    # @rbs written: Hash[String, Array[[String, Prism::CallNode]]?]
+    #: (HandedNils::Taken, Hash[String, Array[[String, Prism::CallNode]]?]) -> Array[[String, Prism::Node]]?
+    def given(one, written)
+      calls = written[called(one)]
+      return if calls.nil? || calls.empty?
+
+      calls.map do |path, call|
+        value = value_in(one, call) unless splat?(call)
+        return nil if value.nil? || value.location.start_line != value.location.end_line
+
+        [path, value] #: [String, Prism::Node]
+      end
+    end
+
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def splat?(call)
+      (call.arguments&.arguments || []).any? do |one|
+        one.is_a?(Prism::SplatNode) || one.is_a?(Prism::ForwardingArgumentsNode) || (one.is_a?(Prism::KeywordHashNode) && one.elements.any?(Prism::AssocSplatNode))
+      end
     end
   end
 end

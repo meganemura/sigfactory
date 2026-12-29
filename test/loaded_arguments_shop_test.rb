@@ -12,7 +12,7 @@ class LoadedArgumentsShopTest < Minitest::Test
       class Bill
         def rows(id) = Order.find(id).line_items.map { |line| row(line) }
         def named(id) = Order.find(id).line_items.each { |line| year(line: line) }
-        def rated = LineItem.where(quantity: 1).sum { |line| rate(line, by: 2) }
+        def rated = LineItem.where(quantity: 1).sum { |line| worth(line, by: 2) }
 
         def gift(id)
           order = Order.find(id)
@@ -38,8 +38,8 @@ class LoadedArgumentsShopTest < Minitest::Test
 
         private
 
-        def row(line) = { price: line.unit_price.cents, day: line.created_at.iso8601, total: rate(line) }
-        def rate(line, by: 1) = line.unit_price.cents * by
+        def row(line) = { price: line.unit_price.cents, day: line.created_at.iso8601, total: worth(line) }
+        def worth(line, by: 1) = line.unit_price.cents * by
         def year(line:) = line.created_at.year
         def draft(line) = line.unit_price.cents # told
         def mixed(line) = line.unit_price.cents # told
@@ -95,6 +95,21 @@ class LoadedArgumentsShopTest < Minitest::Test
       class Stamp
         def first = stamp_line(LineItem.find(1))
         def stamp_line(line) = line.unit_price.cents # told
+      end
+    RUBY
+    "app/models/seal.rb" => <<~RUBY,
+      class Seal
+        class << self
+          def seal_line(line) = new.seal_line(line)
+          def seal_day(line) = line.created_at.year # told
+        end
+
+        def seal_line(line) = line.unit_price.cents # told
+
+        def self.run(seals)
+          seal_line(LineItem.new)
+          seal_day(LineItem.new)
+        end
       end
     RUBY
     "lib/tasks/stamps.rake" => <<~RUBY,

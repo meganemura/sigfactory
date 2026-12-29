@@ -199,6 +199,12 @@ module Sigfactory
     # : (Taken, Array[Parameters::Call]) -> Array[Prism::Node]
     def handed: (Taken, Array[Parameters::Call]) -> Array[Prism::Node]
 
+    # What a call hands on for the parameter, nil where that is no plain value.
+    # @rbs one: Taken
+    # @rbs node: Prism::CallNode
+    # : (Taken, Prism::CallNode) -> Prism::Node?
+    def value_in: (Taken, Prism::CallNode) -> Prism::Node?
+
     # @rbs call: Parameters::Call
     # : (Parameters::Call) -> Array[Prism::CallNode]
     def calls_at: (Parameters::Call) -> Array[Prism::CallNode]

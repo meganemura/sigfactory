@@ -32,8 +32,6 @@ module Sigfactory
 
     SAID: Regexp
 
-    @known: Set[String]
-
     @loaded: Hash[HandedNils::Taken, String]
 
     # @rbs texts: Hash[String, String]
@@ -53,12 +51,15 @@ module Sigfactory
     def self.record: (String?) -> String?
 
     # The refused parameters that hold a loaded record at each caller, or what
-    # another such parameter hands on. The block gives what the checker says of
+    # another such parameter hands on. Every call of the def's name counts, on
+    # any receiver, since the checker may name another method for it, or none,
+    # where a class hands it on to an object. unread are the app's other
+    # texts, which nobody asks what they hand on. The block gives what the checker says of
     # texts with something else at the places it is given.
-    # @rbs calls: Array[Parameters::Call]
+    # @rbs unread: Hash[String, String]
     # @rbs &said: (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic]
-    # : (Array[Parameters::Call]) { (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic] } -> Array[HandedNils::Taken]
-    def settled: (Array[Parameters::Call]) { (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic] } -> Array[HandedNils::Taken]
+    # : (Hash[String, String]) { (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic] } -> Array[HandedNils::Taken]
+    def settled: (Hash[String, String]) { (Hash[String, Array[FilteredLists::place]]) -> Array[Diagnostic] } -> Array[HandedNils::Taken]
 
     # A record of the table in place of each read of the parameter.
     # @rbs one: HandedNils::Taken
@@ -67,12 +68,28 @@ module Sigfactory
 
     private
 
-    # What each call hands on for the parameter, by the file it is in, and nil
-    # where a call does not show it, or none is there. A file that the check
-    # says nothing of, as a Rake task, is none of the texts, and its calls count.
+    # The name that a call of the parameter's def has.
     # @rbs one: HandedNils::Taken
-    # @rbs calls: Array[Parameters::Call]
-    # : (HandedNils::Taken, Array[Parameters::Call]) -> Array[[String, Prism::Node]]?
-    def given: (HandedNils::Taken, Array[Parameters::Call]) -> Array[[ String, Prism::Node ]]?
+    # : (HandedNils::Taken) -> String
+    def called: (HandedNils::Taken) -> String
+
+    # The calls of each name, by the file they are in, and nil for a name that
+    # a text nobody asks may call, or a `super` in a def of it. A call with no
+    # argument runs no def that has to have one.
+    # @rbs names: Set[String]
+    # @rbs unread: Hash[String, String]
+    # : (Set[String], Hash[String, String]) -> Hash[String, Array[[String, Prism::CallNode]]?]
+    def calls: (Set[String], Hash[String, String]) -> Hash[String, Array[[ String, Prism::CallNode ]]?]
+
+    # What each call hands on for the parameter, by the file it is in, and nil
+    # where a call does not show it, or none is there.
+    # @rbs one: HandedNils::Taken
+    # @rbs written: Hash[String, Array[[String, Prism::CallNode]]?]
+    # : (HandedNils::Taken, Hash[String, Array[[String, Prism::CallNode]]?]) -> Array[[String, Prism::Node]]?
+    def given: (HandedNils::Taken, Hash[String, Array[[ String, Prism::CallNode ]]?]) -> Array[[ String, Prism::Node ]]?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def splat?: (Prism::CallNode) -> bool
   end
 end

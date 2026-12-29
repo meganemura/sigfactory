@@ -306,17 +306,23 @@ module Sigfactory
       nodes = calls_at(rows.fetch(0))
       return [] unless nodes.size == rows.size
 
-      nodes.filter_map do |node|
-        list = node.arguments&.arguments || [] #: Array[Prism::Node]
-        if (index = one.index)
-          value = list[index]
-        else
-          pairs = list.last
-          pair = pairs.elements.find { _1.is_a?(Prism::AssocNode) && (key = _1.key).is_a?(Prism::SymbolNode) && key.unescaped == one.parameter } if pairs.is_a?(Prism::KeywordHashNode)
-          value = pair.value if pair.is_a?(Prism::AssocNode)
-        end
-        value if value && plain?(value)
+      nodes.filter_map { value_in(one, _1) }
+    end
+
+    # What a call hands on for the parameter, nil where that is no plain value.
+    # @rbs one: Taken
+    # @rbs node: Prism::CallNode
+    #: (Taken, Prism::CallNode) -> Prism::Node?
+    def value_in(one, node)
+      list = node.arguments&.arguments || [] #: Array[Prism::Node]
+      if (index = one.index)
+        value = list[index]
+      else
+        pairs = list.last
+        pair = pairs.elements.find { _1.is_a?(Prism::AssocNode) && (key = _1.key).is_a?(Prism::SymbolNode) && key.unescaped == one.parameter } if pairs.is_a?(Prism::KeywordHashNode)
+        value = pair.value if pair.is_a?(Prism::AssocNode)
       end
+      value if value && plain?(value)
     end
 
     # @rbs call: Parameters::Call

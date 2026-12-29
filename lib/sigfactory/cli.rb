@@ -2502,16 +2502,15 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_new_records(project, facts, checked)
-      # Rails runs these with what the class was handed, in a call that names
-      # another method.
-      run_by_rails = facts.namespaces.flat_map { |one| one.mailer_actions.map(&:name) }.to_set << "perform"
-      decided = (@decisions&.parameters || []).select { LoadedArguments.record(_1.type) && !run_by_rails.include?(_1.method) }
+      decided = (@decisions&.parameters || []).select { LoadedArguments.record(_1.type) }
       rows = checked.map(&:first).select { HandedNils.may?(_1) }
       return checked if decided.empty? || rows.empty?
 
-      files = ruby_texts(project)
+      files = ruby_texts(project, every: true)
+      # A page counts as the Ruby that the checker reads for it.
+      unread = @workspace.other_texts(files.keys + project.checked_files).reject { |path, _| files.key?("#{path}.rb") }
       read = LoadedArguments.new(files, decided, rows)
-      settled = read.settled(calls_named(project, facts, [])) do |places|
+      settled = read.settled(unread) do |places|
         # A caller may read its record behind a nil that the check settles, as
         # `current_customer.orders` is behind a guard.
         kept = settled_reads(project, facts, files, places.keys)
