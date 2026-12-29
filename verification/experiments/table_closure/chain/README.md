@@ -92,3 +92,30 @@ coverage. No experimental answers are exported. Receiver.family permits
 different receiver classes on different executions, provided the class
 set covers every normal object receiver and lookup holds after argument
 and block evaluation for each such class.
+
+## Shared external assumptions
+
+Run contracts.rb with the four source roots. Run agreement.rb with a
+single root and its generated project. Only aggregates are printed.
+
+Replace each absent family with an opaque input. Shape groups by message
+and the sequence of argument syntax kinds within each application. Origin
+additionally separates lexical receiver slots or call origins, falling
+back to a distinct site when unresolved. Neither proves that the same
+contract applies. Compare only direct single-send result equations with
+simple reference tags. Different upper bounds need not contradict each
+other. Agreement cannot certify unobserved cases.
+
+| Grouping | Inputs | Needed for full structural gain | Extra slots | Require several inputs |
+| --- | ---: | ---: | ---: | ---: |
+| Shape | 429 | 386 | 750 | 53 |
+| Origin | 816 | 697 | 750 | 82 |
+
+Each target requires all its producers. Walk backwards from the extra
+slots to collect necessary inputs. Replaying just these inputs reproduces
+the full gain. With this rule an extra slot reached from a single input
+cannot also be reached from a different single input. The difference
+between collective gain and the sum of individual gains therefore counts
+joint dependencies. The denominator here is 908 missing-family sites,
+which may feed several targets or share a target. All numbers describe
+the graph with types erased. No new type is claimed.

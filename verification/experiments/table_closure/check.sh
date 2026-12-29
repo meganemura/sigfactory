@@ -13,6 +13,7 @@ ruby -W0 -Ilib "$d/chain/graph_test.rb"
 ruby "$d/chain/puzzle_test.rb"
 ruby "$d/chain/minimum_test.rb"
 ruby "$d/chain/family_test.rb"
+ruby "$d/chain/contracts_test.rb"
 (cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
