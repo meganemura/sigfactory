@@ -6359,3 +6359,14 @@ with a matching parameter subtree name (45/45/11), a block-local
 write (2) and other (1). Nested parameters may shadow each other.
 No binding identity is inferred. Stop local assignment screening after
 three unchanged rounds. Check actual yield sources for the 45 next.
+
+### 347. Producer syntax of block-local reads
+
+Run local_yields.rb with four pairs. Require an innermost explicit
+block, depth-zero read, named required parameter and no same-name
+write in the block. Among 45 targets, 42 have one matching name,
+receiver syntax and argument index combination for the named reads.
+Two have other parameter forms and one has mixed combinations.
+The largest groups by message are each (18), tap (11) and map (5).
+The position alone cannot establish yielded values, destructuring
+or receiver identity. No credit. Defer individual messages.
