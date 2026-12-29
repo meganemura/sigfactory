@@ -39,20 +39,35 @@ PACKING = <<~'APP'
   end
 APP
 
-SAME_LINE = <<~'APP'
-  class P; def walk; def (yield 5).stamp; end; nil; end; end; class Q; def walk; yield "box"; nil; end; end
-  class Route
-    def first
-      Q.new.walk { |item| return item }
-      nil
+# Both definitions start on the same line. The method that does not
+# show its yields still counts when deciding which one the caller meant.
+FIRST = "class P; def walk; def (yield 5).tap; end; end; end;"
+SECOND = 'class Q; def walk; yield "box"; end; end'
+def self.together(title, first, second, receiver = "Q.new")
+  text = <<~RUBY
+    #{first} #{second}
+    class Route
+      def first
+        #{receiver}.walk { |item| return item }
+        nil
+      end
     end
-  end
-APP
+  RUBY
+  [title, text, "Route.new.first", "::Route#first"]
+end
 
 CASES = [
-  ["Separate owners share a line and a name", SAME_LINE, "Route.new.first", "::Route#first"],
-  ["Only one definition shows its yield", SAME_LINE.sub('walk; yield "box"') { 'walk(&b); b.call("box")' },
-   "Route.new.first", "::Route#first"],
+  together("Separate owners share a line and a name", FIRST, SECOND),
+  together("First is a singleton method", FIRST.sub("def walk", "def self.walk"), SECOND),
+  together("Second is a singleton method", FIRST, SECOND.sub("def walk", "def self.walk"), "Q"),
+  together("They yield different counts", FIRST, SECOND.sub('"box"', '"box", :label')),
+  together("Only the first shows its yield", FIRST, SECOND.sub('walk; yield "box"') { 'walk(&b); b.call("box")' }),
+  together("The second splats", FIRST, SECOND.sub('yield "box"', 'yield(*["box"])')),
+  together("Only the second shows its yield",
+           "class P; def walk(&b); def (b.call(5)).tap; end; yield 5; nil; end; end;", SECOND.sub('"box"', '"box"; nil'), "P.new"),
+  together("Only the second has one yield arity",
+           "class P; def walk; def (yield 5, 1).tap; end; yield 5; nil; end; end;", SECOND.sub('"box"', '"box"; nil'), "P.new"),
+  together("Both end with nil", FIRST.sub("tap; end;", "stamp; end; nil;"), SECOND.sub('"box"', '"box"; nil')),
   ["Hash keeps the self of a yield", PACKING, "Shipping.new.first_label", "::Shipping#first_label"],
   ["An instance method installed on the hash runs on a ticket",
    PACKING.sub("@items = {}", "@items = {}; @items.define_singleton_method(:each) { |&b| Ticket.new.instance_exec(&b); self }"),

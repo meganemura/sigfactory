@@ -66,7 +66,7 @@ module Sigfactory
       # The caller joins these rows by file, first line and name. Count
       # every definition before testing its body, since a second owner
       # that passes the block on must not borrow the first one's yield.
-      definitions = Trees.nodes(parsed.value).grep(Prism::DefNode)
+      definitions = Trees.nodes(parsed.value).filter_map { _1 if _1.is_a?(Prism::DefNode) }
       definitions.group_by { [_1.location.start_line, _1.name] }.each_value do |group|
         next unless group.one?
 
