@@ -5229,3 +5229,13 @@ outside counts are 111, 83 and 12 under either selection. Snapshot
 evidence belongs to the A sensitivity only. No-A sees 206 outside
 by spelling alone. A matching name may denote an ID or a test double.
 No nominal type is derived and no lookup fee is waived.
+
+### 249. Look for incompatible actuals
+
+Run model_actuals.rb on the same triples. Search same-name sends
+including new for initialize. Of 150 visible-use hypotheses, 93
+have only accepted layouts, 12 partial matches, four unsupported
+and 41 no site. Outside A these are 56, 10, four and 41. No matched
+expression is a direct nil or other recognized literal. All matched
+values remain unknown. This negative screen neither identifies actual
+destinations nor establishes that entry checks will pass.
