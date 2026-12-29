@@ -8623,3 +8623,17 @@ into app code. Three have a single call body, one returns a local, and
 one has several exits. None passed the full route check. Paired replay
 at 393 decisions stayed original 1300/1028/262 and fixed 1341/1069/264,
 with 71 reviews. No new comparisons.
+
+### 503 — Common application argument checks
+
+Share the extended positional and keyword matcher across indexed calls,
+return propagation, block-independent results and reviewed calls. Preserve
+separate block and safe-navigation checks. Rest containers are not typed.
+
+Of five typed first-hop roots, two require multiple statements. The three
+single calls all passed outer location and argument checks, but none of
+their receiver-producing calls resolved to an indexed body. A fact on the
+graph root alone cannot prove that a call reaches it. Across 501–503 no
+review was removed. Leave review replacement and address receiver sources,
+starting with generated field readers. Four apps at 393 decisions remain
+1300/1028/262 without A and 1341/1069/264 with A. No new comparisons.

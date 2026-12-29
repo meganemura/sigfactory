@@ -26,6 +26,12 @@ module Chain
       indexed_target(type,call,locations)
     end
 
+    def nominal_bindings(params,call)
+      return if call.block || call.attribute_write? || call.safe_navigation?
+      return ({} unless call.arguments) unless params
+      Binding.match(params.copy(block: nil),call,expand_rest: true)
+    end
+
     def indexed_target(type,call,locations)
       return unless type
       singleton = type.start_with?("singleton(")
@@ -39,7 +45,7 @@ module Chain
       _,file,start = locations.find { |limit,*| limit >= line }
       return unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
       params = definition.parameters
-      bindings = params ? Binding.match(params,call) : ({} unless call.arguments)
+      bindings = nominal_bindings(params,call)
       [dest,bindings] if Hash === bindings
     end
 

@@ -4,16 +4,27 @@ require "minitest/autorun"
 require_relative "nominal_calls"
 
 class NominalCallsTest < Minitest::Test
-  def run_shop(body,late = Set.new)
+  def run_shop(body,late = Set.new,formal: 'x')
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
       "methods"=>{"price"=>["/runbox/app/app/shop.rb",2,"price"]}}}}
-    tree = Prism.parse("class Shop\n def price(x); 1; end\n def run; #{body}; end\nend").value
+    tree = Prism.parse("class Shop\n def price(#{formal}); 1; end\n def run; #{body}; end\nend").value
     scan = Chain::NominalCalls.new(table,late)
     g = Chain::Graph.new
     g.add("m:::Shop#price",:return,literal: "::Integer")
     g.add("p:::Shop#price(x)",:pass,stop: :no_visible_call)
     g.add("m:::Shop#run",:return,stop: :receiver)
     scan.connect([g],tree,[[5,"/app/shop.rb",0]]).first.close.transform_values(&:type)
+  end
+
+  def test_expanded_return_binding
+    formal = "a, *rest, x, y:, **kw, &block"
+    id = "m:::Shop#run"
+    result = run_shop('price(1, nil, "hat", y: 2, z: false)',formal: formal)
+    assert_equal "::Integer",result[id]
+    assert_equal "::String",result["p:::Shop#price(x)"]
+    assert_nil run_shop("price(1, y: 2)",formal: formal)[id]
+    assert_nil run_shop("price(1, 2)",formal: formal)[id]
+    assert_nil run_shop("price(*args, y: 2)",formal: formal)[id]
   end
 
   def test_explicit_module_receiver

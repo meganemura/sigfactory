@@ -41,7 +41,7 @@ module Chain
       line = d.location.start_line
       _,file,start = @locations.find { |limit,*| limit >= line }
       throw :unknown unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
-      throw :unknown unless d.parameters ? Hash === Binding.match(d.parameters,call) : !call.arguments
+      throw :unknown unless Hash === nominal_bindings(d.parameters,call)
       fetch_types(method_id(dest))
     end
 

@@ -20,9 +20,8 @@ module Chain
       @block_checks[method_id(@key)] = :arguments
       params = d.parameters
       # A literal block is separate from the positional and keyword arguments.
-      shape = params&.copy(block: nil)
       plain = call.copy(block: nil)
-      throw :unknown unless shape ? Hash === Binding.match(shape,plain) : !call.arguments
+      throw :unknown unless Hash === nominal_bindings(params,plain)
       @block_checks[method_id(@key)] = :dependent
       throw :unknown unless Prism::StatementsNode === d.body
       nodes = ResponseRoute.nodes(d)
