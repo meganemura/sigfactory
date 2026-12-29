@@ -4171,3 +4171,18 @@ the parameter already unlocks the other target for one decision.
 The free gain of 100 therefore cannot be claimed by reversal.
 A conditional nil exit also prevents treating a mixed result as
 identical to its argument. Defer both smaller groups.
+
+Run assignment_sources.rb to test whether an unresolved method
+result can share the value of its final instance assignment. Require
+one visible store, one matching stop on each side, no other graph
+inputs, and no explicit return, nested scope or listed reflection.
+Retain the existing field identity, store completeness, initialization
+and normal-result premises. The RHS still needs a decision. This
+introduces no separate dispatch because the same occurrence supplies
+both values. Reject an early nil return or a second store.
+
+Six pairs survive. Deriving the result from the field gives
+1296 / 1023 / 261. Deriving the field from the result gives
+1296 / 1024 / 262. Both have 343 base and 953 followers. Neither
+is adopted. Matching stop labels alone cannot distinguish multiple
+stores, so the single-store restriction matters.
