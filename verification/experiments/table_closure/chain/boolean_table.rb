@@ -40,6 +40,7 @@ module Chain
           counts[:lost_sites] += (prior.guards - trial.guards).size
           added = trial.support.values.reduce(Set.new,:|) - prior.support.values.reduce(Set.new,:|) - known
           counts[:new_supported] += added.size
+          yield i,scan,added,candidates if block_given?
           (added - candidates).each do |id|
             gated = row.first.rows.fetch(id).any? { |e| e.kind == :gate && !known.include?(e.source) }
             counts[[:indirect,id[0],gated,trial.guards.include?(id)]] += 1

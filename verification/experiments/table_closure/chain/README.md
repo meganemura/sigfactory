@@ -5825,3 +5825,13 @@ outside slots are conditional. Two outside the candidate list still
 have their own guards, one also has an unpaid review. Guard support
 does not establish structural propagation or eliminate any review.
 No executable changes. Even a method ending in ? may return a record.
+
+### 304. Counterexample screen for new boolean support
+
+Run boolean_risks.rb with eager triples. Two of 117 new supported
+slots are indirect. Among the 115 direct slots, 39 have a same-name
+implementation with compatible call layout and a syntactic nil exit,
+62 have unresolved body results and 14 lack any matched body. Scan
+application and pinned gem definitions using recorded source positions.
+The screen does not prove that any particular implementation runs or
+that a syntactic exit is reachable. No guard is certified safe.
