@@ -9400,3 +9400,26 @@ A 399 + 948 = 1347 (1075, 267), controller trial 400 + 948 = 1348
 (1076, 267), both 69 reviews. Legacy 1300 (1028, 262).
 Next distinguish independent class hierarchies in the store index while
 retaining vetoes for related classes and unknown writing contexts.
+
+### 554 — Disjoint class owners for initializer stores
+
+Exclude a competing direct write only if its active instance method
+matches file, line and original name, both class chains reach BasicObject
+and neither includes the other. Leave module, block, incomplete hierarchy,
+dynamic and writer vetoes in place. Eligible writes rise 22 to 39, with
+overlap on the 139 first steps rising 3 to 8 occurrences.
+
+A replayed twice at 405 + 948 = 1353, 1081 excluding action returns,
+267 currently untyped. The same 393 choices (4 A, 144 external, 176 slot,
+69 review) and exactly six changed graph rows. All six gains are
+conditional on initialization, all stores, field identity, frozen dispatch
+and the existing File.join RBS signature. No unconditional gains. Twelve
+distinct signatures, 24 recorded contract keys including external tokens.
+Legacy 1300 (1028, 262). Separate controller trial 1354 (1082, 267).
+
+After inference, all six new String labels differ from String | nil.
+Each sibling initializer directly assigns the normal File.join result.
+The shared base reader does not itself guarantee a write. Under the
+post-initialization and store premises the product union is conservative
+for these six subclasses. Do not generalize to the base class, a read
+before initialization, or a bypassed constructor.

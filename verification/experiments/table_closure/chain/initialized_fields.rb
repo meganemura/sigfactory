@@ -6,6 +6,45 @@ module Chain
   module InitializedFields
     attr_reader :initial_fields, :resolved_fields
 
+    # Ignore another store only when its enclosing instance method is
+    # active at this exact source location on an unrelated Ruby class.
+    def verified_store_owners
+      owners = {}.compare_by_identity
+      defs.each do |(raw,eigen,message),ds|
+        next if eigen || !ds.one?
+        owner = raw.delete_prefix("::")
+        next unless @modules.dig(owner,"class")
+        d = ds.first
+        line = d.location.start_line
+        _,file,start = @locations.find { |limit,*| limit >= line }
+        next unless file && lookup(owner,false,message) == [owner,false,["/runbox/app#{file}",line-start,message]]
+        queue = [d]
+        queue.each do |n|
+          next if n != d && %i[def_node class_node module_node singleton_class_node block_node lambda_node].include?(n.type)
+          owners[n] = owner if Prism::InstanceVariableWriteNode === n
+          queue.concat(n.compact_child_nodes)
+        end
+      end
+      owners
+    end
+
+    def isolated_store?(owner,write)
+      stores = @stores.fetch(write.name)
+      return true if stores == [write]
+      return false unless stores.include?(write)
+      @store_owners ||= verified_store_owners
+      chain = @modules.dig(owner,"objects")
+      return false unless chain&.include?(owner) && chain.last == "BasicObject"
+      stores.all? do |store|
+        next true if store.equal?(write)
+        other = @store_owners[store]
+        next false unless other && !chain.include?(other)
+        ancestors = @modules.dig(other,"objects")
+        ancestors&.include?(other) && ancestors.last == "BasicObject" && !ancestors.include?(owner)
+      end
+    end
+
+
     def initializer_writes(graph)
       result = {}
       defs.each do |key,ds|
@@ -22,7 +61,7 @@ module Chain
           instance_variable_read_node yield_node].include?(n.type) }
         d.body.body.grep(Prism::InstanceVariableWriteNode).each do |w|
           id = field(key,w.name)
-          next unless @stores[w.name] == [w] && !@writers.include?(w.name.to_s.delete_prefix("@"))
+          next unless isolated_store?(owner,w) && !@writers.include?(w.name.to_s.delete_prefix("@"))
           edges = graph.rows.fetch(id,[])
           next unless edges.one? && edges.first.kind == :write && !edges.first.message
           result[id] = [key,d,w]
