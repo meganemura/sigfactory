@@ -38,10 +38,11 @@ module Chain
         end
         kind = if candidates.all? { |set| set == Set[:direct] } then :only_direct
                elsif candidates.all? { |set| set.include?(:direct) } then :possible_direct
-               elsif candidates.all? { |set| set.intersect?(Set[:direct,:yield_present]) } then :possible_yield
+               elsif candidates.all? { |set| set.intersect?(Set[:direct,:yield_present,:result,:wrapped,:unresolved]) } then :possible_yield
                elsif candidates.any? { |set| (set - %i[unknown unmatched]).empty? } then :no_body
                else :other end
         groups[kind] << [i,id]
+        yield i,id,candidates if block_given? && kind == :possible_yield
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }

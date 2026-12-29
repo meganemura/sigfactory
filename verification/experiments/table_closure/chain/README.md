@@ -6240,3 +6240,14 @@ yield in a statements body for every required call. Other bodies
 screens, including nested syntax. Neither arity nor dispatch is proved.
 No credit. Next distinguish yield in result position from discarded
 values in the 97.
+
+### 336. Yield result positions
+
+Run yield_positions.rb with the same tuples. Of the 97 non-direct
+candidates, 23/22/6 have a syntactic result route via conditional,
+assignment, explicit return or related exit syntax. Nine more (9/9/0)
+require a wrapping call to return its block value. The other 65/24/19
+remain unresolved, including potential local aliases and discarded
+results. This screen can include nested returns and alternative exits.
+It does not establish all-path forwarding. Including the prior direct
+candidate gives 33 under these patterns. Defer. No credit.
