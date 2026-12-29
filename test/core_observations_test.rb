@@ -652,6 +652,8 @@ class CoreObservationsTest < Minitest::Test
       "class StandardError; #{write}; end; class RuntimeError; #{read}; end" => "RuntimeError",
       "class IO; #{write}; end; class File; #{read}; end" => "File",
       "class Cart; #{read}; end; class Builder; CHILD = Class.new(Cart) { #{write} }; end" => "Cart",
+      "class Cart; def read; 1.5; end; end; CHILD = Class.new(Cart) { |k,t=(def read; :bad; end)| }" => "Cart",
+      "class Cart; def read; 1.5; end; end; fn = ->(k,t=(def read; :bad; end)) {}; CHILD = Class.new(Cart, &fn)" => "Cart",
       "class Cart; def read; @x = 1; end; end; CHILD = Class.new(Cart) { def read; :bad; end }" => "Cart"
     }
     cases.each do |source, owner|

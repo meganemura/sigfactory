@@ -388,7 +388,8 @@ module Sigfactory
         when Prism::BlockNode, Prism::LambdaNode
           # Class.new and other factories may install these methods on
           # a subclass outside the lexical hierarchy.
-          if node.body&.breadth_first_search { |child| child.is_a?(Prism::DefNode) }
+          # Default arguments also execute with the factory's receiver.
+          if node.breadth_first_search { |child| child.is_a?(Prism::DefNode) }
             record_havoc("unresolved_namespace", node)
           end
         when Prism::BlockArgumentNode
