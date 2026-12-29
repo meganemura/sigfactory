@@ -4640,3 +4640,18 @@ checks, matched steps rise from 6 to 76, but whole rows only from
 invalid calls), 23 remain opaque and 1512 unknown. Defer the reader
 premise alone (+20). A truthy value installed by a setter can bypass
 the constructor entirely. No review is removed.
+
+### 208. Positional calls to variadic definitions
+
+Run rest_dispatch.rb. All 66 shape failures had rest or keyword
+rest formals. Check ordinary positional calls with no post parameters,
+destructuring, required keywords, forwarding or splats. Keyword rest
+does not absorb excess positional arguments. A block parameter may
+be absent at the call. This verifies argument acceptance only.
+
+On four apps 61 of 66 pass. Under both reader assumptions matched
+steps rise from 76 to 137, whole rows from 25 to 63. Five steps
+still lack evidence. Without those assumptions only six steps
+and five rows match. Thus the combined ceiling above the strict
+match count is 58 rows. No cache or lookup stability proof follows,
+and no review cost changes.

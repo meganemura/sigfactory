@@ -45,8 +45,12 @@ module Chain
       return :opaque unless owner && info[2] == owner.last
       node = body(owner,info)
       return :unmatched unless node
-      matched = node.parameters ? Binding.match(node.parameters,call).is_a?(Hash) : CallShapes.arity(call) == 0
+      matched = accepts?(node.parameters,call)
       matched ? :matched : :shape
+    end
+
+    def accepts?(params,call)
+      params ? Binding.match(params,call).is_a?(Hash) : CallShapes.arity(call) == 0
     end
 
     def self.groups(root,project,row,run,scan)
