@@ -5170,3 +5170,15 @@ only. Readers, inheritance and application overrides are not resolved.
 14 boolean and seven string candidates survive. Of those, 13 boolean
 and seven string are outside the no-A score. No contract is assumed
 true, no dispatch is waived and no guard is installed. Defer at 20.
+
+### 244. External roots by definition tail
+
+Run external_tails.rb. Of the 429 external-only unanchored targets,
+388 already contribute to the no-A score. Locked gem bodies end
+in a send for 139 (8 outside), local for 53 (1), branch for 44
+(3), literal for five (0), field for one (1), other control for
+one (0) and include explicit returns for 25 (1). Other screens:
+64 unmatched (10), 44 mixed (7), 29 generated (3), 24 app (7).
+Even a literal tail requires normal exit and dispatch evidence.
+The 41 outside targets bound direct additions, but existing
+contracts may also account for many of the 146 paid external keys.
