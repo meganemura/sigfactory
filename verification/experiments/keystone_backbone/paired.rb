@@ -65,6 +65,7 @@ module Paired
         counts[[:formals, (formals & names).size]] += 1
         counts[[:calls, calls[key].size]] += 1
         rows = []
+        widened = []
         unknown = ShortCircuit::DOMAIN.product(ShortCircuit::DOMAIN)
         calls[key].each do |owner, call|
           bound = params ? Chain::Binding.match(params, call) : :absent
@@ -73,6 +74,7 @@ module Paired
             rows.concat(unknown)
             next
           end
+          field_sides = []
           domains = names.map do |name|
             binding = bound[name]
             next ShortCircuit::DOMAIN unless binding
@@ -85,6 +87,10 @@ module Paired
               next ShortCircuit::DOMAIN - ShortCircuit::FALSEY
             end
             if expr.is_a?(Prism::InstanceVariableReadNode) && !origin[1]
+              if block_given?
+                field_sides << names.index(name)
+                next yield(scanner, origin, expr, names.index(name), closed)
+              end
               label = closed[scanner.field(origin, expr.name)]&.type
               counts[label ? :closed_field : :free_field] += 1
               next label == "bool" ? %w[true false] : [label] if label
@@ -92,11 +98,21 @@ module Paired
             ShortCircuit::DOMAIN
           end
           counts[:paired_nil] += 1 if domains.include?(["nil"])
+          field_sides.each do |side|
+            changed = domains.dup
+            changed[side] = ["nil"]
+            widened << changed.first.product(changed.last)
+          end
           rows.concat(domains.first.product(domains.last))
         end
         writes = nodes.select { _1.class.name.match?(/LocalVariable.*(?:Write|Target)Node/) }
         counts[[:written, (writes.map(&:name) & names).size]] += 1
         rows = unknown if rows.empty? || !(writes.map(&:name) & names).empty?
+        if block_given? && !outputs(rows).include?("nil")
+          counts[:nil_restored] += widened.count { |extra| outputs(rows + extra).include?("nil") }
+        end
+        counts[[:nil_result, outputs(rows).include?("nil")]] += 1
+        counts[[:false_result, outputs(rows).include?("false")]] += 1
         counts[[:base, classify(rows).first]] += 1
         counts[[:wide, classify(rows | unknown).first]] += 1
         counts[:narrows] += 1 if (local(rows) - outputs(rows)).any?

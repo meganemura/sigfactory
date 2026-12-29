@@ -982,3 +982,65 @@ and preservation of both parameter values until the reads.
 Next, which labels must the unresolved field writes exclude to rule
 out the nil fallback? Compare closed writer coverage, an uninitialized
 read and a write from an unlisted producer.
+
+## Does the field still hold the value checked in the guard?
+
+Run with the previous four private roots.
+
+```sh
+ruby -Ilib "$b/paired.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib "$b/field_paths.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Six reads across two lexical fields supplied three left and three
+right arguments. Across the fields, nine graph inputs referenced
+method results. Four stopped at receivers, four at external constructors,
+four at external calls and one at a complex store. At each read the
+same method has a direct assignment on the left of the first guard.
+Three assignments call a visible lexical definition. Three do not.
+
+The synthetic shape below shows the path condition.
+
+```ruby
+return if !(@item = lookup) || @item.invalid?
+price(a: @item)
+```
+
+The assignment runs before the read on every normal fallthrough.
+Under ordinary negation, fallthrough implies a truthy assigned value.
+An initial nil before this assignment cannot reach the later read by
+itself. A direct conditional assignment need not have this property.
+Three reads had additional intervening statements. Even the adjacent
+cases have the second predicate call. Syntactic uniqueness of the
+assignment cannot establish absence of hidden writes.
+
+Assume stable storage, ordinary negation and self truthiness, complete
+caller coverage and correct binding. With paired arguments the seven
+calls now exclude both nil and false from the OR result. Independent
+propagation still admits nil by pairing defaults from different calls.
+This is a conditional truthiness invariant. Several classes remain.
+Across both OR positions (a,b,c,d) = (0,0,2,0) before and after this
+constraint and after admitting an unknown caller. Allowing nil at
+any one of the six reads in turn restores nil in all six trials.
+
+### Exact condition on a write followed by a read
+
+Let R contain pairs of assigned and later observed labels. Restrict
+to truthy first components and project the second to obtain S.
+For the Shop control with either (s,nil) or (nil,s) for every s in S,
+the results are S plus nil if false belongs to S. A nonempty S yields
+an extra exactly when it is a singleton truthy label. A singleton nil
+is already forward fixed and false alone admits both false and nil.
+
+Enumerate 65,536 relations on nil, false, Integer and String.
+Counts (a,b,c,d) = (768,1536,62976,256 empty). Each empty case lacks
+a surviving assignment. Every extra survives widening the skipped
+operand and loses fixation when a post-check nil is admitted. A minimal
+counterexample adds (Integer,nil) to (Integer,Integer). An unlisted
+writer can supply that second pair. No runtime type is established.
+
+Next, inspect the interval from the guard assignment to the field read.
+Separate visible writes, calls with a visible body and unresolved
+effects. Does any path retain the truthiness result without assuming
+that every intervening call preserves the field?
