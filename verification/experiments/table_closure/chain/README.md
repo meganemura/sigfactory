@@ -7751,3 +7751,36 @@ A return inside an iterator may bypass the apparent final expression.
 Keep such rows unknown. No guard, waiver or score change. Close the
 three-round opaque input screen. Next examine result contracts of
 block-taking methods, distinguishing receiver, block and wrapper results.
+
+### 430. Retrospective and core contracts for block calls
+
+Rounds 421–430 left the 393-decision score at 1,296. Syntactic
+receiver intersections could not exclude dynamic alternatives.
+Unbounded unions rescued one B candidate and exact expression overlap
+could remove at most 15 duplicate hypotheses. Shift from input grouping
+to the actual definitions behind repeated calls with blocks.
+
+BlockContracts.report(data,pairs,projects) uses each locked core RBS
+before product audit. Pool block overloads by name across owners and
+compare outer return shapes across all indexed result calls per row.
+
+| Signature screen | All | Excluding action returns | Product untyped |
+|---|---:|---:|---:|
+| Missing at least one name |118|78|22|
+| Alias or open overload uncertainty |32|32|18|
+| Conflicting shapes |3|3|3|
+| Self type |6|6|3|
+| Same variable as block result |2|2|0|
+| Nominal |7|7|6|
+| Boolean |1|1|0|
+| Other variable |2|2|1|
+| Other |6|6|5|
+
+An equal type variable does not prove identical values. A nominal
+shape does not prove a wrapper or agreement on the class. Neither
+dispatch nor argument compatibility follows from this index. No
+contract assumed free, no waived checks or B credit. Of the missing
+118, 92/53/18 use only implicit receivers or self. Across apps these
+92 have 14 distinct sets of method names, largest 42 and top five 75.
+Next check definition owners and source bodies for the largest group,
+keeping overrides and unresolved receivers separate.

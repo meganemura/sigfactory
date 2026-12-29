@@ -56,6 +56,7 @@ module Chain
         labels.each do |id,label|
           next unless id.start_with?("m:") && label == :unindexed
           reason = new.classify(defs.fetch(id,[])) do |calls|
+            yield i,id,calls if block_given? && calls.all?(&:block)
             shape = calls.map { |c| c.block ? :block : :plain }.uniq
             groups[shape.one? ? shape.first : :both] << [i,id]
           end
