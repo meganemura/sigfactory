@@ -8164,3 +8164,21 @@ groups cover 76. The number of sufficient contracts is unknown.
 No waiver or type credit. Next measure whether information about
 the consumer of a block result can eliminate the need for a
 uniform callback return contract across those 76.
+
+### 446. Consumers of Rails block call results
+
+RailBlockUses.report(data,raw,tables,projects,roots) joins the round
+444 cohort to the frozen 393-payment graph. Verify the complete forced
+population before grouping. Ignore gates as value consumers. Of
+76/28/14 targets, 8/8/3 have other slots taking their value directly
+and 68/20/11 have no other recorded user. Among those 68, same-name
+calls in the combined app parse may consume a value for 37/12/8,
+appear only as discarded nonfinal statements for 5/5/1 and are
+absent for 26/3/2. Name collisions, dynamic sends and framework entry
+remain unresolved. No evidence here licenses void or a uniform type.
+
+Three targets are already paid. Supplying all 76 stopped results
+hypothetically while retaining other inputs and gates adds 73/25/12
+direct and 4/2/0 downstream. Only four other places benefit even from
+the full grant. No credit. Next evaluate how many of the 76 require
+distinct callback results even under common framework contracts.
