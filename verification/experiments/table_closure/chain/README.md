@@ -4749,3 +4749,17 @@ Exclude rest, keyword rest, block parameters and reflective sends.
 A conditional send need not be required on every path. These
 183 candidates do not establish complete interfaces. The former
 +284 sensitivity included propagation and is not a parameter count.
+
+### 216. Two-step params union cost screen
+
+Run params_union_cost.rb. The 88 requests have lengths 1/2/3/4
+with frequencies 39/39/8/2. Two steps cover every gate for 68
+targets (36 need step two), requiring 76 first and 37 second
+checks before any per-alternative expansion. Over all requests,
+granting even the first two checks and root contracts for free
+adds 68 structural targets at fixed decisions, including downstream
+effects. This grant covers 135 unpaid review keys and 3 unpaid
+contracts. Separate paid checks already exceed this gain even
+with one candidate per step. This rejects blanket per-candidate
+review, not every subset or a future shared proof. External inputs
+remain unknown. No finite union is assumed in the primary graph.
