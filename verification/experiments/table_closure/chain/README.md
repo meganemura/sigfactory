@@ -8928,3 +8928,16 @@ different names and later writes. All 17 local receiver stops remained:
 Together with 25 direct calls, this makes 31 call-sourced receiver stops.
 Fixed four retained 395 + 949, 1072 excluding actions, 266 currently
 untyped, 12 contracts and identical concrete results. Legacy 1300.
+
+### 525 — call-specific conditional results
+
+Join required actuals and literals across single-expression if, unless and
+case bodies. Preserve implicit nil and reject writes, binding, escaping
+returns in branches and unknown arms. Shop checks these boundaries.
+Among 31 call-sourced receiver stops a diagnostic replay saw 22 missing
+method facts, three missing parameter facts, one missing field fact,
+two library paths, one missing lookup and two unclassified stops.
+No receiver recovered. The four inputs retained 395 + 949, 1072 excluding
+actions, 266 currently untyped, 12 signatures and unchanged concrete types.
+Legacy 1300. After three flat receiver rounds, shift upstream to deriving
+method results reusable by multiple callers.

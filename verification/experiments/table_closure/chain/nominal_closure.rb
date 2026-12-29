@@ -76,6 +76,34 @@ module Chain
       fetch_types(token)
     end
 
+    # Only inspect a single expression with no writes or escaping control.
+    def projected_exit(expr,bindings)
+      case expr
+      when nil then Set["nil"]
+      when Prism::StatementsNode
+        throw :unknown unless expr.body.one?
+        projected_exit(expr.body.first,bindings)
+      when Prism::IfNode, Prism::UnlessNode
+        other = Prism::IfNode === expr ? expr.subsequent : expr.else_clause
+        projected_exit(expr.statements,bindings) | projected_exit(other,bindings)
+      when Prism::ElseNode then projected_exit(expr.statements,bindings)
+      when Prism::CaseNode
+        expr.conditions.reduce(projected_exit(expr.else_clause,bindings)) do |out,arm|
+          out | projected_exit(arm.statements,bindings)
+        end
+      when Prism::ReturnNode
+        args = expr.arguments&.arguments || []
+        throw :unknown if args.size > 1
+        projected_exit(args.first,bindings)
+      when Prism::LocalVariableReadNode
+        mode,arg = bindings[expr.name]
+        throw :unknown unless expr.depth.zero? && mode == :actual
+        evaluate(arg)
+      else
+        Set[LITERALS.fetch(expr.type) { throw :unknown }]
+      end
+    end
+
     def dispatch(type,call)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
       name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
@@ -119,14 +147,22 @@ module Chain
             Prism::RequiredParameterNode === p || Prism::RequiredKeywordParameterNode === p
           }
         expr = d.body.body.first
-        expr = expr.arguments.arguments.first if Prism::ReturnNode === expr && expr.arguments&.arguments&.one?
-        if Prism::LocalVariableReadNode === expr && expr.depth.zero?
-          mode,arg = bindings[expr.name]
-          if mode == :actual
-            @needs << :body_identity << :ordinary_control
-            projected = catch(:unknown) { evaluate(arg) }
-            return projected if projected
+        if %i[if_node unless_node case_node].include?(expr.type)
+          nodes = ResponseRoute.nodes(expr)
+          safe = nodes.none? do |n|
+            n.type.to_s.match?(/write|target/) ||
+              %i[block_node lambda_node def_node return_node rescue_node ensure_node].include?(n.type) ||
+              (Prism::CallNode === n && %i[eval binding local_variable_set].include?(n.name))
           end
+        else
+          safe = Prism::LocalVariableReadNode === expr ||
+            (Prism::ReturnNode === expr && expr.arguments&.arguments&.one? &&
+             Prism::LocalVariableReadNode === expr.arguments.arguments.first)
+        end
+        if safe
+          @needs << :body_identity << :ordinary_control
+          projected = catch(:unknown) { projected_exit(expr,bindings) }
+          return projected if projected
         end
       end
       fetch_types(method_id(dest))
