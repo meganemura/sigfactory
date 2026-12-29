@@ -9294,3 +9294,19 @@ answer to an unset new record would be wrong. One optional association
 chain lacks the product's unsaved interface refinement. A plain model
 in product notation denotes a saved row, so the nominal result alone is
 insufficient for export. Keep all unions internal and separate from A.
+
+### 548 — Short-circuit value flow
+
+GuardedArguments and GuardedReaders split the evaluated left operand
+of && and || into truthy and falsey alternatives. Keep ambiguous broad
+types on both paths. Refine only depth-zero reads of the same stable
+local inside the right operand, relying on the existing single-write
+and binding checks. Never infer stability of a repeated method call.
+The short-circuit value joins the evaluated right result. Unknown
+reachable operands block the enclosing proof.
+
+One distinct right operand completed in each four-app replay. Neither
+produced a new target fact. Official A 399 + 948 = 1347 (1075, 267),
+conditional reflected trial 400 + 948 = 1348 (1076, 267). Both use
+144 external, 176 slot, 69 review and four A decisions. No new labels,
+signature dependencies or discrepancies. Legacy 1300 (1028, 262).
