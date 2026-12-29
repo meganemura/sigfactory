@@ -6020,3 +6020,16 @@ Defer each. A source line alone cannot verify generated semantics.
 Across both groups 69 targets (68 excluding action returns, 28 untyped)
 have only non-constructor memoization shapes at recorded roots, with
 three additional mixed cases. Investigate the RHS and all other stores.
+
+### 318. Memoized receiver RHS and competing stores
+
+Run memo_receivers.rb with the same tuples as receiver_bodies.rb.
+Among 69 targets, 56/55/20 use a begin expression ending in
+Parameters.new with a second same-file write. The fixed Rails setter
+wraps Hash values but preserves others. For example, assigning a string
+makes the next getter reuse a truthy string. Constructor identity alone
+cannot settle this receiver. The remainder have one same-file syntactic
+store each (parenthesized 6, parse 4, view_context 1, other begin 2).
+This scan counts matching field names across a file, not all runtime
+writers. No credit. Next check which downstream messages could resolve
+even under an optimistic exact Parameters receiver.

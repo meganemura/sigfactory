@@ -16,6 +16,8 @@ module Chain
       end
     end
 
+    def self.classify_body(body,_tree) = kind(body)
+
     def self.inspect_token(table,dir,token,gem_dir)
       owner = JSON.parse(token.delete_prefix("external:")).first
       _,key,info = FieldLookup.first(table,owner)
@@ -28,7 +30,7 @@ module Chain
       tree = Prism.parse_file(file)
       return :unknown unless tree.success?
       defs = ResponseRoute.nodes(tree.value).grep(Prism::DefNode).select { |n| n.name.to_s == name && n.location.start_line == line }
-      defs.one? ? kind(defs.first.body) : :unknown
+      defs.one? ? classify_body(defs.first.body,tree.value) : :unknown
     end
 
     def self.report(data,projects,tables,dirs,gems)
