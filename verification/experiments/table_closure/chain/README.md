@@ -6866,3 +6866,17 @@ The 70 outside are 70 excluding action returns and 29 currently untyped.
 The narrower 31 are 31 and nine. These hypotheses can reject legitimate
 values. No checks installed or credited. Next inspect the 70 for placement
 and contradictory exit evidence across all producer kinds.
+
+### 386 — Placement audit for the 70 outside targets
+
+69 distinct logical checks would be required: 31 single-exit method
+results, 27 outside the simple exit model, two parameter entries and
+nine fields requiring write coverage. For the 31 results, 26 have possible
+nil or false outside the proposed set and five still have unknown exits.
+No definite incompatible non-falsey literal was identified by this screen.
+Unknown expressions conservatively include nil and false, so these are
+risks, not witnessed rejections. One target depends on both a risky and
+a nonlinear result. Zero targets have every guard validated here.
+No installation. End the three flat rounds on path-specific B checks.
+Next examine a broader question: how much of the full guard table depends
+on losing short-circuit alternatives, before considering any new checks?

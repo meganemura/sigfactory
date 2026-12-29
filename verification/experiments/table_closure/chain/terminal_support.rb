@@ -35,6 +35,7 @@ module Chain
             nonnil = anchored.reject { |key| table.values.fetch(key) == Set["nil"] }.to_set
             {any: anchored,nonnil: nonnil,single_exit: nonnil & eligible}.each do |kind,allowed|
               ids = supported(table,allowed)
+              yield i,table,allowed,ids-known if block_given? && label == :all && kind == :nonnil
               [allowed,ids,ids-known].each_with_index do |set,j|
                 set.each { |key| groups[[label,kind,j]] << [i,key] }
               end
