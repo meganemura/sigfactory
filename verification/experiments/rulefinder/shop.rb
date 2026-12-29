@@ -36,3 +36,19 @@ raise unless stock.empty?
 raise unless stock.map { break Shop.new }.join == 42
 raise unless [].select { break Shop.new }.length.zero?
 puts "Restock counterexample and empty select passed"
+
+class AlteredCount < Array
+  def length = "many"
+end
+
+# Exercise the same call site through normal and escaped paths.
+def receipt(stock, replacement)
+  stock.map { |item| break replacement if item.nil?; item }.join
+end
+
+raise unless receipt(["tea"], Names["coffee"]) == "tea"
+raise unless receipt([nil], ["coffee"]) == "coffee"
+raise unless receipt([nil], Names["coffee"]) == 42
+raise unless [1].select { break [2] }.length == 1
+raise unless [1].select { break AlteredCount[2] }.length == "many"
+puts "Five exit-specific dispatch probes passed"

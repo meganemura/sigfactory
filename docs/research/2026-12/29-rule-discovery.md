@@ -30,3 +30,18 @@ Shop's empty select skips break. An initially empty Restocked inserts tea before
 ## 3. Does entry emptiness suffice with an independent yield contract?
 
 Run `ruby split.rb > /tmp/Split.lean && diff Split.lean /tmp/Split.lean && lean Split.lean` in the same directory. Keep the signed grammar and add one independent bit for skipping the block on empty input, motivated by Restocked. Search 243 cubes per pair. Lifting the previous guards unchanged predicts 40 of 192 pair-worlds. Four fail when empty, potentially abrupt and lacking the skip guarantee. The ten minimal guards cover 36. Lean now quantifies over actual block invocation separately. Ordinary paths need no skip guarantee. No proof establishes which implementations satisfy it. The pair counts remain (a) 1, (b) 5, (c) 5, (d) unmeasured. Next, can a break carrying a known array still support the sink, and does a subclass override defeat that inference?
+
+## 4. Can an array-valued break preserve a chain result?
+
+From verification/experiments/rulefinder run the following.
+
+```sh
+ruby shop.rb
+ruby exits.rb > /tmp/Exits.lean && diff Exits.lean /tmp/Exits.lean && lean Exits.lean
+```
+
+Focus on yielding producers. Keep the normal path possible. Give each exit the same two independent facts, array membership and dispatch to a sink satisfying its target contract on that array. A fifth fact rules out break, including by the previous skip proof. Unknown facts permit arbitrary outcomes. Facts must hold for all relevant executions. Assume the two exits exhaust normal chain returns and the escape value reaches the sink.
+
+Search positive conjunctions as minimal sets hitting the missing facts of each unsafe world. Use their union to avoid choosing one sufficient explanation. Of 32 worlds, the no-break control covers four. The second inferred guard requires both facts on both paths and adds one world. Dropping escaped dispatch admits one unsafe world. At the same receipt call site, a plain replacement joins to coffee and a Names replacement joins to 42. The held-out select-length probe likewise returns many for AlteredCount. Five Shop probes passed.
+
+Lean checks both directions against a separate relation over exit, intermediate membership and result membership. Completeness means every rejected assignment admits a countermodel in that relation. It implies neither a realizable Ruby counterexample for each assignment nor a proof of the primitive contracts. Both proofs use standard Lean axioms propext, Classical.choice and Quot.sound. Cumulative pair counts (a) 1, (b) 5, (c) 5, (d) unmeasured. The new guard generalizes existing pairs. Can we infer when normal production itself is unreachable, so a guaranteed escape needs only its own contracts?
