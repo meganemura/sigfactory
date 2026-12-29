@@ -203,6 +203,10 @@ class GuardedTest < Minitest::Test
     assert held.("before_action { [].each(&:reset_parcel) }")
     assert held.("before_action { params.delete(:id) }")
     assert held.("before_action { session.reset_parcel }")
+    receiver = "before_action { @tags.reset_parcel }; def setup; @tags = []; end"
+    assert held.(receiver)
+    refute held.("#{receiver}; def change; @tags = self; end")
+    refute held.("#{receiver}; def change; @tags, x = self, 1; end")
     ["params[:id].to_s", "session.to_hash", "%w[a].first", "'a'.dup", "request.headers"].each do |source|
       assert held.("before_action { #{source}.reset_parcel }"), source
     end
@@ -223,6 +227,8 @@ class GuardedTest < Minitest::Test
     assert held.("before_action :remember, if: proc { true }")
     refute held.("before_action :remember, if: proc { reset_parcel; false }")
     assert held.("CHECK = -> { true }; before_action :remember, if: CHECK")
+    assert held.("module Checks; ACTIVE = -> { true }; end; before_action :remember, if: Checks::ACTIVE")
+    refute held.("module Checks; ACTIVE = -> { reset_parcel; false }; end; before_action :remember, if: Checks::ACTIVE")
     assert held.("CHECK = -> { true }.freeze; before_action :remember, if: CHECK")
     assert held.("CHECK = -> { true }; end; class ParcelsController; before_action :remember, if: CHECK")
     refute held.("CHECK = []; CHECK << :reset_parcel; before_action :remember, if: CHECK")

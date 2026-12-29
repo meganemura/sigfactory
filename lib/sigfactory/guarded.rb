@@ -540,7 +540,9 @@ module Sigfactory
       # Walk each file in source order so a later reopening of the
       # same controller sees a preceding literal option. A mutable
       # list can have gained conditions since its assignment.
-      options = {} #: Hash[[String, Symbol], Prism::Node?]
+      options = {} #: Hash[String, Prism::Node?]
+      known = {} #: Hash[Symbol, bool]
+      separate = ->(name) { known.fetch(name) { known[name] = literal_receiver?(texts, name) } } #: ^(Symbol) -> bool
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
@@ -558,8 +560,8 @@ module Sigfactory
                 when Prism::StatementsNode then owner
                 end
         options.clear if node.is_a?(Prism::ProgramNode)
-        if owner && node.is_a?(Prism::ConstantWriteNode)
-          binding_key = [owner, node.name] #: [String, Symbol]
+        if node.is_a?(Prism::ConstantWriteNode)
+          binding_key = "#{nesting}::#{node.name}"
           options[binding_key] = options.key?(binding_key) || node.value.is_a?(Prism::ArrayNode) ? nil : node.value
         end
         node.compact_child_nodes.reverse_each { pending << [_1, nesting, scope] }
@@ -584,12 +586,13 @@ module Sigfactory
               next if node.name == :rate_limit && %i[to within store name scope].include?(key)
 
               value = option.value
-              if owner && value.is_a?(Prism::ConstantReadNode)
-                value = options[[owner, value.name]] || value
+              if owner && (value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode))
+                option_path = value.slice.gsub(/\s+/, "")
+                value = options[option_path.start_with?("::") ? option_path : "#{owner}::#{option_path}"] || value
               end
-              callback_option(value, found)
+              callback_option(value, found, separate)
             end
-          when Prism::BlockNode, Prism::LambdaNode then in_callback(given, found)
+          when Prism::BlockNode, Prism::LambdaNode then in_callback(given, found, separate)
           else found << nil
           end
         end
@@ -600,17 +603,17 @@ module Sigfactory
 
     # Conditions can be lists. A value supplied by another expression may
     # be an arbitrary callable, so there is no bound on what it can write.
-    #: (Prism::Node, Set[Symbol?]) -> void
-    def self.callback_option(value, found)
+    #: (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
+    def self.callback_option(value, found, separate)
       case value
-      when Prism::ArrayNode then value.elements.each { callback_option(_1, found) }
-      when Prism::BlockNode, Prism::LambdaNode then in_callback(value, found)
+      when Prism::ArrayNode then value.elements.each { callback_option(_1, found, separate) }
+      when Prism::BlockNode, Prism::LambdaNode then in_callback(value, found, separate)
       when Prism::CallNode
         block = value.block
         if value.receiver.nil? && %i[proc lambda].include?(value.name) && !value.arguments && block.is_a?(Prism::BlockNode)
-          in_callback(block, found)
+          in_callback(block, found, separate)
         elsif value.name == :freeze && !value.arguments && !block && (original = value.receiver)
-          callback_option(original, found)
+          callback_option(original, found, separate)
         else
           found << nil
         end
@@ -650,12 +653,41 @@ module Sigfactory
     end
     private_class_method :callback_data?
 
+    # A literal container cannot be the controller itself. Check every
+    # write of the name across the input, including other classes, and
+    # do not extend the conclusion to what the container may yield.
+    #: (Array[String], Symbol) -> bool
+    def self.literal_receiver?(texts, name)
+      written = false
+      texts.each do |text|
+        next unless text.include?(name.to_s.delete_prefix("@"))
+        return false if text.match?(/\b(?:attr_accessor|attr_writer|instance_variable_set)\b/)
+
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          case node
+          when Prism::InstanceVariableWriteNode
+            if node.name == name
+              return false unless node.value.is_a?(Prism::ArrayNode) || node.value.is_a?(Prism::HashNode) || node.value.is_a?(Prism::StringNode)
+
+              written = true
+            end
+          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+            return false if node.name == name
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      written
+    end
+    private_class_method :literal_receiver?
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs found: Set[Symbol?]
-    #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?]) -> void
-    def self.in_callback(block, found)
+    #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
+    def self.in_callback(block, found, separate)
       pending = block.compact_child_nodes.dup #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
@@ -666,6 +698,8 @@ module Sigfactory
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
           receiver = node.receiver
+          next if receiver.is_a?(Prism::InstanceVariableReadNode) && !node.block && separate.call(receiver.name)
+
           # The method on a request object is not a controller call.
           # Still visit the receiver, arguments and body of any block.
           if receiver.is_a?(Prism::CallNode) && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&

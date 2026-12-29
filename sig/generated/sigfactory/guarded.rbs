@@ -296,8 +296,8 @@ module Sigfactory
 
     # Conditions can be lists. A value supplied by another expression may
     # be an arbitrary callable, so there is no bound on what it can write.
-    # : (Prism::Node, Set[Symbol?]) -> void
-    def self.callback_option: (Prism::Node, Set[Symbol?]) -> void
+    # : (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
+    def self.callback_option: (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
 
     # These readers on a controller return request objects, unless
     # the application replaces them (checked in harmless?).
@@ -309,12 +309,18 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.callback_data?: (Prism::Node?) -> bool
 
+    # A literal container cannot be the controller itself. Check every
+    # write of the name across the input, including other classes, and
+    # do not extend the conclusion to what the container may yield.
+    # : (Array[String], Symbol) -> bool
+    def self.literal_receiver?: (Array[String], Symbol) -> bool
+
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs found: Set[Symbol?]
-    # : (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?]) -> void
-    def self.in_callback: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?]) -> void
+    # : (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
+    def self.in_callback: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
 
     # Whether the class is one that no controller descends from: it names a
     # class above it, and neither is one of theirs by its last name.

@@ -6,6 +6,11 @@ SHOP = {
       class LedgerController < ActionController::Base
         before_action :count, if: :reset
         before_action :load_total
+        module Checks
+          ACTIVE = -> { true }
+        end
+        before_action :inspect_total, if: Checks::ACTIVE
+        before_action { @tags.clear }
         CHECK = -> { true }.freeze
         before_action :log, if: CHECK
         before_action :track, if: proc { true }
@@ -33,7 +38,12 @@ SHOP = {
         def track = nil
         def delete(id) = @total = nil
         def strip = @total = nil
-        def load_total = @total = 7
+        def clear = @total = nil
+        def inspect_total = nil
+        def load_total
+          @tags = []
+          @total = 7
+        end
         def reset = @total = nil
         def audit_enabled? = true
         def audit = nil
