@@ -4337,3 +4337,26 @@ can bypass a nil tail. A signature does not confirm the callee.
 
 No group reaches a gain of 40. These are result-only sensitivities.
 Keep the same type and lookup obligations in the accepted graph.
+
+### Exactly one direct stop with remaining inputs already available
+
+Run single_barrier.rb. Freeze the current 393-decision witness to
+identify candidates. Exclude missing targets and require exactly one
+stop edge. For a selected target, replay without its own decision
+before counting a paid dependency as available. Replace only the
+stop with free evidence and replay the usual budget. A stop is a
+graph obligation and can represent many missing callers or paths.
+
+| Other inputs | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| None | 1260 | 2737 | 2398 | 835 |
+| Available at baseline without decisions | 98 | 1398 | 1118 | 291 |
+| Require decisions | 33 | 1334 | 1057 | 271 |
+| Union | 1391 | 2877 | 2525 | 873 |
+
+The union gives 1954 base and 923 followers, still 664 short.
+Isolated gains by stop are unseen call 326, complex call 291,
+parameter shape 284, external call 152, local binding 121,
+expression 86, unknown value 77, container 64, complex store 61,
+memoization 43, external constructor 42, control flow 27 and
+argument shape 5. Defer the final two. No grant is adopted.

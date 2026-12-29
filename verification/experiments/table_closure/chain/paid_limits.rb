@@ -43,6 +43,7 @@ module Chain
         ((model.close(keys) - keys) & targets).each { |id| known << [i,id] }
       end
       raise "Replay mismatch" unless base.subset?(known) && known.size == base.size + state.gain
+      yield chosen if block_given?
       prices = chosen.map do |i,id|
         _, _, extra, fees = data.fetch(i)
         fees.include?(id) ? :review : extra.include?(id) ? :external : :slot
