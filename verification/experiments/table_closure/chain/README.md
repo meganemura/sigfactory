@@ -961,3 +961,25 @@ is a Boolean refinement. There is one extra decision-dependent result
 with an untyped reference. Totals are 320 premise-only, zero unconditional,
 48 following, 2,853 open and 1,305 local premise pairs. This is still a
 conditional replay, not a product recommendation.
+
+### Non-returning exit candidates
+
+Run `ruby "$d/chain/abrupt.rb" ROOT PROJECT`. Among the 124 results
+blocked on an external call after enumerating exits, 12 contain 17
+candidate exception sends. Eleven of those results have rescue paths.
+The experiment requires Kernel lookup and no normal return at the send.
+Keep handlers and all earlier premises. Reject indexed local overrides
+and do not derive a type when every input would disappear. Abrupt.normal
+checks the exclusion rule. Abrupt.handler keeps recovery distinct.
+
+Across the full graph, 34 rows changed. Of 13 additional conditional
+answers, two come from the enumerated exits and eleven from other rows.
+Twelve match simple references and one was untyped. Structural decisions
+fall to 3,185 with 359 initial rows and 390 followers. Retaining previous
+binding answers requires 701 decisions under the frozen policy, with
+333 premise-only answers, 48 followers, 2,852 open and 1,370 local
+premise pairs. No lookup or non-return premise has been discharged.
+
+In the original 124 results, 168 implicit sends spelled redirect_to,
+render or head occur across 76 targets (41 typed, 30 void, five untyped).
+These names alone do not imply a Rails destination or an abrupt exit.
