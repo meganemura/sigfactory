@@ -153,13 +153,24 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive_messages(status: "paid", summary: nil)
               ParcelProbe.status
             end
+            it "uses the last replacement" do
+              allow(ParcelProbe).to receive(:status).and_return("paid")
+              allow(ParcelProbe).to receive(:status).and_return(nil)
+              ParcelProbe.status
+            end
+            it "ignores the superseded replacement" do
+              allow(ParcelProbe).to receive(:status).and_return(nil)
+              allow(ParcelProbe).to receive(:status).and_return("paid")
+              ParcelProbe.status
+            end
           end
         SPEC
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 2, findings.size, findings.join
+        assert_equal 3, findings.size, findings.join
         assert_match(/Review ::ParcelProbe\.status.*nil.*String/, findings.first)
-        assert_match(/Review ::ParcelProbe#label.*nil.*String/, findings.last)
+        assert_match(/Review ::ParcelProbe#label.*nil.*String/, findings[1])
+        assert_match(/parcel_probe_spec\.rb:18: Review ::ParcelProbe\.status.*nil/, findings.last)
       end
     end
   end

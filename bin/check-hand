@@ -2124,6 +2124,27 @@ module CheckHand
       metadata.elements.one? && !Sigfactory::Specs.type(group.arguments).nil?
   end
 
+  # RSpec selects the newest matching stub. Only skip a previous
+  # unconditional literal replacement of the very same method.
+  def literal_allow?(setup, read, sites)
+    return false unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation? && !setup.block
+    entry = setup.receiver
+    return false unless entry.is_a?(Prism::CallNode) && entry.name == :allow && !entry.receiver && !entry.block
+    return false unless entry.arguments&.arguments&.map(&:slice) == [read.receiver.slice]
+    args = setup.arguments&.arguments
+    return false unless args&.one?
+    action = args.first
+    return false unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.safe_navigation? && !action.block
+    values = action.arguments&.arguments
+    return false unless values&.one? && stub_value(values.first)
+    receive = action.receiver
+    return false unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
+    names = receive.arguments&.arguments
+    return false unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+
+    stub_declarations?(sites, [[entry, "::RSpec::Mocks::ExampleMethods#allow"], [receive, "::RSpec::Mocks::ExampleMethods#receive"]])
+  end
+
   def stub_reviews(path, text, calls, claims, &forward)
     sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
     tree = Sigfactory::Trees.of(text)
@@ -2144,6 +2165,10 @@ module CheckHand
         body = statements.body
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         setup, read, *following = body.drop(local ? 1 : 0)
+        if !local && following.first.is_a?(Prism::CallNode) && Sigfactory::Specs.constant(following.first.receiver) &&
+           literal_allow?(setup, following.first, sites) && literal_allow?(read, following.first, sites)
+          setup, read, *following = body.drop(1)
+        end
         # The right side runs immediately, even if assertions on the
         # saved result follow. Do not descend into conditional writes.
         value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
