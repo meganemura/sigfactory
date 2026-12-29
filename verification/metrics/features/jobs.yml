@@ -1,4 +1,4 @@
 feature: Jobs
 calls: [perform_later, perform_now, queue_as]
-lean: []
+lean: [EnqueuedJobs, PerformedJobs]
 checked_on: []

@@ -1,0 +1,4 @@
+feature: Cache
+calls: [fetch, read, write, exist?, delete]
+lean: [CacheCalls]
+checked_on: []
