@@ -2132,3 +2132,25 @@ Categories are global stress tests, not probabilities or unit-cost fixes.
 The largest recoverable loss is 34 under uncertain dispatch. Removing
 lexical self has the lowest ceiling, reached with just seven decisions.
 All these counts are symbolic, conditional on the remaining assumptions.
+
+### Choose once before knowing which premise fails
+
+Run chain/hedging.rb on the same inputs. At budget 42 use the nominal
+model and each of 13 single-category omissions. Regret counts followers
+lost relative to a fresh optimum in the same scenario. Baselines cancel.
+Merge dependency components across scenarios. Optimize each weighted
+sum by exhaustive local choices and exact budget convolution. Reweight
+toward the worst scenario, then exchange choices within two components.
+Search need not converge in general. A matching lower bound and replayed
+witness certify this instance.
+
+On the recorded input order the nominal, missing-after-initialization
+and missing-dispatch scenarios admit weights 1, 3 and 7. Other weights
+are zero. Their weighted separate maxima sum to 841, while a common
+set scores at most 618. Thus some integer loss is at least ceil(223/11)
+= 21. These weights certify a bound and have no probabilistic meaning.
+One common set retains 28 original decisions, reaches 119 instead of
+132 nominally and 40 instead of 27 without dispatch. Its largest loss
+over all 14 scenarios is 21 versus 34 originally. This policy sacrifices
+nominal reach. It does not address simultaneous missing categories,
+nor does it establish that any proposed type is safe.
