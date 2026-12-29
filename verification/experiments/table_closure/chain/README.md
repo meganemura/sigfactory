@@ -6417,3 +6417,14 @@ necessary rules or proof paths. Alternate proofs could bypass inputs.
 the 816 send targets collectively. Measure whether existing app and
 gem definitions can supply common output evidence across call sites
 without treating receiver availability as a result type.
+
+### 351. Shared indexed positions across residual sends
+
+Run residual_sends.rb with four root/project/probe-directory triples.
+Map stopped sends by edge identity, projected receiver results by a
+unique request with the same root in that row. Prioritize unmapped
+14/13/9, absent names 9/9/6, opaque entries 514/493/233, multiple
+positions 143/135/48 and a single indexed position per required name
+136/95/34. Twenty app-local single positions occur for more than one
+target and touch 89/49/16, including targets with other unresolved
+inputs. This is name coverage, not proof of dispatch. No credit.
