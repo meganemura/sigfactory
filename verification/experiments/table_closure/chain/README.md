@@ -6727,3 +6727,14 @@ steps. In the single group 64/64/18 have a call expression as receiver,
 31/29/20 a local read, and 27 other syntax. Matching obligations by
 occurrence establishes neither dispatch nor return type. No cost change.
 Next inspect the 64 call-expression receivers for the missing producer.
+
+### 376 — Missing producers at single review occurrences
+
+Rebuild the four syntax graphs and compare the 64/64/18 nested receiver
+expressions against the test definition inventory. Lexical lookup finds
+no matching name in 39/39/4. Block calls account for 14/14/11 (11 without
+a lexical destination, two app paths and one opaque). Eight gem aliases
+have a different original name. One each has no chain, opaque lookup or
+safe navigation. Missing lookup cannot exclude dynamic dispatch. No
+subgroup reaches 40 and rounds 374–376 added zero. Move to the 57 targets
+requiring both local and send stops, testing overlap within a method body.

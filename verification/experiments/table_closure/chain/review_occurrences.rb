@@ -38,6 +38,7 @@ module Chain
         tokens << [i,fee]
         req = demands.fetch(target).fetch(index)
         forms[[req[2],step]] << [i,id]
+        yield i,id,req if block_given?
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       [groups,forms].each { |g| g.each { |k,v| p [k,CohortCurve.counts(v,masks)] } }
