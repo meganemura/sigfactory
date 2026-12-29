@@ -5,6 +5,20 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
 
+## Definitions on individual objects
+
+In the isolated target environment, run `ruby verification/targets/object_definitions.rb TARGET`
+to count explicit receivers other than `self`, such as `def client.ready? = true`.
+The reader parses Ruby files under app, lib, test and spec without loading them.
+It prints only totals and stops on missing sources or invalid Ruby.
+
+These counts describe source occurrences. A named class in the receiver position
+also counts. Two occurrences can define a method on the same object, and a
+definition in a loop can reach many objects. Keep this inventory separate from
+declaration coverage. Each parameter form counts once, including forwarding
+and destructuring. The prohibition `**nil` takes no argument. Body categories
+describe syntax only. A call still needs evidence for its return type.
+
 ## The patch of a target
 
 A target is measured at its pinned commit, with one exception.
