@@ -1424,3 +1424,21 @@ distinct within-project combinations of owner, entry, file contents
 and role. These are possible shared checks on argument packing only.
 GemInputs.packed and rest require element-level predicates. A container
 shape or a forwarding signature alone gives no such evidence.
+
+### Generated argument handlers
+
+Run chain/generators.rb with one source, project and local gem root
+triple per application. Revisit the 44 locations without an exact def.
+Classify the recorded line using block sends or a delegate call. This
+is a search heuristic. Inspect the bodies separately before modeling
+them. Exact block parameter and body slices or delegate call slices
+yield four groups across all applications. Two scope forwarding shapes
+cover 11 occurrences and one delegation shape covers four. A shared
+route helper block covers 29, despite two different wrappers.
+
+Three route occurrences precede the last argument, one is a keyword
+value and 25 occupy the last position. The observed helper removes
+a trailing hash or controller parameters object, converting the latter
+to a hash. Generators.earlier and lastRole model normal completion of
+that split. Equal text does not establish equal captures, conversion
+behavior or final handler contracts. No type follows from position.
