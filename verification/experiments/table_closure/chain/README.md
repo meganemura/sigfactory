@@ -3958,3 +3958,23 @@ syntactic roots, with no claim of constant resolution or provenance.
 Defer the final three groups. Finding the first method on self
 does not identify the receiver of the next send if the result
 depends on the arguments or the dynamic class.
+
+Run first_producer.rb for the 259 self chains. Require a matching
+original name and line at the first indexed location. Check the
+installed RBS core and stdlib for concrete return candidates before
+looking for a unique source definition by key, then split by path.
+No source candidate had a single literal statement.
+
+| First hop | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Gem location | 136 | 1422 | 1150 | 286 |
+| No matched location | 59 | 1351 | 1079 | 272 |
+| Unique source key | 46 | 1338 | 1065 | 282 |
+| Other location | 15 | 1311 | 1039 | 270 |
+| Concrete signature candidate | 3 | 1299 | 1027 | 262 |
+
+These grants replace the entire outcome. A source key can refer to
+a different definition after reopening. A signature match neither
+proves the actual receiver nor certifies the next call. No credit
+was taken for either assumption. Pause repeated producers after
+three unchanged trials.
