@@ -96,3 +96,17 @@ Keep all signed cubes and use the tightest observed tag union per supported cube
 | Source includes foreign element | 350 | 11 | 7 | 8 |
 
 For instance, a typed populated result with a limit need not yield a nonempty array. One retained row and limit zero suffice. Across rounds Lean checks 18 distinct positive proofs and 64 distinct refutations. A refutation exhibits an abstract execution. The Ruby generator supplies a finite list witness separately. No change to dispatch assumptions or counts (a) 1, (b) 6, (c) 6, (d) unmeasured. Can fewer than 12 distinct rows recover all 18 rules?
+
+## 9. Is the smallest replay set also behaviorally complete?
+
+From verification/experiments/rulefinder run the following.
+
+```sh
+ruby minimum.rb
+ruby minimum.rb --direct
+ruby coverage.rb > /tmp/Coverage.lean && lean /tmp/Coverage.lean
+```
+
+Fix the same signed cubes and union grammar. Test all 16,384 subsets of the 14 feature/tag rows. A necessary filter requires a witness for every tag of every reference guard. Six rows are forced by singleton choices. Only 240 subsets pass the filter. Relearning on every subset without filtering confirms the exact same matches. One size-12, two size-13 and one size-14 subset reproduce the 18-rule map exactly. The unique minimum drops both empty-filter, zero-limit rows, one per source typing bit. Keeping zero only on empty input instead fails to show that a populated input can also give an empty array.
+
+Lean proves equivalence of the 14-row table and Run in both directions, so even the unique 12-row replay set misses two possible abstract executions. Minimality is a finite Ruby enumeration result. The theorem is about the full table only. Counts remain (a) 1, (b) 6, (c) 6, (d) unmeasured. Next, can a different consumer distinguish the two omitted rows, or will a shared training set transfer to a second query family?
