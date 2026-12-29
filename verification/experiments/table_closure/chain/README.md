@@ -5848,3 +5848,15 @@ alone, seven both and 127 require reviews (122 include free_result).
 All four categories retain structural premises. Availability under
 a review is not a concrete result signature. The score and decision
 prices are unchanged. No unconditional claim follows.
+
+### 306. Premises on decision-free rows
+
+Run base_premises.rb. Union assumptions transitively per target.
+All 343 list lexical self, 238 body identity, 68 field identity,
+initialization and store coverage, 56 dispatch, 56 result coverage
+and 42 caller coverage (overlaps). 128 results list only body identity
+and lexical self. An independent syntax walk reproduces all 128 sets
+of normal literal exits without needing the identity of self for
+the value. It does not prove that this body is selected. Other rows
+are 108 results, 40 parameters and 67 fields. Keep the conditional
+score unchanged.
