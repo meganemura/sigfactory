@@ -92,6 +92,7 @@ module Chain
         end
       end
       components = targets.group_by { find.call(_1) }
+      yield components.values, support, tags if block_given?
       classes = components.values.group_by do |keys|
         union = keys.reduce(Set.new) { |set, key| set | collect.call(key) }
         union.empty? ? :free : (union.one? ? :anchored : :inconsistent)

@@ -151,3 +151,44 @@ one inconsistent component only under shape sharing. Consequently a
 structurally sufficient cut need not admit a simultaneous single-tag
 assignment. The Shop regression shows how two locally possible joins
 can force incompatible tags on one shared input.
+
+## Union widths and intervention budgets
+
+Run unions.rb with all four source roots. Each result is the union of
+its fixed tags and the sets supplied for its distinct external keys.
+Boolean literal tags are combined as before. With nonempty inputs of
+size at most c, fixed width f and k required keys, the individual minimum
+is max(1, f) and the maximum is f + ck. The latter assumes enough fresh
+tags and is attained simultaneously by disjoint inputs. Individual minima
+need not be simultaneous. No cardinality cap is asserted for Ruby.
+
+For c = 1 the worst widths 1 through 5 occur at 596, 134, 14, 5 and 1
+targets respectively. A width of one does not identify which tag occurs.
+An entirely open required key can add any tag, even under a positive
+width cap. Union.possible exhibits a singleton replacement. Union.stable
+shows the result is fixed once all needed inputs are supplied. For
+independently bounded inputs, Union.sufficientAndNecessary characterizes
+valid upper bounds without choosing exact assignments. The theorems are
+about union formulas, conditional on complete extraction.
+
+Connected components in the origin model have at most four required keys.
+Enumerate all subsets per component, then maximize the sum of scores over
+all budget splits between disjoint components and applications. Each
+covered target counts once. The optimization is exact for these formulas
+with unit cost per supplied key. Review costs and the feasibility of
+supplying real contracts are separate questions.
+
+| External keys supplied | Maximum additional targets with all inputs supplied |
+| ---: | ---: |
+| 1 | 5 |
+| 10 | 36 |
+| 40 | 104 |
+| 70 | 164 |
+| 100 | 215 |
+| 260 | 375 |
+| 697 | 750 |
+
+The 750 targets are the structural gain of the external intervention,
+not the entire application population. A supplied key is never counted
+as a target. The Shop test checks the budget curve against exhaustive
+enumeration with fresh disjoint tags.
