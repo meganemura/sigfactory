@@ -4134,3 +4134,23 @@ of seven assumes free values even for unrelated incoming calls.
 The latter gives no gain. A reassignment between calls invalidates
 identity, and even the same reference can be mutated. Neither trial
 changes the accepted baseline.
+
+### One expression occurrence across slot kinds
+
+Run assignment_overlap.rb. Associate the same Prism leaf object
+with exits, instance writes, matched actuals and depth-zero reads of
+formal names. Require at least two slot kinds in the fixed targets,
+then retain only rows with a direct stop. Grant each entire stopped
+row as an optimistic screen.
+
+| Kind | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Union | 159 | 1517 | 1225 | 363 |
+| Parameters | 71 | 1424 | 1152 | 329 |
+| Returns | 45 | 1346 | 1054 | 278 |
+| Fields | 43 | 1339 | 1067 | 281 |
+
+This matches an occurrence, not repeated source text. It still
+overcounts reassigned formals, nested scopes and alternate exits.
+One shared value does not force equality of whole-slot types when
+either side has independent inputs.
