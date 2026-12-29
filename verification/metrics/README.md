@@ -37,7 +37,7 @@ checked_on: [writebook]
 
 `calls` names the methods to count by name; `call_suffixes` counts every method that ends with a suffix, such as `_path`.
 `lean` lists each model by filename without the `.lean` extension. New models belong in the [contract folder](../contracts/README.md).
-When you check a contract against a target's own calls, add the target name (for example, `codetriage`, `writebook`, or `lobsters`) to `checked_on` in the same commit.
+When you check a contract against a target's own calls ([what counts](features/README.md)), add the target name (for example, `codetriage`, `writebook`, or `lobsters`) to `checked_on` in the same commit.
 A name is not a receiver: `find` on an Array counts as a finder call, and ERB is not read.
 
 ## Run it by hand
