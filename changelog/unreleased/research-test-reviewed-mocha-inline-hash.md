@@ -1,0 +1,1 @@
+- Draft checks recognize a single method and result written together in Mocha calls such as `stubs(label: nil)`.

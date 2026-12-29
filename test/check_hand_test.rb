@@ -664,6 +664,9 @@ class CheckHandTest < Minitest::Test
       results = CheckHand.stub_claims(claims, {})
       assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, results).first)
       assert_empty CheckHand.draft_sources(root, root, nil, [path], false, results).first
+      inline = "Parcel.stubs(label: nil)\nParcel.label\n"
+      File.write(File.join(root, path), inline)
+      assert_equal({ path => inline }, CheckHand.draft_sources(root, root, nil, [path], true, results).first)
     end
   end
 
@@ -749,6 +752,13 @@ class CheckHandTest < Minitest::Test
     end
     assert_equal 1, review.call(expectation, expected_calls).size
     assert_equal 1, review.call(expectation.sub(":label", '"label"'), expected_calls).size
+    inline = source.sub("stubs(:label).returns(nil)", "stubs(label: nil)")
+    assert_equal 1, review.call(inline, calls).size
+    assert_equal 1, review.call(inline.sub("stubs(label: nil)", 'expects({ "label" => nil })'), expected_calls).size
+    assert_empty review.call(inline.sub("label: nil", "label: nil, tag: nil"), calls)
+    assert_empty review.call(inline.sub("label: nil", "**values"), calls)
+    assert_empty review.call(inline.sub("label: nil", "label: fetch"), calls)
+    assert_empty review.call(inline, calls, "String?")
     assert_equal 1, review.call(source.sub(":label", '"label"'), calls).size
     assert_empty review.call(source.sub(":label", '"other"'), calls)
     assert_empty review.call(source.sub(":label", '"label".to_s'), calls)

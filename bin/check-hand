@@ -1884,6 +1884,28 @@ module CheckHand
     write.value if stub_literal?(write.value)
   end
 
+  # A single method and its result may be supplied together. Multiple
+  # entries can replace one another, even with differently spelled keys.
+  def mocha_values(entry, setup)
+    args = entry.arguments&.arguments
+    return unless args&.one?
+
+    name = args.first
+    if entry.equal?(setup)
+      return unless name.is_a?(Prism::HashNode) || name.is_a?(Prism::KeywordHashNode)
+      pair = name.elements.first
+      return unless name.elements.one? && pair.is_a?(Prism::AssocNode)
+
+      name = pair.key
+      values = [pair.value]
+    else
+      values = setup.arguments&.arguments
+    end
+    return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+    [name.unescaped, values]
+  end
+
   # Mocha's stubs and expects return untyped. Require the declaration on
   # the same receiver and a read before any intervening statement.
   def mocha_reviews(path, tree, sites, claims)
@@ -1900,8 +1922,8 @@ module CheckHand
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         next if local && !local.depth.zero?
         setup, read, following = body.drop(local ? 1 : 0)
-        next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
-        entry = setup.receiver
+        next unless setup.is_a?(Prism::CallNode) && %i[returns stubs expects].include?(setup.name)
+        entry = setup.name == :returns ? setup.receiver : setup
         expected = nil
         once = false
         # Mocha allows either order. Leave any unsupported modifier in
@@ -1949,14 +1971,9 @@ module CheckHand
         next if expected && expected != given
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
         next unless entry.receiver&.slice == read.receiver.slice
-        names = entry.arguments&.arguments
-        next unless names&.one?
-        next unless names.first.is_a?(Prism::SymbolNode) || names.first.is_a?(Prism::StringNode)
-
-        name = names.first.unescaped
-        next if name != read.name.to_s && (expected || !given.empty?)
-        values = setup.arguments&.arguments
+        name, values = mocha_values(entry, setup)
         next if !values || values.empty?
+        next if name != read.name.to_s && (expected || !given.empty?)
         sequence = values.size > 1
         if sequence
           next unless entry.name == :stubs && !local && read.equal?(body[1])
@@ -2129,7 +2146,7 @@ module CheckHand
       if check_tests
         noted = example_text(dir, path, written)
         stubs[path] = text if noted != written && !results.empty? && text.include?("receive")
-        if path.start_with?("test/") && !results.empty? && text.include?("returns")
+        if path.start_with?("test/") && !results.empty?
           stubs[path] = text if text.include?("stubs") || text.include?("expects")
         end
         written = noted
