@@ -1603,3 +1603,24 @@ covered read. These assumptions cover 204 reads touching 41 fields
 and 128 methods. Adding zero to four other writer assumptions gives
 maxima 204, 251, 259, 269 and 273. This is a structural review budget,
 not proof of label validity or a count of newly typed slots.
+
+### Where the best pair goes
+
+Run chain/read_roles.rb with the same four alternating pairs of roots.
+Classify the selected lexical reads by immediate use. The 176 reads
+touch 107 methods and 28 fields. There are 77 positional and 14 keyword
+arguments, 63 ordinary receivers, six safe receivers, two negations,
+one field assignment, four short circuits, seven conditions and two
+other pair values. Of 91 arguments, 23 match lexical formal shapes,
+53 need receiver resolution, 14 lack a local destination and one has
+complex formals. The best singleton covers 38 receivers and nine
+arguments but neither field has an original graph row.
+
+The pair has eight represented fields in the original graph. Replaying
+a synthetic common label reaches six parameters and one field, all
+through identity inputs. On the expanded graph, 12 fields overlap the
+earlier 13-field group and reach 24 slots. One field outside this
+selection reaches the remaining slot. The other 16 selected fields
+have no row even after insertion. These are field-level probes that
+can reuse other occurrences of the same field. They do not discharge
+the seven holds or establish dispatch and write coverage.
