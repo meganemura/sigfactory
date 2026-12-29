@@ -4,6 +4,19 @@ require "minitest/autorun"
 require_relative "nominal_arguments"
 
 class NominalArgumentsTest < Minitest::Test
+  def test_rest_boundaries
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("take(value, false)",formal: "x, *r").facts[id]
+    assert_equal Set["::Integer"],infer("take(false, nil, value)",formal: "a, *r, x").facts[id]
+    assert_equal Set["nil"],infer("take(value)",formal: "x = nil, *r, z").facts[id]
+    assert_equal Set["::Integer"],infer("take(1, x: value, y: false)",formal: "*r, x:, **kw").facts[id]
+    assert_nil infer("take(value)",formal: "a, *r, x").facts[id]
+    assert_nil infer("take(*args)",formal: "*r, x").facts[id]
+    assert_nil infer("take(y: false)",formal: "x:, **kw").facts[id]
+    assert_nil infer("take(value)",formal: "*x").facts[id]
+    assert_nil infer("take(x: value)",formal: "**x").facts[id]
+  end
+
   def test_defaults
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer","nil"],infer("s = self; s.take; s.take(value)",formal: "x = nil").facts[id]

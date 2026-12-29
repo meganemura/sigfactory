@@ -4,14 +4,22 @@ require_relative "hidden"
 
 module Chain
   class Binding < Hidden
-    def self.match(params, call)
-      return :complex_formals if params.rest || params.keyword_rest || params.block || !params.posts.empty?
+    def self.match(params, call, expand_rest: false)
+      return :complex_formals if params.block
+      if expand_rest
+        return :forwarded if params.keyword_rest && !params.keyword_rest.is_a?(Prism::KeywordRestParameterNode)
+        return :destructuring unless params.posts.all? { Prism::RequiredParameterNode === _1 }
+        names = params.compact_child_nodes.filter_map { |n| n.name if n.respond_to?(:name) }
+        return :duplicate unless names.uniq.size == names.size
+      elsif params.rest || params.keyword_rest || !params.posts.empty?
+        return :complex_formals
+      end
       return :destructuring unless params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) }
       return :complex_call if call.block || call.safe_navigation? || call.attribute_write?
       args = (call.arguments&.arguments || []).dup
       kw = {}
       if args.last.is_a?(Prism::KeywordHashNode)
-        return :hash_conversion if params.keywords.empty?
+        return :hash_conversion if params.keywords.empty? && !params.keyword_rest
         args.pop.elements.each do |pair|
           return :dynamic_keyword unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
           key = pair.key.unescaped.to_sym
@@ -21,9 +29,12 @@ module Chain
       end
       return :forwarded if args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
       positional = params.requireds + params.optionals
+      return :arity if args.size < params.requireds.size + params.posts.size
+      tail = params.posts.map(&:name).zip(args.pop(params.posts.size)).to_h
+      args = args.take(positional.size) if params.rest
       return :arity unless args.size.between?(params.requireds.size, positional.size)
-      return :unknown_keyword unless (kw.keys - params.keywords.map(&:name)).empty?
-      supplied = positional.map(&:name).zip(args).to_h.compact.merge(kw)
+      return :unknown_keyword unless params.keyword_rest || (kw.keys - params.keywords.map(&:name)).empty?
+      supplied = positional.map(&:name).zip(args).to_h.compact.merge(kw.slice(*params.keywords.map(&:name)))
       (positional + params.keywords).to_h do |param|
         if supplied.key?(param.name)
           [param.name, [:actual, supplied.fetch(param.name)]]
@@ -32,7 +43,7 @@ module Chain
         else
           return :missing_keyword
         end
-      end
+      end.merge(tail.transform_values { |arg| [:actual,arg] })
     end
 
     def build

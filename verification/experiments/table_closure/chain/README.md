@@ -8426,3 +8426,15 @@ arms prevent publication. Among 217 unresolved unpaid slots, first stops
 were absent names (87), shape (37), receiver (32), context (31),
 constructors (16), lookup (7), actual value (4) and other (3).
 No new typed results at 393 decisions.
+
+### 489 — Fixed slots around rest arguments
+
+Only the nominal pass opts into extended binding. Reserve trailing required
+slots from the right before assigning optional arguments. Extra literal
+keywords can flow past named slots into keyword rest. Neither rest container
+is inferred. Splat, forwarding, duplicate names and ambiguous hash conversion
+remain barriers. On four apps the 217 shape stops now split into absent 87,
+shape 35, receiver 33, context 31, constructor 16, lookup 7, actual 5 and
+other 3. Neither newly matched slot yielded a type. At 393 decisions the
+original and fixed-definition totals remain 1300/1028/262 and 1311/1039/263
+(all, excluding action returns, currently untyped). No new product comparisons.

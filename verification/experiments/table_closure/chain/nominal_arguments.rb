@@ -66,8 +66,8 @@ module Chain
               @barriers[id] = :shape
               # A block occupies no positional slot. Keep splat and keyword checks.
               throw :unknown if call.attribute_write? || p == params.block
-              bindings = Binding.match(params.copy(block: nil),call.copy(block: nil,flags: 0))
-              throw :unknown unless Hash === bindings
+              bindings = Binding.match(params.copy(block: nil),call.copy(block: nil,flags: 0),expand_rest: true)
+              throw :unknown unless Hash === bindings && bindings.key?(p.name)
               @barriers[id] = :receiver
               recv = call.receiver
               types = if !recv || Prism::SelfNode === recv
