@@ -667,3 +667,69 @@ Next, do opaque calls on these paths obscure a fixed result even
 when the receiver is known? Track the six repeated reads in the
 last control and vary one result relation at a time. Separate
 missing correlations from unrelated free tail alternatives.
+
+## Can changing one call relation explain the six repeated reads?
+
+Use the six methods from the previous identity stress control and the
+same four private roots. Vary one syntactic call at a time. Keep the
+other simple calls as identity, then repeat with those calls free.
+Opaque calls have a single unrestricted input category. A simple call
+has seven possible receiver labels. Every input must admit a result.
+
+```sh
+ruby -Ilib "$b/call_tables.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+### Exact test for a single site
+
+Let B contain complete result types from paths bypassing the site.
+Evaluate a table with only one pair (x,y) enabled and collect the
+complete result types, including B. For a target T retain the pair
+exactly when that collection is a subset of {T}. The empty set passes
+this check. Require a nonempty retained row for each x and at least
+one complete witness after joining the rows.
+
+This gives the largest admissible table for T. Each modeled path
+consults this site at most once, so its witness uses either no pair
+or one pair. The union over the enabled pairs therefore recovers all
+outcomes. Any total subtable preserves the bound. Local propagation
+is monotone under row deletion. If even the largest table is forward
+fixed, no total subtable can give an extra for T. The argument does
+not cover a site repeatedly invoked with shared state.
+
+### Results and controls
+
+The unchanged stress model has (a,b,c,d) = (0,0,6,0). Replacing
+identity calls with free results also gives (0,0,6,0). The following
+counts measure sensitivity to hypothetical tables, with no inferred
+application contracts.
+
+| Other simple calls | Multiple bypass types | No total table after row checks | Possible sites |
+|---|---:|---:|---:|
+| Identity | 15 | 8 | 8 |
+| Free | 17 | 6 | 8 |
+
+Of 31 sites in the identity comparison, eight admitted one target
+each. Six tables were forward fixed and two gave an extra bool at
+the same method. These eight separate interventions give (6,2,0,0).
+The two extras survive extending the domain with a fresh label while
+retaining every original allowed pair. Both lose fixation when every
+pair is allowed or the other calls are left free. Constant replacements
+can force agreement but remove the extra relative to forward evaluation.
+Recomputing all maximal tables with other calls free left zero extras.
+By method, three admit no fix at any tested site. With identity, two
+admit only forward fixes and one admits an extra. With free calls,
+all three fixable methods admit only forward fixes.
+
+In Shop use `(x && true) || (x.tag ? nil : false)` on nil, false
+and true. Exhaust all 343 tables with nonempty rows. Cartesian
+enumeration and the row test agree throughout. The two falsey inputs
+must exclude true from their output rows. Thus 3 × 3 × 7 tables
+fix bool. Of these 3 × 3 × 3 are forward fixed. The totals are
+(27,36,280,0). Adding true to the nil row supplies a counterexample.
+No dispatch or purity premise has been established for Ruby.
+
+Next, separate the bypass cases by whether two conflicting witnesses
+remain when opaque expressions take a single common value. This tests
+which conflicts depend on independent unknowns.
