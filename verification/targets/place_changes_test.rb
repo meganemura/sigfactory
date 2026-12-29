@@ -21,6 +21,23 @@ class PlaceChangesTest < Minitest::Test
     assert_equal [2, 0], inventory.compare(*signatures).values_at(:same_spelling, :changed_spelling)
   end
 
+  def test_void_transitions_follow_the_ordinary_counter_across_overloads
+    files = { "a.rb" => "class A; def f(x) = x; end" }
+    counter = Sigfactory::TypeBreakdown.new(files)
+    inventory = DeclarationCoverage::PlaceChanges.new(files)
+    rows = ["(Integer) -> String", "(Integer) -> void", "(Integer) -> void | (String) -> untyped",
+            "(String) -> untyped | (Integer) -> void", "(Integer) -> void | (String) -> String",
+            "(Integer) -> untyped", "(_Needs_label) -> _Needs_label", "(Integer) -> void | (String) -> void"]
+    signatures = rows.map { ["class A\n  def f: #{_1}\nend"] }
+    signatures.product(signatures).each do |a, b|
+      first = counter.measure(a).fetch(:results)
+      last = counter.measure(b).fetch(:results)
+      present = (first.fetch(:typed) + first.fetch(:interface)).positive?
+      expected = present && first.fetch(:void).zero? && last.fetch(:void).positive? ? 1 : 0
+      assert_equal expected, inventory.compare(a, b).fetch(:changed_to_void), [a, b].inspect
+    end
+  end
+
   def test_a_loss_and_a_gain_can_cancel_in_the_total
     inventory = DeclarationCoverage::PlaceChanges.new("a.rb" => "class A; def save(n); @n = n; end; end")
     first = ["class A\n  @n: Integer\n  def save: (untyped) -> String\nend"]

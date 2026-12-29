@@ -307,5 +307,7 @@ The report counts removed and added places separately, including how many
 were typed on their respective side. Only shared places can lose or gain
 a type. Among places typed in both runs, the report compares the sorted
 set of type spellings for each place. A change to void is a subset of
-changed spellings. Equal spelling does not establish equal meaning or
+changed spellings. As in the ordinary count, only concrete results
+decide whether the result is void. An untyped overload can change
+the spelling without changing that decision. Equal spelling does not establish equal meaning or
 dependencies, and the comparison does not check overload correlations.

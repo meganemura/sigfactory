@@ -35,8 +35,8 @@ end
 # Report only counts. The same spelling is no guarantee of the same proof.
 class DeclarationCoverage::PlaceChanges < Sigfactory::TypeBreakdown
   def compare(before, after)
-    first = snapshot(before)
-    last = snapshot(after)
+    first, before_void = snapshot(before)
+    last, after_void = snapshot(after)
     shared = first.keys & last.keys
     typed = shared.select { first[_1] && last[_1] }
     changed = typed.reject { first[_1] == last[_1] }
@@ -50,7 +50,7 @@ class DeclarationCoverage::PlaceChanges < Sigfactory::TypeBreakdown
       gained: shared.count { !first[_1] && last[_1] },
       stayed_untyped: shared.count { !first[_1] && !last[_1] },
       same_spelling: typed.size - changed.size, changed_spelling: changed.size,
-      changed_to_void: changed.count { last[_1] == ["void"] }
+      changed_to_void: changed.count { after_void.include?(_1) && !before_void.include?(_1) }
     }
   end
 
@@ -70,7 +70,10 @@ class DeclarationCoverage::PlaceChanges < Sigfactory::TypeBreakdown
     end
     raise "inconsistent place inventory" unless rows.size == counts[:total][:total] && rows.values.count(nil) == missing.size
 
-    rows
+    # An untyped overload still contributes to the spelling, but only
+    # concrete results determine whether callers are to ignore the value.
+    ignored = rows.keys.select { |key, slot| !slot && void?(@functions.fetch(key, [])) }.to_set
+    [rows, ignored]
   end
 
   def slots(key, shapes, mappings)
