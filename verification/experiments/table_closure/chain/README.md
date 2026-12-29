@@ -485,3 +485,29 @@ All six newly unblocked targets could be reached individually from a
 single producer with types erased. No new typed target was obtained
 from source closure or by restoring eligible simple reference inputs
 one at a time on those dependencies in the earlier pilot.
+
+## What does the consumer need from an array?
+
+Run arrays.rb and map_join.rb with a source root and generated project.
+On the earlier inventories, nine unresolved slots had an exact simple
+array element reference. Eight single restorations had no effect. One
+recovered another reference slot by ordinary forwarding. Restoring all
+nine together yielded zero additional targets. Of 92 syntactic chains
+only four started at a modeled receiver slot. Other starts were nested
+calls (32), calls with blocks (25), external calls (11), literal arrays
+(4), locals (2) and other syntax (14). The names do not establish array
+dispatch. A normal indexed read, first or last on a modeled array retains
+the missing alternative. The Lean list model proves optional lookup and
+mapped lookup for natural indices, including empty and past-end cases.
+It does not model mutation or Ruby dispatch.
+
+A separate experiment asks only for the intermediate shape needed by
+join. Seventeen map-to-join sites met the syntax filter. Assuming map
+produces an array on normal completion, the block cannot replace the
+result and join returns a string, 14 additional conditional slots closed.
+Five matched reference tags and nine were unchecked. No gain propagated
+beyond the direct sites. Neither intermediate arrays nor their elements
+are counted as new types. Arrays.consume proves composition given both
+contracts and the intermediate state. Neither contract follows from the
+message name. Forwarded blocks other than symbols, syntactic breaks and
+safe navigation are excluded.
