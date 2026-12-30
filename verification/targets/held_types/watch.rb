@@ -24,6 +24,7 @@ module HeldTypes
   LOOK = 500
 
   CLASS = Kernel.instance_method(:class)
+  KIND = Kernel.instance_method(:is_a?)
   NAME = Module.instance_method(:name)
   IS = Module.instance_method(:===)
   RESPOND = Kernel.instance_method(:respond_to?)
@@ -274,6 +275,8 @@ module HeldTypes
     @files = {}
     @owners = {}.compare_by_identity
     @variables = {}.compare_by_identity
+    @above = {}.compare_by_identity
+    @modules = {}.compare_by_identity
     @readers = Hash.new { |all, name| all[name] = [] }
     ROWS.each_key { |id| kind, owner, name = id.split(" ", 3); @readers[owner] << [name.to_sym, id] if kind == "variable" && ROWS[id]["shape"] }
     # A reader that Ruby made shows no call to a trace: its variable answers for it.
@@ -299,7 +302,7 @@ module HeldTypes
         flying.clear if frames.empty?
         key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
-        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil])
+        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil, tp.self])
         return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
 
         fits = row["overloads"]
@@ -405,8 +408,8 @@ module HeldTypes
         left(before)
         me = tp.self
         variables(me)
-        # An object that another initialize goes on to fill is not looked at yet.
-        unset(me) unless frames.any? { _1[0] == :initialize }
+        # An object that its own initialize goes on to fill is not looked at yet.
+        unset(me) unless frames.any? { _1[0] == :initialize && _1[3].equal?(me) }
         value = tp.return_value
         row = ROWS["result #{owner(tp.defined_class)}#{tp.callee_id}"] or return
         # Ruby gives nil for a def that a raise left, which is no result.
@@ -430,13 +433,12 @@ module HeldTypes
       def variables(me)
         return if Module === me
 
-        klass = CLASS.bind_call(me)
-        held_of(klass).each do |variable, id, types, reader|
+        held_of(me).each do |variable, id, types, reader|
           next unless HAS.bind_call(me, variable)
 
           value = IVAR.bind_call(me, variable)
           Tally.put(id, value, types, me)
-          Tally.put(reader[0], value, reader[1], me) if reader
+          Tally.put(reader[0], value, reader[1], me, result: true) if reader
         end
       end
 
@@ -446,7 +448,7 @@ module HeldTypes
       def unset(me)
         return if Module === me
 
-        held_of(CLASS.bind_call(me)).each do |variable, id, types, reader|
+        held_of(me).each do |variable, id, types, reader|
           next if HAS.bind_call(me, variable)
 
           Tally.row(id)["unset"] += 1 if types.all? { Judge.ask(nil, _1, me) == :no }
@@ -454,21 +456,39 @@ module HeldTypes
         end
       end
 
-      def held_of(klass)
-        @variables[klass] ||= klass.ancestors.flat_map { |above| (name = NAME.bind_call(above)) && @readers.key?(name) ? @readers[name].map { |variable, id| [variable, id, [ROWS[id]["shape"]], reader(above, name, variable)] } : [] }
+      # A module may come to one object by extend, or to a class once its
+      # objects are there, so the ancestors kept for a class do not say it.
+      def held_of(me)
+        klass = CLASS.bind_call(me)
+        above = @above[klass] ||= klass.ancestors.to_h { [_1, true] }.compare_by_identity
+        kept = @variables[klass] ||= above.keys.flat_map { variables_in(_1) }
+        late = @modules.keys.select { !above.key?(_1) && KIND.bind_call(me, _1) }
+        late.empty? ? kept : kept + late.flat_map { @variables[_1] ||= variables_in(_1) }
       end
+
+      def variables_in(above)
+        name = NAME.bind_call(above)
+        return [] unless name && @readers.key?(name)
+
+        @readers[name].map { |variable, id| [variable, id, [ROWS[id]["shape"]], reader(above, name, variable)] }
+      end
+
+      def opened(space) = (@modules[space] = true if !(Class === space) && @readers.key?(NAME.bind_call(space)))
 
       def reader(klass, owner, variable)
         name = variable.to_s.delete_prefix("@").to_sym
         id = @made[[owner, name]] or return
         return unless klass.method_defined?(name) || klass.private_method_defined?(name)
 
-        [id, ROWS[id]["overloads"].map { _1["result"] }] if RubyVM::InstructionSequence.of(klass.instance_method(name)).nil?
+        # An alias keeps the name of the reader it stands for, which reads another variable.
+        body = klass.instance_method(name)
+        [id, ROWS[id]["overloads"].map { _1["result"] }] if body.original_name == name && body.source_location && RubyVM::InstructionSequence.of(body).nil?
       end
 
       def start
-        TracePoint.new(:call, :return, :raise, :rescue) do |tp|
+        TracePoint.new(:call, :return, :raise, :rescue, :class) do |tp|
           case tp.event
+          when :class then opened(tp.self) unless tp.self.singleton_class?
           when :raise then raised(tp.raised_exception)
           when :rescue then rescued(tp.raised_exception)
           else

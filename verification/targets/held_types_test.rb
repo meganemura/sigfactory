@@ -658,6 +658,209 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # Readers that Ruby makes, on objects of every kind.
+  READERS = {
+    "app/order.rb" => <<~'RUBY',
+      class Card
+        attr_reader :size
+        def initialize(size = nil)
+          @size = size if size
+        end
+      end
+      class Shop
+        def initialize = @seen = Card.new.size.inspect
+        def seen = @seen
+      end
+      class CardApart
+        attr_reader :size
+        def initialize(size = nil)
+          @size = size if size
+        end
+      end
+      class ShopApart
+        def open = CardApart.new.size.inspect
+      end
+      class Node
+        attr_reader :size, :inner
+        def initialize(size, inner = false)
+          @size = size if size
+          @inner = Node.new(nil).size.inspect if inner
+        end
+      end
+      module Sized
+        attr_reader :size
+        def fill(size) = (@size = size; true)
+      end
+      class Included
+        include Sized
+        def initialize = @size = 1
+      end
+      class Taker
+        def initialize = @size = 1
+      end
+      module SizedApart
+        attr_reader :size
+        def fill(size) = (@size = size; true)
+      end
+      class IncludedApart
+        include SizedApart
+        def initialize = @size = 1
+      end
+      class TakerApart
+        include SizedApart
+        def initialize = @size = 1
+      end
+      module Late
+        attr_reader :size
+        def fill(size) = (@size = size; true)
+      end
+      class LateHome
+        include Late
+        def initialize = @size = 1
+      end
+      class LateTaker
+        def initialize = @size = 1
+      end
+      class Renamed
+        attr_reader :total
+        alias size total
+        def initialize = (@size = 1; @total = "x")
+      end
+      class RenamedApart
+        attr_reader :size
+        def initialize = (@size = "x"; @total = 1)
+      end
+      class Twice
+        attr_reader :size
+        def initialize = @size = 1
+      end
+      class TwiceApart
+        def initialize = @size = 1
+        def size = @size
+      end
+      class RenamedRight
+        attr_reader :total
+        alias size total
+        def initialize = (@size = 1; @total = "x")
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Card
+        @size: ::Integer
+        def initialize: (?::Integer? size) -> void
+        def size: () -> ::Integer
+      end
+      class Shop
+        @seen: ::String
+        def initialize: () -> void
+        def seen: () -> ::String
+      end
+      class CardApart
+        @size: ::Integer
+        def initialize: (?::Integer? size) -> void
+        def size: () -> ::Integer
+      end
+      class ShopApart
+        def open: () -> ::String
+      end
+      class Node
+        @size: ::Integer
+        @inner: ::String?
+        def initialize: (::Integer? size, ?bool inner) -> void
+        def size: () -> ::Integer
+        def inner: () -> ::String?
+      end
+      module Sized
+        @size: ::Integer
+        def size: () -> ::Integer
+        def fill: (untyped size) -> bool
+      end
+      class Included
+        include ::Sized
+        def initialize: () -> void
+      end
+      class Taker
+        def initialize: () -> void
+      end
+      module SizedApart
+        @size: ::Integer
+        def size: () -> ::Integer
+        def fill: (untyped size) -> bool
+      end
+      class IncludedApart
+        include ::SizedApart
+        def initialize: () -> void
+      end
+      class TakerApart
+        include ::SizedApart
+        def initialize: () -> void
+      end
+      module Late
+        @size: ::Integer
+        def size: () -> ::Integer
+        def fill: (untyped size) -> bool
+      end
+      class LateHome
+        include ::Late
+        def initialize: () -> void
+      end
+      class LateTaker
+        def initialize: () -> void
+      end
+      class Renamed
+        @size: ::Integer
+        @total: ::String
+        def total: () -> ::String
+        def size: () -> ::Integer
+        def initialize: () -> void
+      end
+      class RenamedApart
+        @size: ::String
+        @total: ::Integer
+        def size: () -> ::Integer
+        def initialize: () -> void
+      end
+      class Twice
+        @size: ::Integer
+        def initialize: () -> void
+        def size: () -> ::String | () -> ::Integer
+      end
+      class TwiceApart
+        @size: ::Integer
+        def initialize: () -> void
+        def size: () -> ::String | () -> ::Integer
+      end
+      class RenamedRight
+        @size: ::Integer
+        @total: ::String
+        def total: () -> ::String
+        def size: () -> ::String
+        def initialize: () -> void
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def test_all
+          assert_equal 1, Card.new(1).size
+          assert_equal "nil", Shop.new.seen
+          assert_equal 1, CardApart.new(1).size
+          assert_equal "nil", ShopApart.new.open
+          assert_equal "nil", Node.new(1, true).inner
+          Included.new.fill(1)
+          t = Taker.new.extend(Sized); t.fill("x"); assert_equal "x", t.size
+          IncludedApart.new.fill(1); t = TakerApart.new; t.fill("x"); assert_equal "x", t.size
+          LateHome.new.fill(1); LateTaker.new
+          LateTaker.include(Late); t = LateTaker.new; t.fill("x"); assert_equal "x", t.size
+          assert_equal "x", Renamed.new.size; assert_equal "x", RenamedApart.new.size
+          Twice.new.size; TwiceApart.new.size
+          assert_equal "x", RenamedRight.new.size
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -672,6 +875,7 @@ class HeldTypesTest < Minitest::Test
       run!(spoil ? { "HELD_SPOIL" => "1" } : {}, "#{TOOLS}/plan.rb", root, "#{root}/plan.json", chdir: Dir.pwd)
       run!({ "HELD_PLAN" => "#{root}/plan.json", "HELD_OUT" => "#{root}/tally" }, "-r#{TOOLS}/watch.rb", "test/order_test.rb", chdir: root)
       @totals = run!({}, "#{TOOLS}/report.rb", "#{root}/plan.json", "#{root}/tally", "--places", "#{root}/places.tsv", chdir: root)
+      assert_match(/ trouble: 0$/, @totals)
       File.readlines("#{root}/places.tsv", chomp: true).to_h { |line| (said, by, _, id, _, _, never) = line.split("\t"); [id, [said, by, never.to_s]] }
     end
   end
@@ -737,6 +941,12 @@ class HeldTypesTest < Minitest::Test
     assert_equal ["Order#after_body", "Order#after_default", "parameter Order#shifted_apart place:0", "variable DeskSet @size", "variable SwapStays @size"], verdicts["broke"]
     assert_equal ["Base#size", "Card#size", "CardTouched#size", "Cleared#size"], verdicts["partly"]
     assert_match(/had not set when a method of it ran: 8$/, @totals)
+  end
+
+  def test_a_reader_answers_for_its_own_variable_on_every_object
+    verdicts = places(READERS).select { |id, _| id.start_with?("result ") && id.end_with?("#size") }.group_by { |_, (verdict, *)| verdict }.transform_values { |rows| rows.map { _1[0][/\S+(?=#)/] }.sort }
+
+    assert_equal({ "partly" => %w[Card CardApart Node Twice TwiceApart], "broke" => %w[Late RenamedApart Sized SizedApart], "unreached" => %w[Renamed RenamedRight] }, verdicts)
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
