@@ -2525,7 +2525,7 @@ module Sigfactory
       asked = waiting.filter_map { |one| (found = callers.asked(one, calls)) && [one, *found] } #: Array[[HandedNils::Taken, Hash[String, Array[FilteredLists::place]], Array[HandedNils::Probe]]]
       # No nil at any caller, though the type holds one: it comes from
       # elsewhere, unless an earlier round took it away.
-      asked = asked.reject { |_, _, probes| probes.empty? } if settled.empty?
+      asked = asked.reject { |one, _, probes| probes.empty? && one.beside.nil? } if settled.empty?
       return [] if asked.empty?
 
       places = asked.flat_map { |_, found, _| found.to_a }.group_by(&:first).transform_values { |rows| rows.flat_map(&:last) }

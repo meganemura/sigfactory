@@ -23,6 +23,11 @@ module Sigfactory
   # value, so the reads of the variable in the class, and of its
   # `attr_reader`, are read so too.
   #
+  # A read in the default of another parameter runs only for the callers that
+  # leave that one out, so only they are asked:
+  #
+  #     def ship(order, label: order.note.strip)
+  #
   # The type of the parameter stays as it is: the test may be one that holds
   # only while nothing else changes the rows of a table in between.
   #
@@ -47,12 +52,14 @@ module Sigfactory
 
       attr_reader refused(): bool
 
-      def self.new: (String path, String name, String parameter, Integer? index, Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode] reads, Array[String] asks, bool refused) -> instance
-                  | (path: String, name: String, parameter: String, index: Integer?, reads: Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode], asks: Array[String], refused: bool) -> instance
+      attr_reader beside(): [ String, Integer? ]?
 
-      def self.members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused ]
+      def self.new: (String path, String name, String parameter, Integer? index, Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode] reads, Array[String] asks, bool refused, [ String, Integer? ]? beside) -> instance
+                  | (path: String, name: String, parameter: String, index: Integer?, reads: Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode], asks: Array[String], refused: bool, beside: [ String, Integer? ]?) -> instance
 
-      def members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused ]
+      def self.members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused, :beside ]
+
+      def members: () -> [ :path, :name, :parameter, :index, :reads, :asks, :refused, :beside ]
     end
 
     # A call written at a caller.
@@ -126,12 +133,26 @@ module Sigfactory
     def self.refused?: (Probe, Array[Diagnostic]) -> bool
 
     # A value that is no nil in place of each read of the parameter, and of
-    # the variable that keeps it.
+    # the variable that keeps it. In a default the value has to tell the
+    # checker nothing of the parameter itself: the body runs for the callers
+    # that pass the other one too, and they may hand on the nil.
     # @rbs one: Taken
     # : (Taken) -> Array[FilteredLists::place]
     def self.edits: (Taken) -> Array[FilteredLists::place]
 
     private
+
+    # The type of what a call hands on for the parameter.
+    # @rbs one: Taken
+    # @rbs row: Parameters::Call
+    # : (Taken, Parameters::Call) -> String?
+    def given: (Taken, Parameters::Call) -> String?
+
+    # Whether a call leaves out the parameter whose default holds the reads.
+    # @rbs one: Taken
+    # @rbs row: Parameters::Call
+    # : (Taken, Parameters::Call) -> bool
+    def left_out?: (Taken, Parameters::Call) -> bool
 
     # @rbs type: String
     # : (String) -> bool
@@ -161,12 +182,22 @@ module Sigfactory
     # : (Prism::DefNode, String) -> (Integer | :keyword | nil)
     def placed: (Prism::DefNode, String) -> (Integer | :keyword | nil)
 
+    # The methods that the rows refuse, the most frequent first.
+    # @rbs rows: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Array[String]
+    def names: (Array[Diagnostic]) -> Array[String]
+
+    # The default of each parameter, with the parameter's name and its place.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[[[String, Integer?], Prism::Node]]
+    def defaults: (Prism::DefNode) -> Array[[ [ String, Integer? ], Prism::Node ]]
+
     # The reads of the parameter, and nil where the def gives the name
     # another value, or reads it in a shape that no expression can take.
-    # @rbs node: Prism::DefNode
+    # @rbs node: Prism::Node?
     # @rbs name: String
-    # : (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
-    def reads: (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
+    # : (Prism::Node?, String) -> Array[Prism::LocalVariableReadNode]?
+    def reads: (Prism::Node?, String) -> Array[Prism::LocalVariableReadNode]?
 
     # The reads, in the class's body in this file, of the variable that
     # `initialize` puts the parameter in, where no other code of the app
