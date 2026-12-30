@@ -1,0 +1,1 @@
+- `sigfactory check` keeps what a successful `save` says of an instance variable behind a call on a class or on the record itself, as `Receipt.create(order: @order)` in an action `create`. It took each call of a method's name for one on the controller, and refused `@order.customer.name` behind it.
