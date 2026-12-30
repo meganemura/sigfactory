@@ -580,13 +580,18 @@ module HeldTypes
         when :raise then raised(tp.raised_exception)
         when :rescue then rescued(tp.raised_exception)
         else
-          return unless own?(tp.path) && tp.defined_class
+          return unless tp.defined_class
+
+          if ModelReaders::NAMES.key?(tp.callee_id)
+            tp.event == :call ? ModelReaders.called(tp) : ModelReaders.returned(tp)
+          end
+          return unless own?(tp.path)
 
           tp.event == :call ? called(tp) : returned(tp)
         end
       rescue StandardError => e
         # What a signal's trap raised in here is the app's own.
-        raise unless e.backtrace&.first.to_s.start_with?(__FILE__)
+        raise unless e.backtrace&.first.to_s.start_with?(__dir__)
 
         Tally.trouble(e)
       end
@@ -620,6 +625,7 @@ module HeldTypes
   end
 end
 
+require_relative "model_readers"
 HeldTypes::Tally.test = "boot"
 # Registered ahead of the test framework's own, so that it runs behind the
 # tests, in a forked worker too.

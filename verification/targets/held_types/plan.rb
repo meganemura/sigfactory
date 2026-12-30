@@ -8,6 +8,7 @@
 # denominator of the typed share. It reads text alone and runs no code of the app.
 require "json"
 require "rbs"
+require_relative "model_places"
 require File.join(ENV.fetch("SIGFACTORY_ROOT") { File.expand_path("../../..", __dir__) }, "verification/targets/declaration_coverage")
 
 module HeldTypes
@@ -75,7 +76,7 @@ module HeldTypes
 
   # The places of TypeBreakdown, each with the overloads written for it.
   class Places < Sigfactory::TypeBreakdown
-    def list(environment, files, hand)
+    def list(environment, files, hand, models = [])
       shapes = Shapes.new(environment)
       written = { "derived" => empty, "hand" => empty }
       returns = Set.new
@@ -97,7 +98,9 @@ module HeldTypes
         method_rows(key, forms, written, returns, needing, names, shapes)
       end
       rows += beside.map { _1.merge("beside" => true) }
-      { "places" => rows, "interfaces" => shapes.interfaces, "above" => shapes.above }
+      sources = environment.each_rbs_source.filter_map { |source| (by = hand.call(source.buffer.name.to_s)) && [by, source.declarations] }
+      made = ModelPlaces.new(models, own, shapes, method(:concrete?)).list(sources)
+      { "places" => rows, "models" => made, "interfaces" => shapes.interfaces, "above" => shapes.above }
     end
 
     private
@@ -186,6 +189,12 @@ module HeldTypes
     found.uniq
   end
 
+  # The models of the booted app with their columns and associations.
+  def self.models(root)
+    path = File.join(root, Sigfactory::Workspace::FACTS)
+    File.file?(path) ? JSON.parse(File.read(path)).fetch("models", []) : []
+  end
+
   def self.environment(root)
     loader = RBS::EnvironmentLoader.new
     path = File.join(root, Sigfactory::Workspace::FACTS)
@@ -203,7 +212,7 @@ if $PROGRAM_NAME == __FILE__
   own = File.join(root, "sig", "")
   origin = ->(path) { path.start_with?(hand) ? "hand" : (path.start_with?(own) ? "derived" : nil) }
   files = DeclarationCoverage.sources(root)
-  plan = HeldTypes::Places.new(files).list(HeldTypes.environment(root), files, origin)
+  plan = HeldTypes::Places.new(files).list(HeldTypes.environment(root), files, origin, HeldTypes.models(root))
   # A check of the watcher itself: with every type a wrong one, each place that
   # the run reaches has to break.
   if ENV["HELD_SPOIL"]
@@ -212,8 +221,10 @@ if $PROGRAM_NAME == __FILE__
       row["overloads"]&.each { |fit| fit["result"] = wrong; fit["slots"].transform_values! { wrong } }
       row["shape"] &&= wrong
     end
+    plan["models"].each { |row| row["shapes"].map! { wrong } }
   end
   File.write(out, JSON.generate(plan.merge("root" => root, "jumps" => HeldTypes.jumps(files, root))))
   counted = plan["places"].reject { _1["beside"] }
   puts "#{counted.size} places: #{counted.map { _1.values_at("by", "kind").join(" ") }.tally.sort.to_h}"
+  puts "#{plan["models"].size} types of columns and associations: #{plan["models"].map { _1.values_at("group", "kind").join(" ") }.tally.sort.to_h}"
 end
