@@ -1691,6 +1691,17 @@ module Sigfactory
     # : () -> Array[Hash[Symbol, String?]]
     def self.load_hooks: () -> Array[Hash[Symbol, String?]]
 
+    # A load hook that the checked code gives a block, as sigfactory asks
+    # about it: `::<on_load:active_record>`.
+    HOOKED: Regexp
+
+    # The references with the class or module of each asked load hook in its
+    # place, since the code that gives the hook a block need not name it. A
+    # hook with no such class says nothing.
+    # @rbs referenced: Array[Hash[String, untyped]]
+    # : (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+    def self.hooked: (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+
     # The name of each public method that nil answers in the booted app,
     # with `method_missing` where something other than Ruby's own answers
     # it. Every name is listed, Ruby's too: a library may define one on nil

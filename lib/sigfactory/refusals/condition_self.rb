@@ -34,10 +34,16 @@ module Sigfactory
   # block runs on an object of that class, and the checker reads it on the
   # module.
   #
+  # And the block of `ActiveSupport.on_load(:active_record) { prepend Audited }`
+  # runs on the class or module that loads under that name, which the booted
+  # app shows. Implements says so in a note where the lines of the block have
+  # room for one, and a block of one line has none.
+  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
     REFUSED = /\AType `singleton\((::[^`()]+)\)` does not have method `([^`]+)`/ #: Regexp
+    ON_MAIN = /\AType `::Object` does not have method `/ #: Regexp
     ON_MODULE = /\AType `self` does not have method `/ #: Regexp
     CONDITIONS = %w[if unless].freeze #: Array[String]
 
@@ -54,25 +60,27 @@ module Sigfactory
     )
 
     # @rbs @text: String
-    # @rbs @found: Array[[Condition, String, Array[Diagnostic]]]
+    # @rbs @found: Array[[Condition, String, Array[Diagnostic]]] -- a body, what Ruby runs it on, and what is refused in it
 
     # @rbs diagnostic: Diagnostic
     # @rbs controllers: Set[String] -- each with `::` in front
     #: (Diagnostic, Set[String]) -> bool
     def self.may?(diagnostic, controllers)
-      return true if diagnostic.message.match?(ON_MODULE)
+      return true if diagnostic.message.match?(ON_MODULE) || diagnostic.message.match?(ON_MAIN)
 
       owner = REFUSED.match(diagnostic.message)&.[](1) or return false
       controllers.include?(owner)
     end
 
     # refused holds the diagnostics that may stand on it, all of this text, and
-    # extended a class that extends itself with each module, by its name.
+    # extended a class that extends itself with each module, by its name, and
+    # loaded what the block of each load hook runs on, by the hook's name.
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, String]
-    #: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
-    def initialize(text, refused, extended: {})
+    # @rbs loaded: Hash[String, String]
+    #: (String, Array[Diagnostic], ?extended: Hash[String, String], ?loaded: Hash[String, String]) -> void
+    def initialize(text, refused, extended: {}, loaded: {})
       @text = text
       starts = [0] #: Array[Integer]
       text.each_line { starts << (starts.fetch(-1) + _1.bytesize) }
@@ -88,14 +96,18 @@ module Sigfactory
       @found = conditions.filter_map do |condition|
         rows = within.call(condition)
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
-        [condition, owners.fetch(0), rows] if owners.one?
+        [condition, "#{owners.fetch(0)}.new", rows] if owners.one?
+      end
+      hooked(Trees.parse(text).value, loaded) do |condition, base|
+        rows = within.call(condition).select { _1.message.match?(ON_MAIN) }
+        @found << [condition, base, rows] if rows.any?
       end
       return if extended.empty?
 
       defining(Trees.parse(text).value, "", nil) do |condition, holder|
         owner = extended[holder] or next
         rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
-        @found << [condition, owner, rows] if rows.any?
+        @found << [condition, "#{owner}.new", rows] if rows.any?
       end
     end
 
@@ -107,7 +119,7 @@ module Sigfactory
       bytes = @text.b
       @found.sort_by { |condition,| -condition.from }.each do |condition, owner, _|
         bytes.insert(condition.to, "}")
-        bytes.insert(condition.from, "#{owner}.new.instance_exec{")
+        bytes.insert(condition.from, "#{owner}.instance_exec{")
       end
       bytes.force_encoding(@text.encoding)
     end
@@ -124,6 +136,27 @@ module Sigfactory
     end
 
     private
+
+    # The blocks of ActiveSupport.on_load whose hook one class or module runs.
+    # A def in one is for Implements, and a class or module is a self of its own.
+    # @rbs node: Prism::Node
+    # @rbs loaded: Hash[String, String]
+    # @rbs &block: (Condition, String) -> void
+    #: (Prism::Node, Hash[String, String]) { (Condition, String) -> void } -> void
+    def hooked(node, loaded, &block)
+      return if loaded.empty? || node.is_a?(Prism::DefNode)
+
+      if node.is_a?(Prism::CallNode) && node.name == :on_load && node.receiver&.slice&.delete_prefix("::") == "ActiveSupport"
+        hook = node.arguments&.arguments || []
+        name = hook.first
+        body = node.block
+        # With `yield: true` the block takes the base and keeps its self.
+        if hook.one? && name.is_a?(Prism::SymbolNode) && (base = loaded[name.unescaped]) && body.is_a?(Prism::BlockNode) && body.parameters.nil?
+          return yield(Condition.new(from: body.opening_loc.end_offset, to: body.closing_loc.start_offset), base)
+        end
+      end
+      node.compact_child_nodes.each { hooked(_1, loaded, &block) }
+    end
 
     # The blocks of `define_method` in the class methods of a concern, each
     # with the module that Ruby keeps those in.

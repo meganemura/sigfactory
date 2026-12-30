@@ -356,6 +356,7 @@ def self.check_scripts = @check_scripts
       answers = Answers.new(asked.fetch("answers")).read
       # What the checked code names that the booted app does not answer yet.
       all_references = referenced
+      referenced = hooked(referenced) if referenced
       test_names = [] #: Array[Hash[String, untyped]]
       if referenced && (deferred = asked["test_references"]) && !deferred.empty?
         test_names, referenced = referenced.partition { test_reference?(_1, deferred) }
@@ -4192,6 +4193,24 @@ def self.check_scripts = @check_scripts
         only = apart.first if apart.size == 1
         { name: name.to_s, base: (Namespaces::MODULE_NAME.bind_call(only) if Module === only) } unless bases.empty?
       end.sort_by { _1[:name].to_s }
+    end
+
+    # A load hook that the checked code gives a block, as sigfactory asks
+    # about it: `::<on_load:active_record>`.
+    HOOKED = /\A::<on_load:(\w+)>\z/ #: Regexp
+
+    # The references with the class or module of each asked load hook in its
+    # place, since the code that gives the hook a block need not name it. A
+    # hook with no such class says nothing.
+    # @rbs referenced: Array[Hash[String, untyped]]
+    #: (Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+    def self.hooked(referenced)
+      asked, named = referenced.partition { HOOKED.match?(_1.fetch("path")) }
+      return referenced if asked.empty?
+
+      bases = load_hooks.to_h { [_1[:name], _1[:base]] }
+      top = [] #: Array[String]
+      named | asked.filter_map { |one| (base = bases[one.fetch("path")[HOOKED, 1]]) && { "path" => "::#{base}", "nesting" => top } }
     end
 
     # The name of each public method that nil answers in the booted app,
