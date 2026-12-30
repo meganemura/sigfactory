@@ -12514,3 +12514,20 @@ Rounds 109–111 gained four. Switch from caller identity to normal exits:
 144 blocked returns containing blocks or arrays (free ceiling 514, beware
 escaping control and mutation) versus 118 fields (487, incomplete writers).
 These screens grant whole rows, not guaranteed gains.
+
+### Round 112 — element-independent normal iteration exits
+
+For native Array mapping, withhold the element even if the receiver type
+describes it. A callback may alter the input via an alias. Reject reads
+needed for output, check next values, join scalar breaks separately, and
+reject nonlocal returns. Native predicate/count results need no element.
+Require fixed dispatch including each for Enumerable filtering.
+
+Of 144 blocked returns with arrays or blocks, 14 reached this transfer.
+None established receiver and dispatch: six unknown inputs, four missing
+definitions, two native stops, one constant and one mutation. Thus the
+whole-row screen (514) overstates the applicable subset. Identical 317
+witnesses at 393 charges, gap 197 to the screen, graph ceiling 368.
+Next compare shared bounds on self sends (290 rows, screen 663; bound
+all normal implementations including callback effects, not caller break)
+with field coverage (118 rows, 487; all writes required).
