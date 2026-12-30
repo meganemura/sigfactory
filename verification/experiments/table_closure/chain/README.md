@@ -11466,3 +11466,37 @@ into receiver lookup, carrying the underlying evidence and charges.
 The current witness has 55 concrete results and 240 symbolic ones.
 A paid variable cannot dispatch. A later payment overriding a derived
 slot must not erase the prerequisites that justified dispatch.
+
+### Round 65. Reuse concrete results without dropping their fees
+
+Correction to the earlier witness. A detached product type can contain
+a method variable. A variable in an RBS method is scoped by its binder.
+It does not identify a class at another call site. Require fully
+qualified names in detached rows, including generic arguments, and
+invalidate corresponding product edges in cached graphs. The fixed
+signatures confirmed all six exclusions were variable-dependent.
+Five were in the panel and one outside. Eligible product rows change
+from 1809 to 1804 and exclusions from 154 to 159. The denominator
+3934, untyped 1235, interfaces 383, void 323 and absent 30 are fixed.
+
+Exactly one previous derivation transferred a free method variable.
+On the identical 391 payments the corrected result is 294, down from
+295. Recomputing at the existing cap gives 295 on 393 payments, including
+217 reviews, 50 external bounds, 122 slots and four A charges. A symbolic
+field replaces the invalid result. None of this change is a feedback gain.
+
+FeedbackResults replays a witness, rejecting symbolic values, any
+unknown union arm and proofs relying on value payments. For dispatch
+only, propagate nominal heads under the entire original set of reviews,
+product premises and assumptions. A later payment for the intermediate
+slot cannot replace those obligations. Repeat until no new eligible
+receiver is found. Tests withdraw the review and replace the slot.
+
+54 concrete, 241 symbolic. Two concrete bounds had unsupported arms.
+Of 52 usable receiver bounds, none was demanded before evaluation
+stopped in the 415 blocked returns. Allowing all reviews during discovery
+raised the pool to 59, still zero demanded. No new proof. The corrected
+graph ceiling is 302. Compare local receivers (237, free ceiling 549)
+and field receivers (54, 358). Next evaluate reaching definitions at
+local receiver uses independently of exit traversal. Reject captured
+writes. Field recovery would also require complete writer coverage.

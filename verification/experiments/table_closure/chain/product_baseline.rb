@@ -11,11 +11,16 @@ module Chain
     Proof = Data.define(:types, :decisions, :assumptions, :products)
     attr_reader :graph, :targets, :seeds, :slots, :prices, :status, :missing
 
+    # Detached inventory rows have no binder for a signature variable.
+    # Require absolute nominal names, including nested type arguments.
+    def self.detached?(type) = type.match?(/(?<![:\w])[A-Z]/)
+
     def self.category(row)
       return :absent unless row
       kind,type = row
       return kind unless kind == :typed
       return :excluded unless String === type && !type.strip.empty?
+      return :excluded if detached?(type)
       return :excluded if type.match?(/\b(?:untyped|top|Object|BasicObject|void)\b/)
       :product
     end
