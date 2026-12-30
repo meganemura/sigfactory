@@ -42,6 +42,8 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
+    @at_callers: bool
+
     @page_texts: Hash[String, String]
 
     @read_as: Hash[String, String]
@@ -1055,6 +1057,14 @@ module Sigfactory
     # @rbs newer: bool
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
     def nils_gone: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
+
+    # What says which nils a rescue on their line answers. None is answered
+    # while HandedNils asks the callers of a method: the call that it writes
+    # there stands for one in the body, which may be in a thread or a lambda
+    # that runs once the rescued line is done.
+    # @rbs &text: (String) -> String?
+    # : () { (String) -> String? } -> RescuedCalls
+    def rescued_calls: () { (String) -> String? } -> RescuedCalls
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project

@@ -122,6 +122,7 @@ module Sigfactory
     # @rbs @left_to_tests: Array[Diagnostic]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @at_callers: bool
     # @rbs @page_texts: Hash[String, String]
     # @rbs @read_as: Hash[String, String]
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
@@ -156,6 +157,7 @@ module Sigfactory
       @said_anew = {}
       @page_texts = {}
       @read_as = {}
+      @at_callers = false
       @project = nil
       @publics = nil
     end
@@ -2534,6 +2536,7 @@ module Sigfactory
       after = [] #: Array[Diagnostic]
       unless texts.empty?
         @read_as = base.merge(texts)
+        @at_callers = true
         after = checked_alone(project, facts, texts.keys, untyped: false).map(&:first)
         before = @said.map(&:first)
         @read_as = {}
@@ -2545,6 +2548,7 @@ module Sigfactory
       end
     ensure
       @read_as = {}
+      @at_callers = false
     end
 
     # The text with the places written in it, nil where that is no Ruby. Two
@@ -3066,7 +3070,7 @@ module Sigfactory
     def without_ruled_nils(project, facts, checked)
       settled = settled_locals(facts)
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      rescued = RescuedCalls.new { text_of(_1) }
+      rescued = rescued_calls { text_of(_1) }
       built = built_values(project, facts)
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
@@ -3104,13 +3108,21 @@ module Sigfactory
         again = behind_nils(project, facts, texts, again, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
         texts = texts.filter_map do |path, text|
-          rescued = RescuedCalls.new { text }
+          rescued = rescued_calls { text }
           found = after.fetch(path).select { newer ? TestNils.may?(_1) || rescued.answered?(_1) : TestNils.may?(_1) && !TestNils.newer?(_1) }
           (more = TestNils.new(text, found).written) && [path, more]
         end.to_h
       end
       after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }
     end
+
+    # What says which nils a rescue on their line answers. None is answered
+    # while HandedNils asks the callers of a method: the call that it writes
+    # there stands for one in the body, which may be in a thread or a lambda
+    # that runs once the rescued line is done.
+    # @rbs &text: (String) -> String?
+    #: () { (String) -> String? } -> RescuedCalls
+    def rescued_calls(&text) = @at_callers ? RescuedCalls.new { nil } : RescuedCalls.new(&text)
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project

@@ -60,4 +60,33 @@ class RescuedCallsTest < Minitest::Test
       assert_equal %w[10 16], out.scan(/desk_links\.rb:(\d+):/).flatten.uniq, out + err
     end
   end
+
+  # The rescue takes what the method raises while it runs. A thread, a lambda,
+  # or an enumerator of the method goes on after the line is done.
+  def test_a_rescue_at_the_caller_answers_no_nil_of_the_method
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "app/services/desk_notes.rb", <<~'RUBY')
+        class DeskNotes
+          def noted = notify(Order.first) rescue nil
+          def read_later = later(Order.first) rescue nil
+          def read_all = notes(Order.first) rescue nil
+
+          private
+
+          def notify(order)
+            Thread.new { puts order.note }
+          end
+
+          def later(order) = -> { order.note }
+
+          def notes(order) = Enumerator.new { |out| out << order.note }
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/desk_notes.rb")
+      assert_equal %w[9 12 14], out.scan(/desk_notes\.rb:(\d+):/).flatten.uniq, out + err
+    end
+  end
 end
