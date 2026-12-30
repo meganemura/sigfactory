@@ -154,6 +154,10 @@ module Chain
       build("Hash",*columns)
     end
 
+    def verify_callback(_node,_ctx,parts,fresh)
+      throw :stop,:mutation unless fresh || parts.none? { |n| Prism::CallNode===n || n.type.to_s.include?("write") }
+    end
+
     def send_result(node,ctx)
       return super unless node.receiver && BUILDERS.include?(node.name)
       events[@current] << :builder
@@ -173,7 +177,7 @@ module Chain
         throw :stop,:block_escape if parts.any? { |n| %i[break_node return_node].include?(n.type) }
         # A callback with access to an existing receiver can append a
         # new element before iteration completes.
-        throw :stop,:mutation unless fresh || parts.none? { |n| Prism::CallNode===n || n.type.to_s.include?("write") }
+        verify_callback(node,ctx,parts,fresh)
       elsif !%i[compact to_a to_h].include?(name)
         throw :stop,:builder_block
       end

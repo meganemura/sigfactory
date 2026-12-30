@@ -11411,3 +11411,31 @@ free ceiling of 452 bypassed these obligations. The witness stayed at
 Compare block calls (112, free ceiling 421) and qualified constant paths
 (82, 389). Choose block effects. Aliases can mutate the iterated object,
 and a nested constant can shadow a name from the enclosing module.
+
+### Round 63. Check callback effects across method boundaries
+
+EffectResults walks all statements, argument expressions and tests in
+a collection callback, even those discarded by the result analysis.
+Follow required positional arguments through verified application
+definitions. Check native reader identity on every host. A captured
+alias, unverified default, hidden conversion, nested write or recursion
+vetoes the effect proof. Support one explicit argument, it or _1.
+An initial pass with an unknown element only records obstacles. A
+positive proof still requires the actual element set and a second
+check for every host, as well as the original builder contract.
+
+112 blocked returns contained a block with a call. 25 reached callback
+checking. Eight stopped on parameter shape. Of the rest, eight lacked
+input evidence, seven stopped on definition identity and two at native
+code. No complete element set entered the host-specific pass. The free
+ceiling 421 supplied entire returns. Replay remained byte-identical at
+295 with 391 payments.
+
+Rounds 61–63 added zero. Effects alone cannot recover the input. Switch
+from separate passes to combining proofs in a single evaluation. Among
+still blocked returns, 264 occurred in at least two of the round 49,
+51, 55, 56, 57, 61 and 62 screens (free ceiling 578). A separate
+alternative, narrowing on class, nil and presence predicates, covers
+50 (355). Overlap alone is no proof. Composition must preserve every
+gate and the same call frame. A redefined predicate can invalidate
+narrowing. Choose composition.
