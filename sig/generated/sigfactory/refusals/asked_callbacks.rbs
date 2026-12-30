@@ -37,6 +37,8 @@ module Sigfactory
     # The superclasses that say of a class that it has no callback of another.
     TOP: Array[String]
 
+    BELOW: Regexp
+
     # The calls on self, beside the readers, that change no column.
     STILL: Array[Symbol]
 

@@ -42,6 +42,7 @@ module Sigfactory
     TIMES = %w[created_at created_on updated_at updated_on].freeze #: Array[String]
     # The superclasses that say of a class that it has no callback of another.
     TOP = %w[ApplicationRecord ActiveRecord::Base].freeze #: Array[String]
+    BELOW = /\bclass\s+([\w:]+)\s*<\s*(?:::)?(?:#{Regexp.union(TOP).source})(?![\w:])/ #: Regexp
     # The calls on self, beside the readers, that change no column.
     STILL = %i[errors id class logger new_record? persisted? changed? raise puts format].freeze #: Array[Symbol]
 
@@ -125,11 +126,14 @@ module Sigfactory
     #: (Array[String]) -> Set[String]?
     def untimed(texts)
       found = Set.new #: Set[String]
+      # A class below another model may run that one's methods.
+      apart = texts.flat_map { |text| text.scan(BELOW).map { |name,| name.to_s.split("::").last.to_s } }
       texts.each do |text|
         text.scan(/([\w:]*)(?:\.|&\.)?\s*\brecord_timestamps\b/) do |before,|
-          return nil unless before.to_s.match?(/\A(?:::)?[A-Z][\w:]*\z/) && before != "ActiveRecord::Base" && before != "ApplicationRecord"
+          name = before.to_s.split("::").last.to_s
+          return nil unless before.to_s.match?(/\A(?:::)?[A-Z][\w:]*\z/) && apart.include?(name) && name != "ApplicationRecord"
 
-          found << before.to_s.split("::").last.to_s
+          found << name
         end
       end
       found
@@ -261,7 +265,9 @@ module Sigfactory
         block.call(node, at)
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
           around = "#{around}#{node.constant_path.slice}::"
-          at = node.is_a?(Prism::ClassNode) && TOP.include?(node.superclass&.slice&.delete_prefix("::")) ? around.delete_suffix("::") : nil
+          at = around.delete_suffix("::")
+          # What stands on ApplicationRecord runs for every model.
+          at = nil unless node.is_a?(Prism::ClassNode) && TOP.include?(node.superclass&.slice&.delete_prefix("::")) && !TOP.include?(at.delete_prefix("::"))
         end
         at = nil if node.is_a?(Prism::SingletonClassNode)
         waiting.concat(node.compact_child_nodes.map { [_1, at, around] })
