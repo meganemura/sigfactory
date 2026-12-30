@@ -10858,3 +10858,30 @@ Compare three free relaxations. Entry and binding failures (207, ceiling
 failures (193, 498) require all possible dispatches. Local binding,
 unknown values, expressions and control flow (139, 444) require every
 reaching assignment.
+
+### Transport of argument lists (round 42)
+
+Set up ForwardedInputs on the combined app tree with NominalCalls
+locations and pinned contracts. Include ProductCallers auxiliary sites.
+Inspect the 207 previously blocked parameters with a first stop of
+parameter shape, argument shape or missing visible call. Require at
+least one matched definition on every hop, and retain other possible
+inputs. Preserve old gates and charge each wrapper for coverage. Follow
+a sole transparent forwarding statement with Ruby ellipsis or paired
+positional and keyword rest parameters back to the original argument
+list. Rebind there, retaining the original expression context. Trace
+unchanged named inputs independently. Reject mutated packets, unmatched
+sites and cycles without independent evidence.
+
+No extra derivations. The paid witness was identical at 291 (512 free
+relaxation). First stops included 111 without a verified destination,
+27 absent, 20 indirect, 19 aggregate, 11 dynamic and 10 unsupported
+producers. Two attempts to trace named inputs reached a preceding
+formal. Neither completed a proof. No full forwarding packet passed.
+
+Rounds 40 through 42 gained zero. Change direction to product inference
+under equivalent normal-exit representations (248 candidates, 553 free
+ceiling), compared with constant resolution (229, 534) and block exits
+(122, 426). These syntax screens overlap. Rewriting cannot drop an
+early return, rescue or ensure. Constant resolution must avoid shadowing,
+and block completion must account for nonlocal control.
