@@ -2158,19 +2158,29 @@ module Sigfactory
     # is no gem's and that the inputs do not watch, so the answer could change
     # with no new read. The inputs do not look behind a link, and Action View
     # does, so a folder that is a link or holds one counts as unwatched.
+    # The caller keeps `linked` for one reading of the routes, since listing a
+    # folder of templates again for each route costs routes times templates.
+    # It is no cache of the module: a later reading has to look again.
     # @rbs root: String
     # @rbs owner: String
     # @rbs action: String
-    # : (String, String, String) -> String?
-    def self.route_answer: (String, String, String) -> String?
+    # @rbs linked: Hash[String, bool]
+    # : (String, String, String, Hash[String, bool]) -> String?
+    def self.route_answer: (String, String, String, Hash[String, bool]) -> String?
+
+    # Whether anything below a folder is a link.
+    # @rbs folder: String
+    # : (String) -> bool
+    def self.holds_link?: (String) -> bool
 
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String
     # @rbs routes: untyped
     # @rbs parents: Array[untyped]
-    # : (String, ?untyped, ?Array[untyped]) -> Array[Hash[Symbol, untyped]]
-    def self.routes: (String, ?untyped, ?Array[untyped]) -> Array[Hash[Symbol, untyped]]
+    # @rbs linked: Hash[String, bool]
+    # : (String, ?untyped, ?Array[untyped], ?Hash[String, bool]) -> Array[Hash[Symbol, untyped]]
+    def self.routes: (String, ?untyped, ?Array[untyped], ?Hash[String, bool]) -> Array[Hash[Symbol, untyped]]
 
     # Whether a library defines the code a Rack endpoint runs, as
     # `mount Sidekiq::Web` gives: nothing hands that code the app's action
