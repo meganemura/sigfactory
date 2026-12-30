@@ -141,4 +141,27 @@ class DeferredActualsTest < Minitest::Test
     assert_nil run.call("true; rescue; false; ensure; return nil")
     assert_nil run.call("x = true; x; rescue; x")
   end
+
+  def test_mixed_dispatch_only
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    run = lambda do |other,late = Set.new|
+      table = {"constants"=>["Shop"],"modules"=>{
+        "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"take"=>["/runbox/app/shop.rb",2,"take"]}},
+        "Array"=>{"class"=>true,"objects"=>["Array"],"methods"=>{"size"=>0}},
+        "String"=>{"class"=>true,"objects"=>["String"],"methods"=>{"size"=>0}}}}
+      tree = Prism.parse("class Shop\n def take(x); x.size; end\n def run; take([]); take(#{other}); end\nend")
+      assert tree.success?
+      graph = Chain::Graph.new
+      graph.add("p:::Shop#take(x)",:pass,stop: :parameter_shape)
+      graph.add("m:::Shop#take",:return,stop: :receiver)
+      scan = Chain::DeferredActuals.new(table,late)
+      result = scan.apply([graph],tree.value,[[5,"/shop.rb",0]],core).first.close
+      assert_nil scan.facts["p:::Shop#take(x)"]
+      result["m:::Shop#take"]&.type
+    end
+    assert_equal "::Integer",run.call('"abc"')
+    assert_nil run.call("external")
+    assert_nil run.call("nil")
+    assert_nil run.call('"abc"',Set[["String","size"]])
+  end
 end

@@ -111,7 +111,20 @@ module Chain
 
     # Keep slots out of the concrete fixed point. Only a complete batch
     # can supply edges. Every distinct source must subsequently close.
+    attr_reader :mixed_receivers
+
     def receiver_only_argument?(id,values)
+      if values.include?(:erased_container)
+        names = values - [:erased_container]
+        return super if names.subset?(Set["::Array","::Hash"])
+        return true unless names.all? do |t|
+          String === t && (%w[::Array ::Hash true false bool nil].include?(t) ||
+            (Graph.exact?(t) && @modules.dig(t.delete_prefix("::"),"class")))
+        end
+        (@mixed_receivers ||= Set.new) << id
+        (@container_parameters ||= {})[id] = [names,@needs.dup,@signatures.dup]
+        return true
+      end
       return super unless values.any? { |v| Slot === v }
       slots,types = values.partition { |v| Slot === v }
       sources = slots.map(&:source)
@@ -168,9 +181,17 @@ module Chain
 
     def argument_batch(graph,tree,rbs)
       @initial_fields ||= initializer_writes(graph)
-      @deferred = {}
       @boolean_inputs ||= Set.new
-      super.each do |id,(values,needs,sigs)|
+      # Receiver-only discoveries do not grow the concrete fact table.
+      # Revisit earlier callers until the set of eligible formals stabilizes.
+      batch = nil
+      loop do
+        count = @container_parameters.to_h.size
+        @deferred = {}
+        batch = super
+        break if @container_parameters.to_h.size == count
+      end
+      batch.each do |id,(values,needs,sigs)|
         next unless id.start_with?("p:") && needs.include?(:all_calls) && values.size > 1
         next unless values.all? { |t| %w[true false bool].include?(t) }
         edges = graph.rows.fetch(id,[])

@@ -9802,3 +9802,15 @@ The largest recorded argument barrier was receiver resolution (221),
 ahead of absent calls (197) and context (171). Next ask whether receiver
 class sets can be proved from complete caller inputs before the exact
 parameter type is known. Unknown sources must still block dispatch.
+
+### 581 — Mixed receiver sets before exact parameter typing
+
+Retain container and ordinary nominal alternatives from complete call
+batches for dispatch only. Retry earlier callers until no more receiver
+parameters are found. Require lookup on every alternative and never
+install the erased set as a label. No mixed set was established in the
+four apps. The 221 receiver barriers included 64 calls, 24 locals assigned
+calls, 52 implicit receivers and 40 field reads. Only 25 were local reads
+without a write. Graphs, labels and decisions remained unchanged (1,358
+with A, 14 signatures). Next target the 88 direct or local call results,
+preserving all possible result classes at intermediate dispatch.
