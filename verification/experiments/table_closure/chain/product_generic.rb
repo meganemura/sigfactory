@@ -143,7 +143,7 @@ class Chain::ProductGeneric
       evaluator = Chain::ProductGeneric.new(table,late).setup(tree,lines,pins)
       evaluator.readers(table,late,facts.fetch("models"),pins)
       after << evaluator.evaluate_body(reviewed,original)
-      yield i,after.last,original,tree,table,late,lines,pins,facts if block_given?
+      yield i,after.last,original,tree,table,late,lines,pins,facts,paths,index if block_given?
       p parents: outcomes.values.tally, batches: evaluator.batches, stops: evaluator.failures.values.tally
     end
     p Chain::ProductBaseline.summary(before)

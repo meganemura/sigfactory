@@ -10155,3 +10155,25 @@ ProductCapacity.next_bounds gives a dispatch relaxation of 461
 Next test generated product RBS contracts across dispatch chains.
 Require a matching definition and applicable signature. Reopened
 owners and incompatible overloads can invalidate a name-only match.
+
+### Product-generated RBS at dispatch (round 14)
+
+Run product_generated.rb with the same input tuples. Index generated
+RBS by absolute owner, method side and name. Check a unique declaration,
+pinned gem source, exact shape and literal positional types. Reject
+open overloads, annotations, blocks, keyword arguments, unusable types
+and unresolved receiver alternatives. Product contracts are separate
+evidence nodes outside the denominator. Preserve A, RBS and product
+dependencies, pre-existing path gates and reviews of nested sends.
+
+Across 469 targets, 261 attempts reached the generated lookup, 209
+found declarations, 143 matched pinned sources and 36 passed the
+contract check. Attempts include intermediate calls and repeats.
+None discharged a complete target. The last barriers were receiver
+364, contract 56, scope 20, syntax 11, lookup 9, missing definition 8
+and one unmatched path. The relaxed ceiling of 461 assumed even
+unknown receivers were resolved. The score remains 273 (gap 188).
+Next compare conservative unions of incoming arguments (216 targets,
+169 coverage fees, ceiling 436) with field recovery (363). Missing
+indirect callers would invalidate an argument union. Including extra
+same-name callers can widen a sound result.
