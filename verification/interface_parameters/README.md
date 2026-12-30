@@ -129,7 +129,7 @@ tydy, asked to rename `Book#press`, stopped at both calls through the interface,
 
 ## What the rule gives as built
 
-With types from bodies on, on the same four applications, but with Campfire changed in one line. As it is, `controller.prepend ActiveStorageProcessedRepresentations` in `config/initializers/active_storage_processed_representations.rb` names a class that the text does not show, so every method of the app may have another one ahead, and **no parameter of the untouched Campfire gets an interface**. The row below is a copy where `nil` stands in place of that line, to see what the rule gives once such a line is read more finely:
+With types from bodies on, on the same four applications, but with Campfire changed in one line. As it is, an initializer mixes a module into a value (`controller.prepend SomeModule`), a class that the text does not show, so every method of the app may have another one ahead, and **no parameter of the untouched Campfire gets an interface**. The row below is a copy where `nil` stands in place of that line, to see what the rule gives once such a line is read more finely:
 
 | application | parameters | one signature only | with overloads | of these counted |
 | --- | ---: | ---: | ---: | ---: |
@@ -185,7 +185,7 @@ The parameters of public methods get the types of their callers too, and the tes
 | all | 1,927 | 283 | 438 | 113 | 1,093 |
 
 The methods of a `delegate` line count here too, 12 more parameters on Writebook than in an earlier count.
-`sigfactory check` prints the lines that it prints with no switch, and four more: `app/models/github_url_from_base_path_line.rb:13` of CodeTriage, `app/helpers/rooms_helper.rb:56` of Campfire, and `app/models/domain.rb:102` and `app/models/origin.rb:77` of Lobsters. Each is a value that may be nil there.
+`sigfactory check` prints the lines that it prints with no switch, and four more: one on CodeTriage, one on Campfire, and two on Lobsters. Each is a value that may be nil there.
 About half of the parameters that stay open get a value that is untyped itself: a request's `params[:name]`, an instance variable of a controller, or a method with no type.
 
 ## One loaded class

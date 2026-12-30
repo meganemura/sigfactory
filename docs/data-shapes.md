@@ -75,7 +75,7 @@ StrongJSON accepted no value that `DataShapes` refused. json_schemer accepted 45
 
 In the four [target applications](goals.md#target-applications) two lines read a YAML file, and no lock holds one of these schema libraries:
 
-- Campfire, `app/models/purchaser.rb:17`: `config/purchased_by.yml`, which the repository does not hold.
-- Lobsters, `lib/tasks/migrate.rake:26`: `dump.yml`, which another task writes.
+- One in Campfire, for a file of settings that the repository does not hold.
+- One in Lobsters, in a Rake task, for a dump that another task writes.
 
 So it gives no type there today. Data from outside is mostly JSON in these applications (`JSON.parse` of a response), which only a check at run time can type.
