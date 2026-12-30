@@ -11227,3 +11227,25 @@ ceilings are 459 on the original screen and 466 with the supplement.
 Next compare keyword calls (136, ceiling 445) with arrays and hashes
 (96, 400). Avoid treating positional hash conversion as a keyword
 binding or assuming that mutable container contents stay unchanged.
+
+### 56. Preserve keyword and positional hash binding
+
+Run KeywordResults on 136 blocked returns containing a keyword hash.
+Expand literal double splats, reject computed keys and duplicates,
+and bind declared names before projecting a keyword rest. A positional
+hash is separate. Only project an immediate, sole native Hash read
+with no opportunity for earlier mutation. Verify default lookup for
+a missing key. For pinned contracts keep every compatible keyword
+overload and reject ambiguous positional conversion or untyped arms.
+
+22 returns demanded a keyword send. Seven stopped at definition
+identity, five at lookup, three at conditional index writes, two at
+pins, two at recursion and one each at generated code, forwarding
+super and capture. The optimistic 445 ceiling also removed obstacles
+unrelated to keyword binding. No new complete proof. 294 to 294 on
+the same 392 payments with unchanged provenance.
+
+Compare index reads (137, ceiling 447), aggregates (96, 400) and
+super (11, 313). Start with indexed values. Missing keys, mutable
+aliases or an intervening ancestor can invalidate each respective
+transfer.
