@@ -103,6 +103,10 @@ class AnsweringClassesTest < Minitest::Test
     end
     class PlainRow
     end
+    class AddColour < ActiveRecord::Migration[8.0]
+    end
+    class AddColourAgain < AddColour
+    end
     class Rows
     end
   RUBY
@@ -128,6 +132,10 @@ class AnsweringClassesTest < Minitest::Test
     "(Rails.configuration.planned = 3)" => false,
     "OpenRow.total" => false,
     "Inner::OpenRow.new.total" => false,
+    "AddColour.change_table(:orders) { 1 }" => false,
+    "AddColourAgain.add_column(:orders, :colour, :string)" => false,
+    "AddColour.chagne_table(:orders) { 1 }" => true,
+    "PlainRow.change_table(:orders) { 1 }" => true,
     "Inner::ClosedRow.new.total" => true,
     "LoudRow.new.total" => false,
     "TwiceRow.new.total" => false,

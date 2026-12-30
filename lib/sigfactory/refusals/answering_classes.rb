@@ -38,6 +38,17 @@ module Sigfactory
     # key.
     BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Jbuilder JbuilderTemplate].freeze #: Array[String]
 
+    # ruby-vips runs the operation of the name, on the class and on its
+    # images: `Vips::Image.black(8, 8)`.
+    OPERATED = %w[Vips::Image].freeze #: Array[String]
+
+    # A migration class hands a name on to a migration of it, which runs the
+    # statement: `class AddColour < ActiveRecord::Migration[8.0]` may hold
+    # `change_table :orders do |t| ... end` with no def around it.
+    MIGRATION = /\A(?:::)?ActiveRecord::Migration(?:\[[\d.]+\]|::Current|::Compatibility::V\d+_\d+)?\z/ #: Regexp
+    # The facts' names of the adapter's methods that a migration sends on.
+    STATEMENTS = "migration_statements" #: String
+
     # Active Support's texts that answer a question about any other text, as
     # `Rails.env.staging?`.
     INQUIRERS = %w[ActiveSupport::StringInquirer ActiveSupport::EnvironmentInquirer].freeze #: Array[String]
@@ -154,8 +165,26 @@ module Sigfactory
     #: (String, String) -> bool
     def any?(member, name)
       sides(member).any? do |owner, singleton|
-        takes?(owner, singleton) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
+        takes?(owner, singleton) || OPERATED.include?(owner) || (singleton && states?(owner, name)) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
       end
+    end
+
+    # Whether the class is a migration, and the name a statement of the
+    # adapter that a migration runs.
+    # @rbs name: String
+    # @rbs statement: String
+    #: (String, String) -> bool
+    def states?(name, statement)
+      migration?(name) && (@facts.expansions&.fetch(STATEMENTS, nil) || []).any? { _1.value?(statement) }
+    end
+
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    #: (String, ?Array[String]) -> bool
+    def migration?(name, seen = [])
+      found = @facts.namespace(name)
+      above = found ? [found.superclass] : (read && @written[name] || []).map { |outline| outline.superclass&.path || nil } #: Array[String?]
+      above.compact.any? { |one| one.match?(MIGRATION) || (!seen.include?(name) && migration?(one.delete_prefix("::"), seen + [name])) }
     end
 
     # Whether the class is an integration test, or descends from one.

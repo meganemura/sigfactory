@@ -1,0 +1,3 @@
+- `sigfactory check` no longer refuses a route helper in a test below `ActionController::TestCase` because a class that the app requires itself, as from `lib/`, has a method of the same name.
+- It takes a statement such as `change_table` in the body of a migration class, which Rails hands on to the migration, and the operations of `Vips::Image`.
+- It takes a list of Hashes in `order` and `reorder` that name the columns under their table, as in `Order.includes(:customer).order([customers: { name: :asc }])`, where the query loads or joins the table.

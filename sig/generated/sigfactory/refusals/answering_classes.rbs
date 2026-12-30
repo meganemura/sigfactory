@@ -34,6 +34,18 @@ module Sigfactory
     # key.
     BUILDERS: Array[String]
 
+    # ruby-vips runs the operation of the name, on the class and on its
+    # images: `Vips::Image.black(8, 8)`.
+    OPERATED: Array[String]
+
+    # A migration class hands a name on to a migration of it, which runs the
+    # statement: `class AddColour < ActiveRecord::Migration[8.0]` may hold
+    # `change_table :orders do |t| ... end` with no def around it.
+    MIGRATION: Regexp
+
+    # The facts' names of the adapter's methods that a migration sends on.
+    STATEMENTS: String
+
     # Active Support's texts that answer a question about any other text, as
     # `Rails.env.staging?`.
     INQUIRERS: Array[String]
@@ -142,6 +154,18 @@ module Sigfactory
     # @rbs name: String
     # : (String, String) -> bool
     def any?: (String, String) -> bool
+
+    # Whether the class is a migration, and the name a statement of the
+    # adapter that a migration runs.
+    # @rbs name: String
+    # @rbs statement: String
+    # : (String, String) -> bool
+    def states?: (String, String) -> bool
+
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def migration?: (String, ?Array[String]) -> bool
 
     # Whether the class is an integration test, or descends from one.
     # @rbs name: String

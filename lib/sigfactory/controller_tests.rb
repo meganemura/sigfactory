@@ -32,6 +32,9 @@ module Sigfactory
     # helper's name that a text spells.
     MOVED = "controller tests moved" #: String
     SPELLED = "controller test route " #: String
+    # The key of each class with a method of a helper's name whose own name a
+    # text spells as a symbol or a string.
+    NAMED = "controller test class named " #: String
     # The keys that hold what the texts say of the lines of classes
     # (Raises::Lines), where a class of the app has a def of such a name.
     OPEN = "controller test lines open" #: String
@@ -105,6 +108,32 @@ module Sigfactory
       return given.any? { |one| one.is_a?(Prism::KeywordHashNode) && one.slice.match?(/prepend|\*\*/) } if name == :setup
 
       DRAWS.include?(name) && receiver.is_a?(Prism::CallNode) && receiver.name == :routes
+    end
+
+    # The first place that spells the last name of each class as a symbol or
+    # a string, which may give the constant another class before a file that
+    # opens the class runs again. The call that writes it may have a computed
+    # name of its own: `Object.send(verb, :Reader, OrdersController)`.
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Array[String]
+    #: (Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.named(texts, classes)
+      found = {} #: Hash[String, String]
+      return found if classes.empty?
+
+      texts.sort.each do |path, text|
+        next unless classes.any? { text.include?(_1) }
+
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+            last = node.unescaped.split("::").last.to_s
+            found[last] ||= "#{path}:#{node.location.start_line}" if classes.include?(last)
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+      end
+      found
     end
 
     # The first text that spells the name of each helper, as a symbol or a

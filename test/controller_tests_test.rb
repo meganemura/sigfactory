@@ -246,6 +246,29 @@ class ControllerTestsTest < Minitest::Test
     end
   end
 
+  # A model that requires a file under lib/ brings a class that no autoloader
+  # loads. It is the app's own as much as one under app/, and no test and no
+  # controller has its methods. A test that inherits from one has.
+  def test_a_class_of_a_file_that_the_app_requires_leaves_the_helper
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      write(dir, APP.slice("app/controllers/application_controller.rb", "app/controllers/orders_controller.rb"))
+      write(dir,
+        "lib/shelf/reader.rb" => "module Shelf\n  class Reader\n    def initialize(base) = @base = base\n    def shelf_path = File.expand_path(@base)\n  end\nend\n",
+        "lib/shelf/kept.rb" => "class Kept < ActionController::TestCase\n  def kept_path = 1\nend\n",
+        "app/models/shelf_kind.rb" => "require Rails.root.join(\"lib/shelf/reader\").to_s\nclass ShelfKind\n  KINDS = { \"ruby\" => Shelf::Reader }.freeze\nend\n",
+        "test/support/kept.rb" => "require \"action_controller/test_case\"\nrequire Rails.root.join(\"lib/shelf/kept\").to_s\n",
+        "config/routes/places.rb" => %w[shelf kept].map { "get \"/places/#{_1}\", to: \"orders#index\", as: \"#{_1}\"\n" }.join,
+        "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase\n  def test_places\n    shelf_path.pending?\n    kept_path.pending?\n  end\nend\n")
+      routes = File.join(dir, "config/routes.rb")
+      File.write(routes, File.read(routes).sub(/^end\s*\z/, "  draw(:places)\nend\n"))
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.check_scripts = true\n", mode: "a")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers/orders_controller_test.rb")
+      assert_includes out, "test/controllers/orders_controller_test.rb:3:15: [error] Type `::String` does not have method `pending?`", err
+      assert_includes out, "test/controllers/orders_controller_test.rb:4:4: [error] Type `::OrdersControllerTest` does not have method `kept_path`"
+    end
+  end
+
   def test_one_place_in_the_tests_that_changes_the_controller_or_the_routes_is_found
     found = MOVED.keys.to_h { |text| [text, !Sigfactory::ControllerTests.moved("test/a_test.rb" => text).nil?] }
     assert_equal MOVED, found

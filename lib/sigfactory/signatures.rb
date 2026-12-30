@@ -5341,7 +5341,7 @@ module Sigfactory
         above = superclasses(owner)
         above.pop if above.last == "ActiveRecord::Base"
         lines = @test_lines ||= ControllerTests.lines(@written)
-        return false unless [owner, *above].all? { |name| own_class?(name) && name.split("::").none? { lines.loose.include?(_1) } } && settled_line?(owner, @booted | (@facts.outside || []).map { _1.namespace.name }, lines)
+        return false unless [owner, *above].all? { |name| own_class?(name) && name.split("::").none? { lines.loose.include?(_1) } } && settled_line?(owner, @booted | (@facts.outside || []).filter_map { _1.namespace.name unless app_file_class?(_1) }, lines)
 
         (above.last || owner).then { |top| [nil, "ActiveRecord::Base"].include?(namespace_named(top)&.superclass) }
       end
@@ -5351,12 +5351,25 @@ module Sigfactory
       # signature of a library nor the booted app has one of the name. The
       # app's own signature files may declare it: the booted app was asked
       # about each name that they alone declare, and says which is a library's.
+      # A class that the app requires from a file of its own, such as one
+      # under lib/, is outside what the autoloaders load and still the app's.
       # @rbs name: String
       #: (String) -> bool
       def own_class?(name)
         return false unless namespace_named(name)&.kind == "class"
 
-        @booted.include?(name) || !((@declared.declared?(name) && !@declared.own?(name)) || (@facts.outside || []).any? { _1.namespace.name == name } || ControllerTests::ABOVE.include?(name))
+        @booted.include?(name) || !((@declared.declared?(name) && !@declared.own?(name)) || (@facts.outside || []).any? { _1.namespace.name == name && !app_file_class?(_1) } || ControllerTests::ABOVE.include?(name))
+      end
+
+      # Whether a class that the booted app holds outside the autoloaded files
+      # is one below Object that files of the app write in full: no library sets its
+      # constant, every method it defines stands in a file of the app, and
+      # no text spells its name, so none may put another class there before the
+      # file runs again.
+      # @rbs outside: Facts::Outside
+      #: (Facts::Outside) -> bool
+      def app_file_class?(outside)
+        !@written.key?("#{ControllerTests::NAMED}#{last_name(outside.namespace.name)}") && outside.library.nil? && outside.namespace.superclass.nil? && !outside.app_methods.empty? && outside.namespace.defined_methods.all? { outside.app_method?(_1.singleton, _1.name) }
       end
 
       # Why the test below ActionController::TestCase gets no route helper,
