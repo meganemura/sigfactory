@@ -9493,3 +9493,19 @@ first-missing-site scan of eligible parameter roots finds 25 occurrences
 A 406 + 948 = 1354 (1082, 267), legacy 1300 (1028, 262), 69 reviews,
 12 signatures and no changed target facts. Next test whether a checked
 yielding implementation preserves self for implicit block sends.
+
+### 559 — Direct yield and implicit receivers
+
+YieldingContexts requires a literal block, an app or pinned gem definition
+matching the table, an argument match and a direct yield. Reject block
+capture, forwarding, super, reflection and nested scopes. Only restore
+self for immediate block calls, retaining the independent actual checks.
+Shop covers direct yield and escaping or nested blocks.
+
+No new implicit context matched. Of the 20 implicit occurrences from
+558, five encounter a method boundary first. Of the 15 with a block,
+nine hosts have a call as receiver, five a local and one is implicit.
+This pass only resolves lexical self and constants as hosts. No new
+target facts. A 406 + 948 = 1354 (1082, 267), legacy 1300 (1028, 262),
+69 reviews and 12 signatures. Defer the small block subset and return
+to the 54 parameter-rooted occurrences outside the caller diagnostic.
