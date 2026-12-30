@@ -34,15 +34,15 @@ module Sigfactory
   # write there, or whether the refused nil is one of these, out.
   # It knows Prism and nothing of Steep or files.
   class BuiltValues
-    @built: Set[[ String, String ]]
-
-    @readers: Hash[String, [ String, String ]]
-
-    @text: ^(String) -> String?
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
     @trees: Hash[String, Prism::ProgramNode]
 
-    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+    @text: ^(String) -> String?
+
+    @readers: Hash[String, [ String, String ]]
+
+    @built: Set[[ String, String ]]
 
     # The variable that a def with no parameter gives, where its body is
     # that read alone.
@@ -66,6 +66,18 @@ module Sigfactory
     # @rbs notes: Array[Guarded::Note]
     # : (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
     def self.guarded: (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
+
+    # The reads of the variable at the offsets, which Guarded shows to find a
+    # value where another read of the same def may not:
+    #
+    #     filters = Filter.of(@user)
+    #     redirect_to(@user.page) if @user
+    #
+    # @rbs text: String
+    # @rbs name: String
+    # @rbs offsets: Set[Integer]
+    # : (String, String, Set[Integer]) -> Array[FilteredLists::place]
+    def self.at: (String, String, Set[Integer]) -> Array[FilteredLists::place]
 
     # @rbs node: Prism::Node
     # @rbs name: String

@@ -54,6 +54,8 @@ module Sigfactory
 
     @roomless: Array[Guarded::Note]?
 
+    @single: Hash[[ String, String ], Set[Integer]]?
+
     @own_reads: Hash[String, Array[FilteredLists::place]]?
 
     @own_texts: Hash[String, String]?
@@ -936,6 +938,13 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
     def behind_nils: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[ Diagnostic, (Call | Read)? ]]) -> Array[Diagnostic]
+
+    # The Ruby of every text of the app, a template as the Ruby that it runs:
+    # read as it is written, its text would spell each variable it reads.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[String]
+    def running_texts: (Project, Facts) -> Array[String]
 
     # The models whose `save` is that of Active Record, where one that raises
     # nothing has written the row, with every column that holds no nil read

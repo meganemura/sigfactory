@@ -125,6 +125,7 @@ module Sigfactory
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @loaded: Hash[String, Hash[String, String]]?
     # @rbs @roomless: Array[Guarded::Note]?
+    # @rbs @single: Hash[[String, String], Set[Integer]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
     # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
@@ -1840,10 +1841,12 @@ module Sigfactory
       @held = held
       @built = made
       roomless = @roomless || []
+      single = @single || {}
       project.held_at(held)
       @own_reads = reads = OwnReaders.edits(files, others, variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") })
       lines = held.flat_map { |path, rows| rows.map { |line, note| [path, note.first, line] } }.group_by { [_1[0], _1[1]] }.transform_values { |rows| rows.map { _1[2] } } #: Hash[[String, String], Array[Integer]]
       BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
+      single.each { |(path, name), offsets| reads[path] = (reads.fetch(path, []) + BuiltValues.at(files.fetch(path), name, offsets)).uniq if offsets.any? }
       roomless.group_by(&:path).each { |path, rows| reads[path] = (reads.fetch(path, []) + BuiltValues.guarded(files.fetch(path), rows)).uniq }
       return if reads.empty?
 
@@ -1900,7 +1903,7 @@ module Sigfactory
       end #: ^(String, String) -> bool
       noted = lambda do |texts|
         notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass },
-                                             framed: -> { @workspace.frame_writer(texts, facts) }, roomless: (@roomless = [] unless typing), loaded: (@loaded = {} unless typing))
+                                             framed: -> { @workspace.frame_writer(texts, facts) }, roomless: (@roomless = [] unless typing), single: (@single = {} unless typing), loaded: (@loaded = {} unless typing))
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       held = noted.call(files)
@@ -2767,7 +2770,7 @@ module Sigfactory
       above = facts.namespaces.filter_map { _1.superclass&.delete_prefix("::") }.to_set + facts.models.flat_map { [_1.name, _1.superclass.delete_prefix("::")] }
       classes = facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name, !above.include?(_1.name)] }
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
-      rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
+      rewriting = SavedRecords.rewriting(saved.empty? ? [] : running_texts(project, facts))
       truths, filled = facts.models.flat_map(&:attributes).partition { _1.reads.to_s.match?(/\bbool\b/) }
       models = filled.map(&:name).to_set - truths.map(&:name)
       # `email?` of an enum with that value asks nothing of the column.
@@ -2823,6 +2826,17 @@ module Sigfactory
       written, left = read_again(project, written, checked)
       rows = after.group_by(&:path)
       after - written.keys.flat_map { |path| read.fetch(path).gone(rows.fetch(path), left.select { _1.path == path }) }
+    end
+
+    # The Ruby of every text of the app, a template as the Ruby that it runs:
+    # read as it is written, its text would spell each variable it reads.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[String]
+    def running_texts(project, facts)
+      codes = facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h
+      others = @workspace.other_texts([]).map { |path, text| codes[path] || (InlineTemplates.compiled(text) if path.end_with?(".erb")) || text }
+      [*ruby_texts(project).values, *others]
     end
 
     # The models whose `save` is that of Active Record, where one that raises
