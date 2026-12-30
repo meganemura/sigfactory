@@ -2241,17 +2241,35 @@ module CheckHand
   # can remove that evidence even when initialize itself is unchanged.
   def constructor_risks(root, facts, claims, original, draft_sig)
     path = File.join(root, Sigfactory::Workspace::RESULTS)
-    return [] unless facts && File.file?(path)
+    return [] unless facts
 
-    saved = JSON.parse(Sigfactory::Inputs.text(path))
-    return [] unless saved.is_a?(Hash) && saved["parameters"].is_a?(Array)
+    if File.file?(path)
+      saved = JSON.parse(Sigfactory::Inputs.text(path))
+      return [] unless saved.is_a?(Hash) && saved["parameters"].is_a?(Array)
 
-    saved["parameters"].filter_map do |row|
-      next unless row.is_a?(Hash) && row["kept"] && row["method"] == "initialize"
-      type = row["interface"]
+      candidates = saved["parameters"].filter_map do |row|
+        next unless row.is_a?(Hash) && row["kept"] && row["method"] == "initialize"
+
+        [row["owner"].to_s.delete_prefix("::"), row["parameter"], row["interface"]]
+      end
+    else
+      # A saved signature can outlive the inference log. Use the actual
+      # constructor annotation as a reason to hold, never as proof of origin.
+      candidates = claims.select { _1.kind == "result" && !_1.singleton }.map(&:owner).uniq.flat_map do |owner|
+        file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
+        next [] unless original[file]&.include?("::Sigfactory::_Needs_")
+
+        Sigfactory::HandLines.claims(file => original[file]).filter_map do |arg|
+          next unless arg.owner == owner && !arg.singleton && arg.name == "initialize" && arg.kind == "argument"
+
+          [owner, arg.parameter, arg.type]
+        end
+      end
+    end
+
+    candidates.uniq.filter_map do |owner, parameter, type|
       next unless type.to_s.start_with?("::Sigfactory::_Needs_")
 
-      owner = row["owner"].to_s.delete_prefix("::")
       space = facts.namespace(owner) or next
       public_methods = space.defined_methods.reject { _1.singleton || _1.visibility != "public" || _1.name == "initialize" }
       next unless public_methods.one?
@@ -2265,7 +2283,6 @@ module CheckHand
       after = draft_sig[file] or next
       next unless draft_names(file => before).include?(["::#{owner}", :instance, name.to_sym])
 
-      parameter = row["parameter"]
       next unless Sigfactory::HandLines.claims(file => after).any? do |arg|
         arg.owner == owner && !arg.singleton && arg.name == "initialize" &&
           arg.parameter == parameter && arg.kind == "argument" && arg.type == type
@@ -2628,7 +2645,7 @@ module CheckHand
         err.puts "Constructor call estimates cover matching chains at every observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
         risks.concat(chained)
         risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
-        err.puts "Constructor interface estimates need matching .sigfactory/results.json and cover only a single public instance method."
+        err.puts "Constructor interface estimates cover only a single public instance method and use saved signatures if results.json is missing."
       end
       risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|

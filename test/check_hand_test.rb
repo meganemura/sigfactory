@@ -136,6 +136,10 @@ class CheckHandTest < Minitest::Test
       methods.pop
       File.write(path, JSON.generate(parameters: [row.merge(kept: false)]))
       assert_empty check.call("print")
+      File.unlink(path)
+      assert_equal [warning], check.call("print")
+      assert_empty check.call("print", {})
+      assert_empty check.call("helper")
     end
   end
   def test_generated_overloads_need_one_known_result
