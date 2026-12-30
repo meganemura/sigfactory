@@ -2991,7 +2991,8 @@ module Sigfactory
       return checked if texts.empty?
 
       texts, after = read_again(project, texts, checked)
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
+      before = checked.map(&:first).group_by(&:path)
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(before.fetch(path, []), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
