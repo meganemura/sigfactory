@@ -9642,3 +9642,14 @@ stopped at instance variable memoization and three at another call. No
 change to the four graphs, decisions or labels (1,356 with A). Next try
 the definition group using statically named generated bodies, retaining
 unknowns for ambiguous generators.
+
+### 569 — Statically named generated gem methods
+
+Match a unique block at the recorded line, an explicit method name and
+compatible arguments. Reject captured reads and nonlocal control. Of the
+51 unmatched outer spans, 37 had no indexed call block at that line, 11
+used another block form and three had nonliteral or indirect names. No
+new dispatch. All four graphs, 393 decisions and derived sets remained
+unchanged (1,356 with A, 14 signatures). Close the three no-gain signature
+and definition retries. Next investigate the separate 51 memoized exits:
+a known right-hand side alone cannot establish the prior stored value.

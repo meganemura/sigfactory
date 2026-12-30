@@ -40,6 +40,12 @@ class IntermediateCallsTest < Minitest::Test
         def items(x); return external if ok; x; end
         def items(x); x = external; x; end
         def items(x); case x; when 0 then "zero"; end; end
+        define_method(:items) { |x| x }
+        define_method("items") { |x| next external if flag; x }
+        define_method(name) { |x| x }
+        define_method(:other) { |x| x }
+        define_method(:items) { |x| x }; define_method(:items) { |x| x }
+        define_singleton_method("items") { |x| flag ? x : nil }
       SRC
       check = lambda do |line,expr = "shop.items(1)"|
         scan.gem_container([path,line,"items"],Prism.parse(expr).value.statements.body.first)
@@ -49,7 +55,7 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil check.call(2)
       assert_nil check.call(3)
       assert_nil check.call(1,"shop.items")
-      assert_nil check.call(9)
+      assert_nil check.call(15)
       exits = lambda do |line,arg = "1"|
         call = Prism.parse("shop.items(#{arg})").value.statements.body.first
         scan.gem_container([path,line,"items"],call,"::Shop")
@@ -61,6 +67,10 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil exits.call(6)
       assert_nil exits.call(7)
       assert_equal Set["::String","nil"],exits.call(8)
+      assert_equal Set["::Integer"],exits.call(9)
+      assert_nil exits.call(9,"")
+      (10..13).each { |line| assert_nil exits.call(line) }
+      assert_equal Set["::Integer","nil"],exits.call(14)
 
       run = lambda do |body,late = Set.new|
         table = {"constants"=>["Shop"],"modules"=>{

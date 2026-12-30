@@ -13,28 +13,59 @@ module Chain
       pair = @rbs.pinned_source(info.first)
       return unless Array === pair
       stops[span] = :parse
-      defs = (@container_defs ||= {})[pair.last] ||= begin
+      defs,sites = (@container_defs ||= {})[pair.last] ||= begin
         tree = Prism.parse_file(pair.last)
         return unless tree.success?
-        ResponseRoute.nodes(tree.value).grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
+        nodes = ResponseRoute.nodes(tree.value)
+        [nodes.grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] },
+         nodes.grep(Prism::CallNode).group_by { |c| (c.block || c).location.start_line }]
       end
       entries = defs.fetch(info.drop(1),[])
       stops[span] = :definition
+      if receiver && entries.empty?
+        calls = sites.fetch(info[1],[])
+        blocks = calls.select { |c| Prism::BlockNode === c.block }
+        stops[span] = if calls.any? { |c| %i[attr_reader attr_writer attr_accessor].include?(c.name) }
+                        :attribute
+                      elsif blocks.empty?
+                        :no_block
+                      else
+                        :ambiguous_block
+                      end
+        return unless blocks.one?
+        generator = blocks.first
+        stops[span] = :other_block
+        return unless %i[define_method define_singleton_method].include?(generator.name)
+        names = generator.arguments&.arguments
+        stops[span] = :computed_name
+        return unless names&.one? && [Prism::StringNode,Prism::SymbolNode].include?(names.first.class)
+        stops[span] = :different_name
+        return unless names.first.unescaped == info.last
+        block = generator.block
+        stops[span] = :block_shape
+        return if block.parameters && !(Prism::BlockParametersNode === block.parameters)
+        return if ResponseRoute.nodes(block).any? do |node|
+          %i[next_node return_node it_local_variable_read_node].include?(node.type) ||
+            (Prism::LocalVariableReadNode === node && !node.depth.zero?)
+        end
+        entries = [block]
+      end
       return unless entries.one?
       d = entries.first
       stops[span] = :shape
-      return unless positional_shape?(d.parameters,call)
+      params = Prism::BlockNode === d ? d.parameters&.parameters : d.parameters
+      return unless positional_shape?(params,call)
       stops[span] = :dynamic
       return if ResponseRoute.nodes(d).any? do |n|
         Prism::YieldNode === n || (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval].include?(n.name))
       end
       return container_exits(d) unless receiver
-      nominal_gem_exits(d,call,receiver)
+      nominal_gem_exits(d,call,receiver,params)
     end
 
     attr_reader :gem_stops
 
-    def nominal_gem_exits(d,call,receiver)
+    def nominal_gem_exits(d,call,receiver,params)
       nodes = ResponseRoute.nodes(d)
       span = [call.location.start_offset,call.location.end_offset]
       stops = (@gem_stops ||= {})
@@ -44,7 +75,7 @@ module Chain
           redo_node break_node class_node module_node singleton_class_node].include?(n.type)) ||
           (Prism::CallNode === n && n.name == :local_variable_set)
       end
-      bindings = nominal_bindings(d.parameters,call)
+      bindings = nominal_bindings(params,call)
       writes = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
       catch(:unknown) do
         leaves = (nodes.grep(Prism::ReturnNode) + [d.body]).flat_map { |n| alternatives(n) }
