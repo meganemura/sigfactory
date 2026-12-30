@@ -100,13 +100,20 @@ module Sigfactory
 
     BATCHES: Array[Symbol]
 
-    # The names that may write a row or take one away.
-    CHANGES: Regexp
+    # What a block may call beside the columns, the associations, and the names
+    # above, and change no record: questions of plain values, and what puts one
+    # into a text or a page. Each stands for a method of Ruby's or of Rails.
+    PLAINLY: Array[Symbol]
+
+    # What says a value in words or reads a part of it, whichever class writes it.
+    WORDS: Array[String]
 
     SENDS: Array[Symbol]
 
     # What gives a record other columns than its table's.
     CHOOSES: Array[Symbol]
+
+    LISTED: Array[Array[Symbol]]
 
     # The nodes whose body may run again after its end.
     AGAIN: Array[Class]
@@ -115,7 +122,9 @@ module Sigfactory
 
     @text: ^(String) -> String?
 
-    @acts: ^(String) -> bool
+    @gives: Hash[String, String]
+
+    @acts: ^(String, String?) -> bool
 
     @keyed: Hash[String, String]
 
@@ -132,17 +141,19 @@ module Sigfactory
     # object changes; and defines whether the app may define a method of a
     # name itself, on a class where that is given. keyed has the reader of the
     # key for each reader of an association that gives a record wherever the key
-    # of a record just loaded is there. acts says whether a method of a name is
-    # one that the app wrote, which may change any record.
+    # of a record just loaded is there. acts says whether the app wrote a method
+    # of a name, on a class where that is given, which may change any record,
+    # and gives has the class of the record that a reader of an association gives.
     # @rbs calls: Array[Parameters::Call]
     # @rbs column: ^(String) -> bool
     # @rbs reader: ^(String) -> bool
     # @rbs defines: ^(String, String?) -> bool
     # @rbs keyed: Hash[String, String]
-    # @rbs acts: ^(String) -> bool
+    # @rbs acts: ^(String, String?) -> bool
+    # @rbs gives: Hash[String, String]
     # @rbs &text: (String) -> String?
-    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String) -> bool) { (String) -> String? } -> void
-    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String) -> bool) { (String) -> String? } -> void
+    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
 
     # Whether the diagnostic refuses a call for a nil that a test in front of
     # it rules out.
@@ -255,13 +266,22 @@ module Sigfactory
     # : (Prism::Node, Symbol, Integer, String) -> bool
     def only_read?: (Prism::Node, Symbol, Integer, String) -> bool
 
-    # Whether nothing that the block calls may take a row away or write a
-    # record that is held here. The checker does not say what a call behind the
-    # nil reaches, so there the name decides.
+    # Whether each call of the block is known to take no row away and to write
+    # no record. It lists what is harmless: any other call may run a method, a
+    # job, or a callable of the app's that does. Behind the nil the checker does
+    # not say what a call reaches, so there the app may write no method of the
+    # name.
     # @rbs block: Prism::Node
     # @rbs file: String
     # : (Prism::Node, String) -> bool
     def keeps_rows?: (Prism::Node, String) -> bool
+
+    # The class of the record that a chain of associations gives, nil where the
+    # node is none. The nil that the checker sees on the way does not count.
+    # @rbs node: Prism::Node?
+    # @rbs file: String
+    # : (Prism::Node?, String) -> String?
+    def record_of: (Prism::Node?, String) -> String?
 
     # @rbs name: String
     # @rbs names: Array[String]

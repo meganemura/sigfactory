@@ -3107,21 +3107,24 @@ module Sigfactory
         # A def in a class of the app is none of another class.
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
-      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), acts: app_methods(facts), &text)
+      gives = facts.models.flat_map { |model| model.associations.filter_map { |one| ["::#{model.name}##{one.name}", one.model] if one.model && !one.collection } }.to_h
+      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), acts: app_methods(facts), gives:, &text)
     end
 
-    # Whether a name is one of a method that the app wrote, and of no column,
-    # association, or method of the plain values that a column holds: a `to_s` of
-    # the app says what the value is and changes no row.
+    # The macros of Rails that make a reader of what the record holds.
+    ATTRIBUTES = /\A(?:attribute|belongs_to|has_one|has_many|enum)\b/ #: Regexp
+
+    # Whether the app wrote a method of a name, on a class where that is given
+    # or on one that the text does not show.
     # @rbs facts: Facts
-    #: (Facts) -> ^(String) -> bool
+    #: (Facts) -> ^(String, String?) -> bool
     def app_methods(facts)
-      written = nil #: Set[String]?
-      lambda do |name|
-        known = written ||= Redefined.definitions(@workspace.other_texts([])).select { _1.label == "def" }.flat_map { _1.names || [] }.to_set -
-                    facts.models.flat_map { |model| model.attributes.map(&:name) + model.associations.map(&:name) } -
-                    [String, Integer, Array, Hash].flat_map { _1.instance_methods.map(&:to_s) } - Kernel.private_instance_methods.map(&:to_s)
-        known.include?(name)
+      written = nil #: Hash[String, Array[String]]?
+      lambda do |name, owner|
+        known = written ||= Redefined.definitions(@workspace.other_texts([])).reject { ATTRIBUTES.match?(_1.label) }.flat_map { |one| (one.names || []).map { [_1, one.owners || [""]] } } #: Array[[String, Array[String]]]
+                                     .group_by(&:first).transform_values { |rows| rows.flat_map(&:last) }
+        owners = known[name] or next false
+        owner.nil? || owners.intersect?([owner, "", "Object", "Kernel", "BasicObject", "ApplicationRecord"])
       end
     end
 

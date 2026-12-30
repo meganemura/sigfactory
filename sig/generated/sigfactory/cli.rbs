@@ -1048,12 +1048,14 @@ module Sigfactory
     # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
     def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
 
-    # Whether a name is one of a method that the app wrote, and of no column,
-    # association, or method of the plain values that a column holds: a `to_s` of
-    # the app says what the value is and changes no row.
+    # The macros of Rails that make a reader of what the record holds.
+    ATTRIBUTES: Regexp
+
+    # Whether the app wrote a method of a name, on a class where that is given
+    # or on one that the text does not show.
     # @rbs facts: Facts
-    # : (Facts) -> ^(String) -> bool
-    def app_methods: (Facts) -> ^(String) -> bool
+    # : (Facts) -> ^(String, String?) -> bool
+    def app_methods: (Facts) -> ^(String, String?) -> bool
 
     # The reader of the key for each reader of a belongs_to that gives a
     # record of a query wherever the key is there. One that the model or a

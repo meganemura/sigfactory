@@ -111,12 +111,23 @@ module Sigfactory
     QUERIES = %i[eager_load includes joins left_joins left_outer_joins limit not offset order preload reorder where].freeze #: Array[Symbol]
     BATCHES = %i[find_each].freeze #: Array[Symbol]
 
-    # The names that may write a row or take one away.
-    CHANGES = /\A(?!(?:find|first|last|take|raise)\w*!?\z)(?:\w+!|(?:destroy|delete|update|touch|save|clear|toggle|increment|decrement|remove|create|insert|upsert|import|reload|build|execute|exec)\w*|[a-z]\w*=|<<)\z/ #: Regexp
+    # What a block may call beside the columns, the associations, and the names
+    # above, and change no record: questions of plain values, and what puts one
+    # into a text or a page. Each stands for a method of Ruby's or of Rails.
+    PLAINLY = %i[
+      ! != !~ % & * ** + - / < <= <=> == === =~ > >= | ~ -@ +@ abs acts_like? between? blank? capitalize ceil center class content_tag days empty? end_with? even? floor format freeze frozen? html_escape
+      html_safe image_tag include? inspect integer? is_a? key? l label link_to ljust lstrip mail_to match? member? negative? new_record? nil? number_to_currency number_with_delimiter odd? p persisted? pluralize positive?
+      presence present? print printf puts raw respond_to? rjust round rstrip safe_join scan simple_format split sprintf start_with? strftime sub gsub swapcase t tag then time_ago_in_words titleize to_f to_fs to_param to_s
+      truncate truncate_words zero? Integer Float String Array lambda proc sprintf size length count
+    ].freeze #: Array[Symbol]
+    # What says a value in words or reads a part of it, whichever class writes it.
+    WORDS = %w[[] inspect to_param to_s].freeze #: Array[String]
     SENDS = %i[__send__ public_send send try].freeze #: Array[Symbol]
 
     # What gives a record other columns than its table's.
     CHOOSES = %i[extending from reselect select unscoped with].freeze #: Array[Symbol]
+
+    LISTED = [PLAINLY, STEADY, PICKS, COUNTS, AS_MANY, AS_MANY_WITH, ASKS, EACH, QUERIES].freeze #: Array[Array[Symbol]]
 
     # The nodes whose body may run again after its end.
     AGAIN = [Prism::WhileNode, Prism::UntilNode, Prism::ForNode].freeze #: Array[Class]
@@ -126,7 +137,8 @@ module Sigfactory
     # @rbs @reader: ^(String) -> bool
     # @rbs @defines: ^(String, String?) -> bool
     # @rbs @keyed: Hash[String, String]
-    # @rbs @acts: ^(String) -> bool
+    # @rbs @acts: ^(String, String?) -> bool
+    # @rbs @gives: Hash[String, String]
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::Node]
 
@@ -135,23 +147,26 @@ module Sigfactory
     # object changes; and defines whether the app may define a method of a
     # name itself, on a class where that is given. keyed has the reader of the
     # key for each reader of an association that gives a record wherever the key
-    # of a record just loaded is there. acts says whether a method of a name is
-    # one that the app wrote, which may change any record.
+    # of a record just loaded is there. acts says whether the app wrote a method
+    # of a name, on a class where that is given, which may change any record,
+    # and gives has the class of the record that a reader of an association gives.
     # @rbs calls: Array[Parameters::Call]
     # @rbs column: ^(String) -> bool
     # @rbs reader: ^(String) -> bool
     # @rbs defines: ^(String, String?) -> bool
     # @rbs keyed: Hash[String, String]
-    # @rbs acts: ^(String) -> bool
+    # @rbs acts: ^(String, String?) -> bool
+    # @rbs gives: Hash[String, String]
     # @rbs &text: (String) -> String?
-    #: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String) -> bool) { (String) -> String? } -> void
-    def initialize(calls, column, reader, defines, keyed: {}, acts: ->(_) { true }, &text)
+    #: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
+    def initialize(calls, column, reader, defines, keyed: {}, acts: ->(_, _) { true }, gives: {}, &text)
       @calls = calls.group_by { [_1.path, _1.line, _1.name] }
       @column = column
       @reader = reader
       @defines = defines
       @keyed = keyed
       @acts = acts
+      @gives = gives
       @text = text
       @trees = {}
     end
@@ -406,43 +421,64 @@ module Sigfactory
       reads.all? { |read| ours.any? { _1.equal?(read) } }
     end
 
-    # Whether nothing that the block calls may take a row away or write a
-    # record that is held here. The checker does not say what a call behind the
-    # nil reaches, so there the name decides.
+    # Whether each call of the block is known to take no row away and to write
+    # no record. It lists what is harmless: any other call may run a method, a
+    # job, or a callable of the app's that does. Behind the nil the checker does
+    # not say what a call reaches, so there the app may write no method of the
+    # name.
     # @rbs block: Prism::Node
     # @rbs file: String
     #: (Prism::Node, String) -> bool
     def keeps_rows?(block, file)
       each(block) do |node|
         case node
-        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallTargetNode then return false
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallTargetNode, Prism::XStringNode then return false
         when Prism::BlockArgumentNode then return false unless node.expression.is_a?(Prism::SymbolNode) && quiet?(node.expression.unescaped, [])
         when Prism::CallNode
           # What a template writes its text to.
           next if node.receiver.is_a?(Prism::InstanceVariableReadNode) && node.receiver.name == :@output_buffer
 
+          names = reached(node, file)
           name = node.name.to_s
           if SENDS.include?(node.name)
             sent = node.arguments&.arguments&.first
-            next if sent.nil? && node.name == :try
             return false unless sent.is_a?(Prism::SymbolNode)
 
             name = sent.unescaped
+            names = [] #: Array[String]
           end
-          return false unless quiet?(name, name == node.name.to_s ? reached(node, file) : [])
+          next if names.empty? && (owner = record_of(node.receiver, file)) && @column.call("::#{owner}##{name}") && !@acts.call(name, owner)
+          return false unless quiet?(name, names)
         end
       end
       true
+    end
+
+    # The class of the record that a chain of associations gives, nil where the
+    # node is none. The nil that the checker sees on the way does not count.
+    # @rbs node: Prism::Node?
+    # @rbs file: String
+    #: (Prism::Node?, String) -> String?
+    def record_of(node, file)
+      return unless node.is_a?(Prism::CallNode)
+
+      names = reached(node, file).uniq
+      owner = record_of(node.receiver, file) if names.empty?
+      names = ["::#{owner}##{node.name}"] if owner
+      @gives[names.first.to_s] if names.one?
     end
 
     # @rbs name: String
     # @rbs names: Array[String]
     #: (String, Array[String]) -> bool
     def quiet?(name, names)
-      return false if CHANGES.match?(name)
-      return true if name.end_with?("_path", "_url") || (names.any? && names.all? { @column.call(_1) || @reader.call(_1) })
+      return true if names.any? && names.all? { @column.call(_1) || @reader.call(_1) }
 
-      !@acts.call(name)
+      listed = LISTED.any? { _1.include?(name.to_sym) } && !TAKES.include?(name.to_sym)
+      return true if name.end_with?("_path", "_url")
+      return false unless listed
+
+      WORDS.include?(name) || (names.empty? ? !@acts.call(name, nil) : names.none? { @acts.call(name, _1[/\A::(.+)[#.]/, 1]) })
     end
 
     # Whether the value is picked from a list or a hash that is written out

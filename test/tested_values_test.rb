@@ -185,12 +185,12 @@ class TestedValuesTest < Minitest::Test
           next if one.order_id.nil?
 
           puts one.order.status
-          puts one.order.placed_on # wrong
         end
+        Receipt.find_each { |one| puts one.order.placed_on if one.order_id } # wrong
         Receipt.order(:id).each do |one|
           next unless one.order_id
 
-          puts format("%s", one.order.status)
+          puts format("%s", one.order.status), one.order.customer.try(:email)
           Integer(one.order.status)
           puts one.order.status.to_s.split[0..10].join(" ")
         end
@@ -210,6 +210,9 @@ class TestedValuesTest < Minitest::Test
         Receipt.limit(3).each { |one| puts one.order&.coupon.code if one.order_id } # wrong
         Receipt.find_each { |one| one.order.destroy! if one.order_id } # wrong
         Receipt.find_each { |one| one.order.summary if one.order_id } # wrong
+        Receipt.find_each { |one| one.order.reject if one.order_id } # wrong
+        Receipt.find_each { |one| Clearing.perform_now(one.order.id) if one.order_id } # wrong
+        Receipt.find_each { |one| kept.call(one.order.id) if one.order_id } # wrong
         Receipt.find_each { |one| { 1 => Receipt.new(order_id: 9) }.each { |two, one| puts two, one.order.status if one.order_id } } # wrong
         Receipt.find_each do |one|
           next unless one.order_id
@@ -245,6 +248,8 @@ class TestedValuesTest < Minitest::Test
       end
 
       private
+
+      def reject = Order.first!.destroy!
 
       def renumber(one)
         one.order_id = 9
