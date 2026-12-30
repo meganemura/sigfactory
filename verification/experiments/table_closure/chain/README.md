@@ -13083,3 +13083,22 @@ Next compare missing call results (236, ceiling 622), missing receivers
 recover original graph messages and verify output witnesses across all
 operands before rebuilding a row. A receiver type cannot stand in for
 the output. The other screens risk incomplete host sets or stale locals.
+
+### 141 — Recover messages before result transfer
+
+Rejoin the original priced graph with the frozen AST by receiver and
+call offsets, names and ordered gate identities. Recheck every step
+against the definition table. Keep product dependencies, existing
+coverage gates and any outer dispatch fee. Only the actual result may
+flow, including a previously priced universal provider when applicable.
+Among 236 blocked outputs, 202 stopped at receiver construction, 13 at
+the first send and 21 at alignment. No recovered row, so all 336 proofs
+at cost 390 remained identical, 286 below the optimistic 622 screen.
+
+Rounds 139–141 saved two checks but added no outputs. Shift from
+forward reconstruction to checking candidate implementations backwards
+against explicit receiver constraints (108 receiver stops, ceiling 493).
+Never infer a closed set from a method name. Compare with extracting
+contracts at external roots (104 distinct sites, ceiling 488, risk of
+argument-dependent results) and resolving local/unknown operands (69,
+454, risk of reassignment). All ceilings grant their entire cohort.
