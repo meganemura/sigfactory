@@ -11249,3 +11249,28 @@ Compare index reads (137, ceiling 447), aggregates (96, 400) and
 super (11, 313). Start with indexed values. Missing keys, mutable
 aliases or an intervening ancestor can invalidate each respective
 transfer.
+
+### Round 57. Project typed containers at a read
+
+IndexResults follows product slots through the call frame. Require
+the native method on every indexed host under A, including nested
+dig steps. Use the product invariant at the read, including tuple
+positions and array bounds. A missing array element can yield nil.
+Hash fetch can use its explicit fallback. A general Hash may have a
+default proc, so ordinary lookup cannot assume nil. Reject slices,
+unknown arms, dynamic keys and blocks. This relies on the supplied
+container invariant surviving writes, never on a test observation.
+
+Of 137 screened returns, 60 demanded the projection. Stops were
+shape 27, definition 8, missing container seed 8, storage 6, unknown
+input 6, generated code 3, flow 1 and array literal 1. The free
+ceiling of 447 bypassed all these obligations. No proof added, 294
+to 294, identical paid and derived rows including provenance.
+
+Rounds 55–57 gained zero. Change direction from method exits to
+recovering missing caller contexts. With the round 52 route tags
+restricted to still blocked inputs, unobserved, indirect and context
+cover 160 slots (free ceiling 468). Producer and operand recovery
+covers 78 (381). Choose the former. A template or callback may run
+under several hosts, and finding a caller does not prove coverage.
+Keep all reviews. Operand recovery alone could miss a reaching write.
