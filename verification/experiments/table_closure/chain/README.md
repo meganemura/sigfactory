@@ -13118,3 +13118,19 @@ attribute declaration. No new output. Coverage remained 336 at cost 390,
 Next test external roots (104, ceiling 488), preserving any argument
 dependence. Missing callers (89, 473) and local/unknown operands
 (69, 454) fall below threshold and risk missed entries or reassignments.
+
+### 143 — Operand-sensitive external roots
+
+Match external tokens against actual dispatch before selecting a fixed
+signature. When no signature resolves, check the pinned definition
+against the call, bind actuals to formals, then require every exit to
+resolve. Keep product dependencies and reject unknown nested receivers.
+All 104 sites still stopped at the root. Diagnostic events (not unique
+sites) included 33 unsupported exits, 32 missing definition matches,
+four unknown nested receivers and one unsupported nested call shape.
+All 336 proofs at cost 390 were unchanged, 152 below the free screen.
+
+Next compare shape-independent results for complex or external calls
+(110, ceiling 494), formal binding (103, 488) and expression/control
+flow (46, 430). The first needs coverage across overloads and block
+escapes. The others risk omitted actuals and overlooked exits.
