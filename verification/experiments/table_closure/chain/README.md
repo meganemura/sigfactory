@@ -9548,3 +9548,18 @@ new concrete label for comparison. A 406 + 949 = 1355 (1083, 268),
 144 external, 176 slot, 69 review and four A decisions. Twelve signatures.
 Legacy 1300 (1028, 262). Next handle several return paths while requiring
 a proof for every branch.
+
+### 562 — Complete return alternatives
+
+CompleteExits expands explicit returns and tails of if, unless and case,
+including implicit nil. Replace a stopped receiver row only when each
+alternative is a literal or a checked application return dependency.
+Unsupported control flow and unknown alternatives leave all original
+reviews intact. As elsewhere, structural availability does not publish
+a concrete union.
+
+Of 163 stopped return rows with reviews, 34 had multiple syntactic
+alternatives. None passed every check. No changes in selected decisions
+or derived targets. A 406 + 949 = 1355 (1083, 268), 69 reviews and
+12 signatures. Legacy 1300 (1028, 262). Defer this small subset. Next
+revisit missing call roots through intermediate library receiver types.
