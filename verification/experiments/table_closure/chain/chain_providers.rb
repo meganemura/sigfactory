@@ -44,6 +44,12 @@ module Chain
       super
     end
 
+    def receiver_proof(id) = @ground[id]
+
+    def retain_receiver(id,proof)
+      @sources << id
+    end
+
     def invoke(host,eigen,node,depth)
       if @demand.equal?(node) && !node.block && !node.attribute_write? &&
          !Requirements::REFLECTION.include?(node.name) && node.name!=:method_missing
@@ -53,10 +59,10 @@ module Chain
         if Array===info && info[2]==node.name.to_s
           id = method_id(["::#{owner}",side,info[2]])
           rows = @targets.fetch(id,[])
-          proof = @ground[id]
+          proof = receiver_proof(id)
           if proof && rows.one? && rows.first.last==info.first && rows.first[1].location.start_line==info[1] &&
               proof.types.all? { |t| String===t && Graph.exact?(t) }
-            @sources << id
+            retain_receiver(id,proof)
             @needs.merge(%i[fixed_definitions chain_provider])
             events[@current] << :grounded
             return proof.types.to_a

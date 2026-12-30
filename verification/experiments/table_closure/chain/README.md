@@ -12426,3 +12426,27 @@ ceiling 481) with 89 parameters without visible calls (457). Look for
 concrete receiver unions supported by paid graph prerequisites. Keep
 the full dependency path and reject symbolic values or circular proofs.
 The smaller alternative risks missing external callers.
+
+### Round 108 — receiver proofs conditional on reviews
+
+Replay the existing graph with review tokens only. Carry the actual
+review subset, assumptions and product dependencies into dispatch
+evidence. A direct slot purchase must never bypass the review. Reject
+unresolved cycles, symbolic receiver types and incomplete unions. For
+dispatch alone retain the nominal bound of a class intersected with
+interfaces. No interface alone supplies a class.
+
+Of 113 blocked returns, 109 reached evidence lookup. Two in the 898
+cohort had usable nominal receiver bounds, both requiring zero further
+reviews. Both then stopped at definition identity. No paid review
+unlocked a new concrete receiver. No new proof or incorrect type found.
+Graph and 392-charge witness unchanged at 313, 168 below the optimistic
+481. 1,013 tests passed. Complete provenance through every writer and
+unobserved caller remains unavailable.
+
+Rounds 106–108 gained zero. Pivot to instantiating pinned generic
+return contracts from actual arguments (370 returns with non-block
+argument calls, free ceiling 743) versus callback isolation for blocks
+or arrays (144, 513). Reject unresolved overloads, type variables and
+argument shape changes. Callback isolation risks untracked mutation.
+These screens do not imply that every call has an applicable signature.
