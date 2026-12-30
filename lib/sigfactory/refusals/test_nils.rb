@@ -37,8 +37,9 @@ module Sigfactory
     # What `URI.parse` and `URI.join` give: a class for each scheme, of which
     # only the web's answers `request_uri` or `origin`. A test that parses
     # another address raises there too. A name no web address answers stays
-    # refused.
-    ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic)` does not have method `([^`]+)`/ #: Regexp
+    # refused. A value with no type that `is_a?(URI)` asked is `::URI` for the
+    # checker, the module that each of these classes mixes in.
+    ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic|::URI)` does not have method `([^`]+)`/ #: Regexp
 
     # @rbs @text: String
     # @rbs @calls: Array[[Diagnostic, Prism::Node, Prism::Node]]

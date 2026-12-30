@@ -89,6 +89,9 @@ class TestNilsTest < Minitest::Test
     refute may.call(said, "test/mailers/previews/order_preview.rb")
     refute may.call("Type `nil` does not have method `total`")
     assert may.call("Type `(::URI::FTP | ::URI::HTTP)` does not have method `origin`")
+    assert may.call("Type `::URI` does not have method `origin`")
+    refute may.call("Type `singleton(::URI)` does not have method `origin`")
+    refute may.call("Type `::URI` does not have method `origin`", "app/models/order.rb")
     refute may.call("Type `(::Order | ::Coupon)` does not have method `total`")
     refute may.call("Cannot pass a value of type `(::Order | nil)` as an argument of type `::Order`")
   end
@@ -125,19 +128,25 @@ class TestNilsTest < Minitest::Test
           test "a nil given to a method" do
             LineItem.new(sku: Customer.first&.email)
           end
+
+          test "a value that is asked for its class" do
+            links = JSON.parse(File.read("links.json"))
+            assert links.any? { |link| link.is_a?(URI) && link.origin == "https://shop.example" }
+            assert links.none? { |link| link.is_a?(URI) && link.orign == "https://shop.example" }
+          end
         end
       RUBY
       FileUtils.mkdir_p(File.join(dir, "app/services"))
       File.write(File.join(dir, "app/services/first_order.rb"), "class FirstOrder\n  def total = Order.first.total\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       found = out.lines.filter_map { _1[/\A\S*?(\w+\.rb:\d+):/, 1] if _1.match?(/first_order/) }.uniq
-      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26], found, out + err
+      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26 first_order_test.rb:32], found, out + err
       # What went is counted, and listed on demand. The address of line 17 is
       # written out, so its path is there and nothing is left to the test.
-      assert_includes err, "left 2 calls that may be on nil to the tests that make them; sigfactory assumed lists them"
+      assert_includes err, "left 3 calls that may be on nil to the tests that make them; sigfactory assumed lists them"
       _, out, err = Shop.sigfactory(dir, "assumed")
-      assert_equal %w[5 18], out.lines.filter_map { _1[/first_order_test\.rb:(\d+):/, 1] }, out + err
-      assert_includes err, "2 calls that may be on nil left to the tests"
+      assert_equal %w[5 18 31], out.lines.filter_map { _1[/first_order_test\.rb:(\d+):/, 1] }, out + err
+      assert_includes err, "3 calls that may be on nil left to the tests"
     end
   end
 
