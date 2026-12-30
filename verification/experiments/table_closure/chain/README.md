@@ -11018,3 +11018,28 @@ Next compare implicit zero-argument sends (224, ceiling 530), block
 exits (121, 425) and field reads (75, 376). For implicit sends test
 whether generated readers can be verified across hosts. Reject changed
 owners, escaping blocks and uninitialized storage respectively.
+
+### 48. Implicit reader calls
+
+Compare ChainResults and ImplicitResults on 224 blocked returns with
+implicit zero-argument calls. Use load_readers with the original
+product facts after indexing. Keep unsaved nil. Require active reader
+identity on each host, a pinned generator and a single reflected
+nonpolymorphic target for singular associations. Treat the reflection
+contract as a conditional product premise. Reject opaque column slot
+numbers. For Ruby accessors require the literal declaration at the
+active line, the standard macro and the whole field bound.
+
+104 reached implicit lookup. Six association and two ordinary reader
+paths advanced. Two still had symbolic receivers, three stopped at
+lookup and one each at generation, definition and forwarded super.
+Intermediate nominal candidates on at least one path increased from
+10 to 16 on this screen, without a complete write-to-use account.
+Backbone remains paused. Costs, proofs and outcomes unchanged at 292
+on 393 charges. The free 530 ceiling waived every obligation on a row.
+
+Rounds 46–48 gained zero. Switch from receiver recovery to control
+transfer. Compare blocks and yield (121, ceiling 425), array/hash
+construction (96, 396) and field reads (75, 376). Block escapes can
+replace normal results, aggregate writes can alias and reads can
+precede initialization. Start with block exits.
