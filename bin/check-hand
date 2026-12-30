@@ -1949,8 +1949,9 @@ module CheckHand
         kind = key[1]
         type = if kind == :ivar
                  member.type
-               elsif member.overloads.one?
-                 member.overloads.first.method_type.type.return_type
+               else
+                 returns = member.overloads.map { _1.method_type.type.return_type }.uniq
+                 returns.first if returns.one?
                end
         next unless type && type.to_s != "void" && !Sigfactory::OpenType.untyped?(type)
 
@@ -2116,6 +2117,115 @@ module CheckHand
     end
   end
 
+  # A draft can supply the first known type for a constructor argument.
+  # Probe one direct store at a time in the disposable signature mirror.
+  # A negative probe says nothing about indirect stores or other callers.
+  def projected_diagnostics(dir, project, file, text, change, path)
+    target = File.join(dir, "sig", file)
+    relative = "sig/#{file}"
+    before = project.diagnostics([path]).map(&:first).tally
+    begin
+      File.write(target, change)
+      project.reread_signatures([relative])
+      project.diagnostics([path]).filter_map do |row, _|
+        if before.fetch(row, 0).positive?
+          before[row] -= 1
+          next
+        end
+        row if %w[warning error].include?(row.severity)
+      end
+    ensure
+      File.write(target, text)
+      project.reread_signatures([relative])
+    end
+  end
+
+  def positional_store(owner, file, text, source, index, type)
+    constructors = []
+    declarations(file, text) do |key, _, member|
+      constructors << member if key == [owner, :instance, :initialize]
+    end
+    return unless constructors.one? && constructors.first.overloads.one?
+
+    ctor = constructors.first
+    signature = ctor.overloads.first.method_type.type
+    return unless signature.is_a?(RBS::Types::Function)
+
+    slot = signature.required_positionals[index]
+    return unless slot&.name && slot.type.to_s == "untyped"
+
+    tree = Sigfactory::Trees.of(source).value
+    classes = tree.statements.body.grep(Prism::ClassNode).select { "::#{_1.constant_path.slice}" == owner }
+    return unless classes.one? && classes.first.body.is_a?(Prism::StatementsNode)
+
+    defs = classes.first.body.body.grep(Prism::DefNode).select { !_1.receiver && _1.name == :initialize }
+    return unless defs.one? && defs.first.body.is_a?(Prism::StatementsNode)
+
+    arg = defs.first.parameters&.requireds&.at(index)
+    return unless arg.is_a?(Prism::RequiredParameterNode) && arg.name == slot.name
+
+    stores = defs.first.body.body.grep(Prism::InstanceVariableWriteNode).select do |write|
+      write.value.is_a?(Prism::LocalVariableReadNode) && write.value.name == slot.name
+    end
+    return unless stores.one? && !text.include?("#{stores.first.name}:")
+
+    copy = text.dup
+    loc = slot.type.location
+    copy[loc.start_pos...loc.end_pos] = type
+    copy.insert(ctor.location.start_pos, "#{stores.first.name}: #{type}\n  ")
+  end
+
+  def positional_reviews(dir, project, sources, draft_sig, calls, results, claims)
+    nullable = claims.select do |claim|
+      next false if claim.kind != "result" || claim.singleton
+
+      type = RBS::Parser.parse_type(claim.type)
+      type.is_a?(RBS::Types::Optional) ||
+        (type.is_a?(RBS::Types::Union) && type.types.any? { _1.is_a?(RBS::Types::Bases::Nil) })
+    end
+    return [] if nullable.empty?
+
+    locations = calls.group_by { [_1.path, _1.line] }
+    definitions = results.select { !_1.singleton && _1.name == "initialize" }.group_by(&:owner)
+    reviews = []
+    seen = Set.new
+    calls.select { _1.name == "new" && _1.reached.one? }.group_by(&:path).each do |path, sites|
+      next unless sources[path]
+
+      nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(sources[path]).value)
+      nodes.grep(Prism::CallNode).each do |node|
+        next unless node.name == :new && node.arguments && node.receiver.is_a?(Prism::ConstantReadNode)
+
+        owner = "::#{node.receiver.slice}"
+        next unless sites.any? { _1.line == node.location.start_line && _1.reached == ["#{owner}.new"] }
+        next unless definitions[owner]&.one?
+
+        target = definitions[owner].first.path
+        file = "sigfactory/#{Sigfactory::Signatures.path_of(owner.delete_prefix("::"))}"
+        next unless draft_sig[file] && sources[target]
+
+        node.arguments.arguments.each_with_index do |arg, index|
+          break if arg.is_a?(Prism::SplatNode)
+          next unless arg.is_a?(Prism::CallNode) && !arg.arguments && !arg.safe_navigation?
+
+          matches = locations.fetch([path, arg.location.start_line], [])
+          nullable.each do |claim|
+            next unless arg.name.to_s == claim.name && matches.any? { _1.reached == ["::#{claim.owner}##{claim.name}"] }
+            next unless seen.add?([file, index, claim])
+
+            change = positional_store(owner, file, draft_sig[file], sources[target], index, claim.type)
+            next unless change
+
+            projected_diagnostics(dir, project, file, draft_sig[file], change, target).each do |row|
+              reviews << "#{claim.path}:#{claim.line}: Hold #{claim.subject}. Projected diagnostic at #{row.path}:#{row.line}:#{row.column}: #{row.id} #{row.message}"
+            end
+          end
+        end
+      end
+    end
+    reviews.uniq
+  end
+
   # Once a method has a handwritten result, OverriddenCalls no longer
   # skips it as a generated method. A competing definition can then
   # invalidate nonliteral arguments on the same line, even in Foo.new(...).run.
@@ -2240,17 +2350,35 @@ module CheckHand
   # can remove that evidence even when initialize itself is unchanged.
   def constructor_risks(root, facts, claims, original, draft_sig)
     path = File.join(root, Sigfactory::Workspace::RESULTS)
-    return [] unless facts && File.file?(path)
+    return [] unless facts
 
-    saved = JSON.parse(Sigfactory::Inputs.text(path))
-    return [] unless saved.is_a?(Hash) && saved["parameters"].is_a?(Array)
+    if File.file?(path)
+      saved = JSON.parse(Sigfactory::Inputs.text(path))
+      return [] unless saved.is_a?(Hash) && saved["parameters"].is_a?(Array)
 
-    saved["parameters"].filter_map do |row|
-      next unless row.is_a?(Hash) && row["kept"] && row["method"] == "initialize"
-      type = row["interface"]
+      candidates = saved["parameters"].filter_map do |row|
+        next unless row.is_a?(Hash) && row["kept"] && row["method"] == "initialize"
+
+        [row["owner"].to_s.delete_prefix("::"), row["parameter"], row["interface"]]
+      end
+    else
+      # A saved signature can outlive the inference log. Use the actual
+      # constructor annotation as a reason to hold, never as proof of origin.
+      candidates = claims.select { _1.kind == "result" && !_1.singleton }.map(&:owner).uniq.flat_map do |owner|
+        file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
+        next [] unless original[file]&.include?("::Sigfactory::_Needs_")
+
+        Sigfactory::HandLines.claims(file => original[file]).filter_map do |arg|
+          next unless arg.owner == owner && !arg.singleton && arg.name == "initialize" && arg.kind == "argument"
+
+          [owner, arg.parameter, arg.type]
+        end
+      end
+    end
+
+    candidates.uniq.filter_map do |owner, parameter, type|
       next unless type.to_s.start_with?("::Sigfactory::_Needs_")
 
-      owner = row["owner"].to_s.delete_prefix("::")
       space = facts.namespace(owner) or next
       public_methods = space.defined_methods.reject { _1.singleton || _1.visibility != "public" || _1.name == "initialize" }
       next unless public_methods.one?
@@ -2264,7 +2392,6 @@ module CheckHand
       after = draft_sig[file] or next
       next unless draft_names(file => before).include?(["::#{owner}", :instance, name.to_sym])
 
-      parameter = row["parameter"]
       next unless Sigfactory::HandLines.claims(file => after).any? do |arg|
         arg.owner == owner && !arg.singleton && arg.name == "initialize" &&
           arg.parameter == parameter && arg.kind == "argument" && arg.type == type
@@ -2627,7 +2754,7 @@ module CheckHand
         err.puts "Constructor call estimates cover matching chains at every observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
         risks.concat(chained)
         risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
-        err.puts "Constructor interface estimates need matching .sigfactory/results.json and cover only a single public instance method."
+        err.puts "Constructor interface estimates cover only a single public instance method and use saved signatures if results.json is missing."
       end
       risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
@@ -2648,6 +2775,7 @@ module CheckHand
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
       reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))
+      reviews.concat(positional_reviews(dir, project, sources, draft_sig, calls, results, claims)) if saved
       reviews.each { out.puts _1 }
       err.puts "#{reviews.size} possible return values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size

@@ -68,6 +68,46 @@ class CheckHandTest < Minitest::Test
     assert_empty check.call(source.sub("first", '"fixed"'), calls)
   end
 
+  def test_nilable_result_can_reveal_another_bad_argument_on_the_same_line
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/shop.rb", <<~RUBY)
+          class Shop
+            def name = nil
+            def label = Label.new(nil, name)
+          end
+          class Label
+            def initialize(prefix, name)
+              @prefix = prefix
+              @name = name
+            end
+            def render = File.join(@prefix, @name)
+          end
+        RUBY
+        signature = <<~RBS
+          class Label
+            @prefix: String?
+            def initialize: (String? prefix, untyped name) -> void
+            def render: () -> String
+          end
+        RBS
+        File.write("sig/sigfactory/label.rbs", signature)
+        File.write("sig/sigfactory/shop.rbs", "class Shop\n  def name: () -> untyped\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/shop.rbs", "class Shop\n  def name: () -> String?\nend\n")
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new, saved: File.join(root, "before"))
+        warnings = out.string.lines.grep(/Projected diagnostic/)
+        assert_equal 1, warnings.size, out.string
+        assert_includes warnings.first, "Hold the result of Shop#name"
+        assert_includes warnings.first, "app/shop.rb:10:34: Ruby::ArgumentTypeMismatch"
+        assert_equal signature, File.read("sig/sigfactory/label.rbs")
+      end
+    end
+  end
+
   def test_constructor_keyword_stores_can_lose_their_generated_readers
     source = <<~RUBY
       class Parcel
@@ -136,8 +176,29 @@ class CheckHandTest < Minitest::Test
       methods.pop
       File.write(path, JSON.generate(parameters: [row.merge(kept: false)]))
       assert_empty check.call("print")
+      File.unlink(path)
+      assert_equal [warning], check.call("print")
+      assert_empty check.call("print", {})
+      assert_empty check.call("helper")
     end
   end
+  def test_generated_overloads_need_one_known_result
+    signatures = { "sigfactory/shop.rbs" => <<~RBS }
+      class Shop
+        def save: () -> nil
+                | (String) -> nil
+        def find: () -> String
+                | (String) -> nil
+        def reset: () -> void
+                 | (String) -> void
+        def read: () -> untyped
+                | (String) -> untyped
+      end
+    RBS
+    types = CheckHand.generated_types(signatures, ["::Shop"])
+    assert_equal({ ["::Shop", :instance, :save] => "nil" }, types.transform_values(&:to_s))
+  end
+
 
   def test_a_handwritten_collection_can_cost_an_inferred_reader
     Dir.mktmpdir do |root|
@@ -158,6 +219,7 @@ class CheckHandTest < Minitest::Test
           class Bag
             def items: () -> untyped
             def count: () -> Integer
+                     | (String) -> Integer
             def label: () -> String
             def ignored: () -> String
             def other: (Bag) -> String
