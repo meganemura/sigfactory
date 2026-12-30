@@ -74,7 +74,8 @@ class ConditionSelfTest < Minitest::Test
     assert_equal refused, one.gone([])
     assert_empty one.gone([refused.first.with(message: "Type `::String` does not have method `upcase`")]), "a misspelled call behind it"
     assert_equal refused, one.gone([refused.first.with(message: "Type `::String` does not have method `upcase`")], [refused.first.with(message: "Type `::String` does not have method `upcase`")])
-    assert_equal refused, one.gone([refused.first.with(message: "Type `(::String | nil)` does not have method `upcase`")]), "a later pass may know that there is no nil"
+    assert_empty one.gone([refused.first.with(message: "Type `(::String | nil)` does not have method `upcase`")]), "no later pass sees the nil behind the call"
+    assert_empty one.gone([refused.first.with(id: "Ruby::ArgumentTypeMismatch", message: "Cannot pass a value of type `::String` as an argument of type `::int`")])
   end
 
   def test_the_check_reads_a_method_made_for_each_of_a_list

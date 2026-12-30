@@ -28,6 +28,9 @@ module Sigfactory
 
     SCHEME: String
 
+    # The comma behind a value, with the comments in front of it.
+    COMMA: Regexp
+
     # What marks the place of a value in a condition.
     MARKS: Regexp
 

@@ -61,6 +61,7 @@ module Sigfactory
 
     # @rbs @text: String
     # @rbs @found: Array[[Condition, String, Array[Diagnostic]]]
+    # @rbs @listed: Set[Condition]
 
     # @rbs diagnostic: Diagnostic
     # @rbs controllers: Set[String] -- each with `::` in front
@@ -102,9 +103,13 @@ module Sigfactory
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
         [condition, owners.fetch(0), rows] if owners.one?
       end
+      @listed = Set.new
       each_defined(Trees.parse(text).value, "") do |condition, owner|
         rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
-        @found << [condition, owner, rows] if rows.any?
+        next if rows.empty?
+
+        @found << [condition, owner, rows]
+        @listed << condition
       end
       return if extended.empty?
 
@@ -134,18 +139,22 @@ module Sigfactory
     # The refusals that the checker takes back once it reads that text. All of
     # a lambda stay where one does, since it runs on one object, and where the
     # checker now refuses something it could not see before, as the misspelled
-    # call in `label.upcse`. A value that may be nil there is not counted: the
-    # passes that ask what the code tested read the text as it is written.
+    # call in `label.upcse`. A value that may be nil in a lambda of a macro is
+    # not counted, since a lambda there is mostly a test of it. In a method that
+    # `define_method` makes from a list, anything the checker says keeps the
+    # refusals: no later pass sees what stands behind them.
     # @rbs after: Array[Diagnostic]
     # @rbs before: Array[Diagnostic] -- all of the file's as it is
     #: (Array[Diagnostic], ?Array[Diagnostic]) -> Array[Diagnostic]
     def gone(after, before = [])
       left = after.to_set { [_1.line, name(_1)] }
       said = before.to_set { [_1.line, name(_1)] }
-      shown = after.select { _1.id == "Ruby::NoMethod" && !TestNils.nil?(_1) && !said.include?([_1.line, name(_1)]) }.map(&:line)
+      anew = after.reject { said.include?([_1.line, name(_1)]) }
+      calls = anew.select { _1.id == "Ruby::NoMethod" && !TestNils.nil?(_1) }
       @found.flat_map do |condition, _, rows|
         lines = line_of(condition.from)..line_of(condition.to)
-        rows.any? { left.include?([_1.line, name(_1)]) } || shown.any? { lines.cover?(_1) } ? [] : rows
+        shown = @listed.include?(condition) ? anew : calls
+        rows.any? { left.include?([_1.line, name(_1)]) } || shown.any? { lines.cover?(_1.line) } ? [] : rows
       end
     end
 

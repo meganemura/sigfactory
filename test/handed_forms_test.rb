@@ -9,10 +9,12 @@ class HandedFormsTest < Minitest::Test
 
   def test_a_condition_and_its_values_as_one_list
     assert_equal "Order.where( \"note = ?\", note )\n", written("Order.where([\"note = ?\", note])\n")
-    assert_equal "Order.where( \n  \"note = :a\",\n  { a: 1 },\nnil)\n", written("Order.where([\n  \"note = :a\",\n  { a: 1 },\n])\n")
+    assert_equal "Order.where( \n  \"note = :a\",\n  { a: 1 } \n )\n", written("Order.where([\n  \"note = :a\",\n  { a: 1 },\n])\n")
     assert_equal "Order.where( \n  \"note = ?\", # a, b\n  1 # c,\n )\n", written("Order.where([\n  \"note = ?\", # a, b\n  1 # c,\n])\n")
-    assert_nil written("Order.where([\n  \"note = ?\",\n  1\n],)\n"), "a comma on a line of its own is no Ruby"
-    assert_equal "Order.where( \"note = ?\", 1,nil,)\n", written("Order.where([\"note = ?\", 1,],)\n")
+    assert_equal "Order.where( \n  \"note = ?\",\n  1\n )\n", written("Order.where([\n  \"note = ?\",\n  1\n],)\n")
+    assert_nil written("Order.where([\n  \"note = ?\",\n  1\n] # one\n,)\n"), "a comma on a line of its own is no Ruby"
+    assert_equal "Order.where( \n  \"note = :a\",\n  a: 1 \n )\n", written("Order.where([\n  \"note = :a\",\n  a: 1,\n])\n")
+    assert_equal "Order.where( \"note = ?\", 1  )\n", written("Order.where([\"note = ?\", 1,],)\n")
     assert_equal "Order.where  \"note = ?\", 1 \n", written("Order.where [\"note = ?\", 1]\n")
     assert_equal "Order.where.not( sql, *more )\n", written("Order.where.not([sql, *more])\n")
     ["Order.where([\"paid\", \"shipped\"])\n", "Order.where [\n  \"note = ?\", 1\n]\n", "Order.where([{ note: 1 }])\n", "Order.where([sql])\n", "Order.where([*list, 1])\n", "Order.where([])\n", "Order.where(%w[a b])\n", "Order.where([\"a = ?\", 1], 2)\n", "Order.select([\"a\", \"b\"])\n"].each { |text| assert_nil written(text), text }

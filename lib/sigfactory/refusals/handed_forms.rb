@@ -30,6 +30,9 @@ module Sigfactory
     PARTS = %w[userinfo host port path query fragment].freeze #: Array[String]
     SCHEME = "scheme" #: String
 
+    # The comma behind a value, with the comments in front of it.
+    COMMA = /\A(?:\s|#[^\n]*\n)*,/ #: Regexp
+
     # What marks the place of a value in a condition.
     MARKS = /[?%]|:\w/ #: Regexp
 
@@ -63,9 +66,18 @@ module Sigfactory
       # `where(["paid", "shipped"])` has no place for the second one.
       return [] if first.is_a?(Prism::StringNode) && list.elements.size > 1 && !first.unescaped.match?(MARKS)
 
-      # Behind a comma at the end of the list the call may have its own.
-      behind = list.slice.byteslice((last.location.end_offset - list.location.start_offset)..).to_s.gsub(/#.*/, "").include?(",")
-      [FilteredLists.over(from, " "), FilteredLists.over(to, behind ? "nil" : " ")]
+      # A comma of the call's own goes too: it cannot start a line, and a text that is no
+      # Ruby would take every other edit of the file with it.
+      own = call.closing_loc && call.slice.byteslice((to.end_offset - call.location.start_offset)..).to_s
+      return [] if own&.match?(COMMA) && !own.start_with?(",")
+
+      brackets = [FilteredLists.over(from, " "), FilteredLists.over(own&.start_with?(",") ? to.copy(length: 2) : to, " ")]
+      tail = list.slice.byteslice((last.location.end_offset - list.location.start_offset)..).to_s
+      comma = COMMA.match(tail)
+      return brackets if comma.nil?
+      return [] unless comma[0] == ","
+
+      brackets.insert(1, FilteredLists.over(last.location.copy(start_offset: last.location.end_offset, length: 1), " "))
     end
     private_class_method :listed
 
