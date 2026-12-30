@@ -12595,3 +12595,21 @@ blocked the new proof. One of the 898 reentered, no new finite receiver.
 Next compare blocked returns containing constant references (224, whole
 row ceiling 598) to fields (118, 489). Resolve lexical constant identity
 through argument and result chains; reject shadowing and reassignment.
+
+### Round 116 — constant values across frames
+
+Preserve a resolved class or module object as a singleton through local
+reads, argument binding, normal returns and subsequent dispatch. Carry
+product evidence for singleton seeds. Reject unstable or shadowed names,
+pending loads and unknown receiver arms. A singleton is not its instance.
+
+Of 224 screened returns, 96 reached a constant value, 86 resolved at
+least one, 83 attempted singleton lookup. Among those 83, 48 stopped at
+definition identity. Across all 224, 47 encountered a macro location.
+No full proof; identical 319 witnesses at 393 charges, 279 below the
+free screen of 598. No new concrete claims or finite receivers.
+
+Next screen calls whose names lack any explicit indexed app definition
+(399 returns, 776) versus fields (118, 489). Resolve generated and
+library implementations through pinned declaration provenance. A shared
+source line alone cannot identify a generated method or its return.
