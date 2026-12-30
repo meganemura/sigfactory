@@ -41,6 +41,16 @@ A nil is `open` where something was raised while the reader ran.
 A collection's class is asked and its records are not. A collection of a class that only the signatures have is `partly` at the best.
 It does not see what comes by another way than the reader, as `record[:note]`, `pluck`, or a query's value, nor the other methods that Rails makes for a column, as `note_was`.
 
+## Values in templates
+
+A template declares no type, so `sigfactory stats` counts nothing in one. What a finding in a template stands on is the type that the checker reads for each expression there, and the report has a third table for these: each call, each read of a local or an instance variable, and each constant that is no class, in every template that the app's facts hold.
+`template_places.rb` asks for those types as `sigfactory check` does, and adds them to the plan with each template's Ruby marked around the same expressions. While the tests run, the handler of such a template gives the marked Ruby, so each value is held to its type at the place and the moment it is used. The template files stay as they are.
+A value with a type that holds `untyped` somewhere is `partial` and is held as far as it can be asked. One with no type is `reached` at the best.
+
+It does not see a literal, the parameter of a block where it is bound (each read of it counts), an attribute write, a pattern, a template outside the facts, an expression that the checker gives no type for (`template_places.rb` prints how many), or a fragment that came from a cache. The first line of the report counts each compiled template whose Ruby is another one than the plan read.
+
+## Reading what broke
+
 Read every `broke` row by hand before calling a type wrong. Four kinds are not errors:
 
 - A test handed the code an object of a library's class, such as an OpenStruct, in place of the real one. The watcher takes it for a real value.
@@ -48,11 +58,14 @@ Read every `broke` row by hand before calling a type wrong. Four kinds are not e
 - A test stubbed a method that the def calls last, and the stub gave another value, as the nil that Mocha's `expects` gives in place of a job.
 - An object answers a method of an interface through `method_missing` and does not say so to `respond_to?`, as an attachment proxy of Active Storage with nothing attached.
 
+## Running it
+
 Run an approved app only, on a copy, in the isolation that [the approved apps](../APPROVED_APPS.md) ask for.
 In the copy, after `sigfactory rbs`:
 
 ```console
 $ bundle exec ruby verification/targets/held_types/plan.rb APP plan.json
+$ bundle exec ruby verification/targets/held_types/template_places.rb plan.json   # in APP, for the values in templates
 $ HELD_PLAN=plan.json HELD_OUT=/tmp/tally bundle exec ruby -r./verification/targets/held_types/watch.rb bin/rails test
 $ ruby verification/targets/held_types/report.rb plan.json /tmp/tally --places places.tsv
 ```

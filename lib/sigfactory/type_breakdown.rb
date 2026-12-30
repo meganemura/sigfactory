@@ -82,7 +82,7 @@ module Sigfactory
       return "Types: N/A (no results, parameters, or instance variables in these files)\n" if parts.fetch("total").zero?
 
       rows = KINDS.map { |kind, name| "  #{name}: #{said(report.fetch(kind))}\n" }
-      "Types: #{said(row)} (#{parts.fetch("total")} #{parts.fetch("total") == 1 ? "place" : "places"})\n#{rows.join}"
+      "Types: #{said(row)} (#{parts.fetch("total")} #{parts.fetch("total") == 1 ? "declared place" : "declared places"})\n#{rows.join}"
     end
 
     # The counts for a program: all places, then each kind.

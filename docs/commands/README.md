@@ -351,11 +351,18 @@ Read the list before code starts to call a model's methods on records that are n
 
 ## `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]`
 
-Reports which kinds of types the app's code has, type coverage, call coverage, and Verified RBS Generation coverage over the checked files, with counts, denominators, percentages, and scope.
+Reports how many values in the app's code have a type, which kinds of types it declares, type coverage, call coverage, and Verified RBS Generation coverage over the checked files, with counts, denominators, percentages, and scope.
 
 ```
 $ bundle exec sigfactory stats
-Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+Value coverage: 52.38% (22/42 places)
+  calls: 12 typed, 1 partial, 9 untyped
+  reads of locals: 5 typed, 1 interface, 5 untyped
+  parameters: 5 typed, 1 interface, 3 untyped
+  with the names of classes: 60.00% (30/50 places); without any constant: 52.38% (22/42 places)
+  not in the share, names of classes: 8 typed
+  not in the share, literals: 11 typed
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 declared places)
   results: 3 class or value, 0 interface, 2 void, 5 untyped
   parameters: 5 class or value, 1 interface, 0 void, 1 untyped
   instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
@@ -367,12 +374,17 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   scope: all checked files
 ```
 
-- **Types.** What is known of each result, parameter, and instance variable of the app's code, as [the last line of `check`](#what-the-last-line-says) counts it. In `--json`, `types` has `class_or_value`, `interface`, `void`, `untyped`, and `total` for all places, and the same under `results`, `parameters`, and `instance_variables`.
+- **Value coverage.** Of every place in the code that makes, reads, or binds a value, how many have a type: calls, reads of locals, instance variables, and constants, parameters, and more. It is the first of [the three central numbers](../metrics.md#the-three-central-numbers). [scarp](https://github.com/meganemura/scarp/blob/main/docs/coverage.md) lists the places from the text alone, so code that the checker skipped is counted too.
+  - Only `typed` counts in the share. `interface` holds the name of an interface anywhere (`_ToStr`, `Array[_Reads]`), which names methods and no class (`Order & _Reads` is an `Order`, and typed), `partial` holds an `untyped` inside (`Array[untyped]`), and `unchecked` is a place the checker has no type for. A type that is wrong counts as well, and so do a type parameter and a type alias, which count by their names, also where the alias stands for `untyped`. The share is rounded down.
+  - Literals and the names of classes that the checker knows are listed and stay out of the share, since the text alone says what they are. The line under the kinds gives the share with class names, and the one without any constant.
+  - It counts the same files as `Types`. A file that could not be read is named, and templates are left out, with their number: the checker reads the Ruby that a template is compiled to, which holds code nobody wrote.
+  - It needs scarp 0.4.11 or later, and prints `N/A` where Steep is the checker. It takes one more run of scarp. In `--json` it is `value_coverage`.
+- **Types.** The declarations alone, each once, however often the code uses it. What is known of each result, parameter, and instance variable of the app's code, as [the last line of `check`](#what-the-last-line-says) counts it. In `--json`, `types` has `class_or_value`, `interface`, `void`, `untyped`, and `total` for all places, and the same under `results`, `parameters`, and `instance_variables`.
 - **Type coverage.** Counts distinct application methods defined in the checked files (`methods_typed / methods`, matching `docs/metrics.md`). A method counts as typed when its RBS signature has at least one overload with a non-`untyped` return type. Untyped skeletons and partial signatures whose return type is `untyped` stay in the denominator as untyped.
 - **Call coverage.** Sums `typed`, `untyped`, and `error` calls across all checked files and divides `typed / all`, matching Steep 2.2 `steep stats --format=csv`. File percentages are never averaged. If any checked file could not be typed, the output flags an incomplete run.
 - **Verified coverage.** Reads a `verified-methods.json` report (format 1, default `.sigfactory/verified-methods.json`, or `--evidence PATH`) and reports `verified / generated` across all generated methods including skeletons. Evidence must match the current app name and git revision; missing, incomplete, or stale evidence prints `N/A` with a reason (and `null` in `--json`). Verification is never inferred from RBS, and the first two metrics work without Lean.
 - **Zero vs. unavailable.** A measured zero prints `0.00%` (`0.0` in `--json`). An empty denominator or unavailable measurement prints `N/A` (`null` in `--json`) with a `reason`.
-- **Flags.** `--json` prints a single JSON object for CI. `--frozen` holds the committed signatures to the app and changes none, as `check --frozen` does. Passing `PATH` arguments scopes type and call coverage to those files.
+- **Flags.** `--json` prints a single JSON object for CI. `--frozen` holds the committed signatures to the app and changes none, as `check --frozen` does. Passing `PATH` arguments scopes value, type, and call coverage to those files.
 
 ## `sigfactory templates DIR` and `sigfactory checked DIR`
 

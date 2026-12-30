@@ -1,0 +1,1 @@
+- `sigfactory check` reads the block of a one-line `ActiveSupport.on_load(:active_record) { prepend Audited }` on the class that loads under that name, as it does a block of several lines.

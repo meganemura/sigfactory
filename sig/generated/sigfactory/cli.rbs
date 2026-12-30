@@ -458,6 +458,13 @@ module Sigfactory
     # : (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
     def types: (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
 
+    # The files those counts are over.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    # : (Project, Facts, Array[String]) -> Array[String]
+    def own_files: (Project, Facts, Array[String]) -> Array[String]
+
     # Ends a run with what is known of the app's values, since a count of
     # diagnostics alone says nothing of the places nobody checks. It goes to
     # stderr, as the count does.

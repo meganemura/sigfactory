@@ -480,10 +480,10 @@ We rely on Ruby to collect evidence and parse RBS. The proof does not cover all 
 根拠を集めることと RBS を読むことは、Ruby を信頼しています。生成のすべての経路や、型チェッカーそのものは、証明の範囲に入っていません。
 
 Derived is not proved
-「導出済み」は「証明済み」ではない
+「導出した」は「証明した」ではない
 
 A <strong>derived</strong> type is one that sigfactory works out from code and facts about the app. Two kinds of evidence support those rules, and they do not promise the same.
-<strong>導出済み</strong>の型(derived type)は、sigfactory がコードやアプリの情報から導いた型です。その規則を支える根拠は 2 種類あり、保証できることが違います。
+<strong>導出した型</strong>(derived type)は、sigfactory がコードやアプリの情報から導いた型です。その規則を支える根拠は 2 種類あり、保証できることが違います。
 
 Proved in Lean
 Lean で証明した規則
@@ -666,7 +666,7 @@ Rename
 リネーム
 
 False findings
-間違った指摘
+誤報
 
 A dash means no measurement. Pending reviews and recent failures appear in the detailed KPIs.
 横線は計測がないという意味です。レビュー待ちと最近の失敗は「くわしい KPI」にあります。
@@ -675,13 +675,13 @@ These are goals. The charts below show what we have measured.
 ここに挙げるのは目標です。これまでの計測結果は下のグラフで見られます。
 
 Make checks useful. Aim for zero false findings and safe renames for nine in ten names the app is free to change.
-チェックを役立つものにします。誤った指摘をゼロにし、アプリが自由に変えられる名前のうち 9 割を安全に変更できることを目指します。
+チェックを役立つものにします。誤報をゼロにし、アプリが自由に変えられる名前のうち 9 割を安全に変更できることを目指します。
 
 Give every method result, parameter and instance variable in the app a type. sigfactory derives types from evidence. A coding agent writes the remaining types as promises where the code supports them. Count the two separately.
-アプリのメソッドの戻り値、引数、インスタンス変数すべてに型をつけます。sigfactory が根拠をもとに導出した型(derived)と、残りのうちコードに根拠があってコーディングエージェントが約束として書いた型(promised)を分けて数えます。
+アプリのメソッドの戻り値、引数、インスタンス変数すべてに型をつけます。sigfactory が根拠をもとに導出した型(derived)と、残りのうちコードに根拠があってコーディングエージェントが宣言した型(promised)を分けて数えます。
 
 Keep the list of assumptions short. Find the lines where a promise might break. Check values there when the app requires it. Check library facts against the locked source and leave the remaining assumptions about the app for a person to review.
-前提(premise)の一覧を短くします。約束が破れそうな行を探し、アプリに必要な場合はそこで値を検査します。ライブラリについてはバージョンを固定したソースで確かめ、人はアプリについて残った前提を読みます。
+前提(premise)の一覧を短くします。宣言した型に合わない値が来そうな行を探し、アプリに必要な場合はそこで値を検査します。ライブラリについてはバージョンを固定したソースで確かめ、人はアプリについて残った前提を読みます。
 
 Set <code>Sigfactory.infer_types = true</code> in <code>config/sigfactory.rb</code> first (off by default). Try <code>sigfactory assumed --leaks</code> on handwritten signatures. It can point to a call that passes a value of unknown type. A complete list for a running Rails app is still a goal. <a1>Try it in the shop</a>.
 まず <code>Sigfactory.infer_types = true</code> を <code>config/sigfactory.rb</code> に書きます(初期設定ではオフ)。手書きの型に <code>sigfactory assumed --leaks</code> を試してみてください。型の分からない値を渡す呼び出しなどが見つかります。実際の Rails アプリで漏れなく挙げるのは今後の目標です。<a1>Shop アプリで試してみましょう</a>。
@@ -762,19 +762,19 @@ What the typed slots stand on
 型を支えているもの
 
 derived from the booted app's facts and the core and standard library signatures alone
-起動したアプリの facts と、組み込みと標準ライブラリのシグネチャだけから導出済み
+起動したアプリの facts と、組み込みと標準ライブラリのシグネチャだけから導出した型
 
 derived also from a hypothesis about a library that a shipped contract assumes. The bar's full width is every slot, which is the goal of 100%.
-それに加えて、同梱の契約が置く、ライブラリについての仮定も使って導出済み。棒の全体の幅が、型をつける場所のすべてで、目標の 100% です。
+それに加えて、同梱の契約が置く、ライブラリについての前提も使って導出した型。棒の全体の幅が、型をつける場所のすべてで、目標の 100% です。
 
 derived also from a hypothesis about a library that a shipped contract assumes. It counts what the gem's own rounds type, so its total can differ from the chart above.
-それに加えて、同梱の契約が置く、ライブラリについての仮定も使って導出済み。gem 自身の推論がつけた型を数えるので、合計は上のグラフと違うことがあります。
+それに加えて、同梱の契約が置く、ライブラリについての前提も使って導出した型。gem 自身の推論がつけた型を数えるので、合計は上のグラフと違うことがあります。
 
 {1}: {2} on facts and core signatures, {3} also on a library hypothesis, {4} untyped, {5}
-{1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての仮定も {3}、型なし {4}、{5}
+{1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての前提も {3}、型なし {4}、{5}
 
 {1}: {2} on facts and core signatures, {3} also on a library hypothesis, {4}
-{1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての仮定も {3}、{4}
+{1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての前提も {3}、{4}
 
 What would raise it
 割合を上げるもの
@@ -807,7 +807,7 @@ What the gem's types stand on
 gem がつけた型を支えているもの
 
 How many warnings were false? How many were reviewed?
-誤検出は何件？ 指摘のうち確認済みの割合は？
+誤報は何件？ 指摘のうち確認済みの割合は？
 
 What <code>sigfactory check</code> prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.
 アプリとそのテストに対する <code>sigfactory check</code> の指摘です。テンプレートとテストも読みます。指摘は人が一つずつ判定します。判定を待っているものもあります。
@@ -819,7 +819,7 @@ Findings with a verdict
 判定が済んだ指摘
 
 The share of places that have a verdict. The count of false findings is complete only where this is 100%.
-指摘された場所のうち、判定が済んだものの割合です。ここが 100% のときだけ、間違った指摘の数はもれなく数えられています。
+指摘された場所のうち、判定が済んだものの割合です。ここが 100% のときだけ、誤報の数はもれなく数えられています。
 
 How many Ruby files did the checker read?
 チェッカーが読んだ Ruby ファイルの割合は？
@@ -873,7 +873,7 @@ Theorems about how sigfactory itself reasons. They hold for every app and every 
 sigfactory 自身の考え方についての定理です。どのアプリ、どの gem でも成り立ち、Lean がそれぞれの証明を確かめます。
 
 A derived type records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.
-導出済みの型は、自分を支える仮定を記録しています。間違いとわかった仮定を取り下げると、それに支えられた型だけが、もれなく取り下げられます。
+導出した型は、自分を支える前提を記録しています。間違いとわかった前提を取り下げると、それに支えられた型だけが、もれなく取り下げられます。
 
 An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.
 型のないメソッドのスケルトンは、Ruby が受け取る位置引数の呼び出しを、過不足なく受け取ります。
@@ -1014,7 +1014,7 @@ App code shows the latest complete, reviewed count for each app (UTC). We skip p
 本体はアプリごとに、計測とレビューが済んだ最新の値を載せています（日付は UTC）。部分計測とレビュー待ちの結果は除き、4 つともそろったときだけ合計を出します。
 
 These are derived types. We have no official measurement yet for types written by a coding agent.
-ここで数えた型は導出済み（derived）です。コーディングエージェントが書いた型はまだ公式には計測していません。
+ここで数えたのは導出した型（derived）です。コーディングエージェントが書いた型はまだ公式には計測していません。
 
 No complete reviewed count
 計測とレビューが未完了
@@ -1086,7 +1086,7 @@ Compare types, proofs and renames across apps
 型と証明の範囲や名前変更の結果をアプリごとに比べる
 
 Track coverage, false findings and safe renames over time
-型の付いた割合と誤検出の数、安全に名前を変えられる割合の推移を見る
+型の付いた割合と誤報の数、安全に名前を変えられる割合の推移を見る
 
 <a1>Learn it in short chats</a> (<a2>日本語</a>)
 <a1>ほかの会話を読む</a>

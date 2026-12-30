@@ -6,8 +6,8 @@ module Sigfactory
   # as in `Customer.create!(attributes)`, whose type holds no names, a list
   # of them for a bulk create, a String or a Symbol for the names of an enum
   # or a direction, `order(column => :desc)`, and a list of records in the
-  # place of their ids, as in `Order.where(id: [first, second])`, which Rails
-  # asks for each one's id. The signatures name the
+  # place of their ids, as in `Order.where(id: [first, second])`, or one of them
+  # alone, `Order.where(id: Order.first)`, which Rails asks for the id. The signatures name the
   # keys and the values, and an overload that took any Hash with symbol keys
   # would take a misspelled keyword too, so the refusal is left out here.
   #
@@ -30,6 +30,11 @@ module Sigfactory
 
     RELATION_LISTS: Array[String]
 
+    # The methods whose keywords go to Active Record's PredicateBuilder#build,
+    # which takes `value.id` of a value that has one. One that may write a row
+    # with the same keywords gives the column the record, which casts to nil.
+    ASKING: Array[String]
+
     # A value of Ruby's own that has no class below it.
     PLAIN: Regexp
 
@@ -39,15 +44,28 @@ module Sigfactory
 
     @programs: Hash[String, Prism::Node]
 
+    @ids: ^() -> bool
+
     @text: ^(String) -> String?
 
     @facts: Facts
 
-    # text gives the text of a file by its path from the root.
+    # Whether no text gives a record another `id` than the value of the key
+    # that the booted app showed: none may define the method, on any class,
+    # and none names a `primary_key`, but for the schema and the migrations,
+    # since a model or an association may take another one later. The boot ran
+    # an `attribute :id` in the body of a class, which types the key.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.plain_ids?: (Hash[String, String]) -> bool
+
+    # text gives the text of a file by its path from the root, and ids says
+    # whether `id` of each record is the value of its key, as Rails makes it.
     # @rbs facts: Facts
+    # @rbs ids: ^() -> bool
     # @rbs &text: (String) -> String?
-    # : (Facts) { (String) -> String? } -> void
-    def initialize: (Facts) { (String) -> String? } -> void
+    # : (Facts, ?ids: ^() -> bool) { (String) -> String? } -> void
+    def initialize: (Facts, ?ids: ^() -> bool) { (String) -> String? } -> void
 
     # The diagnostic with the call as it stands without the arguments that
     # are only wide, or nil where nothing else is wrong with it.
@@ -167,14 +185,23 @@ module Sigfactory
     def listed: (Facts::Model) -> Hash[String, String]
 
     # Whether the type is a list of records whose id the column holds, beside
-    # values that it takes. Rails reads the id of each record in a list, and
-    # of none that stands alone. One of another model has the id of another
-    # table.
+    # values that it takes, or one such record where the call only asks. One
+    # of another model has the id of another table.
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String
+    # @rbs asking: bool
+    # : (String, String, String, bool) -> bool
+    def records?: (String, String, String, bool) -> bool
+
+    # Whether the type is one record of the model, or a value the column takes
+    # in its place. The row may be of a model below, so each must read its id
+    # as Rails makes it.
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs model: String
     # : (String, String, String) -> bool
-    def records?: (String, String, String) -> bool
+    def alone?: (String, String, String) -> bool
 
     # `column => :desc`: a key that code computes may name a column. The call
     # has no type for the value, so the text or the refusal must show it.

@@ -78,6 +78,7 @@ require_relative "checker/rename_calls"
 require_relative "stats"
 require_relative "trees"
 require_relative "type_breakdown"
+require_relative "value_coverage"
 require_relative "unsaved"
 require_relative "refusals/wrapped_lists"
 
@@ -1593,11 +1594,20 @@ module Sigfactory
     # @rbs files: Array[String]
     #: (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
     def types(project, facts, files)
-      folders = TypeBreakdown.folders(facts.inputs.patterns).map { "#{_1}/" }
-      counted = project.checked_files.select { |path| files.empty? ? path.end_with?(".rb") && path.start_with?(*folders) : files.include?(path) && Project.ruby?(path) }
+      counted = own_files(project, facts, files)
       read = ->(path) { Inputs.text(File.join(@workspace.root, path)) } #: ^(String) -> String
       texts = counted.to_h { [_1, read.call(_1)] }.select { |_, text| Trees.of(text).success? }
       TypeBreakdown.new(texts).measure(Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.map { read.call(_1) })
+    end
+
+    # The files those counts are over.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    #: (Project, Facts, Array[String]) -> Array[String]
+    def own_files(project, facts, files)
+      folders = TypeBreakdown.folders(facts.inputs.patterns).map { "#{_1}/" }
+      project.checked_files.select { |path| files.empty? ? path.end_with?(".rb") && path.start_with?(*folders) : files.include?(path) && Project.ruby?(path) }
     end
 
     # Ends a run with what is known of the app's values, since a count of
@@ -1640,10 +1650,12 @@ module Sigfactory
       )
       report = Stats::Report.new(type_coverage: type_cov, call_coverage: call_cov, verified_coverage: verified_cov, scope: wanted)
       types = types(project, facts, files)
+      templates = facts.templates.count { files.empty? || files.include?(_1.path) }
+      values = ValueCoverage.measure(project.values(own_files(project, facts, files)), templates: templates)
       if json
-        @out.puts JSON.pretty_generate({ "scope" => wanted, "types" => TypeBreakdown.to_h(types) }.merge(Stats.to_h(report)))
+        @out.puts JSON.pretty_generate({ "scope" => wanted, "value_coverage" => values, "types" => TypeBreakdown.to_h(types) }.merge(Stats.to_h(report)))
       else
-        @out.print TypeBreakdown.table(types), Stats.format_text(report)
+        @out.print ValueCoverage.table(values), TypeBreakdown.table(types), Stats.format_text(report)
       end
       0
     end
@@ -3036,7 +3048,8 @@ module Sigfactory
       return checked if refused.empty?
 
       extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
+      loaded = facts.load_hooks.filter_map { |hook| (base = hook.base) && [hook.name, "::#{base}"] }.to_h #: Hash[String, String]
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, loaded:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -3418,7 +3431,7 @@ module Sigfactory
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      wide = WideArguments.new(facts) { text_of(_1) }
+      wide = WideArguments.new(facts, ids: -> { WideArguments.plain_ids?(@workspace.other_texts([])) }) { text_of(_1) }
       # A Steepfile may ask for the checker's own word on these: that one stays.
       hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)

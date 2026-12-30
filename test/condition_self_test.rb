@@ -98,6 +98,19 @@ class ConditionSelfTest < Minitest::Test
     end
   end
 
+  def test_a_load_hook_runs_its_block_on_the_class_that_loads
+    written = ->(text) do
+      column = text.index("prepend")
+      row = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column:, severity: "error", id: "Ruby::NoMethod",
+                                       message: "Type `::Object` does not have method `prepend`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+      Sigfactory::ConditionSelf.new(text, [row], loaded: { "active_record" => "::ActiveRecord::Base" }).written
+    end
+    assert_equal "ActiveSupport.on_load(:active_record) { ::ActiveRecord::Base.instance_exec do  prepend Audited  end }\n", written.("ActiveSupport.on_load(:active_record) { prepend Audited }\n")
+    ["ActiveSupport.on_load(:active_job) { prepend Audited }\n", "ActiveSupport.on_load(:active_record, yield: true) { prepend Audited }\n",
+     "ActiveSupport.on_load(:active_record) { |base| prepend Audited }\n", "Later.on_load(:active_record) { prepend Audited }\n", "prepend Audited\n",
+     "ActiveSupport.on_load(:active_record) { 1 }; prepend Audited\n"].each { |text| assert_nil written.(text), text }
+  end
+
   def test_a_mailer_runs_the_lambdas_of_its_defaults
     assert_equal "default from: -> { #{on("::Pages")}.instance_exec do  sender  end }, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
     assert_equal "default from: ->(mail) { #{on("::Pages")}.instance_exec do  sender  end }\n", condition("default from: ->(mail) { «sender» }\n").first.written

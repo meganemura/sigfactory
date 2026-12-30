@@ -329,7 +329,8 @@ module HeldTypes
     @readers = Hash.new { |all, name| all[name] = [] }
     ROWS.each_key { |id| kind, owner, name = id.split(" ", 3); @readers[owner] << [name.to_sym, id] if kind == "variable" && ROWS[id]["shape"] }
     # A reader that Ruby made shows no call to a trace: its variable answers for it.
-    ROWS.each { |id, row| next unless id.start_with?("result ") && id =~ /\Aresult (.+)#(\w+)\z/ && row["overloads"].any?; (@made ||= {})[[$1, $2.to_sym]] = id }
+    @made = {}
+    ROWS.each { |id, row| next unless id.start_with?("result ") && id =~ /\Aresult (.+)#(\w+)\z/ && row["overloads"].any?; @made[[$1, $2.to_sym]] = id }
 
     class << self
       def own?(path)
@@ -632,8 +633,10 @@ HeldTypes::Tally.test = "boot"
 at_exit { HeldTypes::Tally.write }
 HeldTypes::Tally.rows
 HeldTypes::Trace.start
+require_relative "template_values" if HeldTypes::PLAN.key?("templates")
 # Each framework's tests are named once the class that runs them is there.
 hook = TracePoint.new(:end) do
+  HeldTypes::Values.hook if defined?(HeldTypes::Values)
   if defined?(Minitest::Test) && Minitest::Test.method_defined?(:before_setup) && !(Minitest::Test <= HeldTypes::Runs)
     Minitest::Test.prepend(HeldTypes::Runs)
   end
