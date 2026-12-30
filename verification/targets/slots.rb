@@ -97,6 +97,19 @@ module Slots
     [/is untyped \(the def at/, "body value the checker typed untyped"],
   ].freeze
 
+  UNWRITTEN = "instance variable read before any write the checker follows"
+  LOST = "value lost after a call to a typed method"
+  CYCLE = "cycle between untyped slots"
+  LIBRARY = "library method with no type"
+  OTHER = "other"
+
+  # The causes a public count is grouped by. A cause of report["causes"]
+  # can hold a name of the app after LIBRARY or OTHER, so `published` puts
+  # such causes together under the plain word.
+  PUBLIC = [*RULES.map(&:last), *UNNAMED.map(&:last), UNWRITTEN, LOST, CYCLE, LIBRARY, OTHER].freeze
+
+  def self.published(cause) = [LIBRARY, OTHER].find { cause.start_with?("#{_1}: ") } || cause
+
   Slot = Struct.new(:kind, :owner, :name, :method, :typed, :interface, :reason, :singleton, :void, keyword_init: true)
 
   def self.slots(results)
@@ -143,7 +156,7 @@ module Slots
       return m.size > 2 ? [:name, m[2], "::#{m[1].delete_prefix("::")}"] : [:name, m[1], nil]
     end
     UNNAMED.each { |pattern, name| return [:cause, name] if text.match?(pattern) }
-    [:cause, "other: #{text.gsub(/`[^`]*`/, "`…`").gsub(/\S+\.(rb|erb):\d+/, "…").gsub(/\d+/, "N")[0, 80]}"]
+    [:cause, "#{OTHER}: #{text.gsub(/`[^`]*`/, "`…`").gsub(/\S+\.(rb|erb):\d+/, "…").gsub(/\d+/, "N")[0, 80]}"]
   end
 
   # The name an expression's type was lost at: the last method of a chain,
@@ -178,9 +191,9 @@ module Slots
         end
       targets = targets.reject { _1.equal?(slot) }
       if targets.empty?
-        direct[slot] = name.start_with?("@") ? "instance variable read before any write the checker follows" : "library method with no type: #{name}"
+        direct[slot] = name.start_with?("@") ? UNWRITTEN : "#{LIBRARY}: #{name}"
       elsif targets.all?(&:typed)
-        direct[slot] = "value lost after a call to a typed method"
+        direct[slot] = LOST
       else
         links[slot] = targets.reject(&:typed)
       end
@@ -200,17 +213,16 @@ end
     memo = {}
     causes_of = lambda do |slot, seen|
       return memo[slot] if memo.key?(slot)
-      return Set["cycle between untyped slots"] if seen.include?(slot)
+      return Set[CYCLE] if seen.include?(slot)
 
       found = direct.key?(slot) ? Set[direct[slot]] : links.fetch(slot).map { causes_of.(_1, seen | [slot]) }.reduce(Set.new, :|)
       memo[slot] = found
     end
-    counts = Hash.new { |h, k| h[k] = { "untyped" => 0, "freed_alone" => 0 } }
-    untyped.each do |slot|
-      found = causes_of.(slot, Set.new)
-      found.each { counts[_1]["untyped"] += 1 }
-      counts[found.first]["freed_alone"] += 1 if found.size == 1
-    end
+    # A slot that two methods of a library hold is held by one public
+    # cause, so the public counts are taken from the slots again.
+    held = untyped.map { causes_of.(_1, Set.new) }
+    causes = tally(held)
+    public_causes = tally(held.map { |found| found.to_set { published(_1) } })
     by_kind = %w[results parameters ivars].to_h do |kind|
       of = all.select { _1.kind == kind }
       [kind, { "total" => of.size, "typed" => of.count(&:typed), "interface" => of.count(&:interface) }]
@@ -228,10 +240,21 @@ end
       "void" => nothing,
       "by_kind" => by_kind,
       "gamma" => split && gamma(all, split),
-      "causes" => counts.sort_by { |name, c| [-c["freed_alone"], -c["untyped"], name] }.map { |name, c| { "cause" => name, **c } },
+      "causes" => causes,
+      "public_causes" => public_causes,
       "estimate" => ledger ? "causes follow the untyped slots each def reads, as the rounds ledger records them" : "causes follow the names in each reason's text, matched by owner and then across the app",
       "reasons" => { "gamma" => split ? UNSPLIT : NO_GAMMA },
     }
+  end
+
+  # Each cause with the slots it holds and the ones it holds alone.
+  def self.tally(held)
+    counts = Hash.new { |h, k| h[k] = { "untyped" => 0, "freed_alone" => 0 } }
+    held.each do |found|
+      found.each { counts[_1]["untyped"] += 1 }
+      counts[found.first]["freed_alone"] += 1 if found.size == 1
+    end
+    counts.sort_by { |name, c| [-c["freed_alone"], -c["untyped"], name] }.map { |name, c| { "cause" => name, **c } }
   end
 
   # The id the rounds ledger (SIGFACTORY_LEDGER=1, .sigfactory/ledger.tsv)

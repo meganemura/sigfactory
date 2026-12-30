@@ -54,20 +54,21 @@ module Kpi
   # --tests, or nil when the run did not check the tests.
   # ledger: the entries of the ledger of graded check lines, or nil when
   # the run could not read it.
-  def self.of(document, renamable:, target_dir:, trust:, finished: Time.now.utc, full_check: nil, full_check_tests: nil, ledger: nil)
+  # A document that holds "counted" needs none of the last three and no
+  # folder of renamable.rb: the job that had them counted them (counted).
+  def self.of(document, target_dir:, trust:, renamable: nil, finished: Time.now.utc, full_check: nil, full_check_tests: nil, ledger: nil)
+    counted = document["counted"] || counted(target: document["target"], renamable:, target_dir:, full_check:, full_check_tests:, ledger:)
     gem = document["gem"] || {}
     names = document["renamable"] || {}
     own = gem["own_results"] || {}
     ran = document["status"].to_i.zero?
     gem_ok = ran && gem["status"] == 0
     names_ok = ran && names["status"] == 0
-    sets = names_ok && renamable ? read_json(File.join(renamable, "refusal_sets.json")) : nil
-    calls = names_ok && renamable ? read_json(File.join(renamable, "calls.json")) : nil
     renamable_why = names_ok ? nil : why_not(ran, document["renamable"], RENAMABLE_FAILED, "the run did not run renamable.rb")
     gem_why = gem_ok ? nil : why_not(ran, document["gem"], GEM_FAILED, "the run did not run the gem on a copy")
     checked = check(gem, own, gem_why || missing(gem, %w[check_lines]) || missing(own, %w[check_lines]),
-                    full: document["full_check"], diagnostics: full_check, ledger:, target: document["target"], target_dir:)
-    tests = all_on(document["full_check_tests"], full_check_tests, ledger, document["target"], target_dir, absent: TESTS_SWITCH, failed: TESTS_FAILED)
+                    full: document["full_check"], grades: counted["check"])
+    tests = all_on(document["full_check_tests"], counted["check_tests"], absent: TESTS_SWITCH, failed: TESTS_FAILED)
     {
       "version" => VERSION,
       "rename" => rename(names, renamable_why || missing(names, %w[asked renamable renamable_with_other_assumptions fixed_names free_renamable])),
@@ -78,12 +79,34 @@ module Kpi
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
       "gamma" => gamma(gem["gamma"], gem_why || (gem["gamma"] ? nil : NO_GAMMA)),
       "slots" => slots(gem["slots"], gem_why || (gem["slots"] ? nil : NO_SLOTS)),
-      "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
-      "read" => read(target_dir, calls, renamable_why),
+      "refusals" => refusals(names, counted["freed_if_one_kind_went_away"], renamable_why || missing(names, %w[refused groups])),
+      "read" => read(target_dir, counted["ruby_files_read"], renamable_why),
       "trust" => trust || { "reasons" => { "all" => NO_TRUST } },
       "speed" => speed(document, finished),
       "health" => { "run" => document["status"], "gem" => gem["status"], "renamable" => names["status"] }
     }
+  end
+
+  # The counts that need the run's own files, which name places of the
+  # app. The job that holds the files counts them, so its files need not
+  # leave it. A part whose file is missing is nil.
+  def self.counted(target:, renamable:, target_dir:, full_check: nil, full_check_tests: nil, ledger: nil)
+    sets = renamable && read_json(File.join(renamable, "refusal_sets.json"))
+    calls = renamable && read_json(File.join(renamable, "calls.json"))
+    { "check" => grades(full_check, target, target_dir, ledger), "check_tests" => grades(full_check_tests, target, target_dir, ledger),
+      "freed_if_one_kind_went_away" => sets&.fetch("freed_if_one_kind_went_away"),
+      "ruby_files_read" => calls&.fetch("files")&.count { _1["status"] == "typed" && _1["path"].to_s.end_with?(".rb", ".rake") } }
+  end
+
+  def self.grades(diagnostics, target, target_dir, ledger)
+    return nil unless diagnostics
+
+    why = if ledger.nil? then NO_LEDGER
+          elsif !checkout?(target_dir) then NO_CHECKOUT
+          end
+    return nulls(Ledger::VERDICTS + ["ungraded"], why) if why
+
+    Ledger.count(diagnostics, target:, checkout: Ledger::Checkout.new(target_dir), entries: ledger)
   end
 
   # A: of all methods, and of the methods whose name is not fixed from
@@ -136,8 +159,8 @@ module Kpi
   # places by the verdict the ledger gives them (Ledger.count). Beside
   # them stand the two counts the run has had longer: every switch off,
   # and types from bodies alone.
-  def self.check(gem, own, why, full: nil, diagnostics: nil, ledger: nil, target: nil, target_dir: nil)
-    found = all_on(full, diagnostics, ledger, target, target_dir)
+  def self.check(gem, own, why, full: nil, grades: nil)
+    found = all_on(full, grades)
     if why
       found.merge!("switches_off" => nil, "types_from_bodies" => nil)
       found["reasons"] = (found["reasons"] || {}).merge("switches_off" => why, "types_from_bodies" => why)
@@ -150,21 +173,16 @@ module Kpi
   # B, tests: the same counts of the places in test/ and spec/ with
   # check_tests on too. They stay apart from the app's lines until they
   # are graded, so the goal-1 numbers do not move with ungraded lines.
-  def self.all_on(full, diagnostics, ledger, target, target_dir, absent: BOTH_SWITCHES, failed: FULL_FAILED)
+  def self.all_on(full, grades, absent: BOTH_SWITCHES, failed: FULL_FAILED)
     counted = %w[lines places]
     graded = Ledger::VERDICTS + ["ungraded"]
     why = if full.nil? then absent
-          elsif full["status"] != 0 || diagnostics.nil? then failed
+          elsif full["status"] != 0 || grades.nil? then failed
           end
     return nulls(counted + graded, why) if why
 
     found = full.slice(*counted)
-    why = if ledger.nil? then NO_LEDGER
-          elsif !checkout?(target_dir) then NO_CHECKOUT
-          end
-    return merge(found, nulls(graded, why)) if why
-
-    found.merge(Ledger.count(diagnostics, target:, checkout: Ledger::Checkout.new(target_dir), entries: ledger))
+    grades.key?("reasons") ? merge(found, grades) : found.merge(grades)
   end
 
   # C: the lines of signatures the app's authors wrote that the run reads,
@@ -222,27 +240,27 @@ module Kpi
 
   # E: the refused methods by reason, and how many each kind of blocker
   # alone would free.
-  def self.refusals(names, sets, why)
-    keys = %w[refused by_group by_reason freed_if_one_kind_went_away]
+  def self.refusals(names, freed, why)
+    keys = %w[refused by_group freed_if_one_kind_went_away]
     return nulls(keys, why) if why
 
-    { "refused" => names.fetch("refused"), "by_group" => names.fetch("groups"), "by_reason" => names.fetch("refused_by_reason"),
-      "freed_if_one_kind_went_away" => sets&.fetch("freed_if_one_kind_went_away") }
-      .then { |found| sets ? found : found.merge("reasons" => { "freed_if_one_kind_went_away" => "refusal_sets.rb wrote nothing" }) }
+    { "refused" => names.fetch("refused"), "by_group" => names.fetch("groups"),
+      "freed_if_one_kind_went_away" => freed }
+      .then { |found| freed ? found : found.merge("reasons" => { "freed_if_one_kind_went_away" => "refusal_sets.rb wrote nothing" }) }
   end
 
   # F: how much of the app's code the checker reads.
-  def self.read(target_dir, calls, why)
+  def self.read(target_dir, files_read, why)
     found = { "ruby_files" => checkout?(target_dir) ? ruby_files(target_dir).size : nil, "templates" => nil, "templates_compiled" => nil,
               "routes_compiled" => nil, "reasons" => { "templates" => TEMPLATES, "templates_compiled" => TEMPLATES, "routes_compiled" => ROUTES } }
     found["reasons"]["ruby_files"] = NO_CHECKOUT unless checkout?(target_dir)
-    if why || calls.nil?
+    if why || files_read.nil?
       found["ruby_files_read"] = nil
       found["reasons"]["ruby_files_read"] = why || "renamable.rb wrote no calls.json"
       return found
     end
 
-    found.merge("ruby_files_read" => calls.fetch("files").count { _1["status"] == "typed" && _1["path"].to_s.end_with?(".rb", ".rake") })
+    found.merge("ruby_files_read" => files_read)
   end
 
   # The start of the name of a stages.tsv line that the Targets job writes

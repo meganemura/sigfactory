@@ -37,6 +37,17 @@ class SlotsTest < Minitest::Test
     assert_equal 2, report["causes"].sum { _1["untyped"] }
   end
 
+  # What the public document counts by names no method of the app, and a
+  # slot that two library methods hold is held by one cause there.
+  def test_the_public_causes_hold_no_name
+    lost = ->(name) { "the value its body ends with (`#{name}`) is untyped because the result of `#{name}` on line 5 is untyped (the def at app/a.rb:4), so sigfactory leaves its result untyped" }
+    rows = [["one", lost.("path")], ["two", lost.("query")], ["both", "Parcel weighs 3 kg"]].map { |name, reason| { "owner" => "::A", "name" => name, "reason" => reason } }
+    report = Slots.report({ "methods" => rows })
+    assert_equal ["library method with no type: path", "library method with no type: query", "other: Parcel weighs N kg"], report["causes"].map { _1["cause"] }.sort
+    assert_equal [[Slots::LIBRARY, 2, 2], [Slots::OTHER, 1, 1]], report["public_causes"].map(&:values)
+    assert_empty report["public_causes"].map { _1["cause"] } - Slots::PUBLIC
+  end
+
   def test_a_result_nobody_reads_is_typed_with_a_count_of_its_own
     rows = %w[void ::Integer].map.with_index { |type, at| { "owner" => "::A", "name" => "m#{at}", "type" => type } }
     report = Slots.report({ "methods" => rows })
