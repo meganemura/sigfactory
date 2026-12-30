@@ -13201,3 +13201,19 @@ is optimistic: each unresolved occurrence must be charged separately,
 and names alone cannot prove coverage. Keep hypothetical outcomes
 separate when a destination cannot be confirmed. Compare with local
 operands (69, 454, stale values) and control flow (46, 430, missed exits).
+
+### 148. Charge explicit application destinations
+
+Screen 223 blocked returns containing an explicit send with an application
+namesake. The optimistic 580 assumes every such return clears for one review.
+Require every exit, argument binding, host and source identity. Charge each
+distinct send span including implicit producers used as receiver evidence.
+First stops: no matching candidate 81, shape 40, receiver 37, flow 24,
+implicit exit 21, other 17, caller 2, different body 1. No new proof.
+The same 336 outputs use 390 decisions. In a separate sensitivity run only,
+assuming unknown receivers reach matching application bodies links 25 rows
+with 31 obligations. Reselecting yields 352 (+24, -8), including 26 proofs
+depending on that unsafe hypothesis. Never export those as inferred types.
+Next screen: 165 returns with explicit sends and no application namesake
+(optimistic ceiling 530 including one review per return). Require pinned
+library evidence and reject unknown overrides and uncovered exits.
