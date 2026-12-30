@@ -10209,3 +10209,29 @@ blocked expression were resolved for free. Escapes and mutations
 can invalidate inferred shapes. A state-only alternative (complex
 stores, locals and memoization) has 90 rows and ceiling 368, below
 threshold. Ignoring writes through an alias would be unsound.
+
+### Composite values (round 16)
+
+Run product_shapes.rb with the product_union.rb arguments. Trace all
+normal exits, writes and actual parameters, including branch alternatives
+and literal defaults. For fresh arrays and hashes recursively union
+element types or keys and values separately. Keep evidence from product
+parameters and verified nested calls, including each dispatch fee.
+Reject unknown components, empty constructors, splats, nonlocal storage
+and aliases with multiple reads. The aggregate type describes a fresh
+value at transfer. Never assume later mutations preserve its shape.
+
+The 189 targets comprised 83 parameters, 74 results and 32 fields.
+No additional complete proof survived. The score stayed at 275 on
+392 decisions, 194 short of the relaxed ceiling. First barriers included
+64 unresolved calls, 35 unsupported scopes, 25 captures and eight
+possible escapes. A fresh typed container in isolation does not solve
+the upstream problem of determining the values it contains.
+
+For the next trial, require at least one coverage check per output.
+Relax all blockers on outputs of bodies containing a block or yield
+(177 rows, ceiling 391), or an instance field read (171 rows, ceiling
+383). These are overlapping sets. A syntactic occurrence need not
+affect the value. The block trial ranks first. Require a verified
+yield contract and preserve empty iteration, break and nonlocal exits.
+A field trial would need to account for initialization order and aliases.
