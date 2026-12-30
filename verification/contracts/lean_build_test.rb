@@ -53,6 +53,12 @@ class LeanBuildTest < Minitest::Test
     assert_equal 2, Dir.children(@kept).size
   end
 
+  # Lean ends well for a proof that is missing.
+  def test_a_model_with_a_missing_proof_does_not_build
+    write("Top.lean", "import Base\nexample : base = 2 := sorry\n")
+    assert_match(/sorry/, assert_raises(Contracts::LeanBuild::Failed) { Contracts::LeanBuild.models(list) }.message)
+  end
+
   def test_a_changed_byte_builds_again
     first = Contracts::LeanBuild.models(list)
     write("Base.lean", "def base : Nat := 2\n")
