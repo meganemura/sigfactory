@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `created_at` for a nil in a method that only `after_create` or `after_create_commit` runs, since the insert has written it.

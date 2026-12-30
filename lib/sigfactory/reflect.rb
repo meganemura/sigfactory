@@ -9235,12 +9235,23 @@ def self.check_scripts = @check_scripts
         # does.
         record = mod #: untyped
         if Reflect.ask(mod, :<, Data)
-          { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil }
+          { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil, plain_super: false }
         # `class Row < Struct` has no members until a call of its new makes a
         # class with some.
         elsif Reflect.ask(mod, :<, Struct) && Reflect.ask(mod, :singleton_class).method_defined?(:members)
-          { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init? }
+          { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init?, plain_super: plain_super?(mod) }
         end
+      end
+
+      # Whether super in the initialize of a class reaches the one that Ruby
+      # wrote for Struct. The ancestors say so of a module that no name
+      # reaches too, which the lists of what a class mixes in leave out.
+      # @rbs mod: untyped
+      #: (untyped) -> bool
+      def plain_super?(mod)
+        behind = Reflect.ancestors_of(mod).drop_while { !Reflect.same?(_1, mod) }.drop(1)
+        first = behind.find { |one| Reflect.ask(one, :private_method_defined?, :initialize, false) || Reflect.ask(one, :method_defined?, :initialize, false) }
+        Reflect.same?(first, Struct) && Reflect.ask(Struct, :instance_method, :initialize).source_location.nil?
       end
     end
 

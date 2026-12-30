@@ -200,8 +200,8 @@ class FactsTest < Minitest::Test
   def test_a_data_or_struct_class_keeps_its_members
     assert_equal ["Data", "data", %w[weight zone], nil],
                  Shop.facts.namespace("Parcel")&.then { [_1.superclass, _1.record&.kind, _1.record&.fields, _1.record&.keyword_init] }
-    assert_equal ["Struct", "struct", %w[width height], nil],
-                 Shop.facts.namespace("Dimensions")&.then { [_1.superclass, _1.record&.kind, _1.record&.fields, _1.record&.keyword_init] }
+    assert_equal ["Struct", "struct", %w[width height], nil, true],
+                 Shop.facts.namespace("Dimensions")&.then { [_1.superclass, _1.record&.kind, _1.record&.fields, _1.record&.keyword_init, _1.record&.plain_super] }
   end
 
   # Only the methods the record does not answer itself reach method_missing.

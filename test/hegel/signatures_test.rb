@@ -112,9 +112,9 @@ class SignaturesPropertyTest < Minitest::Test
     kind = superclass || models.include?(name) || !tc.draw(booleans) ? "class" : "module"
     mixins = sampled_from([*NAMESPACES, *models, "ActiveSupport::Concern", "Unknown::Mixin"].reject { _1 == name })
     record = case superclass
-             when "Data" then Sigfactory::Facts::Record.new(kind: "data", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)), keyword_init: nil)
+             when "Data" then Sigfactory::Facts::Record.new(kind: "data", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)), keyword_init: nil, plain_super: false)
              when "Struct" then Sigfactory::Facts::Record.new(kind: "struct", fields: tc.draw(arrays(odd_name, max_size: 3, unique: true)),
-                                                            keyword_init: tc.draw(sampled_from([nil, true, false])))
+                                                            keyword_init: tc.draw(sampled_from([nil, true, false])), plain_super: tc.draw(booleans))
              end
     methods = [false, true].flat_map do |singleton|
       tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 4, unique: true)).map { defined_method(tc, _1, singleton) }

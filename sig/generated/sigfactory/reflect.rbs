@@ -3789,6 +3789,13 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> Hash[Symbol, untyped]?
       def record: (untyped) -> Hash[Symbol, untyped]?
+
+      # Whether super in the initialize of a class reaches the one that Ruby
+      # wrote for Struct. The ancestors say so of a module that no name
+      # reaches too, which the lists of what a class mixes in leave out.
+      # @rbs mod: untyped
+      # : (untyped) -> bool
+      def plain_super?: (untyped) -> bool
     end
 
     # What the loaded app answers about each name sigfactory asks about: the
