@@ -1,0 +1,1 @@
+- `sigfactory check` no longer calls `Robot::CallJob` unknown in the body of `module Customer::Robot`, where Ruby reads the `Robot` at the top. A misspelled name keeps the finding, and so does a name that a body around it or a class above it holds.

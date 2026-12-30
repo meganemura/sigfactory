@@ -1,0 +1,1 @@
+- `sigfactory check` no longer calls a constant unknown that the body of a `class << self` writes and reads. A misspelled one, and a read outside that body, keep the finding.

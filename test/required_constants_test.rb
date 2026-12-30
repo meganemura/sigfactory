@@ -136,6 +136,21 @@ class RequiredConstantsTest < Minitest::Test
     assert_equal ["1 LIMIT", "2 LIMIT"], brought("LIMIT = 1\np LIMIT\n", "lib/wipe.rb" => "Object.send(:remove_const, :OTHER)")
   end
 
+  # Ruby finds a constant of the singleton class from the code of the body
+  # of `class << self` alone.
+  def test_the_body_of_a_singleton_class_has_the_constants_it_writes
+    body = "class Seed\n  class << self\n    def small?(n) = n < LIMIT\n    private\n      LIMIT = 3\n      def big?(n) = n > LIMIT || n > LIMTI\n  end\nend\n"
+    assert_equal ["5 LIMIT", "6 LIMIT"], brought(body), "a def above may run before"
+    assert_equal ["3 LIMIT"], brought("class Seed\n  class << self\n    LIMIT = 1\n  end\n  def limit = LIMIT\n  def self.limit = LIMIT\n  p LIMIT\nend\np LIMIT\n"), "the code around the body"
+    assert_equal ["2 A", "2 B", "3 A"], brought("class << self\n  A = B = 1\n  def a = [A, A::B, ::A]\nend\n"), "asked of a value, and from the root"
+    { "read above" => "class << self\n  p LIMIT\n  LIMIT = 1\nend\n", "in its own value" => "class << self\n  LIMIT = [LIMIT]\nend\n",
+      "a call between" => "class << self\n  def limit = LIMIT\n  Seed.limit\n  LIMIT = 1\nend\n", "a value that calls" => "class << self\n  def limit = LIMIT\n  LIMIT = Seed.limit + 1\nend\n" }.each do |why, text|
+      assert_equal ["LIMIT"], brought(text).grep(/LIMIT/).map { _1.split.last }, why
+    end
+    assert_empty brought("class << self\n  LIMIT = 1 if ENV[\"A\"]\n  def limit = LIMIT\nend\n"), "under a condition"
+    assert_empty brought(body, "lib/wipe.rb" => "Seed.singleton_class.send(:remove_const, :LIMIT)")
+  end
+
   def test_the_booted_shop_says_which_constants_a_seed_file_brings
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

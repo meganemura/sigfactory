@@ -16,6 +16,7 @@ require_relative "../passed_blocks"
 require_relative "rescued_locals"
 require_relative "saved_records"
 require_relative "string_streams"
+require_relative "pipe_pids"
 require_relative "temp_paths"
 require_relative "web_addresses"
 require_relative "../trees"
@@ -52,7 +53,7 @@ module Sigfactory
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
   # from the start (LeadingSlices), the rows of a list written out
   # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
-  # (StringStreams), the path of a Tempfile (TempPaths), and the parts of an
+  # (StringStreams), the path of a Tempfile (TempPaths), the process of a pipe (PipePids), and the parts of an
   # address on the web (WebAddresses). The caller hands
   # in what else is to be written, as a value that a test in front of it
   # settles (TestedValues).
@@ -114,6 +115,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @newer: Array[Edit]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
     # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
@@ -125,17 +127,19 @@ module Sigfactory
 
     # The text of a file, and the calls the checker found in it, with the
     # queries of the models and the models that SavedRecords may follow,
-    # and what else is to be written in it. defines says whether a file of the
+    # and what else is to be written in it, the places of the newer kinds
+    # apart (`older`). defines says whether a file of the
     # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # @rbs queries: FilteredReaders::Queries
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
+    # @rbs newer: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
       @text = text
       @queries = queries
       @saved = saved
@@ -153,7 +157,23 @@ module Sigfactory
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      @edits = edits(reached, more)
+      @edits = edits(reached, more + newer)
+      @newer = newer.map { placed(_1) }
+    end
+
+    # The same without the places of the newer kinds, and nil where the text
+    # has none. A place may bring a refusal of its own into a def, as the pid
+    # does in `row = { pid: out.pid }` ahead of `row[:note] = nil`, and that
+    # keeps every other refusal there. So the caller reads both texts and
+    # leaves out what is gone in either: a newer kind then never costs what
+    # the others settle.
+    #: () -> LiteralShapes?
+    def older
+      return if @newer.empty?
+
+      other = dup
+      other.instance_variable_set(:@edits, @edits - @newer)
+      other
     end
 
     # The text the checker is to read, or nil where it holds no such call.

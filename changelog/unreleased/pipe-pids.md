@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the `pid` of a pipe that `IO.popen` opened for the nil that an IO of another kind gives, as in `Process.kill(:KILL, out.pid)`. The finding stays where the pipe is handed on or reopened.

@@ -55,6 +55,10 @@ module Sigfactory
 
     private
 
+    # The method that gives what may be nil.
+    # : () -> Symbol
+    def asked: () -> Symbol
+
     # Each node, with the ones around it.
     # @rbs node: Prism::Node
     # @rbs above: Array[Prism::Node]
@@ -80,9 +84,20 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Integer?
     def start: (Array[Prism::Node]) -> Integer?
 
+    # Whether the node is the first parameter of the block of such a call.
+    # @rbs way: Array[Prism::Node]
+    # @rbs &made: (Prism::CallNode) -> boolish
+    # : (Array[Prism::Node]) { (Prism::CallNode) -> boolish } -> bool
+    def yielded?: (Array[Prism::Node]) { (Prism::CallNode) -> boolish } -> bool
+
     # Whether the read of the local leaves the file where it is.
     # @rbs way: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def keeps?: (Array[Prism::Node]) -> bool
+
+    # Whether the read of the local hands it to a call that copies it.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def copied?: (Array[Prism::Node]) -> bool
   end
 end
