@@ -2,8 +2,7 @@
 
 ## What fails before File.join?
 
-[CodeTriage at b1041cb](https://github.com/codetriage/CodeTriage/blob/b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80/app/models/repo.rb#L216-L218)
-defines the following instance method.
+CodeTriage at b1041cb defines the following instance method.
 
 ```ruby
 def repo_path
@@ -12,8 +11,8 @@ end
 ```
 
 On a fresh Repo in the Rails test app, calling `Repo.new.repo_path`
-raised NameError for the bare identifier `path` on that Repo at line
-217. The native join never ran. Adding a singleton method returning
+raised NameError for the bare identifier `path` on that Repo at the
+line of the read. The native join never ran. Adding a singleton method returning
 "sample" to the same object let the expression return "repos/sample".
 That change is an experimental control. It does not establish what path
 the application should use.

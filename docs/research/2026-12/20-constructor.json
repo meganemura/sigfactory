@@ -17,39 +17,20 @@
       "unknown_origin": 0
     }
   },
-  "verified_rows": [
-    {
-      "key": "GitBranchnameGenerator#initialize",
-      "emitted_key": "GitBranchnameGenerator#initialize",
-      "output": "sig/sigfactory/git_branchname_generator.rbs:6",
-      "definitions": 1,
-      "sources": [
-        "inference:new_shape"
-      ],
-      "in_scope": false,
-      "status": "verified",
-      "unmet": [],
-      "evidence": {
-        "theorem": "Sigfactory.ConstructorMethod.verified",
-        "instance": "verifiedConstructor",
-        "checkers": [
-          "ConstructorInventory",
-          "ConstructorPath",
-          "ConstructorSource",
-          "Results.settled?",
-          "VerifiedGeneration.definitions"
-        ],
-        "revision": "aae4949bc88d85815afb1c80f73a05e4b5a439e2",
-        "overloads": [
-          "(username: ::String | nil, doc_path: ::String | nil) ?{ (?) -> untyped } -> void"
-        ],
-        "assumptions": [
-          "Pinned explicit new sites only, faithful Prism and RBS extraction",
-          "Ordinary construction without external or reflective interference",
-          "Normal Rails reader semantics and stable values through argument evaluation",
-          "Faithful final round trace and generated files"
-        ]
-      }
-    }
+  "verified_by_theorem": {
+    "Sigfactory.ConstructorMethod.verified": 1
+  },
+  "checkers": [
+    "ConstructorInventory",
+    "ConstructorPath",
+    "ConstructorSource",
+    "Results.settled?",
+    "VerifiedGeneration.definitions"
+  ],
+  "assumptions": [
+    "Pinned explicit new sites only, faithful Prism and RBS extraction",
+    "Ordinary construction without external or reflective interference",
+    "Normal Rails reader semantics and stable values through argument evaluation",
+    "Faithful final round trace and generated files"
   ]
 }
