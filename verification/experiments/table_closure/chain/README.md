@@ -12767,3 +12767,23 @@ could be supplied for free. The gap remains 266. All 324 outputs and 393
 charges reproduced byte for byte, with no new finite receivers. Next
 use the fifth-round experiment to verify dispatch via local aliases,
 preserving the charged source and rejecting ambiguous reaching writes.
+
+### 125. Local aliases in dispatch review (free experiment)
+
+Follow reaching definitions of a local receiver through assignments and
+branches. Check every origin against the same destination, retaining
+source prices and independent gates. Reject a missing path, captured
+write, late definition or replacement constructor.
+
+134 method dispatch gates remained. No local receiver appeared among
+name-matched return calls in indexed bodies. 42 failed receiver checks,
+30 flow, 22 token alignment, 15 exit position, 14 multiplicity, nine
+edge shape and two body lookup. No gate removed. The 336 replay with
+all method dispatch gates waived is an optimistic comparison only.
+Identical 324 outputs at 393 charges, no new finite receiver.
+
+Next compare 220 blocked parameters with same-name calls taking
+arguments (free ceiling 596) against 118 fields (492). Use the former
+to test partitioning actuals by verified destination. Names alone do
+not establish a call. Keep unresolved callers and external coverage
+as obligations. Fields would require all writers.
