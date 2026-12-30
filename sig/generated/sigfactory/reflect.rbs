@@ -226,6 +226,14 @@ module Sigfactory
     # : (String, String) -> void
     def self.write: (String, String) -> void
 
+    # What the process says it does not have (Denials): of the methods of the
+    # app's own classes, and of the constants that nothing declares.
+    # @rbs facts: Hash[Symbol, untyped]
+    # @rbs root: String
+    # @rbs unresolved: Array[String]
+    # : (Hash[Symbol, untyped], String, Array[String]) -> Hash[Symbol, untyped]
+    def self.denials: (Hash[Symbol, untyped], String, Array[String]) -> Hash[Symbol, untyped]
+
     # The facts that take most of the time of a read, from what every class of
     # the process answers. Nothing else of the read stands on them.
     # @rbs facts: Hash[Symbol, untyped]

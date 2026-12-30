@@ -31,8 +31,11 @@ module Sigfactory
     # : (Diagnostic) -> String
     def line: (Diagnostic) -> String
 
+    # The rows of the printed findings, each with what confirms it, nil where
+    # nothing does. A later read of a value says what its first read says.
     # @rbs printed: Array[Diagnostic]
-    # : (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
-    def entries: (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
+    # @rbs confirmed: Hash[Diagnostic, String]
+    # : (Array[Diagnostic], Hash[Diagnostic, String]) -> Array[Hash[Symbol, untyped]]
+    def entries: (Array[Diagnostic], Hash[Diagnostic, String]) -> Array[Hash[Symbol, untyped]]
   end
 end

@@ -106,6 +106,12 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:40:27: [error] Type `(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)` does not have method `model_nme`
   TEXT
 
+  # The lines of the probe that the booted shop confirms: a column or an
+  # association its models lack, a method of the app's own class, and an
+  # argument its library's method does not take. The library's models and
+  # JSON are not the app's own classes, so nobody asked the app of them.
+  CONFIRMED = [3, 5, 6, 7, 9, 11, 12, 14, 35].freeze
+
   # The shop's route to a controller it does not have. The routes are read
   # in a folder of their own that comes before the rest of app/.
   ROUTE = "config/routes.rb:4:0: [warning] Cannot find the declaration of constant: `OrdersController`\n"
@@ -147,7 +153,9 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = [ROUTE] + (MISTAKES + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+      sure, open = lines.partition { |line| CONFIRMED.include?(line[/\Aapp\/probe\.rb:(\d+):/, 1].to_i) }
+      printed = "#{sure.join}\n#{Shop.not_confirmed(open.join)}"
+      assert_equal [1, printed, "#{sure.size} diagnostics, #{open.size} not confirmed\n"], [status, out, err]
 
       # The facts were read with those libraries declared, and name them,
       # so the next check needs no boot: it runs with no bin/rails.
@@ -157,7 +165,7 @@ class NoCollectionTest < Minitest::Test
       assert_equal libraries.loaded, libraries.read
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
       FileUtils.rm(File.join(dir, "bin/rails"))
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [1, printed, "#{sure.size} diagnostics, #{open.size} not confirmed\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       refute_match(/ClassMethods\[|Relation::Methods|Arel::Nodes::t\b/, order)
@@ -286,7 +294,7 @@ class NoCollectionTest < Minitest::Test
       INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = [ROUTE] + MISSPELLED.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+      assert_equal [0, Shop.not_confirmed(lines.join), "0 diagnostics, #{lines.size} not confirmed\n"], [status, out, err]
     end
   end
 
@@ -329,7 +337,7 @@ class NoCollectionTest < Minitest::Test
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = [ROUTE] + MISSPELLED_HELPERS.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+      assert_equal [0, Shop.not_confirmed(lines.join), "0 diagnostics, #{lines.size} not confirmed\n"], [status, out, err]
     end
   end
 end

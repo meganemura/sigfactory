@@ -81,12 +81,17 @@ wrote .sigfactory/baseline.json
 **Sora**: After `init` I added `Receipt` from [chat 1 (the missing order)](the-typo.md) and ran `bundle exec sigfactory check`. Here’s the finding and the count.
 
 ```
+Not confirmed (1): …
 app/services/receipt.rb:4:24: [error]
 Type `(::Order | nil)` does not have method `total`
-1 diagnostic (31 in the baseline)
+0 diagnostics, 1 not confirmed (31 in the baseline)
 ```
 
-**Sora**: One finding about `total`. What does “31 in the baseline” mean?
+**Sora**: One finding about `total`, and it says “not confirmed”. Why?
+
+**Haru**: The type says that the order can be `nil`. Whether one of your customers really has no order, the code doesn’t show. sigfactory lists such findings apart, and they don’t make the command fail. A misspelled column does.
+
+**Sora**: So I decide. We do have customers with no orders. And what does “31 in the baseline” mean?
 
 **Haru**: When you add a check to an app that already exists, it often finds many things on the first day.
 What if you had to fix all of them before you could use it?

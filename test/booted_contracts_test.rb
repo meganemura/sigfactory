@@ -132,7 +132,7 @@ class BootedContractsTest < Minitest::Test
       assert_includes File.read(File.join(dir, "sig/sigfactory/action_mailer/base.rbs")), "  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message\n"
       assert_path_exists File.join(dir, "sig/sigfactory/mail/message.rbs")
 
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/path_probe.rb", contracts: contracts)
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/services/path_probe.rb", contracts: contracts)
       assert_equal 1, status
       assert_includes out, "app/services/path_probe.rb:2:47: [error] Type `::String` does not have method `fold`"
       _, out, = Shop.sigfactory(dir, "untyped", contracts: contracts)
@@ -181,7 +181,7 @@ class BootedContractsTest < Minitest::Test
         file = File.join(dir, "sig/sigfactory/action_controller/#{contract.name.downcase}.rbs")
         assert_includes File.read(file), "  def redirect_to: #{type}\n"
       end
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", probe, contracts: contracts)
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", probe, contracts: contracts)
       assert_equal 1, status
       assert_includes out, "Type `::Integer` does not have method `fold`"
     end
@@ -378,7 +378,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_includes File.read(File.join(dir, "sig/sigfactory/action_controller/strong_parameters.rbs")), "  def params: () -> ::ActionController::Parameters\n"
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/orders_controller.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/controllers/orders_controller.rb")
       assert_equal 1, status
       assert_equal ["app/controllers/orders_controller.rb:4:21: [error] Type `::ActionController::Parameters` does not have method `fecth`\n"], out.lines.grep(/orders_controller/)
       _, out, = Shop.sigfactory(dir, "untyped")
@@ -419,7 +419,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_includes File.read(metal), "  def request: () -> ::ActionDispatch::Request\n"
       assert_includes File.read(metal), "  def response: () -> ::ActionDispatch::Response\n"
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/parcels_controller.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/controllers/parcels_controller.rb")
       assert_equal 1, status
       assert_equal ["app/controllers/parcels_controller.rb:4:22: [error] Type `::ActionDispatch::Request` does not have method `fulpath`\n",
                     "app/controllers/parcels_controller.rb:6:26: [error] Type `::ActionDispatch::Response` does not have method `stauts`\n"], out.lines.grep(/parcels_controller/)
@@ -499,7 +499,7 @@ class BootedContractsTest < Minitest::Test
                   "action_controller/metal.rbs" => "  def session: #{SESSION_TYPE}\n",
                   "action_view/helpers/controller_helper.rbs" => "  def session: #{SESSION_TYPE}\n" }
       written.each { |path, line| assert_includes File.read(File.join(dir, "sig/sigfactory", path)), line, path }
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/carts_controller.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/controllers/carts_controller.rb")
       assert_equal 1, status
       assert_equal ["app/controllers/carts_controller.rb:9:20: [error] Type `::ActionDispatch::Flash::FlashHash` does not have method `nowww`\n"],
                    out.lines.grep(/carts_controller/)
@@ -546,7 +546,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_includes File.read(base), "  def mail: () -> ::Mail::Message\n"
       assert_includes File.read(base), "  def inbound_email: () -> ::ActionMailbox::InboundEmail\n"
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/mailboxes/parcels_mailbox.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/mailboxes/parcels_mailbox.rb")
       assert_equal 1, status
       assert_equal ["app/mailboxes/parcels_mailbox.rb:4:9: [error] Type `::Mail::Message` does not have method `in_reply_tooo`\n"],
                    out.lines.grep(/parcels_mailbox/)
@@ -581,7 +581,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_includes File.read(rails), "  def self.application: () -> ::Shop::Application\n"
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/app_settings.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/models/app_settings.rb")
       assert_equal 1, status
       assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Shop::Application` does not have method `confg`\n"], out.lines.grep(/app_settings/)
       _, out, = Shop.sigfactory(dir, "assumed")
@@ -650,7 +650,7 @@ class BootedContractsTest < Minitest::Test
           end
         end
       RBS
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/app_settings.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/models/app_settings.rb")
       assert_equal 1, status
       assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Sigfactory::ApplicationObject` does not have method `confg`\n"], out.lines.grep(/app_settings/)
       _, out, = Shop.sigfactory(dir, "assumed")
@@ -693,7 +693,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       validations = File.join(dir, "sig/sigfactory/active_model/validations.rbs")
       assert_includes File.read(validations), "  def errors: () -> ::ActiveModel::Errors\n"
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/order_labels.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/models/order_labels.rb")
       assert_equal 1, status
       assert_equal ["app/models/order_labels.rb:4:34: [error] Type `::ActiveModel::Errors` does not have method `nope`\n"],
                    out.lines.grep(/order_labels/)
@@ -831,7 +831,7 @@ def test_the_shipped_contracts_type_a_mailers_mail
     assert_equal 0, Shop.sigfactory(dir, "rbs").first
     assert_includes File.read(base), "  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message\n"
     assert_includes File.read(base), "  def message: () -> ::Mail::Message\n"
-    status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/mailers/notice_mailer.rb")
+    status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/mailers/notice_mailer.rb")
     assert_equal 1, status
     assert_equal ["app/mailers/notice_mailer.rb:3:56: [error] Type `::Mail::Message` does not have method `subjectt`\n"],
                  out.lines.grep(/notice_mailer/)
@@ -1058,9 +1058,9 @@ end
       Probe.write(dir, "app/services/pickup_times.rb", ZONED_CALLS)
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/pickup_times.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/services/pickup_times.rb")
       assert_equal 1, status
-      assert_equal <<~TEXT, out
+      assert_equal Shop.not_confirmed(<<~TEXT), out
         app/services/pickup_times.rb:10:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `no_such_thing`
         app/services/pickup_times.rb:11:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `mnday?`
         app/services/pickup_times.rb:12:4: [error] Type `::ActiveSupport::TimeWithZone` does not have method `beginning_of_dy`
@@ -1332,7 +1332,7 @@ end
       assert_includes signature, "  def crate: () -> ::Crate?\n"
       assert_includes signature, "  def bundles_envelope: () -> ::Bundles::Envelope?\n"
       assert_match(/^  def contents: \(\) .*-> untyped$/, signature)
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/shipment_label.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/services/shipment_label.rb")
       assert_equal 1, status, out
       assert_equal ["app/services/shipment_label.rb:6:4: [error] Type `::Crate` does not have method `widht`\n"],
                    out.lines.grep(/shipment_label/)
@@ -1465,7 +1465,7 @@ end
       assert_includes facts.route_extensions, "ShopLinks"
       hosts = Sigfactory::Workspace.new(dir).outlines(facts, [])
       assert_equal ["ShopLinks"], hosts.map(&:name)
-      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/receipt_links.rb")
+      status, out, err = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "app/models/receipt_links.rb")
       assert_equal 1, status, err
       assert_equal %w[5 6], out.scan(/receipt_links\.rb:(\d+):/).flatten, out
     end
@@ -1576,7 +1576,7 @@ end
       proxy = File.read(File.join(dir, "sig/sigfactory/factory_bot/definition_proxy.rbs"))
       assert_includes proxy, "  def caption: (?nil, *untyped) ?{ (untyped) [self: ::FactoryBot::Evaluator] -> untyped } -> untyped | (::Hash[untyped, untyped], *untyped) -> untyped\n"
       refute_includes proxy, "  def nope: "
-      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "test/factories/customers.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", "test/factories/customers.rb")
       assert_equal 1, status
       # The block of label reads name, an attribute of the factory around it,
       # which its evaluator answers (FactoryNames).

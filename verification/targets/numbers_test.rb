@@ -174,7 +174,7 @@ class NumbersTest < Minitest::Test
       File.write("#{dir}/ledger.jsonl", "")
       document = JSON.parse(IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--full-check", "#{dir}/full_check.json", "0",
                                       "--ledger", "#{dir}/ledger.jsonl"], &:read))
-      assert_equal({ "status" => 0, "places" => 2, "lines" => 1, "groups" => 1 }, document["full_check"])
+      assert_equal({ "status" => 0, "places" => 2, "lines" => 1, "groups" => 1, "confirmed" => 2 }, document["full_check"])
       assert_equal [1, 2], document.dig("kpi", "check").values_at("lines", "places")
       assert_equal Kpi::NO_CHECKOUT, document.dig("kpi", "check", "reasons", "asks")
       assert_equal Kpi::NO_CHECKOUT, document.dig("kpi", "check", "reasons", "ungraded"), "the invented target has no checkout here"
@@ -224,7 +224,7 @@ class NumbersTest < Minitest::Test
       place = { "path" => "test/crate_test.rb", "line" => 2, "column" => 0, "id" => "Ruby::NoMethod", "message" => "m", "finding_id" => "a" }
       File.write("#{dir}/tests.json", JSON.generate("seconds" => 41, "diagnostics" => [place]))
       document = JSON.parse(IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--full-check-tests", "#{dir}/tests.json", "0"], &:read))
-      assert_equal({ "status" => 0, "places" => 1, "lines" => 1, "groups" => 1, "seconds" => 41 }, document["full_check_tests"])
+      assert_equal({ "status" => 0, "places" => 1, "lines" => 1, "groups" => 1, "confirmed" => 1, "seconds" => 41 }, document["full_check_tests"])
       assert_equal [1, 1], document.dig("kpi", "check_tests").values_at("lines", "places")
       assert_nil document["full_check"]
     end

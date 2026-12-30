@@ -201,9 +201,43 @@ In a target that reads no RBS collection, it also reads the signatures RBS ships
 
 sigfactory caches what library signatures declare in `.sigfactory/cache/`, keyed by the path and content of each library signature file it reads, so it parses them again only when one changes (such as after a change to `rbs_collection.lock.yaml`). That folder has its own `.gitignore`, because the key names files by their place on one machine. With scarp, `sigfactory check` also keeps there what Steep said of the calls it asks Steep about, and asks again only when a signature, the `Steepfile`, a gem's version, or the code around such a call changes.
 
-## `sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]`
+## `sigfactory check [--json] [--frozen] [--no-baseline] [--strict] [PATH ...]`
 
-Brings the facts and signatures up to date, then type checks the app with its `Steepfile`, in process. It prints each error and warning as `path:line:column: [severity] message`, then the count on stderr. It exits 0 when it printed none and 1 otherwise. Passing one or more `PATH` arguments limits the check to those files.
+Brings the facts and signatures up to date, then type checks the app with its `Steepfile`, in process. It prints each error and warning as `path:line:column: [severity] message`, then the count on stderr. It exits 1 when it printed a [confirmed](#confirmed-and-not-confirmed) finding and 0 otherwise. Passing one or more `PATH` arguments limits the check to those files.
+
+### Confirmed and not confirmed
+
+A type checker reports what the types do not rule out, and some of that is right code: a value that may be `nil` by its type and never is where the line runs. So `check` prints the findings it has evidence for first, and the others under a line of their own:
+
+```
+app/services/reminder.rb:2:24: [error] Order has no column staus. Did you mean status? (columns: ...)
+app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
+
+Not confirmed (1): sigfactory found no evidence of its own that these are faults.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
+2 diagnostics, 1 not confirmed (45 in the baseline)
+```
+
+Only the confirmed ones fail the run. One that is not confirmed may well be a fault: read it, or leave it where it is.
+A finding is confirmed where one of these holds:
+
+| `confirmed_by` | What confirms it |
+| --- | --- |
+| `no_method`, `no_constant` | Nothing in the booted app answers the name: no class, module, or library it loaded or could load, and no text of the app that could give it later |
+| `no_action` | A route leads to an action that the controller does not have |
+| `no_attribute` | The model has no such column or association, and answers no method of the name |
+| `arguments` | The app's own method, or a library's as the app loaded it, takes fewer arguments than the call gives |
+| `nothing_found` | The code calls a method on what `find_by`, `where(...).first`, or `gets` gives, and nothing around it asks whether something was found |
+| `deprecated` | The signature marks the method as deprecated |
+| `signature`, `syntax` | A signature is wrong or does not load, or a file does not parse |
+| `not_checked` | The checker did not read this code |
+| `text` | The project is a gem or another plain project, so there is no booted app to ask. Its findings are not set apart |
+
+Findings in `test/` and `spec/` are never confirmed, but for `signature`, `syntax`, and `not_checked`: the booted app does not hold what a test library adds. The same goes for a request for a type, such as the one for an empty `[]`.
+
+- `--strict` fails the run on any finding it prints, confirmed or not, as `check` did before it told them apart.
+- With `--json`, each finding has `confirmed_by`: a word of the table, or `null` where nothing confirms it. The order stays that of the files.
+- The baseline holds both kinds. So a finding you shelved does not come back when a later version learns to confirm it.
 
 ### Baseline handling
 
@@ -217,7 +251,7 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 
 ### Additional checks
 
-- **Untyped calls (`Sigfactory::UntypedCall`).** With a baseline, each call whose receiver Steep types as `untyped` is reported as a warning: ``path:line:column: [warning] Steep cannot check the call to `METHOD`: its receiver is untyped``. Steep checks neither the method nor the arguments of such a call. The baseline records how many of these each file has per method, so new code cannot add one unnoticed, and a call that becomes typed makes the baseline stale. These are all the calls Steep cannot check (as `steep stats` counts them); `sigfactory unchecked` lists only the query calls among them, and why.
+- **Untyped calls (`Sigfactory::UntypedCall`).** With a baseline, each call whose receiver Steep types as `untyped` is reported as a warning: ``path:line:column: [warning] Steep cannot check the call to `METHOD`: its receiver is untyped``. Steep checks neither the method nor the arguments of such a call. The baseline records how many of these each file has per method, so new code adds none unnoticed. It is not confirmed, so it fails a run with `--strict` alone, and a call that becomes typed makes the baseline stale. These are all the calls Steep cannot check (as `steep stats` counts them); `sigfactory unchecked` lists only the query calls among them, and why.
 - **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on. The message names the checker that ran, `scarp` or `Steep`.
 - **False application signatures (`Sigfactory::FalseSignature`).** Claims in the app's own signature files that the booted app denies are reported as errors at the place the signature writes them. See [Where the app's own signatures are wrong](../diagnostics/README.md#where-the-apps-own-signatures-are-wrong). They have no kind, so the baseline holds them like any other unrewritten diagnostic, and fixing a signature makes the baseline stale. Passing a signature file path selects its findings.
 
@@ -249,8 +283,9 @@ A method of a model that Rails does not run before the row is written is checked
 
 ### Flags
 
+- `--strict` exits 1 when it printed any finding, also one that is not confirmed.
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
-- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
+- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, `message`, and [`confirmed_by`](#confirmed-and-not-confirmed). Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
 - `--frozen` is for CI. The job sets [`SIGFACTORY_ALLOW_BOOT=1`](#sigfactory-allow-and-sigfactory-disallow). It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`

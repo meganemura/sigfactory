@@ -118,9 +118,11 @@ end
 生成された型は `%a{pure} def last_order: () -> ::Order?` です。`?` は `nil` も返るという意味です。`bundle exec sigfactory check` の出力から、この行の指摘を抜き出しました。
 
 ```
-app/services/receipt.rb:4:24: [error]
-Type `(::Order | nil)` does not have method `total`
+Not confirmed (1): sigfactory found no evidence of its own that these are faults.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
 ```
+
+この指摘は[確認できていないもの](docs/commands/README.ja.md#確かな指摘と確認できていないもの)に入ります。どのお客さんにも注文があるアプリかもしれず、コードからは分からないためです。確認できていない指摘だけなら、`check` は失敗になりません。カラム名の間違いや、`nil` を調べずに `find_by` の結果のメソッドを呼ぶコードは、確かな指摘として失敗になります。
 
 注文がないときに金額も `nil` でよければ、`customer.last_order&.total` と書きます。これでこの指摘は消えます。`untyped` の値への呼び出しは検査されません。[出力の最後の行](docs/commands/README.ja.md#最後の行の読み方)で型が分かった範囲を確認できます。
 
@@ -279,7 +281,7 @@ sigfactory は検査対象ファイルで定義されているクラスとモジ
 | `sigfactory init` | `Steepfile`、`config/sigfactory.rb`、facts、RBS、`.sigfactory/baseline.json` をまとめて準備する |
 | `sigfactory allow` | このフォルダのアプリの起動を許可する（一度だけ）。`sigfactory disallow` で取り消す |
 | `sigfactory rbs` | facts とアプリ自身の RBS から `sig/sigfactory/` を生成する（入力が変わったときだけアプリを起動）。自分で書いた RBS はこのディレクトリの外に置く。中にあると sigfactory は削除せず停止する |
-| `sigfactory check [PATH ...]` | facts と RBS を更新し、Steep で型検査する（`--json`、`--frozen`、`--no-baseline`） |
+| `sigfactory check [PATH ...]` | facts と RBS を更新し、Steep で型検査する（`--json`、`--frozen`、`--no-baseline`、`--strict`）。sigfactory が根拠を確かめた指摘だけが失敗になり、それ以外は[確認できていないもの](docs/commands/README.ja.md#確かな指摘と確認できていないもの)として一覧に出る |
 | `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの件数で出し、`--all` で 1 件ずつ表示する |

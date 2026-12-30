@@ -161,7 +161,7 @@ class CLITest < Minitest::Test
       Probe.write(dir, "NOTES.md", "Notes.\n")
       found = "app/models/scope_probe.rb:2"
       %w[app/models/scope_probe.rb app/models app/models/ ./app/models .].each do |path|
-        status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+        status, out, err = Shop.sigfactory(dir, "check", "--strict", "--no-baseline", path)
         assert_equal 1, status, err
         assert_includes out, found, path
       end

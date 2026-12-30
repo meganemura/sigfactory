@@ -1,0 +1,95 @@
+# Generated from lib/sigfactory/booted/denials.rb with RBS::Inline
+
+module Sigfactory
+  module Reflect
+    # Runs inside the app: every method that an object of each of the app's
+    # classes and modules answers, and that the class itself answers, and
+    # which of the constants no signature declares are nowhere in the
+    # process. A check asks it before it calls a missing method certain,
+    # since a signature can leave out what the process has: a method that a
+    # library adds in a load hook, one on a module that extends one object, a
+    # private one of Net::HTTP.
+    #
+    # It says what a class answers and never what it lacks: whatever the
+    # reading misses makes a finding less certain, never more. It knows
+    # nothing of the checker or its findings.
+    module Denials
+      # The classes above whose method_missing the names here still settle:
+      # Ruby's own raises, and Active Record's finds the attribute methods,
+      # which it defines before the names are read, and `find_by_note`, which
+      # the reader leaves open by its name (Confirmed).
+      SETTLED: Array[String]
+
+      MIGRATION: String
+
+      # Rails draws the routes at the first call of a helper, in the
+      # method_missing of a module with no name. The reader leaves names that
+      # end as a helper's do open too.
+      LAZY_ROUTES: String
+
+      # `methods` holds the names of each owner once, since most classes
+      # share theirs, and `types` the owners of each class by their index:
+      # those of its objects, then its own. nil stands where a
+      # method_missing may answer any name.
+      # @rbs own: Array[String]
+      # : (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [Array[Integer]?, Array[Integer]?]] }
+      def self.answered: (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]] }
+
+      # The names that no module of the process holds as a constant and no
+      # file of the bundle or of Ruby writes one of: a gem can wait to be
+      # required.
+      # @rbs names: Array[String]
+      # @rbs files: Array[String]
+      # : (Array[String], Array[String]) -> Array[String]
+      def self.absent: (Array[String], Array[String]) -> Array[String]
+
+      # @rbs name: String
+      # : (String) -> untyped
+      def self.resolve: (String) -> untyped
+
+      # @rbs mod: untyped
+      # : (untyped) -> Hash[untyped, bool]
+      def self.above: (untyped) -> Hash[untyped, bool]
+
+      # Active Record defines the readers and writers of the columns with the
+      # first record.
+      # @rbs mod: untyped
+      # : (untyped) -> void
+      def self.attribute_methods: (untyped) -> void
+
+      # Each owner's names, kept once.
+      class Owners
+        @at: Hash[untyped, Integer]
+
+        attr_reader methods: Array[Array[String]]
+
+        # : () -> void
+        def initialize: () -> void
+
+        # The places of the owners' names, nil where one answers any name.
+        # @rbs owners: Array[untyped]
+        # @rbs connection: bool
+        # : (Array[untyped], connection: bool) -> Array[Integer]?
+        def of: (Array[untyped], connection: bool) -> Array[Integer]?
+
+        private
+
+        # : () -> Array[untyped]
+        def adapters: () -> Array[untyped]
+
+        # @rbs owner: untyped
+        # @rbs connection: bool
+        # : (untyped, connection: bool) -> bool
+        def open?: (untyped, connection: bool) -> bool
+
+        # @rbs owner: untyped
+        # : (untyped) -> Integer
+        def place: (untyped) -> Integer
+
+        # @rbs owner: untyped
+        # : (untyped) -> Array[String]
+        def names: (untyped) -> Array[String]
+      end
+    end
+  end
+end

@@ -11,7 +11,7 @@ class ComparisonsTest < Minitest::Test
   def test_the_check_counts_places_and_lines_from_one_run
     first = { "finding_id" => "shop.rb:2:4" }
     later = { "folded_into" => "shop.rb:2:4" }
-    assert_equal({ "places" => 4, "lines" => 2, "groups" => 1 }, CheckCounts.count([first, {}, later, later]))
+    assert_equal({ "places" => 4, "lines" => 2, "groups" => 1, "confirmed" => 3 }, CheckCounts.count([first, { "confirmed_by" => nil }, later, later]))
     assert_raises(RuntimeError) { CheckCounts.count([later]) }
   end
 

@@ -53,7 +53,7 @@ class DeclaredGuardsTest < Minitest::Test
       end
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, [out, err].join
-      status, out, err = Shop.sigfactory(dir, "check")
+      status, out, err = Shop.sigfactory(dir, "check", "--strict")
       assert_equal 1, status, [out, err].join
       assert_equal ["bad_parcel.rb:3"], (out + err).scan(/(?:bad_)?parcel\.rb:\d+(?=:.*Unexpected keyword argument)/), [out, err].join
       assert_equal %w[cards_controller.rb:7 cards_mailer.rb:7], (out + err).scan(/cards_\w+\.rb:\d+(?=:.*does not have method `note`)/).sort, [out, err].join

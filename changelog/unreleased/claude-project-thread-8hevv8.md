@@ -1,0 +1,3 @@
+- `sigfactory check` tells the findings it has evidence for from the others. It prints the confirmed ones first, such as a method, constant, column, or route action that the booted app does not have, or a call on what `find_by` gives with nothing around it that asks for `nil`. The rest follow under `Not confirmed (N)`, and the last line counts both: `2 diagnostics, 40 not confirmed`.
+- **`sigfactory check` exits 1 only for a confirmed finding.** Before, any finding it printed failed the run. `sigfactory check --strict` does as before, also for a new call on an untyped value. The baseline holds both kinds, and in a gem or another plain project every finding counts as before.
+- `sigfactory check --json` gives each finding `confirmed_by`: what confirms it, or `null`.

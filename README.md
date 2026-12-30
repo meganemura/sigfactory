@@ -89,9 +89,11 @@ end
 The generated signature is `%a{pure} def last_order: () -> ::Order?`. The `?` allows `nil`. Here is the finding for this line from `bundle exec sigfactory check`.
 
 ```
-app/services/receipt.rb:4:24: [error]
-Type `(::Order | nil)` does not have method `total`
+Not confirmed (1): sigfactory found no evidence of its own that these are faults.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
 ```
+
+It stands under [Not confirmed](docs/commands/README.md#confirmed-and-not-confirmed) because every customer in your data may have an order, which no code shows. Such a finding does not fail the run. A misspelled column does, and so does a call on the result of a `find_by` that nothing checks for `nil`.
 
 If a missing order should give you no amount, write `customer.last_order&.total`. This clears the finding. Calls on `untyped` values go unchecked. [The last line](docs/commands/README.md#what-the-last-line-says) tells you how much type information is available.
 
@@ -220,7 +222,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory init` | Set up `Steepfile`, `config/sigfactory.rb`, facts, RBS, and `.sigfactory/baseline.json` in one step |
 | `sigfactory allow` | Allow sigfactory to start the app in this folder, once. `sigfactory disallow` takes it back |
 | `sigfactory rbs` | Write `sig/sigfactory/` from facts and the app's own signature files (boots the app only when inputs changed). Keep your own files outside that folder: sigfactory stops when it finds one there, and never removes it |
-| `sigfactory check [PATH ...]` | Update facts and RBS, then type check with Steep (`--json`, `--frozen`, `--no-baseline`) |
+| `sigfactory check [PATH ...]` | Update facts and RBS, then type check with Steep (`--json`, `--frozen`, `--no-baseline`, `--strict`). A finding that sigfactory has evidence for fails the run; the others are listed as [not confirmed](docs/commands/README.md#confirmed-and-not-confirmed) |
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |

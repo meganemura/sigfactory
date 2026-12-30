@@ -7,7 +7,7 @@ require "tmpdir"
 require_relative "full_check"
 
 class FullCheckTest < Minitest::Test
-  def shop(status, templates: true, tests: false)
+  def shop(status, templates: true, tests: false, unconfirmed: false)
     Dir.mktmpdir do |dir|
       Dir.mkdir("#{dir}/config")
       Dir.mkdir("#{dir}/.sigfactory")
@@ -33,13 +33,16 @@ class FullCheckTest < Minitest::Test
               echo '{"path":"spec/shop_spec.rb","line":8,"column":5,"id":"Ruby::NoMethod","message":"missing price","folded_into":"a"}'
               echo '{"path":"test/cart_test.rb","line":3,"column":1,"id":"Ruby::NoMethod","message":"missing total","finding_id":"b"}'
             fi
+            if test "$UNCONFIRMED" = true; then
+              echo '{"path":"app/shop.rb","line":9,"column":3,"id":"Ruby::NoMethod","message":"missing price","confirmed_by":null}'
+            fi
             exit "$STATUS" ;;
           *) exit 2 ;;
         esac
       SH
       File.chmod(0o755, "#{dir}/bundle")
       path = "#{dir}/full_check.json"
-      env = { "PATH" => "#{dir}:#{ENV.fetch("PATH")}", "TEMPLATES" => templates.to_s, "STATUS" => status.to_s }
+      env = { "PATH" => "#{dir}:#{ENV.fetch("PATH")}", "TEMPLATES" => templates.to_s, "STATUS" => status.to_s, "UNCONFIRMED" => unconfirmed.to_s }
       ok = system(env, RbConfig.ruby, File.join(__dir__, "full_check.rb"), dir, "shop", path, *("--tests" if tests), err: File::NULL)
       yield ok, File.exist?(path) && JSON.parse(File.read(path))
     end
@@ -65,8 +68,19 @@ class FullCheckTest < Minitest::Test
       assert report.fetch("check_tests")
       assert_equal [6, 8, 3], report.fetch("diagnostics").map { _1.fetch("line") }
       assert_equal ["a", nil, "b"], report.fetch("diagnostics").map { _1["finding_id"] }
-      assert_equal({ "places" => 3, "lines" => 2, "groups" => 2 }, report.fetch("check"))
+      assert_equal({ "places" => 3, "lines" => 2, "groups" => 2, "confirmed" => 3 }, report.fetch("check"))
     end
+  end
+
+  # Only a confirmed place fails a run, so a list of others exits 0, and a
+  # run that failed with nothing confirmed stopped on something else.
+  def test_places_that_are_not_confirmed_pass_and_are_counted_apart
+    shop(0, unconfirmed: true) do |ok, report|
+      assert ok
+      assert_equal({ "places" => 1, "lines" => 1, "groups" => 0, "confirmed" => 0 }, report.fetch("check"))
+    end
+    shop(1, unconfirmed: true) { |ok, report| assert ok; assert_equal [6, 5], report.fetch("check").values_at("places", "confirmed") }
+    shop(2, unconfirmed: true) { |ok, report| refute ok; refute report }
   end
 
   def test_only_a_clean_check_can_report_no_rows

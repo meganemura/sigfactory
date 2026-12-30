@@ -81,12 +81,17 @@ wrote .sigfactory/baseline.json
 **ソラ**: `init` のあとで[第1話（最後の注文と nil）](the-typo.md)の `Receipt` を追加して、`bundle exec sigfactory check` を動かしたよ。最初の指摘と件数はこうだった。
 
 ```
+Not confirmed (1): …
 app/services/receipt.rb:4:24: [error]
 Type `(::Order | nil)` does not have method `total`
-1 diagnostic (31 in the baseline)
+0 diagnostics, 1 not confirmed (31 in the baseline)
 ```
 
-**ソラ**: `total` の指摘が 1 件。じゃあ `31 in the baseline` は何?
+**ソラ**: `total` の指摘が 1 件。`not confirmed` って書いてあるのはなぜ?
+
+**ハル**: 「確認できていない」という意味だよ。型を見ると、注文は `nil` かもしれない。でも、注文のないお客さんが本当にいるかどうかは、コードからは分からない。そういう指摘は分けて並べて、コマンドも失敗にしないんだ。カラム名の間違いなら失敗になるよ。
+
+**ソラ**: じゃあ、決めるのは私だね。注文のないお客さんはいるから直そう。`31 in the baseline` は何?
 
 **ハル**: 前からあるアプリに検査を入れると、最初はたくさん出ることが多い。
 その全部を直すまで使えないとしたら?

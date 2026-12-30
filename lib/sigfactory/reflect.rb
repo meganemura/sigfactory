@@ -398,7 +398,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 147,
+        sigfactory: 148,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -503,11 +503,24 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [], denials: nil)
       else
         facts_of_every_class(facts, asked, root, models, cache)
+        facts[:denials] = declared && denials(facts, root, unresolved.map { _1.fetch("path").split("::").last.to_s })
       end
       File.write(path, JSON.generate(facts))
+    end
+
+    # What the process says it does not have (Denials): of the methods of the
+    # app's own classes, and of the constants that nothing declares.
+    # @rbs facts: Hash[Symbol, untyped]
+    # @rbs root: String
+    # @rbs unresolved: Array[String]
+    #: (Hash[Symbol, untyped], String, Array[String]) -> Hash[Symbol, untyped]
+    def self.denials(facts, root, unresolved)
+      require_relative "booted/denials"
+      files = unresolved.empty? ? [] : bundled(root).keys #: Array[String]
+      { **Denials.answered(facts.fetch(:namespaces).map { _1.fetch(:name) }), constants: Denials.absent(unresolved, files) }
     end
 
     # The facts that take most of the time of a read, from what every class of

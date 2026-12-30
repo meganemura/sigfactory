@@ -35,6 +35,7 @@ require_relative "init"
 require_relative "init_progress"
 require_relative "refusals/joined_tables"
 require_relative "class_checks"
+require_relative "confirmed"
 require_relative "literal_constants"
 require_relative "refusals/unsolved_values"
 require_relative "refusals/wide_arguments"
@@ -88,7 +89,7 @@ module Sigfactory
              sigfactory disallow
              sigfactory facts [--json]
              sigfactory rbs [--since REF | --preview]
-             sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
+             sigfactory check [--json | --format json] [--frozen] [--no-baseline] [--strict] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
@@ -160,12 +161,13 @@ module Sigfactory
     #: (Array[String]) -> Integer
     def run(argv)
       command, *args = argv
-      options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
+      options = { json: false, frozen: false, baseline: true, all: false, strict: false } #: Hash[Symbol, bool]
       evidence = nil #: String?
       ref = nil #: String?
       passed = nil #: String?
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
+      parser.on("--strict") { options[:strict] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
@@ -194,7 +196,7 @@ module Sigfactory
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
       when "rbs" then ref ? signatures_since(ref) : rbs(preview: options.fetch(:preview, false))
-      when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
+      when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline), strict: options.fetch(:strict))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped"
@@ -837,12 +839,17 @@ module Sigfactory
     # says how many reads passed because their method was taken to run on
     # a saved record. That takes a second check, so it comes last, and
     # JSON output, which carries no count, goes without it.
+    #
+    # Only a finding that Confirmed holds fails the run, or any finding where
+    # strict asks for that. The shelf holds both kinds, so a finding does not
+    # come back when a later version learns to confirm it.
     # @rbs paths: Array[String]
     # @rbs json: bool
     # @rbs frozen: bool
     # @rbs baseline: bool
-    #: (Array[String], json: bool, frozen: bool, baseline: bool) -> Integer
-    def check(paths, json:, frozen:, baseline:)
+    # @rbs strict: bool
+    #: (Array[String], json: bool, frozen: bool, baseline: bool, strict: bool) -> Integer
+    def check(paths, json:, frozen:, baseline:, strict:)
       # Read first, so a shelf that cannot be read stops sigfactory before
       # the type check.
       shelf = (@workspace.baseline if baseline)
@@ -857,7 +864,8 @@ module Sigfactory
       reads = NilReads.new(explained(project, checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
-      report(result, json: json, shelf: !shelf.nil?, reads: reads)
+      confirmed = confirmed(project, facts, result.printed)
+      report(result, json: json, shelf: !shelf.nil?, reads: reads, confirmed: confirmed)
       unless json
         taken = taken_as_saved(project, facts, unsaved, wanted, checked.map(&:first)).size
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
@@ -868,7 +876,26 @@ module Sigfactory
       end
       return 2 if frozen && result.stale.positive?
 
-      result.printed.empty? ? 0 : 1
+      (strict ? result.printed : confirmed).empty? ? 0 : 1
+    end
+
+    # What confirms each of the findings that something does (Confirmed). A
+    # project that nothing booted has no process to ask, so there each finding
+    # stands on the text and the signatures as before, and none is set apart.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs found: Array[Diagnostic]
+    #: (Project, Facts, Array[Diagnostic]) -> Hash[Diagnostic, String]
+    def confirmed(project, facts, found)
+      evidence = {} #: Hash[Diagnostic, String]
+      evidence.compare_by_identity
+      rules = Confirmed.new(facts, -> { ruby_texts(project, every: true).merge(@workspace.other_texts(project.checked_files.to_a)) }) { text_of(_1) }
+      found.each_with_object(evidence) do |diagnostic, held|
+        by = facts.read_from == "text" ? "text" : rules.by(diagnostic)
+        next unless by
+
+        held[diagnostic] = by
+      end
     end
 
     # Puts every diagnostic sigfactory did not rewrite on the shelf, and prints
@@ -885,7 +912,7 @@ module Sigfactory
       end
       wrote, result = shelve(project, facts, denied, unsaved)
       @err.puts "sigfactory: #{wrote ? "wrote #{Workspace::BASELINE}" : "#{Workspace::BASELINE} is up to date"}"
-      report(result, json: false, shelf: true)
+      report(result, json: false, shelf: true, confirmed: confirmed(project, facts, result.printed))
       say_types(project, facts)
       0
     end
@@ -902,18 +929,28 @@ module Sigfactory
       [@workspace.write_baseline(shelf), shelf.apply(found)]
     end
 
-    # Prints a check's diagnostics, then on stderr a stale shelf and the
-    # count.
+    # Prints a check's diagnostics, the confirmed ones first and the others
+    # under a line of their own, then on stderr a stale shelf and the count.
+    # JSON keeps the order of the files and says of each finding what
+    # confirms it.
     # @rbs result: Baseline::Result
     # @rbs json: bool
     # @rbs shelf: bool
     # @rbs reads: NilReads?
-    #: (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
-    def report(result, json:, shelf:, reads: nil)
+    # @rbs confirmed: Hash[Diagnostic, String]
+    #: (Baseline::Result, json: bool, shelf: bool, confirmed: Hash[Diagnostic, String], ?reads: NilReads?) -> void
+    def report(result, json:, shelf:, confirmed:, reads: nil)
       if json && reads
-        reads.entries(result.printed).each { @out.puts JSON.generate(_1) }
+        reads.entries(result.printed, confirmed).each { @out.puts JSON.generate(_1) }
       else
-        result.printed.each { @out.puts(reads ? reads.line(_1) : _1.to_s) }
+        sure, open = result.printed.partition { confirmed.key?(_1) }
+        line = ->(row) { reads ? reads.line(row) : row.to_s } #: ^(Diagnostic) -> String
+        sure.each { @out.puts line.call(_1) }
+        unless open.empty?
+          @out.puts unless sure.empty?
+          @out.puts "Not confirmed (#{open.size}): sigfactory found no evidence of its own that these are faults."
+          open.each { @out.puts line.call(_1) }
+        end
       end
       # Written out first, so where both go to one place the count follows
       # the diagnostics it counts.
@@ -921,7 +958,7 @@ module Sigfactory
       if result.stale.positive?
         @err.puts "sigfactory: #{Workspace::BASELINE} holds #{count(result.stale, "diagnostic")} that no longer #{result.stale == 1 ? "occurs" : "occur"}; run sigfactory baseline"
       end
-      @err.puts summary(result, shelf: shelf) unless json
+      @err.puts summary(result, shelf: shelf, confirmed: confirmed) unless json
     end
 
     # Takes an app from nothing to its first check. Each step looks at what
@@ -1033,12 +1070,13 @@ module Sigfactory
         @out.puts "skipped #{Workspace::BASELINE}: #{blocked}; once that is fixed, run sigfactory baseline"
       elsif (shelf = @workspace.baseline)
         @out.puts "#{Workspace::BASELINE} is already there"
-        report(shelf.apply(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts), json: false, shelf: true)
+        result = shelf.apply(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts)
+        report(result, json: false, shelf: true, confirmed: confirmed(project, facts, result.printed))
         say_types(project, facts)
       else
         _, result = shelve(project, facts, denied, unsaved)
         @out.puts "wrote #{Workspace::BASELINE}"
-        report(result, json: false, shelf: true)
+        report(result, json: false, shelf: true, confirmed: confirmed(project, facts, result.printed))
         say_types(project, facts)
       end
 
@@ -3391,9 +3429,13 @@ module Sigfactory
 
     # @rbs result: Baseline::Result
     # @rbs shelf: bool
-    #: (Baseline::Result, shelf: bool) -> String
-    def summary(result, shelf:)
-      printed = count(result.printed.size, "diagnostic")
+    # @rbs confirmed: Hash[Diagnostic, String]
+    #: (Baseline::Result, shelf: bool, confirmed: Hash[Diagnostic, String]) -> String
+    def summary(result, shelf:, confirmed:)
+      sure = result.printed.count { confirmed.key?(_1) }
+      open = result.printed.size - sure
+      printed = count(sure, "diagnostic")
+      printed += ", #{open} not confirmed" unless open.zero?
       return printed unless shelf
 
       # Without the number, a run right after `baseline` looks as if the

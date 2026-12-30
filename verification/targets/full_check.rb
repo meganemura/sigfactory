@@ -32,7 +32,7 @@ module FullCheck
     system(env, "bundle", "exec", "sigfactory", "rbs", chdir: app, out: File::NULL, exception: true)
     text, status = Open3.capture2(env, "bundle", "exec", "sigfactory", "check", "--json", "--no-baseline", "--frozen", chdir: app)
     rows = text.lines.map { JSON.parse(_1) }
-    raise "Incomplete check" unless status.exitstatus == (rows.empty? ? 0 : 1)
+    raise "Incomplete check" unless status.exitstatus == (CheckCounts.confirmed(rows).zero? ? 0 : 1)
 
     rows.each { |row| %w[path line column id message].each { row.fetch(_1) } }
     rows = in_tests(rows) if tests

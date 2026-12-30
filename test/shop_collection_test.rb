@@ -46,17 +46,19 @@ class CollectedShopTest < Minitest::Test
   def test_check_names_each_planted_mistake_as_it_does_with_no_collection
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
-      assert_equal [1, STEEP, "2 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, Shop.not_confirmed(STEEP), "0 diagnostics, 2 not confirmed\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), ShopDiagnostics::PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), ShopDiagnostics::PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "7 diagnostics\n"], Shop.sigfactory(dir, "check")
-        #{STEEP.chomp}
+      assert_equal [1, <<~TEXT, "3 diagnostics, 4 not confirmed\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ShopDiagnostics::ORDER_COLUMNS}
-        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
-        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
         app/services/planted.rb:8:19: [error] Customer has no column nmae. Did you mean name? (columns: id, name, email, preferences, settings, invite_token, created_at, updated_at)
         app/services/planted.rb:9:28: [error] Order has no column totl. Did you mean total? #{ShopDiagnostics::ORDER_COLUMNS}
+
+        Not confirmed (4): sigfactory found no evidence of its own that these are faults.
+        #{STEEP.chomp}
+        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
+        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
       TEXT
     end
   end
@@ -87,7 +89,7 @@ class CollectedShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
       [*Shop::Collection::FILES, ".gem_rbs_collection"].each { FileUtils.rm_f(File.join(dir, _1)) }
-      assert_equal [1, ShopDiagnostics::STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check")
+      assert_equal [0, Shop.not_confirmed(ShopDiagnostics::STEEP), "0 diagnostics, 1 not confirmed\n"], Shop.sigfactory(dir, "check")
       signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
       assert_equal signatures.call(Shop::DIR), signatures.call(dir)
       assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))

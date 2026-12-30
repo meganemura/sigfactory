@@ -37,7 +37,7 @@ class FormAttributesShopTest < Minitest::Test
       assert_includes off, "def quantity: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped"
 
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
-      status, out, err = Shop.sigfactory(dir, "check", "app/forms/order_form.rb")
+      status, out, err = Shop.sigfactory(dir, "check", "--strict", "app/forms/order_form.rb")
       assert_equal 1, status, out + err
       written = File.read(File.join(dir, "sig/sigfactory/order_form.rbs"))
       assert_includes written, "%a{pure} def quantity: () -> ::Integer?"

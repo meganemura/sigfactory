@@ -279,7 +279,7 @@ class InferTypesTest < Minitest::Test
 
       # A test of a pure delegate holds for the read after it, unless a
       # call that can change the record comes between.
-      status, out, = Shop.sigfactory(dir, "check", "app/models/order_note.rb")
+      status, out, = Shop.sigfactory(dir, "check", "--strict", "app/models/order_note.rb")
       lines = out.lines.grep(%r{order_note\.rb})
       refute(lines.any? { _1.include?("order_note.rb:4") }, out)
       assert(lines.any? { _1.include?("order_note.rb:11") }, out)

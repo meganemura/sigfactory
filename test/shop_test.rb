@@ -67,7 +67,7 @@ class ShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
-      assert_equal [1, STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check")
+      assert_equal [0, Shop.not_confirmed(STEEP), "0 diagnostics, 1 not confirmed\n"], Shop.sigfactory(dir, "check")
       assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
@@ -114,25 +114,28 @@ class ShopTest < Minitest::Test
   def test_check_reports_what_steep_cannot_follow_and_names_each_planted_mistake
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [1, STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, Shop.not_confirmed(STEEP), "0 diagnostics, 1 not confirmed\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics\n"], Shop.sigfactory(dir, "check")
-        #{STEEP.chomp}
+      assert_equal [1, <<~TEXT, "3 diagnostics, 3 not confirmed\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
-        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
-        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
         app/services/planted.rb:8:19: [error] Customer has no column nmae. Did you mean name? (columns: id, name, email, preferences, settings, invite_token, created_at, updated_at)
         app/services/planted.rb:9:28: [error] Order has no column totl. Did you mean total? #{ORDER_COLUMNS}
+
+        Not confirmed (3): sigfactory found no evidence of its own that these are faults.
+        #{STEEP.chomp}
+        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
+        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
       TEXT
 
       status, out, err = Shop.sigfactory(dir, "check", "--json", "app/services/planted.rb")
       assert_equal [1, ""], [status, err]
       assert_equal({ "path" => "app/services/planted.rb", "line" => 7, "column" => 22, "severity" => "error",
                      "id" => "Ruby::ArgumentTypeMismatch", "message" => "LineItem has no association ordr. Did you mean order? (associations: order)",
-                     "model" => "LineItem", "kind" => "missing_association", "name" => "ordr", "suggestion" => "order" },
+                     "model" => "LineItem", "kind" => "missing_association", "name" => "ordr", "suggestion" => "order", "confirmed_by" => nil },
                    JSON.parse(out.lines[2]))
+      assert_equal ["no_attribute", nil, nil, "no_attribute", "no_attribute"], out.lines.map { JSON.parse(_1).fetch("confirmed_by") }, "the order stays that of the file"
       assert_equal 5, out.lines.size
     end
   end
@@ -149,7 +152,7 @@ class ShopTest < Minitest::Test
 
       test = File.join(dir, "test/models/order_test.rb")
       File.write(test, File.read(test).sub('Order.where(status: "pending")', 'Order.where(stauts: "pending")'))
-      assert_equal [1, "test/models/order_test.rb:16:29: [error] Order has no column stauts. Did you mean status? #{ORDER_COLUMNS}\n", "1 diagnostic\n"],
+      assert_equal [0, Shop.not_confirmed("test/models/order_test.rb:16:29: [error] Order has no column stauts. Did you mean status? #{ORDER_COLUMNS}\n"), "0 diagnostics, 1 not confirmed\n"],
                    Shop.sigfactory(dir, "check", "--frozen", *tests)
     end
   end
@@ -218,12 +221,14 @@ class ShopTest < Minitest::Test
       File.write(labelled, "\n#{File.read(labelled)}")
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED.sub("  end\nend\n", "    1 + \"a\"\n  end\nend\n"))
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics (45 in the baseline; 5 cannot go in it)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "3 diagnostics, 3 not confirmed (45 in the baseline; 5 cannot go in it)\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
-        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
-        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
         app/services/planted.rb:8:19: [error] Customer has no column nmae. Did you mean name? (columns: id, name, email, preferences, settings, invite_token, created_at, updated_at)
         app/services/planted.rb:9:28: [error] Order has no column totl. Did you mean total? #{ORDER_COLUMNS}
+
+        Not confirmed (3): sigfactory found no evidence of its own that these are faults.
+        app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
+        app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
         app/services/planted.rb:11:4: [error] Cannot find compatible overloading of method `+` of type `::Integer`
       TEXT
 
@@ -231,10 +236,14 @@ class ShopTest < Minitest::Test
       # shelf holds, so it is printed though the call before it is not.
       restock = File.join(dir, "app/services/restock.rb")
       File.write(restock, File.read(restock).sub("\nend\n", "\n\n  def pending = @customer.orders.where(status: \"pending\")\nend\n"))
-      assert_equal [1, <<~TEXT, "2 diagnostics (4 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/services/restock.rb")
+      # Nothing shows a fault in them, so they fail the run only on request.
+      calls = <<~TEXT
         app/services/restock.rb:16:26: [warning] Steep cannot check the call to `orders`: its receiver is untyped
         app/services/restock.rb:16:33: [warning] Steep cannot check the call to `where`: its receiver is untyped
       TEXT
+      expected = [Shop.not_confirmed(calls), "0 diagnostics, 2 not confirmed (4 in the baseline)\n"]
+      assert_equal [0, *expected], Shop.sigfactory(dir, "check", "app/services/restock.rb")
+      assert_equal [1, *expected], Shop.sigfactory(dir, "check", "--strict", "app/services/restock.rb")
     end
   end
 
@@ -250,12 +259,12 @@ class ShopTest < Minitest::Test
       item = File.join(dir, "app/models/line_item.rb")
       File.write(item, File.read(item).sub("  before_validation { self.sku = sku.to_s.strip }\n", "  before_validation do\n    self.sku = sku.strip\n  end\n"))
       in_block = "app/models/line_item.rb:15:19: [error] LineItem#sku can be nil here. This before_validation block runs before the record is saved. nil has no method strip.\n"
-      assert_equal [1, in_block, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
+      assert_equal [0, Shop.not_confirmed(in_block), "0 diagnostics, 1 not confirmed\n"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
       assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (46 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", "  def upcase_sku\n    self.sku = sku.upcase\n  end\n"))
       in_method = "app/models/line_item.rb:26:19: [error] LineItem#sku can be nil here. upcase_sku runs before the record is saved: it is a before_save callback. nil has no method upcase.\n"
-      assert_equal [1, in_method, "1 diagnostic (46 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [0, Shop.not_confirmed(in_method), "0 diagnostics, 1 not confirmed (46 in the baseline)\n"], Shop.sigfactory(dir, "check")
     end
   end
 
@@ -308,7 +317,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
         end
       RUBY
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal [1, "sigfactory: took 3 reads as reads of a saved record; sigfactory assumed lists them\n"], [status, err.lines.last]
+      assert_equal [0, "sigfactory: took 3 reads as reads of a saved record; sigfactory assumed lists them\n"], [status, err.lines.last]
       assert_includes out, "LineItem#sku can be nil here. upcase_sku runs before the record is saved: it is a before_save callback."
       status, out, err = Shop.sigfactory(dir, "assumed", "--json", "app/models/line_item.rb")
       rows = out.lines.map { JSON.parse(_1) }.reject { _1.key?("assumed") }
@@ -400,7 +409,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       assert_equal [0, "", "#{stale}0 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "check")
       assert_equal [2, "", "#{stale}0 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
       assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/models/customer.rb")
-      assert_equal [1, STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [0, Shop.not_confirmed(STEEP), "0 diagnostics, 1 not confirmed\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
       File.write(File.join(dir, ".sigfactory/baseline.json"), "{")
       status, out, err = Shop.sigfactory(dir, "check")
@@ -499,18 +508,20 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       LIES.each { |path, text| File.write(File.join(dir, path), text) }
-      assert_equal [1, <<~TEXT, "14 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "11 diagnostics, 3 not confirmed\n"], Shop.sigfactory(dir, "check")
+        #{DENIED.chomp}
+
+        Not confirmed (3): sigfactory found no evidence of its own that these are faults.
         app/services/inventory.rb:3:7: [error] ::Inventory is declared as a class in RBS
         app/services/stockroom.rb:11:11: [error] Method parameters are incompatible with declaration `(::String, ?::Integer) -> ::Integer`
         #{ROUTE}
-        #{DENIED.chomp}
       TEXT
 
       status, out, err = Shop.sigfactory(dir, "check", "--json", "sig/stockroom.rbs")
       assert_equal [1, ""], [status, err]
       assert_equal 11, out.lines.size
       assert_equal({ "path" => "sig/stockroom.rbs", "line" => 6, "column" => 15, "severity" => "error", "id" => "Sigfactory::FalseSignature",
-                     "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments" },
+                     "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments", "confirmed_by" => "signature" },
                    JSON.parse(out.lines.fetch(4)))
 
       assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (58 in the baseline)\n"], Shop.sigfactory(dir, "baseline")

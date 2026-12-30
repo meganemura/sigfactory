@@ -44,7 +44,7 @@ class HeldInterfacesTest < Minitest::Test
       written(dir)
       Probe.write(dir, "sig/desk.rbs", COPIED)
       assert_equal "(::Sigfactory::_Needs_title book)", written(dir).first.fetch("show")
-      status, out, = Shop.sigfactory(dir, "check")
+      status, out, = Shop.sigfactory(dir, "check", "--strict")
       assert_equal 1, status
       assert_match(/title/, out)
     end

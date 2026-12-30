@@ -265,12 +265,26 @@ module Sigfactory
     # says how many reads passed because their method was taken to run on
     # a saved record. That takes a second check, so it comes last, and
     # JSON output, which carries no count, goes without it.
+    #
+    # Only a finding that Confirmed holds fails the run, or any finding where
+    # strict asks for that. The shelf holds both kinds, so a finding does not
+    # come back when a later version learns to confirm it.
     # @rbs paths: Array[String]
     # @rbs json: bool
     # @rbs frozen: bool
     # @rbs baseline: bool
-    # : (Array[String], json: bool, frozen: bool, baseline: bool) -> Integer
-    def check: (Array[String], json: bool, frozen: bool, baseline: bool) -> Integer
+    # @rbs strict: bool
+    # : (Array[String], json: bool, frozen: bool, baseline: bool, strict: bool) -> Integer
+    def check: (Array[String], json: bool, frozen: bool, baseline: bool, strict: bool) -> Integer
+
+    # What confirms each of the findings that something does (Confirmed). A
+    # project that nothing booted has no process to ask, so there each finding
+    # stands on the text and the signatures as before, and none is set apart.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs found: Array[Diagnostic]
+    # : (Project, Facts, Array[Diagnostic]) -> Hash[Diagnostic, String]
+    def confirmed: (Project, Facts, Array[Diagnostic]) -> Hash[Diagnostic, String]
 
     # Puts every diagnostic sigfactory did not rewrite on the shelf, and prints
     # what the shelf leaves out, as the next check will. A shelf written
@@ -287,14 +301,17 @@ module Sigfactory
     # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [bool, Baseline::Result]
     def shelve: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [ bool, Baseline::Result ]
 
-    # Prints a check's diagnostics, then on stderr a stale shelf and the
-    # count.
+    # Prints a check's diagnostics, the confirmed ones first and the others
+    # under a line of their own, then on stderr a stale shelf and the count.
+    # JSON keeps the order of the files and says of each finding what
+    # confirms it.
     # @rbs result: Baseline::Result
     # @rbs json: bool
     # @rbs shelf: bool
     # @rbs reads: NilReads?
-    # : (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
-    def report: (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
+    # @rbs confirmed: Hash[Diagnostic, String]
+    # : (Baseline::Result, json: bool, shelf: bool, confirmed: Hash[Diagnostic, String], ?reads: NilReads?) -> void
+    def report: (Baseline::Result, json: bool, shelf: bool, confirmed: Hash[Diagnostic, String], ?reads: NilReads?) -> void
 
     # Takes an app from nothing to its first check. Each step looks at what
     # is there and does only what is missing, so a second run writes
@@ -1176,8 +1193,9 @@ module Sigfactory
 
     # @rbs result: Baseline::Result
     # @rbs shelf: bool
-    # : (Baseline::Result, shelf: bool) -> String
-    def summary: (Baseline::Result, shelf: bool) -> String
+    # @rbs confirmed: Hash[Diagnostic, String]
+    # : (Baseline::Result, shelf: bool, confirmed: Hash[Diagnostic, String]) -> String
+    def summary: (Baseline::Result, shelf: bool, confirmed: Hash[Diagnostic, String]) -> String
 
     # @rbs number: Integer
     # @rbs noun: String

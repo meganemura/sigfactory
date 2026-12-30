@@ -207,7 +207,7 @@ class HelperSelfTest < Minitest::Test
       assert_includes written, "interface ::MoneyHelper::_View\n"
       refute_includes written, "in_cents"
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/money_helper.rb")
-      assert_equal "3 diagnostics\n", err
+      assert_equal "0 diagnostics, 3 not confirmed\n", err
       both = "(::ReceiptMailer | (VIEW))"
       found = out.lines.grep(/money_helper/).map { _1.chomp.gsub("::ActionView::Base & ::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers & ::Sigfactory::RoutePolymorphicHelpers & ::Sigfactory::RouteMountedHelpers & ::MoneyHelper & ::MoneyHelper::_View", "VIEW") }
       assert_equal [

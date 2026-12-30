@@ -43,7 +43,7 @@ class InstalledMethodsTest < Minitest::Test
 
   def test_the_installed_instance_can_call_its_private_methods
     with_macro do |dir|
-      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      status, out, err = Shop.sigfactory(dir, "check", "--strict", "--no-baseline")
       assert_equal 1, status, err
       assert_equal ["Customer"] * 3, owners(dir).values
       lines = out.lines.grep(/packed\.rb/)

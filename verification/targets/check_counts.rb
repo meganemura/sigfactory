@@ -23,8 +23,12 @@ module CheckCounts
     links = rows.filter_map { _1["folded_into"] }
     raise "Missing first read" unless (links - ids).empty?
 
-    { "places" => rows.size, "lines" => rows.size - links.size, "groups" => ids.size }
+    { "places" => rows.size, "lines" => rows.size - links.size, "groups" => ids.size, "confirmed" => confirmed(rows) }
   end
+
+  # The places the command has evidence for, which alone fail a run. A
+  # row of a sigfactory that did not say so yet failed the run as it was.
+  def self.confirmed(rows) = rows.count { _1.fetch("confirmed_by", true) }
 
   def self.key(row) = %w[path id message].map { row.fetch(_1) }
 

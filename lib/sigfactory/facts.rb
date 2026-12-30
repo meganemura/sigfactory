@@ -82,6 +82,9 @@ module Sigfactory
     :other_holders, #: Array[String]
     :odd_defaults, #: Array[String]?
     :library_writes, #: Hash[String, String]?
+    # What the booted app says it does not have (Confirmed), nil where no
+    # app was booted.
+    :denials, #: Facts::Denials?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -104,7 +107,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 147 #: Integer
+    FORMAT = 148 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -700,6 +703,30 @@ CorePlaces = Data.define(
   :asked, #: String
   :replaced #: Hash[String, Array[String]]
 )
+
+# What the booted app says it does not have (Reflect::Denials): the methods
+# of its own classes, each owner's names once, the owners by their index for
+# the objects of a class and for the class itself, nil where a
+# method_missing may answer any name, and the constants that nothing holds.
+Denials = Data.define(
+  :methods, #: Array[Array[String]]
+  :types, #: Hash[String, [Array[Integer]?, Array[Integer]?]]
+  :constants #: Array[String]
+)
+
+class Denials
+  # Whether nothing in the booted app gives an object of the class, or the
+  # class itself, the method. A name the app was not asked about is never
+  # denied.
+  # @rbs type: String
+  # @rbs singleton: bool
+  # @rbs name: String
+  #: (String, singleton: bool, name: String) -> bool
+  def denies?(type, singleton:, name:)
+    owners = types[type]&.fetch(singleton ? 1 : 0) or return false
+    owners.none? { methods.fetch(_1).include?(name) }
+  end
+end
 
 # What a name such as `nil?` gives for any value of the booted app: "bool",
 # "bool?" (true, false, or nil), or nil where a body that answers it is not
@@ -1358,6 +1385,7 @@ end
         other_holders: other_holders,
         odd_defaults: odd_defaults,
         library_writes: library_writes,
+        denials: denials&.to_h,
         views: views.map(&:to_json_value),
         tested_view: tested_view&.to_json_value,
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
@@ -1509,6 +1537,7 @@ end
           other_holders: each("other_holders") { _1.as(String) },
           odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
           library_writes: self["library_writes"].value.nil? ? nil : self["library_writes"].then { |found| fetch("library_writes", Hash).keys.to_h { [_1, found.fetch(_1, String)] } },
+          denials: self["denials"].value.nil? ? nil : self["denials"].denials,
           views: each("views") { _1.view },
           tested_view: self["tested_view"].value.nil? ? nil : self["tested_view"].view,
           controllers: each("controllers") { _1.controller },
@@ -1970,6 +1999,15 @@ end
       def names(key)
         list = fetch(key, Array) #: Array[untyped]
         list.map { _1.is_a?(String) ? _1 : raise(Invalid, "#{@at}.#{key}: expected names, got #{_1.inspect}") }
+      end
+
+      #: () -> Denials
+      def denials
+        types = self["types"].as(Hash).keys.to_h do |name|
+          sides = self["types"].fetch(name, Array) #: Array[Array[Integer]?]
+          [name, [sides[0], sides[1]]] #: [String, [Array[Integer]?, Array[Integer]?]]
+        end
+        Denials.new(methods: each("methods") { |row| row.as(Array).map { _1.to_s } }, types: types, constants: names("constants"))
       end
 
       # A key that may be absent or null.

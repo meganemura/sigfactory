@@ -142,12 +142,56 @@ RBS コレクションを使わないターゲットでは、`Steepfile` に記�
 scarp を使う `sigfactory check` は、一部の呼び出しについて Steep にも確認し、その結果も同じ場所に保存します。
 シグネチャ、`Steepfile`、gem のバージョン、その呼び出し周辺のコードのいずれかが変わったときだけ再確認します。
 
-## `sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]`
+## `sigfactory check [--json] [--frozen] [--no-baseline] [--strict] [PATH ...]`
 
 facts と RBS を最新の状態に更新してから、`Steepfile` を使って同一プロセス内で型検査を実行します。
 エラーと警告を `path:line:column: [severity] message` 形式で出力し、最後に件数を標準エラー出力に表示します。
-診断が 0 件なら終了コード 0、1 件以上なら 1 で終了します。
+[確かな指摘](#確かな指摘と確認できていないもの)が 1 件でもあれば終了コード 1、なければ 0 で終了します。
 `PATH` を指定すると、そのファイルだけを検査します。
+
+### 確かな指摘と確認できていないもの
+
+型チェッカーは、型だけでは否定できないことをすべて報告します。
+その中には正しいコードも含まれます。
+たとえば、型の上では `nil` かもしれないのに、その行が動くときには必ず値がある場合です。
+そこで `check` は、根拠を確かめられた指摘を先に表示し、残りを別の見出しの下に並べます。
+
+```
+app/services/reminder.rb:2:24: [error] Order has no column staus. Did you mean status? (columns: ...)
+app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
+
+Not confirmed (1): sigfactory found no evidence of its own that these are faults.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
+2 diagnostics, 1 not confirmed (45 in the baseline)
+```
+
+終了コードを失敗にするのは、確かな指摘だけです。
+確認できていないものにも本物の誤りは含まれるので、読んで直すか、そのままにするかを選んでください。
+次のどれかに当てはまる指摘を、確かな指摘とします。
+
+| `confirmed_by` | 確かめた根拠 |
+| --- | --- |
+| `no_method`、`no_constant` | 起動したアプリのどこにもその名前がない。読み込んだクラスとモジュール、これから読み込めるライブラリ、あとから名前を足しうるアプリのコードのどれにもない |
+| `no_action` | ルートの行き先のアクションが、コントローラにない |
+| `no_attribute` | モデルにそのカラムも関連もなく、同じ名前のメソッドもない |
+| `arguments` | アプリのメソッドや、アプリが読み込んだライブラリのメソッドが受け取れる数より、渡した引数が多い |
+| `nothing_found` | `find_by`、`where(...).first`、`gets` の結果のメソッドを呼んでいて、見つかったかどうかを周りのコードが調べていない |
+| `deprecated` | シグネチャがそのメソッドを非推奨としている |
+| `signature`、`syntax` | シグネチャが誤っているか読み込めない、またはファイルを構文解析できない |
+| `not_checked` | 型チェッカーがそのコードを読んでいない |
+| `text` | gem などのプロジェクトで、起動して尋ねる相手がない。この場合は指摘を分けない |
+
+`test/` と `spec/` の指摘は、`signature`、`syntax`、`not_checked` を除いて確かな指摘にはなりません。
+テスト用のライブラリが足すメソッドを、起動したアプリは持っていないからです。
+空の `[]` に型を求めるような指摘も同じです。
+
+- `--strict` を付けると、確認できていないものも含め、表示した指摘が 1 件でもあれば失敗になります。
+  分けて表示する前の `check` と同じ動作です。
+- `--json` では、各指摘に `confirmed_by` が付きます。
+  値は表の語で、確かめられなかったものは `null` です。
+  並びはファイルの順のままです。
+- ベースラインには両方が入ります。
+  そのため、記録した指摘を新しい版が確かめられるようになっても、もう一度出てくることはありません。
 
 ### ベースラインの扱い
 
@@ -228,12 +272,14 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
 
 ### オプション
 
+- `--strict`
+  確認できていないものも含め、表示した指摘があれば終了コード 1 で終了します。
 - `--no-baseline`
   すべての診断を表示します。
   ただし、`untyped` なレシーバへの呼び出しは導入直後のアプリに何百件もあるため除外します。
 - `--json`
   テキスト出力と同じ診断を 1 件ずつ JSON オブジェクトで出力します。
-  `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
+  `path`、`line`、`column`、`severity`、`id`、`message`、[`confirmed_by`](#確かな指摘と確認できていないもの) を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
   CI 向けのオプションです。
