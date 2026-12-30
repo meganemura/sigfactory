@@ -12828,3 +12828,29 @@ Next compare 117 returns containing calls with blocks (ceiling 492)
 with the exhausted storage screen (492). Choose block results on the
 tie. Distinguish normal block completion from early exits and retain
 unknown yield and invocation counts.
+
+### 128. Block completion and escape destinations
+
+Keep the established symbolic charge per app and implementation for
+all normal returns, including callback effects. No assumption about
+yield count. A next stays within that bound. Join a direct break at the
+call and a nonlocal return at the method, including inside nested blocks.
+Reject unbounded escapes and dispatch on opaque bounds. Keep rescue tails.
+A useful universal bound remains a decision obligation, not a concrete
+claim inferred from the block.
+
+117 returns screened. 14 proposals, five removed by the existing shared
+external decision filter. Inspected all nine remaining exits: two rescue
+tails and one bare return include nil. Removing each of the nine required
+charges separately invalidated the corresponding result. Four shared
+external bounds supported nine incoming outputs. One old output displaced.
+No new finite receiver in the 898. Graph ceiling 373 to 382. Free screen
+492, actual 332, gap 160. Stops include 21 definition failures, 14 unknown
+inputs and 11 absent concrete hosts.
+
+324 to 332 (35 plus 297; 55 concrete and 277 symbolic). 187 reviews,
+75 external bounds, 124 slots and four A. Product only 12, A only 154,
+both 32, all three 3, A with RBS 4, other conditional 127, unconditional
+zero. Next compare chained receivers (330 returns, free ceiling 717)
+with fields (118, 501). Test composition of normal bounds with verified
+intermediate contracts. Never use a paid symbolic result to pick a host.
