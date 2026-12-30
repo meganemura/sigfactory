@@ -1,7 +1,6 @@
 # The parts of the scarp gem that lib/ calls. The gem is no dependency of
 # sigfactory, so its own signatures are not always there.
 module Scarp
-  VERSION: String
   class Error < StandardError
   end
 
