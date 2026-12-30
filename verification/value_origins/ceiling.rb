@@ -1,7 +1,7 @@
 # The ceiling of new contracts: what is left once methods with a value of many
 # classes, contracts that were tried and withdrawn, and results nobody uses are out.
 load File.join(__dir__, "kinds.rb")
-OUT=%r{Parameters#(\[\]|dig|fetch|require|expect|permit)\z|Session#\[\]\z|FlashHash#\[\]|JSON#parse\z|#credentials\z|Configuration#x\z|Rails\.cache\z|#connection\z|#arel_table\z|QueryMethods#arel\z|PlatformAgent|_Relation#(select|group)\z|#attributes\z|#read_attribute\z|Kernel#(send|public_send)\z|Tryable#try\z|Env#env\z|Relation#pluck}
+OUT=%r{RouteParameters::\w+#\[\]\z|Parameters#(\[\]|dig|fetch|require|expect|permit)\z|Session#\[\]\z|FlashHash#\[\]|JSON#parse\z|#credentials\z|Configuration#x\z|Rails\.cache\z|#connection\z|#arel_table\z|QueryMethods#arel\z|PlatformAgent|_Relation#(select|group)\z|#attributes\z|#read_attribute\z|Kernel#(send|public_send)\z|Tryable#try\z|Env#env\z|Relation#pluck}
 DROPV=%r{Instrumentation#(render|redirect_to)\z|#respond_to\z|Collector#}
 l=$rows.select{|r|cls(r)=="library: read"}
 a,b=l.partition{_1[:name]=~OUT}
