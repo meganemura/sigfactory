@@ -32,6 +32,26 @@ module HeldTypes
   HAS = Kernel.instance_method(:instance_variable_defined?)
   SIZE = Array.instance_method(:size)
   AT = Array.instance_method(:[])
+  # A class of the app may give any of these a body of its own.
+  SAME = BasicObject.instance_method(:equal?)
+  ANCESTORS = Module.instance_method(:ancestors)
+  BELOW = Module.instance_method(:<=)
+  SINGLETON = Module.instance_method(:singleton_class?)
+  ATTACHED = Class.instance_method(:attached_object)
+  SUPERCLASS = Class.instance_method(:superclass)
+  BODY = Module.instance_method(:instance_method)
+  BODIES = Module.instance_method(:instance_methods)
+  OPEN = Module.instance_method(:method_defined?)
+  CLOSED = Module.instance_method(:private_method_defined?)
+  DEFINED = Module.instance_method(:const_defined?)
+  GET = Module.instance_method(:const_get)
+  AUTOLOAD = Module.instance_method(:autoload?)
+  KEY = Hash.instance_method(:key?)
+  FETCH = Hash.instance_method(:fetch)
+  PAIRS = Hash.instance_method(:each_pair)
+  KEYS = Hash.instance_method(:size)
+  FROM = Range.instance_method(:begin)
+  TO = Range.instance_method(:end)
 
   # Whether a value is of a type: :yes, :no, or :part where what could be
   # asked holds and something was left open (`untyped` inside, an empty list,
@@ -48,11 +68,11 @@ module HeldTypes
         when "bot" then :no
         when "nil" then yes(nil.equal?(value))
         when "bool" then yes(true.equal?(value) || false.equal?(value))
-        when "self" then yes(Module === me ? Module === value && value <= me : IS.bind_call(CLASS.bind_call(me), value))
+        when "self" then yes(Module === me ? Module === value && BELOW.bind_call(value, me) : IS.bind_call(CLASS.bind_call(me), value))
         when "instance" then yes(IS.bind_call(Module === me ? me : CLASS.bind_call(me), value))
         when "or" then type[1].map { ask(value, _1, me) }.min_by { WORST[_1] }
         when "and" then all(type[1].map { ask(value, _1, me) })
-        when "literal" then yes(CLASS.bind_call(value).name == type[1] && value.to_s == type[2])
+        when "literal" then yes(NAME.bind_call(CLASS.bind_call(value)) == type[1] && value.to_s == type[2])
         when "proc" then IS.bind_call(Proc, value) ? :part : :no
         when "tuple" then IS.bind_call(Array, value) && SIZE.bind_call(value) == type[1].size ? all(type[1].each_with_index.map { |t, i| ask(AT.bind_call(value, i), t, me) }) : :no
         when "record" then record(value, type[1], me)
@@ -72,10 +92,10 @@ module HeldTypes
 
         scope = Object
         name.delete_prefix("::").split("::").each do |part|
-          return nil unless Module === scope && scope.const_defined?(part, scope.equal?(Object))
-          return :late if scope.autoload?(part, false)
+          return nil unless Module === scope && DEFINED.bind_call(scope, part, Object.equal?(scope))
+          return :late if AUTOLOAD.bind_call(scope, part, false)
 
-          scope = scope.const_get(part, scope.equal?(Object))
+          scope = GET.bind_call(scope, part, Object.equal?(scope))
         end
         Module === scope ? @consts[name] = scope : nil
       rescue NameError
@@ -91,15 +111,17 @@ module HeldTypes
         return :no unless IS.bind_call(Hash, value)
 
         seen = 0
+        plain = Hash.equal?(CLASS.bind_call(value))
         asked = fields.map do |kind, name, type, required|
           key = key(kind, name)
-          next required ? :no : :yes unless value.key?(key)
+          # A class below Hash may keep its keys in another form.
+          next (plain ? (required ? :no : :yes) : :part) unless KEY.bind_call(value, key)
 
           seen += 1
-          ask(value.fetch(key), type, me)
+          ask(FETCH.bind_call(value, key), type, me)
         end
         # A key that the type does not name leaves it open whether the value is of it.
-        all(asked + (value.size > seen ? [:part] : []))
+        all(asked + (KEYS.bind_call(value) > seen ? [:part] : []))
       end
 
       def interface(value, name)
@@ -113,7 +135,7 @@ module HeldTypes
         return :no unless Module === value
 
         klass = const(name)
-        klass.nil? ? :part : yes(klass != :late && value <= klass)
+        klass.nil? ? :part : yes(klass != :late && BELOW.bind_call(value, klass))
       end
 
       def instance(value, name, args, me)
@@ -133,7 +155,7 @@ module HeldTypes
       # is not asked: an enumerator would run its block.
       def elements(value, klass, args, me)
         if klass.equal?(Array) || (defined?(Set) && klass.equal?(Set))
-          list = klass.equal?(Array) ? value : value.to_a
+          list = klass.equal?(Array) ? value : Set.instance_method(:to_a).bind_call(value)
           size = SIZE.bind_call(list)
           return :part if size.zero?
 
@@ -141,11 +163,11 @@ module HeldTypes
           all(Array.new([size, LOOK].min) { ask(AT.bind_call(list, (_1 * step).floor), args[0], me) } + (size > LOOK ? [:part] : []))
         elsif klass.equal?(Hash)
           pairs = []
-          value.each_pair { |key, held| pairs << ask(key, args[0], me) << ask(held, args[1], me); break if pairs.size >= LOOK * 2 }
-          pairs << :part if value.size > LOOK
+          PAIRS.bind_call(value) { |key, held| pairs << ask(key, args[0], me) << ask(held, args[1], me); break if pairs.size >= LOOK * 2 }
+          pairs << :part if KEYS.bind_call(value) > LOOK
           pairs.empty? ? :part : all(pairs)
         elsif klass.equal?(Range)
-          all([value.begin, value.end].map { ask(_1, args[0], me) })
+          all([FROM.bind_call(value), TO.bind_call(value)].map { ask(_1, args[0], me) })
         else
           :part
         end
@@ -210,7 +232,7 @@ module HeldTypes
       def fake?(value, type, me)
         return type[1].any? { fake?(value, _1, me) } if type[0] == "or"
 
-        inside = case CLASS.bind_call(value).name
+        inside = case NAME.bind_call(CLASS.bind_call(value))
                  when "Array" then type[0] == "tuple" ? (value.zip(type[1]) if value.size == type[1].size) : (value.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
                  when "Set" then value.map { [_1, type[2][0]] } if type[1] == "::Set" && type[2][0]
                  when "Hash"
@@ -248,7 +270,7 @@ module HeldTypes
       def shape(value, depth = 0)
         klass = CLASS.bind_call(value)
         return "singleton(#{NAME.bind_call(value)})" if Module === value
-        return NAME.bind_call(klass) || "anonymous < #{klass.superclass}" unless depth < 2 && (klass.equal?(Array) || klass.equal?(Hash))
+        return NAME.bind_call(klass) || "anonymous < #{NAME.bind_call(SUPERCLASS.bind_call(klass))}" unless depth < 2 && (klass.equal?(Array) || klass.equal?(Hash))
 
         inside = (klass.equal?(Array) ? value.first(20) : value.first(20).flatten(1)).map { shape(_1, depth + 1) }.uniq.sort.join(" | ")
         "#{klass}[#{inside}]"
@@ -263,7 +285,7 @@ module HeldTypes
         return true if name&.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)/)
 
         # A class of the app that a test opens too has methods from both.
-        places = [(Object.const_source_location(name) if name), *klass.instance_methods(false).map { klass.instance_method(_1).source_location }].compact
+        places = [(Object.const_source_location(name) if name), *BODIES.bind_call(klass, false).map { BODY.bind_call(klass, _1).source_location }].compact
         !places.empty? && places.all? { File.expand_path(_1&.first.to_s).match?(%r{\A#{Regexp.escape(ROOT)}(test|spec)/}) }
       rescue StandardError
         false
@@ -289,8 +311,8 @@ module HeldTypes
       end
 
       def owner(klass)
-        @owners[klass] ||= if klass.singleton_class?
-          object = klass.attached_object
+        @owners[klass] ||= if SINGLETON.bind_call(klass)
+          object = ATTACHED.bind_call(klass)
           Module === object ? "#{NAME.bind_call(object)}." : "#{NAME.bind_call(CLASS.bind_call(object))}#"
         else
           "#{NAME.bind_call(klass)}#"
@@ -302,11 +324,13 @@ module HeldTypes
         flying.clear if frames.empty?
         key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
+        # The method may replace a value that was read before it ran.
+        variables(tp.self)
+        unset(tp.self) unless tp.method_id == :initialize
         frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil, tp.self])
         return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
 
         fits = row["overloads"]
-        unset(tp.self) unless tp.method_id == :initialize
         parameters = tp.parameters
         return if parameters.empty? || fits.empty? || fits[0]["slots"].empty?
 
@@ -409,7 +433,7 @@ module HeldTypes
         me = tp.self
         variables(me)
         # An object that its own initialize goes on to fill is not looked at yet.
-        unset(me) unless frames.any? { _1[0] == :initialize && _1[3].equal?(me) }
+        unset(me) unless frames.any? { _1[0] == :initialize && SAME.bind_call(_1[3], me) }
         value = tp.return_value
         row = ROWS["result #{owner(tp.defined_class)}#{tp.callee_id}"] or return
         # Ruby gives nil for a def that a raise left, which is no result.
@@ -460,7 +484,7 @@ module HeldTypes
       # objects are there, so the ancestors kept for a class do not say it.
       def held_of(me)
         klass = CLASS.bind_call(me)
-        above = @above[klass] ||= klass.ancestors.to_h { [_1, true] }.compare_by_identity
+        above = @above[klass] ||= ANCESTORS.bind_call(klass).to_h { [_1, true] }.compare_by_identity
         kept = @variables[klass] ||= above.keys.flat_map { variables_in(_1) }
         late = @modules.keys.select { !above.key?(_1) && KIND.bind_call(me, _1) }
         late.empty? ? kept : kept + late.flat_map { @variables[_1] ||= variables_in(_1) }
@@ -478,17 +502,17 @@ module HeldTypes
       def reader(klass, owner, variable)
         name = variable.to_s.delete_prefix("@").to_sym
         id = @made[[owner, name]] or return
-        return unless klass.method_defined?(name) || klass.private_method_defined?(name)
+        return unless OPEN.bind_call(klass, name) || CLOSED.bind_call(klass, name)
 
         # An alias keeps the name of the reader it stands for, which reads another variable.
-        body = klass.instance_method(name)
+        body = BODY.bind_call(klass, name)
         [id, ROWS[id]["overloads"].map { _1["result"] }] if body.original_name == name && body.source_location && RubyVM::InstructionSequence.of(body).nil?
       end
 
       def start
         TracePoint.new(:call, :return, :raise, :rescue, :class) do |tp|
           case tp.event
-          when :class then opened(tp.self) unless tp.self.singleton_class?
+          when :class then opened(tp.self) unless SINGLETON.bind_call(tp.self)
           when :raise then raised(tp.raised_exception)
           when :rescue then rescued(tp.raised_exception)
           else

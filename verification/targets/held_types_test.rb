@@ -861,6 +861,147 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # A value that the next method replaces, and classes with their own idea of Ruby's methods.
+  REPLACED = {
+    "app/order.rb" => <<~'RUBY',
+      class Card
+        attr_accessor :size
+        def initialize = @size = 1
+        def reset = (@size = 1; true)
+      end
+      class CardApart
+        attr_accessor :size
+        def initialize = @size = 1
+        def look = true
+      end
+      class Clean
+        attr_reader :size
+        def initialize(size)
+          @size = size
+          clean
+        end
+        def clean = (@size = size.to_s.size; true)
+      end
+      class CleanApart
+        attr_reader :size
+        def initialize(size)
+          @size = size
+          look
+          @size = 1
+        end
+        def look = size.to_s.size
+      end
+      class Plain
+        def initialize = @size = 1
+        def reset = (old = @size; @size = 1; old.to_s)
+      end
+      class PlainApart
+        def initialize = @size = 1
+        def look = @size.to_s
+      end
+      class Tree
+        def self.ancestors(id) = [id]
+        def look = "x"
+      end
+      class TreeApart
+        def look = "x"
+      end
+      class Log
+        LINES = []
+      end
+      class Proxy < BasicObject
+        undef_method :equal?
+        def initialize = ready
+        def ready = true
+        def method_missing(name, *) = (::Log::LINES << name; false)
+      end
+      class Key
+        def initialize = ready
+        def ready = true
+        def equal?(other) = (Log::LINES << :asked; super)
+      end
+      class Bag < Hash
+        %i[key? fetch size each_pair].each { |name| define_method(name) { |*| ::Log::LINES << name; super() } }
+      end
+      class Maker
+        def bag = Bag.new.tap { _1[:a] = "x" }
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Card
+        @size: ::Integer
+        def size: () -> ::Integer
+        def size=: (untyped) -> untyped
+        def initialize: () -> void
+        def reset: () -> bool
+      end
+      class CardApart
+        @size: ::Integer
+        def size: () -> ::Integer
+        def size=: (untyped) -> untyped
+        def initialize: () -> void
+        def look: () -> bool
+      end
+      class Clean
+        @size: ::Integer
+        def size: () -> ::Integer
+        def initialize: (untyped size) -> void
+        def clean: () -> bool
+      end
+      class CleanApart
+        @size: ::Integer
+        def size: () -> ::Integer
+        def initialize: (untyped size) -> void
+        def look: () -> ::Integer
+      end
+      class Plain
+        @size: ::Integer
+        def initialize: () -> void
+        def reset: () -> ::String
+      end
+      class PlainApart
+        @size: ::Integer
+        def initialize: () -> void
+        def look: () -> ::String
+      end
+      class Tree
+        def self.ancestors: (untyped id) -> ::Array[untyped]
+        def look: () -> ::Integer
+      end
+      class TreeApart
+        def look: () -> ::Integer
+      end
+      class Proxy < BasicObject
+        def initialize: () -> void
+        def ready: () -> bool
+      end
+      class Key
+        def initialize: () -> void
+        def ready: () -> bool
+      end
+      class Maker
+        def bag: () -> { a: ::Integer }
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def test_all
+          c = Card.new; c.size = "x"; assert_equal "x", c.size; c.reset
+          c = CardApart.new; c.size = "x"; assert_equal "x", c.size; c.look
+          assert_equal 3, Clean.new("abc").size
+          assert_equal 1, CleanApart.new("abc").size
+          c = Plain.new; c.instance_variable_set(:@size, "x"); assert_equal "x", c.reset
+          c = PlainApart.new; c.instance_variable_set(:@size, "x"); assert_equal "x", c.look
+          assert_equal "x", Tree.new.look; assert_equal "x", TreeApart.new.look
+          Proxy.new; Key.new; Maker.new.bag
+          assert_equal [], Log::LINES
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -947,6 +1088,13 @@ class HeldTypesTest < Minitest::Test
     verdicts = places(READERS).select { |id, _| id.start_with?("result ") && id.end_with?("#size") }.group_by { |_, (verdict, *)| verdict }.transform_values { |rows| rows.map { _1[0][/\S+(?=#)/] }.sort }
 
     assert_equal({ "partly" => %w[Card CardApart Node Twice TwiceApart], "broke" => %w[Late RenamedApart Sized SizedApart], "unreached" => %w[Renamed RenamedRight] }, verdicts)
+  end
+
+  def test_a_value_is_seen_before_the_method_that_replaces_it
+    broke = places(REPLACED).select { |_, (verdict, *)| verdict == "broke" }.keys.map { _1.sub("result ", "") }.sort
+
+    assert_equal ["Card#size", "CardApart#size", "Clean#size", "CleanApart#size", "Maker#bag", "Tree#look", "TreeApart#look",
+                  *%w[Card CardApart Clean CleanApart Plain PlainApart].map { "variable #{_1} @size" }], broke
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks

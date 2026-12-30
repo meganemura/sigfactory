@@ -20,14 +20,14 @@ The rows named `beside` are defs that `stats` does not count, such as the ones i
 The last line counts unions with a member that no value was of. Such a type may be too wide, or the tests may not try that case, so it is no error.
 
 What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range, nor those of a class that inherits from one of these with elements of a named type; the default of a Hash; the values a block is given; the second of two parameters with one name; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
-Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call and return of a method of the object. An object seen with the variable unset, once its `initialize` came back or while another method runs, makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen, and neither is an alias of a reader, or a def that takes the reader's place later in the run.
-A variable is read when a method of the app comes back. A value that the same method wrote over before is not seen, and neither is the nil that a read of an unset variable gives: `held` for a variable speaks of the values it was found with. The last line of the report counts the variables without nil in their type that some object had not set.
+Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call and return of a method of the object. An object seen with the variable unset, once its `initialize` came back or while another method runs, makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen, and neither is an alias of a reader, or a def that takes the reader's place later in the run. A reader that comes after the first object of its class was seen has no count of its own.
+A variable is read when a method of its object is called and when it comes back. A value that was written and replaced with no such call or return in between is not seen, and neither is the nil that a read of an unset variable gives: `held` for a variable speaks of the values it was found with. The last line of the report counts the variables without nil in their type that some object had not set.
 A parameter is read behind the defaults of the parameters after it, which may have changed what it holds.
 A collection of more than 500 elements is sampled, so it is `partly` at the best.
 A nil from a def that a raise left is `open`, and `bot` is held only where the raise was rescued outside the def.
 Such a nil that no rescue explains, or one that may be the default of a parameter, makes the place `partly` at the best.
 Where a call may have taken one of several overloads, because of its block, the number of its arguments, or values that fit more than one, a result has to be of each of them, else it is `partly` too.
-A method that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand.
+A Ractor is not watched. A method that ends with its thread, or that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand.
 
 Read every `broke` row by hand before calling a type wrong. Two kinds are not errors:
 
