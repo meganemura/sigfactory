@@ -12692,3 +12692,23 @@ path-sensitive fallback results (230 blocked returns with branching
 or short-circuit control, free screen 604), field coverage (118, 491)
 and controller returns (66, 439). Try the first: preserve false and nil
 and reject unknown truthy alternatives or unverified exception paths.
+
+### Round 121 — short-circuit result paths
+
+Separate nonlocal returns from normal short-circuit results. Filter the
+left operand only on its returning path, preserve symbolic bounds in
+truthy position and keep both falsey values when input is unknown. Join
+local definitions at the exit. In an if arm reading just the unique
+assignment at the right end of an AND guard, the skipped assignment
+cannot supply nil. OR does not have this property. Retain rescue arms.
+
+230 screened, 144 reached a result join, seven joined local definitions
+and two matched guarded reads. 56 had a single exit, 30 stopped on
+definition identity. One new symbolic result, none lost or newly finite
+in the 898. All four individual withdrawals blocked the new proof.
+323 to 324 (35 + 289; 55 concrete, 269 symbolic), gap 280 to the
+whole-row screen 604. Graph ceiling 372 to 373. Reviews 190, external
+71, slots 128, A four. Product only 13, A only 145, both 32, A with RBS
+four, all three three, other conditional 127, unconditional zero.
+Next compare hash and keyword flow (150 returns, ceiling 525; avoid
+key overwrite and coercion mistakes) with fields (118, 492; all writes).
