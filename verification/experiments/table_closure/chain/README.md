@@ -10507,3 +10507,23 @@ Next compare inferring method type parameters from actual arguments
 (366 rows containing arguments, optimistic 464) with recovering local
 receivers (204, 402). Require every contributing argument and overload.
 A missing input can widen a return. A local can be overwritten.
+
+### RBS method variables from actual arguments (round 29)
+
+Run product_method_types.rb with the product_outside.rb inputs.
+Select every compatible signature by call shape. Match required,
+optional, trailing, rest and keyword parameters. Combine the bounds
+from every occurrence of a returned method variable, including
+matching nested container arguments. Keep implicit nil. Reject
+unknown contributors, unsupported conversions and bounded variables.
+A receiver type parameter cannot be supplied by a same-named method
+parameter. Price nested sends separately.
+
+Of 366 potential sites, 35 reached dispatch with arguments and one
+matched a signature family returning a method variable. It also had
+alternatives involving conversions and an instance return. The full
+union was unknown. No proof changed (279 on 393 payments, gap 185
+to 464). Next compare local receivers under type guards (204 rows,
+optimistic 402) with field reads (171 rows, 385). A guard must
+dominate the use, test the same value and retain every other path.
+A field may have been changed by an intervening call.
