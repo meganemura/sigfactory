@@ -12874,3 +12874,27 @@ formal dispatch reviews (65 paid indexed gates) with storage completeness
 (12 paid storage reviews requiring external writer coverage). Use the
 next free experiment for the former. Require evidence tying each gate
 to its actual invocation and keep unrelated sites and coverage paid.
+
+### 130. Site reviews (free experiment)
+
+Correction for 128–129: the budget was 393 and the replay used 390
+(187 reviews, 75 external, 124 slots, four A). The 332 outputs stand.
+
+Reconstruct actuals and match by origin instead of row order. Require
+every occurrence of the same origin to resolve here. Keep unresolved
+origins paid. For call operands require all possible hosts to resolve
+to the exact producer body and retain the producer type dependency.
+Keep coverage paid per method. Across 139 candidate formals, five
+matched. Six of the 65 paid indexed formal gates were replaced by five
+coverage reviews. Three previously unused charges plus the one saved
+funded three other reviews and one slot. Withdrawing each separately
+invalidated the new result. No displacements or new finite receivers.
+
+332 to 333 (35 plus 298, concrete 55 and symbolic 278). 189 reviews,
+75 external, 125 slots and four A. Product only 13, A only 159, both
+32, all three 3, A with RBS 4, other conditional 122, unconditional
+zero. Waiving all formal dispatch gates replayed 358, gap 25. Next
+compare branching exits (184 returns, free ceiling 568) and fields
+(118, 501). Try composing shared charged endpoints across branches
+without requiring a concrete anchor. Include every normal exit,
+especially bare returns and rescue fallthrough.
