@@ -5,6 +5,8 @@ require "test_helper"
 # The conditions that a controller hands to a macro: the rule on texts alone,
 # and the check of a booted shop.
 class ConditionSelfTest < Minitest::Test
+  def on(owner) = Sigfactory::ConditionSelf.object(owner)
+
   # Each refused call is written as «name».
   def condition(text)
     plain = text.delete("«»")
@@ -17,14 +19,14 @@ class ConditionSelfTest < Minitest::Test
   end
 
   def test_the_condition_runs_on_a_controller
-    assert_equal "class Pages\n  keeps :a, if: -> {::Pages.new.instance_exec{ params[:a] }}\nend\n", condition("class Pages\n  keeps :a, if: -> { «params»[:a] }\nend\n").first.written
-    assert_equal "class Pages\n  def self.keeps(*) = super(*, unless: proc do::Pages.new.instance_exec{ params }end)\nend\n",
+    assert_equal "class Pages\n  keeps :a, if: -> {#{on("::Pages")}.instance_exec{ params[:a] }}\nend\n", condition("class Pages\n  keeps :a, if: -> { «params»[:a] }\nend\n").first.written
+    assert_equal "class Pages\n  def self.keeps(*) = super(*, unless: proc do#{on("::Pages")}.instance_exec{ params }end)\nend\n",
                  condition("class Pages\n  def self.keeps(*) = super(*, unless: proc do «params» end)\nend\n").first.written
   end
 
   def test_rails_runs_the_lambda_of_a_layout_and_of_a_rescue_on_the_controller
-    assert_equal "layout -> {::Pages.new.instance_exec{ request.xhr? }}\n", condition("layout -> { «request».xhr? }\n").first.written
-    assert_equal "rescue_from KeyError, with: ->(error) {::Pages.new.instance_exec{ head(error) }}\n", condition("rescue_from KeyError, with: ->(error) { «head»(error) }\n").first.written
+    assert_equal "layout -> {#{on("::Pages")}.instance_exec{ request.xhr? }}\n", condition("layout -> { «request».xhr? }\n").first.written
+    assert_equal "rescue_from KeyError, with: ->(error) {#{on("::Pages")}.instance_exec{ head(error) }}\n", condition("rescue_from KeyError, with: ->(error) { «head»(error) }\n").first.written
     assert_nil condition("rescue_from KeyError, with: proc { |error| «head»(error) }\n").first.written
   end
 
@@ -36,18 +38,64 @@ class ConditionSelfTest < Minitest::Test
     end
     written = ->(text, name) { Sigfactory::ConditionSelf.new(text, [row.(text, name)], extended: { "Tagged::ClassMethods" => "::Page" }).written }
     text = "module Tagged\n  class_methods do\n    def tag(name)\n      define_method(name) { |one| tags[one] }\n    end\n  end\nend\n"
-    assert_equal text.sub("| tags[one] }", "|::Page.new.instance_exec{ tags[one] }}"), written.(text, "tags")
+    assert_equal text.sub("| tags[one] }", "|#{on("::Page")}.instance_exec{ tags[one] }}"), written.(text, "tags")
     plain = text.sub("|one| ", "").sub("[one]", "")
-    assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}"), written.(plain, "tags")
-    assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
+    assert_equal plain.sub("{ tags }", "{#{on("::Page")}.instance_exec{ tags }}"), written.(plain, "tags")
+    assert_equal plain.sub("{ tags }", "{#{on("::Page")}.instance_exec{ tags }}").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
     assert_nil written.(plain.sub("class_methods do", "included do"), "tags")
     assert_nil written.(plain.sub("Tagged", "Other"), "tags")
     assert_nil written.(plain.sub("define_method(name)", "later(name)"), "tags")
   end
 
+  def test_a_method_made_for_each_of_a_list_runs_on_an_object_of_the_class
+    rows = ->(text) do
+      text.lines.each_with_index.filter_map do |line, at|
+        column = line.index("label") or next
+        Sigfactory::Diagnostic.new(path: "a.rb", line: at + 1, column:, severity: "error", id: "Ruby::NoMethod", message: "Type `self` does not have method `label`",
+                                   model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+      end
+    end
+    made = ->(text) { Sigfactory::ConditionSelf.new(text, rows.(text)) }
+    text = "module Shop\n  class Tag\n    %w[a b].each do |name|\n      define_method(name) { label.upcase }\n    end\n  end\nend\n"
+    written = text.sub("{ label.upcase }", "{#{on("::Shop::Tag")}.instance_exec{ label.upcase }}")
+    assert_equal written, made.(text).written
+    ["KINDS", "{ a: 1 }"].each { |list| assert_equal written.sub("%w[a b]", list), made.(text.sub("%w[a b]", list)).written }
+    assert_equal written.sub("class Tag", "class ::Tag").sub("::Shop::Tag", "::Tag"), made.(text.sub("class Tag", "class ::Tag")).written
+    ["Kinds", "kinds", "other.kinds"].each { |list| assert_nil made.(text.sub("%w[a b]", list)).written, list }
+    ["module Tag", "class << self"].each { |head| assert_nil made.(text.sub("class Tag", head)).written, head }
+    assert_nil made.(text.sub(".each do", ".each_other do")).written
+    assert_nil made.(text.sub("define_method(name)", "other.define_method(name)")).written
+
+    one = made.(text)
+    refused = rows.(text)
+    assert_equal refused, one.gone([])
+    assert_empty one.gone([refused.first.with(message: "Type `::String` does not have method `upcase`")]), "a misspelled call behind it"
+    assert_equal refused, one.gone([refused.first.with(message: "Type `::String` does not have method `upcase`")], [refused.first.with(message: "Type `::String` does not have method `upcase`")])
+  end
+
+  def test_the_check_reads_a_method_made_for_each_of_a_list
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/tag.rb"), <<~RUBY)
+        class Tag
+          def initialize(name) = @name = name
+          def label = "a"
+          %w[red blue].each do |color|
+            define_method(color) { label.upcase }
+            define_method("\#{color}_two") { label.upcse }
+            define_method("\#{color}_three") { lable }
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[6 7], out.lines.filter_map { _1[/models\/tag\.rb:(\d+):/, 1] }, out + err
+    end
+  end
+
   def test_a_mailer_runs_the_lambdas_of_its_defaults
-    assert_equal "default from: -> {::Pages.new.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
-    assert_equal "default from: ->(mail) {::Pages.new.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n").first.written
+    assert_equal "default from: -> {#{on("::Pages")}.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
+    assert_equal "default from: ->(mail) {#{on("::Pages")}.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n").first.written
   end
 
   # The value of another key, a lambda with a parameter, a call outside the

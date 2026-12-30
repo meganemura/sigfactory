@@ -27,7 +27,9 @@ module Sigfactory
   # A block that the class methods of a concern hand to `define_method` is one
   # more: the class that extends itself with them makes the method, so the
   # block runs on an object of that class, and the checker reads it on the
-  # module.
+  # module. So is one in the body of a class, in the block of an iterator on a
+  # list that stands there, as in `%w[red blue].each { |name| ... }`, where
+  # the checker reads the class itself for self.
   #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
@@ -43,6 +45,9 @@ module Sigfactory
 
     # The macro that takes a lambda under any key.
     DEFAULTS: Symbol
+
+    # The iterators of a list that run their block as it is written.
+    ITERATORS: Array[Symbol]
 
     # A lambda: where its body starts and ends.
     class Condition < Data
@@ -67,6 +72,12 @@ module Sigfactory
     # : (Diagnostic, Set[String]) -> bool
     def self.may?: (Diagnostic, Set[String]) -> bool
 
+    # A value that the checker knows as an object of the class. A call of
+    # `new` with no arguments would be refused where the class asks for some.
+    # @rbs owner: String
+    # : (String) -> String
+    def self.object: (String) -> String
+
     # refused holds the diagnostics that may stand on it, all of this text, and
     # extended a class that extends itself with each module, by its name.
     # @rbs text: String
@@ -80,12 +91,40 @@ module Sigfactory
     def written: () -> String?
 
     # The refusals that the checker takes back once it reads that text. All of
-    # a lambda stay where one does, since it runs on one object.
+    # a lambda stay where one does, since it runs on one object, and where the
+    # checker now refuses something it could not see before, as the misspelled
+    # call in `label.upcse`.
     # @rbs after: Array[Diagnostic]
-    # : (Array[Diagnostic]) -> Array[Diagnostic]
-    def gone: (Array[Diagnostic]) -> Array[Diagnostic]
+    # @rbs before: Array[Diagnostic] -- all of the file's as it is
+    # : (Array[Diagnostic], ?Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], ?Array[Diagnostic]) -> Array[Diagnostic]
 
     private
+
+    # @rbs offset: Integer
+    # : (Integer) -> Integer
+    def line_of: (Integer) -> Integer
+
+    # The blocks of `define_method` in the block of such an iterator in the
+    # body of a class, each with the class.
+    # @rbs node: Prism::Node
+    # @rbs nesting: String
+    # @rbs &block: (Condition, String) -> void
+    # : (Prism::Node, String) { (Condition, String) -> void } -> void
+    def each_defined: (Prism::Node, String) { (Condition, String) -> void } -> void
+
+    # The blocks of `define_method` right in the block that the statement
+    # hands to an iterator of a list it writes out, or of a constant that is
+    # written as one of a list is.
+    # @rbs statement: Prism::Node
+    # @rbs &block: (Condition) -> void
+    # : (Prism::Node) { (Condition) -> void } -> void
+    def listed: (Prism::Node) { (Condition) -> void } -> void
+
+    # Where the body of the block starts, behind its parameters.
+    # @rbs body: Prism::BlockNode
+    # : (Prism::BlockNode) -> Integer
+    def opened: (Prism::BlockNode) -> Integer
 
     # The blocks of `define_method` in the class methods of a concern, each
     # with the module that Ruby keeps those in.

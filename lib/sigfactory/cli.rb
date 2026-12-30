@@ -2983,7 +2983,7 @@ module Sigfactory
       return checked if texts.empty?
 
       texts, after = read_again(project, texts, checked)
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }, checked.map(&:first).select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
