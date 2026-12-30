@@ -10235,3 +10235,27 @@ Relax all blockers on outputs of bodies containing a block or yield
 affect the value. The block trial ranks first. Require a verified
 yield contract and preserve empty iteration, break and nonlocal exits.
 A field trial would need to account for initialization order and aliases.
+
+### Block-dependent results (round 17)
+
+Run product_blocks.rb with the same inputs as product_shapes.rb.
+Match the receiver and pinned definition before using a block contract.
+Substitute the receiver's class arguments. If the result depends on
+a method variable, bind it only when the entire block return type is
+that variable. Require all applicable overloads. Preserve optional
+results on empty iteration. An application method can instead forward
+a known input to yield if its normal exits are covered. Reject unknown
+arguments, unsupported captures and nonlocal exits. Keep the review
+of the outer call and separate reviews for nested result producers.
+
+All 177 targets remained blocked. First barriers included 61 receiver
+failures, 40 other calls and 34 unsupported scopes. Six block forms
+failed the control check and five lacked a usable signature. No new
+proof was added. Total 275 on 392 decisions, 116 below the optimistic
+391. A signature cannot supply the identity of an unknown receiver.
+
+Next compare outputs of bodies containing instance variable reads
+(171 targets, ceiling 383) and super calls (12 targets, ceiling 285).
+Use the same one-review-per-output relaxation. Field initialization
+order and aliases can invalidate read types. A super call can reach
+a different ancestor when the receiver is a subclass.
