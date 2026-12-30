@@ -11169,3 +11169,34 @@ Next compare unresolved receiver paths in incoming arguments (140,
 ceiling 447), unindexed scope (90, 395) and block context (71, 375).
 Follow receiver producers without discarding unknown arms. Missing
 owners and rebinding remain risks for the other two alternatives.
+
+### 54. Follow producers of incoming receivers
+
+Run ReceiverInputs on the 140 round 52 parameters with at least one
+receiver stop. Replay against round 53. Recover candidate hosts from
+reaching assignments, standard construction, typed application returns,
+pinned zero-argument native contracts and product fields plus nil.
+Keep every alternative. Reject missing classes, opaque sources and
+field reads in a potentially rebound block. Retain coverage and nested
+producer reviews. A receiver premise never supplies the operand type.
+
+31 parameters now have a finite set on at least one retried lookup,
+including intermediate lookups. One complete conditional link. First
+stops include 42 producers, 39 unknown sources and 12 unknown arms.
+The new parameter shares a return decision under two nested reviews
+and a coverage review. Removing any of the four loses the proof.
+This does not provide the full provenance of unobserved writes and
+uses required for Backbone.
+
+294 to 294 against a broad 447 ceiling. One gained and one displaced.
+392 charges (215 reviews, 50 external, 123 slots, four A). Product
+plus A without RBS rises from 14 to 15. Other conditional drops from
+208 to 207. 55 concrete and 239 symbolic.
+
+Rounds 52–54 gained zero. Switch from joining upstream sources to
+downstream expression values. Compare assignment expressions (150,
+ceiling 459), keyword calls (136, 445) and aggregates (96, 400).
+Prioritize distinguishing an assigned value from the result of the
+writer. Avoid conflating the return of an explicit send with assignment,
+keyword conversion with ordinary binding, or mutable aliases with
+independent copies.
