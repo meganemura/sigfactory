@@ -10527,3 +10527,9 @@ to 464). Next compare local receivers under type guards (204 rows,
 optimistic 402) with field reads (171 rows, 385). A guard must
 dominate the use, test the same value and retain every other path.
 A field may have been changed by an intervening call.
+
+Round 30. ProductGuards follows positive local tests through branches
+and exits, pricing the test and checking the primitive implementation.
+Of 204 targets, four had a dominating test. One lacked a verified class
+constant and three lacked the incoming type needed to exclude overrides.
+No narrowing or new proof (279 on 393 payments, 123 below 402).
