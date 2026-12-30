@@ -53,7 +53,6 @@ require_relative "refusals/past_columns"
 require_relative "refusals/needed"
 require_relative "refusals/or_raise"
 require_relative "duration_sums"
-require_relative "refusals/block_values"
 require_relative "refusals/first_values"
 require_relative "refusals/ranged_rand"
 require_relative "set_up"
@@ -3043,25 +3042,10 @@ module Sigfactory
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
-      files = ruby_texts(project)
-      counted_nils(project, files, rows, checked).each { |row| (refused[row.path] ||= []) << row }
-      gone = ruled_nils(project, facts, checked, files, rows, refused).to_set | block_nils(project, facts, checked, files, rows)
-      @left_to_tests = gone.reject { shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
-      checked.reject { |row, _| gone.include?(row) }
-    end
+      return checked if refused.empty?
 
-    # The refusals of a nil that a test answers for, in the texts given, where
-    # rows holds what the checker says of each and refused the ones to rule
-    # the nil out of.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # @rbs files: Hash[String, String]
-    # @rbs rows: Hash[String, Array[Diagnostic]]
-    # @rbs refused: Hash[String, Array[Diagnostic]]
-    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
-    def ruled_nils(project, facts, checked, files, rows, refused)
-      read = files.slice(*refused.keys).to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
+      first = ruby_texts(project).slice(*refused.keys)
+      read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       after = {} #: Hash[String, Array[Diagnostic]]
       rounds = NILS_BEHIND
@@ -3072,57 +3056,10 @@ module Sigfactory
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
         texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
       end
-      after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }
+      gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
+      @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
+      checked.reject { |row, _| gone.include?(row) }
     end
-
-    # The refusals in the tests of a local that starts as nil and that a block
-    # in front of the read gives its value (BlockValues).
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # @rbs files: Hash[String, String]
-    # @rbs rows: Hash[String, Array[Diagnostic]]
-    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
-    def block_nils(project, facts, checked, files, rows)
-      asked = rows.select { |_, said| said.any? { TestNils.alone?(_1) || TestNils.counts?(_1) } }
-      return [] if asked.empty?
-
-      types = project.local_writes(asked.keys).group_by(&:path)
-      values = files.slice(*asked.keys).to_h { |path, text| [path, BlockValues.new(text, types.fetch(path, []).to_h { [[_1.line, _1.column], _1.type] })] }
-      wanted = asked.to_h { |path, said| [path, said.select { (TestNils.alone?(_1) || TestNils.counts?(_1)) && values.fetch(path).reads?(_1) }] }.reject { |_, said| said.empty? }
-      texts = wanted.filter_map { |path, _| (text = values.fetch(path).written) && [path, text] }.to_h
-      return [] if texts.empty?
-
-      texts, after = read_again(project, texts, checked)
-      said = after.group_by(&:path)
-      # A local with no known type behind the block is refused no more.
-      left = said.transform_values { |now| now.to_set { place_of(_1) } }
-      noted = texts.to_h { |path, _| [path, said.fetch(path, []).select { values.fetch(path).reads?(_1) }] } #: Hash[String, Array[Diagnostic]]
-      refused = noted.transform_values { |now| now.select { TestNils.may?(_1) } }
-      counted_nils(project, texts, noted, checked).each { |row| refused.fetch(row.path) << row }
-      gone = ruled_nils(project, facts, checked, texts, said, refused.reject { |_, now| now.empty? }).to_set { [_1.path, *place_of(_1)] }
-      texts.keys.flat_map { |path| wanted.fetch(path).select { |row| gone.include?([path, *place_of(row)]) || !left.fetch(path, Set.new).include?(place_of(row)) } }
-    end
-
-    # The refusals of a number's operator in a test that was given a nil or
-    # another value, which the checker says once it is asked for the type.
-    # @rbs project: Project
-    # @rbs files: Hash[String, String]
-    # @rbs rows: Hash[String, Array[Diagnostic]]
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Hash[String, String], Hash[String, Array[Diagnostic]], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
-    def counted_nils(project, files, rows, checked)
-      read = rows.transform_values { |said| said.select { TestNils.counts?(_1) } }.reject { |_, said| said.empty? }.to_h { |path, said| [path, TestNils.new(files.fetch(path), said)] }
-      texts = read.filter_map { |path, one| (text = one.asking) && [path, text] }.to_h
-      return [] if texts.empty?
-
-      texts, after = read_again(project, texts, checked)
-      texts.keys.flat_map { |path| read.fetch(path).counted(after.select { _1.path == path }) }
-    end
-
-    # @rbs row: Diagnostic
-    #: (Diagnostic) -> [Integer, Integer, String?]
-    def place_of(row) = [row.line, row.column, row.id]
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project

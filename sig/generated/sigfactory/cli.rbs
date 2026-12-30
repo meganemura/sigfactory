@@ -1025,41 +1025,6 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
-    # The refusals of a nil that a test answers for, in the texts given, where
-    # rows holds what the checker says of each and refused the ones to rule
-    # the nil out of.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # @rbs files: Hash[String, String]
-    # @rbs rows: Hash[String, Array[Diagnostic]]
-    # @rbs refused: Hash[String, Array[Diagnostic]]
-    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
-    def ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, String], Hash[String, Array[Diagnostic]], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
-
-    # The refusals in the tests of a local that starts as nil and that a block
-    # in front of the read gives its value (BlockValues).
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # @rbs files: Hash[String, String]
-    # @rbs rows: Hash[String, Array[Diagnostic]]
-    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
-    def block_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, String], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
-
-    # The refusals of a number's operator in a test that was given a nil or
-    # another value, which the checker says once it is asked for the type.
-    # @rbs project: Project
-    # @rbs files: Hash[String, String]
-    # @rbs rows: Hash[String, Array[Diagnostic]]
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # : (Project, Hash[String, String], Hash[String, Array[Diagnostic]], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
-    def counted_nils: (Project, Hash[String, String], Hash[String, Array[Diagnostic]], Array[[ Diagnostic, (Call | Read)? ]]) -> Array[Diagnostic]
-
-    # @rbs row: Diagnostic
-    # : (Diagnostic) -> [Integer, Integer, String?]
-    def place_of: (Diagnostic) -> [ Integer, Integer, String? ]
-
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project
     # @rbs facts: Facts

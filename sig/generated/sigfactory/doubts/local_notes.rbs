@@ -173,13 +173,10 @@ module Sigfactory
     # would hold in the block, the branch, or the clause it is in alone. With
     # an ensure, the checker reads the whole body as the ensure's, but for
     # its last line.
-    #
-    # A block has the same lines but for its first, which the notes on self
-    # take.
-    # @rbs node: Prism::DefNode | Prism::BlockNode
+    # @rbs node: Prism::DefNode
     # @rbs lines: Array[String]
-    # : (Prism::DefNode | Prism::BlockNode, Array[String]) -> Array[Integer]
-    def self.open_lines: (Prism::DefNode | Prism::BlockNode, Array[String]) -> Array[Integer]
+    # : (Prism::DefNode, Array[String]) -> Array[Integer]
+    def self.open_lines: (Prism::DefNode, Array[String]) -> Array[Integer]
 
     # Whether the node holds a heredoc, whose text goes on past the line its
     # opening is on.

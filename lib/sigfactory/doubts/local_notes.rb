@@ -333,14 +333,11 @@ module Sigfactory
     # would hold in the block, the branch, or the clause it is in alone. With
     # an ensure, the checker reads the whole body as the ensure's, but for
     # its last line.
-    #
-    # A block has the same lines but for its first, which the notes on self
-    # take.
-    # @rbs node: Prism::DefNode | Prism::BlockNode
+    # @rbs node: Prism::DefNode
     # @rbs lines: Array[String]
-    #: (Prism::DefNode | Prism::BlockNode, Array[String]) -> Array[Integer]
+    #: (Prism::DefNode, Array[String]) -> Array[Integer]
     def self.open_lines(node, lines)
-      closing = (node.is_a?(Prism::BlockNode) ? node.closing_loc : node.end_keyword_loc)&.start_line or return []
+      closing = node.end_keyword_loc&.start_line or return []
       body = node.body
       statements =
         case body
@@ -349,13 +346,9 @@ module Sigfactory
           clause = body.ensure_clause
           clause ? [clause.statements&.body&.last].compact : body.statements&.body
         end || []
+      header = node.rparen_loc || node.parameters&.location || node.name_loc
       ends = statements.group_by { _1.location.end_line }.transform_values { |at| at.map { _1.location.end_column }.max }
-      if node.is_a?(Prism::BlockNode)
-        ends.delete(node.opening_loc.start_line)
-      else
-        header = node.rparen_loc || node.parameters&.location || node.name_loc
-        ends[header.end_line] = header.end_column unless ends.key?(header.end_line)
-      end
+      ends[header.end_line] = header.end_column unless ends.key?(header.end_line)
       ends.filter_map do |line, column|
         next if line >= closing || statements.any? { _1.location.end_line == line && heredoc?(_1) }
 

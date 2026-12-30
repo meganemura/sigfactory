@@ -17,11 +17,6 @@ But a test that nobody runs, or a branch of a helper that no test reaches, can h
 With `Sigfactory.check_tests = true`, such a call is not reported in `test/` and `spec/`: `Sigfactory::TestNils` and `CLI#without_ruled_nils`.
 The call must be right for the value that is no nil, so a misspelled method stays reported.
 So do a nil given as an argument, which may be taken without a word, code outside the tests, and the previews of mails, which a person runs by hand.
-Three forms count as such a call.
-`orders.each(&:touch)` raises on the first nil that it reaches, and is read as `orders.each { |order| (order || raise).touch }`.
-`3.5 - started` raises for a nil, since a number takes none; it stays reported where `started` can be nothing but nil.
-A local that starts as nil and that one block of the test writes, as in `assert_difference(...) { order = ... }`, holds the order or nil behind the block, where the checker says nil alone (`Sigfactory::BlockValues`).
-A call in front of the block or in it ahead of the write stays reported, and so does one on a local with any other write, or with one in a lambda, a proc, or a class.
 A call on what `URI.parse` gives is read the same way: only a web address has a `request_uri`, and a test that parses another one raises there.
 
 What is left out stays visible: `sigfactory check` ends with one line that counts these calls, and `sigfactory assumed` lists each one with its place.
