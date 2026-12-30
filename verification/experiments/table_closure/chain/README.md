@@ -11118,3 +11118,29 @@ Compare non-constructor parameters (331, ceiling 642), storage (133,
 different callers can share a bound through verified entry routing
 without silently dropping unobserved inputs. Aliasing threatens field
 identity and overridden construction can bypass initialize.
+
+### 52. Partition calls by active definition before joining operands
+
+Use RoutedInputs with the combined source, auxiliary sites, frozen
+definition table and product seeds. Include every blocked parameter
+except instance initialize. For a same-name call exclude it only when
+all receiver alternatives dispatch elsewhere. For mixed host sets keep
+the argument. Require a definite witness, all bindings and a paid
+coverage review. Keep old gates and charge nested producer reviews.
+A missing host, unknown receiver, indirect reference or unbound
+operand leaves the row unresolved.
+
+331 parameters, 177 with multiple candidate sites. With literals and
+forwarded parameters alone, 18 had at least one verified destination
+with a represented operand. Following nested app method returns raised
+this to 26, including 11 with multiple such sites. None had complete
+coverage. These partial edges cannot establish finite inputs. First
+stops include 110 receiver, 51 block context and 40 unobserved scope
+failures. Broad ceiling 642, measured 294 to 294 on identical 392
+charges, unchanged provenance and no new outputs.
+
+Next compare field storage (133, ceiling 438), calls without indexed
+scope (90, 393) and implicit block context (71, 373). Test whether
+all stores can be bounded together without conflating same-name
+fields. Missing owners or a rebound self can invalidate the latter
+two transfers.
