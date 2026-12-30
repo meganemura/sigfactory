@@ -287,6 +287,9 @@ module Chain
       end
     end
 
+    def actual_values(value) = evaluate(value)
+    def receiver_only_argument?(id,values) = false
+
     def argument_batch(graph,tree,rbs)
       index_calls(tree) unless @sites
       @barriers = {}
@@ -368,7 +371,7 @@ module Chain
                 @written = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
               end
               covered << call.location.start_offset if linked
-              out | evaluate(value)
+              out | actual_values(value)
             end
           end
           next unless values && !values.empty?
@@ -377,6 +380,7 @@ module Chain
             next unless covered.size == edges.size
             @needs.merge(edges.flat_map(&:requires))
           end
+          next if receiver_only_argument?(id,values)
           @barriers[id] = :accepted
           batch[id] = [values,@needs.to_a,@signatures]
         end

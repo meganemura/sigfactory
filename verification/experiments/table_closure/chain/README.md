@@ -9604,3 +9604,17 @@ not a matched reduction of the prior 241. The four graphs and decisions
 were identical to 564 (1,356 with A, 14 signatures, no new discrepancies).
 Next track distinct call spans and propagate container shape through
 complete application argument paths.
+
+### 566 — Container parameters for receiver lookup only
+
+After the existing call coverage and binding checks, keep a separate
+receiver set when every input is a known array or hash. Carry the call
+assumptions and proofs, reject rewritten parameters, and never install an
+erased parameter label. One parameter qualified across four apps and none
+was needed for a new dispatch. Graphs, decisions, labels and 14 contracts
+were unchanged (407 + 949 with A). Retry diagnostics now key on both ends
+of each call and include actual arguments. Of 497 unresolved receiver
+spans, 301 had another call as input. Counts cannot be compared with the
+previous start-only offsets. Three container extensions since 563 have
+produced no new scored type. Move to non-container intermediate call
+results, retaining unknowns for incomplete signatures.

@@ -24,13 +24,45 @@ module Chain
       container_exits(d)
     end
 
+    attr_reader :container_parameters, :container_reads
+
+    def actual_values(value)
+      needs,signatures = @needs.dup,@signatures.dup
+      values = catch(:unknown) { super }
+      return values if values
+      @needs,@signatures = needs,signatures
+      shapes = receiver_values(value)
+      throw :unknown if shapes.empty? || !shapes.subset?(Set["::Array","::Hash"])
+      shapes | [:erased_container]
+    end
+
+    def receiver_only_argument?(id,values)
+      return false unless values.include?(:erased_container)
+      shapes = values - [:erased_container]
+      if shapes.subset?(Set["::Array","::Hash"])
+        (@container_parameters ||= {})[id] = [shapes,@needs.dup,@signatures.dup]
+      end
+      true
+    end
+
     def receiver_values(node)
+
       needs,signatures = @needs.dup,@signatures.dup
       result = catch(:unknown) { super }
       return result if result
       @needs,@signatures = needs,signatures
       while Prism::LocalVariableReadNode === node
         write = @locals[node.name]
+        if !write && node.depth.zero? && @key && @written && !@written.include?(node.name)
+          id = parameter_id(@key,node.name)
+          if !facts.key?(id) && (entry = @container_parameters&.[](id))
+            shapes,needs,sigs = entry
+            @needs.merge(needs)
+            @signatures |= sigs
+            (@container_reads ||= Set.new) << id
+            return shapes
+          end
+        end
         throw :unknown unless node.depth.zero? && write && write.location.end_offset <= node.location.start_offset
         node = write.value
       end
@@ -38,7 +70,7 @@ module Chain
         !node.safe_navigation? && !node.attribute_write? && !node.block &&
         !%i[method_missing send public_send __send__ eval initialize].include?(node.name)
       checks = (@intermediate_checks ||= {})
-      offset = node.location.start_offset
+      offset = [node.location.start_offset,node.location.end_offset]
       checks[offset] = :receiver
       (@receiver_inputs ||= {})[offset] = node.receiver&.type || :implicit
       types = if !node.receiver || Prism::SelfNode === node.receiver

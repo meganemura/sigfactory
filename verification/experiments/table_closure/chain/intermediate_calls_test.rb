@@ -63,4 +63,26 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil run.call("items(1)")
     end
   end
+
+  def test_container_parameter
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    table = {"constants"=>["Shop"],"modules"=>{
+      "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"take"=>["/runbox/app/shop.rb",2,"take"]}},
+      "Array"=>{"objects"=>["Array"],"methods"=>{"size"=>0,"first"=>0}},
+      "Hash"=>{"objects"=>["Hash"],"methods"=>{"size"=>0}}}}
+    run = lambda do |body,expr = "x.size"|
+      tree = Prism.parse("class Shop\n def take(x); #{expr}; end\n def run; #{body}; end\nend").value
+      graph = Chain::Graph.new
+      graph.add("p:::Shop#take(x)",:pass,stop: :parameter_shape)
+      graph.add("m:::Shop#take",:return,stop: :receiver)
+      scan = Chain::IntermediateCalls.new(table,Set.new)
+      result = scan.apply([graph],tree,[[5,"/shop.rb",0]],core).first.close
+      assert_nil scan.facts["p:::Shop#take(x)"]
+      result["m:::Shop#take"]&.type
+    end
+    assert_equal "::Integer",run.call("take([external]); take({})")
+    assert_nil run.call("take([]); take(external)")
+    assert_nil run.call("take([])","x.first")
+    assert_nil run.call("take([])","x = external; x.size")
+  end
 end
