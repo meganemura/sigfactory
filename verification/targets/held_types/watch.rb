@@ -29,7 +29,6 @@ module HeldTypes
   RESPOND = Kernel.instance_method(:respond_to?)
   IVAR = Kernel.instance_method(:instance_variable_get)
   HAS = Kernel.instance_method(:instance_variable_defined?)
-  SAME = BasicObject.instance_method(:equal?)
   SIZE = Array.instance_method(:size)
   AT = Array.instance_method(:[])
 
@@ -62,6 +61,8 @@ module HeldTypes
         end
       end
 
+      def key(kind, name) = kind == "Symbol" ? name.to_sym : (kind == "Integer" ? name.to_i : name)
+
       # The class a name stands for now; :late for one that is not loaded, so
       # that no value is of it, and nil for one that is in RBS alone.
       def const(name)
@@ -90,7 +91,7 @@ module HeldTypes
 
         seen = 0
         asked = fields.map do |kind, name, type, required|
-          key = kind == "Symbol" ? name.to_sym : (kind == "Integer" ? name.to_i : name)
+          key = key(kind, name)
           next required ? :no : :yes unless value.key?(key)
 
           seen += 1
@@ -172,7 +173,7 @@ module HeldTypes
         @rows = {}
       end
 
-      def row(id) = rows[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "tests" => {}, "members" => {}, "no" => {} }
+      def row(id) = rows[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "raised" => 0, "tests" => {}, "members" => {}, "no" => {} }
       def tests! = (rows; @tests += 1)
       def missing(what) = (rows; @missing[what] += 1)
       def trouble(error) = (rows; @trouble["#{error.class}: #{error.message[0, 120]} #{error.backtrace&.first}"] += 1)
@@ -183,9 +184,13 @@ module HeldTypes
         File.delete("#{OUT}.#{@pid}.open") if File.exist?("#{OUT}.#{@pid}.open")
       end
 
-      def put(id, value, types, me, optional: false)
+      # A parameter's value may be of any overload. A result has to be of each
+      # overload that the call may have taken: one of some of them is held in part.
+      def put(id, value, types, me, optional: false, result: false)
         row = row(id)
-        verdict = types.map { Judge.ask(value, _1, me) }.min_by { Judge::WORST[_1] } or return
+        verdicts = types.map { Judge.ask(value, _1, me) }.uniq
+        verdict = verdicts.min_by { Judge::WORST[_1] } or return
+        verdict = :part if result && verdicts.size > 1
         # A nil in a parameter that has a default may be that default.
         return row["left"] += 1 if verdict == :no && optional && nil.equal?(value)
 
@@ -208,7 +213,12 @@ module HeldTypes
                  when "Array" then type[0] == "tuple" ? (value.zip(type[1]) if value.size == type[1].size) : (value.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
                  when "Set" then value.map { [_1, type[2][0]] } if type[1] == "::Set" && type[2][0]
                  when "Hash"
-                   if type[0] == "record" then type[1].filter_map { |kind, name, of, _| key = kind == "Symbol" ? name.to_sym : name; [value[key], of] if value.key?(key) }
+                   if type[0] == "record"
+                     fields = type[1].map { |kind, name, of, required| [Judge.key(kind, name), of, required] }
+                     # A key that is missing is no work of a test's object.
+                     return false if fields.any? { |key, _, required| required && !value.key?(key) }
+
+                     fields.filter_map { |key, of, _| [value[key], of] if value.key?(key) }
                    elsif type[1] == "::Hash" && type[2].size == 2 then value.flat_map { |key, held| [[key, type[2][0]], [held, type[2][1]]] }
                    end
                  end
@@ -288,7 +298,7 @@ module HeldTypes
         flying.clear if frames.empty?
         key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
-        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil, tp.self])
+        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil])
         return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
 
         fits = row["overloads"]
@@ -297,6 +307,7 @@ module HeldTypes
         return if parameters.empty? || fits.empty? || fits[0]["slots"].empty?
 
         values = arguments(parameters, tp.binding)
+        row["solid"].each { |slot| values[slot][0] = :req if %i[opt key].include?(values[slot]&.first) }
         fits[0]["slots"].each_key do |slot|
           kind, value = values[slot]
           next unless kind
@@ -305,7 +316,7 @@ module HeldTypes
           id = "parameter #{key} #{slot}"
           if kind == :rest then value.each { Tally.put(id, _1, types, tp.self) }
           elsif kind == :keyrest then value.each { |_, held| Tally.put(id, held, types, tp.self) }
-          else Tally.put(id, value, types, tp.self, optional: (kind == :opt || kind == :key) && !row["solid"].include?(slot))
+          else Tally.put(id, value, types, tp.self, optional: kind == :opt || kind == :key)
           end
         end
         # Which overloads the arguments fit says which results may come.
@@ -315,7 +326,7 @@ module HeldTypes
         frames.last[2] = fit
         return unless fit.empty?
 
-        fake = fits.any? { |each| each["slots"].all? { |slot, type| !values[slot] || fits?(values[slot], type, tp.self) || Tally.fake?(values[slot][1], type, tp.self) } }
+        fake = fits.any? { |each| each["slots"].all? { |slot, type| !values[slot] || fits?(values[slot], type, tp.self) || doubles?(values[slot], type, tp.self) } }
         # Each value may be of some overload while no overload takes them together.
         fits[0]["slots"].each_key { |slot| Tally.unfit("parameter #{key} #{slot}", fake) if fits.map { _1["slots"][slot] }.uniq.size > 1 }
       end
@@ -325,15 +336,21 @@ module HeldTypes
         case kind
         when :rest then value.all? { Judge.ask(_1, type, me) != :no }
         when :keyrest then value.each_value.all? { Judge.ask(_1, type, me) != :no }
-        # A nil there may be the default. Its own place says so when it cannot be.
+        # A nil there may be the default.
         when :opt, :key then nil.equal?(value) || Judge.ask(value, type, me) != :no
         else Judge.ask(value, type, me) != :no
         end
       end
 
+      def doubles?(given, type, me)
+        kind, value = given
+        list = kind == :rest ? value : (kind == :keyrest ? value.values : [value])
+        list.all? { Judge.ask(_1, type, me) != :no || Tally.fake?(_1, type, me) }
+      end
+
       # The raises that nothing rescued yet: when each came, how deep the def
-      # is that it leaves now, and the places typed `bot` that it left.
-      Flight = Struct.new(:number, :depth, :never)
+      # is that it leaves now, and the places it left, each with whether it is typed `bot`.
+      Flight = Struct.new(:number, :depth, :past)
       def flying = Thread.current[:held_flying] ||= {}.compare_by_identity
       def depth = Thread.current[:held_frames]&.size.to_i
 
@@ -347,7 +364,7 @@ module HeldTypes
       # the def then gives a nil that looks the same.
       def rescued(error)
         flight = flying.delete(error) or return
-        flight.never.each { |id| (row = Tally.row(id))["left"] -= 1; row["yes"] += 1 }
+        flight.past.each { |id, never| (row = Tally.row(id))["left"] -= 1; row[never ? "yes" : "raised"] += 1 }
       end
 
       # A def was left: the newest raise goes on into its caller, and an older
@@ -394,15 +411,16 @@ module HeldTypes
         if nil.equal?(value) && (frame.nil? || flown.any?)
           Tally.row(row["id"])["left"] += 1
           said = frame && frame[2] || row["overloads"]
-          flown.max_by(&:number).never << row["id"] if flown.any? && !said.empty? && said.all? { _1["result"][0] == "bot" }
+          flown.max_by(&:number).past << [row["id"], !said.empty? && said.all? { _1["result"][0] == "bot" }] if flown.any?
           return
         end
 
         fits = frame && frame[2] || row["overloads"]
+        # An overload that hangs on a block, or on how many arguments came, is not told here.
         # No overload took the arguments, so none says what comes back.
         return Tally.row(row["id"])["left"] += 1 if fits.empty? && !row["overloads"].empty?
 
-        Tally.put(row["id"], value, fits.map { _1["result"] }, me) unless fits.empty?
+        Tally.put(row["id"], value, fits.map { _1["result"] }, me, result: true) unless fits.empty?
       end
 
       def variables(me)
@@ -421,7 +439,7 @@ module HeldTypes
       # A reader that Ruby made gives nil for an object whose variable is not
       # set yet, and no trace shows whether one was called: held in part only.
       def unset(me)
-        return if Module === me || Thread.current[:held_frames].any? { _1[0] == :initialize && SAME.bind_call(_1[3], me) }
+        return if Module === me
 
         held_of(CLASS.bind_call(me)).each do |variable, _, _, reader|
           next if reader.nil? || HAS.bind_call(me, variable)

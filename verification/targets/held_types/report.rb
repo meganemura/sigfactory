@@ -17,8 +17,8 @@ Dir["#{prefix}.*.json"].each do |path|
   part["missing"].each { |key, count| missing[key] += count }
   part["trouble"].each { |key, count| trouble[key] += count }
   part["rows"].each do |id, row|
-    all = seen[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "tests" => {}, "members" => {}, "no" => {} }
-    %w[yes part left].each { all[_1] += row[_1] }
+    all = seen[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "raised" => 0, "tests" => {}, "members" => {}, "no" => {} }
+    %w[yes part left raised].each { all[_1] += row[_1] }
     %w[tests members].each { all[_1].merge!(row[_1]) }
     row["no"].each do |shape, broke|
       sum = all["no"][shape] ||= { "count" => 0, "fake" => broke["fake"], "at" => [] }
@@ -33,21 +33,21 @@ end
 # open: a value came that settles nothing (a nil that may be a default, a call left by a raise).
 # unreached: no value came, so nothing is known.
 VERDICTS = %w[held partly broke fake open unreached].freeze
-verdict = lambda do |row, place|
+verdict = lambda do |row|
   next "unreached" unless row
   next row["no"].values.all? { _1["fake"] } ? "fake" : "broke" unless row["no"].empty?
   next "partly" if row["part"].positive?
-  # A nil that may be the default leaves a parameter open beside what held.
-  next(place.start_with?("parameter ") && row["left"].positive? ? "partly" : "held") if row["yes"].positive?
+  # What settles nothing leaves a place open beside what held.
+  next(row["left"].positive? ? "partly" : "held") if row["yes"].positive?
 
-  row["left"].positive? ? "open" : "unreached"
+  (row["left"] + row["raised"]).positive? ? "open" : "unreached"
 end
 
 counts = Hash.new { |all, key| all[key] = Hash.new(0) }
 wide = Hash.new(0)
 lines = plan["places"].filter_map do |place|
   row = seen[place["id"]]
-  said = verdict.(row, place["id"])
+  said = verdict.(row)
   if place["beside"]
     next if said == "unreached"
 

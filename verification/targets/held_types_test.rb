@@ -415,6 +415,113 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # Calls that more than one overload may take, and values that a later one hides.
+  DOUBTS = {
+    "app/order.rb" => <<~'RUBY',
+      class Order
+        def pick(count = 5) = "s"
+        def pick_required(count) = "s"
+        def key_pick(count: 5) = "s"
+        def key_pick_required(count:) = "s"
+        def maybe(n = nil) = 1
+        def maybe_split(n) = 1
+        def two(a, b = 2) = 1
+        def first_fit(flag) = 1
+        def first_fit_apart(flag) = 1
+        def drop(flag)
+          raise "no" if flag
+          1
+        ensure
+          return nil if flag
+        end
+        def drop_plain(flag) = flag ? nil : 1
+        def drop_alone
+          raise "no"
+        ensure
+          return nil
+        end
+        def rec(s) = true
+        def rec_real(s) = true
+        def rec_whole(s) = true
+        def rec_int(s) = true
+        def many(*all) = true
+        def many_one(*all) = true
+      end
+      class Inside
+        attr_reader :size, :seen
+        def initialize
+          @seen = label
+          @size = 1
+        end
+        def label = size.inspect
+      end
+      class Outside
+        attr_reader :size
+        def fill = (@size = 1; true)
+        def label = size.inspect
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Order
+        def pick: (?::Integer count) -> ::String | (nil count) -> ::Integer
+        def pick_required: (::Integer count) -> ::String | (nil count) -> ::Integer
+        def key_pick: (?count: ::Integer) -> ::String | (count: nil) -> ::Integer
+        def key_pick_required: (count: ::Integer) -> ::String | (count: nil) -> ::Integer
+        def maybe: () -> ::String | (::Integer n) -> ::Integer
+        def maybe_split: (nil n) -> ::String | (::Integer n) -> ::Integer
+        def two: (::Integer a) -> ::String | (::Integer a, ::Integer b) -> ::Integer
+        def first_fit: (true flag) -> ::String | (bool flag) -> ::Integer
+        def first_fit_apart: (true flag) -> ::String | (false flag) -> ::Integer
+        def drop: (bool flag) -> ::Integer
+        def drop_plain: (bool flag) -> ::Integer
+        def drop_alone: () -> ::Integer
+        def rec: ({ a: ::Order, b: ::Integer } s) -> bool
+        def rec_real: ({ a: ::Order, b: ::Integer } s) -> bool
+        def rec_whole: ({ a: ::Order, b: ::Integer } s) -> bool
+        def rec_int: ({ 1 => ::Order } s) -> bool
+        def many: (*::Order all) -> bool | (*::String all) -> bool
+        def many_one: (*::Order all) -> bool
+      end
+      class Inside
+        @size: ::Integer
+        @seen: ::String
+        def initialize: () -> void
+        def size: () -> ::Integer
+        def seen: () -> ::String
+        def label: () -> ::String
+      end
+      class Outside
+        @size: ::Integer
+        def size: () -> ::Integer
+        def fill: () -> bool
+        def label: () -> ::String
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        class FakeOrder; end
+        def test_all
+          o = Order.new
+          f = FakeOrder.new
+          assert_equal %w[s s s s], [o.pick(nil), o.pick_required(nil), o.key_pick(count: nil), o.key_pick_required(count: nil)]
+          assert_equal [1, 1, 1], [o.maybe, o.maybe_split(nil), o.two(1)]
+          assert_equal [1, 1], [o.first_fit(true), o.first_fit_apart(true)]
+          assert_equal [1, nil], [o.drop(false), o.drop(true)]
+          assert_equal [1, nil], [o.drop_plain(false), o.drop_plain(true)]
+          assert_nil o.drop_alone
+          o.rec({ a: f }); o.rec_real({ a: o }); o.rec_whole({ a: f, b: 1 }); o.rec_int({ 1 => f })
+          o.many(f); o.many_one(f)
+          assert_equal "nil", Inside.new.seen
+          out = Outside.new
+          assert_equal "nil", out.label
+          out.fill
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -473,9 +580,19 @@ class HeldTypesTest < Minitest::Test
     assert_equal ["parameter Order#arr place:0", "parameter Order#mixed place:0", "parameter Order#mixed place:1", "parameter Order#rec place:0",
                   "parameter Order#set place:0"], verdicts["fake"]
     assert_equal ["Order#by_library", "Order#halted", "Order#mixed", "Order#never", "Order#old_never", "Order#stop", "Order#stop_one"], verdicts["open"]
-    assert_equal ["Reader#size", "Reader2#size", "Shop2#open"], verdicts["partly"]
+    assert_equal ["Order#each_item", "Reader#size", "Reader2#size", "Shop2#open"], verdicts["partly"]
     assert_equal ["unreached", ""], said.fetch("parameter Order#unused place:0").values_at(0, 2)
     assert_equal ["", ""], [said.fetch("result Order#hot"), said.fetch("result Order#cold")].map(&:last)
+  end
+
+  def test_what_is_in_doubt_is_not_held
+    verdicts = places(DOUBTS).group_by { |_, (verdict, *)| verdict }.transform_values { |rows| rows.map { _1[0].sub("result ", "") }.sort }
+
+    assert_equal ["Order#drop_plain", "Order#first_fit_apart", "Order#key_pick", "Order#key_pick_required", "Order#maybe_split", "Order#pick",
+                  "Order#pick_required", "parameter Order#rec place:0", "parameter Order#rec_real place:0"], verdicts["broke"]
+    assert_equal ["parameter Order#many rest:0", "parameter Order#many_one rest:0", "parameter Order#rec_int place:0", "parameter Order#rec_whole place:0"], verdicts["fake"]
+    assert_equal ["Inside#seen", "Inside#size", "Order#drop", "Order#first_fit", "Order#maybe", "Order#two", "Outside#size"], verdicts["partly"]
+    assert_equal ["Order#drop_alone", "Order#many"], verdicts["open"]
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
