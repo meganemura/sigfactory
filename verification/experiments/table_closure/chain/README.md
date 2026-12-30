@@ -13234,3 +13234,27 @@ each return. Actual outputs and provenance match round 148 byte for byte:
 336 for 390 charges. Next free experiment: check whether the very same
 send has a paid formal coverage check and a separate paid return dispatch.
 Only the identical destination and source occurrence could share a review.
+
+### 150. Joint formal and return reviews (free experiment)
+
+Replay the source pass index by argument node identity. Require a single
+tail send on self, the same callee, the same ordered formal edges, and
+a paid dispatch premise distinct from any operand checks. Reuse that
+occurrence's formal dispatch token on the result. Never remove caller
+coverage or the need for the callee's result. A second call to the same
+method must keep its own charge.
+
+Among 45 method-source edges on dispatch-gated method rows, 13 had a
+formal in the graph, nine had a formal gate, and none had both sides paid.
+No eligible substitution even off the selected paths. Thus no incremental
+capacity. The previous 336 witnesses and dependencies are byte-identical.
+
+Rounds 148–150 added zero. Shift from proving sends to checking what a
+known outcome implies about storage. Compare broad one-review relaxations:
+118 blocked fields (488), 103 unsupported parameter shapes (476), 89 absent
+callers (463). These ceilings assume all corresponding rows become available.
+For fields, require that every relevant store necessarily returns its value
+from a method with a usable result premise. Reject intervening control,
+hidden writes and circular justification. Include initial nil. Parameter
+binding would have to cover all default and keyword paths. Entry contracts
+would have to exclude unaccounted callers.
