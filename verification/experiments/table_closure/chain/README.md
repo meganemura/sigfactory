@@ -9748,3 +9748,14 @@ Only one actual reached this retry across four apps and it did not yield
 a complete set. Graphs, selections and labels were unchanged from 575
 (407 + 950 with A, 14 signatures). Defer this low-volume path. Next try
 retaining verified field slots as unresolved inputs to formal parameters.
+
+### 577 — Transfer from a verified unresolved field
+
+Reuse the exact initializer and isolated-store checks before keeping a
+field as a deferred actual. Exclude class methods, initialization itself,
+dynamic writes and missing slots. Preserve initialization, store coverage
+and field identity as premises. Four-app retries saw 14 reads of 13 field
+slots. None passed the store checks. Graphs, labels and decisions were
+unchanged (1,357 with A, 14 signatures). Defer this small group. The
+next question is whether call contexts excluded before binding can
+supply complete inputs, rather than more leaf-specific retries.

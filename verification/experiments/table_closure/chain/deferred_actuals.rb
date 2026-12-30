@@ -32,6 +32,21 @@ module Chain
       @key,@written,@locals,@rebound = context
     end
 
+    attr_reader :field_transfers, :pending_actuals
+
+    def field_input(expr)
+      id = field(@key,expr.name)
+      checks = (@field_transfers ||= {})
+      checks[id] = :context
+      throw :unknown if @key[1] || @key.last == "initialize" || @dynamic.include?(@key.first)
+      checks[id] = :store
+      init = @initial_fields[id]
+      throw :unknown unless init && init.first.first == @key.first
+      @needs.merge(%i[after_initialization all_stores field_identity])
+      checks[id] = :verified
+      Set[Slot.new(id)]
+    end
+
     def actual_values(expr)
       needs,signatures = @needs.dup,@signatures.dup
       values = catch(:unknown) { super }
@@ -52,6 +67,8 @@ module Chain
         throw :unknown unless write.location.end_offset <= expr.location.start_offset
         expr = write.value
       end
+      (@pending_actuals ||= {})[[expr.location.start_offset,expr.location.end_offset]] = expr.type
+      return field_input(expr) if Prism::InstanceVariableReadNode === expr
       return branch_values(expr) if Prism::IfNode === expr || Prism::UnlessNode === expr ||
         Prism::CaseNode === expr || Prism::ParenthesesNode === expr
       throw :unknown unless Prism::CallNode === expr && @contexts.key?(expr) &&
@@ -74,7 +91,8 @@ module Chain
       true
     end
 
-    def argument_batch(...)
+    def argument_batch(graph,tree,rbs)
+      @initial_fields ||= initializer_writes(graph)
       @deferred = {}
       super
     end

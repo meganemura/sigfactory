@@ -60,4 +60,27 @@ class DeferredActualsTest < Minitest::Test
     assert_nil infer("take(flag ? y : price)",Set[["Shop","price"]])
     assert_nil infer("take(flag ? y : [external])")
   end
+
+  def test_initialized_field
+    methods = %w[initialize take run].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
+    transfer = lambda do |init,extra = "",late = Set.new|
+      tree = Prism.parse("class Shop\n def initialize; #{init}; end\n def take(x); x; end\n def run; take(@cost); end\n #{extra}\nend")
+      assert tree.success?
+      scan = Chain::DeferredActuals.new(table,late)
+      graph = Chain::Graph.new
+      id = "p:::Shop#take(x)"
+      graph.add(id,:pass,stop: :parameter_shape)
+      graph.add("v:::Shop@cost",:write,stop: :complex_store)
+      scan.apply([graph],tree.value,[[7,"/shop.rb",0]],nil).first.rows[id].first
+    end
+    edge = transfer.call("@cost = external")
+    assert_equal "v:::Shop@cost",edge.source
+    assert_includes edge.requires,:after_initialization
+    assert_includes edge.requires,:all_stores
+    assert_nil transfer.call("@cost = external if flag").source
+    assert_nil transfer.call("@cost = external","attr_writer :cost").source
+    assert_nil transfer.call("@cost = external","def reset; @cost = nil; end").source
+    assert_nil transfer.call("@cost = external","",Set[["Shop","initialize"]]).source
+  end
 end
