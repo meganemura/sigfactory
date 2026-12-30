@@ -77,6 +77,12 @@ module Sigfactory
     # : (Prism::CallNode, bool) -> bool
     def call: (Prism::CallNode, bool) -> bool
 
+    # Whether the call runs its block once in this thread, or raises.
+    # `Timeout.timeout` raises where the time runs out.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def once?: (Prism::CallNode) -> bool
+
     # Whether the call itself leaves a status behind, or never comes back.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool

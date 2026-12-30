@@ -149,8 +149,14 @@ module Sigfactory
       inside = step(block.body, given && !(THREADS.match?(node.receiver&.slice.to_s) || LATER.include?(node.name)))
       return asked if node.safe_navigation?
 
-      given || waited || runs?(node) || (ONCE.include?(node.name) && inside && !skips?(block.body))
+      given || waited || runs?(node) || (once?(node) && inside && !skips?(block.body))
     end
+
+    # Whether the call runs its block once in this thread, or raises.
+    # `Timeout.timeout` raises where the time runs out.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def once?(node) = ONCE.include?(node.name) || (node.name == :timeout && %w[Timeout ::Timeout].include?(node.receiver&.slice))
 
     # Whether the call itself leaves a status behind, or never comes back.
     # @rbs node: Prism::CallNode

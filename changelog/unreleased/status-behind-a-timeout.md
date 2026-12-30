@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `$?.success?` behind `Timeout.timeout(10) { Process.wait(pid) }`, which waits for the process or raises.
