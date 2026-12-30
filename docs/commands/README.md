@@ -223,11 +223,11 @@ A finding is confirmed where one of these holds:
 
 | `confirmed_by` | What confirms it |
 | --- | --- |
-| `no_method`, `no_constant` | Nothing in the booted app answers the name: no class, module, or library it loaded or could load, and no text of the app that could give it later |
+| `no_method`, `no_constant` | Nothing in the booted app answers the name: no class, module, or library it loaded or could load, and no text of the app outside its tests defines the name or spells it as a symbol or a string |
 | `no_action` | A route leads to an action that the controller does not have |
-| `no_attribute` | The model has no such column or association, and answers no method of the name |
-| `arguments` | The app's own method, or a library's as the app loaded it, takes fewer arguments than the call gives |
-| `nothing_found` | The code calls a method on what `find_by`, `where(...).first`, or `gets` gives, and nothing around it asks whether something was found |
+| `no_attribute` | The model has no such column or association, and answers no method of the name, and no SQL of the app names it |
+| `arguments` | Every method of that name in the app's own code takes fewer arguments than the call gives |
+| `nothing_found` | The code calls a method on what `find_by`, `where(...).first`, or `gets` gives, nothing around it asks whether something was found, and nothing ahead of it in the method could have made the record or checked for it |
 | `deprecated` | The signature marks the method as deprecated |
 | `signature`, `syntax` | A signature is wrong or does not load, or a file does not parse |
 | `not_checked` | The checker did not read this code |

@@ -27,6 +27,10 @@ class ConfirmedTest < Minitest::Test
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": lending)
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": "def Order.badge = 1\none = Order.new\ndef one.badge = 1\n")
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": "one.define_singleton_method(:badge) { 1 }\n")
+    # A file that runs later may open the class, a class below it, or an object.
+    ["class Later\n  def badge = 1\nend\n", "class << desk\n  def badge = 1\nend\n", "define_method(:badge) { 1 }\n", "refine(Order) { def badge = 1 }\n", "Order.class_eval(\"def badge = 1\")\n",
+     "%w[bad].each { |one| define_method(\"\#{one}ge\") { 1 } }\n", "attr_accessor :badge\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
+    assert_equal "no_method", missing("Order", "badge", text, "app/a.rb": "raise \"no badge here\"\n", "test/a_test.rb": "def badge = 1\n")
   end
 
   def test_a_name_that_a_query_gives
@@ -97,7 +101,13 @@ class ConfirmedTest < Minitest::Test
   end
 
   def test_an_argument_too_many
-    many = ->(text, argument) { by("app/models/desk.rb", *at(text, argument), "Ruby::UnexpectedPositionalArgument", "Unexpected positional argument", "app/models/desk.rb" => text) }
+    many = lambda do |text, argument, held = "class Order\n  def save(one) = one\nend\n"|
+      by("app/models/desk.rb", *at(text, argument), "Ruby::UnexpectedPositionalArgument", "Unexpected positional argument", "app/models/desk.rb" => text, "app/models/order.rb" => held)
+    end
+    call = "class Desk\n  def go(order) = order.save(1, 20)\nend\n"
+    assert_nil many.(call, "20", "class Order\n  def save(one, two = 2) = one\nend\n"), "the signature is behind the def"
+    assert_nil many.(call, "20", "class Order\n  define_method(:save) { |*all| all }\n  def save(one) = one\nend\n")
+    assert_nil many.(call, "20", ""), "no def says how many a library takes"
     assert_equal "arguments", many.("class Desk\n  def go(order) = order.save(1, 20)\nend\n", "20")
     assert_nil many.("class Desk\n  def go(order, *all) = order.save(*all, 20)\nend\n", "20")
     assert_nil many.("class Desk\n  def go = run { save(20) }\nend\n", "20"), "another object may answer"
@@ -121,7 +131,16 @@ class ConfirmedTest < Minitest::Test
      "order = Order.find_by(number: 1)\ncheck!(order)\norder.note", "order = Order.find_by(number: 1)\norder => Order\norder.note"].each do |code|
       assert_nil nils(code), code
     end
-    assert_equal "nothing_found", nils("Customer.create!\nOrder.find_by(number: 1).note"), "a record of another class"
+    # What runs ahead may write the row, leave the method, or check, and a
+    # guard may read the value under another name.
+    ["Customer.create!\nOrder.find_by(number: 1).note", "ensure_order(1)\nOrder.find_by(number: 1).note", "order = Order.find_by(number: 1)\nmissing = order == nil\nreturn if missing\norder.note",
+     "order = Order.find_by(number: 1)\nfound = order\nreturn unless found\norder.note", "return unless Order.find_by(number: 1)\nOrder.where(number: 1).first.note",
+     "ids = Order.where(number: 1).map(&:id)\nreturn if ids.empty?\nOrder.find_by(number: 1).note", "made = Order.new(number: 1)\nmade.save!\nOrder.find_by(number: 1).note",
+     "customer.orders.create!(number: 1)\nOrder.find_by(number: 1).note", "order = Order.find_by(number: 1)\nChecks.present(order)\norder.note",
+     "Order.find_by(number: 1).note if params[:number]"].each { |code| assert_nil nils(code), code }
+    assert_nil nils("Order.find_by(number: 1).note", "  def check = Order.exists?(number: 1)\n"), "another method of the file asks for the record"
+    assert_nil nils("@order = Order.find_by(number: 1)\nreturn unless order\n@order.note", "  attr_reader :order\n"), "a reader of the variable"
+    assert_equal "nothing_found", nils("puts params[:number]\norder = Order.find_by(number: params[:number])\norder.note"), "these write nothing"
     assert_nil nils("Order.find_by(number: 1).note", "  def self.find_by(**) = Order.new\n"), "a method of the app's own"
   end
 
@@ -177,7 +196,7 @@ class ConfirmedTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       open = "app/services/desk.rb:2:40: [error] Type `(::Order | nil)` does not have method `total`\n"
-      sure = "app/services/desk.rb:3:51: [error] Type `(::Customer | nil)` does not have method `name`\n"
+      sure = "app/services/desk.rb:3:45: [error] Type `(::Order | nil)` does not have method `note`\n"
       path = "app/services/desk.rb"
       Probe.write(dir, path, "class Desk\n  def last = Customer.first!.last_order.total\nend\n")
       args = ["check", "--no-baseline", path]
@@ -185,7 +204,7 @@ class ConfirmedTest < Minitest::Test
       assert_equal [0, Shop.not_confirmed(open), "0 diagnostics, 1 not confirmed\n"], [status, out, err]
       assert_equal 1, Shop.sigfactory(dir, *args, "--strict").first
 
-      Probe.write(dir, path, "class Desk\n  def last = Customer.first!.last_order.total\n  def name(email) = Customer.find_by(email: email).name\nend\n")
+      Probe.write(dir, path, "class Desk\n  def last = Customer.first!.last_order.total\n  def text(note) = Order.find_by(note: note).note\nend\n")
       assert_equal [1, "#{sure}\n#{Shop.not_confirmed(open)}", "1 diagnostic, 1 not confirmed\n"], Shop.sigfactory(dir, *args)
       status, out, = Shop.sigfactory(dir, *args, "--json")
       assert_equal [1, [[2, nil], [3, "nothing_found"]]], [status, out.lines.map { JSON.parse(_1).values_at("line", "confirmed_by") }]

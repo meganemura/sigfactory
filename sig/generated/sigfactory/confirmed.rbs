@@ -50,8 +50,7 @@ module Sigfactory
 
     ASKS: Array[Symbol]
 
-    # Methods of a class that make a record or say that one is there.
-    KNOWS: Regexp
+    FORKS: Array[singleton(Prism::Node)]
 
     # Questions of the code whether something is there in this process.
     PRESENCE: Regexp
@@ -59,10 +58,20 @@ module Sigfactory
     # A query over more than the table of its model.
     WIDER: Regexp
 
-    # What may give one object a method that its class does not have.
-    LENT: Regexp
+    # Where a text may define a method by a name it computes.
+    DEFINES: Regexp
 
-    @lent: Set[String]?
+    CODE: Regexp
+
+    LOADS: Regexp
+
+    # Calls that write no row, leave no method, and check nothing, whoever
+    # defines them.
+    QUIET: Array[Symbol]
+
+    @own: Array[String]?
+
+    @made_of: Array[[ String, String ]]?
 
     @all: Hash[String, String]?
 
@@ -131,19 +140,33 @@ module Sigfactory
     # : (String, String, bool, String) -> bool
     def migration?: (String, String, bool, String) -> bool
 
-    # Whether a module of the app has the method, or code gives it to one
-    # object, while some text gives single objects methods.
+    # The texts without the tests, which define nothing for the app's code
+    # and name its methods in their titles.
+    # : () -> Array[String]
+    def own: () -> Array[String]
+
+    # Whether any text of the app defines the name or spells it as a value,
+    # in whatever class. Code can load a file again, mix a module in, refine a
+    # class, or define a method while it runs, and each of these spells the
+    # name somewhere. A misspelled one stands at its call alone.
     # @rbs name: String
     # : (String) -> bool
-    def may_be_lent?: (String) -> bool
+    def spelled?: (String) -> bool
 
-    # The methods that a module's body, or a block that may run on one
-    # object, defines.
+    # Whether a text may define the name out of parts.
+    # @rbs name: String
+    # : (String) -> bool
+    def computed?: (String) -> bool
+
     # @rbs node: Prism::Node
-    # @rbs shared: bool
-    # @rbs found: Set[String]
-    # : (Prism::Node, bool, Set[String]) -> void
-    def lend: (Prism::Node, bool, Set[String]) -> void
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def spells?: (Prism::Node, String) -> bool
+
+    # What stands in front of and behind each part that a text computes, in
+    # the texts that define methods by a name: `"#{kind}_label"`.
+    # : () -> Array[[String, String]]
+    def made_of: () -> Array[[ String, String ]]
 
     # A record answers each name that its query gave a value.
     # @rbs name: String
@@ -167,21 +190,44 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def too_many?: (Diagnostic) -> bool
 
+    # How many positional arguments the def takes, nil for any number.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Integer?
+    def most: (Prism::DefNode) -> Integer?
+
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
     def nothing_found?: (Diagnostic) -> bool
 
-    # Whether the scope makes a record of the class that the value was looked
-    # up in, or asks whether there is one, since the lookup may stand on that.
+    # Whether everything that runs in the scope ahead of the value is known to
+    # write nothing, to leave nothing, and to check nothing. A row that a
+    # method of any name wrote may be the one the lookup finds.
     # @rbs scope: Prism::Node
-    # @rbs found: Prism::Node
+    # @rbs value: Prism::Node
     # : (Prism::Node, Prism::Node) -> bool
-    def known?: (Prism::Node, Prism::Node) -> bool
+    def quiet?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether the call reads a column or an association of some model.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def column?: (Prism::CallNode) -> bool
+
+    # Whether a def of the app has the name.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def replaced?: (Symbol) -> bool
+
+    # Whether the file names the class of the lookup nowhere else, since
+    # another method of the file may ask it for the record first.
+    # @rbs tree: Prism::Node
+    # @rbs lookup: Prism::CallNode
+    # : (Prism::Node, Prism::CallNode) -> bool
+    def once?: (Prism::Node, Prism::CallNode) -> bool
 
     # What a chain of calls starts from.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> String?
-    def root: (Prism::Node?) -> String?
+    # : (Prism::Node?) -> Prism::Node?
+    def root: (Prism::Node?) -> Prism::Node?
 
     # Every node that gives a local or an instance variable of the name a
     # value.
@@ -190,11 +236,6 @@ module Sigfactory
     # @rbs kind: String
     # : (Prism::Node, Symbol, String) -> Array[Prism::Node]
     def writes: (Prism::Node, Symbol, String) -> Array[Prism::Node]
-
-    # @rbs writes: Array[Prism::Node]
-    # @rbs one: bool
-    # : (Array[Prism::Node], one: bool) -> bool
-    def finds_all?: (Array[Prism::Node], one: bool) -> bool
 
     # Whether the call gives nil where nothing is there.
     # @rbs node: Prism::Node

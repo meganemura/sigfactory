@@ -11,13 +11,14 @@ class HegelConfirmedTest < Minitest::Test
   include Hegel::Syntax::Methods
 
   FACTS = Data.define(:denials, :models).new(denials: nil, models: [])
-  PLAIN = ["puts 1", "total = 2", "if ready then puts 3 end", "[1].each { |one| puts one }", "begin; puts 4; rescue IOError; end", "log.info(order)", "note = order.number"].freeze
+  QUIET = ["puts 1", "total = 2", "if params[:ready] then puts 3 end", "begin; puts 4; rescue IOError; end", "other = Customer.find(3)"].freeze
+  PLAIN = (QUIET + ["[1].each { |one| puts one }", "log.info(order)", "note = order.number", "Shelf.fill"]).freeze
   QUESTIONS = ["return if order.nil?", "return unless order", "puts 5 if order && ready", "order&.touch", "raise unless order.present?", "order ||= build", "case order when nil then return end",
                "while order do break end", "puts(order ? 1 : 2)", "order = build", "kept = order || build", "check!(order)", "ready?(order)", "log(order)", "Order.create!(number: 1)", "order => { number: }"].freeze
 
   def test_one_question_ends_the_evidence
     Hegel.test(test_cases: 200) do |tc|
-      before = tc.draw(arrays(sampled_from(PLAIN), max_size: 4))
+      before = tc.draw(arrays(sampled_from(QUIET), max_size: 4))
       after = tc.draw(arrays(sampled_from(PLAIN), max_size: 4))
       assert_equal "nothing_found", evidence(before, after)
 
