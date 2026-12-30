@@ -20,6 +20,10 @@ module Sigfactory
   # `def sh(command) = system(command)`, is such a line where it is called.
   # Any other call may have run none.
   #
+  # Ruby puts nil back into `$?` where it closes a pipe of `popen` whose
+  # process something else waited for. So in a def that opens one and waits
+  # by itself, no status is known behind a `close` or the end of the block.
+  #
   # It is pure: a tree in, the places of its text and what to write there out.
   # It knows Prism and nothing of Steep or files.
   class ChildStatus
@@ -39,10 +43,20 @@ module Sigfactory
     THREADS = /\A(?:::)?(?:Thread|Ractor|Parallel|Async|Concurrent)\b/ #: Regexp
     LATER = %i[async defer post schedule spawn submit].freeze #: Array[Symbol]
 
+    # What runs its parts one after the other.
+    IN_TURN = [
+      Prism::StatementsNode, Prism::ArgumentsNode, Prism::ParenthesesNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::SplatNode, Prism::AssocSplatNode,
+      Prism::ElseNode, Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::MultiWriteNode, Prism::ProgramNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # What may close a pipe: a call by that name, and `popen` with a block.
+    CLOSES = /\bclose(?:_read)?\b|\bpopen\b.*(?:\{|\bdo\b|&)/m #: Regexp
+
     # @rbs @program: Prism::Node
     # @rbs @found: Array[FilteredLists::place]
     # @rbs @defs: Hash[Symbol, Array[Prism::DefNode]]
     # @rbs @running: Hash[Symbol, bool]
+    # @rbs @drops: bool
 
     # Each place is as FilteredLists gives it.
     # @rbs program: Prism::Node
@@ -56,6 +70,7 @@ module Sigfactory
       @found = []
       @defs = {}
       @running = {}
+      @drops = drops?(program)
       waiting = [program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
@@ -77,11 +92,19 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # @rbs ran: bool
     #: (Prism::Node?, bool) -> bool
-    def step(node, ran)
+    def step(node, ran) = passed(node, ran) && !(@drops && !IN_TURN.include?(node.class) && CLOSES.match?(node&.slice.to_s))
+
+    # The same, but for what a pipe that is closed on the way leaves behind.
+    # @rbs node: Prism::Node?
+    # @rbs ran: bool
+    #: (Prism::Node?, bool) -> bool
+    def passed(node, ran)
+      return in_turn(node.compact_child_nodes, ran) if node && IN_TURN.include?(node.class)
+
       case node
       when nil, Prism::DefinedNode, Prism::EmbeddedVariableNode then ran
       when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode
-        in_turn(node.compact_child_nodes, false)
+        within(node) { in_turn(node.compact_child_nodes, false) }
         ran
       when Prism::GlobalVariableReadNode
         read(node) if ran && node.name == :$?
@@ -118,9 +141,6 @@ module Sigfactory
       when Prism::LambdaNode
         step(node.body, ran)
         ran
-      when Prism::StatementsNode, Prism::ArgumentsNode, Prism::ParenthesesNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::SplatNode, Prism::AssocSplatNode,
-           Prism::ElseNode, Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::MultiWriteNode, Prism::ProgramNode
-        in_turn(node.compact_child_nodes, ran)
       else
         # A part of any other node may be left out, as that of `||=` is.
         node.compact_child_nodes.each { step(_1, ran) }
@@ -152,6 +172,21 @@ module Sigfactory
       given || waited || runs?(node) || (once?(node) && inside && !skips?(block.body))
     end
 
+    # @rbs node: Prism::Node
+    #: (Prism::Node) { () -> bool } -> bool
+    def within(node)
+      outer = @drops
+      @drops = drops?(node)
+      answer = yield
+      @drops = outer
+      answer
+    end
+
+    # Whether the code both opens a pipe and waits for a process by itself.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def drops?(node) = node.slice.match?(/\bpopen\b/) && node.slice.match?(/\b(?:wait|wait2|waitpid|waitpid2|waitall|detach)\b/)
+
     # Whether the call runs its block once in this thread, or raises.
     # `Timeout.timeout` raises where the time runs out.
     # @rbs node: Prism::CallNode
@@ -176,7 +211,7 @@ module Sigfactory
         @found = []
         body = own.fetch(0).body
         # A `return` in front of the process is a way past it.
-        @running[node.name] = !skips?(body) && step(body, false)
+        @running[node.name] = !skips?(body) && within(own.fetch(0)) { step(body, false) }
         @found = found
         @running.fetch(node.name)
       end

@@ -16,6 +16,10 @@ module Sigfactory
   # `def sh(command) = system(command)`, is such a line where it is called.
   # Any other call may have run none.
   #
+  # Ruby puts nil back into `$?` where it closes a pipe of `popen` whose
+  # process something else waited for. So in a def that opens one and waits
+  # by itself, no status is known behind a `close` or the end of the block.
+  #
   # It is pure: a tree in, the places of its text and what to write there out.
   # It knows Prism and nothing of Steep or files.
   class ChildStatus
@@ -36,6 +40,14 @@ module Sigfactory
     THREADS: Regexp
 
     LATER: Array[Symbol]
+
+    # What runs its parts one after the other.
+    IN_TURN: Array[singleton(Prism::Node)]
+
+    # What may close a pipe: a call by that name, and `popen` with a block.
+    CLOSES: Regexp
+
+    @drops: bool
 
     @running: Hash[Symbol, bool]
 
@@ -67,6 +79,12 @@ module Sigfactory
     # : (Prism::Node?, bool) -> bool
     def step: (Prism::Node?, bool) -> bool
 
+    # The same, but for what a pipe that is closed on the way leaves behind.
+    # @rbs node: Prism::Node?
+    # @rbs ran: bool
+    # : (Prism::Node?, bool) -> bool
+    def passed: (Prism::Node?, bool) -> bool
+
     # @rbs nodes: Array[Prism::Node]
     # @rbs ran: bool
     # : (Array[Prism::Node], bool) -> bool
@@ -76,6 +94,15 @@ module Sigfactory
     # @rbs ran: bool
     # : (Prism::CallNode, bool) -> bool
     def call: (Prism::CallNode, bool) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) { () -> bool } -> bool
+    def within: (Prism::Node) { () -> bool } -> bool
+
+    # Whether the code both opens a pipe and waits for a process by itself.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def drops?: (Prism::Node) -> bool
 
     # Whether the call runs its block once in this thread, or raises.
     # `Timeout.timeout` raises where the time runs out.
