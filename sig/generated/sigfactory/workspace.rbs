@@ -605,7 +605,8 @@ module Sigfactory
     def each_file: (String, ?Set[String]) { (String, String) -> void } -> void
 
     # The files the checked Ruby files require at their top, by the name
-    # `require` takes.
+    # `require` takes, and the names that only the booted app can place
+    # (CompactNames).
     # @rbs checked: Array[String]
     # : (Array[String]) -> Array[String]
     def own_requires: (Array[String]) -> Array[String]

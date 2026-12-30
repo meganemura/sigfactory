@@ -1,0 +1,49 @@
+# Generated from lib/sigfactory/refusals/compact_names.rb with RBS::Inline
+
+module Sigfactory
+  # In the body of `module Customer::Robot`, `Robot::CallJob` is the CallJob
+  # of `::Robot`: Ruby looks for Robot inside Customer::Robot, and then at the
+  # top, since the body never opens Customer. The checker takes the module for
+  # its own last name, and says that it has no CallJob.
+  #
+  # Which constant Ruby finds there is the booted app's to say (`asked`, and
+  # `Reflect.at_the_top`): one that is nearer may be private, or stand in a
+  # module with no name, and the facts list neither. A body that the app did
+  # not load has no answer, and the refusal stays.
+  #
+  # It is pure: a diagnostic, a text, and the facts in. It knows Prism and
+  # nothing of Steep or files.
+  module CompactNames
+    # What stands between the name and each body around it, innermost first, in
+    # what the app is asked.
+    IN: String
+
+    OPENED: Regexp
+
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    # : (Diagnostic, Facts) { (String) -> String? } -> bool
+    def self.top?: (Diagnostic, Facts) { (String) -> String? } -> bool
+
+    # What the booted app is to say of a text: `Robot::CallJob in
+    # Customer::Robot` for each such name.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.asked: (String) -> Array[String]
+
+    # Each name in a body whose own last name is its first one, with the
+    # question.
+    # @rbs text: String
+    # @rbs &block: (Prism::ConstantPathNode, String) -> void
+    # : (String) { (Prism::ConstantPathNode, String) -> void } -> void
+    def self.misread: (String) { (Prism::ConstantPathNode, String) -> void } -> void
+
+    # Each constant written as a path of plain names, with the classes and
+    # modules whose bodies are around it, outermost first.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (Prism::ConstantPathNode, Array[String]) -> void
+    # : (Prism::Node, Array[String]) { (Prism::ConstantPathNode, Array[String]) -> void } -> void
+    def self.paths: (Prism::Node, Array[String]) { (Prism::ConstantPathNode, Array[String]) -> void } -> void
+  end
+end

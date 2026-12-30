@@ -690,7 +690,7 @@ def self.check_scripts = @check_scripts
     # no lib file of a gem in the app's bundle, one of Rails, and one whose
     # require raises bring none. Each require runs in a child process of its
     # own that cannot reach a database, so what one brings is not taken for
-    # another's.
+    # another's. One that asks where a name stands is answered here.
     # @rbs features: Array[String]
     # @rbs reader: Namespaces
     # @rbs missing: Array[Hash[String, untyped]]
@@ -698,6 +698,8 @@ def self.check_scripts = @check_scripts
     def self.required_constants(features, reader, missing)
       none = [] #: Array[String]
       features.to_h do |feature|
+        next [feature, at_the_top(feature)] if feature.include?(" in ")
+
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next [feature, none] if missing.empty? || spec.nil? || RAILS_GEMS.include?(spec.name) || !Process.respond_to?(:fork)
 
@@ -721,6 +723,27 @@ def self.check_scripts = @check_scripts
         Process.wait(pid)
         [feature, JSON.parse(text)]
       end
+    end
+
+    # Whether Ruby finds a name of two parts or more at the top from a body
+    # that is written with a compact name: `Robot::CallJob in Customer::Robot`
+    # gives `Robot::CallJob` where no body around it has a Robot, and neither
+    # has anything that the innermost one descends from or mixes in. Ruby looks
+    # a bare name up so, private constants and modules with no name included.
+    # @rbs question: String
+    #: (String) -> Array[String]
+    def self.at_the_top(question)
+      path, *names = question.split(" in ")
+      first = path.to_s[/\A\w+/].to_s
+      bodies = names.map { Object.const_get(_1) }
+      found = Object.const_get(first).equal?(bodies.fetch(0).const_get(first)) && bodies.none? { _1.const_defined?(first, false) }
+      return [] unless found && path.to_s.match?(/\A\w+(?:::\w+)+\z/)
+
+      # Read as code reads it, since const_get takes a private one too.
+      Object.class_eval("::#{path}", __FILE__, __LINE__)
+      [path.to_s]
+    rescue Exception # rubocop:disable Lint/RescueException
+      []
     end
 
     # How the app's Rake files run, as asked: the feature that Rake's

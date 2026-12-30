@@ -112,6 +112,7 @@ require_relative "rails/form_writes"
 require_relative "rails/graphql_uses"
 require_relative "rails/conversions"
 require_relative "required_constants"
+require_relative "refusals/compact_names"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "doubts/listed_records"
@@ -1393,11 +1394,12 @@ module Sigfactory
     end
 
     # The files the checked Ruby files require at their top, by the name
-    # `require` takes.
+    # `require` takes, and the names that only the booted app can place
+    # (CompactNames).
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def own_requires(checked)
-      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(Inputs.text(File.join(@root, _1))).keys }.uniq.sort
+      checked.select { Project.ruby?(_1) }.flat_map { |path| (text = Inputs.text(File.join(@root, path))) && [*RequiredConstants.requires(text).keys, *CompactNames.asked(text)] }.uniq.sort
     end
 
     # The class methods and the private methods of the app's files that call
