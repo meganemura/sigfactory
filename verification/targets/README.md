@@ -382,3 +382,8 @@ Record later verification separately. Compare with a run using the previous
 selection procedure under the same budget. Pair this report with
 `bin/typing-origins`, diagnostic and leak checks, and receiver counts.
 A batch gain alone does not establish which declaration caused it.
+
+## Hold the written types to a run
+
+[`held_types/`](held_types/README.md) runs an approved app's tests and counts, place by place, whether the values are of the types written there.
+Places that no value reached are a count of their own.
