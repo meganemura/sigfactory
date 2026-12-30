@@ -634,9 +634,20 @@ module Sigfactory
 
       # The offsets of the reads in the lambdas of a def that may write the
       # variable, and in its blocks that are not known to run at once, since
-      # one may run after that write.
-      # : (String, Prism::DefNode) -> Set[Integer]
-      def later: (String, Prism::DefNode) -> Set[Integer]
+      # one may run after that write. The block of a format runs in one go
+      # before `respond_to` returns, so a guard in it holds for a read in it.
+      # : (String, String, Prism::DefNode) -> Set[Integer]
+      def later: (String, String, Prism::DefNode) -> Set[Integer]
+
+      # The blocks that a controller gives the formats of its `respond_to`, as
+      # `format.html { ... }`.
+      # : (String, Prism::Node) -> Set[Prism::Node]
+      def formats: (String, Prism::Node) -> Set[Prism::Node]
+
+      # The offsets of the reads that a block guards though nothing is known
+      # when it starts.
+      # : (String, String, Prism::BlockNode) -> Set[Integer]
+      def alone: (String, String, Prism::BlockNode) -> Set[Integer]
 
       # Whether the variable is guarded wherever the action renders the page:
       # at each call that does, before it and after it, since a block of

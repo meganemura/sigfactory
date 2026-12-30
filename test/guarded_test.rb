@@ -827,6 +827,31 @@ end
     assert_empty singles("weigh(@box)\n    @box.size if @box", variables: [["::Shelf", "@box", "::Box | false | nil"]])
   end
 
+  # A def that may take the box away runs the block of a format in one go, so
+  # a test in that block still holds for a read in it.
+  def test_a_test_in_the_block_of_a_format_holds_there
+    controller = Sigfactory::Facts::Controller.new(name: "::Shelf", actions: ["pack"], callbacks: [], defined: {})
+    lines = lambda do |body, before: "  def drop = @box = nil\n", controllers: [controller]|
+      text = "class Shelf\n#{before}  def pack\n    weigh(@box)\n    drop\n    #{body}\n  end\nend\n"
+      single = {} #: Hash[[String, String], Set[Integer]]
+      Sigfactory::Guarded.notes({ "shop.rb" => text }, controllers, [["::Shelf", "@box", "::Box | nil"]], single:)
+      single.flat_map { |_, offsets| offsets.map { |at| text.byteslice(at, 9) } }
+    end
+    body = ->(inner, name: "format.rss", more: "") { "respond_to do |format|\n      #{more}\n      #{name} { #{inner} }\n    end" }
+    assert_equal ["@box.size"], lines.(body.("@box.size if @box"))
+    assert_equal ["@box.size"], lines.(body.("if @box && paid?\n @title = \"for \#{@box.size}\"\n end\n render :pack"))
+    assert_equal ["@box.size"], lines.(body.("@box.size if @box", name: "format.any(:html, :rss)"))
+    ["@box.size", "if @box\n drop\n @box.size\n end", "keep { @box.size } if @box", "keep { @box.size if @box }", "-> { @box.size if @box }", "@box.size if @box.nil?"].each { assert_empty lines.(body.(_1)), _1 }
+    # A guard outside the block says nothing in it, since the def may write.
+    assert_empty lines.("return unless @box\n#{body.("@box.size")}")
+    assert_empty lines.(body.("@box.size if @box", name: "keep"))
+    assert_empty lines.(body.("@box.size if @box", more: "format = Keeper.new"))
+    assert_empty lines.(body.("@box.size if @box", name: "format.html.phone"))
+    assert_empty lines.(body.("@box.size if @box"), controllers: [])
+    assert_empty lines.(body.("@box.size if @box"), before: "  def drop = @box = nil\n  def respond_to(&block) = @kept = block\n")
+    assert_empty lines.(body.("@box.size if @box").sub("respond_to", "self.class.respond_to"))
+  end
+
   # No class of the texts says what a module's def finds when it starts, and
   # each may answer the def's calls on self in its own way.
   def test_a_def_of_a_module_is_read_from_its_own_tests

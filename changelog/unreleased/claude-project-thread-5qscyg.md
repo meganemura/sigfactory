@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `@user.name` in the block of a format, as `format.rss { ... }` of `respond_to`, where a test of `@user` in that same block covers it, in an action that may also write `@user`.
