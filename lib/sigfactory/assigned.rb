@@ -303,6 +303,8 @@ module Sigfactory
       # @rbs @fetches_any: bool
       # @rbs @files: Hash[String, String]
       # @rbs @definitions: Array[Redefined::Definition]?
+      # @rbs @definitions_apart: Array[Redefined::Definition]?
+      # @rbs @apart: Hash[String, String]
       # @rbs @action_calls: Set[Symbol]
       # @rbs @any_action: bool
       # @rbs @loud: bool
@@ -401,6 +403,7 @@ module Sigfactory
         # build an object of it as directly as a checked one. A test runs in no
         # app.
         apart = Assigned.run(@library.others).keys.filter_map { |path| (result = others.fetch(0)[path]) && [path, result.value] } + views #: Array[[String, Prism::Node]]
+        @apart = apart.first(apart.size - views.size).to_h { |path, _| [path, @library.others.fetch(path)] } #: Hash[String, String]
         apart.each do |_, tree|
           surveyed(tree)
           allocations(tree, nil)
@@ -541,6 +544,29 @@ module Sigfactory
 
         definitions = (@definitions ||= Redefined.definitions(@files))
         in_sight ? definitions.any? { ClosedWorld.gives?(_1, name.to_s) } : ClosedWorld.may_define?(@files, name.to_s, definitions:)
+      end
+
+      # Whether nothing but the defs written in the bodies of the class, of the
+      # classes above it, and of the ones below it gives an object of these a
+      # method of the name: no alias, macro, or `define_method` does, and no
+      # module that the texts write has one, since any of these classes may
+      # mix it in or have it prepended. A def that a second one replaces
+      # counts as one that is not read. A definition on another class is no
+      # doubt. A file that the check leaves out, as one under lib/ or an
+      # initializer, is asked the same, and no def of it is read. A name that
+      # Enumerable or Comparable gives may run `each` or `<=>` in a class
+      # below, which reads the object.
+      #: (String, Symbol) -> bool
+      def defs_alone?(owner, name)
+        return false if [Enumerable, Comparable].any? { _1.method_defined?(name) }
+
+        related = family(owner).flat_map { chain(_1) }.to_set
+        apart = (@definitions_apart ||= Redefined.definitions(@apart))
+        given = ((@definitions ||= Redefined.definitions(@files)) + apart).select { !_1.singleton && ClosedWorld.gives?(_1, name.to_s) }
+        near = given.reject do |one|
+          one.owners&.all? { |each| @classes.key?("::#{each.delete_prefix("::")}") && !related.include?("::#{each.delete_prefix("::")}") }
+        end
+        (near & apart).empty? && near.all?(&:def) && near.size == related.count { @classes[_1]&.defs&.key?(name) }
       end
 
       # What defined_names gives for a method defined under a name the text
@@ -1966,6 +1992,11 @@ module Sigfactory
       #: (String) -> bool
       def kernel_covered?(klass) = @code.kernel_covered?(klass)
 
+      # Whether the question is about an object that `new` made in sight, for
+      # a finding and for no type.
+      #: () -> bool
+      def in_sight? = @in_sight
+
       # Whether an object of the class may answer a name that nothing defines.
       #: (String) -> bool
       def takes_missing?(klass) = @in_sight ? !reached(klass, :method_missing).empty? : may_define?(:method_missing)
@@ -1974,6 +2005,10 @@ module Sigfactory
       # class or of a class the texts derive from it.
       #: (String, Symbol) -> Array[[String, Def]]
       def reached(klass, name) = @code.family(klass).filter_map { @code.find(_1, name) }.uniq { _1.last.node }
+
+      # Whether the defs that `reached` gives are all that can answer.
+      #: (String, Symbol) -> bool
+      def read_whole?(klass, name) = reached(klass, name).any? && @code.defs_alone?(klass, name)
 
       # The def of the name above the class, where super goes.
       #: (String, Symbol) -> [String, Def]?
@@ -2318,6 +2353,8 @@ module Sigfactory
           step(node.arguments, state)
           :gone
         when Prism::BlockNode, Prism::LambdaNode
+          # The default of a parameter runs ahead of the body.
+          maybe(node.parameters, state)
           step(node.body, state)
           state
         when Prism::SuperNode, Prism::ForwardingSuperNode
@@ -2372,8 +2409,11 @@ module Sigfactory
         return at unless on_self
         return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts) && !@verdict.kernel_covered?(@klass)
 
-        # A helper can call the reader before the first write.
-        @unsettled << node.location if !at && @verdict.reader? && !still?(node)
+        # A helper can call the reader before the first write. Where the
+        # object is one that `new` made in sight, each def is read below, and
+        # a call of the reader in it counts there, as long as no other method
+        # can answer in place of one.
+        @unsettled << node.location if !at && @verdict.reader? && !still?(node) && !(@inline && @verdict.in_sight? && @verdict.read_whole?(@klass, node.name))
         inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
@@ -2414,6 +2454,7 @@ module Sigfactory
       # is not there.
       #: (Prism::CallNode) -> bool
       def still?(node)
+        return @verdict.reached(@klass, :class).empty? && !@verdict.may_define?(:class) if node.name == :class && @verdict.in_sight?
         return false if @verdict.kernel_covered?(@klass) || !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) || (ADDED_TO_KERNEL.include?(node.name) && !@verdict.takes_missing?(@klass)))
 
         @verdict.reached(@klass, node.name).empty? && !@verdict.may_define?(node.name) && !node.block.is_a?(Prism::BlockArgumentNode)
@@ -2459,6 +2500,7 @@ module Sigfactory
         return unless inline.add?(found)
 
         flow = Flow.new(@verdict, @klass, @name, halts: false, inline:, at: klass)
+        flow.run(found.parameters, false)
         flow.run(found.body, false)
         @unsettled.concat(flow.unsettled)
       end

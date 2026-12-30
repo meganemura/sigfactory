@@ -71,7 +71,12 @@ class ResultsTest < Minitest::Test
     assert_equal ["::String"], R.arms(" (( ::String )) ")
     assert_equal ["Array[(Integer | String)]", "nil"], R.arms("(Array[(Integer | String)] | nil)")
     assert_equal ['"a|b"'], R.arms('"a|b"')
-    assert_equal ["^() -> String | nil"], R.arms("^() -> String | nil")
+    # RBS and both checkers put parentheses around a union that a proc gives.
+    assert_equal ["^() -> String", "nil"], R.arms("^() -> String | nil")
+    assert_equal ["^() -> (String | nil)"], R.arms("^() -> (String | nil)")
+    assert_equal ["^(?) -> untyped", "nil"], R.arms("(^ -> untyped | nil)")
+    assert_equal ["Array[^(?) [self: ::Order] -> untyped]"], R.arms("Array[^ [self: ::Order] -> untyped]")
+    assert_equal "(^(?) -> untyped) | nil", R.union(["^ -> untyped", "(^(?) -> untyped | nil)"])
     assert_equal ["Array[Integer]"], R.arms_of_arguments("Array[ Array[Integer] ]")
     assert_equal ["Hash[String, Integer]", "nil"], R.arms_of_arguments("[Hash[String, Integer], nil]")
   end

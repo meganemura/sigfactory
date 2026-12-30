@@ -151,6 +151,13 @@ module Sigfactory
     # : (Integer, Integer) -> Integer
     def moved: (Integer, Integer) -> Integer
 
+    # Each `__method__` in a def, as `to_enum(__method__)`, with the name of
+    # that def, since Ruby gives nil only outside of all of them.
+    # @rbs node: Prism::Node
+    # @rbs around: Prism::DefNode?
+    # : (Prism::Node, ?Prism::DefNode?) -> Array[FilteredLists::place]
+    def method_names: (Prism::Node, ?Prism::DefNode?) -> Array[FilteredLists::place]
+
     # The innermost def, class, or module around a line.
     # @rbs node: Prism::Node
     # @rbs line: Integer
