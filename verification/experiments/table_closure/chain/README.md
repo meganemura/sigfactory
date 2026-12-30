@@ -13047,3 +13047,19 @@ exits using predicates already present in the source. The 222 blocked
 returns containing conditional syntax screen at 607. This is a loose
 upper bound. A repeated call may change value and a stale guard after
 reassignment cannot exclude a branch.
+
+### 139 — Feasible exits
+
+Extend repeated local checks to short circuit expressions, subjectless
+case arms and truth values from literals or product parameter types.
+Keep each product premise. A later write invalidates the old fact.
+An unspecialized pass must account for every explicit return before
+discarding infeasible paths. Of 222 returns, 126 had no removable exit,
+70 had unsupported structure, 21 lacked a host, one lacked definition
+identity and four failed flow analysis. The syntax screen (607) was
+271 above observed coverage. All 336 proofs at cost 392 were unchanged.
+
+For the next exploratory round, 61 paid indexed parameter dispatch
+checks remain. Test whether the same call and destination can be proved
+across sibling formal parameters, retaining caller coverage and every
+unresolved origin. Equal argument types alone do not identify a call.
