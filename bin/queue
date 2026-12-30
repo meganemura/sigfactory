@@ -364,7 +364,7 @@ end
 
       ## Library method
 
-      The cause table names the method, not its owner. The `untyped.jsonl` of a Targets run's `signatures-*` artifact gives the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work, so say so here and close the issue.
+      The cause table names the method, not its owner. On a copy of an app, `sigfactory untyped --json --all` gives the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work, so say so here and close the issue.
 
       ## Nearby contracts
 

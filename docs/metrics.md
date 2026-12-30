@@ -44,7 +44,7 @@ Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCol
 A place keeps its verdict while its file, its diagnostic, its column from the first non-blank character, and the text of its line and the lines on each side stay the same; the line number is not part of it.
 So a line that moved keeps its verdict, and a place whose code changed is `ungraded` until someone grades it again.
 A place in a template at line 0, whose line the template's handler did not give, stands on the text of the whole file.
-To grade, list the ungraded places of a run's `full_check.json` with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, `unsure`, or `asks`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
+To grade, run `full_check.rb` on your own copy of the target (a run publishes no places), list the ungraded places of its output with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, `unsure`, or `asks`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
 
 ### The tests (`check_tests`)
 
@@ -106,7 +106,7 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 | `interface` | The slots with no class whose signature names only the methods the value needs. `typed` leaves them out, and `causes` counts them, since a cause still keeps the class unknown |
 | `by_kind` | `total`, `typed`, and `interface` for each kind: `results`, `parameters`, `ivars` |
 | `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
-| `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), where removing that cause may reveal another one |
+| `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), where removing that cause may reveal another one. A published cause names nothing of the app: every library method with no type counts as one cause, and so does every reason of no known kind. The full table is in `slots.tsv` of a run by hand |
 
 ## E. Refusals (`refusals`)
 
@@ -114,7 +114,6 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 | --- | --- |
 | `refused` | The methods tydy refuses to rename |
 | `by_group` | Those methods by the first group of reasons that applies: no type, a file the checker did not read, a type too wide, a name fixed from outside |
-| `by_reason` | Those methods by each reason tydy gave |
 | `freed_if_one_kind_went_away` | For each kind of reason, the methods that kind alone holds back (`refusal_sets.json`) |
 
 ## F. Code read (`read`)
@@ -207,8 +206,9 @@ without a complete argument check remains in `registry`.
 
 `verified_rbs.rb --methods FILE` also writes `verified-methods.json`, one
 row per method key, after the same Lean check. `coverage.sh` writes it
-beside each count as `NAME-methods.json`, and the Targets run keeps it in
-the `verified-methods-<target>-<part>` artifact only, since it names methods.
+beside each count as `NAME-methods.json`. It names methods, so the Targets
+run publishes the one of the shop alone, in the
+`verified-methods-shop-codetriage` artifact.
 
 | Field | Meaning |
 |---|---|

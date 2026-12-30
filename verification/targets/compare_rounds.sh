@@ -4,7 +4,8 @@
 #   verification/targets/compare_rounds.sh <app> <new folder> <scarp binary>
 # The folder gets steep.json and scarp.json (each run's
 # .sigfactory/results.json), each run's log, diff.txt (results_diff.rb), and
-# summary.json with the counts and the seconds of each run. The run rewrites
+# summary.json with the counts and the seconds of each run. It prints counts
+# alone, since the rest names the app's classes. The run rewrites
 # the app's signatures, so it comes last on the copy.
 set -euo pipefail
 app=${1:?app from gem_app.sh with types from bodies on}
@@ -30,7 +31,6 @@ for checker in steep scarp; do
     bundle exec sigfactory rbs
   ) > "$out/$checker.log" 2>&1
   seconds+=("$(awk "BEGIN { print $(date +%s.%N) - $started }")")
-  tail -n 2 "$out/$checker.log"
   mv "$app/.sigfactory/results.json" "$out/$checker.json"
 done
 ruby "$here/results_diff.rb" "$out/steep.json" "$out/scarp.json" --summary "$out/summary.json" > "$out/diff.txt"
@@ -38,4 +38,3 @@ ruby -rjson -e 'path, steep, scarp = ARGV; summary = JSON.parse(File.read(path))
   summary["seconds"] = { "steep" => steep.to_f.round(1), "scarp" => scarp.to_f.round(1) }
   File.write(path, "#{JSON.pretty_generate(summary)}\n")' "$out/summary.json" "${seconds[@]}"
 echo "rounds: steep ${seconds[0]} s, scarp ${seconds[1]} s, $(wc -l < "$out/diff.txt") differences including reasons"
-head -n 40 "$out/diff.txt"
