@@ -11,6 +11,7 @@ require "open3"
 require "tmpdir"
 require_relative "contracts"
 require_relative "lean_build"
+require_relative "shipped_value"
 
 module Contracts
   module ContractCase
@@ -44,6 +45,15 @@ module Contracts
     end
 
     def contract(name) = Contracts.all.find { _1.name == name } || raise("no contract is named #{name}")
+
+    # Holds the type that the contract gives the gem for the method to what
+    # the conformance saw it give (ShippedValue has the names). Take the
+    # observations from the contract's own table, since `write` stops a run
+    # whose conformance saw another one.
+    # test/shipped_values_test.rb looks for the method's name in this call.
+    def assert_shipped_type_holds(name, method, seen)
+      assert_empty ShippedValue.missed(contract(name).implementation, method, seen), "the type of #{method} does not hold what the conformance saw"
+    end
 
     # The signatures and the report that the contract gives for a run with
     # these signatures before it, these files, and this report of the

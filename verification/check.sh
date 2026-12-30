@@ -117,11 +117,20 @@ compile() {
     fi
   done
   mkdir -p "$(compiled "$1")"
-  LEAN_PATH="$(modules "$1")" lean -o "$(compiled "$1")/$(basename "$1" .lean).olean" "$1"
+  LEAN_PATH="$(modules "$1")" lean -E hasSorry -o "$(compiled "$1")/$(basename "$1" .lean).olean" "$1"
 }
 
+# A file that none imports. Its compiled file goes to a folder that no
+# import reads, for the step `axioms`.
 model() {
-  LEAN_PATH="$(modules "$1")" lean "$1"
+  mkdir -p "$apart/$(dirname "$1")"
+  LEAN_PATH="$(modules "$1")" lean -E hasSorry -o "$apart/${1%.lean}.olean" "$1"
+}
+
+# Whether every proof that Lean accepted stands on Lean's usual axioms.
+# `lean` ends well for an axiom of the file's own, which proves anything.
+axioms() { # FOLDER WHAT
+  find "$1" -name '*.olean' -print0 | xargs -0 lean --run lean/Axioms.lean
 }
 
 # Prints what failed and ends the run.
@@ -157,6 +166,7 @@ lean_kept=$(mktemp -d)
 trap 'rm -r "$lean_kept"' EXIT
 export SIGFACTORY_LEAN_BUILD=$lean_kept
 built=$(bundle exec ruby contracts/lean_build.rb --all) || failed+=("contracts/lean_build.rb --all")
+step axioms "$lean_kept" "the models of the contracts"
 
 # Every *_test.rb under verification/ is a test, and each runs in a process
 # of its own, as when a person runs the one file. A certificate must fail
@@ -188,8 +198,9 @@ together tested <<< "$tests"
 # lean/ and of the other areas. The ones that others import are
 # compiled first, and the import lines say which, so no order is kept here.
 build=$(mktemp -d)
-trap 'rm -r "$build" "$lean_kept"' EXIT
-export build
+apart=$(mktemp -d)
+trap 'rm -r "$build" "$apart" "$lean_kept"' EXIT
+export build apart
 export -f compiled modules model
 models=$(own '*.lean')
 # LeanBuild compiled what a contract's test imports, for that test. Here a
@@ -206,6 +217,8 @@ while IFS= read -r file; do
   fi
 done <<< "$models"
 together model < <(printf '%s\n' "${alone[@]}")
+step axioms "$build" "the files that others import"
+step axioms "$apart" "every other Lean file"
 
 # The conformance model prints its cases, and Ruby answers each as the
 # signatures do.
