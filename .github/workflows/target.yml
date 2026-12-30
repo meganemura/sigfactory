@@ -194,18 +194,6 @@ jobs:
           restore-keys: |
             conformances-${{ inputs.target }}-ruby4.0-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', inputs.target), 'test/fixture/shop/Gemfile.lock', 'verification/lean/lean-toolchain', 'verification/**/*.rb', 'verification/**/*.sh', 'verification/**/*.lean') }}-
             conformances-${{ inputs.target }}-ruby4.0-
-      # The verdicts graded so far on the check with both switches on
-      # (verification/targets/ledger.rb). The token reads this repository
-      # and lives in this step alone, before any of the target's code runs.
-      # Without a ledger, the check KPI says why its places have no verdict.
-      - name: Read the ledger of graded check lines
-        if: inputs.results == 'kept' && matrix.mode == 'shipped-off' && matrix.part == 'gem'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ inputs.target }}
-        run: |
-          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/ledger/$TARGET.jsonl?ref=targets" \
-            > "$RUNNER_TEMP/ledger.jsonl" || rm -f "$RUNNER_TEMP/ledger.jsonl"
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
       # Record the common fixture once per scheduled matrix, on CodeTriage.
@@ -456,7 +444,6 @@ jobs:
           mkdir -p "$carry"
           if [[ -f $RUNNER_TEMP/verified_rbs.json ]]; then cp "$RUNNER_TEMP/verified_rbs.json" "$carry/"; fi
           if [[ -f $RUNNER_TEMP/job-stages.tsv ]]; then extra+=(--stages "$RUNNER_TEMP/job-stages.tsv"); fi
-          if [[ -f $RUNNER_TEMP/ledger.jsonl ]]; then extra+=(--ledger "$RUNNER_TEMP/ledger.jsonl"); fi
           count "$carry/half.json" gem-half "$TARGET" "${extra[@]}"
           public_summary
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

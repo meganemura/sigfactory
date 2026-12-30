@@ -39,7 +39,7 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 | `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
 | `types_from_bodies` | The lines with `infer_types` on. The key keeps the switch's old name, so the history stays one line |
 
-The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
+The ledger (`verification/targets/ledger.rb`) names places of the application, so it is kept in private. The daily run does not read it, and these keys are null there with the reason; a run by hand gives the counts.
 Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. The warning stays in the check.
 A place keeps its verdict while its file, its diagnostic, its column from the first non-blank character, and the text of its line and the lines on each side stay the same; the line number is not part of it.
 So a line that moved keeps its verdict, and a place whose code changed is `ungraded` until someone grades it again.

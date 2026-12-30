@@ -25,7 +25,7 @@ module Kpi
   FAILED = "the run failed, so it has no numbers"
   GEM_FAILED = "the gem's run on the copy failed"
   RENAMABLE_FAILED = "renamable.rb failed on the copy"
-  NO_LEDGER = "the run could not read the ledger of graded check lines"
+  NO_LEDGER = "the findings are graded apart from the daily run"
   BOTH_SWITCHES = "the run did not check the target with both infer_types and check_templates on"
   FULL_FAILED = "the check with both switches on failed"
   TESTS_SWITCH = "the run did not check the target's tests with check_tests on"
