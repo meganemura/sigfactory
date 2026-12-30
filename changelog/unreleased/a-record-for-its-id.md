@@ -1,0 +1,1 @@
+- `sigfactory check` takes a record in the place of its id where a call only asks, as in `Order.where(id: Order.first)`, since Rails reads the id of it. A record of another model is still refused, and so is a record for the id in a write.
