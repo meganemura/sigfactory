@@ -9759,3 +9759,15 @@ slots. None passed the store checks. Graphs, labels and decisions were
 unchanged (1,357 with A, 14 signatures). Defer this small group. The
 next question is whether call contexts excluded before binding can
 supply complete inputs, rather than more leaf-specific retries.
+
+### 578 — Lexical calls in defaults and method exception regions
+
+Index lexical self and independent receivers in parameter defaults and
+method-level begin bodies. Stop at nested scope boundaries, reject
+reflection, and use the restricted block argument path so local writes
+never acquire unjustified dominance. Added 453 begin and 25 parameter
+start offsets. One additional internal formal set contained both true
+(default) and false (explicit). No matching product inventory entry,
+so this is not a confirmed match or a new untyped target. No graph or
+decision change (1,357 with A, 14 signatures). Next use the existing
+graph boolean join for complete argument sets with both truth values.

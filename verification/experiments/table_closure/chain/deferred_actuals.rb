@@ -7,6 +7,36 @@ module Chain
     Slot = Data.define(:source)
     attr_reader :deferred, :installed
 
+    attr_reader :extra_contexts
+
+    # Defaults and method-level rescue/ensure keep lexical self, but
+    # local assignments may not dominate the call. Use the restricted
+    # argument path, which requires independent actual expressions.
+    def index_calls(tree)
+      super
+      @extra_contexts = {}
+      defs.each do |key,ds|
+        next unless ds.one?
+        d = ds.first
+        roots = [d.parameters]
+        roots << d.body if Prism::BeginNode === d.body
+        next if ResponseRoute.nodes(d).grep(Prism::CallNode).any? do |c|
+          %i[eval binding local_variable_set].include?(c.name)
+        end
+        roots.compact.each do |root|
+          queue = [root]
+          queue.each do |node|
+            next if %i[block_node lambda_node def_node class_node module_node singleton_class_node].include?(node.type)
+            queue.concat(node.compact_child_nodes)
+            next unless Prism::CallNode === node && !@contexts.key?(node) && !@block_contexts.key?(node)
+            next unless !node.receiver || Prism::SelfNode === node.receiver || independent_expression?(node.receiver)
+            @block_contexts[node] = [key,Set.new,{}]
+            @extra_contexts[node.location.start_offset] = root.type
+          end
+        end
+      end
+    end
+
     attr_reader :actual_branches
 
     def branch_values(expr)

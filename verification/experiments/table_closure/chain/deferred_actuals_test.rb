@@ -83,4 +83,24 @@ class DeferredActualsTest < Minitest::Test
     assert_nil transfer.call("@cost = external","def reset; @cost = nil; end").source
     assert_nil transfer.call("@cost = external","",Set[["Shop","initialize"]]).source
   end
+
+  def test_defaults_and_exception_regions
+    methods = %w[take run].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
+    run = lambda do |definition|
+      tree = Prism.parse("class Shop\n def take(x); x; end\n def run#{definition}; end\nend")
+      assert tree.success?
+      graph = Chain::Graph.new
+      id = "p:::Shop#take(x)"
+      graph.add(id,:pass,stop: :parameter_shape)
+      scan = Chain::DeferredActuals.new(table,Set.new)
+      scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil)
+      [scan.facts[id],scan.extra_contexts]
+    end
+    assert_equal Set["::Integer"],run.call("(y = take(1)); y").first
+    assert_equal Set["::Integer"],run.call("; work; rescue; take(1); ensure; self.take(2)").first
+    assert_nil run.call("; work; rescue => e; take(e)").first
+    assert_nil run.call("; work; rescue; unknown { take(1) }").first
+    assert_empty run.call("(y = take(1)); binding").last
+  end
 end
