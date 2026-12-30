@@ -41,6 +41,10 @@ module Chain
       end
       final,tail = flow(d.body,env)
       @returns.merge(tail) if final
+      check_exits(d)
+    end
+
+    def check_exits(d)
       throw :unstructured unless ResponseRoute.nodes(d).grep(Prism::ReturnNode).to_set == @seen
     end
 

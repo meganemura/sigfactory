@@ -10038,3 +10038,24 @@ leaving 266 on 389 payments including four app assumptions, with
 218 symbolic results. Replaying the previous payments also gave
 266. The remaining 155 expression-flow targets now have a relaxed
 ceiling of 425. Path splitting must retain every reachable store.
+
+### Branch-sensitive evaluation (round 9)
+
+Run product_paths.rb with the four product_expression.rb tuples.
+Preflight exit coverage, then enumerate conditional, case and
+short-circuit arms. Cache truth only for an unchanged value in the
+same replay. A new write or another unknown expression does not
+inherit that fact. A truthy local excludes exact nil and false on
+that path. Union the proofs for every reachable arm. Reject the
+whole family on overflow (128 paths), never a prefix sample.
+
+The 155 remaining expression targets required 316 replays across
+98 supported bodies, 58 of which split. The first barriers included
+59 unresolved calls, 32 unknown inputs and 28 unsupported scopes.
+No additional complete proofs emerged. The score stayed at 266.
+For the next comparison, grant ideal results but retain at least
+one fresh review per affected target for a dispatch-based approach
+or per method for an entry-based approach. The mandatory-payment
+bounds are 461 across 476 candidate rows and 434 across 218 rows,
+respectively. These are ceilings, with no credit for hypothetical
+answers. A matching method name alone cannot establish dispatch.
