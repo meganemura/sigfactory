@@ -12407,3 +12407,22 @@ free ceiling 494) with input, storage and opaque receivers (113, 481).
 Try recovering implementation identity from the loaded owner, original
 name and pinned location. Never merge distinct alias bodies or assume
 unreadable code. The alternative needs full write and caller coverage.
+
+### Round 107 — recover original provider identity
+
+Of 125 blocked chain returns, ten encountered an alias. Two matched
+owner, side, original name and unique pinned or application body.
+Both later stopped at constant resolution. Reject late definitions,
+different locations, reflective name use and super. Nine targets used
+a verified generated source. Of 39 targets with macro locations, ten
+had explicit provider names in pinned declarations. A provider identity
+can support a charged terminal result but cannot supply an intermediate
+receiver type. All ten still lacked a definition proof.
+
+No new type or incorrect result found. Graph and 392-charge witness
+unchanged at 313, 181 below the optimistic 494. Next compare the 113
+chains stopped by unknown inputs, storage or opaque receivers (free
+ceiling 481) with 89 parameters without visible calls (457). Look for
+concrete receiver unions supported by paid graph prerequisites. Keep
+the full dependency path and reject symbolic values or circular proofs.
+The smaller alternative risks missing external callers.
