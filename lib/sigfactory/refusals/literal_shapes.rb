@@ -16,6 +16,7 @@ require_relative "../passed_blocks"
 require_relative "rescued_locals"
 require_relative "saved_records"
 require_relative "string_streams"
+require_relative "pipe_pids"
 require_relative "temp_paths"
 require_relative "web_addresses"
 require_relative "../trees"
@@ -52,7 +53,7 @@ module Sigfactory
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
   # from the start (LeadingSlices), the rows of a list written out
   # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
-  # (StringStreams), the path of a Tempfile (TempPaths), and the parts of an
+  # (StringStreams), the path of a Tempfile (TempPaths), the process of a pipe (PipePids), and the parts of an
   # address on the web (WebAddresses). The caller hands
   # in what else is to be written, as a value that a test in front of it
   # settles (TestedValues).
@@ -152,6 +153,7 @@ module Sigfactory
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
+      more += PipePids.edits(@program) if PipePids::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
       @edits = edits(reached, more)
     end
