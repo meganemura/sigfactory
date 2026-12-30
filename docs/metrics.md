@@ -29,12 +29,13 @@ a type that is wrong raises the first and lowers the second, and a check that re
 Every place in the application's own code that makes, reads, or binds a value is counted: calls, reads of locals, instance variables, and constants, parameters, names a pattern or a multiple assignment binds, and literals.
 `scarp` lists the places from the text alone, before it looks at a type, so code that the checker skips is still counted ([its rules](https://github.com/meganemura/scarp/blob/main/docs/coverage.md)).
 
-- A place is `typed` where its type holds no `untyped`, `partial` where it says something and holds one (`Array[untyped]`), an `interface` where it names methods and no class, and `untyped` otherwise. Only `typed` counts in the share.
+- A place is `typed` where its type holds no `untyped`, `partial` where it says something and holds one (`Array[untyped]`), an `interface` where it holds the name of one, which names methods and no class, and `untyped` otherwise. Only `typed` counts in the share.
 - Literals and the names of classes are shown apart and never in the share, since the text alone says what each one is.
 - Two shares stand beside it: with class names counted (50.1% in the same run), and without any constant (44.8%).
-- Templates are counted apart, and so is each file that could not be read, with its reason.
+- Templates are left out, with their number beside the share, since the checker reads the Ruby they are compiled to. Each file that could not be read is named.
 - A type can be wrong and still count here. That is what the second number is for.
 
+`sigfactory stats` prints it as `Value coverage`.
 It is another count than [the type slots](#the-type-slots-slots), which are the declarations alone: a method's result, a parameter, an instance variable.
 
 ### Truth

@@ -13,10 +13,19 @@ module Sigfactory
     # or a key of a record (`_Needs_label:`), which only spell it.
     NAME: Regexp
 
+    # The name of any interface: an underscore and a capital letter.
+    ANY: Regexp
+
     STRING: Regexp
 
     # @rbs type: String?
     # : (String?) -> bool
     def self.in?: (String?) -> bool
+
+    # Whether the type holds an interface of any name, as `_ToStr`,
+    # `Array[_Reads]`, or the `_Answers_*` that sigfactory writes too.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.any?: (String?) -> bool
   end
 end

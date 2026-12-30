@@ -125,12 +125,19 @@ Type `(::Order | nil)` does not have method `total`
 
 注文がないときに金額も `nil` でよければ、`customer.last_order&.total` と書きます。これでこの指摘は消えます。`untyped` の値への呼び出しは検査されません。[出力の最後の行](docs/commands/README.ja.md#最後の行の読み方)で型が分かった範囲を確認できます。
 
-`sigfactory stats` を実行すると、検査対象ファイルの型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
+`sigfactory stats` を実行すると、検査対象ファイルの値のカバレッジ、型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
 CI 向けに `--json` オプションも使えます。
 
 ```
 $ bundle exec sigfactory stats
-Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+Value coverage: 52.38% (22/42 places)
+  calls: 12 typed, 1 partial, 9 untyped
+  reads of locals: 5 typed, 1 interface, 5 untyped
+  parameters: 5 typed, 1 interface, 3 untyped
+  with the names of classes: 60.00% (30/50 places); without any constant: 52.38% (22/42 places)
+  not in the share, names of classes: 8 typed
+  not in the share, literals: 11 typed
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 declared places)
   results: 3 class or value, 0 interface, 2 void, 5 untyped
   parameters: 5 class or value, 1 interface, 0 void, 1 untyped
   instance variables: 4 class or value, 0 interface, 0 void, 0 untyped

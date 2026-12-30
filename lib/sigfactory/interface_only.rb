@@ -13,10 +13,18 @@ module Sigfactory
     # The name, alone or after a namespace. Not a symbol (`:_Needs_label`)
     # or a key of a record (`_Needs_label:`), which only spell it.
     NAME = /(?:(?<![\w:])|::)_Needs(?:_\w+)?(?!\w|\s*:)/ #: Regexp
+    # The name of any interface: an underscore and a capital letter.
+    ANY = /(?:(?<![\w:])|::)_[A-Z]\w*(?!\w|\s*:)/ #: Regexp
     STRING = /"(?:\\.|[^"\\])*"/ #: Regexp
 
     # @rbs type: String?
     #: (String?) -> bool
     def self.in?(type) = !type.nil? && type.include?("_Needs") && type.gsub(STRING, '""').match?(NAME)
+
+    # Whether the type holds an interface of any name, as `_ToStr`,
+    # `Array[_Reads]`, or the `_Answers_*` that sigfactory writes too.
+    # @rbs type: String?
+    #: (String?) -> bool
+    def self.any?(type) = !type.nil? && type.include?("_") && type.gsub(STRING, '""').match?(ANY)
   end
 end
