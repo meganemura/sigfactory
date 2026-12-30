@@ -107,7 +107,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 149 #: Integer
+    FORMAT = 150 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -727,7 +727,8 @@ Denials = Data.define(
   :methods, #: Array[Array[String]]
   :types, #: Hash[String, [Array[Integer]?, Array[Integer]?]]
   :constants, #: Array[String]
-  :uncalled #: Array[String]
+  :uncalled, #: Array[String]
+  :templates #: Hash[String, Array[String]?]
 )
 
 class Denials
@@ -736,6 +737,13 @@ class Denials
   # @rbs name: String
   #: (String) -> bool
   def unwritten?(name) = uncalled.include?(name.sub(/[?!=]\z/, ""))
+
+  # Whether the controller finds a template with the name in a folder that an
+  # engine brought, or in one that nobody can list.
+  # @rbs controller: String
+  # @rbs name: String
+  #: (String, String) -> bool
+  def rendered?(controller, name) = !templates.key?(controller) || templates.fetch(controller)&.include?(name) != false
 
   # Whether nothing in the booted app gives an object of the class, or the
   # class itself, the method. A name the app was not asked about is never
@@ -2031,7 +2039,7 @@ end
           sides = self["types"].fetch(name, Array) #: Array[Array[Integer]?]
           [name, [sides[0], sides[1]]] #: [String, [Array[Integer]?, Array[Integer]?]]
         end
-        Denials.new(methods: each("methods") { |row| row.as(Array).map { _1.to_s } }, types: types, constants: names("constants"), uncalled: names("uncalled"))
+        Denials.new(methods: each("methods") { |row| row.as(Array).map { _1.to_s } }, types: types, constants: names("constants"), uncalled: names("uncalled"), templates: self["templates"].as(Hash).to_h { |name, list| [name.to_s, list&.map(&:to_s)] })
       end
 
       # A key that may be absent or null.

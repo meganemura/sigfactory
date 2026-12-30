@@ -398,7 +398,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 149,
+        sigfactory: 150,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -524,7 +524,7 @@ def self.check_scripts = @check_scripts
       files = bundled(root).select { |_, runs| runs }.keys | other_library_files(root)
       texts = Dir.glob("{app,lib,config,db,script}/**/*.{rb,rake}", base: root).sort.filter_map { |path| Inputs.text(File.join(root, path)) if File.file?(File.join(root, path)) }
       texts.concat((facts[:templates] || []).filter_map { _1[:code] })
-      { **Denials.answered(own), constants: Denials.absent(unresolved, files, own), uncalled: Denials.uncalled(texts, files) }
+      { **Denials.answered(own), constants: Denials.absent(unresolved, files, own), uncalled: Denials.uncalled(texts, files), templates: Denials.templates(own, root) }
     end
 
     # The facts that take most of the time of a read, from what every class of
@@ -5038,7 +5038,7 @@ def self.check_scripts = @check_scripts
       from = Pathname(root)
       name = ->(path) { spelled.(Pathname(path).relative_path_from(from).to_s.sub(%r{\A(?!\.\./)}, "./")) } #: ^(String) -> String
       loose = library_folders(root).reject { within.(_1, pinned) || "#{_1}/".start_with?(*own_folders) }
-      required.map(&spelled) | loose.map { "#{name.(_1)}/**/*.rb" } | outside.reject { within.(_1, pinned) }.map(&name)
+      required.map(&spelled) | loose.map { "#{name.(_1)}/**/*.rb" } | outside.reject { within.(_1, pinned) }.map(&name) | loose.map { "#{name.(_1)}/app/views/**/*" }
     end
 
     # The folders of sigfactory itself, which runs beside the app.

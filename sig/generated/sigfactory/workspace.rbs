@@ -591,6 +591,12 @@ module Sigfactory
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
 
+    # The text of each file that is no Ruby and no page that the caller names:
+    # a query, a list of settings, rows of a CSV file.
+    # @rbs pages: Set[String]
+    # : (Set[String]) -> Array[String]
+    def data_texts: (Set[String]) -> Array[String]
+
     # The texts of the app that are no Ruby and may name a class to be run:
     # a schedule, a shell script, a line of a Procfile.
     # : () -> Hash[String, String]

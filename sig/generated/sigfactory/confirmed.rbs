@@ -38,6 +38,9 @@ module Sigfactory
     # library adds.
     TESTS: Regexp
 
+    # Rails copies these files, with ERB in them, and never loads one.
+    COPIED: Regexp
+
     ROUTES: Regexp
 
     DATABASE: Regexp
@@ -50,8 +53,8 @@ module Sigfactory
     # A query over more than the table of its model.
     WIDER: Regexp
 
-    # Where a text may define a method by a name it computes.
-    DEFINES: Regexp
+    # Where a query gives a value a name that no text spells.
+    UNNAMED: Regexp
 
     CODE: Regexp
 
@@ -74,17 +77,23 @@ module Sigfactory
 
     @text: ^(String) -> String?
 
+    @words: Array[String]?
+
+    @data: ^() -> Array[String]
+
     @texts: ^() -> Hash[String, String]
 
     @facts: Facts
 
     # texts gives every text of the app, and is asked for only where a
-    # finding needs it.
+    # finding needs it. data gives the text of each file that is no Ruby, as
+    # a query in a `.sql` file or the keys of a `.yml` one.
     # @rbs facts: Facts
     # @rbs texts: ^() -> Hash[String, String]
+    # @rbs data: ^() -> Array[String]
     # @rbs &text: (String) -> String?
-    # : (Facts, ^() -> Hash[String, String]) { (String) -> String? } -> void
-    def initialize: (Facts, ^() -> Hash[String, String]) { (String) -> String? } -> void
+    # : (Facts, ^() -> Hash[String, String], ^() -> Array[String]) { (String) -> String? } -> void
+    def initialize: (Facts, ^() -> Hash[String, String], ^() -> Array[String]) { (String) -> String? } -> void
 
     # What confirms the finding, nil where nothing does.
     # @rbs diagnostic: Diagnostic
@@ -151,7 +160,13 @@ module Sigfactory
     # : (String) -> bool
     def spelled?: (String) -> bool
 
-    # Whether a text may define the name out of parts.
+    # Whether a file that is no Ruby holds the name as a word.
+    # @rbs name: String
+    # : (String) -> bool
+    def told?: (String) -> bool
+
+    # Whether a text may define the name out of parts. A mark alone is none: the
+    # word in front of it stands in a text, or comes from data (LateMethods).
     # @rbs name: String
     # : (String) -> bool
     def computed?: (String) -> bool
@@ -165,8 +180,9 @@ module Sigfactory
     # : (Prism::Node, String) -> bool
     def spells?: (Prism::Node, String) -> bool
 
-    # What stands in front of and behind each part that a text computes, in
-    # the texts that define methods by a name: `"#{kind}_label"`.
+    # What stands in front of and behind each part that a text computes, as in
+    # `"#{kind}_label"`: such a name can define a method, or be the one that a
+    # query gives a value.
     # : () -> Array[[String, String]]
     def made_of: () -> Array[[ String, String ]]
 

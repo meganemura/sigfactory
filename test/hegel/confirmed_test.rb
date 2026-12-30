@@ -9,7 +9,7 @@ require "sigfactory/confirmed"
 class HegelConfirmedTest < Minitest::Test
   include Hegel::Syntax::Methods
 
-  DENIALS = Sigfactory::Facts::Denials.new(methods: [%w[note]], types: { "Order" => [[0], [0]] }, constants: [], uncalled: %w[nubmer])
+  DENIALS = Sigfactory::Facts::Denials.new(methods: [%w[note]], types: { "Order" => [[0], [0]] }, constants: [], uncalled: %w[nubmer], templates: {})
   FACTS = Data.define(:denials, :models, :route_helpers).new(denials: DENIALS, models: [], route_helpers: [])
   PLAIN = ["order.nubmer", "order.note", "def note = 1", "attr_reader :shelf", "extend Comparable", "%w[a b].each { |one| puts one }", "define_method(:label) { 1 }", "# nubmer", "puts \"numbers\""].freeze
   GIVES = ["def nubmer = 1", "attr_reader :nubmer", "alias nubmer note", "def order.nubmer = 1", "Order.select(\"COUNT(*) nubmer\")", "class_eval \"def nubmer = 1\"", "%w[nub].each { |one| define_method(\"\#{one}mer\") { 1 } }",
@@ -32,6 +32,6 @@ class HegelConfirmedTest < Minitest::Test
     texts = { "app/desk.rb" => "class Desk\n  def go(order) = order.nubmer\nend\n", "app/shelf.rb" => "class Shelf\n#{lines.map { "  #{_1}\n" }.join}end\n" }
     found = Sigfactory::Diagnostic.new(path: "app/desk.rb", line: 2, column: 24, severity: "error", id: "Ruby::NoMethod", message: "Type `::Order` does not have method `nubmer`",
                                        model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::Confirmed.new(FACTS, -> { texts }) { texts[_1] }.by(found)
+    Sigfactory::Confirmed.new(FACTS, -> { texts }, -> { [] }) { texts[_1] }.by(found)
   end
 end

@@ -42,6 +42,8 @@ module Sigfactory
     # The app is booted without its tests, so it does not say what a test
     # library adds.
     TESTS = %r{\A(?:test|spec|features)/} #: Regexp
+    # Rails copies these files, with ERB in them, and never loads one.
+    COPIED = %r{(?:\A|/)generators/(?:.*/)?templates/} #: Regexp
     ROUTES = %r{\Aconfig/routes(?:\.rb\z|/)} #: Regexp
     DATABASE = %r{\Adb/} #: Regexp
     MIGRATION = "ActiveRecord::Migration" #: String
@@ -49,17 +51,19 @@ module Sigfactory
     PRESENCE = /\bdefined\?|\brespond_to\?|_defined\?|\binstance_methods\b|\bRails\.env\b|VERSION\b|\bENV\b|\bRUBY_[A-Z]|\bwin_platform\?/ #: Regexp
     # A query over more than the table of its model.
     WIDER = /(?<!\w)(?:from|with|with_recursive)[ (]|\bjoins\(?\s*["'<]/ #: Regexp
-    # Where a text may define a method by a name it computes.
-    DEFINES = /\bdefine_(?:singleton_)?method\b|_eval\b|_exec\b/ #: Regexp
+    # Where a query gives a value a name that no text spells.
+    UNNAMED = /\bas\s+["'`\\]*#\{[^}]*\}(?!\w)|\.as\(\s*(?![\s:"'])/i #: Regexp
     CODE = /\bdef\b|\battr_|\balias|\bdefine_/ #: Regexp
     VIEWS = /\b(?:append|prepend)_view_paths?\b|\bview_paths?\b|\blookup_context\.prefixes\b|\bpaths\[["']app\/views/ #: Regexp
     # How a controller finds the method of an action.
-    ACTIONS = /\bdef\s+(?:method_for_action|action_missing|action_methods|process(?:_action)?|available_action\?|_find_action_name|action_method\?)/ #: Regexp
+    ACTIONS = /\bActionNotFound\b|\bdef\s+(?:method_for_action|action_missing|action_methods|process(?:_action)?|available_action\?|_find_action_name|action_method\?)/ #: Regexp
     CONDITIONAL_GEMS = /^\s*(?:if|unless|case|install_if|eval_gemfile|eval|instance_eval)\b|^\s*gem\b[^#\n]*\s(?:if|unless|\?)\s/ #: Regexp
     LOADS = /^\s*(?:require\w*|load|autoload|using)\b/ #: Regexp
 
     # @rbs @facts: Facts
     # @rbs @texts: ^() -> Hash[String, String]
+    # @rbs @data: ^() -> Array[String]
+    # @rbs @words: Array[String]?
     # @rbs @text: ^(String) -> String?
     # @rbs @all: Hash[String, String]?
     # @rbs @made_of: Array[[String, String]]?
@@ -67,14 +71,18 @@ module Sigfactory
     # @rbs @late: bool?
 
     # texts gives every text of the app, and is asked for only where a
-    # finding needs it.
+    # finding needs it. data gives the text of each file that is no Ruby, as
+    # a query in a `.sql` file or the keys of a `.yml` one.
     # @rbs facts: Facts
     # @rbs texts: ^() -> Hash[String, String]
+    # @rbs data: ^() -> Array[String]
     # @rbs &text: (String) -> String?
-    #: (Facts, ^() -> Hash[String, String]) { (String) -> String? } -> void
-    def initialize(facts, texts, &text)
+    #: (Facts, ^() -> Hash[String, String], ^() -> Array[String]) { (String) -> String? } -> void
+    def initialize(facts, texts, data, &text)
       @facts = facts
       @texts = texts
+      @data = data
+      @words = nil
       @text = text
       @all = nil
       @made_of = nil
@@ -89,8 +97,8 @@ module Sigfactory
       return "signature" if diagnostic.id.start_with?("RBS::") || diagnostic.id == "Sigfactory::FalseSignature"
       # It says what the checker did not read, and a run that passed over it
       # without a word would look like a check of the whole app.
-      return "not_checked" if diagnostic.id == "Sigfactory::NotChecked"
-      return if diagnostic.path.match?(TESTS) || diagnostic.line.zero?
+      return ("not_checked" unless diagnostic.path.match?(COPIED)) if diagnostic.id == "Sigfactory::NotChecked"
+      return if diagnostic.path.match?(TESTS) || diagnostic.path.match?(COPIED) || diagnostic.line.zero?
 
       case diagnostic.kind
       when "missing_column", "missing_association" then return ("no_attribute" if no_attribute?(diagnostic))
@@ -157,6 +165,9 @@ module Sigfactory
     #: (String, String) -> bool
     def rendered?(type, name)
       return true unless denied?(type, false, "action_missing")
+      # Another environment may define the action.
+      return true if own.any? { |text| text.match?(PRESENCE) && text.match?(/\bdef\s+#{Regexp.escape(name)}\b/) && text.include?("#{type.split("::").last}") }
+
       # The facts hold the templates of the app's own folders alone.
       return true if own.any? { _1.match?(VIEWS) } || all.any? { |path, text| text.match?(ACTIONS) && (path.include?("controllers/") || text.include?("Controller")) }
 
@@ -168,8 +179,12 @@ module Sigfactory
       # library, and then a template of any folder may be the one.
       known = %w[ActionController::Base ActionController::API].include?(above.last) &&
               all.each_value.none? { _1.match?(/(?:\bdef\s+(?:self\.)?|:)(?:local_prefixes|_prefixes|controller_path)\b/) }
+      # An engine brings folders of its own, which the process knows. One in
+      # the app's repository may have gained a file since.
+      return true if @facts.denials&.rendered?(type, name)
+
       folders = above.map { |one| one.delete_suffix("Controller").gsub("::", "/").delete("_").downcase }
-      @facts.templates.any? { |one| File.basename(one.path).start_with?("#{name}.") && (!known || folders.any? { File.dirname(one.path).delete("_").end_with?("/#{_1}") }) }
+      (@facts.templates.map(&:path) | all.keys).any? { |path| File.basename(path).start_with?("#{name}.") && template?(path) && (!known || folders.any? { File.dirname(path).delete("_").end_with?("/#{_1}") }) }
     end
 
     # Whether a line with the name, or a condition of the text, asks the
@@ -236,13 +251,22 @@ module Sigfactory
     #: (String) -> bool
     def spelled?(name)
       own.any? { |text| text.include?(name) && Trees.nodes(Trees.of(text).value).any? { spells?(_1, name) } } ||
-        computed?(name)
+        computed?(name) || told?(name)
     end
 
-    # Whether a text may define the name out of parts.
+    # Whether a file that is no Ruby holds the name as a word.
     # @rbs name: String
     #: (String) -> bool
-    def computed?(name) = made_of.any? { |front, back| (!front.empty? && name.start_with?(front)) || (!back.empty? && name.end_with?(back)) }
+    def told?(name)
+      word = name.sub(/[?!=]\z/, "")
+      (@words ||= @data.call).any? { |text| text.include?(word) && text.match?(/\b#{Regexp.escape(word)}\b/) }
+    end
+
+    # Whether a text may define the name out of parts. A mark alone is none: the
+    # word in front of it stands in a text, or comes from data (LateMethods).
+    # @rbs name: String
+    #: (String) -> bool
+    def computed?(name) = made_of.any? { |front, back| (front.match?(/[a-z]/i) && name.start_with?(front)) || (back.match?(/[a-z]/i) && name.end_with?(back)) }
 
     # Whether code may give an object a method that no text spells.
     #: () -> bool
@@ -267,11 +291,12 @@ module Sigfactory
       end
     end
 
-    # What stands in front of and behind each part that a text computes, in
-    # the texts that define methods by a name: `"#{kind}_label"`.
+    # What stands in front of and behind each part that a text computes, as in
+    # `"#{kind}_label"`: such a name can define a method, or be the one that a
+    # query gives a value.
     #: () -> Array[[String, String]]
     def made_of
-      @made_of ||= own.select { _1.match?(DEFINES) }.flat_map do |text|
+      @made_of ||= own.flat_map do |text|
         Trees.nodes(Trees.of(text).value).flat_map do |node|
           none = [] #: Array[[String, String]]
           next none unless node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
@@ -293,7 +318,7 @@ module Sigfactory
     def selected?(name)
       word = name.delete_suffix("=").delete_suffix("?")
       as = /\bas\s+["'`\\]*#{Regexp.escape(word)}\b|\.as\(\s*[:"']#{Regexp.escape(word)}\b/i
-      all.each_value.any? { _1.match?(as) }
+      all.each_value.any? { _1.match?(as) || _1.match?(UNNAMED) }
     end
 
     # A column or an association that the model lacks. A migration knows

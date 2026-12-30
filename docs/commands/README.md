@@ -223,15 +223,15 @@ A finding is confirmed where one of these holds:
 
 | `confirmed_by` | What confirms it |
 | --- | --- |
-| `no_method`, `no_constant` | Nothing in the booted app answers the name, no file of a gem or of Ruby holds it as a word, and no text of the app outside its tests defines it or holds it in a symbol or a string |
-| `no_action` | A route leads to an action that the controller does not have |
+| `no_method`, `no_constant` | Nothing in the booted app answers the name, no file of a gem or of Ruby holds it as a word, and no text of the app outside its tests defines it or holds it in a symbol or a string, not in parts either. No other file of the app, such as a `.sql` or a `.yml` one, holds it as a word |
+| `no_action` | A route leads to an action that the controller does not have, and no template has its name, in the app or in an engine |
 | `no_attribute` | The model has no such column or association, and answers no method of the name, and no SQL of the app names it |
 | `deprecated` | The signature marks the method as deprecated |
 | `signature`, `syntax` | A signature is wrong or does not load, or a file does not parse |
-| `not_checked` | The checker did not read this code |
+| `not_checked` | The checker did not read this code. A template of a generator does not count |
 | `text` | The project is a gem or another plain project, so there is no booted app to ask. Its findings are not set apart |
 
-Where a method of your app mixes a library's module into an object, or defines a method by a name that comes from data, any object may answer any name. `no_method` then confirms nothing in that app.
+Where a method of your app mixes a library's module into an object, or your app defines a method by a name that comes from data, any object may answer any name. `no_method` then confirms nothing in that app.
 The same holds for `no_method`, `no_constant`, and `no_action` where the bundle on this computer leaves out a gem of the `Gemfile`, such as one of the group `production`: install every group before you run `check`.
 
 Findings in `test/` and `spec/` are never confirmed, but for `signature`, `syntax`, and `not_checked`: the booted app does not hold what a test library adds. The same goes for a request for a type, such as the one for an empty `[]`.

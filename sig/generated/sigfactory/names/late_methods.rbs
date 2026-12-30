@@ -3,8 +3,9 @@
 module Sigfactory
   # Says whether the app's own texts may give an object or a class a method,
   # while the app runs, under a name that no text spells. The booted process
-  # says what its classes answer, and it ran the body of each class, so only
-  # what runs later can add to that:
+  # says what its classes answer, and it ran the body of each class, so what
+  # runs later can add to that, and a body that takes names from data, which may
+  # be other data by now:
   #
   # - a module that is not the app's own is mixed in, since its methods are in
   #   no text of the app
@@ -23,6 +24,13 @@ module Sigfactory
     # Macros of Rails and Ruby that define methods by the names they take, for
     # the class that a method hands them to.
     MACROS: Regexp
+
+    # Where the body of a class may run one of them.
+    BODIES: Regexp
+
+    # Lists of the schema and of the class's own text, which the facts are read
+    # again for.
+    LISTS: Array[Symbol]
 
     CLASSES: Regexp
 
@@ -59,11 +67,30 @@ module Sigfactory
     def brings: (Prism::Node?) -> Array[Prism::Node]
 
     # late says whether the node is in a method. The boot ran the body of each
-    # class.
+    # class. loops holds the calls whose blocks stand around the node there.
     # @rbs node: Prism::Node
     # @rbs late: bool
-    # : (Prism::Node, bool) -> bool
-    def late?: (Prism::Node, bool) -> bool
+    # @rbs loops: Array[Prism::CallNode]
+    # : (Prism::Node, bool, Array[Prism::CallNode]) -> bool
+    def late?: (Prism::Node, bool, Array[Prism::CallNode]) -> bool
+
+    # Whether the body of a class defines a method there by a name that neither
+    # the text nor the schema gives. The boot ran it with the rows and the files
+    # of that time.
+    # @rbs node: Prism::CallNode
+    # @rbs loops: Array[Prism::CallNode]
+    # : (Prism::CallNode, Array[Prism::CallNode]) -> bool
+    def from_data?: (Prism::CallNode, Array[Prism::CallNode]) -> bool
+
+    # Whether the elements of the value stand in the text.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def listed?: (Prism::Node?) -> bool
+
+    # Whether the texts write the constant as a list or a hash.
+    # @rbs name: String
+    # : (String) -> bool
+    def written_list?: (String) -> bool
 
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool

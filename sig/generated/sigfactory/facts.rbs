@@ -1035,12 +1035,14 @@ module Sigfactory
 
       attr_reader uncalled(): Array[String]
 
-      def self.new: (Array[Array[String]] methods, Hash[String, [ Array[Integer]?, Array[Integer]? ]] types, Array[String] constants, Array[String] uncalled) -> instance
-                  | (methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]], constants: Array[String], uncalled: Array[String]) -> instance
+      attr_reader templates(): Hash[String, Array[String]?]
 
-      def self.members: () -> [ :methods, :types, :constants, :uncalled ]
+      def self.new: (Array[Array[String]] methods, Hash[String, [ Array[Integer]?, Array[Integer]? ]] types, Array[String] constants, Array[String] uncalled, Hash[String, Array[String]?] templates) -> instance
+                  | (methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]], constants: Array[String], uncalled: Array[String], templates: Hash[String, Array[String]?]) -> instance
 
-      def members: () -> [ :methods, :types, :constants, :uncalled ]
+      def self.members: () -> [ :methods, :types, :constants, :uncalled, :templates ]
+
+      def members: () -> [ :methods, :types, :constants, :uncalled, :templates ]
     end
 
     class Denials
@@ -1049,6 +1051,13 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> bool
       def unwritten?: (String) -> bool
+
+      # Whether the controller finds a template with the name in a folder that an
+      # engine brought, or in one that nobody can list.
+      # @rbs controller: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def rendered?: (String, String) -> bool
 
       # Whether nothing in the booted app gives an object of the class, or the
       # class itself, the method. A name the app was not asked about is never

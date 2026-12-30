@@ -891,7 +891,7 @@ module Sigfactory
     def confirmed(project, facts, found)
       evidence = {} #: Hash[Diagnostic, String]
       evidence.compare_by_identity
-      rules = Confirmed.new(facts, -> { ruby_texts(project, every: true).merge(@workspace.other_texts(project.checked_files.to_a)) }) { text_of(_1) }
+      rules = Confirmed.new(facts, -> { ruby_texts(project, every: true).merge(@workspace.other_texts(project.checked_files.to_a)) }, -> { @workspace.data_texts(facts.templates.to_set(&:path)) }) { text_of(_1) }
       found.each_with_object(evidence) do |diagnostic, held|
         by = facts.read_from == "text" ? "text" : rules.by(diagnostic)
         next unless by

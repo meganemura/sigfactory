@@ -1363,6 +1363,15 @@ module Sigfactory
       end
     end
 
+    # The text of each file that is no Ruby and no page that the caller names:
+    # a query, a list of settings, rows of a CSV file.
+    # @rbs pages: Set[String]
+    #: (Set[String]) -> Array[String]
+    def data_texts(pages)
+      _ruby, templates, rest = code_files
+      templates.merge(rest, @command_files || {}).reject { |path, _| pages.include?(path) }.values.map(&:scrub)
+    end
+
     # The texts of the app that are no Ruby and may name a class to be run:
     # a schedule, a shell script, a line of a Procfile.
     #: () -> Hash[String, String]

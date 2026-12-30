@@ -8,8 +8,9 @@ require_relative "../trees"
 module Sigfactory
   # Says whether the app's own texts may give an object or a class a method,
   # while the app runs, under a name that no text spells. The booted process
-  # says what its classes answer, and it ran the body of each class, so only
-  # what runs later can add to that:
+  # says what its classes answer, and it ran the body of each class, so what
+  # runs later can add to that, and a body that takes names from data, which may
+  # be other data by now:
   #
   # - a module that is not the app's own is mixed in, since its methods are in
   #   no text of the app
@@ -25,6 +26,11 @@ module Sigfactory
     # Macros of Rails and Ruby that define methods by the names they take, for
     # the class that a method hands them to.
     MACROS = /\A(?:define_\w+|(?:[cm]|config_|class_|thread_[cm])?attr(?:_\w+)?|alias_\w+|delegate(?:_\w+)?|(?:instance_|single_)?delegate|def_(?:instance_)?delegators?|class_attribute|attribute|scope|enum|store_accessor|store|has_\w+|belongs_to|composed_of|serialize|encrypts|normalizes|generates_\w+|accepts_\w+)\z/ #: Regexp
+    # Where the body of a class may run one of them.
+    BODIES = /^\s*(?:define_\w+|\w*attr\w*|alias_\w+|delegate\w*|scope|enum|store\w*|has_\w+|belongs_to|class_attribute|serialize|encrypts|normalizes|composed_of|generates_\w+|accepts_\w+)\b|\b(?:define_method|attr_\w+|attribute|scope|delegate)\b/ #: Regexp
+    # Lists of the schema and of the class's own text, which the facts are read
+    # again for.
+    LISTS = %i[column_names attribute_names columns columns_hash defined_enums reflect_on_all_associations constants instance_methods public_instance_methods].freeze #: Array[Symbol]
     CLASSES = /(?:\A|\.)(?:singleton_class|class)\z|(?:\A|::)[A-Z]\w*\z/ #: Regexp
     EVALS = %i[class_eval module_eval instance_eval class_exec module_exec instance_exec eval].freeze #: Array[Symbol]
     SENDS = %i[send __send__ public_send].freeze #: Array[Symbol]
@@ -45,7 +51,7 @@ module Sigfactory
     end
 
     #: () -> bool
-    def any? = @texts.any? { |text| text.match?(TEXTS) && late?(Trees.of(text).value, false) }
+    def any? = @texts.any? { |text| (text.match?(TEXTS) || text.match?(BODIES)) && late?(Trees.of(text).value, false, []) }
 
     private
 
@@ -76,20 +82,68 @@ module Sigfactory
     end
 
     # late says whether the node is in a method. The boot ran the body of each
-    # class.
+    # class. loops holds the calls whose blocks stand around the node there.
     # @rbs node: Prism::Node
     # @rbs late: bool
-    #: (Prism::Node, bool) -> bool
-    def late?(node, late)
+    # @rbs loops: Array[Prism::CallNode]
+    #: (Prism::Node, bool, Array[Prism::CallNode]) -> bool
+    def late?(node, late, loops)
       case node
-      when Prism::ClassNode, Prism::ModuleNode then late = false
+      when Prism::ClassNode, Prism::ModuleNode
+        late = false
+        loops = [] #: Array[Prism::CallNode]
       when Prism::SingletonClassNode then late ||= !node.expression.is_a?(Prism::SelfNode)
       when Prism::DefNode then late = true
       when Prism::CallNode
         late = false if node.block && node.slice.match?(MADE)
         return true if (late || !node.receiver.nil?) && !node.receiver&.slice.to_s.match?(MADE) && adds?(node)
+        return true if !late && node.receiver.nil? && from_data?(node, loops)
+
+        loops += [node] if node.block
       end
-      node.compact_child_nodes.any? { late?(_1, late) }
+      node.compact_child_nodes.any? { late?(_1, late, loops) }
+    end
+
+    # Whether the body of a class defines a method there by a name that neither
+    # the text nor the schema gives. The boot ran it with the rows and the files
+    # of that time.
+    # @rbs node: Prism::CallNode
+    # @rbs loops: Array[Prism::CallNode]
+    #: (Prism::CallNode, Array[Prism::CallNode]) -> bool
+    def from_data?(node, loops)
+      return false unless DEFINERS.include?(node.name) || node.name.match?(MACROS)
+
+      first = node.arguments&.arguments&.first
+      return false if first.nil? || literal?(first) || listed?(first)
+
+      loops.empty? || loops.any? { !listed?(_1.receiver) }
+    end
+
+    # Whether the elements of the value stand in the text.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def listed?(node)
+      case node
+      when Prism::ArrayNode, Prism::HashNode, Prism::RangeNode, Prism::DefNode then true
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then written_list?(node.slice[/\w+\z/].to_s)
+      when Prism::SplatNode then listed?(node.expression)
+      when Prism::ParenthesesNode then !(body = node.body).nil? && body.compact_child_nodes.all? { listed?(_1) }
+      when Prism::CallNode
+        receiver = node.receiver
+        return LISTS.include?(node.name) if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+        # `Row.pluck(:code)` asks a class, and `NAMES.map(&:to_s)` a list.
+        listed?(receiver)
+      else false
+      end
+    end
+
+    # Whether the texts write the constant as a list or a hash.
+    # @rbs name: String
+    #: (String) -> bool
+    def written_list?(name)
+      writes = @texts.flat_map { |text| text.scan(/(?<![:.\w])#{name}[ \t]*=(?![=~>])\s*[^\s]/) }
+      !writes.empty? && writes.all? { _1.to_s.end_with?("[", "{", "%") }
     end
 
     # @rbs node: Prism::CallNode

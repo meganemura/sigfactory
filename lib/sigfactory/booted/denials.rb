@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../trees"
 
 module Sigfactory
   module Reflect
@@ -22,7 +23,12 @@ module Sigfactory
       # Ruby's own raises, and Active Record's finds the attribute methods,
       # which it defines before the names are read, and `find_by_note`, which
       # the reader leaves open by its name (Confirmed).
-      SETTLED = %w[BasicObject Object Kernel ActiveModel::AttributeMethods ActiveRecord::AttributeMethods ActiveRecord::DynamicMatchers].freeze #: Array[String]
+      SETTLED = %w[BasicObject Object Kernel ActiveRecord::AttributeMethods ActiveRecord::DynamicMatchers].freeze #: Array[String]
+      # Active Model's finds the same, but defines only what the modules that
+      # stood in the class at the time of `attribute` ask for. Active Record's
+      # classes have them all from the start.
+      ATTRIBUTES = "ActiveModel::AttributeMethods" #: String
+      RECORDS = "ActiveRecord::AttributeMethods" #: String
       MIGRATION = "ActiveRecord::Migration" #: String
       # From how many names on one look at every word of a file is faster.
       FEW = 100 #: Integer
@@ -51,7 +57,8 @@ module Sigfactory
         asked.each_key { attribute_methods(_1) }
         objects = {} #: Hash[untyped, Hash[untyped, bool]]
         selves = {} #: Hash[untyped, Hash[untyped, bool]]
-        [objects, selves].each(&:compare_by_identity)
+        open = {} #: Hash[untyped, bool]
+        [objects, selves, open].each(&:compare_by_identity)
         asked.each_key { selves[_1] = above(Reflect.ask(_1, :singleton_class)) }
         # An object can have a method of its own, and a class below the one
         # that the checker names can too, so each class of the process, the
@@ -59,11 +66,13 @@ module Sigfactory
         # below.
         Reflect.modules.each do |mod|
           chain = Reflect.ancestors_of(mod)
+          form = form?(chain)
           chain.each do |one|
             next unless asked.key?(one)
 
             objects[one] ||= above(one)
             chain.each { |each| objects.fetch(one)[each] = true }
+            open[one] = true if form
             # A class of one object has no classes below it to ask.
             next if !(Class === mod) || Reflect.ask(mod, :singleton_class?) || !(Class === one)
 
@@ -72,7 +81,7 @@ module Sigfactory
         end
         types = asked.to_h do |mod, name|
           found = [objects[mod] || above(mod), selves.fetch(mod)].map { |owners| table.of(owners.keys, connection: name == MIGRATION) }
-          [name, [found.first, found.last]] #: [String, [Array[Integer]?, Array[Integer]?]]
+          [name, [(found.first unless open.key?(mod)), found.last]] #: [String, [Array[Integer]?, Array[Integer]?]]
         end
         # In the order of the names, since the order the process holds its
         # classes in changes from boot to boot, and the facts may not.
@@ -80,6 +89,40 @@ module Sigfactory
         at = methods.each_with_index.to_h
         places = ->(found) { found&.map { at.fetch(table.methods.fetch(_1)) }&.uniq&.sort } #: ^(Array[Integer]?) -> Array[Integer]?
         { methods: methods, types: types.transform_values { |object, own| [places.call(object), places.call(own)] } }
+      end
+
+      # Whether an object with these ancestors has the attributes of Active
+      # Model without those of Active Record.
+      # @rbs chain: Array[untyped]
+      #: (Array[untyped]) -> bool
+      def self.form?(chain)
+        names = chain.map { Namespaces::MODULE_NAME.bind_call(_1) }
+        names.include?(ATTRIBUTES) && !names.include?(RECORDS)
+      end
+
+      # The names of the templates that each controller of the app finds in a
+      # folder outside the app's own, as in an engine: Rails runs an action
+      # that no method defines where a template has its name. nil where it
+      # looks in something that is no folder.
+      # @rbs own: Array[String]
+      # @rbs root: String
+      #: (Array[String], String) -> Hash[String, Array[String]?]
+      def self.templates(own, root)
+        return {} unless defined?(ActionController::Metal)
+
+        folder = Object.const_get("ActionView::FileSystemResolver") #: untyped
+        own.each_with_object({}) do |name, found| #$ Hash[String, Array[String]?]
+          klass = resolve(name)
+          next unless Class === klass && Reflect.ask(klass, :<=, ActionController::Metal) && klass.respond_to?(:view_paths)
+
+          paths = (_ = klass).view_paths.to_a #: Array[untyped]
+          found[name] = if paths.all?(folder)
+            outside = paths.map { _1.path.to_s }.reject { _1 == File.join(root, "app/views") }
+            outside.product((_ = klass)._prefixes).flat_map { |path, prefix| Dir.children(File.join(path, prefix)) if File.directory?(File.join(path, prefix)) }.compact.map { _1[/\A[^.]*/].to_s }.uniq.sort
+          end
+        rescue StandardError
+          found[name] = nil
+        end
       end
 
       # The names that no module of the process holds as a constant and no
@@ -123,7 +166,7 @@ module Sigfactory
         called = Set.new #: Set[String]
         spelled = Set.new #: Set[String]
         texts.each do |text|
-          waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+          waiting = [Trees.parse(text).value] #: Array[Prism::Node]
           while (node = waiting.pop)
             case node
             when Prism::CallNode then called << word(node.name)
@@ -252,7 +295,7 @@ module Sigfactory
           return false if Reflect.ask(owner, :instance_method, :method_missing).source_location&.first.to_s.end_with?(LAZY_ROUTES)
 
           name = Namespaces::MODULE_NAME.bind_call(owner)
-          !SETTLED.include?(name) && !(connection && (name == MIGRATION || Reflect.same?(owner, Reflect.ask(Object.const_get(MIGRATION), :singleton_class))))
+          !SETTLED.include?(name) && name != ATTRIBUTES && !(connection && (name == MIGRATION || Reflect.same?(owner, Reflect.ask(Object.const_get(MIGRATION), :singleton_class))))
         rescue NameError
           true
         end

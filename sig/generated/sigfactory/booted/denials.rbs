@@ -20,6 +20,13 @@ module Sigfactory
       # the reader leaves open by its name (Confirmed).
       SETTLED: Array[String]
 
+      # Active Model's finds the same, but defines only what the modules that
+      # stood in the class at the time of `attribute` ask for. Active Record's
+      # classes have them all from the start.
+      ATTRIBUTES: String
+
+      RECORDS: String
+
       MIGRATION: String
 
       # From how many names on one look at every word of a file is faster.
@@ -38,6 +45,21 @@ module Sigfactory
       # @rbs own: Array[String]
       # : (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [Array[Integer]?, Array[Integer]?]] }
       def self.answered: (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]] }
+
+      # Whether an object with these ancestors has the attributes of Active
+      # Model without those of Active Record.
+      # @rbs chain: Array[untyped]
+      # : (Array[untyped]) -> bool
+      def self.form?: (Array[untyped]) -> bool
+
+      # The names of the templates that each controller of the app finds in a
+      # folder outside the app's own, as in an engine: Rails runs an action
+      # that no method defines where a template has its name. nil where it
+      # looks in something that is no folder.
+      # @rbs own: Array[String]
+      # @rbs root: String
+      # : (Array[String], String) -> Hash[String, Array[String]?]
+      def self.templates: (Array[String], String) -> Hash[String, Array[String]?]
 
       # The names that no module of the process holds as a constant and no
       # file of the bundle or of Ruby holds as a word: a gem can wait to be

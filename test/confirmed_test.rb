@@ -12,7 +12,7 @@ class ConfirmedTest < Minitest::Test
     methods: [%w[customer note number save], %w[find_by where], %w[label], %w[add_column create_table execute]],
     types: { "Order" => [[0], [1]], "OrdersController" => [[2], [1]], "OAuthController" => [[2], [1]], "Anything" => [nil, [1]], "ActiveRecord::Migration" => [[3], [1]] },
     constants: %w[Ordr Later],
-    uncalled: %w[badge create_view nubmer unpaid]
+    uncalled: %w[badge create_view nubmer unpaid], templates: { "OrdersController" => %w[sketch], "OAuthController" => [] }
   )
 
   def test_a_method_the_process_lacks
@@ -49,6 +49,31 @@ class ConfirmedTest < Minitest::Test
     assert_nil missing("Order", "total", text, "app/models/order.rb": "Order.select(\"sum(price) AS total\")\n")
   end
 
+  # The word may stand in no Ruby at all, or only in parts.
+  def test_a_name_that_a_query_gives_and_no_text_spells
+    text = "class Desk\n  def go(order) = order.nubmer\nend\n"
+    held = ->(data) { rules(Shop.facts.with(denials: DENIALS), { "app/models/desk.rb" => text }, data).by(diagnostic("app/models/desk.rb", 2, 24, "Ruby::NoMethod", "Type `::Order` does not have method `nubmer`")) }
+    assert_equal "no_method", held.([])
+    assert_equal "no_method", held.(["SELECT 1 AS nubmers"])
+    assert_nil held.(["SELECT 1 AS nubmer"])
+    assert_nil held.(["nubmer: 1\n"]), "a class may define a method for each key"
+    ["Order.select(kinds.map { |one| \"1 AS \#{one}mer\" })\n", "Order.select(\"1 AS nub\#{one}\")\n", "name = \"nub\#{one}\"\n", "Order.select(\"1 AS \#{one}\")\n", "Order.select(price.as(name))\n"].each do |code|
+      assert_nil missing("Order", "nubmer", text, "app/models/order.rb": code), code
+    end
+    ["Order.select(\"1 AS \#{one}_tally\")\n", "Order.select(price.as(\"tally\"))\n"].each { |code| assert_equal "no_method", missing("Order", "nubmer", text, "app/models/order.rb": code), code }
+  end
+
+  # The boot ran the body of a class with the rows and the files of that time.
+  def test_a_class_body_that_defines_methods_from_data
+    text = "class Desk\n  def go(order) = order.badge\nend\n"
+    ["Row.pluck(:code).each { |one| define_method(one) { 1 } }", "YAML.load_file(\"a.yml\").each_key { |one| define_singleton_method(one) { 1 } }", "codes.each { |one| scope one, -> { all } }", "ENV.each_key { |one| define_method(one) { 1 } }", "attr_accessor(*codes)", "attr_accessor(*NAMES)", "NAMES = Row.pluck(:code)\n  attr_accessor(*NAMES)", "Row.all.each { |row| %w[a].each { define_method(row.code) { 1 } } }"].each do |code|
+      assert_nil missing("Order", "badge", text, "app/models/shelf.rb": "class Shelf\n  #{code}\nend\n"), code
+    end
+    ["NAMES = %w[a].freeze\n  NAMES.map(&:to_s).each { |one| define_method(one) { 1 } }", "%w[a b].each { |one| define_method(one) { 1 } }", "{ a: 1 }.each_key { |one| scope one, -> { all } }", "NAMES = [:a]\n  attr_accessor(*NAMES)", "column_names.each { |one| define_method(one) { 1 } }", "delegate :a, to: :b"].each do |code|
+      assert_equal "no_method", missing("Order", "badge", text, "app/models/shelf.rb": "class Shelf\n  #{code}\nend\n"), code
+    end
+  end
+
   def test_a_method_the_code_asks_for
     assert_nil missing("Order", "badge", "class Desk\n  def go(order) = order.respond_to?(:badge) && order.badge\nend\n")
     assert_nil missing("Order", "badge", "class Desk\n  def go(order)\n    if defined?(Badges)\n      order.badge\n    end\n  end\nend\n")
@@ -72,6 +97,15 @@ class ConfirmedTest < Minitest::Test
   end
 
   # Rails renders a template of the action's name where no method has it.
+  def test_an_action_that_is_only_a_template_of_an_engine
+    routes = "Rails.application.routes.draw do\n  resources :orders\nend\n"
+    of = ->(name, texts = {}) { by("config/routes.rb", 2, 2, "Ruby::NoMethod", "Type `::OrdersController` does not have method `#{name}`", { "config/routes.rb" => routes }.merge(texts)) }
+    assert_equal "no_action", of.("edit")
+    assert_nil of.("sketch"), "the process found it"
+    assert_nil of.("edit", "app/controllers/orders_controller.rb" => "class OrdersController\n  if Rails.env.development?\n    def edit = 1\n  end\nend\n"), "another environment has it"
+    assert_nil of.("edit", "engines/desk/app/views/orders/edit.html.erb" => ""), "it was written since"
+  end
+
   def test_an_action_that_is_only_a_template
     routes = "Rails.application.routes.draw do\n  resources :orders\nend\n"
     one = Shop.facts.namespaces.fetch(0)
@@ -276,7 +310,7 @@ class ConfirmedTest < Minitest::Test
     rules(Shop.facts.with(denials: DENIALS), texts.merge(others.transform_keys(&:to_s))).by(diagnostic(path, line, column, id, message))
   end
 
-  def rules(facts, texts) = Sigfactory::Confirmed.new(facts, -> { texts }) { texts[_1] }
+  def rules(facts, texts, data = []) = Sigfactory::Confirmed.new(facts, -> { texts }, -> { data }) { texts[_1] }
 
   def diagnostic(path, line, column, id, message)
     Sigfactory::Diagnostic.new(path: path, line: line, column: column, severity: "error", id: id, message: message, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
