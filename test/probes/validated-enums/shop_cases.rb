@@ -19,8 +19,8 @@ SHOP = {
 }.freeze
 
 CASES = [
-  ["a value it does not name", nil, '"lost"', "ParcelState#label", 'ParcelState.new(status: "lost").label'],
-  ["a number it does not name", nil, "7", "ParcelState#number", "ParcelState.new(total: 7).number"],
+  ["a value it does not name", nil, '"lost"', "ParcelState#label"],
+  ["a number it does not name", nil, "7", "ParcelState#number"],
   ["the change to it", nil, '["pending", "lost"]', "ParcelState#pair"],
   ["one that raises", nil, '"short"', "ParcelState#kept"]
 ].freeze
