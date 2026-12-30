@@ -65,6 +65,26 @@ module Chain
 
     attr_reader :gem_stops
 
+    attr_reader :memo_checks
+
+    # Definition stability says nothing about pre-existing object state.
+    # Only an immediately preceding direct store can replace that unknown.
+    def memo_exits(d,leaf,receiver,span)
+      proof = []
+      rhs = literal_exits(leaf.value,receiver) do |type,call|
+        nested_gem_exit(type,call,proof)
+      end
+      body = d.body.body if Prism::StatementsNode === d.body
+      prior = body[-2] if body && body.last.equal?(leaf)
+      stored = LITERALS[prior.value.type] if Prism::InstanceVariableWriteNode === prior && prior.name == leaf.name
+      known = !rhs.empty? && rhs.all? { |type| Graph.exact?(type) }
+      (@memo_checks ||= {})[span] = [!!stored,known,leaf.value.type]
+      throw :unknown unless stored && known
+      @signatures |= proof
+      @needs << :rbs unless proof.empty?
+      rhs | ([stored] - %w[nil false])
+    end
+
     def nominal_gem_exits(d,call,receiver,params)
       nodes = ResponseRoute.nodes(d)
       span = [call.location.start_offset,call.location.end_offset]
@@ -79,10 +99,12 @@ module Chain
       writes = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
       catch(:unknown) do
         leaves = (nodes.grep(Prism::ReturnNode) + [d.body]).flat_map { |n| alternatives(n) }
-        result = leaves.map do |leaf|
+        result = leaves.flat_map do |leaf|
           next "nil" unless leaf
           stops[span] = leaf.type
-          if Prism::LocalVariableReadNode === leaf
+          if Prism::InstanceVariableOrWriteNode === leaf
+            next memo_exits(d,leaf,receiver,span)
+          elsif Prism::LocalVariableReadNode === leaf
             throw :unknown unless leaf.depth.zero? && !writes.include?(leaf.name)
             mode,value = bindings[leaf.name]
             throw :unknown unless mode == :actual || mode == :default

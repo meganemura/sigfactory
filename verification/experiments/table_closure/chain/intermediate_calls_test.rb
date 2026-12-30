@@ -46,6 +46,12 @@ class IntermediateCallsTest < Minitest::Test
         define_method(:other) { |x| x }
         define_method(:items) { |x| x }; define_method(:items) { |x| x }
         define_singleton_method("items") { |x| flag ? x : nil }
+        def items(x); @a = nil; @a ||= 3; end
+        def items(x); @a = false; @a ||= flag ? 3 : "ok"; end
+        def items(x); @a ||= 3; end
+        def items(x); @a = nil; change; @a ||= 3; end
+        def items(x); @a = nil; @a ||= x; end
+        def items(x); @b = nil; @a ||= 3; end
       SRC
       check = lambda do |line,expr = "shop.items(1)"|
         scan.gem_container([path,line,"items"],Prism.parse(expr).value.statements.body.first)
@@ -55,7 +61,7 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil check.call(2)
       assert_nil check.call(3)
       assert_nil check.call(1,"shop.items")
-      assert_nil check.call(15)
+      assert_nil check.call(21)
       exits = lambda do |line,arg = "1"|
         call = Prism.parse("shop.items(#{arg})").value.statements.body.first
         scan.gem_container([path,line,"items"],call,"::Shop")
@@ -71,6 +77,9 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil exits.call(9,"")
       (10..13).each { |line| assert_nil exits.call(line) }
       assert_equal Set["::Integer","nil"],exits.call(14)
+      assert_equal Set["::Integer"],exits.call(15)
+      assert_equal Set["::Integer","::String"],exits.call(16)
+      (17..20).each { |line| assert_nil exits.call(line) }
 
       run = lambda do |body,late = Set.new|
         table = {"constants"=>["Shop"],"modules"=>{

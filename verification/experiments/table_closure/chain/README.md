@@ -9653,3 +9653,21 @@ new dispatch. All four graphs, 393 decisions and derived sets remained
 unchanged (1,356 with A, 14 signatures). Close the three no-gain signature
 and definition retries. Next investigate the separate 51 memoized exits:
 a known right-hand side alone cannot establish the prior stored value.
+
+### 570 — Prove both sides of memoized gem exits
+
+An immediately adjacent literal write to the same field establishes
+the prior value under ordinary sequential execution. Keep truthy stored
+alternatives and require every RHS result, retaining nested proofs.
+Neither side was established for any of the 51 outer spans. The RHS
+was a begin expression in 47 and a call in four. Expanding begin alone
+cannot clear the missing prior state. The graphs, labels, decisions and
+14 contracts were unchanged from 569.
+
+561–570: A rose from 1,354 to 1,356 (excluding actions 1,082 to 1,084,
+currently untyped 267 to 268). One structural dependency in 561 and one
+concrete Integer matching the product in 563 supplied the gain. Legacy
+stayed at 1,300. The last seven rounds produced no gain. Change the
+question from recognizing more exit syntax to whether complete writer
+sets and independently established initializer facts can prove prior
+state. Definition stability alone cannot justify this inference.
