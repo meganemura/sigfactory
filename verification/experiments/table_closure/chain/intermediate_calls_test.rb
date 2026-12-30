@@ -151,4 +151,32 @@ class IntermediateCallsTest < Minitest::Test
     assert_nil check.call("@a = nil if flag")
     assert_nil check.call("@a = nil","",Set[["Shop","initialize"]])
   end
+
+  def test_inherited_pinned_initializer
+    require "tmpdir"
+    Dir.mktmpdir do |dir|
+      relative = "ruby/3.4.0/gems/shop-1.0/lib"
+      FileUtils.mkdir_p("#{dir}/#{relative}")
+      path = "/runbox/gems/#{relative}/shop.rb"
+      check = lambda do |init,extra = "",late = Set.new|
+        File.write("#{dir}/#{relative}/shop.rb","class Base\ndef initialize; #{init}; end\ndef items; @a ||= 1; end\n#{extra}\nend")
+        table = {"constants"=>["Shop"],"modules"=>{
+          "Shop"=>{"class"=>true,"objects"=>["Shop","Base"],"methods"=>{}},
+          "Base"=>{"methods"=>{"initialize"=>[path,2,"initialize"]}}}}
+        scan = Chain::IntermediateCalls.new(table,late)
+        core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT,gems: dir,pins: Set["shop-1.0"])
+        scan.apply([Chain::Graph.new],Prism.parse("class Shop; end").value,[[2,"/shop.rb",0]],core)
+        scan.instance_variable_set(:@rbs,core)
+        scan.instance_variable_set(:@needs,Set.new)
+        scan.instance_variable_set(:@signatures,[])
+        call = Prism.parse("shop.items").value.statements.body.first
+        scan.gem_container([path,3,"items"],call,"::Shop")
+      end
+      assert_equal Set["::Integer"],check.call("@a = nil")
+      assert_nil check.call("@a = nil","def change; @a = external; end")
+      assert_nil check.call("@a = nil","attr_accessor :a")
+      assert_nil check.call("@a = nil","",Set[["Base","initialize"]])
+      assert_nil check.call("@a = external")
+    end
+  end
 end

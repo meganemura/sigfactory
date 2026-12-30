@@ -9684,3 +9684,17 @@ the app initializer check and one at receiver eligibility. None reached
 the writer check. All four graphs, selections and labels were unchanged
 (1,356 with A, 14 signatures). Next try ancestor lookup with pinned gem
 initializers before leaving this group.
+
+### 572 — Inherited gem initializer lookup
+
+Follow the receiver's recorded ancestors to the pinned initializer and
+require a unique matching body. Check an unconditional first literal write,
+the same-file memo site and competing stores, retaining the separate
+initialization and all-stores premises. Of 51 spans, 50 reached a gem
+initializer but none established the initial value. One receiver was
+ineligible. All four graphs, selections and inferred labels were unchanged
+(1,356 with A, 14 contracts). Close 570–572 with zero gain: neither the
+stored value nor the RHS had adequate evidence. Next revisit structural
+app dependencies from 561, asking whether unresolved receiver inputs can
+be carried as explicit slot dependencies instead of requiring concrete
+values up front.

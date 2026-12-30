@@ -18,7 +18,7 @@ module Chain
         return unless tree.success?
         nodes = ResponseRoute.nodes(tree.value)
         [nodes.grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] },
-         nodes.grep(Prism::CallNode).group_by { |c| (c.block || c).location.start_line }]
+         nodes.grep(Prism::CallNode).group_by { |c| (c.block || c).location.start_line },nodes]
       end
       entries = defs.fetch(info.drop(1),[])
       stops[span] = :definition
@@ -72,16 +72,55 @@ module Chain
     # premises. Include previous executions of the memoizing write itself.
     attr_reader :prior_checks
 
-    def initialized_memo(receiver,name,span)
+    def gem_initial_store(receiver,info,leaf,span)
+      @prior_checks[span] = :gem_pin
+      pair = @rbs.pinned_source(info.first)
+      return unless Array === pair
+      @prior_checks[span] = :gem_definition
+      index,_,nodes = @container_defs&.[](pair.last)
+      unless nodes
+        tree = Prism.parse_file(pair.last)
+        return unless tree.success?
+        nodes = ResponseRoute.nodes(tree.value)
+        index = nodes.grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
+      end
+      ds = index.fetch(info.drop(1),[])
+      return unless ds.one? && Prism::StatementsNode === ds.first.body
+      @prior_checks[span] = :gem_initial_value
+      write = ds.first.body.body.first
+      return unless Prism::InstanceVariableWriteNode === write && write.name == leaf.name
+      value = LITERALS[write.value.type]
+      return unless value
+      @prior_checks[span] = :gem_writers
+      return unless nodes.include?(leaf) && @stores.fetch(leaf.name,[]).empty?
+      return if @dynamic.include?(receiver) || @writers.include?(leaf.name.to_s.delete_prefix("@"))
+      return if nodes.any? do |n|
+        (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval
+          attr_accessor attr_writer instance_variable_set remove_instance_variable].include?(n.name)) ||
+          (n.type.to_s.start_with?("instance_variable_") && n.name == leaf.name &&
+            !(Prism::InstanceVariableReadNode === n) && n != write && n != leaf)
+      end
+      @prior_checks[span] = :gem_verified
+      value
+    end
+
+    def initialized_memo(receiver,leaf,span)
+      name = leaf.name
+
       checks = (@prior_checks ||= {})
       checks[span] = :receiver
       return unless receiver.start_with?("::") && @modules.dig(receiver.delete_prefix("::"),"class")
       checks[span] = :initializer
+      owner = receiver.delete_prefix("::")
+      target,eigen,info = lookup(owner,false,"initialize")
+      if Array === info && !eigen && info.last == "initialize" && info.first.to_s.start_with?("/runbox/gems/")
+        return gem_initial_store(receiver,info,leaf,span)
+      end
+      checks[span] = info == 0 ? :native : :missing unless target && Array === info
       key = [receiver,false,"initialize"]
       ds = defs.fetch(key,[])
       return unless ds.one? && Prism::StatementsNode === ds.first.body
       d = ds.first
-      owner = receiver.delete_prefix("::")
       line = d.location.start_line
       _,file,start = @locations.find { |limit,*| limit >= line }
       return unless file && lookup(owner,false,"initialize") == [owner,false,["/runbox/app#{file}",line-start,"initialize"]]
@@ -105,7 +144,7 @@ module Chain
       prior = body[-2] if body && body.last.equal?(leaf)
       stored = LITERALS[prior.value.type] if Prism::InstanceVariableWriteNode === prior && prior.name == leaf.name
       adjacent = stored
-      stored ||= initialized_memo(receiver,leaf.name,span)
+      stored ||= initialized_memo(receiver,leaf,span)
       known = !rhs.empty? && rhs.all? { |type| Graph.exact?(type) }
       (@memo_checks ||= {})[span] = [!!stored,known,leaf.value.type]
       throw :unknown unless stored && known
