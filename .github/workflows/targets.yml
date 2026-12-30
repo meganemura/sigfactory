@@ -2,10 +2,12 @@ name: Targets
 
 # Three times a day, and by hand, runs verification/targets/run.sh on each
 # target at the commit of main the run starts on, and keeps the numbers:
-# the errors of the last stage, by id and each one with its place, and the
-# untyped calls; then the gem itself on a copy of each target (gem_app.sh
-# and own_results.rb), and what tydy can rename with the signatures of the
-# gem in a clone (renamable.rb). A ticket then names two runs and compares them, instead of
+# the errors of the last stage by id, and the untyped calls; then the gem
+# itself on a copy of each target (gem_app.sh and own_results.rb), and what
+# tydy can rename with the signatures of the gem in a clone (renamable.rb).
+# It keeps counts alone: a line or a name of an application stays on the
+# runner (public_counts.rb), since the branch, the artifacts, and the logs
+# of a public repository are public. A ticket then names two runs and compares them, instead of
 # running a target again in its own container, where one run takes 10 to
 # 20 minutes. Each target runs in a call of target.yml, which keeps its
 # documents on the targets branch as soon as that target's measure ends

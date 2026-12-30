@@ -9,8 +9,8 @@
 #   ruby verification/targets/ledger.rb ungraded <ledger.jsonl> <target> <checkout> <full_check.json>
 #   ruby verification/targets/ledger.rb rekey <ledger.jsonl> <target> <checkout>
 #
-# The ledger lives on the targets branch, one file per target
-# (ledger/<target>.jsonl), and the Targets run reads it. A place is keyed
+# The ledger names places of the application, so it lives outside the
+# public branches, one file per target. A place is keyed
 # by its file, its diagnostic, and the code around it, never by its line
 # number: a line that moved keeps its verdict, and a line that changed, or
 # whose next lines changed, is ungraded again.

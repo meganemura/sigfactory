@@ -158,7 +158,7 @@ class NumbersTest < Minitest::Test
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
       File.write("#{dir}/renamable.log", "tydy failed\n")
       out = IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--renamable", "#{dir}/renamable", "3"], &:read)
-      assert_equal({ "status" => 3, "log" => ["tydy failed"] }, JSON.parse(out)["renamable"])
+      assert_equal({ "status" => 3 }, JSON.parse(out)["renamable"], "the log stays in the job")
       _, status = Open3.capture2e("ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--gem", "#{dir}/own")
       refute status.success?
     end
@@ -207,11 +207,11 @@ class NumbersTest < Minitest::Test
       assert_equal 1, JSON.parse(out).dig("full_check", "status")
       assert_includes err, "parcels: the gem's check with both switches on exited 1"
 
-      File.write("#{dir}/run.log", "premise stopped: a body that is not on the list\nobserved: a note\nobserved: another note\nexit 1: the run\n")
+      File.write("#{dir}/run.log", "premise stopped: cookies_conformance: actionpack lib/action_dispatch/jar.rb ActionDispatch::Jar#read@0: Parcel::Jar is prepended\nobserved: a note\nobserved: another note\nexit 1: sigfactory abcdef0, parcels abcdef01\n")
       out, err, status = Open3.capture3(*command, "1", "--full-check", "#{dir}/full_check.json", "0", "--require-numbers")
       refute status.success?
       assert_equal 1, JSON.parse(out)["status"]
-      assert_includes err, "parcels: run.sh exited 1: premise stopped: a body that is not on the list / exit 1: the run"
+      assert_includes err, "parcels: run.sh exited 1: premise stopped: cookies_conformance: actionpack lib/action_dispatch/jar.rb ActionDispatch::Jar#read@0 / exit 1: sigfactory abcdef0, parcels abcdef01"
       refute_includes err, "observed", "a note stops nothing"
       refute_includes err, "both switches", "the gem's numbers stand apart from the pipeline's"
     end
@@ -252,7 +252,7 @@ class NumbersTest < Minitest::Test
   
       other = numbers(RunFolder.write("#{dir}/other", last: [FIRST, SECOND], untyped: 12))
       differences = Numbers.same_pipeline(kept, other)
-      assert_equal %w[errors errors_by_id lines], differences.map { _1.split(":").first }
+      assert_equal %w[errors errors_by_id lines_digest], differences.map { _1.split(":").first }
       File.write("#{dir}/kept.json", JSON.generate(kept))
       File.write("#{dir}/fresh.json", JSON.generate(fresh))
       File.write("#{dir}/other.json", JSON.generate(other))
@@ -295,7 +295,7 @@ class NumbersTest < Minitest::Test
       documents.reverse_each { KeepRuns.keep("#{dir}/apart", "2026-12-15T0300Z-abcdef0", [_1]) }
       files = ->(root) { Dir.glob("**/*", base: root).sort.to_h { [_1, File.file?("#{root}/#{_1}") && File.read("#{root}/#{_1}")] } }
       assert_equal files.("#{dir}/once"), files.("#{dir}/apart")
-      assert_equal KeepRuns.row(documents.first), JSON.parse(File.read("#{dir}/apart/index.json")).first["targets"]["parcels"]
+      assert_equal KeepRuns.row(PublicCounts.of(documents.first)), JSON.parse(File.read("#{dir}/apart/index.json")).first["targets"]["parcels"]
     end
   end
 

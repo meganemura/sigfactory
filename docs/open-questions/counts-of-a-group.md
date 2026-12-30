@@ -27,7 +27,7 @@ Measured at 060a506b3 on 2026-12-23, with types from bodies and interfaces on, a
 | Campfire | 1,012 to 1,012 |
 
 Writebook was not measured; its one `group` is followed by `distinct`, which the class left untyped.
-In Lobsters two more variables hold such a count, and a line of `lib/tasks/migrate.rake` that may write any variable keeps them untyped.
+In Lobsters two more variables hold such a count, and a line of a Rake task that may write any variable keeps them untyped.
 
 ## What would settle it
 

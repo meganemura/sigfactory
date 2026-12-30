@@ -25,4 +25,8 @@ class AnyInstanceContractTest < Minitest::Test
       assert_raises(RuntimeError) { written("any_instance", text: "", sources: SOURCES, seen: SEEN.merge(key => false)) }
     end
   end
+
+  def test_the_shipped_type_holds_what_the_conformance_saw
+    assert_shipped_type_holds "any_instance", "Mocha::ClassMethods#any_instance", [SEEN[:proxy]]
+  end
 end

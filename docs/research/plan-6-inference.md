@@ -84,7 +84,7 @@ The local app bundle targeted x86_64-linux-gnu.
 The single positional gain on GithubUrlFromBasePathLine covered only
 `line`. GitBranchnameGenerator gained both required keyword inputs.
 For that constructor the last round rejected four unresolved sites and
-kept the resolved call at app/controllers/doc_methods_controller.rb:12.
+kept the one resolved call, in a controller.
 Both inputs there are String or nil. The instrumented run produced the
 same generated RBS tree as the ordinary enabled run.
 
@@ -128,7 +128,7 @@ trace must each match a source occurrence by path, line and arguments.
 uses both [ArgumentBinding](../../verification/lean/ArgumentBinding.lean)
 and [NewBinding](../../verification/lean/NewBinding.lean). Lean checks
 the actual list produced by the scan. Both filters select only
-app/controllers/doc_methods_controller.rb:12 among 45 sites. Adding a
+that controller's call among 45 sites. Adding a
 second matching occurrence after the digest check breaks both singleton
 equalities even if the trace stays unchanged.
 
@@ -219,7 +219,7 @@ The recorded run settled in five rounds. One key is verified and 17,287
 are unchecked in this scope. The report uses the same key convention as
 VerifiedMethods. Its in_scope field denotes contract scope, so it is false
 even for this inferred constructor. The compact record retains the totals,
-the verified row, assumptions and digests. Keep these counts separate
+the theorem, assumptions and digests. Keep these counts separate
 from the base Writer and Shop metrics. Next test a second constructor
 without hard-coding its name in the theorem.
 

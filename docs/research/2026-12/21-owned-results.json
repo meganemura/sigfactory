@@ -16,26 +16,13 @@
         "receivers": {
           "total": 0,
           "conditional_ownership": {},
-          "unresolved": {}
+          "unresolved": 0
         },
         "app": "codetriage",
         "files": 70,
         "calls": 1,
         "skipped": {},
-        "candidates": [
-          {
-            "method": "branchname",
-            "line": 11,
-            "status": "verified_change",
-            "match_codepoint": 45,
-            "file": "app/models/git_branchname_generator.rb",
-            "sha256": "b1de48776ff8edf91207a194950ff51073cda2a2cbb8514fb6fc9f57c97178d5",
-            "edit": {
-              "byte_offset": 323,
-              "insert": "!"
-            }
-          }
-        ]
+        "candidates": 1
       },
       {
         "receivers": {
@@ -43,10 +30,7 @@
           "conditional_ownership": {
             "gsub": 3
           },
-          "unresolved": {
-            "[]": 2,
-            "email_address": 1
-          }
+          "unresolved": 3
         },
         "app": "campfire",
         "files": 190,
@@ -57,7 +41,7 @@
           "unresolved_result": 3,
           "no_match_proof": 3
         },
-        "candidates": []
+        "candidates": 0
       },
       {
         "receivers": {
@@ -70,14 +54,7 @@
             "join": 1,
             "regexpText": 2
           },
-          "unresolved": {
-            "hat": 1,
-            "to_s": 2,
-            "username": 1,
-            "quote_string": 1,
-            "markeddown_description": 1,
-            "parameterize": 1
-          }
+          "unresolved": 7
         },
         "app": "lobsters",
         "files": 139,
@@ -87,71 +64,17 @@
           "unresolved_result": 7,
           "no_match_proof": 5
         },
-        "candidates": [
-          {
-            "method": "title=",
-            "line": 1001,
-            "file": "app/models/story.rb",
-            "sha256": "5890f4292b35313b4af138340d70dc91de0772be1bb894213c6cce474d3dbbaa",
-            "edit": {
-              "byte_offset": 32918,
-              "insert": "!"
-            },
-            "status": "verified_change",
-            "theorem": "Owned.change",
-            "scope": "expression_contents",
-            "assumes": "String#strip",
-            "match": "punctuationEnd"
-          },
-          {
-            "method": "username_regex_s",
-            "line": 44,
-            "file": "app/models/username.rb",
-            "sha256": "5bb91cdee359c4184c573372a78443606a3141030858b33eac1324865a8d87a9",
-            "edit": {
-              "byte_offset": 1281,
-              "insert": "!"
-            },
-            "status": "verified_change",
-            "theorem": "Owned.change",
-            "scope": "expression_contents",
-            "assumes": "Regexp#to_s",
-            "match": "regexpWrapper",
-            "dependency": {
-              "file": "app/models/concerns/username_attribute.rb",
-              "sha256": "f1549a0f9377a0098f6add4b99d0d5bdb68802304c22340fda8508488d1ce348",
-              "constant": "UsernameAttribute::VALID_USERNAME"
-            }
-          },
-          {
-            "method": "username_regex_html",
-            "line": 48,
-            "file": "app/models/username.rb",
-            "sha256": "5bb91cdee359c4184c573372a78443606a3141030858b33eac1324865a8d87a9",
-            "edit": {
-              "byte_offset": 1378,
-              "insert": "!"
-            },
-            "status": "verified_change",
-            "theorem": "Owned.change",
-            "scope": "expression_contents",
-            "assumes": "Regexp#to_s",
-            "match": "regexpWrapper",
-            "dependency": {
-              "file": "app/models/concerns/username_attribute.rb",
-              "sha256": "f1549a0f9377a0098f6add4b99d0d5bdb68802304c22340fda8508488d1ce348",
-              "constant": "UsernameAttribute::VALID_USERNAME"
-            }
-          }
-        ]
+        "candidates": 3,
+        "candidates_by_match": {
+          "punctuationEnd": 1,
+          "regexpWrapper": 2
+        }
       },
       {
         "receivers": {
           "total": 1,
           "conditional_ownership": {},
-          "unresolved": {
-            "email_address": 1
-          }
+          "unresolved": 1
         },
         "app": "writebook",
         "files": 117,
@@ -161,7 +84,7 @@
           "local_receiver": 1,
           "unresolved_result": 1
         },
-        "candidates": []
+        "candidates": 0
       }
     ]
   }

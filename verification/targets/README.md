@@ -114,7 +114,7 @@ These counts exclude other failures in `gem.untyped_calls` and do not trace a va
 It also runs `renamable.rb` on a clone with the gem’s signatures, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
 Every document also holds `stages`, the seconds of each step of the run in order (`stages.tsv` in the output folder: the preparing in `run.sh`, then each step of `pipeline/run.sh`, a conformance and a certificate each its own step; then each step of the job after run.sh, such as `job: gem_app`, `job: rename`, `job: renamable`, and `job: unresolved`), and `conformances_reused`, how many conformances gave back a kept result in place of running.
-Last, it checks the copy with both `infer_types` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
+Last, it checks the copy with both `infer_types` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The ledger of graded check lines (`ledger.rb`) names places of the application, so it is private and the job does not read it: a run by hand with `numbers.rb --ledger FILE` gives each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
 
 A grader reads the code before a verdict, and the ledger keeps why in `cause`.
 A line that refuses a call on a value that may be `nil` is false only where the application states that the value is there.
@@ -130,10 +130,12 @@ ruby verification/targets/slots.rb app/.sigfactory/results.json /tmp/slots
 It also holds `kpi`, the numbers [docs/metrics.md](../../docs/metrics.md) defines, and `keep_runs.rb` copies them into the target's row of `index.json`.
 A main run also adds one line to `kpi.jsonl` on the branch, which is never trimmed: the run, the sigfactory commit, and each target's status and KPIs. Each target's measure keeps its document alone, so the run's line is written again from every document the run holds. The pages workflow draws the dashboard from it.
 The job keeps the conformance results (`dependencies/conformance_cache.rb`) in a folder that each run restores and saves with `actions/cache`, and removes the ones no run gave back in seven days.
-The first scheduled run of the day also runs `run.sh` on each target with no kept result, in a job beside the usual one, and the keep job fails when the two disagree on any number of the pipeline (`numbers.rb same`): the status, the last stage, its errors with their places, and the untyped calls.
+The first scheduled run of the day also runs `run.sh` on each target with no kept result, in a job beside the usual one, and the keep job fails when the two disagree on any number of the pipeline (`numbers.rb same`): the status, the last stage, its errors (counted by id, with a digest of their places), and the untyped calls.
 The documents are an artifact of the workflow run, and `keep_runs.rb` keeps the last twenty runs on the `targets` branch: `runs/<run>/<target>.json`, `index.json`, and `README.md`, a table of the runs.
+The artifacts, the logs, and the branch of a public repository are public, so a run hands on counts alone: `public_counts.rb` lists what may pass, and anything else stays on the runner and goes with it. A place in an app, a message of the checker, a refused method, and a reason that names a method are never published. To read those, run the step by hand on your own copy of the target (`gem_app.sh`, then `full_check.rb`, `slots.rb`, or `renamable.rb`).
+A commit from before `public_counts.rb` does not count its own files this way, so its run stops with no numbers. Measure such a commit by hand.
 Each target is a call of `.github/workflows/target.yml`, whose publish job keeps that target's document and its line of the index as soon as the target's own measure ends (`keep.sh`), so CodeTriage's numbers do not wait for Lobsters'.
-In the usual setting two jobs measure a target at once from the same prepared copy, one running the pipeline and one the gem on a copy of the target, and a numbers job joins their folders into the document one job used to write, so a target's numbers come when the slower of the two ends.
+In the usual setting two jobs measure a target at once from the same prepared copy, one running the pipeline and one the gem on a copy of the target. Each counts its own files (`numbers.rb pipeline-half` and `gem-half`), and a numbers job joins the two counts into the target's document (`numbers.rb join`), so a target's numbers come when the slower of the two ends.
 A push that the branch refuses takes the new tip and keeps the document again, up to ten times, and is never forced.
 The run's name, such as `2026-12-15T1337Z-6511ab9`, is the time the run started and the measured commit.
 The keep job runs last and does what needs every target: the table on the run's page, the branch run against main, and `numbers.rb same`.
@@ -145,7 +147,7 @@ gh api 'repos/{owner}/{repo}/contents/index.json?ref=targets' --jq .content | ba
 gh api 'repos/{owner}/{repo}/contents/runs/<run>/lobsters.json?ref=targets' --jq .content | base64 -d
 ```
 
-The run before a change is the baseline; the new errors of the change itself are still read from its own run.
+The run before a change is the baseline.
 
 To wait for one target of a run you dispatched, give the Actions run id and the target:
 
@@ -189,14 +191,9 @@ git worktree add /tmp/kept FETCH_HEAD
 ruby verification/targets/compare.rb /tmp/kept/branches/<ref>/<run> /tmp/kept/runs/<main run>
 ```
 
-For each target both runs hold, it prints the gem's check lines and untyped calls, every check line that one run alone has, the methods tydy can rename (all asked, and those whose name nothing outside fixes), the refusals by reason, and the errors of the pipeline's last stage that one run alone has.
+For each target both runs hold, it prints the gem's check lines and untyped calls, the methods tydy can rename (all asked, and those whose name nothing outside fixes), and the ids of the check lines and of the pipeline's errors whose count moved.
+Two documents that you wrote yourself with their lines also give every line that one run alone has.
 A failed run is named with its exit status, in place of counts.
-
-Each run also keeps, for 7 days, an artifact `blockers-<target>` with `blockers.jsonl`, every refused method with its reasons, which the documents only count:
-
-```sh
-gh run download <run id> -n blockers-lobsters -D /tmp/blockers-lobsters
-```
 
 ## Writebook
 
@@ -221,9 +218,9 @@ It loads the schema into SQLite in the test copy. The schema load needs no Redis
 `renamable.rb` asks about each distinct method defined under `app/` and `lib/`. It deals the methods out to one tydy process a processor (`--workers N` sets how many), each answering every Nth method, and merges their answers into `refs/` in the order the methods were found; it stops when an answer is missing or comes twice. Tydy searches the checked files and also the Ruby files and templates Git lists, including untracked files Git does not ignore. The old portable folder left out files outside the check.
 
 The first share counts every method asked about. The second drops names fixed by an outside use, including routes among the assumptions. A refusal counts once under the first reason that applies (missing type, unchecked file, interface, fixed name, other). Folder and interface counts include all blockers, once per method per folder or interface. Template lines count blockers.
-The job artifact `free_refusals.json` counts each refused free name once by the first blocker in the first matching group. It names the source of a missing type or the folder of an unread file and keeps up to three examples per group. Failed queries count separately. The `places` map keeps every blocker for each refused free method as `[path, line, reason, source, fix]`. The source is where the receiver lost its type or the reason with names removed. Group all the places for one method to see whether one fix clears them all. The published summary omits examples and places.
+`free_refusals.json`, in the output folder of `renamable.rb`, counts each refused free name once by the first blocker in the first matching group. It names the source of a missing type or the folder of an unread file and keeps up to three examples per group. Failed queries count separately. The `places` map keeps every blocker for each refused free method as `[path, line, reason, source, fix]`. The source is where the receiver lost its type or the reason with names removed. Group all the places for one method to see whether one fix clears them all. The published summary holds the totals alone.
 
-A manual Targets run with `compare` saves six summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. The main table compares shipped-off with templates. A missing setting means its summary was unavailable. `interface_matches` gives up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
+A manual Targets run with `compare` saves six summaries under `comparison` in each target document. `shipped` uses the contracts, `bare` leaves them out, and `off` and `on` set body types. The main table compares shipped-off with templates. A missing setting means its summary was unavailable. On two settings that you measured yourself, `comparisons.rb` also gives `interface_matches`: up to 30 locations where the same method and line had an untyped receiver with body types off and an interface with them on. Check the call itself when the line holds several.
 
 The templates comparison keeps shipped contracts and leaves body types off, like shipped-off.
 The templates-on comparison is the same with body types on, as shipped-on runs them. It is the setting a user who wants every type turns on: with body types off, every variable a template reads stays untyped.
@@ -231,7 +228,7 @@ It sets `Sigfactory.check_templates = true`, writes the folder of `sigfactory te
 The table gives the checked and compiled file counts, the rename share and the number of template refusal lines.
 The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
 
-The run repeats the rename after the full check with tests. Read `renamable_tests` and the table's `free with tests` beside the usual free share. This check includes body types and templates too. The two shares alone do not isolate the effect of tests. The blockers artifact keeps this run's verdicts and first reasons under `tests/`. If the full check or rename failed, the status says so and there is no share.
+The run repeats the rename after the full check with tests. Read `renamable_tests` and the table's `free with tests` beside the usual free share. This check includes body types and templates too. The two shares alone do not isolate the effect of tests. If the full check or rename failed, the status says so and there is no share.
 
 The second clone takes the full check's signatures. Scarp reads the Steepfile from `sigfactory checked --frozen`, so an ordinary test file joins the same target as in the check. A file the checker skipped still counts as unread. An unresolved call in a file it read still blocks the rename.
 
@@ -239,17 +236,16 @@ Every setting also hands tydy the noted texts: the Ruby files with the notes the
 
 
 The shipped-on comparison also records `check`. Its `places` count includes every JSON entry before a baseline, `lines` counts the printed lines after folding, and `groups` counts first reads with at least one later read.
-The job runs the gem on its own copy before and after it turns on body inference. `check.before` gives the same counts with the switch off. `check.added` and `check.removed` count unmatched JSON entries. Each path, diagnostic id and message matches once per occurrence, even if the line moved. For the actual rows, open `changes.json` in the seven-day `comparison-<target>-shipped-on` artifact.
-The same summary gives `parameters.typed`, `parameters.untyped` and the ten most frequent reasons for an untyped parameter under `parameters.reasons`. These come from the body rounds, separate from the probe.
+The job runs the gem on its own copy before and after it turns on body inference. `check.before` gives the same counts with the switch off. `check.added` and `check.removed` count unmatched JSON entries. Each path, diagnostic id and message matches once per occurrence, even if the line moved. `check_counts.rb` writes the rows themselves to `changes.json` in its folder, which a run does not publish.
+The same summary gives `parameters.typed` and `parameters.untyped`. These come from the body rounds, separate from the probe.
 
-The shipped-on comparison includes `controller_variables` for up to 15 controller variables that block the most distinct methods.
+`controller_variables.rb` lists up to 15 controller variables that block the most distinct methods, on a settled copy with body types on and its rename answers: `bundle exec ruby verification/targets/controller_variables.rb APP RENAME RENAMABLE`.
 Each entry lists the methods, the decision from the body rounds, the writes with their types and the first read that may come before a write.
 A missing decision or write is a gap in the evidence.
 An empty list means the report found no such blockers.
-To repeat the join on the same settled copy and rename answers, run `bundle exec ruby verification/targets/controller_variables.rb APP RENAME RENAMABLE` before the job removes them.
 
 Last, the shipped-on job runs the body rounds again on the same copy, once with Steep and once with scarp built at the commit the workflow pins (`SCARP_COMMIT`, or the `scarp_commit` input), with `compare_rounds.sh`.
-The seven-day `rounds-<target>` artifact holds the decisions of each (`steep.json`, `scarp.json`), each run's log, `diff.txt` with every method, instance variable, and parameter whose decision differs or that one side alone decided (`results_diff.rb`), and `summary.json` with the counts and the seconds of each run.
+Its folder holds the decisions of each (`steep.json`, `scarp.json`), each run's log, `diff.txt` with every method, instance variable, and parameter whose decision differs or that one side alone decided (`results_diff.rb`), and `summary.json` with the counts and the seconds of each run. The seven-day `rounds-<target>` artifact holds the summary alone.
 The summary says `same` when both checkers decide the same names and types. When both leave a name untyped for different reasons, `diff.txt` lists both reasons under `reason` and the summary counts them under `reasons`.
 Only the body rounds of shipped-on and templates-on use the pinned scarp binary. The checks before and after inference and all other modes keep their usual checker.
 

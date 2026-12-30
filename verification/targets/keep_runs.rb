@@ -27,12 +27,16 @@
 # reasons, which stays in the run's documents. When the file is missing,
 # the kept runs seed it, with the KPIs kpi.rb gives from a document alone.
 #
+# The branch is public, so each document goes through public_counts.rb and
+# holds counts alone.
+#
 # It writes only into the folder and never commits: the workflow does.
 
 require "json"
 require "fileutils"
 require "time"
 require_relative "kpi"
+require_relative "public_counts"
 
 module KeepRuns
   KEPT = 20
@@ -122,7 +126,7 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
       target = document.fetch("target")
       raise ArgumentError, "no target is named #{target}" unless target.match?(/\A[a-z0-9_-]+\z/)
 
-      File.write(File.join(place, "#{target}.json"), "#{JSON.pretty_generate(document)}\n")
+      File.write(File.join(place, "#{target}.json"), "#{JSON.pretty_generate(PublicCounts.of(document))}\n")
     end
   end
 
@@ -160,7 +164,7 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
              "Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write; then the methods tydy can rename.",
              "Rows with a free-name share use the gem in a clone. Tydy searches checked files, Ruby files and templates listed by Git, including untracked files that Git does not ignore.",
              "The first share includes every method asked about. The second excludes names fixed by a route or another external use. Earlier rows searched only the portable check folder.",
-             "`runs/<run>/<target>.json` lists each error and each check line.", "",
+             "`runs/<run>/<target>.json` holds the counts. The lines they count name places of an application, and stay out of this branch.", "",
              "| Run | sigfactory | #{targets.join(' | ')} |",
              "| --- | --- |#{' --- |' * targets.size}"]
     index.each do |row|

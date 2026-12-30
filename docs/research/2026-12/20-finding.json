@@ -3,7 +3,6 @@
   "key": "Repo#repo_path",
   "call": "Repo.new.repo_path",
   "target": "CodeTriage b1041cb",
-  "location": "app/models/repo.rb:217",
   "before": "File.join",
   "theorem": "Sigfactory.MissingArgument.before_dispatch",
   "evidence": {

@@ -25,7 +25,7 @@ We change nothing for it until the question is answered. The safe side in full, 
 
 ## Size
 
-Of the four target applications, Lobsters has one such line (`YAML.load_stream` in `lib/tasks/migrate.rake`). Campfire, Writebook, and CodeTriage have none, and none calls `Marshal.load`.
+Of the four target applications, Lobsters has one such line (`YAML.load_stream` in a Rake task). Campfire, Writebook, and CodeTriage have none, and none calls `Marshal.load`.
 On Lobsters the line holds 90 instance variables. The types that would fall with a strict answer are those of every reader that Rails makes for its models; that number is not measured.
 The case was run on a small program on 2026-12-24: the reader of a loaded `User` gave an Integer where the signature says `String?`.
 

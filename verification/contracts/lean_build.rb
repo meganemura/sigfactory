@@ -16,7 +16,7 @@
 #
 # The kept folder is SIGFACTORY_LEAN_BUILD, or a temporary one that goes
 # when the process ends. Each model is kept under a key of the Lean
-# version, its own name and text, and the key of each model built before
+# version, the flags it is built with, its own name and text, and the key of each model built before
 # it, so a changed model, or a changed model before it, is built again and
 # never served from an older build. The path a contract gets names only
 # the models of its list: an import that the contract does not declare
@@ -35,6 +35,8 @@ require_relative "contracts"
 module Contracts
   module LeanBuild
     KEPT = "SIGFACTORY_LEAN_BUILD"
+    # Lean ends well for a missing proof, so its warning is an error here.
+    FLAGS = %w[-E hasSorry].freeze
     CHECKOUT = File.expand_path("../..", __dir__)
 
     # A model that Lean does not build, with what Lean printed.
@@ -52,7 +54,7 @@ module Contracts
     # once, and the path holds only the models of this list.
     def self.models(paths)
       folders = []
-      paths.reduce(Digest::SHA256.hexdigest(version)) do |before, path|
+      paths.reduce(Digest::SHA256.hexdigest([version, *FLAGS].join("\0"))) do |before, path|
         key = Digest::SHA256.hexdigest([before, File.basename(path), File.binread(path)].join("\0"))
         folders << built(path, File.join(root, key), folders)
         key
@@ -78,7 +80,7 @@ module Contracts
         # Lean names the module by the file's path from where it runs, and
         # an import names a bare file: so it runs in the model's folder.
         printed, status = Open3.capture2e({ "LEAN_PATH" => [*imported, making].join(File::PATH_SEPARATOR) },
-          "lean", "-o", olean, File.basename(path), chdir: File.dirname(File.expand_path(path)))
+          "lean", *FLAGS, "-o", olean, File.basename(path), chdir: File.dirname(File.expand_path(path)))
         raise Failed, "#{path} does not build:\n#{printed}" unless status.success?
         # Another process may have built the same key meanwhile: its build
         # is the same, so the first to land stays.

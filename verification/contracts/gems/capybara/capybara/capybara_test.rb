@@ -39,6 +39,10 @@ class CapybaraTest < Minitest::Test
     assert_equal 4, report[:assumptions].size
   end
 
+  def test_the_shipped_type_holds_what_the_conformance_saw
+    assert_shipped_type_holds "capybara", "Capybara::DSL#page", [Contracts::Capybara::OBSERVED.fetch("page")]
+  end
+
   def test_a_name_whose_alias_the_body_does_not_write_is_left_untyped
     sources = SOURCES.merge("lib/capybara/node/finders.rb" => SOURCES.fetch("lib/capybara/node/finders.rb").merge(aliases: []))
     methods = METHODS.transform_values { _1 - ["find_all"] }

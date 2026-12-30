@@ -16,20 +16,7 @@
         "files": 70,
         "calls": 1,
         "skipped": {},
-        "candidates": [
-          {
-            "method": "branchname",
-            "line": 11,
-            "status": "verified_change",
-            "match_codepoint": 45,
-            "file": "app/models/git_branchname_generator.rb",
-            "sha256": "b1de48776ff8edf91207a194950ff51073cda2a2cbb8514fb6fc9f57c97178d5",
-            "edit": {
-              "byte_offset": 323,
-              "insert": "!"
-            }
-          }
-        ]
+        "candidates": 1
       },
       {
         "app": "campfire",
@@ -40,7 +27,7 @@
           "block": 15,
           "local_receiver": 4
         },
-        "candidates": []
+        "candidates": 0
       },
       {
         "app": "lobsters",
@@ -50,7 +37,7 @@
           "method_result_receiver": 15,
           "local_receiver": 1
         },
-        "candidates": []
+        "candidates": 0
       },
       {
         "app": "writebook",
@@ -61,7 +48,7 @@
           "local_receiver": 1,
           "method_result_receiver": 1
         },
-        "candidates": []
+        "candidates": 0
       }
     ]
   }
