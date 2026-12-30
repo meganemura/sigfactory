@@ -38,8 +38,6 @@ module Sigfactory
 
     @left_to_tests: Array[Diagnostic]
 
-    @noted: Hash[String, Noted]
-
     @said: Array[[ Diagnostic, (Call | Read)? ]]
 
     @said_anew: Hash[String, String]
@@ -955,22 +953,6 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_first_values: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
-    # A file as FirstValues wrote it, with what the checker then said of it.
-    class Noted < Data
-      attr_reader text(): String
-
-      attr_reader rows(): Array[Diagnostic]
-
-      attr_reader values(): FirstValues
-
-      def self.new: (String text, Array[Diagnostic] rows, FirstValues values) -> instance
-                  | (text: String, rows: Array[Diagnostic], values: FirstValues) -> instance
-
-      def self.members: () -> [ :text, :rows, :values ]
-
-      def members: () -> [ :text, :rows, :values ]
-    end
-
     # The diagnostics without the refusals of a nil that a test cannot read,
     # since its class's `setup` or the test itself writes the variable first
     # (SetUp). The checker
@@ -1042,6 +1024,28 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The refusals of a nil that a test answers for, in the texts given, where
+    # rows holds what the checker says of each and refused the ones to rule
+    # the nil out of.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs files: Hash[String, String]
+    # @rbs rows: Hash[String, Array[Diagnostic]]
+    # @rbs refused: Hash[String, Array[Diagnostic]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
+    def ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, String], Hash[String, Array[Diagnostic]], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
+
+    # The refusals in the tests of a local that starts as nil and that a block
+    # in front of the read gives its value (BlockValues).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs files: Hash[String, String]
+    # @rbs rows: Hash[String, Array[Diagnostic]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
+    def block_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, String], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
 
     # The refusals of a number's operator in a test that was given a nil or
     # another value, which the checker says once it is asked for the type.

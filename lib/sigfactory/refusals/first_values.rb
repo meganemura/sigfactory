@@ -35,10 +35,10 @@ module Sigfactory
   # is left of its refusals, so `options[:title].upcsae`, `options.lenght`,
   # and `found.total` with no test of the nil stay.
   #
-  # Only a local whose type no person wrote there, in a def of its own lines or
-  # in a block outside every def, as `test "..." do` is, is read so. It is
-  # pure: a text, the diagnostics, and what the checker said of each write of a
-  # local in. It knows Prism and nothing of Steep or files.
+  # Only a local whose type no person wrote there, in a def of its own lines,
+  # is read so. It is pure: a text, the diagnostics, and what the checker
+  # said of each write of a local in. It knows Prism and nothing of Steep or
+  # files.
   class FirstValues
     REFUSED = %w[Ruby::ArgumentTypeMismatch Ruby::NoMethod Ruby::UnresolvedOverloading].freeze #: Array[String]
 
@@ -64,11 +64,10 @@ module Sigfactory
     # around them.
     AGAIN = [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::BeginNode].freeze #: Array[Class]
 
-    # A local's def or block, its name, the line of the note, the type it
-    # gives, and the first line it speaks of: above it the checker's own type
-    # held.
+    # A local's def, its name, the line of the note, the type it gives, and
+    # the first line it speaks of: above it the checker's own type held.
     Note = Data.define(
-      :scope, #: Prism::DefNode | Prism::BlockNode
+      :scope, #: Prism::DefNode
       :name, #: Symbol
       :line, #: Integer
       :type, #: String
@@ -118,35 +117,11 @@ module Sigfactory
       before.select do |row|
         next false if left.include?([row.line, row.column, row.id]) || !FirstValues.may?(row)
 
-        noted(row).any? { |note| came.none? { within?(note.scope, _1) } }
+        @notes.any? { |note| row.line >= note.from && within?(note.scope, row.line) && names?(row.line, note.name) && came.none? { within?(note.scope, _1) } }
       end
     end
-
-    # Whether the refused line reads a local whose last value, as the lines run,
-    # comes from a block, a loop, or a rescue in front of it. The checker still
-    # speaks of an earlier value there. A read in front of that block, in it
-    # ahead of the write, or behind another write is told right.
-    # @rbs row: Diagnostic
-    #: (Diagnostic) -> bool
-    def speaks?(row)
-      noted(row).any? do |note|
-        last = writes(note.scope).fetch(note.name, []).select { _1.location.end_line < row.line }.max_by { _1.location.start_offset } or next false
-        !value(last).is_a?(Prism::NilNode) && arounds(note.scope, [last]).any? && arounds(note.scope, [last]).all? { _1.location.end_line < row.line }
-      end
-    end
-
-    # Whether the refused line names a local that has a note.
-    # @rbs row: Diagnostic
-    #: (Diagnostic) -> bool
-    def names_one?(row) = @notes.any? { |note| within?(note.scope, row.line) && names?(row.line, note.name) }
 
     private
-
-    # The notes on the locals that the refused line names, where the note may
-    # say more than the checker did.
-    # @rbs row: Diagnostic
-    #: (Diagnostic) -> Array[Note]
-    def noted(row) = @notes.select { |note| row.line >= note.from && within?(note.scope, row.line) && names?(row.line, note.name) }
 
     # @rbs lines: Array[Integer]
     #: (Array[Integer]) -> Array[Note]
@@ -155,7 +130,9 @@ module Sigfactory
       return [] unless result.success?
 
       found = [] #: Array[Note]
-      scopes(result.value).each do |scope|
+      each(result.value) do |scope|
+        next unless scope.is_a?(Prism::DefNode) && scope.end_keyword_loc
+
         asked = lines.select { within?(scope, _1) }
         next if asked.empty?
 
@@ -176,20 +153,9 @@ module Sigfactory
       found
     end
 
-    # The defs, and the blocks that stand in none: a def's own code gives the
-    # locals of its blocks their values too.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> Array[Prism::DefNode | Prism::BlockNode]
-    def scopes(node)
-      return [node].select(&:end_keyword_loc) if node.is_a?(Prism::DefNode)
-
-      inner = node.compact_child_nodes.flat_map { scopes(_1) }
-      node.is_a?(Prism::BlockNode) ? [node, *inner] : inner
-    end
-
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs scope: Prism::DefNode
     # @rbs line: Integer
-    #: (Prism::DefNode | Prism::BlockNode, Integer) -> bool
+    #: (Prism::DefNode, Integer) -> bool
     def within?(scope, line) = line.between?(scope.location.start_line, scope.location.end_line)
 
     # @rbs line: Integer
@@ -198,10 +164,9 @@ module Sigfactory
     def names?(line, name) = @lines[line - 1].to_s.match?(/(?<![\w@$:.])#{Regexp.escape(name.to_s)}(?![\w?!])/)
 
     # The writes of each local that a note can name, where the def's own
-    # code gives it all its values and no person wrote its type. A block's
-    # note names only the locals that begin in it.
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
-    #: (Prism::DefNode | Prism::BlockNode) -> Hash[Symbol, Array[Prism::Node]]
+    # code gives it all its values and no person wrote its type.
+    # @rbs scope: Prism::DefNode
+    #: (Prism::DefNode) -> Hash[Symbol, Array[Prism::Node]]
     def writes(scope)
       return {} if scope.location.slice.match?(/@type\s+var\b/)
 
@@ -215,7 +180,7 @@ module Sigfactory
         end
       end
       found.reject do |name, nodes|
-        (scope.is_a?(Prism::BlockNode) && !scope.locals.include?(name)) || other.include?(name) || !LocalNotes::NAME.match?(name.to_s) || nodes.any? { @lines[_1.location.end_line - 1].to_s.match?(/#\s*(?::|@type|\$)/) }
+        other.include?(name) || !LocalNotes::NAME.match?(name.to_s) || nodes.any? { @lines[_1.location.end_line - 1].to_s.match?(/#\s*(?::|@type|\$)/) }
       end
     end
 
@@ -236,30 +201,20 @@ module Sigfactory
     # The first line from which the checker's type of the local may lack a
     # value: where a block, a loop, or a rescue that writes it begins. nil
     # where the checker follows each write.
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs scope: Prism::DefNode
     # @rbs nodes: Array[Prism::Node]
-    #: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Integer?
+    #: (Prism::DefNode, Array[Prism::Node]) -> Integer?
     def again(scope, nodes)
-      arounds(scope, nodes).map { _1.location.start_line }.min if nodes.size > 1
-    end
+      return if nodes.size < 2
 
-    # The blocks, loops, and rescues in the def that hold one of the writes.
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
-    # @rbs nodes: Array[Prism::Node]
-    #: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Array[Prism::Node]
-    def arounds(scope, nodes)
-      found = [] #: Array[Prism::Node]
+      from = [] #: Array[Integer]
       each(scope) do |around|
-        next if !AGAIN.include?(around.class) || around.equal?(scope) || around.equal?(scope.body)
+        next if !AGAIN.include?(around.class) || around.equal?(scope.body)
 
-        each(around) { |node| found << around if nodes.any? { _1.equal?(node) } }
+        each(around) { |node| from << around.location.start_line if nodes.any? { _1.equal?(node) } }
       end
-      found
+      from.min
     end
-
-    # @rbs write: Prism::Node
-    #: (Prism::Node) -> Prism::Node?
-    def value(write) = write.is_a?(Prism::LocalVariableWriteNode) ? write.value : nil
 
     # All that the local may hold.
     # @rbs nodes: Array[Prism::Node]
@@ -276,9 +231,9 @@ module Sigfactory
 
     # What the def shows of the local, or nil where the checker's own type
     # says as much.
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs scope: Prism::DefNode
     # @rbs nodes: Array[Prism::Node]
-    #: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> String?
+    #: (Prism::DefNode, Array[Prism::Node]) -> String?
     def type_of(scope, nodes)
       write = nodes.first
       return unless write.is_a?(Prism::LocalVariableWriteNode)
@@ -384,10 +339,10 @@ module Sigfactory
     # What the def writes into the local after its first value: the key, with
     # the class of the value where it is written out, or nil for a change
     # that the text does not show.
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs scope: Prism::DefNode
     # @rbs name: Symbol
     # @rbs kind: Class
-    #: (Prism::DefNode | Prism::BlockNode, Symbol, Class) -> Array[[String, String]?]
+    #: (Prism::DefNode, Symbol, Class) -> Array[[String, String]?]
     def changes(scope, name, kind)
       found = [] #: Array[[String, String]?]
       each(scope) do |node|
@@ -435,9 +390,9 @@ module Sigfactory
     end
 
     # The keys whose own hash or list the def may change.
-    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs scope: Prism::DefNode
     # @rbs name: Symbol
-    #: (Prism::DefNode | Prism::BlockNode, Symbol) -> Array[String]
+    #: (Prism::DefNode, Symbol) -> Array[String]
     def touched(scope, name)
       found = [] #: Array[String]
       each(scope) do |node|

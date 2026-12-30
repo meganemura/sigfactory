@@ -1,0 +1,136 @@
+# Generated from lib/sigfactory/refusals/block_values.rb with RBS::Inline
+
+module Sigfactory
+  # A local that starts as nil and that one block gives its value:
+  #
+  #     order = nil
+  #     assert_difference -> { Order.count } do
+  #       order = customer.orders.create!(total: 3)
+  #     end
+  #     order.reload
+  #
+  # The checker reads the last line for nil alone, since it does not know
+  # whether a block runs. `written` gives the text with a note that names both
+  # values of the local, and `reads?` the refusals that stand on a read which
+  # comes behind the block: there the local holds what the block gave, or nil
+  # where the block never ran. A read in front of the block, or in it ahead of
+  # the write, is of nil, and the checker's own word on it stays.
+  #
+  # The local has two writes, `order = nil` and the one in the block. With any
+  # other, the lines alone do not say which came last. A lambda, a proc, and
+  # the body of a class or a def run when something calls them, so a write in
+  # one shows nothing.
+  #
+  # It is pure: a text, the diagnostics, and what the checker said of each
+  # write of a local in. It knows Prism and nothing of Steep or files.
+  class BlockValues
+    # The calls that keep their block, or run it on a class.
+    KEEP: Array[Symbol]
+
+    # The nodes that may give a local a value.
+    WRITES: Array[Class]
+
+    # A def or a block with a local of its own that has such writes: the note
+    # on it, and its reads behind the block.
+    class Note < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      attr_reader reads(): Array[Prism::Node]
+
+      def self.new: (Integer line, String name, String type, Array[Prism::Node] reads) -> instance
+                  | (line: Integer, name: String, type: String, reads: Array[Prism::Node]) -> instance
+
+      def self.members: () -> [ :line, :name, :type, :reads ]
+
+      def members: () -> [ :line, :name, :type, :reads ]
+    end
+
+    # A read or a write of a local, with the blocks around it, from the def or
+    # the block that the local is of.
+    class Use < Data
+      attr_reader node(): Prism::Node
+
+      attr_reader blocks(): Array[Prism::Node]
+
+      def self.new: (Prism::Node node, Array[Prism::Node] blocks) -> instance
+                  | (node: Prism::Node, blocks: Array[Prism::Node]) -> instance
+
+      def self.members: () -> [ :node, :blocks ]
+
+      def members: () -> [ :node, :blocks ]
+    end
+
+    @places: Set[[ Integer, Integer ]]
+
+    @notes: Array[Note]
+
+    @types: Hash[[ Integer, Integer ], String]
+
+    @text: String
+
+    # types gives the type of each write of a local, by its line and column.
+    # @rbs text: String
+    # @rbs types: Hash[[Integer, Integer], String]
+    # : (String, Hash[[Integer, Integer], String]) -> void
+    def initialize: (String, Hash[[ Integer, Integer ], String]) -> void
+
+    # The text with its notes, or nil where there is none to give. No line
+    # and no column moves.
+    # : () -> String?
+    def written: () -> String?
+
+    # Whether the refusal is of a call on such a read, or of an operator that
+    # is given one.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def reads?: (Diagnostic) -> bool
+
+    private
+
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[Note]
+    def notes: (Prism::Node) -> Array[Note]
+
+    # The type of the local and its reads behind the block, where its writes
+    # are the two.
+    # @rbs body: Prism::Node
+    # @rbs uses: Array[Use]
+    # : (Prism::Node, Array[Use]) -> [String?, Array[Prism::Node]]
+    def settle: (Prism::Node, Array[Use]) -> [ String?, Array[Prism::Node] ]
+
+    # Every read and write of the local in the code, in the order of the text.
+    # A block that has a parameter or a local of the name has another one.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs blocks: Array[Prism::Node]
+    # : (Prism::Node, Symbol, ?Array[Prism::Node]) -> Array[Use]
+    def uses: (Prism::Node, Symbol, ?Array[Prism::Node]) -> Array[Use]
+
+    # The local that the node reads or writes.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def named: (Prism::Node) -> Symbol?
+
+    # Whether the parameters give the local its first value.
+    # @rbs parameters: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def given?: (Prism::Node?, Symbol) -> bool
+
+    # Where the checker reports a call on one of the reads, or an operator with
+    # one as its argument.
+    # @rbs program: Prism::Node
+    # @rbs reads: Set[Integer]
+    # : (Prism::Node, Set[Integer]) -> Set[[Integer, Integer]]
+    def places: (Prism::Node, Set[Integer]) -> Set[[ Integer, Integer ]]
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

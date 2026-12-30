@@ -85,7 +85,9 @@ class TestNilsTest < Minitest::Test
 
   def test_the_nil_is_ruled_out_of_the_elements_and_of_a_number_taken_away
     each = other(1, 11, format(EACH, 3))
-    assert_equal "([a, b]).compact.map(&:touch)", Sigfactory::TestNils.new("[a, b].map(&:touch)", [each]).written
+    assert_equal "[a, b].map{|given__|(given__||raise).touch}", Sigfactory::TestNils.new("[a, b].map(&:touch)", [each]).written
+    assert_nil Sigfactory::TestNils.new("[a, b].map(&:+)", [each]).written
+    assert_nil Sigfactory::TestNils.new("[a,nil].map(&:to)", [each]).written
     assert_nil Sigfactory::TestNils.new("[a, b].map(&touch)", [each]).written
     minus = other(1, 4, "Cannot find compatible overloading of method `-` of type `::Float`")
     given = Sigfactory::TestNils.new("ok (now - started), 2", [minus])
@@ -157,6 +159,55 @@ class TestNilsTest < Minitest::Test
         order = nil
         order.reload # wrong
         assert_nothing_raised { order = Order.first! }
+      end
+
+      test "behind the block, from a value with no type" do
+        row = nil
+        assert_nothing_raised do
+          row.fetch("total") # wrong
+          row = JSON.parse('{"total": 3}')
+        end
+        row.fetch("total")
+      end
+
+      test "nil again behind an untyped value" do
+        row = nil
+        assert_nothing_raised { row = JSON.parse("{}") }
+        row = nil
+        row.fetch("total") # wrong
+      end
+
+      test "a list that grows" do
+        names = ["first"]
+        names << "second"
+        names.fetch(0).upcsae # wrong
+      end
+
+      test "a misspelled name for a hash" do
+        [Order.first!].to_h { |order| [order.id, order.note] }.each_value(&:upcase)
+        [Order.first!].to_h { |order| [order.id, order.note] }.each_value(&:upcsae) # wrong
+      end
+
+      test "another local of the name" do
+        order = nil
+        finder = Class.new { define_method(:call) { order = Order.first! } }
+        finder.new.call
+        order.reload # wrong
+      end
+
+      test "a lambda" do
+        order = nil
+        find = -> { order = Order.first! }
+        order.reload # wrong
+        find.call
+      end
+
+      test "nil given on" do
+        started = nil
+        before = started
+        assert_nothing_raised { started = 1.5 }
+        3.5 - started
+        3.5 - before # wrong
       end
 
       test "never written" do

@@ -53,6 +53,7 @@ require_relative "refusals/past_columns"
 require_relative "refusals/needed"
 require_relative "refusals/or_raise"
 require_relative "duration_sums"
+require_relative "refusals/block_values"
 require_relative "refusals/first_values"
 require_relative "refusals/ranged_rand"
 require_relative "set_up"
@@ -117,7 +118,6 @@ module Sigfactory
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
-    # @rbs @noted: Hash[String, Noted]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @page_texts: Hash[String, String]
@@ -149,7 +149,6 @@ module Sigfactory
       # The files a project that answered for another one raised on.
       @unanswered = {}
       @left_to_tests = []
-      @noted = {}
       @said = []
       @said_anew = {}
       @page_texts = {}
@@ -2849,7 +2848,6 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_first_values(project, checked)
-      @noted = {}
       refused = checked.map(&:first).select { FirstValues.may?(_1) }.group_by(&:path)
       files = ruby_texts(project).slice(*refused.keys)
       types = project.local_writes(files.keys).group_by(&:path)
@@ -2858,17 +2856,9 @@ module Sigfactory
       return checked if texts.empty?
 
       texts, after = read_again(project, texts, checked)
-      @noted = texts.to_h { |path, text| [path, Noted.new(text:, rows: after.select { _1.path == path }, values: read.fetch(path))] }
-      gone = @noted.flat_map { |path, noted| noted.values.gone(checked.map(&:first).select { _1.path == path }, noted.rows) }.to_set
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
-
-    # A file as FirstValues wrote it, with what the checker then said of it.
-    Noted = Data.define(
-      :text, #: String
-      :rows, #: Array[Diagnostic]
-      :values #: FirstValues
-    )
 
     # The diagnostics without the refusals of a nil that a test cannot read,
     # since its class's `setup` or the test itself writes the variable first
@@ -3053,22 +3043,25 @@ module Sigfactory
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
-      # `order = nil` in front of a block that writes it: the checker says that
-      # a read behind the block is of nil alone, and of the order or nil once
-      # a note names both. So a test's file is read with its notes here.
-      noted = @noted.select do |path, one|
-        said = rows.fetch(path, []).to_h { [place_of(_1), _1.message] }
-        one.rows.any? { (TestNils.counts?(_1) || (TestNils.may?(_1) && said.key?(place_of(_1)) && said[place_of(_1)] != _1.message)) && one.values.speaks?(_1) }
-      end
-      noted.each do |path, one|
-        refused[path] = one.rows.select { TestNils.may?(_1) || shown.call(_1) }
-      end
-      files = ruby_texts(project).merge(noted.transform_values(&:text))
-      counted_nils(project, files, rows.merge(noted.transform_values(&:rows)), checked).each { |row| (refused[row.path] ||= []) << row }
-      return checked if refused.empty?
+      files = ruby_texts(project)
+      counted_nils(project, files, rows, checked).each { |row| (refused[row.path] ||= []) << row }
+      gone = ruled_nils(project, facts, checked, files, rows, refused).to_set | block_nils(project, facts, checked, files, rows)
+      @left_to_tests = gone.reject { shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
+      checked.reject { |row, _| gone.include?(row) }
+    end
 
-      first = files.slice(*refused.keys)
-      read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
+    # The refusals of a nil that a test answers for, in the texts given, where
+    # rows holds what the checker says of each and refused the ones to rule
+    # the nil out of.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs files: Hash[String, String]
+    # @rbs rows: Hash[String, Array[Diagnostic]]
+    # @rbs refused: Hash[String, Array[Diagnostic]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
+    def ruled_nils(project, facts, checked, files, rows, refused)
+      read = files.slice(*refused.keys).to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       after = {} #: Hash[String, Array[Diagnostic]]
       rounds = NILS_BEHIND
@@ -3079,14 +3072,36 @@ module Sigfactory
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
         texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
       end
-      gone = after.flat_map do |path, left|
-        one = noted[path] or next read.fetch(path).gone(rows.fetch(path), left)
+      after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }
+    end
 
-        places = read.fetch(path).gone(one.rows, left).to_set { place_of(_1) }
-        rows.fetch(path).select { |row| places.include?(place_of(row)) && (TestNils.may?(row) || (TestNils.counts?(row) && !one.values.names_one?(row)) || shown.call(row) || one.values.speaks?(row)) }
-      end.to_set
-      @left_to_tests = gone.reject { shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
-      checked.reject { |row, _| gone.include?(row) }
+    # The refusals in the tests of a local that starts as nil and that a block
+    # in front of the read gives its value (BlockValues).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs files: Hash[String, String]
+    # @rbs rows: Hash[String, Array[Diagnostic]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Hash[String, Array[Diagnostic]]) -> Array[Diagnostic]
+    def block_nils(project, facts, checked, files, rows)
+      asked = rows.select { |_, said| said.any? { TestNils.alone?(_1) || TestNils.counts?(_1) } }
+      return [] if asked.empty?
+
+      types = project.local_writes(asked.keys).group_by(&:path)
+      values = files.slice(*asked.keys).to_h { |path, text| [path, BlockValues.new(text, types.fetch(path, []).to_h { [[_1.line, _1.column], _1.type] })] }
+      wanted = asked.to_h { |path, said| [path, said.select { (TestNils.alone?(_1) || TestNils.counts?(_1)) && values.fetch(path).reads?(_1) }] }.reject { |_, said| said.empty? }
+      texts = wanted.filter_map { |path, _| (text = values.fetch(path).written) && [path, text] }.to_h
+      return [] if texts.empty?
+
+      texts, after = read_again(project, texts, checked)
+      said = after.group_by(&:path)
+      # A local with no known type behind the block is refused no more.
+      left = said.transform_values { |now| now.to_set { place_of(_1) } }
+      noted = texts.to_h { |path, _| [path, said.fetch(path, []).select { values.fetch(path).reads?(_1) }] } #: Hash[String, Array[Diagnostic]]
+      refused = noted.transform_values { |now| now.select { TestNils.may?(_1) } }
+      counted_nils(project, texts, noted, checked).each { |row| refused.fetch(row.path) << row }
+      gone = ruled_nils(project, facts, checked, texts, said, refused.reject { |_, now| now.empty? }).to_set { [_1.path, *place_of(_1)] }
+      texts.keys.flat_map { |path| wanted.fetch(path).select { |row| gone.include?([path, *place_of(row)]) || !left.fetch(path, Set.new).include?(place_of(row)) } }
     end
 
     # The refusals of a number's operator in a test that was given a nil or

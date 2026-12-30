@@ -72,13 +72,24 @@ module Sigfactory
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && [REFUSED, ADDRESS, EACH].any? { _1.match?(diagnostic.message) }
+    def self.may?(diagnostic) = answers?(diagnostic.path) && [REFUSED, ADDRESS, EACH].any? { _1.match?(diagnostic.message) }
+
+    # Whether it is of a call in a test on a value that the checker takes for
+    # nil and nothing else.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.alone?(diagnostic) = answers?(diagnostic.path) && diagnostic.message.start_with?("Type `nil` does not have method `")
+
+    # The files whose calls raise in a test.
+    # @rbs path: String
+    #: (String) -> bool
+    def self.answers?(path) = path.match?(%r{\A(?:test|spec)/}) && !path.include?("/previews/")
 
     # Whether it is of a number's operator in a test, whose refusal does not
     # say if a nil is what the number was given.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.counts?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && COUNTS.match?(diagnostic.message)
+    def self.counts?(diagnostic) = answers?(diagnostic.path) && COUNTS.match?(diagnostic.message)
 
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
@@ -89,7 +100,7 @@ module Sigfactory
       @calls = []
       find(Trees.parse(text).value, nil, nil) do |call, receiver, scope|
         if (row = elements(call, rows))
-          @calls << [row, receiver, scope]
+          @calls << [row, call, scope]
         elsif (row = rows[[call.location.start_line, call.location.start_character_column, call.name.to_s]]) && COUNTS.match?(row.message) && (given = call.arguments&.arguments) && given.one?
           @calls << [row, given.fetch(0), scope]
         end
@@ -125,14 +136,12 @@ module Sigfactory
     #: () -> String?
     def written
       edits = @calls.map do |row, receiver, _|
-        front, behind =
-          case row.message
-          when ADDRESS then ["((address__=", ").is_a?(::URI::HTTP)?address__:raise)"]
-          when EACH then ["(", ").compact"]
-          else ["(", "||raise)"]
-          end
-        [receiver, front, behind]
-      end #: Array[[Prism::Node, String, String]]
+        case row.message
+        when ADDRESS then [receiver, "((address__=", ").is_a?(::URI::HTTP)?address__:raise)"]
+        when EACH then [receiver, nil, nil]
+        else [receiver, "(", "||raise)"]
+        end
+      end #: Array[[Prism::Node, String?, String?]]
       write(edits)
     end
 
@@ -158,18 +167,36 @@ module Sigfactory
 
     private
 
-    # The text with each node between two pieces of text, or nil for none.
-    # @rbs edits: Array[[Prism::Node, String, String]]
-    #: (Array[[Prism::Node, String, String]]) -> String?
+    # The text with each node between two pieces of text, or nil for none. A
+    # call with none of its own gets its `&:touch` written as a block, whose
+    # element is no nil.
+    # @rbs edits: Array[[Prism::Node, String?, String?]]
+    #: (Array[[Prism::Node, String?, String?]]) -> String?
     def write(edits)
       return if edits.empty?
 
       bytes = @text.b
-      places = edits.flat_map { |node, front, behind| [[node.location.end_offset, 0, behind], [node.location.start_offset, 1, front]] } #: Array[[Integer, Integer, String]]
+      places = edits.flat_map do |node, front, behind|
+        next [[node.location.end_offset, 0, 0, behind], [node.location.start_offset, 1, 0, front]] if front && behind
+
+        [spelled_out(node)].compact
+      end #: Array[[Integer, Integer, Integer, String]]
       # From the end of the text on. Where one receiver ends at the place
       # another starts, the end is written in front.
-      places.sort_by { |offset, opens, _| [-offset, -opens] }.each { |offset, _, piece| bytes.insert(offset, piece) }
+      places.sort_by { |offset, opens,| [-offset, -opens] }.each { |offset, _, size, piece| bytes[offset, size] = piece.b }
       bytes.force_encoding(@text.encoding)
+    end
+
+    # Where the call's `&:touch` stands, with its parentheses, and the block
+    # that does the same: the place, how much to take out, and what to write.
+    # @rbs call: Prism::Node
+    #: (Prism::Node) -> [Integer, Integer, Integer, String]?
+    def spelled_out(call)
+      return unless call.is_a?(Prism::CallNode) && (block = call.block).is_a?(Prism::BlockArgumentNode) && (name = block.expression).is_a?(Prism::SymbolNode)
+
+      opening = call.opening_loc || block.location
+      from = opening.start_offset
+      [from, 1, (call.closing_loc || block.location).end_offset - from, "{|given__|(given__||raise).#{name.unescaped}}"]
     end
 
     # The name of a method that no object has, one for each place.
@@ -191,13 +218,15 @@ module Sigfactory
       message[/does not have method `([^`]+)`/, 1] || message[COUNTS, 1] || (EACH.match?(message) ? BLOCK : message)
     end
 
-    # The refusal of the call's `&:touch` for the nil among the elements.
+    # The refusal of the call's `&:touch` for the nil among the elements. A nil
+    # that the list writes out is one for sure.
     # @rbs call: Prism::CallNode
     # @rbs rows: Hash[[Integer, Integer, String], Diagnostic]
     #: (Prism::CallNode, Hash[[Integer, Integer, String], Diagnostic]) -> Diagnostic?
     def elements(call, rows)
       block = call.block
-      return unless block.is_a?(Prism::BlockArgumentNode) && block.expression.is_a?(Prism::SymbolNode)
+      return unless block.is_a?(Prism::BlockArgumentNode) && (name = block.expression).is_a?(Prism::SymbolNode) && name.unescaped.match?(/\A[a-z_]\w*[?!]?\z/) && call.arguments.nil?
+      return if (list = call.receiver).is_a?(Prism::ArrayNode) && list.elements.any?(Prism::NilNode)
 
       rows[[block.location.start_line, block.location.start_character_column, BLOCK]]
     end

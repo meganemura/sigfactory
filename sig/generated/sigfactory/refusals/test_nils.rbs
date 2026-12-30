@@ -69,6 +69,17 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def self.may?: (Diagnostic) -> bool
 
+    # Whether it is of a call in a test on a value that the checker takes for
+    # nil and nothing else.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.alone?: (Diagnostic) -> bool
+
+    # The files whose calls raise in a test.
+    # @rbs path: String
+    # : (String) -> bool
+    def self.answers?: (String) -> bool
+
     # Whether it is of a number's operator in a test, whose refusal does not
     # say if a nil is what the number was given.
     # @rbs diagnostic: Diagnostic
@@ -107,10 +118,18 @@ module Sigfactory
 
     private
 
-    # The text with each node between two pieces of text, or nil for none.
-    # @rbs edits: Array[[Prism::Node, String, String]]
-    # : (Array[[Prism::Node, String, String]]) -> String?
-    def write: (Array[[ Prism::Node, String, String ]]) -> String?
+    # The text with each node between two pieces of text, or nil for none. A
+    # call with none of its own gets its `&:touch` written as a block, whose
+    # element is no nil.
+    # @rbs edits: Array[[Prism::Node, String?, String?]]
+    # : (Array[[Prism::Node, String?, String?]]) -> String?
+    def write: (Array[[ Prism::Node, String?, String? ]]) -> String?
+
+    # Where the call's `&:touch` stands, with its parentheses, and the block
+    # that does the same: the place, how much to take out, and what to write.
+    # @rbs call: Prism::Node
+    # : (Prism::Node) -> [Integer, Integer, Integer, String]?
+    def spelled_out: (Prism::Node) -> [ Integer, Integer, Integer, String ]?
 
     # The name of a method that no object has, one for each place.
     # @rbs row: Diagnostic
@@ -128,7 +147,8 @@ module Sigfactory
     # : (Diagnostic) -> String
     def name: (Diagnostic) -> String
 
-    # The refusal of the call's `&:touch` for the nil among the elements.
+    # The refusal of the call's `&:touch` for the nil among the elements. A nil
+    # that the list writes out is one for sure.
     # @rbs call: Prism::CallNode
     # @rbs rows: Hash[[Integer, Integer, String], Diagnostic]
     # : (Prism::CallNode, Hash[[Integer, Integer, String], Diagnostic]) -> Diagnostic?
