@@ -10885,3 +10885,34 @@ ceiling), compared with constant resolution (229, 534) and block exits
 (122, 426). These syntax screens overlap. Rewriting cannot drop an
 early return, rescue or ensure. Constant resolution must avoid shadowing,
 and block completion must account for nonlocal control.
+
+### Alternative exit forms (round 43)
+
+For each frozen app, pass the root and round 42 blocked target IDs
+(excluding missing rows) to VerifiedForms.overlays. Keep the resulting
+JSON private. In the isolated frozen bundle, with boot disabled, run
+check_forms.rb INPUT PREFIX using Scarp and the original signatures.
+Project#telling changes checker input in memory. No transformed app runs.
+Call VerifiedForms#index as for NormalResults and compare the three
+parsed outputs (control, explicit, joined) and the overlays before apply.
+A changed checker answer only nominates a body. Proof uses the original
+source and previous slot bounds.
+
+Of 248 methods, 247 admitted explicit returns and 19 admitted a final
+guard folded into a conditional expression. No new complete body answer
+survived the ordinary result screen. Two previously incomplete bodies
+had usable explicit return expressions across all exits. Require proof
+of no fallthrough, count all returns and verify the individual terms.
+The two checks agreed with isolated repeats. One stopped at an unresolved
+constant. The other memoizes a value and the rescue only raises through
+the unchanged Kernel implementation. A decision covering all stored
+values bounds a normal return including the old truthy value. Remove
+the decision and the derivation disappears. The checker's apparent
+concrete result is never substituted for that storage decision.
+
+291 to 292 on 393 charges (214 reviews, 51 external, 124 slots, four A).
+53 concrete and 239 symbolic. The broad 553 screen assumed every method
+with branching syntax could be filled. Next compare constant references
+(228, ceiling 534), block exits (121, 425) and exception paths (33, 332).
+Lexical shadowing, escaping blocks and replacing a pending return from
+ensure can invalidate the respective transfers.
