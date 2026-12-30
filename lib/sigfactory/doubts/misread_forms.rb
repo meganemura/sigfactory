@@ -37,6 +37,8 @@ module Sigfactory
   #   there, so a write of a local in it is one that they do not know.
   # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
   #   Hash or a Range, and the checkers call `to_a` on it.
+  # - `def row(_a, *_a) = _a`. Ruby reads the first of the parameters that
+  #   share a name, and the checkers the last.
   # - `order&.note and return`, with order read after. The checkers take the
   #   nil from order there, though it is nil whenever the note is not asked.
   module MisreadForms
@@ -74,10 +76,12 @@ module Sigfactory
       safe = written.match?(SAFE_WRITE)
       taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
       left = written.match?(SAFE_EXIT) ? left_behind(Trees.parse(text).value) : Set.new #: Set[Integer]
-      return NextValues::NONE unless blocks || safe || taken.any? || left.any?
+      # Ruby lets parameters share only a name that starts with a `_`.
+      shared = written.scan(/(?<![\w@$])_\w*/).tally.any? { _2 > 2 }
+      return NextValues::NONE unless blocks || safe || shared || taken.any? || left.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
-      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || ("it reads a receiver again after a safe call with `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || (shared_name(node) if shared) || ("it reads a receiver again after a safe call with `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
       return within unless taken.value?(true)
 
       # Where the def alone gives the value, no write in it holds it.
@@ -169,6 +173,33 @@ module Sigfactory
         NextValues.carriers(scope, scope, lines)
       end
       NextValues::Found.new(defs: defs, lines: lines)
+    end
+
+    # Whether the def or the block reads a name that several of its parameters
+    # have, one that takes a list apart among them.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.shared_name(node)
+      return unless node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+
+      parameters = node.parameters or return
+      names = nodes_of(parameters).filter_map do |one|
+        case one
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode then one.name
+        end
+      end
+      shared = names.tally.select { _2 > 1 }.keys
+      return if shared.empty?
+
+      "it reads a name that several parameters have" if nodes_of(node).any? { _1.is_a?(Prism::LocalVariableReadNode) && shared.include?(_1.name) }
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.nodes_of(node)
+      found = [node] #: Array[Prism::Node]
+      found.each { found.concat(_1.compact_child_nodes) }
     end
 
     # The write of a local in the value that an operator writes by a safe call.

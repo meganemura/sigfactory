@@ -1271,7 +1271,8 @@ module Sigfactory
         # Where the project may run code of its own that no text shows.
         @workspace.computed_files(project, facts).each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: ClosedWorld::OUTSIDE }) : "#{path}:#{line}: #{ClosedWorld::OUTSIDE}") }
       end
-      Signatures.memory_associations(written).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
+      loose = facts.models.flat_map { |model| Signatures.loose_attributes(model).map { "#{model.name}##{_1.name}" } }
+      (Signatures.memory_associations(written) | loose).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       read_from_bodies(project, decisions, json:) if facts.infer_types && !decisions.read.empty?
       callers = @workspace.typed_by_callers(facts, decisions)
@@ -2454,7 +2455,7 @@ module Sigfactory
       end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
-      found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
+      found = found.reject { |diagnostic,| asked.found?(diagnostic) || (asks && asked.answered?(diagnostic)) }
       found = without_ranged_rand(project, found, paths)
       found = without_given_paths(project, found)
       found = without_literal_shapes(project, facts, found)
@@ -2821,9 +2822,9 @@ module Sigfactory
     end
 
     # The refusals among the rows that are gone once the checker reads the
-    # texts of these, with the places of the newer kinds or without them
-    # (LiteralShapes#older). Every pass asks here, so none leaves out the
-    # second reading.
+    # texts of these, with the places of every newer kind or without some
+    # (LiteralShapes#others). Every pass asks here, so none leaves out the
+    # other readings.
     # @rbs project: Project
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs rows: Array[Diagnostic]
@@ -2831,8 +2832,9 @@ module Sigfactory
     #: (Project, Array[[Diagnostic, (Call | Read)?]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
     def shapes_gone(project, checked, rows, read)
       rows = rows.group_by(&:path)
-      older = read.filter_map { |path, one| (other = one.older) && [path, other] }.to_h #: Hash[String, LiteralShapes]
-      [read, older].flat_map do |shapes|
+      others = read.transform_values(&:others).reject { |_, all| all.empty? }
+      readings = Array.new(others.each_value.map(&:size).max || 0) { |at| others.filter_map { |path, all| (one = all[at]) && [path, one] }.to_h } #: Array[Hash[String, LiteralShapes]]
+      [read, *readings].flat_map do |shapes|
         texts = shapes.filter_map { |path, one| (text = one.written) && [path, text] }.to_h #: Hash[String, String]
         next [] if texts.empty?
 
@@ -2867,7 +2869,7 @@ module Sigfactory
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], defines:, rewriting:, once:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:)]
       end
     end
 
@@ -3066,7 +3068,7 @@ module Sigfactory
       return checked if texts.empty?
 
       texts, after = read_again(project, texts, checked)
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }, checked.map(&:first).select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

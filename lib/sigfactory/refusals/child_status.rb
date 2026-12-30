@@ -23,7 +23,10 @@ module Sigfactory
   # It is pure: a tree in, the places of its text and what to write there out.
   # It knows Prism and nothing of Steep or files.
   class ChildStatus
-    CALLED = /\$\?|\blast_status\b/ #: Regexp
+    CALLED = /\$\?|\$CHILD_STATUS\b|\blast_status\b/ #: Regexp
+
+    # The variable, and its name of the library `English`.
+    NAMES = %i[$? $CHILD_STATUS].freeze #: Array[Symbol]
 
     # What runs a process to its end, or raises.
     RUNS = %i[system `].freeze #: Array[Symbol]
@@ -84,7 +87,7 @@ module Sigfactory
         in_turn(node.compact_child_nodes, false)
         ran
       when Prism::GlobalVariableReadNode
-        read(node) if ran && node.name == :$?
+        read(node) if ran && NAMES.include?(node.name)
         ran
       when Prism::XStringNode, Prism::InterpolatedXStringNode
         given = node.is_a?(Prism::InterpolatedXStringNode) ? in_turn(node.parts, ran) : ran

@@ -22,10 +22,16 @@ module Sigfactory
   # that is written once. A test of another name keeps it, and so does any
   # app that writes a `respond_to?` of its own.
   #
+  # A constant that no signature declares and that the code reads only where
+  # `defined?` found it, as `Tracker.call if defined?(Tracker)`, goes the same
+  # way: such a library is there in one environment and not in another. The
+  # test has to name that constant, or one inside it.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class AskedFirst
     REFUSED = "Ruby::NoMethod" #: String
+    UNKNOWN = "Ruby::UnknownConstant" #: String
 
     # A method that a value said it answers: the value as written, nil for
     # self, and the name.
@@ -84,7 +90,51 @@ module Sigfactory
       known(path).any? { |answered| answered.name == call.name && same?(answered, call, path.first) }
     end
 
+    # Whether the constant is read only where `defined?` found it.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def found?(diagnostic)
+      return false unless diagnostic.id == UNKNOWN
+
+      text = @text.call(diagnostic.path) || ""
+      return false unless text.include?("defined?")
+
+      name = diagnostic.message[/`(?:.*::)?(\w+)`\z/, 1] or return false
+      path = constant_to(@trees[diagnostic.path] ||= Trees.parse(text).value, diagnostic, name) or return false
+      read = path.last or return false
+      Conditions.holding(path).any? { |held| held.truth && (test = held.test).is_a?(Prism::DefinedNode) && inside?(test.value, read.slice) }
+    end
+
     private
+
+    # Whether finding the one constant finds the other.
+    # @rbs found: Prism::Node
+    # @rbs read: String
+    #: (Prism::Node, String) -> bool
+    def inside?(found, read)
+      return false unless found.is_a?(Prism::ConstantReadNode) || found.is_a?(Prism::ConstantPathNode)
+
+      asked = found.slice
+      asked = asked.delete_prefix("::") unless read.start_with?("::")
+      asked == read || asked.start_with?("#{read}::")
+    end
+
+    # The nodes around the constant that the diagnostic is of, with it last.
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # @rbs name: String
+    #: (Prism::Node, Diagnostic, String) -> Array[Prism::Node]?
+    def constant_to(node, diagnostic, name)
+      return unless diagnostic.line.between?(node.location.start_line, node.location.end_line)
+      return [node] if node.is_a?(Prism::ConstantReadNode) && node.name.to_s == name && at?(node.location, diagnostic)
+      return [node] if node.is_a?(Prism::ConstantPathNode) && node.name.to_s == name && at?(node.name_loc, diagnostic)
+
+      node.compact_child_nodes.each do |child|
+        path = constant_to(child, diagnostic, name)
+        return [node, *path] if path
+      end
+      nil
+    end
 
     # The nodes around the refused call, the outermost first, with the call
     # last.

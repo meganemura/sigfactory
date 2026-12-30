@@ -306,6 +306,21 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.memory_associations: (Hash[String, String]) -> Array[String]
 
+    # The columns whose readers may give more than the column holds, with the
+    # reason in `untyped`: an enum with `validate:`.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[Facts::Attribute]
+    def self.loose_attributes: (Facts::Model) -> Array[Facts::Attribute]
+
+    # What the methods that read a column give, for the names in
+    # ATTRIBUTE_METHODS. Only the old side of a change can carry the
+    # database's default.
+    # @rbs attribute: Facts::Attribute
+    # @rbs reads: String
+    # @rbs empty: bool -- whether the reader may give nil
+    # : (Facts::Attribute, String, bool) -> { reads: String, was: String, change: String }
+    def self.read_types: (Facts::Attribute, String, bool) -> { reads: String, was: String, change: String }
+
     # What the reader of each such association or column gives of a loaded
     # record.
     # @rbs facts: Facts

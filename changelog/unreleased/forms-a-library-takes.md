@@ -1,0 +1,3 @@
+- `sigfactory check` takes a condition in SQL and its values as one list (`Order.where(["note LIKE ?", term])`), and the parts of an address as a hash that leaves some out (`URI::HTTPS.build(host: name)`).
+- `sigfactory check` knows that a text a pattern matched is as long as the pattern asks for at the least, as in `name.gsub(/[a-z]+/) { |word| word[0].upcase }` and `line.scan(/\w+/).map { |word| word[0] }`.
+- An app that requires `English` gets the signatures of its variables, and `sigfactory check` reads `$CHILD_STATUS` as it reads `$?`.

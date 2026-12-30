@@ -8,7 +8,9 @@ module Sigfactory
   #     %w[red blue].map { |color| color[0].upcase }
   #
   # `split` with no argument leaves nothing empty, `chars` and `lines` neither,
-  # and a filter that asks for it says so. What only picks, sorts, or turns the
+  # and a filter that asks for it says so. `scan`, and the block of `gsub` or
+  # `sub`, give what a pattern matched, which is as long as the pattern asks
+  # for at the least (MatchedSizes). What only picks, sorts, or turns the
   # list around in between changes no element.
   #
   # It is pure: nodes in, the size of the shortest text out. Whether the names
@@ -19,14 +21,25 @@ module Sigfactory
 
     CUTS: Array[Symbol]
 
+    # The methods that hand their block what the pattern matched.
+    MATCHES: Array[Symbol]
+
     # The filters that leave no empty text.
     FILTERS: Hash[Symbol, Array[String]]
+
+    # The size of what the call matches at the least, nil where the call does
+    # not say. `scan` with a group gives lists.
+    # @rbs call: Prism::CallNode
+    # @rbs program: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> Integer?
+    def self.matched: (Prism::CallNode, Prism::Node) -> Integer?
 
     # The size that each text of the list has at the least, nil where the
     # code does not say.
     # @rbs list: Prism::Node
-    # : (Prism::Node) -> Integer?
-    def self.least: (Prism::Node) -> Integer?
+    # @rbs program: Prism::Node -- the file
+    # : (Prism::Node, Prism::Node) -> Integer?
+    def self.least: (Prism::Node, Prism::Node) -> Integer?
 
     # The calls that `least` reads, for the caller to say whose they are.
     # @rbs list: Prism::Node

@@ -5649,7 +5649,9 @@ def self.check_scripts = @check_scripts
         # The folder of compiled files is inside the library's.
         root = roots.select { file.start_with?(_1) }.max_by(&:size) or next []
         parts = file.delete_prefix(root).sub(/\.[^.\/]+\z/, "").split("/")
-        (1..parts.size).map { parts.take(_1).join("-") }
+        names = (1..parts.size).map { parts.take(_1).join("-") }
+        # RBS names the library of English.rb in small letters.
+        names.include?("English") ? [*names, "english"] : names
       end
       loaded = features.to_set.merge(Gem.loaded_specs.keys)
       asked = request.fetch("asked") #: Array[String]
@@ -7440,6 +7442,13 @@ def self.check_scripts = @check_scripts
           else row[:original] = "untyped"
           end
         end
+        # With `validate:` the writer raises for no value, and the reader
+        # gives back what it was handed until the record is read again.
+        if type.instance_variable_defined?(:@_raise_on_invalid_values) && !type.instance_variable_get(:@_raise_on_invalid_values)
+          row[:untyped] = "its enum has `validate:`, so it keeps any value that a caller assigns"
+          untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: nil }
+        end
+        # What the column of a row reads as, whatever a caller assigns.
         row[:reads] = labels.map(&:inspect).join(" | ")
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
       elsif (declared = DECLARED.fetch(type_name, nil))
