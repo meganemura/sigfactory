@@ -10134,3 +10134,24 @@ gap to the optimistic ceiling of 467 is 194. Next compare complete
 actual argument reconstruction (217 rows, ceiling 431) against
 field write reconstruction (141 rows, ceiling 363), retaining at
 least one coverage charge per method or field respectively.
+
+### Recovering actual arguments (round 13)
+
+Run product_actuals.rb with the same six paths per app as
+product_diagnostics.rb. Require a unique call at the diagnostic
+position, then bind every potential caller, including omitted defaults.
+Review coverage once per method and retain prior gates and nested
+dispatch costs. Auxiliary files can veto a proof. Inside a block
+reject implicit self, shadowed bindings and unstable captures.
+
+Of 217 targets, 178 had a unique anchor. Of those, 60 stopped on
+block context or captures, 31 on unresolved calls, 25 on receivers,
+19 on scope, 16 on auxiliary sites, 12 on destinations and 12 on
+other barriers. Three linked but still depended on one absent and
+two excluded inputs. No witness changed. The ceiling of 431 assumed
+all inputs available, leaving a gap of 158 to the achieved 273.
+ProductCapacity.next_bounds gives a dispatch relaxation of 461
+(469 rows, one review per target), versus field recovery at 363.
+Next test generated product RBS contracts across dispatch chains.
+Require a matching definition and applicable signature. Reopened
+owners and incompatible overloads can invalidate a name-only match.

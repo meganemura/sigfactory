@@ -61,7 +61,7 @@ module Chain
   # Conditional certificates only. A scan produces candidates and cannot
   # certify the absence of external, implicit, or reflective callers.
   class ProductCallers < Source
-    attr_reader :outcomes
+    attr_reader :outcomes, :auxiliary_sites
     Site = Data.define(:node,:view,:owner)
     TYPES = {string_node: "::String", interpolated_string_node: "::String", symbol_node: "::Symbol",
       integer_node: "::Integer", float_node: "::Float", true_node: "true", false_node: "false",
@@ -79,8 +79,9 @@ module Chain
         parts.grep(Prism::CallNode).each { |c| owners[c] = key }
       end
       @sites = ResponseRoute.nodes(tree).grep(Prism::CallNode).map { |c| Site.new(c,false,owners[c]) }
-      views.each { |c| @sites << Site.new(c,true,nil) }
-      other.each { |c| @sites << Site.new(c,false,nil) }
+      @auxiliary_sites = views.map { |c| Site.new(c,true,nil) }
+      @auxiliary_sites.concat(other.map { |c| Site.new(c,false,nil) })
+      @sites.concat(@auxiliary_sites)
       self
     end
 
