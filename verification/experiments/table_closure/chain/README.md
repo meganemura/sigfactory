@@ -13151,3 +13151,20 @@ argument binding for unsupported formals (103, ceiling 488). Test rest
 element bounds separately from container types and retain the coverage
 fee. Compare with reconstructing invisible entries (89, 473) and local
 operands (69, 454), risking missing callers and stale reads respectively.
+
+### 145 — Rest elements across caller packets
+
+Bind positional arguments after reserving trailing parameters and remove
+declared keywords before collecting keyword rest values. Keep coverage
+paid. Reject an empty family, unknown expansion, or use of a rest element
+as its container. A separate paid input bound cannot establish dispatch.
+Of 103 formal targets, ten were positional rest, nine keyword rest and
+84 ordinary. No verified entry for 42, 14 unknown receiver types and 12
+indirect routes were the largest stops. No new output, 336 at cost 390,
+152 below the free screen.
+
+Combine the 42 unanchored formals with the disjoint 89 missing callers
+for a 131-site entry screen (516). Trace superclass calls to the active
+ancestor body and preserve caller coverage. Forwarded defaults and
+intervening modules can invalidate a positional match. Local and unknown
+operands (69, 454) and control/expression (46, 430) remain below threshold.
