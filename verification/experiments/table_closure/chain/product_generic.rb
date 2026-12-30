@@ -116,41 +116,48 @@ module Chain
     end
   end
 end
+class Chain::ProductGeneric
+  def self.four(inputs)
+    before,after,trials = [],[],[]
+    Chain::ProductExternal.four(inputs) do |i,scan,_,model,paths,original,index,table,late,lines,pins|
+      root,_,_,_,product = inputs[i]
+      external = scan.apply_external(model,original,paths,index)
+      binder = Chain::ProductBinding.read(root).verify(table,late,lines,rbs: pins)
+      bound = binder.bind(external)
+      expressions = Chain::ProductExpression.new(table,late).setup(Prism.parse(Input.read(root)).value,lines,pins)
+      facts = JSON.parse(File.read(File.join(product,".sigfactory/facts.json")))
+      expressions.readers(table,late,facts.fetch("models"),pins)
+      previous = expressions.apply_external(bound,nil,{},index)
+      pass = Chain::ProductPaths.new(table,late).setup(Prism.parse(Input.read(root)).value,lines,pins)
+      pass.readers(table,late,facts.fetch("models"),pins)
+      sliced = pass.apply_slices(previous,index)
+      rev = Chain::ProductReverse.new(table,late).setup(Prism.parse(Input.read(root)).value,lines,pins)
+      rev.readers(table,late,facts.fetch("models"),pins)
+      reviewed = rev.apply_external(sliced,original,paths,index)
+      before << reviewed
+      inherited = Chain::InheritedCapacity.new(table,late)
+      tree = Prism.parse(Input.read(root)).value
+      inherited.scan(tree)
+      trial,outcomes = inherited.trial(reviewed)
+      trials << trial
+      evaluator = Chain::ProductGeneric.new(table,late).setup(tree,lines,pins)
+      evaluator.readers(table,late,facts.fetch("models"),pins)
+      after << evaluator.evaluate_body(reviewed,original)
+      yield i,after.last,original,tree,table,late,lines,pins,facts if block_given?
+      p parents: outcomes.values.tally, batches: evaluator.batches, stops: evaluator.failures.values.tally
+    end
+    p Chain::ProductBaseline.summary(before)
+    old = Chain::ProductBaseline.measure(before)[1]
+    witness = Chain::ProductBaseline.measure(after)
+    p Chain::ProductBaseline.summary(after,witness: witness)
+    p gained: (witness[1].keys-old.keys).size, lost: (old.keys-witness[1].keys).size
+    p inherited: Chain::ProductCapacity.report(trials)
+    p Chain::DiagnosticCapacity.report(after,inputs.map { |row| row.fetch(4) })
+    after
+  end
+end
+
 if $PROGRAM_NAME == __FILE__
   abort "supply ROOT LOOKUP SNAPSHOT GEMS PRODUCT PREVIOUS for each app" unless ARGV.size == 24
-  inputs = ARGV.each_slice(6).to_a
-  before,after,trials = [],[],[]
-  Chain::ProductExternal.four(inputs) do |i,scan,_,model,paths,original,index,table,late,lines,pins|
-    root,_,_,_,product = inputs[i]
-    external = scan.apply_external(model,original,paths,index)
-    binder = Chain::ProductBinding.read(root).verify(table,late,lines,rbs: pins)
-    bound = binder.bind(external)
-    expressions = Chain::ProductExpression.new(table,late).setup(Prism.parse(Input.read(root)).value,lines,pins)
-    facts = JSON.parse(File.read(File.join(product,".sigfactory/facts.json")))
-    expressions.readers(table,late,facts.fetch("models"),pins)
-    previous = expressions.apply_external(bound,nil,{},index)
-    pass = Chain::ProductPaths.new(table,late).setup(Prism.parse(Input.read(root)).value,lines,pins)
-    pass.readers(table,late,facts.fetch("models"),pins)
-    sliced = pass.apply_slices(previous,index)
-    rev = Chain::ProductReverse.new(table,late).setup(Prism.parse(Input.read(root)).value,lines,pins)
-    rev.readers(table,late,facts.fetch("models"),pins)
-    reviewed = rev.apply_external(sliced,original,paths,index)
-    before << reviewed
-    inherited = Chain::InheritedCapacity.new(table,late)
-    tree = Prism.parse(Input.read(root)).value
-    inherited.scan(tree)
-    trial,outcomes = inherited.trial(reviewed)
-    trials << trial
-    evaluator = Chain::ProductGeneric.new(table,late).setup(tree,lines,pins)
-    evaluator.readers(table,late,facts.fetch("models"),pins)
-    after << evaluator.evaluate_body(reviewed,original)
-    p parents: outcomes.values.tally, batches: evaluator.batches, stops: evaluator.failures.values.tally
-  end
-  p Chain::ProductBaseline.summary(before)
-  old = Chain::ProductBaseline.measure(before)[1]
-  witness = Chain::ProductBaseline.measure(after)
-  p Chain::ProductBaseline.summary(after,witness: witness)
-  p gained: (witness[1].keys-old.keys).size, lost: (old.keys-witness[1].keys).size
-  p inherited: Chain::ProductCapacity.report(trials)
-  p Chain::DiagnosticCapacity.report(after,inputs.map { |row| row.fetch(4) })
+  Chain::ProductGeneric.four(ARGV.each_slice(6).to_a)
 end

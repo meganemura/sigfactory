@@ -10109,3 +10109,28 @@ blocked targets. A named dependency (432 targets, ceiling 467)
 can be unrelated to the actual returned value. A checker-rejected
 argument (217 targets, ceiling 431) can have additional callers.
 A diagnostic on its own establishes neither link.
+
+### Tracing named product diagnostics (round 12)
+
+Run product_diagnostics.rb with the product_generic.rb tuples.
+A diagnostic locates an expression. Resolve its file, line and
+lexical owner in the fixed source, then trace the actual receiver
+and result path. Reject ambiguity, recheck all exits or stores,
+and retain review charges. Product library results are separate
+conditional leaves outside the frozen population, used only after
+matching a pinned definition. Do not install the diagnostic itself
+as a type. A pinned external terminal can instead use the existing
+one-decision-per-universal-return-contract rule, with a separate
+review at each use.
+
+Of 432 named rows, 348 were located on a value path. There were
+342 unresolved calls, 56 without a unique trace, 24 unsupported
+scopes and seven other failures. Three gained edges, of which two
+were replayable. Each of those required a different new external
+contract and a dispatch review. Neither payment can be withdrawn.
+One other result was displaced, leaving 273 on 390 payments, 225
+symbolic. No product library leaf contributed to the score. The
+gap to the optimistic ceiling of 467 is 194. Next compare complete
+actual argument reconstruction (217 rows, ceiling 431) against
+field write reconstruction (141 rows, ceiling 363), retaining at
+least one coverage charge per method or field respectively.
