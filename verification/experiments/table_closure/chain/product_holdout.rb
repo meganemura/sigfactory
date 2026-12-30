@@ -13,7 +13,9 @@ module Chain
     end
 
     def self.normalize(values)
-      values.flat_map { |s| arms(RBS::Parser.parse_type(s,require_eof: true)) }.to_set
+      names = values.flat_map { |s| arms(RBS::Parser.parse_type(s,require_eof: true)) }.to_set
+      names.subtract(%w[true false]) if names.include?("bool")
+      names
     end
 
     def self.check(scan,row,inv,sites)

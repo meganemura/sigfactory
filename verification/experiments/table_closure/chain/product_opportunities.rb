@@ -42,3 +42,37 @@ module Chain
     end
   end
 end
+
+module Chain
+  module ProductOpportunities
+    # Separate calls depending on a named external root from those
+    # needing another source. Relabel only the stop in a temporary graph.
+    def self.next_bounds(models,sites,budget: 393)
+      raise "snapshot mismatch" unless models.size == sites.size
+      split = models.zip(sites).map do |model,paths|
+        graph = Graph.new
+        model.graph.rows.each do |id,edges|
+          external = paths.fetch(id,[]).any? { |site| site && site.first.first&.start_with?("external:") }
+          graph.rows[id] = edges.map do |e|
+            if GROUPS.fetch(:call_chains).include?(e.stop)
+              e.with(stop: external ? :external_root : :other_root)
+            else
+              e
+            end
+          end
+        end
+        m = model.dup
+        m.instance_variable_set(:@graph,graph)
+        m.instance_variable_set(:@requirements,nil)
+        m
+      end
+      baseline = ProductBaseline.measure(models,budget: budget)[1].size
+      {external: %i[external_root external_constructor external_call],
+       other: [:other_root], binding: GROUPS.fetch(:binding)}.transform_values do |kinds|
+        trials,counts = split.map { |m| relax(m,kinds) }.transpose
+        total = ProductBaseline.measure(trials,budget: budget)[1].size
+        {rows: counts.sum, ceiling: total, gain: total - baseline}
+      end
+    end
+  end
+end

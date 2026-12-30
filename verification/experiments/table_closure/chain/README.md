@@ -9922,3 +9922,31 @@ Validation masks 413 existing product types together, separate from scoring.
 the same outer union after parsing, and one multiplication retained more
 overloads than the product. The other 404 have no comparison. Agreement
 does not establish correctness and no product annotation was emitted.
+
+### Expressions and reaching definitions
+
+Run `ruby product_slices.rb` with the six paths per app above. The scan
+matches each stopped input to its original expression and retains all
+other requirements and charges. The analysis tracks sets of reaching
+values and computes only the leaves needed by the requested result.
+A terminated branch cannot contribute to a subsequent read. A skipped
+assignment retains the incoming value or nil. Opaque assignments,
+unproved scopes, block captures with subsequent writes and partial
+exception paths cannot silently supply values. A rest argument's element
+type cannot stand for the container seen inside the method. Parallel
+assignments require a literal RHS with no splat. The pre-write nil of
+a field is included even if it might never be observed.
+
+On the 166 selected rows, 11 expressions were connected. The total
+moved from 256 to 263, with 9 newly reached and 2 displaced. There were
+217 symbolic results. The holdout rebuilds the chain pass from scratch
+with all 100 eligible product answers masked. A rest argument exposed
+an element-versus-array error during development. The corrected rule
+keeps this input unknown and has a regression test. The unmasked run
+does not gain any credit from this check.
+The corrected holdout had 34 comparable outputs, 9 equal and 25 with
+additional nil. The remaining 66 were not checked. For the next step,
+the relaxed ceilings are 472 for chains without a named external root,
+430 for external inputs and 383 for formal binding. Missing receiver
+alternatives, unverified library overrides and ambiguous splat expansion,
+respectively, prevent treating these as actual gains.
