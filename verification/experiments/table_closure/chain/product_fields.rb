@@ -13,6 +13,31 @@ module Chain
     def call_cohorts(model,paths,index)
       names = defs.keys.map(&:last).to_set
       groups = {hosts: Set.new, inline: Set.new}
+      each_dispatch(model,paths,index) do |id,calls|
+        groups[:hosts] << id if calls.any? { |c| !c.receiver || Prism::SelfNode === c.receiver }
+        groups[:inline] << id if calls.any? { |c| names.include?(c.name.to_s) }
+      end
+      groups
+    end
+
+    def producer_cohorts(model,paths,index)
+      names = Set.new
+      @modules.each_value do |info|
+        %w[own methods].each do |side|
+          info.fetch(side,{}).each do |name,entry|
+            names << name if Array === entry && entry[2] == name && entry.first.to_s.start_with?("/runbox/gems/")
+          end
+        end
+      end
+      groups = {gem_body: Set.new,local: Set.new}
+      each_dispatch(model,paths,index) do |id,calls|
+        groups[:gem_body] << id if calls.any? { |c| names.include?(c.name.to_s) }
+        groups[:local] << id if calls.any? { |c| Prism::LocalVariableReadNode === c.receiver }
+      end
+      groups
+    end
+
+    def each_dispatch(model,paths,index)
       model.targets.each do |id|
         stops = model.graph.rows.fetch(id,[]).filter_map(&:stop)
         next if stops.empty? || !(stops - ProductReverse::DIRECT - [:call_result]).empty?
@@ -27,11 +52,9 @@ module Chain
                       end
         expressions.compact.each do |expr|
           calls = ResponseRoute.nodes(expr).grep(Prism::CallNode)
-          groups[:hosts] << id if calls.any? { |c| !c.receiver || Prism::SelfNode === c.receiver }
-          groups[:inline] << id if calls.any? { |c| names.include?(c.name.to_s) }
+          yield id,calls
         end
       end
-      groups
     end
 
     def apply_fields(model,original,group)

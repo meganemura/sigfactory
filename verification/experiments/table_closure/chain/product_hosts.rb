@@ -134,6 +134,22 @@ module Chain
       token
     end
 
+    def source_values(entry,call,target,result,_key,_host,_flow,last)
+      @needs << :body_identity
+      if last
+        @links << result
+        Set.new
+      elsif @known.key?(result)
+        known(result)
+      else
+        dest = ["::#{entry.first}",entry[1],call.name.to_s]
+        within(dest,target) do |inner|
+          throw :stop,:exit if inner.returns.empty?
+          inner.returns.reduce(Set.new) { |set,v| set | value(v,dest,target,inner) }
+        end
+      end
+    end
+
     def send_values(call,key,host,flow,last)
       throw :stop,:dynamic if call.block || call.attribute_write? || @excluded.include?(call) ||
         %i[method_missing send __send__ public_send eval initialize].include?(call.name)
@@ -165,19 +181,7 @@ module Chain
           @signatures |= sigs
           out | result
         elsif kind == :source
-          @needs << :body_identity
-          if last
-            @links << result
-            out
-          elsif @known.key?(result)
-            out | known(result)
-          else
-            dest = ["::#{entry.first}",entry[1],call.name.to_s]
-            within(dest,target) do |inner|
-              throw :stop,:exit if inner.returns.empty?
-              inner.returns.reduce(out) { |set,v| set | value(v,dest,target,inner) }
-            end
-          end
+          out | source_values(entry,plain,target,result,key,host,flow,last)
         elsif last && (token = external_source(entry,plain))
           @links << token
           @needs << :external_coverage

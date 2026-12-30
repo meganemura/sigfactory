@@ -10313,3 +10313,19 @@ Next compare specializing actuals for calls with a name in the app
 index (239 targets, ceiling 423) with constant-receiver calls (123,
 ceiling 356). Method and constant identity must be verified before
 either substitution. The first screen only locates potential calls.
+
+### Per-call argument substitution
+
+Run product_inline.rb with the product_hosts.rb arguments. Match the
+dispatched application body by position and bind arguments in the
+caller. Only evaluate an actual when a reachable exit reads it. Keep
+both arms unless the condition has a single known truth value. Stop
+on recursion or an uncertain binding.
+
+Of 239 name matches, 34 reached a body and none reached substitution.
+The last checks included 63 dynamic barriers, 46 unknowns and 43
+missing contracts. No proofs changed (278 on 392 decisions, 145 below
+423). Next compare pinned gem bodies (447 name matches, ceiling 465)
+with local receivers (204 targets, ceiling 401). Require the exact
+implementation for the former and exclude ambiguous writes for the
+latter. Neither screen supplies evidence for a type.
