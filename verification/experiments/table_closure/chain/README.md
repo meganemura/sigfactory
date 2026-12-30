@@ -10010,3 +10010,31 @@ stayed at 266, 120 below the relaxed ceiling. The next candidate
 is framework-supplied inputs for the separate 100 no-visible-call
 rows (ceiling 368). A registered callback can also have ordinary
 callers, and a registration alone cannot rule out replacement.
+
+### Reviewed capacity and Ruby call expressions (round 8)
+
+Run product_expression.rb with the same four input tuples as
+product_binding.rb. The previous 368 estimate for 100 callerless
+inputs omitted 90 distinct entry reviews. Retain those fees even if
+every supplied value is known. In the relaxed graph 372 targets
+have a proof. For each target intersect all its minimal supports.
+Their union has 508 mandatory payments against 389 available after
+reserving four for fixed definitions. Omitting a target saves at
+most the size of its intersection. Even summing the largest sizes
+requires omitting at least 23 targets to save 119 payments. The
+resulting ceiling of 349 (+83) is below the selection threshold.
+The relaxed replay reached 346. These hypothetical inputs receive
+no credit. The entry proposal was set aside before implementation.
+
+Of the two remaining options, call expressions had the larger bound
+(443 versus 424 for path-sensitive reevaluation). Preserve nil on
+safe navigation, use assignment values on normal completion, and
+require a proven block-independent return or a complete app return
+proof. Reject escaping blocks. All 174 targets were aligned. Of these
+144 still required call evidence, 15 lacked a supported scope and
+14 had no reachable value in the slice. One new string result
+required both existing reviews. One other target was displaced,
+leaving 266 on 389 payments including four app assumptions, with
+218 symbolic results. Replaying the previous payments also gave
+266. The remaining 155 expression-flow targets now have a relaxed
+ceiling of 425. Path splitting must retain every reachable store.
