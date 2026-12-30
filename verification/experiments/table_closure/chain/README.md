@@ -12980,3 +12980,25 @@ Next use the fifth-round experiment on 11 paid outer dispatch gates.
 Recheck original expression alignment, receiver provenance and all
 possible destinations. Preserve intermediate charges and reject stale
 indices or incomplete evidence.
+
+### 135. Outer dispatch reviews (free experiment)
+
+Align the complete group of outer gates with normal call exits, including
+repeated targets and bare returns. Check caller identity and the destination
+for each receiver, reject escaping blocks, and keep every intermediate
+charge and return dependency. No gate index alone proves a match.
+
+Verified all 13 outer gates (11 previously paid). Reached the 336 replay
+with all outer gates waived. 333 to 336, three incoming symbolic results,
+none displaced. All ten individual withdrawals invalidated their respective
+new witnesses. No new member of the 898. 392 charges (182 reviews, 77
+external, 129 slots, four A). 35 plus 301, concrete 55, symbolic 281.
+Product only 13, A only 160, both 32, all three 3, A plus RBS 4, other
+conditional 124, unconditional zero. Graph ceiling 382 to 383.
+
+Rounds 133–135 gained three symbolic results. Change direction from
+verifying dispatch to reconstructing indirect entry inputs. Compare 198
+blocked parameters with missing calls or unsupported shapes (584) with
+118 fields (502). Prefer the former. Require registration and invocation
+evidence together; preserve uncertain external calls and never use a
+default as the sole bound for an optional argument.
