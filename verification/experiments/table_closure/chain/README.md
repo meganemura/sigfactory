@@ -12552,3 +12552,23 @@ conditional 154, unconditional zero. No new concrete claim. The all-free
 screen 663 overstates usable rows by ignoring host identity and opaque
 values; gap 345. Graph ceiling 368 to 370. Next: complete writer coverage
 for 118 fields (489) over reading fields in 73 blocked returns (444).
+
+### Round 114 — separate writer coverage from stored values
+
+First index all relevant host/site pairs and check active definitions.
+Then evaluate each RHS, including a return-bound fallback for a store
+whose value reaches method exit unchanged through branches. Do not cross
+ensure, tuple returns or transformations. Preserve nil and storage review.
+
+118 fields: 79 passed the index under the existing coverage assumptions.
+Failures: scope 13, dynamic 12, hidden implementation 7, other writer 5,
+unloaded 2. Of 164 host/site pairs in the 79, 34 bounded across 15 fields.
+One branch fallback fired. Every field still had a gap (first failures
+include 18 definitions, 13 unknown inputs, eight opaque receivers).
+The whole-row screen 489 exceeds the identical 318 witnesses by 171.
+
+Rounds 112–114 gained one. Instead of more RHS rules, compare discharging
+actual-argument dispatch reviews by full caller replay (82 paid parameter
+reviews, never waive external coverage) with importing independently
+checked boundary contracts (risk of circular evidence). Try the former
+in the next open round, preserving every unverified obligation.
