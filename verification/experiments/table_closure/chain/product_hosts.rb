@@ -183,7 +183,9 @@ module Chain
         entry = lookup(*target,call.name.to_s)
         throw :stop,:lookup unless @index.fetch(call.name.to_s,[]).include?(entry)
         kind,result,sigs = result_for(entry,plain,host_type(target))
-        if kind == :rbs
+        if kind == :constructor
+          out | result
+        elsif kind == :rbs
           @needs << :rbs
           @signatures |= sigs
           out | result

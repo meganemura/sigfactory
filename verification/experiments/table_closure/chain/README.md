@@ -10460,3 +10460,27 @@ The original estimate was too broad. Total 279 on 393 payments, gap
 type. Next compare reconstructing call chains from verified intermediate
 results (244 rows, ceiling 424) with direct sends (215, 408). A result
 from a different receiver or overload cannot replace the prefix.
+
+### Verified receiver prefixes (round 27)
+
+Run product_prefix.rb with the product_routes.rb arguments. Check
+each original receiver occurrence, including the reaching definition
+of a local. Keep existing path gates and price extra sends. Use
+intermediate container classes for dispatch only. Substitute the
+actual class parameters separately for each instantiation, preserving
+nil and rejecting unresolved overloads or type variables.
+
+Among 244 rows, ten resolved at least one nested send. Nine had one
+distinct resolved position and one had two. The last stops for these
+ten were lookup (3), expression (3), contract (2), field (1) and
+dynamic dispatch (1). The witness remained 279 on 393 decisions,
+145 below 424. Across rounds 25 through 27 there was no gain.
+
+Change the source of evidence. For each product inventory count
+entries outside model.slots passing ProductBaseline.category as
+product. The four counts were 551, 1230, 65 and 251. None of these
+2097 IDs was a graph key. They are candidate premises only. Keep
+the target set fixed. Compare attaching extra product returns to
+blocked sends (459 rows, optimistic 465) with attaching extra product
+inputs to entry routes (214, 437). Names may refer to unrelated
+definitions, and a formal bound does not prove complete coverage.
