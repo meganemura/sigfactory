@@ -1292,7 +1292,7 @@ module Sigfactory
           next unless walk.needed.positive?
 
           bare = walk.bare.to_set(&:start_offset)
-          [found, walk.safe - bare - later(klass, found.node), bare] #: [Assigned::Def, Set[Integer], Set[Integer]]
+          [found, walk.safe - bare - later(klass, found.path, found.node), bare] #: [Assigned::Def, Set[Integer], Set[Integer]]
         end
       end
 
@@ -1305,26 +1305,67 @@ module Sigfactory
         classes = @code.classes.keys
         walks = classes.map { |klass| Path.new(self, klass, @name, path, halts: false).tap { _1.run(node.body, false) } }
         found = walks.map(&:safe).inject(Set.new, :|) - walks.flat_map { |walk| walk.bare.map(&:start_offset) }
-        found.empty? ? found : found - classes.map { later(_1, node) }.inject(Set.new, :|)
+        found.empty? ? found : found - classes.map { later(_1, path, node) }.inject(Set.new, :|)
       end
 
       # The offsets of the reads in the lambdas of a def that may write the
       # variable, and in its blocks that are not known to run at once, since
-      # one may run after that write.
-      #: (String, Prism::DefNode) -> Set[Integer]
-      def later(klass, node)
+      # one may run after that write. The block of a format runs in one go
+      # before `respond_to` returns, so a guard in it holds for a read in it.
+      #: (String, String, Prism::DefNode) -> Set[Integer]
+      def later(klass, path, node)
         found = Set.new #: Set[Integer]
         body = node.body
         return found if body.nil? || !clears?(klass, body)
 
-        pending = [[body, false]] #: Array[[Prism::Node, bool]]
+        # Each node with the reads that the block of a format around it guards
+        # by itself, nil where no block or lambda is around it.
+        pending = [[body, nil]] #: Array[[Prism::Node, Set[Integer]?]]
+        formats = formats(klass, body)
         while (pair = pending.pop)
-          child, kept = pair
-          found << child.location.start_offset if kept && child.is_a?(Prism::InstanceVariableReadNode) && child.name == @name
-          block = child.block if child.is_a?(Prism::CallNode) && !in_place?(child)
-          child.compact_child_nodes.each { pending << [_1, kept || child.is_a?(Prism::LambdaNode) || _1.equal?(block)] }
+          child, own = pair
+          found << child.location.start_offset if own && child.is_a?(Prism::InstanceVariableReadNode) && child.name == @name && !own.include?(child.location.start_offset)
+          own = Set.new if child.is_a?(Prism::LambdaNode)
+          kept = child.block if child.is_a?(Prism::CallNode) && !in_place?(child)
+          child.compact_child_nodes.each do |part|
+            pending << [part, part.is_a?(Prism::BlockNode) && part.equal?(kept) ? (formats.include?(part) ? alone(klass, path, part) : Set.new) : own]
+          end
         end
         found
+      end
+
+      # The blocks that a controller gives the formats of its `respond_to`, as
+      # `format.html { ... }`.
+      #: (String, Prism::Node) -> Set[Prism::Node]
+      def formats(klass, body)
+        found = Set.new.compare_by_identity #: Set[Prism::Node]
+        return found if @controllers.none? { _1.name == klass } || @code.defines?(:respond_to)
+
+        body.breadth_first_search_all { _1.is_a?(Prism::CallNode) && _1.name == :respond_to && _1.receiver.nil? }.each do |call|
+          block = call.is_a?(Prism::CallNode) ? call.block : nil
+          next unless block.is_a?(Prism::BlockNode)
+
+          parameters = block.parameters
+          format = parameters.parameters&.requireds&.first if parameters.is_a?(Prism::BlockParametersNode)
+          statements = block.body
+          next unless format.is_a?(Prism::RequiredParameterNode) && statements.is_a?(Prism::StatementsNode) && !rewritten?(statements, format.name)
+
+          statements.body.each do |one|
+            receiver = one.receiver if one.is_a?(Prism::CallNode)
+            given = one.block if one.is_a?(Prism::CallNode) && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == format.name
+            found << given if given.is_a?(Prism::BlockNode)
+          end
+        end
+        found
+      end
+
+      # The offsets of the reads that a block guards though nothing is known
+      # when it starts.
+      #: (String, String, Prism::BlockNode) -> Set[Integer]
+      def alone(klass, path, block)
+        walk = Path.new(self, klass, @name, path, halts: false)
+        walk.run(block.body, false)
+        walk.safe - walk.bare.to_set(&:start_offset)
       end
 
       # Whether the variable is guarded wherever the action renders the page:
