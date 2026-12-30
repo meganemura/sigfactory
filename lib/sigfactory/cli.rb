@@ -26,6 +26,7 @@ require_relative "permission"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
+require_relative "refusals/schema_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
 require_relative "refusals/empty_literals"
@@ -2094,7 +2095,7 @@ module Sigfactory
       checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }
       if modules.empty?
-        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)))
+        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)))
         return []
       end
 
@@ -2105,8 +2106,24 @@ module Sigfactory
       )
       views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
       notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
-      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)))
+      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)))
       notes
+    end
+
+    # The block of a schema file, which Active Record runs on a migration
+    # (SchemaSelf). Only where the booted app holds the bodies that the
+    # contract on `define` was read from, and settles the statements that
+    # the signatures declare on a migration.
+    # @rbs facts: Facts
+    # @rbs checked: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+    def schema_code(facts, checked)
+      return {} unless facts.expansions&.fetch("migration_statements", nil)&.any?
+
+      typed = @workspace.contracts.select { |contract| contract.typed.any? { _1.method_name == SchemaSelf::DEFINE } }
+      return {} unless Contracts.standing(typed, facts.bodies).any?(&:stands?)
+
+      SchemaSelf.notes(checked, @workspace.other_texts(checked.keys + facts.templates.map(&:path)))
     end
 
     # The defs of a module that the tests define and mix into their classes,

@@ -152,6 +152,27 @@ class CheckDbTest < Minitest::Test
     end
   end
 
+  # A call by a computed name may give any object another method, so no
+  # written type stands on the self of define's block. The check still reads
+  # the statements there on the migration, and refuses the misspelled one.
+  def test_a_computed_call_leaves_the_schema_on_the_migration
+    Dir.mktmpdir do |dir|
+      migrated(dir)
+      File.write(File.join(dir, "app/models/desk.rb"), "class Desk\n  def tell(on, name, *args) = on.send(name, self, *args)\nend\n")
+      _, untyped, = Shop.sigfactory(dir, "untyped")
+      assert_match(/Definition::ClassMethods method define: .* may give define another body/, untyped)
+
+      refused = -> { Shop.sigfactory(dir, "check", "--no-baseline")[1].lines.grep(%r{\Adb/schema}).map { _1[/\A\S+ \[\w+\] Type `[^`]+` does not have method `\w+`/] } }
+      assert_equal ["db/schema.rb:7:2: [error] Type `::ActiveRecord::Migration::Current` does not have method `add_indx`"], refused.call
+
+      # A text that gives define a body of its own may run the block on
+      # anything, so nothing is said of its self.
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib/plain_schema.rb"), "class ActiveRecord::Schema\n  def self.define(*) = yield\nend\n")
+      assert_equal %w[create_table add_index add_indx], refused.call.map { _1[/`(\w+)`\z/, 1] }
+    end
+  end
+
   # Where the configurations name two adapters, the app does not settle
   # the connection a migration runs on: nothing a migration sends on is
   # declared, so the checker refuses those calls as it does with no

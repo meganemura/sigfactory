@@ -1,0 +1,78 @@
+# Generated from lib/sigfactory/refusals/schema_self.rb with RBS::Inline
+
+module Sigfactory
+  # What self is in the block of a schema file:
+  #
+  #     ActiveRecord::Schema[8.1].define(version: 1) do
+  #       create_table "orders"
+  #     end
+  #
+  # Active Record makes an instance of the schema's class and runs the block
+  # on it. The shipped contract on migrations types `define` so, but no
+  # written type may stand on it where a call by a computed name on an
+  # unknown object may reach it (`on.send(name)`). The checker then reads the
+  # block on the self around it, which is Object, and refuses every
+  # statement of the file. A check is not a written type, so it keeps the
+  # self until a text gives one of the methods on the way another body.
+  # Any other use of the class in a text counts as one that may do so.
+  # Only the call at the top of a file counts, where the constant can name
+  # nothing but Active Record's class. A misspelled statement stays refused,
+  # on the migration.
+  #
+  # It is pure: texts and their definitions in, the notes out. It knows
+  # Prism and nothing of Steep, files, or the booted app.
+  module SchemaSelf
+    SELF: String
+
+    # The method whose contract says what the block runs on.
+    DEFINE: String
+
+    # The methods between the constant and the block.
+    NAMES: Array[String]
+
+    # What a text may call on the class and leave it as it is.
+    CALLED: Array[Symbol]
+
+    # What answers a call of NAMES on the way. The schema's own class counts
+    # only for a definition that names one, since `handed?` finds every
+    # other use of it.
+    MIGRATIONS: Array[String]
+
+    ANSWERING: Array[String]
+
+    # The lines that open such a block, by path, each with the type of self.
+    # @rbs texts: Hash[String, String] -- the texts the checker reads
+    # @rbs others: Hash[String, String] -- the app's other Ruby texts
+    # : (Hash[String, String], Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+    def self.notes: (Hash[String, String], Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.lines: (String) -> Array[Integer]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.schema?: (Prism::Node?) -> bool
+
+    # Whether a text does anything with the class of the schema but call
+    # `define` on it: it may open the class, mix a module into it, or put
+    # another class in its place, and no list of the ways would be whole.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.handed?: (String) -> bool
+
+    # Whether the node names the class: by its path, by its last name in a
+    # text that opens ActiveRecord, or in a string or a symbol.
+    # @rbs node: Prism::Node
+    # @rbs opened: bool
+    # : (Prism::Node, bool) -> bool
+    def self.names?: (Prism::Node, bool) -> bool
+
+    # Where a name that a text computes may be one that defines, Redefined
+    # counts every call as a definition of any name. That says no more than
+    # the computed call did, which is what this check does not go by.
+    # @rbs definition: Redefined::Definition
+    # : (Redefined::Definition) -> bool
+    def self.replaces?: (Redefined::Definition) -> bool
+  end
+end

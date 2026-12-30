@@ -673,6 +673,15 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
 
+    # The block of a schema file, which Active Record runs on a migration
+    # (SchemaSelf). Only where the booted app holds the bodies that the
+    # contract on `define` was read from, and settles the statements that
+    # the signatures declare on a migration.
+    # @rbs facts: Facts
+    # @rbs checked: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+    def schema_code: (Facts, Hash[String, String]) -> Hash[String, Hash[Integer, String]]
+
     # The defs of a module that the tests define and mix into their classes,
     # each with what the classes of its callers have in common.
     # @rbs facts: Facts
