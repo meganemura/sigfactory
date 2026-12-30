@@ -13102,3 +13102,19 @@ Never infer a closed set from a method name. Compare with extracting
 contracts at external roots (104 distinct sites, ceiling 488, risk of
 argument-dependent results) and resolving local/unknown operands (69,
 454, risk of reassignment). All ceilings grant their entire cohort.
+
+### 142 — Reverse lookup with receiver constraints
+
+Index definitions first. Require a stable positive class test (native
+Module#===, including case arms) or complete literal or constructor
+origins. Check all subclass destinations and retain paid dispatch.
+Rebinding, a custom case comparison, or any unknown arm blocks transfer.
+Of 108 sites, 106 had indexed names. Two had no definition, ten failed
+scope analysis, 92 lacked a receiver proof and four reached pinned gem
+code without a complete result. Three had unsupported exits and one an
+attribute declaration. No new output. Coverage remained 336 at cost 390,
+157 below the optimistic 493 screen.
+
+Next test external roots (104, ceiling 488), preserving any argument
+dependence. Missing callers (89, 473) and local/unknown operands
+(69, 454) fall below threshold and risk missed entries or reassignments.
