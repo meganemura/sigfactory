@@ -14,7 +14,7 @@ Every 30 seconds, `init` prints the current stage and elapsed time to standard e
 
 1. **Steepfile.** With no `Steepfile`, it writes one with a single target that reads `sig` and checks whichever of `app` and `lib` the app has. An existing `Steepfile` is never modified: if it reads no signature in `sig/sigfactory`, `init` prints the line to add.
 2. **RBS collection.** It writes no `rbs_collection.yaml` and installs nothing: it never reaches the network. When the app has a collection of its own that is not installed, it prints `bundle exec rbs collection install` and continues.
-3. **Custom attribute types.** With no `config/sigfactory.rb`, it writes one with a commented-out `Sigfactory.attribute_type` line for each attribute type sigfactory does not know, so the app can fill in two classes and uncomment it.
+3. **Custom attribute types.** With no `config/sigfactory.rb`, it writes one with a commented-out `Sigfactory.attribute_type` line for each attribute type sigfactory does not know, so the app can fill in two classes and uncomment it. In an app that has migrations, the file also sets `Sigfactory.check_migrations_after` to the newest version, so [the check](#migrations-that-already-ran) starts with the migrations written from then on.
 4. **Facts and signatures.** It writes the facts and signatures, as `sigfactory rbs` does.
    - When `init` wrote the `Steepfile` in step 1, it adds the standard libraries the app needs (such as `library "net-http"`) and prints the line. With an RBS collection, it adds each library that RBS ships signatures for, that the collection leaves out, and that the app leans on a class of (such as `Net::HTTP`). With no collection, it adds each library the booted app can call, so plain Steep reads what sigfactory reads (see [`sigfactory rbs`](#sigfactory-rbs)).
    - An existing `Steepfile` is not modified: for a target with no collection, `init` prints the `library` line that plain Steep needs, and a later run prints it again when the app comes to call another library.
@@ -220,6 +220,23 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 - **Untyped calls (`Sigfactory::UntypedCall`).** With a baseline, each call whose receiver Steep types as `untyped` is reported as a warning: ``path:line:column: [warning] Steep cannot check the call to `METHOD`: its receiver is untyped``. Steep checks neither the method nor the arguments of such a call. The baseline records how many of these each file has per method, so new code cannot add one unnoticed, and a call that becomes typed makes the baseline stale. These are all the calls Steep cannot check (as `steep stats` counts them); `sigfactory unchecked` lists only the query calls among them, and why.
 - **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on. The message names the checker that ran, `scarp` or `Steep`.
 - **False application signatures (`Sigfactory::FalseSignature`).** Claims in the app's own signature files that the booted app denies are reported as errors at the place the signature writes them. See [Where the app's own signatures are wrong](../diagnostics/README.md#where-the-apps-own-signatures-are-wrong). They have no kind, so the baseline holds them like any other unrewritten diagnostic, and fixing a signature makes the baseline stale. Passing a signature file path selects its findings.
+
+### Migrations that already ran
+
+`Sigfactory.check_migrations_after = 20250101000000` in `config/sigfactory.rb` splits the migrations by their version. `check` lists what it finds in the ones after it. For the ones up to it, it prints the number of findings alone, on stderr:
+
+```
+sigfactory: left out 15 diagnostics in migrations up to 20250101000000 (Sigfactory.check_migrations_after); name a migration to see its own
+```
+
+- The findings it left out do not change the exit code. With `--json` the line is on stderr too.
+- `sigfactory check db/migrate/20240101000000_add_notes.rb` lists the findings of that file, whatever its version. A folder as `PATH` keeps the split.
+- The baseline does not hold the findings it left out. After you add the line or change the version, run `sigfactory baseline`, or `--frozen` exits 2 for the entries that are gone.
+- The version must be a number written at the top of the file, since sigfactory reads it from the text.
+- A migration is a file with a version in its name in a folder such as `db/migrate` or `db/queue_migrate`, or one with a version that inherits from `ActiveRecord::Migration`. `db/schema.rb` and the seeds are always checked.
+- The checker still reads the old migrations, so the types sigfactory writes do not depend on the version.
+
+Where the app sets no version and `check` prints findings in migrations, it says how to set one.
 
 ### What the last line says
 

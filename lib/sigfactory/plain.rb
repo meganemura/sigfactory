@@ -105,6 +105,36 @@ module Sigfactory
       end
     end
 
+    # The version of `Sigfactory.check_migrations_after`, or nil where the
+    # config sets none. It changes only what the check lists, so it is read
+    # from the text and is no fact of the app. It must be a number written at
+    # the top of the file: anywhere else, only a run of the config says
+    # whether the line counts.
+    # @rbs text: String?
+    #: (String?) -> Integer?
+    def self.migrations_after(text)
+      return unless text&.include?("check_migrations_after")
+
+      result = Trees.parse(text)
+      raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
+
+      top = result.value.statements.body
+      found = nil #: Integer?
+      queue = [*top] #: Array[Prism::Node]
+      while (node = queue.shift)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && node.name == :check_migrations_after= && Outline.written(node.receiver) == "Sigfactory"
+
+        value = node.arguments&.arguments&.first
+        unless value.is_a?(Prism::IntegerNode) && top.include?(node)
+          raise Unreadable, "config/sigfactory.rb:#{node.location.start_line}: check_migrations_after takes the version of a migration, a number written out at the top of the file, because sigfactory does not run the config to read it"
+        end
+
+        found = value.value
+      end
+      found
+    end
+
     # Of the standard libraries asked about, the ones the project can call:
     # one that a checked file requires by a literal name, and one that is a
     # gem of the lock. A feature's name is every folder above its file and

@@ -165,7 +165,10 @@ The target that checks `app/` never reads it.
 A Steepfile that `sigfactory init` writes ignores that folder, so a plain `steep check` of `app/` does not read it either.
 
 sigfactory reads `db/`, the migrations and the schema files, in the same target.
-To leave it out, for example where old migrations call code that is gone, set `Sigfactory.check_db = false`.
+A migration that ran everywhere stays as it is, and it may call code that is gone. To list only what is wrong in the newer ones, name the version of the last one you are done with: `Sigfactory.check_migrations_after = 20250101000000`.
+`sigfactory check` then lists the findings in the migrations after that version, and says how many it left out in the ones up to it. Run `sigfactory baseline` after you add or change the line.
+`sigfactory init` writes the line with the newest version the app has, so the check starts with the migrations you write from then on.
+To leave all of `db/` out, set `Sigfactory.check_db = false`.
 A migration that reads a column a later migration removes is right when it runs, so such a use is not reported.
 A migration calls the schema statements through `method_missing`, which sends them to the connection.
 Where every database configuration names one adapter and the migration strategy is Active Record's own, sigfactory declares the adapter's methods on the migration, types the block of `create_table` and `change_table` with what the adapter makes, and types the self of `ActiveRecord::Schema[8.1].define`, so `t.strng` and `add_colum` are check lines.

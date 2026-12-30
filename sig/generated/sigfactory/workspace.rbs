@@ -172,6 +172,17 @@ module Sigfactory
     # : () -> Baseline?
     def baseline: () -> Baseline?
 
+    # The version up to which the app has put its migrations behind it
+    # (OldMigrations), where config/sigfactory.rb names one. Read at each
+    # call, since init writes that file.
+    # : () -> Integer?
+    def migrations_after: () -> Integer?
+
+    # The version of the newest migration under db/, or nil where there is
+    # none.
+    # : () -> Integer?
+    def newest_migration: () -> Integer?
+
     # Writes the shelf unless the file already holds it, and says whether it
     # wrote. The text goes to a scratch file first, so a run that stops
     # halfway leaves the old shelf, not half of a new one.

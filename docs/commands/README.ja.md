@@ -22,6 +22,7 @@
 3. **独自属性型の設定ファイル**
    `config/sigfactory.rb` がなければ、sigfactory が型を判別できない属性型ごとにコメントアウトされた `Sigfactory.attribute_type` 行を書き出します。
    必要な型を記入してコメントを外すと反映されます。
+   マイグレーションがあるアプリでは、最新の番号で `Sigfactory.check_migrations_after` も設定するため、それ以降に書くマイグレーションから[検査](#実行済みのマイグレーション)が始まります。
 4. **facts と RBS の生成**
    `sigfactory rbs` と同様に facts と RBS を生成します。
    - 手順 1 で `Steepfile` を新規作成していた場合は、アプリに必要な標準ライブラリ（`library "net-http"` など）を `Steepfile` に追記し、その行を表示します。
@@ -179,6 +180,30 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   検査内容の詳細は [アプリ自身の RBS の誤り](../diagnostics/README.ja.md#アプリ自身の-rbs-の誤り) を参照してください。
   kind を持たないため、書き換え対象外の診断と同様にベースラインに記録でき、RBS を修正するとベースラインが古いと分かります。
   RBS ファイルのパスを指定すると、そのファイルの分だけを出力します。
+
+### 実行済みのマイグレーション
+
+`config/sigfactory.rb` に `Sigfactory.check_migrations_after = 20250101000000` と書くと、マイグレーションを番号で分けます。
+`check` は、その番号より後のマイグレーションの診断を一覧に出します。
+その番号以前のものは、件数だけを標準エラー出力に表示します。
+
+```
+sigfactory: left out 15 diagnostics in migrations up to 20250101000000 (Sigfactory.check_migrations_after); name a migration to see its own
+```
+
+- 一覧から外した診断は終了コードに影響しません。
+  `--json` でも、この行は標準エラー出力に表示します。
+- `sigfactory check db/migrate/20240101000000_add_notes.rb` のようにファイルを指定すると、番号に関係なくそのファイルの診断を表示します。
+  `PATH` にディレクトリを指定した場合は、番号で分けたままです。
+- 一覧から外した診断はベースラインに入りません。
+  この行を追加したり番号を変えたりしたら、`sigfactory baseline` を実行してください。
+  実行しないと、なくなった項目のために `--frozen` が終了コード 2 で終わります。
+- sigfactory は番号を設定ファイルのテキストから読み取るため、ファイルのトップレベルに数値で書く必要があります。
+- マイグレーションとみなすのは、`db/migrate` や `db/queue_migrate` のようなディレクトリにあり名前に番号が付いたファイルと、名前に番号が付いていて `ActiveRecord::Migration` を継承するファイルです。
+  `db/schema.rb` とシードは常に検査します。
+- 型検査器は古いマイグレーションも読み込むため、sigfactory が書く型は番号によって変わりません。
+
+番号を設定していないアプリでマイグレーションの診断を表示したときは、設定方法を案内します。
 
 ### 最後の行の読み方
 
