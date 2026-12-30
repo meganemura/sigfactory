@@ -12049,3 +12049,24 @@ and unknown values (169, ceiling 531). All possible normal value origins
 must survive, including nil and skipped evaluation. Caller recovery (95,
 455) and delegation (52, 411) are below threshold and risk unseen calls
 and incorrect implementation identity respectively.
+
+### Round 90 — truthiness at expression joins
+
+TruthSlice partitions literal origins on branches and short circuits,
+preserves both paths for unknown predicates and projects setter results
+including skipped nil. Captured writes stay unknown. The adapters cover
+return expressions, field writes and incoming actuals.
+
+169 targets (102 returns, 10 fields, 57 parameters), 66 projection attempts
+by target. Replacing TruthSlice.analyze with OrderedSlice.analyze in the
+same adapters changed no terminal reason, finite input trace (3) or
+intermediate resolution (8). No anchor 24, unknown input 17, block 17
+and definition 15 led the stops. Graph and witness unchanged at 298
+(free screen 531). Current graph ceiling 359.
+
+Rounds 88–90 gained zero. Change the question from local value origins
+to which library calls have a result independent of their callback.
+Methods containing blocks screen 118 returns (479 free ceiling). Compare
+implicit calls with arguments (114, 475) where module lookup may differ
+across hosts. Prioritize block contracts, checking yielding, nonlocal exits
+and omitted overloads before using a callback-independent result.
