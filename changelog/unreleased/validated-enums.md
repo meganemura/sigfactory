@@ -1,0 +1,1 @@
+- The reader of an enum with `validate:` is untyped now. Rails raises for no value there, so after `order.status = "lost"` the reader gives `"lost"`, which the written type left out.

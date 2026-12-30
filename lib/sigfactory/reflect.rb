@@ -7324,7 +7324,14 @@ def self.check_scripts = @check_scripts
           else row[:original] = "untyped"
           end
         end
-        row[:reads] = labels.map(&:inspect).join(" | ")
+        # With `validate:` the writer raises for no value, and the reader
+        # gives back what it was handed until the record is read again.
+        if type.instance_variable_defined?(:@_raise_on_invalid_values) && !type.instance_variable_get(:@_raise_on_invalid_values)
+          row[:untyped] = "its enum has `validate:`, so it keeps any value that a caller assigns"
+          untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: nil }
+        else
+          row[:reads] = labels.map(&:inspect).join(" | ")
+        end
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
       elsif (declared = DECLARED.fetch(type_name, nil))
         spelled = declared.call(type)
