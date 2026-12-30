@@ -11877,3 +11877,23 @@ tracking initialization by allocation until escape (127 blocked fields,
 free ceiling 433). Aliasing, partial initialization and calls before reads
 can invalidate a store. Separating mixed caller inputs instead screens 80
 parameters (ceiling 385), below threshold and unsafe if a caller is missed.
+
+### Round 82 — allocation-local fields
+
+AllocationFields interprets positional constructor inputs, locals and field
+copies for direct fresh reads. It checks Class#new, initializer and reader
+identity and rejects escaping or conditional constructors. Inside initialize
+it can also forward definite stores up to an effect barrier. Storage review
+and the global nil alternative remain mandatory for field bounds.
+
+Of 127 blocked fields, 17 reached an initializer write. Seven stopped at
+unknown inputs, three at scope, two at opaque receivers and five at other
+unsupported expressions or flow. No direct fresh reader was reached and no
+initializer transfer completed a proof. Unchanged witness 295 (138 below the
+free ceiling 433). The field count overestimated applicability.
+
+Next compare blocked call results (241, ceiling 551), receivers (124, 431)
+and parameter shapes (106, 413). Pursue joint completion of call results
+from previously separate partial proofs. Never splice proofs across different
+invocations or drop a gate. Receiver narrowing can omit dynamic subclasses,
+and shape matching can miss forwarded arguments.
