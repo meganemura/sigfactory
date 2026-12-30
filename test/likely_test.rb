@@ -64,30 +64,39 @@ class LikelyTest < Minitest::Test
           get "apart", to: "apart#show"
           get "renamed", to: "renamed#show"
           get "stops", to: "stops#show"
+          get "above", to: "above#show"
+          get "outside", to: "outside#show"
         end
       RUBY
       write.("app/controllers/orders_controller.rb", "class OrdersController < ActionController::Base\n  def index = head(:ok)\nend\n")
       write.("app/controllers/late_controller.rb", "class LateController < ActionController::Base\n  private def action_missing(name) = head(:ok)\nend\n")
       # The inputs do not watch the folder of the first, the second gives its
       # action another name, and the third raises no StandardError when asked.
+      # The last has a library's initialize ahead of the app's.
+      # One folder lies outside the app and is no gem's, so nothing watches it.
       write.("app/controllers/apart_controller.rb", "class ApartController < ActionController::Base\n  prepend_view_path Rails.root.join(\"themes\")\nend\n")
       write.("app/controllers/renamed_controller.rb", "class RenamedController < ActionController::Base\n  def process(name, ...) = super(\"index\", ...)\n  def index = head(:ok)\nend\n")
+      write.("app/controllers/outside_controller.rb", "class OutsideController < ActionController::Base\n  prepend_view_path Rails.root.join(\"../shared\")\nend\n")
+      write.("app/controllers/above_controller.rb", "class AboveController < StartedController\n  include ActionController::Helpers\n  include ActionView::Layouts\nend\n")
+      write.("app/controllers/started_controller.rb", "class StartedController < ActionController::API\n  def initialize = super\nend\n")
       write.("app/controllers/stops_controller.rb", "class StopsController < ActionController::Base\n  private def action_method?(name) = raise(NotImplementedError)\nend\n")
       write.("app/views/orders/show.html.erb", "<p>order</p>\n")
       status, out, err = Shop.sigfactory(dir, "check")
       assert_equal 1, status, err
-      assert_equal <<~TEXT, out.lines.first(8).join, err
+      assert_equal <<~TEXT, out.lines.first(10).join, err
         Likely (1): a route to an action that its controller does not have. 329 graded in 6 real apps, none wrong.
         config/routes.rb:2:0: [error] Type `::OrdersController` does not have method `edit`
 
-        Needs review (6): findings of these kinds can be wrong.
+        Needs review (8): findings of these kinds can be wrong.
         config/routes.rb:3:0: [error] Type `::LateController` does not have method `show`
         config/routes.rb:4:0: [error] Type `::ApartController` does not have method `show`
         config/routes.rb:5:0: [error] Type `::RenamedController` does not have method `show`
         config/routes.rb:6:0: [error] Type `::StopsController` does not have method `show`
+        config/routes.rb:7:0: [error] Type `::AboveController` does not have method `show`
+        config/routes.rb:8:0: [error] Type `::OutsideController` does not have method `show`
       TEXT
       _, json, = Shop.sigfactory(dir, "check", "--json")
-      assert_equal ["missing_action", *[nil] * 6], json.lines.map { JSON.parse(_1).fetch("likely") }
+      assert_equal ["missing_action", *[nil] * 8], json.lines.map { JSON.parse(_1).fetch("likely") }
     end
   end
 end
