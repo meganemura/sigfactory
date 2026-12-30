@@ -46,6 +46,21 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil check.call(3)
       assert_nil check.call(1,"shop.items")
       assert_nil check.call(5)
+
+      run = lambda do |body,late = Set.new|
+        table = {"constants"=>["Shop"],"modules"=>{
+          "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"items"=>[path,1,"items"]}},
+          "Array"=>{"objects"=>["Array"],"methods"=>{"size"=>0}}}}
+        tree = Prism.parse("class Shop; def run; #{body}; end; end").value
+        graph = Chain::Graph.new
+        graph.add("m:::Shop#run",:return,stop: :receiver)
+        analyzer = Chain::IntermediateCalls.new(table,late)
+        analyzer.apply([graph],tree,[[2,"/shop.rb",0]],core).first.close["m:::Shop#run"]&.type
+      end
+      assert_equal "::Integer",run.call("items(1).size")
+      assert_nil run.call("items(1).size",Set[["Shop","items"]])
+      assert_nil run.call("items.size")
+      assert_nil run.call("items(1)")
     end
   end
 end

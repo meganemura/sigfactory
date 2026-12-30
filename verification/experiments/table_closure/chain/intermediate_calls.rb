@@ -4,7 +4,7 @@ require_relative "complete_exits"
 
 module Chain
   class IntermediateCalls < CompleteExits
-    attr_reader :intermediate_checks
+    attr_reader :intermediate_checks, :receiver_inputs
 
     def gem_container(info,call)
       pair = @rbs.pinned_source(info.first)
@@ -34,13 +34,19 @@ module Chain
         throw :unknown unless node.depth.zero? && write && write.location.end_offset <= node.location.start_offset
         node = write.value
       end
-      throw :unknown unless @rbs && Prism::CallNode === node && node.receiver &&
+      throw :unknown unless @rbs && Prism::CallNode === node &&
         !node.safe_navigation? && !node.attribute_write? && !node.block &&
         !%i[method_missing send public_send __send__ eval initialize].include?(node.name)
       checks = (@intermediate_checks ||= {})
       offset = node.location.start_offset
       checks[offset] = :receiver
-      types = receiver_values(node.receiver)
+      (@receiver_inputs ||= {})[offset] = node.receiver&.type || :implicit
+      types = if !node.receiver || Prism::SelfNode === node.receiver
+                throw :unknown unless @key && @modules.dig(@key.first.delete_prefix("::"),"class")
+                Set[@key[1] ? "singleton(#{@key.first})" : @key.first]
+              else
+                receiver_values(node.receiver)
+              end
       throw :unknown if types.empty?
       types = (types - ["bool"]) | ["true","false"] if types.include?("bool")
       args,keys = contract_arguments(node)

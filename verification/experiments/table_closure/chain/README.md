@@ -9592,3 +9592,15 @@ selected inputs and inferred labels stayed unchanged from 563. With A the
 result remains 407 + 949 = 1,356 (1,084 excluding actions, 268 untyped),
 14 signatures and 393 decisions including four definition assumptions.
 Next follow the unresolved receiver inputs, the largest remaining group (241).
+
+### 565 — Implicit receivers for intermediate dispatch
+
+Resolve implicit self and explicit self using the enclosing class and
+method side. Leave module contexts unknown. Of 353 final implicit retry
+offsets, 193 reached unsigned gem bodies, 99 stopped at lookup, 60 lacked
+a receiver and one stopped at core signatures. None established a new
+container. Nested calls may share start offsets, so these are diagnostics,
+not a matched reduction of the prior 241. The four graphs and decisions
+were identical to 564 (1,356 with A, 14 signatures, no new discrepancies).
+Next track distinct call spans and propagate container shape through
+complete application argument paths.
