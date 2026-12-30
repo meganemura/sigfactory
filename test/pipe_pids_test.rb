@@ -9,7 +9,11 @@ class PipePidsTest < Minitest::Test
   def given?(text)
     at = text.index("«") or raise "no place"
     line, column = text[0...at].count("\n") + 1, at - (text[0...at].rindex("\n") || -1) - 1
-    Sigfactory::PipePids.edits(Prism.parse(text.delete("«»")).value).any? { |row, from, *, piece| [row, from, piece] == [line, column, "(out.pid||::Kernel.raise)"] }
+    Sigfactory::PipePids.edits(Prism.parse(text.delete("«»")).value).any? do |place|
+      row, from = place
+      piece = Sigfactory::FilteredLists.replacement(place)
+      [row, from, piece] == [line, column, "(out.pid||::Kernel.raise)"]
+    end
   end
 
   def test_a_pipe_of_popen_has_a_process

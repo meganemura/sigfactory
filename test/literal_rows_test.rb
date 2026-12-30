@@ -15,7 +15,7 @@ class LiteralRowsTest < Minitest::Test
       when Prism::StatementsNode then Sigfactory::FilledTargets.edits(node) { names || [{ new: "::Array.new", times: "::Integer#times", map: "::Enumerable#map" }.fetch(_1.name) { |name| "::FactoryBot::Syntax::Methods##{name}" }] }
       else []
       end
-    end.map(&:last).join
+    end.map { Sigfactory::FilteredLists.replacement(_1) }.join
   end
 
   def test_each_name_takes_its_place_of_the_rows

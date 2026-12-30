@@ -14,6 +14,14 @@ class ChangedTestsTest < Minitest::Test
     assert_equal %w[test/hegel/places_test.rb test/places_shop_test.rb test/places_test.rb], ChangedTests.among(["lib/sigfactory/names/places.rb"], TESTS)
   end
 
+  def test_a_change_to_the_edit_format_runs_the_readers
+    direct = Dir.chdir(File.expand_path("..", __dir__)) do
+      Dir["test/**/*_test.rb"].select { |path| File.read(path).match?(/\.edits\(/) }
+    end
+    readers = direct | %w[test/literal_shapes_test.rb test/saved_records_test.rb]
+    assert_equal readers, ChangedTests.among(["lib/sigfactory/filtered_lists.rb"], readers + TESTS)
+  end
+
   def test_a_tool_and_a_test_bring_their_tests
     assert_equal %w[test/cli_test.rb test/probe_tool_test.rb], ChangedTests.among(["bin/probe", "test/cli_test.rb"], TESTS)
   end

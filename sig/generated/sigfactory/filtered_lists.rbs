@@ -41,10 +41,16 @@ module Sigfactory
     # signature of `first` does not say.
     PICKED: String
 
-    type place = [ Integer, Integer, Integer, Integer, Integer, String ]
+    type place = [ Integer, Integer, Integer, Integer, Integer, String, Integer ]
+
+    # A place may carry more information after the text, such as the
+    # length that orders the closing parts of two nested calls.
+    # : (place) -> String
+    def self.replacement: (place) -> String
 
     # Each place is a line, the columns from and to, the bytes from and to,
-    # and the text to stand there.
+    # the text to stand there, and the byte length of the expression
+    # an insertion follows (zero for other edits).
     # @rbs call: Prism::CallNode
     # @rbs reached: Array[String]
     # : (Prism::CallNode, Array[String]) -> Array[place]

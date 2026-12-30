@@ -28,6 +28,12 @@ module ChangedTests
   #: (Array[String], Array[String]) -> Array[String]
   def self.among(paths, tests)
     names = paths.grep(%r{\A(lib|bin)/}).map { File.basename(_1, ".rb").tr("-", "_") }.uniq
+    # These tests inspect the edits shared by the refusal rules, including
+    # PipePids, which inherits the representation through TempPaths.
+    if paths.include?("lib/sigfactory/filtered_lists.rb")
+      names.concat(%w[asked_callbacks child_status leading_slices literal_rows literal_shapes match_values
+                      own_readers pipe_pids saved_records string_streams temp_paths web_addresses])
+    end
     tests.select do |test|
       name = File.basename(test, "_test.rb")
       paths.include?(test) || names.any? { name == _1 || name.start_with?("#{_1}_") }
