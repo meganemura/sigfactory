@@ -127,17 +127,19 @@ module Sigfactory
 
     # The text of a file, and the calls the checker found in it, with the
     # queries of the models and the models that SavedRecords may follow,
-    # and what else is to be written in it. defines says whether a file of the
+    # and what else is to be written in it, the places of the newer kinds
+    # apart (`older`). defines says whether a file of the
     # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # @rbs queries: FilteredReaders::Queries
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
+    # @rbs newer: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
       @text = text
       @queries = queries
       @saved = saved
@@ -155,8 +157,6 @@ module Sigfactory
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      # A place of these kinds is read in a second reading (`older`).
-      newer = PipePids::CALLED.match?(text) ? PipePids.edits(@program) : [] #: Array[FilteredLists::place]
       @edits = edits(reached, more + newer)
       @newer = newer.map { placed(_1) }
     end

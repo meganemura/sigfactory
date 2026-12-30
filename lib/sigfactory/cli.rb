@@ -2501,9 +2501,7 @@ module Sigfactory
       return checked if settled.empty?
 
       read = settled.group_by(&:path).to_h { |path, taken| [path, LiteralShapes.new(files.fetch(path), [], FilteredReaders::NO_QUERIES, Set.new, taken.flat_map { HandedNils.edits(_1) })] }
-      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
-      texts, after = read_again(project, texts, checked)
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.select { HandedNils.may?(_1) }.to_set
+      gone = shapes_gone(project, checked, checked.map(&:first), read).select { HandedNils.may?(_1) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
@@ -2745,23 +2743,31 @@ module Sigfactory
       read = literal_shapes(project, facts, files, reads)
       with_reads = @held_with_reads
       project.held_at(with_reads) if with_reads
-      gone = [read, read.transform_values(&:older).compact].flat_map { shapes_gone(project, checked, _1) }.to_set
+      gone = shapes_gone(project, checked, checked.map(&:first), read).to_set
       as_written = @held
       project.held_at(as_written) if as_written
       checked.reject { |row, _| gone.include?(row) }
     end
 
-    # The refusals that are gone once the checker reads the texts of these.
+    # The refusals among the rows that are gone once the checker reads the
+    # texts of these, with the places of the newer kinds or without them
+    # (LiteralShapes#older). Every pass asks here, so none leaves out the
+    # second reading.
     # @rbs project: Project
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs rows: Array[Diagnostic]
     # @rbs read: Hash[String, LiteralShapes]
-    #: (Project, Array[[Diagnostic, (Call | Read)?]], Hash[String, LiteralShapes]) -> Array[Diagnostic]
-    def shapes_gone(project, checked, read)
-      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
-      return [] if texts.empty?
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
+    def shapes_gone(project, checked, rows, read)
+      rows = rows.group_by(&:path)
+      older = read.filter_map { |path, one| (other = one.older) && [path, other] }.to_h #: Hash[String, LiteralShapes]
+      [read, older].flat_map do |shapes|
+        texts = shapes.filter_map { |path, one| (text = one.written) && [path, text] }.to_h #: Hash[String, String]
+        next [] if texts.empty?
 
-      texts, after = read_again(project, texts, checked)
-      texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }
+        texts, after = read_again(project, texts, checked)
+        texts.keys.flat_map { |path| shapes.fetch(path).gone(rows.fetch(path, []), after.select { _1.path == path }) }
+      end
     end
 
     # @rbs project: Project
@@ -2789,7 +2795,7 @@ module Sigfactory
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), defines:, rewriting:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], defines:, rewriting:)]
       end
     end
 
@@ -2830,13 +2836,7 @@ module Sigfactory
 
       # A call behind the nil is found in these texts alone.
       calls = project.telling({}, in_place: files) { project.calls(files.keys) }
-      read = literal_shapes(project, facts, files, calls:)
-      written = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
-      return after if written.empty?
-
-      written, left = read_again(project, written, checked)
-      rows = after.group_by(&:path)
-      after - written.keys.flat_map { |path| read.fetch(path).gone(rows.fetch(path), left.select { _1.path == path }) }
+      after - shapes_gone(project, checked, after, literal_shapes(project, facts, files, calls:))
     end
 
     # The Ruby of every text of the app, a template as the Ruby that it runs:

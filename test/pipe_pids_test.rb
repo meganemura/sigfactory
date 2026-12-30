@@ -79,6 +79,27 @@ class PipePidsTest < Minitest::Test
           end
         end
       RUBY
+      # In a test, a literal behind a nil is read once the nil is ruled out.
+      File.write(File.join(dir, "test/piped_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class PipedTest < ActiveSupport::TestCase
+          test "a pid in a hash" do
+            out = IO.popen("true")
+            row = { pid: out.pid }
+            row[:note] = nil
+            assert_nil row[:note]
+          end
+
+          test "a literal behind a nil" do
+            letters = Order.first.note.scan(/\\w/).map { |one| one.upcase }
+            assert_equal %w[A B], letters
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/piped_test.rb")
+      refute_match(/piped_test\.rb:1\d:/, out + err)
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/poster.rb")
       assert_equal %w[7 8 19 29], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
     end

@@ -78,6 +78,7 @@ class HandedNilsTest < Minitest::Test
       def matched(line)
         prices = { "a" => "#{line}" }
         price(prices["a"]) if prices.key?("a")
+        piped(prices["a"]) if prices.key?("a")
         found = "#{line}".match(/(?<word>\w+)(?<rest> x)?/) or return
         head(found[:word])
         tail(found[:rest])
@@ -102,6 +103,13 @@ class HandedNilsTest < Minitest::Test
       def relayed(word) = word.upcase # stays
 
       def price(word) = word.upcase
+
+      # The hash of pids refuses the nil, which says nothing of the word.
+      def piped(word)
+        row = { pid: IO.popen("true") { |out| out.pid } }
+        row[:note] = nil
+        word.upcase
+      end
       def head(word) = word.upcase
       def tail(word) = word.upcase # stays
 

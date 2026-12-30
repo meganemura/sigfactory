@@ -910,12 +910,16 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
-    # The refusals that are gone once the checker reads the texts of these.
+    # The refusals among the rows that are gone once the checker reads the
+    # texts of these, with the places of the newer kinds or without them
+    # (LiteralShapes#older). Every pass asks here, so none leaves out the
+    # second reading.
     # @rbs project: Project
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs rows: Array[Diagnostic]
     # @rbs read: Hash[String, LiteralShapes]
-    # : (Project, Array[[Diagnostic, (Call | Read)?]], Hash[String, LiteralShapes]) -> Array[Diagnostic]
-    def shapes_gone: (Project, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, LiteralShapes]) -> Array[Diagnostic]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
+    def shapes_gone: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
 
     # @rbs project: Project
     # @rbs facts: Facts
