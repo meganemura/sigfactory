@@ -15,7 +15,10 @@ class ChangedTestsTest < Minitest::Test
   end
 
   def test_a_change_to_the_edit_format_runs_the_readers
-    readers = %w[child_status pipe_pids string_streams temp_paths match_values own_readers literal_shapes saved_records].map { "test/#{_1}_test.rb" }
+    direct = Dir.chdir(File.expand_path("..", __dir__)) do
+      Dir["test/**/*_test.rb"].select { |path| File.read(path).match?(/\.edits\(/) }
+    end
+    readers = direct | %w[test/literal_shapes_test.rb test/saved_records_test.rb]
     assert_equal readers, ChangedTests.among(["lib/sigfactory/filtered_lists.rb"], readers + TESTS)
   end
 
