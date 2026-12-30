@@ -12531,3 +12531,24 @@ witnesses at 393 charges, gap 197 to the screen, graph ceiling 368.
 Next compare shared bounds on self sends (290 rows, screen 663; bound
 all normal implementations including callback effects, not caller break)
 with field coverage (118 rows, 487; all writes required).
+
+### Round 113 — shared normal returns on self
+
+Resolve implicit and explicit self sends on every host under A. Charge an
+app return slot or an external implementation bound covering all arguments
+and block results. A caller break bypasses this bound; join literal jumps
+only at the call. Reject unknown jumps and unverified identities. New
+external decisions must survive the repeated-use filter.
+
+Of 290 blocked returns, 41 reached self lookup, seven encountered app slots
+and seven pinned gem bodies. Five proposals failed the reuse filter.
+Two app rows linked: a guarded block call with nil exits, and a field write
+or either of two app calls. Both are symbolic; all four individual charge
+withdrawals blocked their respective new witness. Neither is in the 898.
+Two entered and one left at the budget, 317 to 318 (35 + 283, 55 concrete,
+263 symbolic). Charges: 195 reviews, 68 external, 125 slots, four A.
+Product only 14, A only 114, both 29, A plus RBS 4, all three 3, other
+conditional 154, unconditional zero. No new concrete claim. The all-free
+screen 663 overstates usable rows by ignoring host identity and opaque
+values; gap 345. Graph ceiling 368 to 370. Next: complete writer coverage
+for 118 fields (489) over reading fields in 73 blocked returns (444).
