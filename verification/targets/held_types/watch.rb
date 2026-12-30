@@ -19,8 +19,9 @@ module HeldTypes
   INTERFACES = PLAN.fetch("interfaces").transform_values { _1&.map(&:to_sym) }
   ABOVE = PLAN.fetch("above")
   ROWS = PLAN.fetch("places").to_h { [_1.fetch("id"), _1] }
-  # How many elements of a collection are looked at.
-  LOOK = 50
+  # How many elements of a collection are looked at. A longer one is sampled,
+  # and what a sample does not break is held in part only.
+  LOOK = 500
 
   CLASS = Kernel.instance_method(:class)
   NAME = Module.instance_method(:name)
@@ -46,7 +47,8 @@ module HeldTypes
         when "bot" then :no
         when "nil" then yes(nil.equal?(value))
         when "bool" then yes(true.equal?(value) || false.equal?(value))
-        when "self" then yes(IS.bind_call(CLASS.bind_call(me), value) || (Module === me && Module === value && value <= me ? true : false))
+        when "self" then yes(Module === me ? Module === value && value <= me : IS.bind_call(CLASS.bind_call(me), value))
+        when "instance" then yes(IS.bind_call(Module === me ? me : CLASS.bind_call(me), value))
         when "or" then type[1].map { ask(value, _1, me) }.min_by { WORST[_1] }
         when "and" then all(type[1].map { ask(value, _1, me) })
         when "literal" then yes(CLASS.bind_call(value).name == type[1] && value.to_s == type[2])
@@ -85,12 +87,16 @@ module HeldTypes
       def record(value, fields, me)
         return :no unless IS.bind_call(Hash, value)
 
-        all(fields.map do |kind, name, type, required|
+        seen = 0
+        asked = fields.map do |kind, name, type, required|
           key = kind == "Symbol" ? name.to_sym : (kind == "Integer" ? name.to_i : name)
           next required ? :no : :yes unless value.key?(key)
 
+          seen += 1
           ask(value.fetch(key), type, me)
-        end)
+        end
+        # A key that the type does not name leaves it open whether the value is of it.
+        all(asked + (value.size > seen ? [:part] : []))
       end
 
       def interface(value, name)
@@ -129,10 +135,11 @@ module HeldTypes
           return :part if size.zero?
 
           step = size > LOOK ? size.fdiv(LOOK) : 1
-          all(Array.new([size, LOOK].min) { ask(AT.bind_call(list, (_1 * step).floor), args[0], me) })
+          all(Array.new([size, LOOK].min) { ask(AT.bind_call(list, (_1 * step).floor), args[0], me) } + (size > LOOK ? [:part] : []))
         elsif klass.equal?(Hash)
           pairs = []
           value.each_pair { |key, held| pairs << ask(key, args[0], me) << ask(held, args[1], me); break if pairs.size >= LOOK * 2 }
+          pairs << :part if value.size > LOOK
           pairs.empty? ? :part : all(pairs)
         elsif klass.equal?(Range)
           all([value.begin, value.end].map { ask(_1, args[0], me) })
@@ -159,7 +166,8 @@ module HeldTypes
         @tests = 0
         @missing = Hash.new(0)
         @trouble = Hash.new(0)
-        at_exit { write }
+        # A process that ends with exit! writes no tally, and report.rb tells by this file.
+        File.write("#{OUT}.#{@pid}.open", "")
         @rows = {}
       end
 
@@ -171,6 +179,7 @@ module HeldTypes
       def write
         rows
         File.write("#{OUT}.#{Process.pid}.json", JSON.generate("tests" => @tests, "rows" => @rows, "missing" => @missing, "trouble" => @trouble))
+        File.delete("#{OUT}.#{@pid}.open") if File.exist?("#{OUT}.#{@pid}.open")
       end
 
       def put(id, value, types, me, optional: false)
@@ -183,8 +192,14 @@ module HeldTypes
         members(row, value, types, me)
         return row[verdict.to_s] += 1 unless verdict == :no
 
-        shape = shape(value)
-        seen = row["no"][shape] ||= { "count" => 0, "fake" => fake?(value), "at" => [] }
+        fake = types.any? { fake?(value, _1, me) }
+        seen = row["no"]["#{shape(value)}#{" (fake)" if fake}"] ||= { "count" => 0, "fake" => fake, "at" => [] }
+        seen["count"] += 1
+        seen["at"] << [test.to_s, *lines] if seen["at"].size < 6
+      end
+
+      def unfit(id)
+        seen = row(id)["no"]["fits no overload"] ||= { "count" => 0, "fake" => false, "at" => [] }
         seen["count"] += 1
         seen["at"] << [test.to_s, *lines] if seen["at"].size < 6
       end
@@ -209,14 +224,31 @@ module HeldTypes
         "#{klass}[#{inside}]"
       end
 
-      # An object that only the tests have: of a mocking library, of a class
-      # with no name, or of one that a file under test/ or spec/ defines.
-      def fake?(value)
-        return value.first(20).any? { fake?(_1) } if CLASS.bind_call(value).equal?(Array)
+      # Whether only an object of the tests' own keeps a value from the type.
+      # In a collection, each element that breaks the type has to be one.
+      def fake?(value, type, me)
+        return type[1].any? { fake?(value, _1, me) } if type[0] == "or"
 
+        inside = case CLASS.bind_call(value).name
+                 when "Array" then type[0] == "tuple" ? (value.zip(type[1]) if value.size == type[1].size) : (value.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
+                 when "Hash" then value.flat_map { |key, held| [[key, type[2][0]], [held, type[2][1]]] } if type[1] == "::Hash" && type[2].size == 2
+                 end
+        return double?(value) unless inside
+
+        broke = inside.select { |held, of| Judge.ask(held, of, me) == :no }
+        !broke.empty? && broke.all? { |held, of| fake?(held, of, me) }
+      end
+
+      # An object that only the tests have: of a mocking library, or of a class
+      # that a file under test/ or spec/ defines. Nothing says where a class
+      # with no name was made but its methods; one with none counts as the app's.
+      def double?(value)
         klass = Module === value ? value : CLASS.bind_call(value)
-        name = NAME.bind_call(klass) or return true
-        name.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)/) || File.expand_path(Object.const_source_location(name)&.first.to_s).match?(%r{\A#{Regexp.escape(ROOT)}(test|spec)/})
+        name = NAME.bind_call(klass)
+        return true if name&.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)/)
+
+        places = name ? [Object.const_source_location(name)] : klass.instance_methods(false).map { klass.instance_method(_1).source_location }.compact
+        !places.empty? && places.all? { File.expand_path(_1&.first.to_s).match?(%r{\A#{Regexp.escape(ROOT)}(test|spec)/}) }
       rescue StandardError
         false
       end
@@ -248,14 +280,15 @@ module HeldTypes
       end
 
       def called(tp)
-        raises = Thread.current[:held_raises].to_i
         frames = (Thread.current[:held_frames] ||= [])
-        key = "#{owner(tp.defined_class)}#{tp.method_id}"
+        flying.clear if frames.empty?
+        key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
-        frames.push([tp.method_id, raises, nil])
+        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil])
         return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
 
         fits = row["overloads"]
+        unset(tp.self) unless tp.method_id == :initialize
         parameters = tp.parameters
         return if parameters.empty? || fits.empty? || fits[0]["slots"].empty?
 
@@ -266,13 +299,57 @@ module HeldTypes
 
           types = fits.map { _1["slots"].fetch(slot) }
           id = "parameter #{key} #{slot}"
-          if kind == :rest then value.first(LOOK).each { Tally.put(id, _1, types, tp.self) }
-          elsif kind == :keyrest then value.first(LOOK).each { |_, held| Tally.put(id, held, types, tp.self) }
+          if kind == :rest then value.each { Tally.put(id, _1, types, tp.self) }
+          elsif kind == :keyrest then value.each { |_, held| Tally.put(id, held, types, tp.self) }
           else Tally.put(id, value, types, tp.self, optional: kind == :opt || kind == :key)
           end
         end
         # Which overloads the arguments fit says which results may come.
-        frames.last[2] = fits.select { |fit| fit["slots"].all? { |slot, type| !values[slot] || %i[rest keyrest].include?(values[slot][0]) || Judge.ask(values[slot][1], type, tp.self) != :no } } if fits.size > 1
+        return unless fits.size > 1
+
+        fit = fits.select { |each| each["slots"].all? { |slot, type| !values[slot] || fits?(values[slot], type, tp.self) } }
+        frames.last[2] = fit
+        return unless fit.empty?
+
+        # Each value may be of some overload while no overload takes them together.
+        fits[0]["slots"].each_key { |slot| Tally.unfit("parameter #{key} #{slot}") if fits.map { _1["slots"][slot] }.uniq.size > 1 }
+      end
+
+      def fits?(given, type, me)
+        kind, value = given
+        case kind
+        when :rest then value.all? { Judge.ask(_1, type, me) != :no }
+        when :keyrest then value.each_value.all? { Judge.ask(_1, type, me) != :no }
+        # A nil there may be the default.
+        when :opt, :key then nil.equal?(value) || Judge.ask(value, type, me) != :no
+        else Judge.ask(value, type, me) != :no
+        end
+      end
+
+      # The raises that nothing rescued yet: when each came, how deep the def
+      # is that it leaves now, and whether it surely still runs.
+      Flight = Struct.new(:number, :depth, :sure)
+      def flying = Thread.current[:held_flying] ||= {}.compare_by_identity
+      def depth = Thread.current[:held_frames]&.size.to_i
+
+      def raised(error)
+        number = Thread.current[:held_raises] = Thread.current[:held_raises].to_i + 1
+        flying[error] = Flight.new(number, depth, true)
+      end
+
+      # A rescue ends the raise it caught. One that was on its way before goes on
+      # behind an ensure of the same def, or this one took its place: no trace tells.
+      def rescued(error)
+        flying.delete(error)
+        flying.each_value { _1.sure = false if _1.depth == depth }
+      end
+
+      # A def was left: the newest raise goes on into its caller, and an older
+      # one that was in that def has lost its place to it.
+      def left(before)
+        newest = flying.each_value.max_by(&:number)
+        newest.depth = depth if newest && newest.depth >= before
+        flying.delete_if { |_, flight| flight.depth > depth }
       end
 
       # The slots of a call by the names TypeBreakdown gives them.
@@ -288,26 +365,35 @@ module HeldTypes
                    place = kind == :req && trailing ? "post" : (%i[req opt].include?(kind) ? "place" : kind.to_s)
                    "#{place}:#{(counts[place] += 1) - 1}"
                  end
-          found[slot] = [kind, frame.local_variable_get(name)] if name && name.match?(/\A[a-z_]/i)
+          found[slot] = [kind, frame.local_variable_get(name)] if name && name.match?(/\A[[:alpha:]_]/)
         end
       end
 
       def returned(tp)
         frames = Thread.current[:held_frames] || []
+        before = frames.size
+        flights = flying.values.select { _1.depth >= before }.map(&:dup)
         frame = frames.pop
         frame = frames.pop while frame && frame[0] != tp.method_id
+        left(before)
         me = tp.self
         variables(me)
         value = tp.return_value
-        row = ROWS["result #{owner(tp.defined_class)}#{tp.method_id}"] or return
+        row = ROWS["result #{owner(tp.defined_class)}#{tp.callee_id}"] or return
+        flying.each_value { _1.sure = false } if row["drops"]
         # Ruby gives nil for a def that a raise left, which is no result.
         # For `bot` that is just what the type says.
-        if nil.equal?(value) && (frame.nil? || Thread.current[:held_raises].to_i > frame[1])
-          never = row["overloads"].any? { _1["result"][0] == "bot" }
+        flown = frame ? flights.select { _1.number > frame[1] } : []
+        if nil.equal?(value) && (frame.nil? || flown.any?)
+          # A `return` in an ensure drops the raise and comes back, and no trace tells the two apart.
+          never = !row["drops"] && flown.any?(&:sure) && row["overloads"].any? { _1["result"][0] == "bot" }
           return Tally.row(row["id"])[never ? "yes" : "left"] += 1
         end
 
-        fits = frame && frame[2] && !frame[2].empty? ? frame[2] : row["overloads"]
+        fits = frame && frame[2] || row["overloads"]
+        # No overload took the arguments, so none says what comes back.
+        return Tally.row(row["id"])["left"] += 1 if fits.empty? && !row["overloads"].empty?
+
         Tally.put(row["id"], value, fits.map { _1["result"] }, me) unless fits.empty?
       end
 
@@ -315,14 +401,29 @@ module HeldTypes
         return if Module === me
 
         klass = CLASS.bind_call(me)
-        held = @variables[klass] ||= klass.ancestors.flat_map { |above| (name = NAME.bind_call(above)) && @readers.key?(name) ? @readers[name].map { |variable, id| [variable, id, [ROWS[id]["shape"]], reader(above, name, variable)] } : [] }
-        held.each do |variable, id, types, reader|
+        held_of(klass).each do |variable, id, types, reader|
           next unless HAS.bind_call(me, variable)
 
           value = IVAR.bind_call(me, variable)
           Tally.put(id, value, types, me)
           Tally.put(reader[0], value, reader[1], me) if reader
         end
+      end
+
+      # A reader that Ruby made gives nil for an object whose variable is not
+      # set yet, and no trace shows whether one was called: held in part only.
+      def unset(me)
+        return if Module === me || Thread.current[:held_frames].any? { _1[0] == :initialize }
+
+        held_of(CLASS.bind_call(me)).each do |variable, _, _, reader|
+          next if reader.nil? || HAS.bind_call(me, variable)
+
+          Tally.row(reader[0])["part"] += 1 if reader[1].all? { Judge.ask(nil, _1, me) == :no }
+        end
+      end
+
+      def held_of(klass)
+        @variables[klass] ||= klass.ancestors.flat_map { |above| (name = NAME.bind_call(above)) && @readers.key?(name) ? @readers[name].map { |variable, id| [variable, id, [ROWS[id]["shape"]], reader(above, name, variable)] } : [] }
       end
 
       def reader(klass, owner, variable)
@@ -336,8 +437,8 @@ module HeldTypes
       def start
         TracePoint.new(:call, :return, :raise, :rescue) do |tp|
           case tp.event
-          when :raise then Thread.current[:held_raises] = Thread.current[:held_raises].to_i + 1
-          when :rescue then Thread.current[:held_raises] = 0
+          when :raise then raised(tp.raised_exception)
+          when :rescue then rescued(tp.raised_exception)
           else
             next unless own?(tp.path) && tp.defined_class
 
@@ -362,6 +463,10 @@ module HeldTypes
 end
 
 HeldTypes::Tally.test = "boot"
+# Registered ahead of the test framework's own, so that it runs behind the
+# tests, in a forked worker too.
+at_exit { HeldTypes::Tally.write }
+HeldTypes::Tally.rows
 HeldTypes::Trace.start
 hook = TracePoint.new(:end) do
   if defined?(Minitest::Test) && Minitest::Test.method_defined?(:before_setup)

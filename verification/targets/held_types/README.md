@@ -20,6 +20,9 @@ The rows named `beside` are defs that `stats` does not count, such as the ones i
 The last line counts unions with a member that no value was of. Such a type may be too wide, or the tests may not try that case, so it is no error.
 
 What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range; the values a block is given; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
+Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call of a method of the object. An object seen with the variable unset makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen.
+A collection of more than 500 elements is sampled, so it is `partly` at the best.
+A nil from a def that a raise left, and one behind an `ensure` that may have dropped the raise, is `open`.
 A method that a caller leaves by `throw`, or by `break` in the caller's block, looks as if it gave nil, so read such a finding by hand.
 
 Read every `broke` row by hand before calling a type wrong. Two kinds are not errors:
@@ -36,6 +39,7 @@ $ HELD_PLAN=plan.json HELD_OUT=/tmp/tally bundle exec ruby -r./verification/targ
 $ ruby verification/targets/held_types/report.rb plan.json /tmp/tally --places places.tsv
 ```
 
+Give each run a new `HELD_OUT`, since the report adds up every tally of that name. A process that ends with `exit!` writes none, and the report says how many did.
 `report.rb` prints totals alone. `places.tsv` names code, so for a real app it stays private.
 
 To see that the watcher finds wrong types, write the plan with `HELD_SPOIL=1`, which puts a wrong type at every place, and run the tests again: each place that a value settles has to count as `broke`.

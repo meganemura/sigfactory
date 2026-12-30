@@ -69,6 +69,8 @@ end
 
 puts "tests run: #{tests}; calls of defs that are no place: #{missing.values.sum} (#{missing.size} defs); trouble: #{trouble.values.sum}"
 trouble.first(5).each { |text, count| puts "  #{count} #{text}" }
+lost = Dir["#{prefix}.*.open"].size
+puts "#{lost} processes ended without a tally: what they saw is missing here" if lost.positive?
 puts format("%-24s%s%8s", "", VERDICTS.map { format("%10s", _1) }.join, "all")
 counts.sort_by { |key, _| [%w[derived hand].index(key[0]) || 5, key.to_s] }.each do |key, row|
   puts format("%-24s%s%8d", key.join(" "), VERDICTS.map { format("%10d", row[_1]) }.join, row.values.sum)

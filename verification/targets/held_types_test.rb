@@ -82,6 +82,194 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # The forms that one look at a value, or one count of raises, gets wrong.
+  EDGES = {
+    "app/order.rb" => <<~'RUBY',
+      class Order
+        def self.other = String
+        def self.make = new
+        def self.same = self
+        def good = 1
+        def bad = "x"
+      end
+      class Reader
+        attr_reader :size
+        def fill = (@size = 1; true)
+      end
+      class Lists
+        def many = Array.new(100) { _1 == 1 ? "x" : _1 }
+        def few = ["x", 1]
+        def rest(*n) = n.size
+      end
+      class Fakes
+        def anon = Struct.new(:a).new(1)
+        def named = 5
+        def mixed(list) = 1
+      end
+      class Raises
+        def close
+          raise IOError
+        rescue IOError
+          nil
+        end
+        def pay
+          raise "no"
+        ensure
+          close
+        end
+        def plain = raise("no")
+        def never
+          raise "no"
+        ensure
+          return nil
+        end
+      end
+      class Aliased
+        def label = "x"
+        alias old_label label
+        def label = old_label.size
+      end
+      class Pair
+        def join(a, b) = "x"
+      end
+      class Members
+        def flat = "a"
+        def nested = "a"
+      end
+      class Lefts
+        def quiet
+          raise IOError
+        rescue IOError
+          nil
+        end
+        def same
+          begin
+            raise "a"
+          ensure
+            raise IOError
+          end
+        rescue IOError
+          nil
+        end
+        def same_bot
+          begin
+            raise "a"
+          ensure
+            raise IOError
+          end
+        rescue IOError
+          nil
+        end
+        def deep = raise("a")
+        def swap
+          deep
+        ensure
+          raise IOError
+        end
+        def outer
+          swap
+        rescue IOError
+          nil
+        end
+        def go
+          quiet
+          nil
+        end
+        def stop
+          raise "x"
+        ensure
+          quiet
+        end
+        def stop2 = stop
+        def through = [1].each { stop2 }
+      end
+      class Early
+        def self.names = ["a"]
+        def bad = "x"
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Order
+        def self.other: () -> self
+        def self.make: () -> instance
+        def self.same: () -> self
+        def good: () -> ::Integer
+        def bad: () -> ::Integer
+      end
+      class Reader
+        @size: ::Integer
+        def size: () -> ::Integer
+        def fill: () -> bool
+      end
+      class Lists
+        def many: () -> ::Array[::Integer]
+        def few: () -> ::Array[::Integer]
+        def rest: (*::Integer n) -> ::Integer
+      end
+      class Fakes
+        def anon: () -> ::Order
+        def named: () -> ::Order
+        def mixed: (::Array[::Order] list) -> ::Integer
+      end
+      class Raises
+        def close: () -> nil
+        def pay: () -> ::Integer
+        def plain: () -> ::Integer
+        def never: () -> bot
+      end
+      class Aliased
+        def label: () -> ::Integer
+        def old_label: () -> ::String
+      end
+      class Pair
+        def join: (::Integer a, ::String b) -> ::String | (::String a, ::Integer b) -> ::String
+      end
+      class Members
+        def flat: () -> (::String | ::Integer)
+        def nested: () -> (::String | ::Integer)?
+      end
+      class Lefts
+        def quiet: () -> ::Integer
+        def same: () -> ::Integer
+        def same_bot: () -> bot
+        def deep: () -> bot
+        def swap: () -> bot
+        def outer: () -> ::Integer
+        def go: () -> ::Integer
+        def stop: () -> bot
+        def stop2: () -> bot
+        def through: () -> ::Integer
+      end
+      class Early
+        def self.names: () -> ::Array[::String]
+        def bad: () -> ::Integer
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        class FakeOrder; end
+        Early.names.each { |name| define_method("test_#{name}") { assert_equal "x", Early.new.bad } }
+        def test_all
+          Order.other; Order.make; Order.same; Order.new.good; Order.new.bad
+          assert_nil Reader.new.size
+          Reader.new.fill
+          l = Lists.new; l.many; l.few; l.rest(*([1] * 50), "x")
+          f = Fakes.new; f.anon; f.named; f.mixed([FakeOrder.new, 5])
+          r = Raises.new; r.never
+          %i[pay plain].each { |m| assert_raises(RuntimeError) { r.public_send(m) } }
+          assert_equal 1, Aliased.new.label
+          Pair.new.join("a", "b")
+          left = Lefts.new
+          %i[quiet same same_bot outer go].each { left.public_send(_1) }
+          assert_raises(RuntimeError) { left.through }
+          Members.new.flat; Members.new.nested
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -89,10 +277,10 @@ class HeldTypesTest < Minitest::Test
   end
 
   # Each place with what the report says of it.
-  def places(spoil: false)
+  def places(app = APP, spoil: false)
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
-      APP.each { |path, text| FileUtils.mkdir_p(File.dirname("#{root}/#{path}")) && File.write("#{root}/#{path}", text) }
+      app.each { |path, text| FileUtils.mkdir_p(File.dirname("#{root}/#{path}")) && File.write("#{root}/#{path}", text) }
       run!(spoil ? { "HELD_SPOIL" => "1" } : {}, "#{TOOLS}/plan.rb", root, "#{root}/plan.json", chdir: Dir.pwd)
       run!({ "HELD_PLAN" => "#{root}/plan.json", "HELD_OUT" => "#{root}/tally" }, "-r#{TOOLS}/watch.rb", "test/order_test.rb", chdir: root)
       @totals = run!({}, "#{TOOLS}/report.rb", "#{root}/plan.json", "#{root}/tally", "--places", "#{root}/places.tsv", chdir: root)
@@ -117,6 +305,19 @@ class HeldTypesTest < Minitest::Test
 
   def test_a_hand_written_type_is_apart_and_its_unseen_members_are_named
     assert_equal ["held", "hand", "::Integer nil"], places.fetch("result Order#wide")
+  end
+
+  def test_the_forms_that_hide_a_wrong_value
+    said = places(EDGES)
+    verdicts = said.group_by { |_, (verdict, *)| verdict }.transform_values { |rows| rows.map { _1[0].sub("result ", "") }.sort }
+
+    assert_equal ["Early#bad", "Fakes#anon", "Fakes#named", "Lefts#go", "Lefts#outer", "Lefts#quiet", "Lists#few", "Lists#many", "Order#bad", "Order.other",
+                  "parameter Fakes#mixed place:0", "parameter Lists#rest rest:0", "parameter Pair#join place:0", "parameter Pair#join place:1"], verdicts["broke"]
+    assert_equal ["Lefts#same", "Lefts#same_bot", "Lefts#through", "Pair#join", "Raises#never", "Raises#pay", "Raises#plain"], verdicts["open"]
+    assert_equal ["Reader#size"], verdicts["partly"]
+    assert_equal %w[broke held open partly], verdicts.keys.sort
+    assert_equal "::Integer nil", said.fetch("result Members#nested").last
+    assert_match(/^tests run: 2; .* trouble: 0$/, @totals)
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks

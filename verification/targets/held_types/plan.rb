@@ -30,8 +30,9 @@ module HeldTypes
       when T::Bases::Nil then ["nil"]
       when T::Bases::Bool then ["bool"]
       when T::Bases::Bottom then ["bot"]
-      when T::Bases::Self, T::Bases::Instance then ["self"]
-      when T::Optional then ["or", [of(type.type), ["nil"]]]
+      when T::Bases::Self then ["self"]
+      when T::Bases::Instance then ["instance"]
+      when T::Optional then ["or", of(type.type).then { _1[0] == "or" ? _1[1] : [_1] } | [["nil"]]]
       when T::Union then ["or", type.types.flat_map { |t| of(t).then { _1[0] == "or" ? _1[1] : [_1] } }]
       when T::Intersection then ["and", type.types.map { of(_1) }]
       when T::Literal then ["literal", type.literal.class.name, type.literal.to_s]
@@ -85,6 +86,7 @@ module HeldTypes
         collect(source.declarations, "", *written.fetch(by))
       end
       names = names_in(files)
+      @drops = files.values.flat_map { dropping(Prism.parse(_1).value) }.to_set
       rows = @methods.flat_map { |key, forms| method_rows(key, forms, written, returns, needing, names, shapes) }
       rows += @variables.map { |owner, name| variable_row(owner, name, written, shapes) }
       # What the signatures say of a def that TypeBreakdown does not count, as one
@@ -115,6 +117,15 @@ module HeldTypes
       end
     end
 
+    # The names of the defs that leave an ensure by a jump, which drops a raise.
+    def dropping(node, name = nil, inside = false)
+      return [name] if inside && name && [Prism::ReturnNode, Prism::BreakNode, Prism::NextNode].any? { _1 === node }
+
+      name, inside = node.name.to_s, false if node.is_a?(Prism::DefNode)
+      inside ||= node.is_a?(Prism::EnsureNode)
+      node.compact_child_nodes.flat_map { dropping(_1, name, inside) }
+    end
+
     def method_rows(key, forms, written, returns, needing, names, shapes)
       by = written["hand"][0].key?(key) ? "hand" : "derived"
       functions = written.fetch(by)[0].fetch(key, [])
@@ -128,6 +139,7 @@ module HeldTypes
         { "result" => shapes.of(results[at]), "slots" => fit ? slots.map { [_1.join(":"), shapes.of(mapping.fetch(_1))] }.to_h : {} }
       end
       [{ "id" => "result #{key}", "kind" => kind, "by" => by, "type" => results.map(&:to_s).uniq.join(" || "), "overloads" => overloads,
+         "drops" => @drops.include?(key[/[^#.]+\z/]),
          "names" => slots.to_h { [_1.join(":"), names.dig(key, _1)] } }] +
         slots.map do |slot|
           types = fit ? mappings.map { _1.fetch(slot) } : []
