@@ -11625,3 +11625,25 @@ Next compare grouping complete entry packets across parameters (355,
 free ceiling 671) with sharing field write coverage (128, 434). Choose
 entry packets. Unseen calls and positional or keyword mismatches must
 remain obligations. Storage would require proving common writer sets.
+
+### Product round 71 — shared entry packets
+
+EntryPackets routes and binds each candidate call once per definition.
+The existing fee already covered all its parameters. Keep that fee,
+all prior gates, receiver evidence and per-operand charges. Include
+constructors only with constant, ordinary new and initializer identity.
+For dynamic expansions only project required positions before the first
+expansion. An ambiguous site may widen a set but cannot establish that
+the method is called. Never borrow a sibling parameter's value.
+
+355 blocked parameters in 285 methods (226 singles, 49 pairs, nine
+triples and one quartet). No complete new row. 110 had no verified
+anchor: 80 with mixed candidates, 27 with none and three only elsewhere.
+Other first stops included unknown source 46, producer 45, indirect 26.
+Six parameters saw prefix fallback, all still blocked. Free ceiling
+671 versus 295, gap 376. Identical replay including proof dependencies.
+
+Next compare shared writer coverage for 128 fields (434 if free, unsafe
+when a dynamic writer escapes the set) with recovering operand sources
+for 123 parameters (429, unsafe if a union member is dropped). Choose
+field coverage, retaining distinct value decisions.

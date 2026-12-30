@@ -9,6 +9,8 @@ module Chain
   class RoutedInputs < ForwardedInputs
     attr_reader :routes
 
+    def skip_entry?(id) = id.include?("#initialize(")
+
     def apply(model,extra=[])
       @model = model
       prepare_actuals(extra)
@@ -18,7 +20,7 @@ module Chain
       graph.rows.merge!(model.graph.rows)
       prices = model.prices.dup
       model.targets.grep(/^p:/).each do |id|
-        next if id.include?("#initialize(") || model.missing.include?(id) || !model.requirements.fetch(id).empty?
+        next if skip_entry?(id) || model.missing.include?(id) || !model.requirements.fetch(id).empty?
         @routes[id] = []
         result = catch(:blocked) { collect(id) }
         @audit[id] = Array===result ? :linked : result
