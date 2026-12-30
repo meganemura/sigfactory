@@ -11811,3 +11811,27 @@ definitions with loaded owners across the 146 definition/host stops in
 rounds 70 and 72 (453 if free) with restoring assignment order (110,
 421). Choose identity recovery. Do not equate aliases or reopened
 methods on spelling alone. Assignment ordering must exclude alias writes.
+
+### Product round 79 — active body coordinates
+
+146 prior identity stops (122 returns from round 70 and 24 fields
+from round 72). Of 122 returns, 87 already matched the top-level
+definition. The original stop could be deeper. Check the table owner,
+side, original name, pinned file and unique line before attaching a
+previously unindexed def. Reject ambiguous lines, unsupported lexical
+constant references, super and late definitions. For a module without
+an instance host, check each loaded singleton chain containing it.
+
+One application body and four extension targets reached evaluation.
+Four stopped on storage and one on unknown input. 26 lacked a concrete
+host and 114 stopped on definition identity. 90 encountered at least
+one source location without a def on that line. Do not treat a macro
+invocation as the generated body. Ceiling 453, gap 158. Identical replay
+including all 393 charges and 295 proofs.
+
+Next compare the 90 macro-location screens (396 if free) with assignment
+ordering (110, 421). Use the round 80 exploration allowance for the
+smaller group because generated definitions recur across both returns
+and writers. Try reconstructing the generator's value source from pinned
+declarations and framework facts, rejecting coincidental line matches,
+dynamic names and overrides. Assignment order remains sensitive to aliases.
