@@ -34,6 +34,12 @@ module Contracts
         "ActiveSupport::Cache::NullStore#read_entry: deserialize_entry(read_serialized_entry(key))",
         "ActiveSupport::Cache::NullStore#write_serialized_entry: true",
         "ActiveSupport::Cache::NullStore#delete_entry: false"
+      ],
+      # Both stores prepend LocalCache, whose defs of these names answer
+      # first and hand on what the store's own def returns.
+      "lib/active_support/cache/strategy/local_cache.rb" => [
+        "ActiveSupport::Cache::Strategy::LocalCache#write_serialized_entry: if return_value = super",
+        "ActiveSupport::Cache::Strategy::LocalCache#delete_entry: local_cache.delete_entry(key) if local_cache"
       ]
     at_run_time "Rails.cache", guarded: "the store decides what is kept; the conformance runs the memory store and the null store, and the model speaks of those two alone"
     at_run_time "whether a local cache is around the calls, as in a request", guarded: "the model speaks of calls outside one; the conformance holds that the memory store gives the same inside, and that the null store keeps there"

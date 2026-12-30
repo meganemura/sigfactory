@@ -24,7 +24,7 @@ The value under a key is whatever some process wrote there, at any time, so `rea
 
 ## What it stands on
 
-- The marker lines of `stands_on` in Active Support's store, and in the two stores.
+- The marker lines of `stands_on` in Active Support's store, in the two stores, and in the local cache, which both stores prepend: its `delete_entry` and `write_serialized_entry` answer first and hand on what the store's own give.
 - Which store answers `Rails.cache` is a setting of the app, read at run time, so the contract names it as a run-time value. Another store, such as Redis or a database, may also give `false` or `nil` for a write that failed.
 - `cache_calls_conformance.rb` runs seven runs of calls on a store of each kind, and moves the clock for the entries that run out.
 
