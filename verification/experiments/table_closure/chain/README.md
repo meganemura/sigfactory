@@ -10353,3 +10353,24 @@ each blocked row by an ideal result with one review. They do not
 establish that any such destination exists. A consumer cannot bound
 a source if a path can discard, replace or narrow it first. Storage
 also requires identity of the object and coverage of every write.
+
+### Backwards through total input transfers (round 22)
+
+Run product_consumers.rb with the product_gem_bodies.rb arguments.
+Track copies of an input before any possibly interrupting effect.
+Require a product bound on every arm, via a direct result, a field
+write or an actual argument with verified binding on every receiver.
+Keep the receiver proof separate from the value. Charge one entry
+coverage review per input plus a review for each call occurrence,
+retaining existing gates. An untyped alternative defeats the transfer.
+This rule assumes the product bound covers all values at its location,
+including writes and exceptional invocations for a parameter.
+
+None of 355 blocked inputs passed. The first obstacles included 85
+predicates outside the effect-free subset, 50 unresolved receivers,
+45 unsupported assignments and 37 other effects. This is a limit of
+the prefix proof. It says nothing about whether the predicate actually
+raises. Total 278 on 392 decisions, gap 206 to the optimistic 484.
+Next try typed consumers of results and fields (559 rows, ceiling 467).
+A single use cannot stand for every call. A narrower store-only
+approach (130 rows, 360) falls below the 100 additional target cutoff.
