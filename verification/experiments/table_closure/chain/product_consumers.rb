@@ -22,7 +22,7 @@ module Chain
       model.targets.grep(pattern).each do |id|
         next if model.missing.include?(id) || !model.requirements.fetch(id).empty?
         rows = graph.rows.fetch(id,[])
-        next unless rows.any?(&:stop)
+        next unless consumer_candidate?(rows)
         @receivers = Set.new
         result = catch(:reject) { consumers(id) }
         if Symbol === result
@@ -77,6 +77,8 @@ module Chain
     def copy_source?(node,names) = same?(node.value,names)
 
     def allow_store? = true
+    def consumer_candidate?(rows) = rows.any?(&:stop)
+    def store_bound?(src) = @model.seeds.key?(src)
 
     def trace(nodes,key,names,writes)
       nodes.each_with_index do |node,i|
@@ -101,7 +103,7 @@ module Chain
         when Prism::InstanceVariableWriteNode
           throw :reject,:store unless allow_store? && same?(node.value,names) && !key[1]
           src = field(key,node.name)
-          return sink(src) if @model.seeds.key?(src) && @modules.dig(key.first.delete_prefix("::"),"class")
+          return sink(src) if store_bound?(src) && @modules.dig(key.first.delete_prefix("::"),"class")
           return sink(method_id(key)) if tail
           throw :reject,:store
         when Prism::CallNode

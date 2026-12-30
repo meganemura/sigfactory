@@ -10699,3 +10699,26 @@ corresponding proof. Seven in, four out, 281 to 284 at 391 charges.
 All seven are symbolic. No new concrete type. With one review per
 hypothetical replacement, remaining parameter rows (363) have a relaxed
 ceiling of 488 and method returns (430) 466.
+
+### Paid bounds for total transfers (round 36)
+
+Run TransferBounds with the original combined syntax tree, definition
+locations and late-name veto on the round 35 models. Include blocked
+upstream rows even if they have no direct stop. A reviewed input has to
+reach its unchanged destination on every path. Entry coverage includes
+absence of interventions such as a frozen receiver preventing a store.
+Preserve dispatch costs. A dormant cycle alone contributes no bound.
+
+Six of 363 inputs reached their field. Each was already paid and supplied
+that field. Swap each separately for its field decision and entry review.
+All six swaps cost one extra and gained zero. Standard replay is unchanged
+at 284 on 391 charges. Of the other 357, the first blockers include 87
+predicates, 50 receivers and 48 assignments. The 488 relaxation ignored
+the dependency in the opposite direction.
+
+Rounds 34 to 36 added four. Reversing existing transfers often spends
+another review to exchange endpoints. Compare a forward proof independent
+of unknown values on 430 returns (735 if all are free) with framework
+entry contracts for 357 inputs (482 at one review per input). Both are
+broad relaxations. An ignored normal exit invalidates the former, an
+unobserved caller the latter.
