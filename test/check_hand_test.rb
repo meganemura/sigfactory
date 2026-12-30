@@ -68,6 +68,67 @@ class CheckHandTest < Minitest::Test
     assert_empty check.call(source.sub("first", '"fixed"'), calls)
   end
 
+  def test_collection_projection_is_local_to_the_owning_helper
+    signature = <<~RBS
+      class Shop
+        @order: Order & Order::_Unsaved
+        @limit: Integer
+        private def page: (untyped items, ?Integer limit) -> untyped
+                        | (String items) -> String
+      end
+      class Other
+        @order: Order & Order::_Unsaved
+      end
+    RBS
+    file = "sigfactory/shop.rbs"
+    probe = lambda do |index, text = signature|
+      CheckHand.collection_projection(file, text, "::Shop", :page, index, ["Array[String]"], Sigfactory::Widened.new)
+    end
+    refute probe.call(1)
+    refute probe.call(0, signature.sub("untyped items", "Integer items"))
+    changed, held = probe.call(0)
+    assert_equal [:@order], held
+    assert_includes changed, "private def page: (Array[String] items, ?Integer limit) -> untyped"
+    assert_includes changed, "@limit: Integer"
+    refute_includes changed, "String items"
+    assert_equal 1, changed.scan("@order:").size
+    assert_equal 2, signature.scan("@order:").size
+    RBS::Parser.parse_signature(changed)
+  end
+
+  def test_collection_projection_names_only_risky_writes_and_their_direct_consumers
+    path = "app/shop.rb"
+    source = <<~CODE
+      class Shop
+        def open
+          @order = Order.new
+        end
+        def show
+          viewer.accept(@order)
+          viewer.skip(@other)
+        end
+      end
+    CODE
+    flow = Struct.new(:doubtful, :lines).new({ [path, 2] => true }, Set[[path, 3]])
+    result = Data.define(:path, :line, :owner, :name, :singleton, :body)
+    write = Data.define(:path, :line, :owner, :name, :singleton, :type)
+    type = "(::Order & ::Order::_Unsaved)"
+    open = result.new(path, 2, "::Shop", "open", false, type)
+    accept = result.new(path, 10, "::Viewer", "accept", false, "bool")
+    skip = accept.with(name: "skip")
+    store = write.new(path, 3, "::Shop", "@order", false, type)
+    known = { ["::Shop", :instance, :open] => type, ["::Shop", :ivar, :@order] => type,
+              ["::Viewer", :instance, :accept] => "bool", ["::Viewer", :instance, :skip] => "bool" }
+    check = lambda do |rows|
+      CheckHand.affected_collection_types(flow, Sigfactory::Widened.new, "::Shop", [:@order], [path],
+                                         { path => source }, rows, [store], known)
+    end
+    assert_equal ["Shop#open (#{type})", "Shop @order (#{type})", "Viewer#accept (bool)"], check.call([open, accept, skip])
+    assert_equal ["Shop#open (#{type})", "Shop @order (#{type})"], check.call([open, accept, accept.with(owner: "::Another")])
+    flow.lines.clear
+    assert_equal ["Shop#open (#{type})"], check.call([open, accept])
+  end
+
   def test_nilable_result_can_reveal_another_bad_argument_on_the_same_line
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
