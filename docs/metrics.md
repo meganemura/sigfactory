@@ -20,7 +20,7 @@ a type that is wrong raises the first and lowers the second, and a check that re
 
 | Number | What it asks | State |
 | --- | --- | --- |
-| [Coverage](#coverage) | Of all the values in the code, how many have a type? | 45.2% of 31,538 places over the four targets, by hand on 2026-12-30 with types from bodies |
+| [Coverage](#coverage) | Of all the values in the code, how many have a type? | 44.9% of 31,538 places over the four targets, by `sigfactory stats` on 2026-12-30 with types from bodies |
 | [Truth](#truth) | Of the types written, how many hold when the application runs? | Defined; first runs by hand |
 | [Recall](#recall) | Of the real faults in the code, how many does `sigfactory check` report? | Defined; first measurement running |
 
@@ -29,9 +29,9 @@ a type that is wrong raises the first and lowers the second, and a check that re
 Every place in the application's own code that makes, reads, or binds a value is counted: calls, reads of locals, instance variables, and constants, parameters, names a pattern or a multiple assignment binds, and literals.
 `scarp` lists the places from the text alone, before it looks at a type, so code that the checker skips is still counted ([its rules](https://github.com/meganemura/scarp/blob/main/docs/coverage.md)).
 
-- A place is `typed` where its type holds no `untyped`, `partial` where it says something and holds one (`Array[untyped]`), an `interface` where it holds the name of one, which names methods and no class, and `untyped` otherwise. Only `typed` counts in the share.
+- A place is `typed` where its type holds no `untyped`, `partial` where it says something and holds one (`Array[untyped]`), an `interface` where it holds the name of one, which names methods and no class, and `untyped` otherwise. An interface joined with a class (`Order & _Reads`) is `typed`, since the class is known. Only `typed` counts in the share.
 - Literals and the names of classes are shown apart and never in the share, since the text alone says what each one is.
-- Two shares stand beside it: with class names counted (50.1% in the same run), and without any constant (44.8%).
+- Two shares stand beside it: with class names counted (49.8% in the same run), and without any constant (44.5%). Every share is rounded down.
 - Templates are left out, with their number beside the share, since the checker reads the Ruby they are compiled to. Each file that could not be read is named.
 - A type can be wrong and still count here. That is what the second number is for.
 
