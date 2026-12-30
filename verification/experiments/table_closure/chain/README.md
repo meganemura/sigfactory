@@ -10259,3 +10259,29 @@ Next compare outputs of bodies containing instance variable reads
 Use the same one-review-per-output relaxation. Field initialization
 order and aliases can invalidate read types. A super call can reach
 a different ancestor when the receiver is a subclass.
+
+### Instance field reads (round 18)
+
+Run product_fields.rb with the same tuples as product_blocks.rb.
+Find the classes that can host each method and include the ancestor
+storage locations of every such class. Retain all store premises, A
+and one coverage review per output. Do not use missing slots or a
+known dynamic writer as corroboration. A directly preceding plain
+assignment can replace the incoming value only without an intervening
+call, branch or deferred execution. Otherwise include pre-write nil.
+
+Of 171 outputs, 95 stopped before the field lookup. Last observed
+stages for the other 76 were 5 read checks, 5 immediately preceding
+assignments, 47 host family lookups and 19 typed receiver sets.
+These are intermediate stages. No complete proof emerged. Across all
+171 targets, 121 stopped on unresolved calls. The 392-decision total
+stayed at 275, a gap of 108 to the relaxed ceiling.
+
+Rounds 16–18 gained zero. Move from evaluating individual expressions
+to specializing calls by execution context. Among unresolved dispatch
+expressions, 259 contain an implicit or explicit self send (ceiling
+431). Resolve the host class through the whole chain, including mixins
+and subclasses. A block can change self. The alternative is specializing
+callee bodies for actual arguments (245 expressions containing a name
+also defined in the app, ceiling 425). A matching name alone cannot
+justify substitution. Both screens allow one review per affected output.

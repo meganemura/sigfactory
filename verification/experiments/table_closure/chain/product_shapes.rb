@@ -26,8 +26,8 @@ module Chain
 
     # Optimistically replace all blockers by a single coverage review
     # for each targeted output. Keep these models out of the replay.
-    def self.next_bounds(models,groups)
-      %i[blocks fields].to_h do |kind|
+    def self.next_bounds(models,groups,kinds: %i[blocks fields])
+      kinds.to_h do |kind|
         count = 0
         trials = models.map.with_index do |model,i|
           graph = Graph.new
