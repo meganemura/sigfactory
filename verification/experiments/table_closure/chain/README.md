@@ -13281,3 +13281,26 @@ Next examine the converse at entry. Across 321 blocked formals (103 shape,
 Require a total identity path from the incoming argument to a usable result
 on every invocation. A normal return alone cannot cover an argument if
 execution can raise, rebind the argument or exit with a different value.
+
+### 152. Require total identity before reversing a return into a formal
+
+A method can reject an input by raising before it returns. Therefore
+even a perfect normal-exit identity does not suffice. Check active source
+identity and scalar bindings, exclude effectful defaults and operations,
+and require the original binding at every explicit and implicit exit.
+Local copies and branches may preserve identity. Reject a rebinding of
+the input. Preserve the result premise and old gates and charge one
+review of result coverage for the formal. No circular proof without a seed.
+
+321 blocked inputs (103 parameter shape, 89 no visible call, 129 others).
+First stops: 242 bodies outside the total fragment, 23 defaults, 22
+constructors, 19 aggregate slots and 15 unsupported surrounding bindings.
+No new edge. The one-review relaxation of 650 exceeds the unchanged
+336 by 314. Decisions and provenance are byte-identical to round 151.
+
+Next reverse a successful callee result through each enclosing caller.
+This requires all possible callers, including indirect uses, to preserve
+that result. Same-name sends screen 345 returns (670), literal symbols
+76 (452), union 354 (674), assuming one review solves each target.
+Choose the union. A name match cannot establish dispatch. Reject discarded
+values, callbacks without a result contract and unknown forwarding.
