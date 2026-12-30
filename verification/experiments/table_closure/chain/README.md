@@ -9950,3 +9950,23 @@ the relaxed ceilings are 472 for chains without a named external root,
 430 for external inputs and 383 for formal binding. Missing receiver
 alternatives, unverified library overrides and ambiguous splat expansion,
 respectively, prevent treating these as actual gains.
+
+### Product origins (round 5)
+
+Run product_origins.rb with the same four input tuples as product_slices.rb.
+The earlier passes run on their own scanner. Then solve the union of source
+types and unknowns to a fixed point, including intermediate rows outside
+the scored population. A pure cycle cannot supply a value. A review can
+guard a transfer but cannot provide the transferred type. A block input
+requires an invariant pinned yield signature and an unmodified binding.
+Schema reader matches alone supply no type contract.
+
+Eight intermediate rows were connected. Of the 205 targeted call chains,
+178 still lacked a root, 21 stopped at the first send, five at a later
+send and one lacked alignment. A downstream consumer gained a proof
+via an intermediate interface row, without treating its interface as
+a seed. Removing its product source or its review separately loses
+that proof. The score moved from 263 to 264 (217 symbolic) on 390
+decisions including four definition assumptions. Strictly finite
+receivers stayed at 22 of 898. The remaining gap to the relaxed 472
+is 208. Next compare external inputs (431 ceiling) with binding (384).
