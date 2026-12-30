@@ -1,0 +1,1 @@
+- `sigfactory check` leaves `sign_in order.customer.orders.first` in a test to the test where `sign_in` calls a method on what it is given. It did so for each nil in front of a call, and reported this line for the nil that it hands on.

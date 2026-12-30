@@ -23,7 +23,9 @@ module Sigfactory
   # text what is left: a misspelled method stays refused.
   #
   # Only a call on the value counts, because it raises on the spot. A nil given
-  # as an argument may be taken without a word, so that finding stays.
+  # as an argument may be taken without a word, so that finding stays, but for
+  # one to a parameter whose type says what the method calls on it on every way
+  # (Interfaces): the method raises on that nil.
   #
   # The caller hands other refusals of a nil over in the same way where the
   # lines above the call rule it out (SettledLocals, LibraryGaps,
@@ -39,6 +41,8 @@ module Sigfactory
     # another address raises there too. A name no web address answers stays
     # refused.
     ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic)` does not have method `([^`]+)`/ #: Regexp
+
+    NEEDED = /\ACannot pass a value of type `(?=[^`]*(?:\| nil\)|\(nil \|))\([^`]*\)` as an argument of type `(::Sigfactory::_Needs_\w+)`/ #: Regexp
 
     # @rbs @text: String
     # @rbs @calls: Array[[Diagnostic, Prism::Node, Prism::Node]]
@@ -57,7 +61,7 @@ module Sigfactory
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && (REFUSED.match?(diagnostic.message) || ADDRESS.match?(diagnostic.message))
+    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && [REFUSED, ADDRESS, NEEDED].any? { _1.match?(diagnostic.message) }
 
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
@@ -65,8 +69,18 @@ module Sigfactory
     def initialize(text, refused)
       @text = text
       rows = refused.to_h { |row| [[row.line, row.column, name(row)], row] }
+      passed = refused.select { NEEDED.match?(_1.message) }.to_h { [[_1.line, _1.column], _1] }
       @calls = []
       find(Trees.parse(text).value, nil, nil) do |call, receiver, scope|
+        (call.arguments&.arguments || []).flat_map { _1.is_a?(Prism::KeywordHashNode) ? _1.elements.grep(Prism::AssocNode).map(&:value) : [_1] }.each do |given|
+          # `{ order: }` has no place for a raise.
+          next if given.nil? || given.is_a?(Prism::ImplicitNode)
+
+          row = passed[[given.location.start_line, given.location.start_character_column]]
+          @calls << [row, given, scope] if row
+        end
+        next unless receiver && !call.safe_navigation?
+
         place = TestNils.place(call) or next
         row = rows.fetch([place.start_line, place.start_character_column, call.name.to_s], nil)
         # A checker can point at the assignment sign instead of the
@@ -119,24 +133,23 @@ module Sigfactory
 
     private
 
-    # The method that a refusal names, whatever type it names with it.
+    # The method that a refusal names, or the interface that a value does not
+    # answer, whatever type it names with it.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> String
-    def name(diagnostic) = diagnostic.message[/does not have method `([^`]+)`/, 1] || diagnostic.message
+    def name(diagnostic) = diagnostic.message[/does not have method `([^`]+)`/, 1] || diagnostic.message[/as an argument of type `(::Sigfactory::_Needs_\w+)`/, 1] || diagnostic.message
 
-    # Each call on a value, with the code that its value reaches: the
+    # Each call, with the value it is on and the code that its value reaches: the
     # statement or the condition it is in where that keeps it (`kept?`), else
     # the innermost block or def, or else the file, around it.
     # @rbs node: Prism::Node
     # @rbs scope: Prism::Node?
     # @rbs held: Prism::Node?
-    # @rbs &block: (Prism::CallNode, Prism::Node, Prism::Node) -> void
-    #: (Prism::Node, Prism::Node?, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
+    # @rbs &block: (Prism::CallNode, Prism::Node?, Prism::Node) -> void
+    #: (Prism::Node, Prism::Node?, Prism::Node?) { (Prism::CallNode, Prism::Node?, Prism::Node) -> void } -> void
     def find(node, scope, held, &block)
       scope, held = node, nil if scope.nil? || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::DefNode)
-      if node.is_a?(Prism::CallNode) && (receiver = node.receiver) && !node.safe_navigation?
-        yield node, receiver, held || scope
-      end
+      yield node, node.receiver, held || scope if node.is_a?(Prism::CallNode)
       condition = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
       node.compact_child_nodes.each do |child|
         alone = condition.equal?(child) || (node.is_a?(Prism::StatementsNode) && !node.body.last.equal?(child))
