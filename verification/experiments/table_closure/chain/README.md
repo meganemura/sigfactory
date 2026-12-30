@@ -12089,3 +12089,20 @@ Next investigate singleton dispatch through constant receivers (188,
 free ceiling 550) over implicit receivers with arguments (114, 475).
 Constant rebinding and inherited singleton implementations require
 separate checks. Implicit calls can change meaning across module hosts.
+
+### Round 92 — singleton receiver paths
+
+SingletonPaths resolves constant alternatives through branch and local
+origins. For a zero-argument application super call it searches after the
+verified defining owner, keeping the original singleton as self. Require
+the indexed parent body and active table location to agree. Unknown
+alternatives, rebinding and delayed overrides block the proof.
+
+188 return targets, 81 reaching a constant send. The 24 reaching inherited
+implementations stopped at definition identity (14), storage (6), native
+calls (3) or capture (1). No recovered local alias or parent traversal
+on the real cohort. Graph and witness unchanged (298, free ceiling 550).
+Next prioritize implicit calls with arguments (114, ceiling 475) over
+field reads (73, 433). Distinguish invocation hosts, argument evaluation
+and changes of self inside blocks. A field read alone cannot establish
+that all writers have been covered.
