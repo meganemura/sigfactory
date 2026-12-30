@@ -43,13 +43,11 @@ module DumpIt
     own = facts.namespaces.map { _1.name.delete_prefix("::") }.to_set
     args = [*%w[check --format=json --values --calls --validate=skip --severity-level=hint --with-fixes --exact-joins], *ENV["XFLAGS"].to_s.split]
     files = JSON.parse(project.send(:check_text, changed, args)).fetch("files").select { _1["kind"] == "ruby" && _1["path"].end_with?(".rb") && _1["path"].start_with?(*folders) && File.file?(_1["path"]) }
-    tot = Hash.new(0)
     files.each do |f|
-      (f["values"] || []).each { |v| next if ValueCoverage::LITERALS.include?(v["kind"]) || (v["kind"] == "constant" && v["type"].to_s.start_with?("singleton(")); tot[v["state"]] += 1 }
       next unless f["values"]
       Origins.new(project.send(:source, f["path"]), f["values"], f["calls"] || []).rows { |r| @out.puts JSON.generate(r.merge(path: f["path"], own: r[:what] == "method" && own.include?(r[:name].delete_prefix("::").split(/[#.]/).first))) }
     end
-    warn tot.inspect
+    warn Sigfactory::ValueCoverage.table(Sigfactory::ValueCoverage.measure(files.to_h { |f| [f["path"], f["values"]&.map { Sigfactory::ValueCoverage::Place.new(kind: _1["kind"], state: _1["state"], type: _1["type"]) }] }))
     0
   end
 end
