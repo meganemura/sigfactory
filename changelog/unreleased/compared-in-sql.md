@@ -1,0 +1,1 @@
+- `sigfactory check` reads a column behind one comparison in SQL as filled: `Order.where("note like '%gift%'").find_each { |order| order.note.upcase }` is no finding, since SQL finds no row with no value there.

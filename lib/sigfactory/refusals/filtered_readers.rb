@@ -21,7 +21,9 @@ module Sigfactory
   # blocks only calls stand that hand on some of the same elements (KEEPS).
   # A query for a column that is no nil says nothing of an association of the
   # name, whose row may be gone. A range of times (`where(placed_at: 1.week.ago..)`)
-  # leaves out the rows with no time (`ranged`). A `joins` or a `where.associated` of the
+  # leaves out the rows with no time (`ranged`), and one comparison in SQL with
+  # a value (`Order.where("note like '%gift%'")`) the rows with no value
+  # (`compared`). A `joins` or a `where.associated` of the
   # association says that the row is there. A scope that the project's texts
   # write once stands for the query it is written with (`scopes`), and so does
   # a method of the same text that is one such chain, called on self (`lists`).
@@ -79,6 +81,12 @@ module Sigfactory
     # own under the names above (`scopes`).
     IN_A_SCOPE = ->(node) { ["::ActiveRecord::Relation##{node.name}"] } #: ^(Prism::CallNode) -> Array[String]
 
+    # One comparison of a column with a value, and nothing else. SQL answers
+    # NULL for a row with no value there, and `where` leaves that row out, also
+    # where the value handed for the `?` is nil. Any other word of SQL may let
+    # the row in (`or`, `is null`, `coalesce`), so it is on no list here.
+    COMPARED = /\A\s*"?([a-z_]\w*)"?\s*(?:=|<>|!=|<=?|>=?|\s(?:not\s+)?i?like\s)\s*(?:'[^'\\]*'|\d+|\?)\s*\z/i #: Regexp
+
     ELEMENT = "_e" #: String
 
     # What the facts and the texts say of the models: the names of their
@@ -87,7 +95,8 @@ module Sigfactory
     # the query of each scope (`scopes`), the names of the columns whose
     # `placed_at?` is Rails' own, the columns of times whose reader the project
     # does not write, the names of TIMES, SPANS, NOW, and LENGTHS that it does not
-    # write, and what the one method of a name in the text gives, with the name
+    # write, the columns that a comparison in SQL may stand on (`::Order.where note`),
+    # and what the one method of a name in the text gives, with the name
     # that the checker has for it.
     Queries = Data.define(
       :associations, #: Set[String]
@@ -96,11 +105,12 @@ module Sigfactory
       :columns, #: Set[String]
       :readers, #: Set[String]
       :times, #: Set[Symbol]
+      :compared, #: Set[String]
       :lists #: ^(Symbol) -> [String, Prism::CallNode]?
     )
 
     NO_LISTS = ->(_) {} #: ^(Symbol) -> [String, Prism::CallNode]?
-    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new, readers: Set.new, times: Set.new, lists: NO_LISTS) #: Queries
+    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new, readers: Set.new, times: Set.new, compared: Set.new, lists: NO_LISTS) #: Queries
 
     # The class methods of the models that start a query, by the names of the
     # models and of the methods that some class or module of the app defines.
@@ -264,6 +274,7 @@ module Sigfactory
 
           found.concat(columns(node, queries.associations)) if node.name == :not
           found.concat(ranged(node, queries, reached)) if node.name == :where
+          found.concat(compared(node, queries.compared, reached)) if node.name == :where
           found.concat(joined(node, queries.associations)) if JOINS.include?(node.name)
           found.concat(filled(picked(node), queries.columns)) if PICKS.include?(node.name)
         end
@@ -340,6 +351,24 @@ module Sigfactory
       names.zip(pairs).filter_map { |name, pair| "!\0.#{name}.nil?" if pair && queries.readers.include?(name) && span?(pair.last, queries.times, reached) }
     end
     private_class_method :ranged
+
+    # The column that `Order.where("note like '%gift%'")` compares. The call
+    # stands on the model itself, whose column the name is then: behind a
+    # `joins` it may be one of another table.
+    # @rbs node: Prism::CallNode
+    # @rbs columns: Set[String]
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::CallNode, Set[String], ^(Prism::CallNode) -> Array[String]) -> Array[String]
+    def self.compared(node, columns, reached)
+      text, value, *more = node.arguments&.arguments || []
+      return [] unless text.is_a?(Prism::StringNode) && more.empty? && node.block.nil? && [Prism::ConstantReadNode, Prism::ConstantPathNode].include?(node.receiver.class)
+      return [] if value.is_a?(Prism::SplatNode) || value.is_a?(Prism::KeywordHashNode) || text.unescaped.count("?") != (value ? 1 : 0)
+
+      name = text.unescaped[COMPARED, 1] or return []
+      names = reached.call(node)
+      names.any? && names.all? { columns.include?("#{_1} #{name}") } ? ["!\0.#{name}.nil?"] : []
+    end
+    private_class_method :compared
 
     # @rbs node: Prism::Node
     # @rbs times: Set[Symbol]
