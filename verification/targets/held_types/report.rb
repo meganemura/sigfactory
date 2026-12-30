@@ -17,8 +17,8 @@ Dir["#{prefix}.*.json"].each do |path|
   part["missing"].each { |key, count| missing[key] += count }
   part["trouble"].each { |key, count| trouble[key] += count }
   part["rows"].each do |id, row|
-    all = seen[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "raised" => 0, "tests" => {}, "members" => {}, "no" => {} }
-    %w[yes part left raised].each { all[_1] += row[_1] }
+    all = seen[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "raised" => 0, "unset" => 0, "tests" => {}, "members" => {}, "no" => {} }
+    %w[yes part left raised unset].each { all[_1] += row[_1] }
     %w[tests members].each { all[_1].merge!(row[_1]) }
     row["no"].each do |shape, broke|
       sum = all["no"][shape] ||= { "count" => 0, "fake" => broke["fake"], "at" => [] }
@@ -77,6 +77,8 @@ counts.sort_by { |key, _| [%w[derived hand].index(key[0]) || 5, key.to_s] }.each
   puts format("%-24s%s%8d", key.join(" "), VERDICTS.map { format("%10d", row[_1]) }.join, row.values.sum)
 end
 puts "typed places with a member of the union that never came: #{wide.sort.to_h}"
+unset = plan["places"].count { |place| place["kind"] == "typed" && seen.dig(place["id"], "unset").to_i.positive? }
+puts "typed variables without nil that some object had not set when a method of it ran: #{unset}"
 if flag == "--places"
   File.write(list, "#{lines.sort.join("\n")}\n")
   File.write("#{list}.missing", missing.sort_by { -_2 }.map { "#{_2}\t#{_1}\n" }.join)

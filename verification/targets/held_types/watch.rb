@@ -173,7 +173,7 @@ module HeldTypes
         @rows = {}
       end
 
-      def row(id) = rows[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "raised" => 0, "tests" => {}, "members" => {}, "no" => {} }
+      def row(id) = rows[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "raised" => 0, "unset" => 0, "tests" => {}, "members" => {}, "no" => {} }
       def tests! = (rows; @tests += 1)
       def missing(what) = (rows; @missing[what] += 1)
       def trouble(error) = (rows; @trouble["#{error.class}: #{error.message[0, 120]} #{error.backtrace&.first}"] += 1)
@@ -261,7 +261,8 @@ module HeldTypes
         name = NAME.bind_call(klass)
         return true if name&.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)/)
 
-        places = name ? [Object.const_source_location(name)] : klass.instance_methods(false).map { klass.instance_method(_1).source_location }.compact
+        # A class of the app that a test opens too has methods from both.
+        places = [(Object.const_source_location(name) if name), *klass.instance_methods(false).map { klass.instance_method(_1).source_location }].compact
         !places.empty? && places.all? { File.expand_path(_1&.first.to_s).match?(%r{\A#{Regexp.escape(ROOT)}(test|spec)/}) }
       rescue StandardError
         false
@@ -398,11 +399,14 @@ module HeldTypes
         frames = Thread.current[:held_frames] || []
         before = frames.size
         flights = flying.values.select { _1.depth >= before }
-        frame = frames.pop
-        frame = frames.pop while frame && frame[0] != tp.method_id
+        # A def that a default of its own left came back with no call: no frame is its.
+        at = frames.rindex { _1[0] == tp.method_id }
+        frame = at && frames.slice!(at..).first
         left(before)
         me = tp.self
         variables(me)
+        # An object that another initialize goes on to fill is not looked at yet.
+        unset(me) unless frames.any? { _1[0] == :initialize }
         value = tp.return_value
         row = ROWS["result #{owner(tp.defined_class)}#{tp.callee_id}"] or return
         # Ruby gives nil for a def that a raise left, which is no result.
@@ -436,15 +440,17 @@ module HeldTypes
         end
       end
 
-      # A reader that Ruby made gives nil for an object whose variable is not
-      # set yet, and no trace shows whether one was called: held in part only.
+      # A variable that an object has not set, or no longer has, gives nil to
+      # who reads it, and no trace shows whether someone did. A reader that Ruby
+      # made is held in part only then; for the variable it is counted apart.
       def unset(me)
         return if Module === me
 
-        held_of(CLASS.bind_call(me)).each do |variable, _, _, reader|
-          next if reader.nil? || HAS.bind_call(me, variable)
+        held_of(CLASS.bind_call(me)).each do |variable, id, types, reader|
+          next if HAS.bind_call(me, variable)
 
-          Tally.row(reader[0])["part"] += 1 if reader[1].all? { Judge.ask(nil, _1, me) == :no }
+          Tally.row(id)["unset"] += 1 if types.all? { Judge.ask(nil, _1, me) == :no }
+          Tally.row(reader[0])["part"] += 1 if reader && reader[1].all? { Judge.ask(nil, _1, me) == :no }
         end
       end
 

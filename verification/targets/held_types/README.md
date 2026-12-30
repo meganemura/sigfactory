@@ -20,7 +20,9 @@ The rows named `beside` are defs that `stats` does not count, such as the ones i
 The last line counts unions with a member that no value was of. Such a type may be too wide, or the tests may not try that case, so it is no error.
 
 What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range; the values a block is given; the second of two parameters with one name; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
-Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call of a method of the object. An object seen with the variable unset makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen.
+Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call and return of a method of the object. An object seen with the variable unset, once its `initialize` came back or while another method runs, makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen, and neither is a def that takes the reader's place later in the run.
+A variable is read when a method of the app comes back. A value that the same method wrote over before is not seen, and neither is the nil that a read of an unset variable gives: `held` for a variable speaks of the values it was found with. The last line of the report counts the variables without nil in their type that some object had not set.
+A parameter is read behind the defaults of the parameters after it, which may have changed what it holds.
 A collection of more than 500 elements is sampled, so it is `partly` at the best.
 A nil from a def that a raise left is `open`, and `bot` is held only where the raise was rescued outside the def.
 Such a nil that no rescue explains, or one that may be the default of a parameter, makes the place `partly` at the best.

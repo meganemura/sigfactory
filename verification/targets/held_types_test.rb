@@ -522,6 +522,142 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # Variables that an object has not set yet, or no longer has.
+  UNSET = {
+    "app/order.rb" => <<~'RUBY',
+      class Card
+        attr_reader :size
+        def initialize(size = nil)
+          @size = size if size
+        end
+      end
+      class CardTouched
+        attr_reader :size
+        def initialize(size = nil)
+          @size = size if size
+        end
+        def ready? = true
+      end
+      class Cleared
+        attr_reader :size
+        def initialize = @size = 1
+        def clear = (remove_instance_variable(:@size); true)
+      end
+      class Base
+        attr_reader :size
+        def initialize = @size = 1
+      end
+      class Sub < Base
+        def initialize; end
+      end
+      class Desk
+        def fill = (@size = 1; true)
+        def label = @size.inspect
+      end
+      class DeskSet
+        def fill = (@size = nil; true)
+        def label = @size.inspect
+      end
+      class Swap
+        def run
+          @size = "x"
+          seen = @size.upcase
+          @size = 1
+          seen
+        end
+      end
+      class SwapStays
+        def run
+          @size = "x"
+          @size.upcase
+        end
+      end
+      class Order
+        def shifted(list, first = list.shift) = true
+        def shifted_apart(list) = true
+        def bad_default(n = raise("no")) = 1
+        def after_default = (bad_default rescue nil; nil)
+        def bad_body = raise("no")
+        def after_body = (bad_body rescue nil; nil)
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Card
+        @size: ::Integer
+        def initialize: (?::Integer? size) -> void
+        def size: () -> ::Integer
+      end
+      class CardTouched
+        @size: ::Integer
+        def initialize: (?::Integer? size) -> void
+        def size: () -> ::Integer
+        def ready?: () -> bool
+      end
+      class Cleared
+        @size: ::Integer
+        def initialize: () -> void
+        def size: () -> ::Integer
+        def clear: () -> bool
+      end
+      class Base
+        @size: ::Integer
+        def initialize: () -> void
+        def size: () -> ::Integer
+      end
+      class Sub < Base
+        def initialize: () -> void
+      end
+      class Desk
+        @size: ::Integer
+        def fill: () -> bool
+        def label: () -> ::String
+      end
+      class DeskSet
+        @size: ::Integer
+        def fill: () -> bool
+        def label: () -> ::String
+      end
+      class Swap
+        @size: ::Integer
+        def run: () -> ::String
+      end
+      class SwapStays
+        @size: ::Integer
+        def run: () -> ::String
+      end
+      class Order
+        def shifted: (::Array[::Integer] list, ?::String first) -> bool
+        def shifted_apart: (::Array[::Integer] list) -> bool
+        def bad_default: (?::Integer n) -> ::Integer
+        def after_default: () -> ::Integer
+        def bad_body: () -> ::Integer
+        def after_body: () -> ::Integer
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def test_all
+          assert_equal [1, nil], [Card.new(1).size, Card.new.size]
+          c = CardTouched.new; c.ready?
+          assert_equal [1, nil], [CardTouched.new(1).size, c.size]
+          l = Cleared.new; l.clear
+          assert_nil l.size
+          assert_equal [1, nil], [Base.new.size, Sub.new.size]
+          assert_nil Order.new.after_default; assert_nil Order.new.after_body
+          d = Desk.new
+          assert_equal "nil", d.label
+          d.fill
+          s = DeskSet.new; s.fill
+          assert_equal "nil", s.label
+          assert_equal %w[X X], [Swap.new.run, SwapStays.new.run]
+          Order.new.shifted(["x", 1]); Order.new.shifted_apart(["x", 1])
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -593,6 +729,14 @@ class HeldTypesTest < Minitest::Test
     assert_equal ["parameter Order#many rest:0", "parameter Order#many_one rest:0", "parameter Order#rec_int place:0", "parameter Order#rec_whole place:0"], verdicts["fake"]
     assert_equal ["Inside#seen", "Inside#size", "Order#drop", "Order#first_fit", "Order#maybe", "Order#two", "Outside#size"], verdicts["partly"]
     assert_equal ["Order#drop_alone", "Order#many"], verdicts["open"]
+  end
+
+  def test_a_reader_of_an_unset_variable_is_not_held
+    verdicts = places(UNSET).group_by { |_, (verdict, *)| verdict }.transform_values { |rows| rows.map { _1[0].sub("result ", "") }.sort }
+
+    assert_equal ["Order#after_body", "Order#after_default", "parameter Order#shifted_apart place:0", "variable DeskSet @size", "variable SwapStays @size"], verdicts["broke"]
+    assert_equal ["Base#size", "Card#size", "CardTouched#size", "Cleared#size"], verdicts["partly"]
+    assert_match(/had not set when a method of it ran: 8$/, @totals)
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
