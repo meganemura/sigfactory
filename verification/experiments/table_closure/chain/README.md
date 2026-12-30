@@ -11200,3 +11200,30 @@ Prioritize distinguishing an assigned value from the result of the
 writer. Avoid conflating the return of an explicit send with assignment,
 keyword conversion with ordinary binding, or mutable aliases with
 independent copies.
+
+### 55. Values of assignment expressions
+
+Run AssignmentResults on the original 150 returns with local writes,
+instance writes or instance memoization. Those forms alone miss some
+writer expressions. Report seven additional returns with attribute
+or indexed writes separately. Keep the frozen universe and score.
+
+Use Prism's attribute_write? to distinguish an assignment from a
+direct method send. Include nil for safe navigation. For ||= retain
+the old truthy reader result as well as the new operand. For &&=
+allow nil and false on the skipped arm. These are conservative bounds.
+Use the original argument and receiver nodes for getter lookup.
+A terminal local directly witnessed by a field store can use its
+whole storage bound if neither a later write nor capture can change it.
+
+54 original returns demanded a reaching definition, 13 reached a
+memo and five a direct assignment. Four needed conditional getter
+lookup. First stops included 28 definitions and 19 unknown inputs.
+In the seven additional rows three needed conditional getters and
+none completed. No plain attribute assignment was demanded in either
+group. 294 on the same 392 charges with identical proofs. The broad
+ceilings are 459 on the original screen and 466 with the supplement.
+
+Next compare keyword calls (136, ceiling 445) with arrays and hashes
+(96, 400). Avoid treating positional hash conversion as a keyword
+binding or assuming that mutable container contents stay unchanged.
