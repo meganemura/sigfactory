@@ -22,6 +22,11 @@ The last line counts unions with a member that no value was of. Such a type may 
 What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range; the values a block is given; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
 A method that a caller leaves by `throw`, or by `break` in the caller's block, looks as if it gave nil, so read such a finding by hand.
 
+Read every `broke` row by hand before calling a type wrong. Two kinds are not errors:
+
+- A test handed the code an object of a library's class, such as an OpenStruct, in place of the real one. The watcher takes it for a real value.
+- A variable held the value only between two statements, as the nil in `@order = Order.first` ahead of `@order ||= Order.new(given)`. sigfactory leaves that nil out only where no code reads it there: with a read in `given`, or in a `rescue_from` for what it raises, the type keeps the nil.
+
 Run an approved app only, on a copy, in the isolation that [the approved apps](../APPROVED_APPS.md) ask for.
 In the copy, after `sigfactory rbs`:
 
