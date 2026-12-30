@@ -12939,3 +12939,24 @@ have no current route. Choose the latter: trace from paid locations to
 verified origins across parameters, fields and returns, retaining all
 coverage obligations. Reject circular support and never let a paid
 location count as its own output.
+
+### 133. Trace paid locations backwards
+
+Rebuild missing roots with ordered actuals, writer coverage and shared
+return bounds. Trace source dependencies through all three kinds of
+location to the next paid or blocked input. Withhold each root separately
+and replay forward, so cycles and empty frontiers cannot certify a type.
+Existing reviews survive. No inference from a consumer back to an input.
+
+125 paid locations (54 returns, 50 parameters, 21 fields). None could
+be withdrawn with the rest fixed. Of 25 existing routes, 15 terminated
+at one review (six consumer, nine storage), a one-for-one exchange.
+No new route for the other 100: 16 definition failures, ten missing
+anchors, nine unknown inputs, one single-use proposal and other stops.
+Identical 333 outputs and 393 charges. Gap 150 to the free screen 483.
+No additional concrete or finite result.
+
+Next compare 214 blocked returns with an implicit no-argument send
+(ceiling 599) with 118 fields (501). Follow verified reader and delegation
+chains to their shared source. Check owner and definition on every host,
+retain storage coverage, and reject dynamic forwarding or unknown cycles.
