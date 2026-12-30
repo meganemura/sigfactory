@@ -96,6 +96,23 @@ unless made.empty?
   puts format("%-32s%s%8s", "columns and associations", verdicts.map { format("%10s", _1) }.join, "all")
   made.sort.each { |key, row| puts format("%-32s%s%8d", key.join(" "), verdicts.map { format("%10d", row[_1]) }.join, row.values.sum) }
 end
+# What the expressions of the templates gave, by the kind of the type and of
+# the node. With no type there, a value says only that the place was reached.
+shown = Hash.new { |all, key| all[key] = Hash.new(0) }
+lines += plan.fetch("values", []).map do |place|
+  row = seen[place["id"]]
+  said = verdict.(row)
+  said = "reached" if place["kind"] == "untyped" && said != "unreached"
+  shown[["all", place["kind"]]][said] += 1
+  shown[[place["node"], place["kind"]]][said] += 1
+  [said, "template", place["kind"], "#{place["at"]} #{place["code"]}", place["type"], row&.values_at("yes", "part", "left")&.join("/"), "",
+   (row && row["no"].map { |shape, broke| "#{shape} x#{broke["count"]}#{" fake" if broke["fake"]} #{broke["at"].first(2).map { |at| at.join(" < ") }.join(" ;; ")}" }.join(" || "))].join("\t")
+end
+unless shown.empty?
+  verdicts = VERDICTS + ["reached"]
+  puts format("%-34s%s%8s", "values in templates", verdicts.map { format("%10s", _1) }.join, "all")
+  shown.sort.each { |key, row| puts format("%-34s%s%8d", key.join(" "), verdicts.map { format("%10d", row[_1]) }.join, row.values.sum) }
+end
 if flag == "--places"
   File.write(list, "#{lines.sort.join("\n")}\n")
   File.write("#{list}.missing", missing.sort_by { -_2 }.map { "#{_2}\t#{_1}\n" }.join)

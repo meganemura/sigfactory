@@ -1,10 +1,10 @@
-# 呼び出しの診断とアプリの RBS の修正
+# 呼び出しへの指摘とアプリの RBS の修正
 
 [sigfactory](../../README.ja.md)
 
 ## sigfactory がエラーメッセージを書き換えるケース
 
-`sigfactory check` は、Steep がクエリメソッド（`where`、`find_by`、`order`、`pluck`、`includes`、`update!`、`create!` など `lib/sigfactory/registry.rb` に登録されているメソッド）の呼び出しをエラーにし、その理由を facts から説明できる場合に、診断メッセージを分かりやすく書き換えます。
+`sigfactory check` は、Steep がクエリメソッド（`where`、`find_by`、`order`、`pluck`、`includes`、`update!`、`create!` など `lib/sigfactory/registry.rb` に登録されているメソッド）の呼び出しをエラーにし、その理由を facts から説明できる場合に、指摘の文を分かりやすく書き換えます。
 
 ```
 app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: ...)
@@ -13,7 +13,7 @@ app/services/checkout.rb:22:38: [error] LineItem.order_id takes Order::Id, Integ
 
 1 つ目はモデルに存在しないカラム名や関連名を指定した場合で、最も近い名前の候補を添えて報告します。
 2 つ目はカラムが受け付けない型の値を渡した場合です。
-それ以外の診断は Steep の出力をそのまま表示します。
+それ以外の指摘は Steep の出力をそのまま表示します。
 なお、書き換えの対象になるのは Steep 上でレシーバがモデル・リレーション・関連プロキシの型になっている呼び出しに限られます。
 レシーバが `untyped` の呼び出しは検査されず、`sigfactory unchecked` で一覧を確認できます。
 
@@ -40,13 +40,13 @@ app/services/submit.rb:8:16: [error] Story#title can be nil on a record from Sto
   型検査は保存の有無を追跡しないため、同じ変数は `save!` のあとでも同じ型として扱われます。
 - `sigfactory assumed` は、Rails が保存前に実行しないメソッド内の同じ読み取りを「if」を使って表示します（例: `Story#score can be nil if gone? runs before the record is saved. nil has no method <.`）。
   アプリがそのメソッドを保存前のレコードで呼んだときだけ `nil` になるためです。
-  `check` はこれを診断として報告しません。
+  `check` はこれを指摘として報告しません。
 - 書き換えの対象は、読み取った値に対する呼び出しがエラーになった場合だけです。
-  その値を引数に渡したり変数に入れたりした先の診断は、Steep の出力をそのまま表示します。
+  その値を引数に渡したり変数に入れたりした先の指摘は、Steep の出力をそのまま表示します。
 
 修正するには、`nil` チェックを入れるか（`title&.strip`、`return if title.nil?`）、クエリが返したレコードからカラムを読み取ります。
-これらの診断の kind は `unsaved_read` です。
-クエリの診断とは異なり、ベースラインに入ります。
+これらの指摘の kind は `unsaved_read` です。
+クエリの指摘とは異なり、ベースラインに入ります。
 既存のコードに多く含まれることがあるためです。
 
 ## アプリ自身の RBS の誤り

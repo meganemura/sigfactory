@@ -79,6 +79,7 @@ require_relative "checker/rename_calls"
 require_relative "stats"
 require_relative "trees"
 require_relative "type_breakdown"
+require_relative "value_coverage"
 require_relative "unsaved"
 require_relative "refusals/wrapped_lists"
 
@@ -1600,11 +1601,20 @@ module Sigfactory
     # @rbs files: Array[String]
     #: (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
     def types(project, facts, files)
-      folders = TypeBreakdown.folders(facts.inputs.patterns).map { "#{_1}/" }
-      counted = project.checked_files.select { |path| files.empty? ? path.end_with?(".rb") && path.start_with?(*folders) : files.include?(path) && Project.ruby?(path) }
+      counted = own_files(project, facts, files)
       read = ->(path) { Inputs.text(File.join(@workspace.root, path)) } #: ^(String) -> String
       texts = counted.to_h { [_1, read.call(_1)] }.select { |_, text| Trees.of(text).success? }
       TypeBreakdown.new(texts).measure(Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.map { read.call(_1) })
+    end
+
+    # The files those counts are over.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    #: (Project, Facts, Array[String]) -> Array[String]
+    def own_files(project, facts, files)
+      folders = TypeBreakdown.folders(facts.inputs.patterns).map { "#{_1}/" }
+      project.checked_files.select { |path| files.empty? ? path.end_with?(".rb") && path.start_with?(*folders) : files.include?(path) && Project.ruby?(path) }
     end
 
     # Ends a run with what is known of the app's values, since a count of
@@ -1647,10 +1657,12 @@ module Sigfactory
       )
       report = Stats::Report.new(type_coverage: type_cov, call_coverage: call_cov, verified_coverage: verified_cov, scope: wanted)
       types = types(project, facts, files)
+      templates = facts.templates.count { files.empty? || files.include?(_1.path) }
+      values = ValueCoverage.measure(project.values(own_files(project, facts, files)), templates: templates)
       if json
-        @out.puts JSON.pretty_generate({ "scope" => wanted, "types" => TypeBreakdown.to_h(types) }.merge(Stats.to_h(report)))
+        @out.puts JSON.pretty_generate({ "scope" => wanted, "value_coverage" => values, "types" => TypeBreakdown.to_h(types) }.merge(Stats.to_h(report)))
       else
-        @out.print TypeBreakdown.table(types), Stats.format_text(report)
+        @out.print ValueCoverage.table(values), TypeBreakdown.table(types), Stats.format_text(report)
       end
       0
     end

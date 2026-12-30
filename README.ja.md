@@ -33,8 +33,9 @@ sigfactory は、起動した Rails アプリからモデル情報を読み取�
 - [RBS を使っている人に向けた sigfactory の紹介](https://meganemura.github.io/sigfactory/learn/ja/for-rbs-users.html): rbs、Steep、rbs_rails、TypeProf などとの関係と、まだできないこと
 - [コマンドリファレンス](docs/commands/README.ja.md): `init`、`rbs`、`check`、`baseline`、`unchecked`、`untyped`、`stats`、`facts` の詳細
 - [生成される型定義と Rails の機能別対応](docs/signatures/README.ja.md): スケルトン、Rails の各機能、テスト、ブロックの self 型
-- [呼び出しの診断とアプリの RBS の修正](docs/diagnostics/README.ja.md): エラーメッセージの書き換えとアプリ自身の RBS の誤り検出
+- [呼び出しへの指摘とアプリの RBS の修正](docs/diagnostics/README.ja.md): エラーメッセージの書き換えとアプリ自身の RBS の誤り検出
 - [型付けの規則と制約](docs/rules/README.ja.md): 読み書きの型、独自型、`untyped` のまま残るもの
+- [用語](docs/terms/README.ja.md): 文書と報告で使う言葉の意味（日本語と英語）
 
 ## 動作環境
 
@@ -127,12 +128,19 @@ app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have metho
 
 注文がないときに金額も `nil` でよければ、`customer.last_order&.total` と書きます。これでこの指摘は消えます。`untyped` の値への呼び出しは検査されません。[出力の最後の行](docs/commands/README.ja.md#最後の行の読み方)で型が分かった範囲を確認できます。
 
-`sigfactory stats` を実行すると、検査対象ファイルの型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
+`sigfactory stats` を実行すると、検査対象ファイルの値のカバレッジ、型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
 CI 向けに `--json` オプションも使えます。
 
 ```
 $ bundle exec sigfactory stats
-Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+Value coverage: 52.38% (22/42 places)
+  calls: 12 typed, 1 partial, 9 untyped
+  reads of locals: 5 typed, 1 interface, 5 untyped
+  parameters: 5 typed, 1 interface, 3 untyped
+  with the names of classes: 60.00% (30/50 places); without any constant: 52.38% (22/42 places)
+  not in the share, names of classes: 8 typed
+  not in the share, literals: 11 typed
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 declared places)
   results: 3 class or value, 0 interface, 2 void, 5 untyped
   parameters: 5 class or value, 1 interface, 0 void, 1 untyped
   instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
@@ -170,7 +178,7 @@ Rails アプリでは `check_templates` が既定でオンになっています�
 各設定だけをオンにし、毎回新しい shop のコピーで最初の検査を 3 回計測した中央値を使っています。
 追加の時間には、設定変更後に保存済みの facts を更新する時間も含まれます。
 件数は出力されたエラーと警告の総数です。
-shop のルートで `resources` が未定義と報告されるエラーのように、型の不足によって出る診断も含まれます。
+shop のルートで `resources` が未定義と報告されるエラーのように、型の不足によって出る指摘も含まれます。
 
 sigfactory はアプリのビューとルートを Ruby に変換して検査し、元のファイルの該当行に問題を表示します。
 検査から外すには `Sigfactory.check_templates = false` を設定します。
@@ -206,7 +214,7 @@ sigfactory がまだ型を付けられないヘルパーをテストが呼び出
 sigfactory は同じターゲットで `db/` のマイグレーションとスキーマファイルも検査します。
 実行済みのマイグレーションは書き換えないため、すでに削除されたコードを呼んだまま残っていることがあります。
 新しいマイグレーションの問題だけを一覧に出すには、検査を終えた最後のマイグレーションの番号を `Sigfactory.check_migrations_after = 20250101000000` のように設定します。
-`sigfactory check` は、その番号より後のマイグレーションの診断を一覧に出し、それ以前のものは件数だけを表示します。
+`sigfactory check` は、その番号より後のマイグレーションの指摘を一覧に出し、それ以前のものは件数だけを表示します。
 この行を追加または変更したら、`sigfactory baseline` を実行してください。
 `sigfactory init` は、アプリにある最新の番号でこの行を書き出すため、それ以降に生成するマイグレーションから検査が始まります。
 `db/` 全体を検査から外すには `Sigfactory.check_db = false` を設定します。
@@ -288,7 +296,7 @@ sigfactory は検査対象ファイルで定義されているクラスとモジ
 | `sigfactory allow` | このフォルダのアプリの起動を許可する（一度だけ）。`sigfactory disallow` で取り消す |
 | `sigfactory rbs` | facts とアプリ自身の RBS から `sig/sigfactory/` を生成する（入力が変わったときだけアプリを起動）。自分で書いた RBS はこのディレクトリの外に置く。中にあると sigfactory は削除せず停止する |
 | `sigfactory check [PATH ...]` | facts と RBS を更新し、Steep で型検査する（`--json`、`--frozen`、`--no-baseline`） |
-| `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
+| `sigfactory baseline` | 既存の指摘と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの件数で出し、`--all` で 1 件ずつ表示する |
 | `sigfactory untyped --roots` | レシーバの型が最初に失われた原因ごとに呼び出しを 1 回ずつ数え、多い順に表示する。コードの 1 行がアプリ全体のインスタンス変数の型を止めている場合は、それらの変数への呼び出しをその行に集計する。その行が `YAML.load_stream` のようにどのクラスのオブジェクトも作れる YAML の読み込みなら、型を止めない書き方を修正案として示す。型を 1 つ書けば直る件数の予測ではない。`--json` で 1 行 1 オブジェクト出力する |

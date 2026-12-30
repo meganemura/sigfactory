@@ -84,7 +84,7 @@ does not have method `name`
 
 **ソラ**: 呼び出すところで検査したいときは?
 
-**ハル**: お客さんが必ず必要なら、その約束(promise)を `sig/thank_you_note.rbs` に書こう。
+**ハル**: お客さんが必ず必要なら、その型を `sig/thank_you_note.rbs` に書こう。これが宣言した型(promised type)だよ。
 
 ```rbs
 class ThankYouNote

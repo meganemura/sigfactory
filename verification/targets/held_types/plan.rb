@@ -152,7 +152,7 @@ module HeldTypes
         slots.map do |slot|
           types = fit ? mappings.map { _1.fetch(slot) } : []
           kind = if !fit || types.any? { !concrete?(_1) } then "untyped"
-                 elsif types.any? { Sigfactory::InterfaceOnly.in?(_1.to_s) } then "interface"
+                 elsif types.any? { HeldTypes.interface?(_1) } then "interface"
                  else "typed" end
           { "id" => "parameter #{key} #{slot.join(":")}", "kind" => kind, "by" => by, "type" => types.map(&:to_s).uniq.join(" || "),
             "shape" => (shapes.of(types[0]) if types.size == 1) }
@@ -162,7 +162,7 @@ module HeldTypes
     def variable_row(owner, name, written, shapes)
       by = written["hand"][1].key?([owner, name]) ? "hand" : "derived"
       type = written.fetch(by)[1][[owner, name]]
-      kind = type.nil? || !concrete?(type) ? "untyped" : (Sigfactory::InterfaceOnly.in?(type.to_s) ? "interface" : "typed")
+      kind = type.nil? || !concrete?(type) ? "untyped" : (HeldTypes.interface?(type) ? "interface" : "typed")
       { "id" => "variable #{owner} #{name}", "kind" => kind, "by" => by, "type" => type.to_s, "shape" => type && shapes.of(type) }
     end
   end
@@ -194,6 +194,8 @@ module HeldTypes
     path = File.join(root, Sigfactory::Workspace::FACTS)
     File.file?(path) ? JSON.parse(File.read(path)).fetch("models", []) : []
   end
+
+  def self.interface?(type) = Sigfactory::InterfaceOnly.in?(type.to_s)
 
   def self.environment(root)
     loader = RBS::EnvironmentLoader.new

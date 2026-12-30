@@ -26,6 +26,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 - [Generated signatures and Rails features](docs/signatures/README.md) — skeletons, Rails features, tests, and block self types
 - [Diagnose calls and fix application RBS](docs/diagnostics/README.md) — rewritten query errors and false signature checks
 - [Type rules and limitations](docs/rules/README.md) — read/write types, custom types, and what stays untyped
+- [Terms](docs/terms/README.md) — the words these documents use, in English and Japanese
 
 ## Requirements
 
@@ -97,11 +98,18 @@ It stands under [Needs review](docs/commands/README.md#likely-and-needs-review) 
 
 If a missing order should give you no amount, write `customer.last_order&.total`. This clears the finding. Calls on `untyped` values go unchecked. [The last line](docs/commands/README.md#what-the-last-line-says) tells you how much type information is available.
 
-Run `sigfactory stats` to see type, call, and verification coverage for the checked files (`--json` prints machine-readable output for CI):
+Run `sigfactory stats` to see value, type, call, and verification coverage for the checked files (`--json` prints machine-readable output for CI):
 
 ```
 $ bundle exec sigfactory stats
-Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+Value coverage: 52.38% (22/42 places)
+  calls: 12 typed, 1 partial, 9 untyped
+  reads of locals: 5 typed, 1 interface, 5 untyped
+  parameters: 5 typed, 1 interface, 3 untyped
+  with the names of classes: 60.00% (30/50 places); without any constant: 52.38% (22/42 places)
+  not in the share, names of classes: 8 typed
+  not in the share, literals: 11 typed
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 declared places)
   results: 3 class or value, 0 interface, 2 void, 5 untyped
   parameters: 5 class or value, 1 interface, 0 void, 1 untyped
   instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
