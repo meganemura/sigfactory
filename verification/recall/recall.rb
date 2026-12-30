@@ -77,20 +77,34 @@ module Recall
     File.exist?(path) ? File.readlines(path, encoding: "UTF-8").map { JSON.parse(_1) } : []
   end
 
+  # The tests that did not pass, each by its name with what was printed of it.
+  def failed(text)
+    text.scan(/^(?:Error|Failure):\n(\S+?)(?: \[[^\n]*)?:\n(.*?)(?=^(?:Error|Failure):$|^bin\/rails |\z)/m).to_h
+      .merge(text.scan(/^ {2}\d+\) ([^\n]+)\n(.*?)(?=^ {2}\d+\) |^Finished in |\z)/m).to_h)
+  end
+
   # What the tests say of one mistake: boot, raises, wrong, or nil where
-  # they all pass and a reader has to say it. An exception that starts in a
+  # they say nothing and a reader has to say it. An exception that starts in a
   # test, on a value that the app gave, is the app doing something else.
-  def tested(dir)
+  # usual names the tests that fail in the unchanged app too, as those that
+  # want a network do.
+  def tested(dir, usual = [])
     text = File.read("#{dir}/test.txt", encoding: "UTF-8").scrub
     summary = text[/^\d+ (?:runs|examples), .*$/]
     return "boot" unless summary && File.exist?("#{dir}/check.jsonl")
     return nil unless summary.match?(/[1-9]\d* (?:failures?|errors?)\b/)
 
+    if usual.any?
+      new = failed(text).except(*usual)
+      return nil if new.empty?
+
+      text = new.map { |name, said| "Error:\n#{name}:\n#{said}" }.join
+    end
     frames = text.to_enum(:scan, ENDED).map { Regexp.last_match[:rest][/^\s+(?:# \.\/)?([\w.\/-]+):\d+/, 1] }
     frames.any? { _1&.match?(%r{\A(?:app|lib)/}) } ? "raises" : "wrong"
   end
 
-  def results(rows, out, base, verdicts)
+  def results(rows, out, base, verdicts, usual = [])
     said = verdicts.to_h { [_1.fetch("id"), _1.fetch("outcome")] }
     rows.filter_map do |one|
       dir = File.join(out, one.fetch("id").to_s)
@@ -98,7 +112,8 @@ module Recall
 
       found = json_lines("#{dir}/check.jsonl")
       new = CheckCounts.extra(found, base)
-      one.merge("outcome" => tested(dir) || said[one["id"]] || "unread", "by" => tested(dir) ? "tests" : "reader",
+      seen = tested(dir, usual)
+      one.merge("outcome" => seen || said[one["id"]] || "unread", "by" => seen ? "tests" : "reader",
         "found" => new.any?, "confirmed" => new.any? { _1["confirmed_by"] }, "findings" => new)
     end
   end
@@ -140,12 +155,13 @@ module Recall
   def main(argv)
     command = argv.shift
     rest = argv.include?("--") ? argv.slice!(argv.index("--")..).drop(1) : []
-    options = { seed: 1, each: 6, part: nil, base: nil, verdicts: nil }
+    options = { seed: 1, each: 6, part: nil, base: nil, base_tests: nil, verdicts: nil }
     OptionParser.new do |parser|
       parser.on("--seed N", Integer) { options[:seed] = _1 }
       parser.on("--each N", Integer) { options[:each] = _1 }
       parser.on("--part I/N") { options[:part] = _1.split("/").map(&:to_i) }
       parser.on("--base FILE") { options[:base] = _1 }
+      parser.on("--base-tests FILE") { options[:base_tests] = _1 }
       parser.on("--verdicts FILE") { options[:verdicts] = _1 }
       parser.on("--unread") { options[:unread] = true }
       parser.on("--rows") { options[:rows] = true }
@@ -157,7 +173,8 @@ module Recall
       rows = rows.select { _1["id"] % options[:part][1] == options[:part][0] % options[:part][1] } if options[:part]
       run(argv.fetch(0), rows, argv.fetch(2), rest)
     when "score"
-      done = results(json_lines(argv.fetch(0)), argv.fetch(1), json_lines(options[:base] || abort("score needs --base")), options[:verdicts] ? json_lines(options[:verdicts]) : [])
+      done = results(json_lines(argv.fetch(0)), argv.fetch(1), json_lines(options[:base] || abort("score needs --base")), options[:verdicts] ? json_lines(options[:verdicts]) : [],
+        options[:base_tests] ? failed(File.read(options[:base_tests], encoding: "UTF-8").scrub).keys : [])
       if options[:unread]
         done.select { _1["outcome"] == "unread" }.each { puts JSON.generate(_1.slice("id", "kind", "path", "line", "before", "after")) }
       elsif options[:rows] then done.each { puts JSON.generate(_1) }

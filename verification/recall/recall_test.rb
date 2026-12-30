@@ -125,6 +125,16 @@ class RecallTest < Minitest::Test
     end
   end
 
+  def test_a_test_that_fails_in_the_unchanged_app_says_nothing
+    offline = "Error:\nDocsTest#test_clone:\nRuntimeError: no network\n    app/docs.rb:3:in 'clone'\n\nbin/rails test test/docs_test.rb:4\n\n"
+    wrong = "Failure:\nOrderTest#test_total [test/order_test.rb:9]:\nExpected: 3\n  Actual: 2\n\nbin/rails test test/order_test.rb:7\n\n"
+    usual = Recall.failed(offline).keys
+    assert_equal ["DocsTest#test_clone"], usual
+    assert_nil outcome("#{offline}2 runs, 2 assertions, 0 failures, 1 errors, 0 skips\n", usual:)
+    assert_equal "wrong", outcome("#{offline}#{wrong}2 runs, 2 assertions, 1 failures, 1 errors, 0 skips\n", usual:)
+    assert_equal "raises", outcome("#{offline}2 runs, 2 assertions, 0 failures, 1 errors, 0 skips\n")
+  end
+
   private
 
   def in_app
@@ -137,11 +147,11 @@ class RecallTest < Minitest::Test
     end
   end
 
-  def outcome(text, check: true)
+  def outcome(text, check: true, usual: [])
     Dir.mktmpdir do |dir|
       File.write("#{dir}/test.txt", text)
       File.write("#{dir}/check.jsonl", "") if check
-      Recall.tested(dir)
+      Recall.tested(dir, usual)
     end
   end
 end
