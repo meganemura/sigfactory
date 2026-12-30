@@ -11555,3 +11555,21 @@ Compare local and implicit reads inside blocks (110, free ceiling 417)
 and destructuring or splats (22, 326). Choose the first. A yielded
 argument must not be confused with an outer capture. Array conversion
 and trailing positionals could change the second mapping.
+
+### Product round 68 — Ruby block bindings
+
+YieldBindings distinguishes values supplied by a yield from reads in the
+enclosing method. It restores the caller frame for next and normal exits,
+pads missing positional arguments with nil and rejects potentially unpacked
+single arguments, mutation, reflection and unresolved captures. The lexical
+read must contribute to the proof. No new free contract or decision class.
+
+Across the four fixed snapshots 110 blocked results contained block reads.
+42 reached block handling, one reached binding and that one lacked a
+verified flow for its capture. The optimistic ceiling of 417 assumes all
+110 free. The actual 295 (gap 122) reproduced every charge and witness
+from round 67 including dependencies. No new types to check.
+
+Next compare correlated branch exits (186, free ceiling 494, unsafe if
+a predicate changes between tests) with eliminating irrelevant statement
+prefixes (176, 486, unsafe if effects escape). Choose the former.
