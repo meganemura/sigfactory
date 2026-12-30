@@ -61,6 +61,7 @@ require_relative "refusals/nil_given"
 require_relative "refusals/loaded_methods"
 require_relative "refusals/settled_locals"
 require_relative "refusals/factory_names"
+require_relative "refusals/template_defs"
 require_relative "refusals/test_blocks"
 require_relative "refusals/library_gaps"
 require_relative "refusals/literal_shapes"
@@ -2392,6 +2393,7 @@ module Sigfactory
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
+      found = without_template_defs(project, found)
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
@@ -3033,6 +3035,17 @@ module Sigfactory
       texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| ModuleSelf.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls in a template of a method that the
+    # template defines above them (TemplateDefs).
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_template_defs(project, checked)
+      refused = checked.map(&:first).select { TemplateDefs.may?(_1) }.map(&:path).uniq
+      read = project.page_texts.slice(*refused).transform_values { TemplateDefs.new(_1) }
+      checked.reject { |row, _| read[row.path]&.answers?(row) }
     end
 
     # How often the tests are read again for a nil that shows only once the

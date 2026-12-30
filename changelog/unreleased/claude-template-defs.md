@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the call of a method that the same template defines above it, as `<% def row_height = 40 %>` with `<%= row_height %>` below, where the `def` stands in no branch and no block and takes the arguments. A call above the `def`, one with other arguments, and a misspelled one stay refused.

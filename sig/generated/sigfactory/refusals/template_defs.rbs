@@ -1,0 +1,85 @@
+# Generated from lib/sigfactory/refusals/template_defs.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a call in a template of a method that the template itself
+  # defines above it:
+  #
+  #     <% def row_height = 40 %>
+  #     <div style="height: <%= row_height %>px">
+  #
+  # Action View compiles a template to a method of the view's class, so the
+  # `def` runs when the view renders and gives that class the method. The
+  # view then answers it on every later line. No signature says so, since the
+  # method is there only once the line has run.
+  #
+  # So a refusal goes only where the line shows both: the `def` stands at the
+  # top of the template, in no branch and no block, ahead of the call, and it
+  # takes what the call passes. A call in the body of another such `def` runs
+  # when that one is called, so there the method has to stand ahead of the
+  # first line that calls any of them. A name that the template also spells as
+  # a symbol or a string, as `undef` does, may be taken away, changed, or
+  # called unseen, and keeps its refusals.
+  #
+  # It is pure: the text the checker read and the diagnostics in. It knows
+  # Prism and nothing of Steep, files, or Rails.
+  class TemplateDefs
+    @defs: Hash[Symbol, Array[Prism::DefNode]]
+
+    @calls: Hash[[ Integer, Symbol ], Array[bool]]
+
+    @view: String?
+
+    @first: Integer
+
+    @every: Array[Prism::DefNode]
+
+    REFUSED: Regexp
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # @rbs text: String -- the template as the method of its view
+    # : (String) -> void
+    def initialize: (String) -> void
+
+    # Whether the refusal, at its line of the text, is of such calls alone.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answers?: (Diagnostic) -> bool
+
+    private
+
+    # The statements of the one method that the text holds, in the class of
+    # the view.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def body: (Prism::Node) -> Array[Prism::Node]
+
+    # The node and all in it, but for what a class or a module written there
+    # holds, whose self is no view.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def inside: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs holder: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def within?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether the view has the method when the call runs, and each def of the
+    # name in the template takes what the call passes.
+    # @rbs call: Prism::CallNode
+    # @rbs around: Array[Prism::DefNode]
+    # @rbs own: Array[Prism::DefNode]
+    # : (Prism::CallNode, Array[Prism::DefNode], Array[Prism::DefNode]) -> bool
+    def answered?: (Prism::CallNode, Array[Prism::DefNode], Array[Prism::DefNode]) -> bool
+
+    # Whether the text shows that the def takes the arguments of the call. A
+    # splat shows nothing.
+    # @rbs definition: Prism::DefNode
+    # @rbs call: Prism::CallNode
+    # : (Prism::DefNode, Prism::CallNode) -> bool
+    def takes?: (Prism::DefNode, Prism::CallNode) -> bool
+  end
+end
