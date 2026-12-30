@@ -120,7 +120,14 @@ class TestedValuesTest < Minitest::Test
         puts ENV["G"].size # wrong
         Integer(ENV["B"])
         puts ENV["B"].szie # wrong
+        size = DateTime.parse(ENV["H"]) # wrong
+        puts ENV["H"].size, size
+        order = Order.first!
+        order = Order.find(Integer(order.note))
+        puts order.note.size # wrong
+
       end
+
       
       class URI
         def self.parse(text) = text

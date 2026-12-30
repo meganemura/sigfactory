@@ -143,6 +143,7 @@ module Sigfactory
     # @rbs @keyed: Hash[String, String]
     # @rbs @acts: ^(String, String?) -> bool
     # @rbs @gives: Hash[String, String]
+    # @rbs @shadowed: ^(String) -> bool
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::Node]
 
@@ -161,9 +162,10 @@ module Sigfactory
     # @rbs keyed: Hash[String, String]
     # @rbs acts: ^(String, String?) -> bool
     # @rbs gives: Hash[String, String]
+    # @rbs shadowed: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    #: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
-    def initialize(calls, column, reader, defines, keyed: {}, acts: ->(_, _) { true }, gives: {}, &text)
+    #: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String], ?shadowed: ^(String) -> bool) { (String) -> String? } -> void
+    def initialize(calls, column, reader, defines, keyed: {}, acts: ->(_, _) { true }, gives: {}, shadowed: ->(_) { true }, &text)
       @calls = calls.group_by { [_1.path, _1.line, _1.name] }
       @column = column
       @reader = reader
@@ -171,6 +173,7 @@ module Sigfactory
       @keyed = keyed
       @acts = acts
       @gives = gives
+      @shadowed = shadowed
       @text = text
       @trees = {}
     end
@@ -341,15 +344,20 @@ module Sigfactory
         next false unless node.is_a?(Prism::StatementsNode)
 
         node.body.take_while { !_1.equal?(inner) }.any? do |line|
-          line = line.value if line.is_a?(Prism::LocalVariableWriteNode) || line.is_a?(Prism::InstanceVariableWriteNode)
+          if line.is_a?(Prism::LocalVariableWriteNode) || line.is_a?(Prism::InstanceVariableWriteNode)
+            # `uri = URI(uri.query)` raised for the query of another one.
+            next false if changes?(line, value, file)
+
+            line = line.value
+          end
           line.is_a?(Prism::CallNode) && raises?(line, value, file) && steady?(value, file) && between(path, line, value).none? { changes?(_1, value, file) }
         end
       end
     end
 
     # Whether the call raises where the value is nil. The checker names no
-    # method for a call whose argument it refused, and names the other one
-    # where the constant is a class of the app, as `Labels::URI` in Labels.
+    # method for a call whose argument it refused, so a constant that the app
+    # has a class of too, as `Labels::URI` in Labels, says nothing.
     # @rbs call: Prism::CallNode
     # @rbs value: Prism::CallNode
     # @rbs file: String
@@ -360,8 +368,9 @@ module Sigfactory
 
       given = call.arguments&.arguments || [] #: Array[Prism::Node]
       owner = on && on.name.to_s
+
       named = owner ? "::#{owner}.#{call.name}" : "::Kernel##{call.name}"
-      given.one? && same?(given.first, value) && !!RAISES[owner]&.include?(call.name) && reached(call, file).all?(named) && !@defines.call(call.name.to_s, owner)
+      given.one? && same?(given.first, value) && !!RAISES[owner]&.include?(call.name) && reached(call, file).all?(named) && !@defines.call(call.name.to_s, owner) && !(on.is_a?(Prism::ConstantReadNode) && @shadowed.call(on.name.to_s))
     end
 
     # Whether the value is an association of the record that a query hands the

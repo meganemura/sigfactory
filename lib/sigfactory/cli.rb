@@ -3108,8 +3108,14 @@ module Sigfactory
         # A def in a class of the app is none of another class.
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
+      # A constant of the app that has the name of one of Ruby's, which a
+      # word of any text may be: it is looked for as text, since a name that
+      # is taken for one too often only leaves a refusal.
+      shadowed = lambda do |name|
+        facts.namespaces.any? { _1.name.end_with?("::#{name}") } || @workspace.other_texts([]).each_value.any? { _1.match?(/\b(?:class|module)\s+[\w:]*(?<!\w)#{name}\b|\b#{name}\s*(?:\|\|)?=(?![=~])|\bconst_\w+\W+#{name}\b/) }
+      end #: ^(String) -> bool
       gives = facts.models.flat_map { |model| model.associations.filter_map { |one| ["::#{model.name}##{one.name}", one.model] if one.model && !one.collection } }.to_h
-      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), acts: app_methods(facts), gives:, &text)
+      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), acts: app_methods(facts), gives:, shadowed:, &text)
     end
 
     # The macros of Rails that make a reader of what the record holds.
