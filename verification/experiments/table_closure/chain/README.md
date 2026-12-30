@@ -12316,3 +12316,24 @@ the flow of yields and normal exits (118 screened, free ceiling 484).
 Require complete block escape and nonlocal control handling. Compare
 exception and case path reconstruction (32, ceiling 397), which risks
 dropping rescue alternatives and is below the size threshold.
+
+### Round 103 — preserve the lexical block through forwarding
+
+Carry the original block context across named block argument relays
+while retaining each intermediate call frame for ordinary arguments.
+Bind direct Proc calls only under verified native dispatch. Reject
+block reassignment, escape, uncertain captures and nonlocal jumps.
+Normal alternatives, including implicit nil, remain in the result.
+
+118 screened returns, 45 reached a block call, nine forwarded to an
+explicit receiver. Six stopped on definition identity, two on pinned
+source lookup, and one reached Proc invocation but lacked a complete
+capture proof. No new type or incorrect result found. Graph and
+392-charge witness unchanged at 306, 178 below the free ceiling of
+484. 1,002 tests passed.
+
+Next compare hash and keyword expressions (151, free ceiling 518)
+with blocks or array literals (144, 511). Project demanded keys
+through binding and result expressions. Preserve unknown key overwrites,
+keyword separation and mutation barriers. The alternative requires
+proving callback isolation from mutable collection aliases.
