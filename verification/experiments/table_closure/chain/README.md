@@ -11741,3 +11741,28 @@ ceiling 432) with reconstructing assignment order across slot boundaries
 (110 binding, unknown-value or complex-store stops, 421). Choose dispatch.
 Avoid hidden overrides and missing union arms. The second approach risks
 missing writes through aliases. Neither ceiling predicts eligible sites.
+
+### Product round 76 — generated intermediate receivers
+
+GeneratedReceivers checks product signatures against active dispatch
+and a pinned gem file, accepting matched scalar literals or zero arguments.
+Keep product, A and generated RBS dependencies. Erase collection arguments
+only on the receiver side, retaining the full premise on an evidence
+edge. All hosts must resolve. Parameter routing keeps the source call
+and coverage fees. No extra fee for the generated contract itself.
+
+125 receiver stops (80 returns, 21 fields, 24 parameters). 54 reached
+lookup, 27 found a declaration, 14 pinned it and four resolved a
+signature. Comparing the same return/field pass with an empty and full
+registry gave three versus seven finite intermediate call receivers,
+keyed by app, target, caller definition, host and offset. All four new
+ones were singletons. These are local subexpressions, not the historical
+898-call cohort or complete origin paths for Backbone. Three stopped at
+storage and one at a pin. Ceiling 432, gap 137. Same 295 and identical
+witnesses. No new type accepted.
+
+Next compare generated normal results across 213 return and field
+call-result stops (free ceiling 522) with assignment order across 110
+local-binding, unknown-value and complex-store stops (421). Choose
+normal results. Never transfer an erased receiver class as a complete
+result, or omit overloads. Assignment ordering must exclude alias writes.
