@@ -11573,3 +11573,26 @@ from round 67 including dependencies. No new types to check.
 Next compare correlated branch exits (186, free ceiling 494, unsafe if
 a predicate changes between tests) with eliminating irrelevant statement
 prefixes (176, 486, unsafe if effects escape). Choose the former.
+
+### Product round 69 — correlated exits
+
+CorrelatedResults checks the unsplit exit slice, then reruns it under
+both truth values of each repeated stable local predicate (up to six,
+leaving further branches joined). Only non-reassigned locals or a single
+leading initialization qualify. Calls, captures and mutable tests cannot
+justify pruning. Path-specific reaching definitions expire on each exit.
+
+The 186-site screen counted any if/unless/case, not repeated predicates.
+Only one had a repeated stable test. It still required an unknown input.
+166 stopped without a stable test, 18 without a host and one without a
+definition. Thus the screen ceiling 494 overstated applicable scope:
+295 unchanged, gap 199, identical decision and proof archive, no new types.
+931 tests and 66,558 assertions passed.
+
+Rounds 67–69: zero net gain. Stop selecting syntax by its presence.
+Compare two changes of unit: grouping unresolved returned values by
+shared upstream obligation (415 blocked returns, all-free ceiling 734)
+versus checking complete call families (355 blocked parameters, 670).
+Neither screen estimates actual reuse. Try the former in round 70.
+Do not merge unrelated sends by spelling, or discard costs for dispatch,
+inputs or context. Entry families would also need unseen callers covered.
