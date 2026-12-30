@@ -74,7 +74,7 @@ module Recall
   end
 
   def json_lines(path)
-    File.exist?(path) ? File.readlines(path, encoding: "UTF-8").map { JSON.parse(_1) } : []
+    File.readlines(path, encoding: "UTF-8").map { JSON.parse(_1) }
   end
 
   # The tests that did not pass, each by its name with what was printed of it.
@@ -105,12 +105,16 @@ module Recall
   end
 
   def results(rows, out, base, verdicts, usual = [])
+    raise ArgumentError, "the baseline check stopped" if CheckCounts.stopped?(base)
     said = verdicts.to_h { [_1.fetch("id"), _1.fetch("outcome")] }
     rows.filter_map do |one|
       dir = File.join(out, one.fetch("id").to_s)
       next unless File.exist?("#{dir}/done")
 
-      found = json_lines("#{dir}/check.jsonl")
+      # A missing check is allowed when the changed app did not boot.
+      path = "#{dir}/check.jsonl"
+      found = File.exist?(path) ? json_lines(path) : []
+      raise ArgumentError, "check stopped for mistake #{one.fetch("id")}" if CheckCounts.stopped?(found)
       new = CheckCounts.extra(found, base)
       seen = tested(dir, usual)
       one.merge("outcome" => seen || said[one["id"]] || "unread", "by" => seen ? "tests" : "reader",
