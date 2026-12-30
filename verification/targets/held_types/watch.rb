@@ -594,6 +594,15 @@ module HeldTypes
       super
     end
   end
+
+  # The example of RSpec that runs now, by its place.
+  module Examples
+    def run(...)
+      Tally.tests!
+      Tally.test = location.to_s.delete_prefix("./")
+      super
+    end
+  end
 end
 
 HeldTypes::Tally.test = "boot"
@@ -602,10 +611,13 @@ HeldTypes::Tally.test = "boot"
 at_exit { HeldTypes::Tally.write }
 HeldTypes::Tally.rows
 HeldTypes::Trace.start
+# Each framework's tests are named once the class that runs them is there.
 hook = TracePoint.new(:end) do
-  if defined?(Minitest::Test) && Minitest::Test.method_defined?(:before_setup)
-    hook.disable
+  if defined?(Minitest::Test) && Minitest::Test.method_defined?(:before_setup) && !(Minitest::Test <= HeldTypes::Runs)
     Minitest::Test.prepend(HeldTypes::Runs)
+  end
+  if defined?(RSpec::Core::Example) && RSpec::Core::Example.method_defined?(:run) && !(RSpec::Core::Example <= HeldTypes::Examples)
+    RSpec::Core::Example.prepend(HeldTypes::Examples)
   end
 end
 hook.enable

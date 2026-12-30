@@ -1179,6 +1179,7 @@ class HeldTypesTest < Minitest::Test
       run!({ "HELD_PLAN" => "#{root}/plan.json", "HELD_OUT" => "#{root}/tally" }, "-r#{TOOLS}/watch.rb", "test/order_test.rb", chdir: root)
       @totals = run!({}, "#{TOOLS}/report.rb", "#{root}/plan.json", "#{root}/tally", "--places", "#{root}/places.tsv", chdir: root)
       assert_match(/ trouble: 0$/, @totals)
+      @broke = File.read("#{root}/places.tsv")
       File.readlines("#{root}/places.tsv", chomp: true).to_h { |line| (said, by, _, id, _, _, never) = line.split("\t"); [id, [said, by, never.to_s]] }
     end
   end
@@ -1273,6 +1274,30 @@ class HeldTypesTest < Minitest::Test
 
     assert_match(/^tests run: 5; /, @totals)
     assert_equal %w[broke broke broke open], said.values_at("result Money.zero", "result Money.label", "result Order#total", "result Poll#turns")
+  end
+
+  # RSpec is no gem of this bundle, so its class of an example is stood in for.
+  def test_an_example_of_rspec_is_named_by_its_place
+    said = places({
+      "app/order.rb" => "class Order\n  def total = 'x'\nend\n",
+      "sig/sigfactory/order.rbs" => "class Order\n  def total: () -> ::Integer\nend\n",
+      "test/order_test.rb" => <<~'RUBY'
+        module RSpec
+          module Core
+            class Example
+              def location = "./spec/order_spec.rb:3"
+              def run(group, _reporter) = group.total
+            end
+          end
+        end
+        require_relative "../app/order"
+        RSpec::Core::Example.new.run(Order.new, nil)
+      RUBY
+    })
+
+    assert_match(/^tests run: 1; /, @totals)
+    assert_equal "broke", said["result Order#total"][0]
+    assert_match(%r{String x1 spec/order_spec.rb:3 }, @broke)
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
