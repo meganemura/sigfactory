@@ -3,23 +3,7 @@
 require_relative "product_inline"
 
 module Chain
-  class ProductGemBodies < ProductInline
-    attr_reader :matched, :attempts
-
-    def apply_gems(*args)
-      @files = {}
-      @gem_keys = {}
-      @matched = Set.new
-      @attempts = Set.new
-      apply_inline(*args)
-    end
-
-    def priced(id)
-      @gem_used = false
-      result = super
-      result if @gem_used || !result.is_a?(Array)
-    end
-
+  module LexicalDeclarations
     # Only direct lexical declarations. An eval or an arbitrary block
     # may bind a method to an unrelated owner.
     def declarations(node,owner="",singleton=false,out=[])
@@ -40,6 +24,25 @@ module Chain
         out << [[owner,singleton || !!node.receiver,node.name.to_s],node]
       end
       out
+    end
+  end
+
+  class ProductGemBodies < ProductInline
+    include LexicalDeclarations
+    attr_reader :matched, :attempts
+
+    def apply_gems(*args)
+      @files = {}
+      @gem_keys = {}
+      @matched = Set.new
+      @attempts = Set.new
+      apply_inline(*args)
+    end
+
+    def priced(id)
+      @gem_used = false
+      result = super
+      result if @gem_used || !result.is_a?(Array)
     end
 
     def result_for(entry,call,type)

@@ -10484,3 +10484,26 @@ the target set fixed. Compare attaching extra product returns to
 blocked sends (459 rows, optimistic 465) with attaching extra product
 inputs to entry routes (214, 437). Names may refer to unrelated
 definitions, and a formal bound does not prove complete coverage.
+
+### Product evidence outside the target inventory (round 28)
+
+Run product_outside.rb with the product_prefix.rb arguments. Keep the
+same targets and prices. Use separate product premise IDs, matching
+the runtime owner, side, name, source position and argument binding.
+Read auxiliary declarations from the fixed source without execution.
+Reject computed declarations, ambiguous owners and unmatched view
+contexts. Only use a reader with a verified declaration and standard
+implementation. Premises carry product and fixed-definition assumptions.
+
+Of 2097 eligible outside rows, 209 were inputs or fields. Of the 1888
+returns, 1687 were synthetic view owners. There were 45 verified bodies
+and 14 readers. No invocation was verified on the 459 blocked rows.
+The witness remained 279 on 393 decisions. The initial 465 ceiling
+assumed every send could benefit. Even a same-name screen found just
+40 rows (ceiling 310), including 23 with a verified name (298) and
+three with a view name (282). Name coincidence is not type evidence.
+
+Next compare inferring method type parameters from actual arguments
+(366 rows containing arguments, optimistic 464) with recovering local
+receivers (204, 402). Require every contributing argument and overload.
+A missing input can widen a return. A local can be overwritten.
