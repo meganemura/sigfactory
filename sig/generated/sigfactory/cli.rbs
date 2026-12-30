@@ -8,35 +8,35 @@ module Sigfactory
 
     COMMANDS: Array[String]
 
-    @in: IO
-
-    @out: IO
-
-    @err: IO
-
-    @workspace: Workspace
-
-    @project: Project?
-
-    @round_checks: ScarpProject::reports?
-
-    @guards: Array[Guards::Guard]?
-
-    @queried: Set[String]?
-
-    @pure_results: Array[String]?
-
-    @steady_results: Hash[String, bool]?
-
-    @decisions: Results::Decisions?
-
-    @test_classes: TestHelperSelf::Known?
-
-    @built: Set[[ String, String ]]?
+    @left_to_tests: Array[Diagnostic]
 
     @unanswered: Hash[String, String]
 
-    @left_to_tests: Array[Diagnostic]
+    @built: Set[[ String, String ]]?
+
+    @test_classes: TestHelperSelf::Known?
+
+    @decisions: Results::Decisions?
+
+    @steady_results: Hash[String, bool]?
+
+    @pure_results: Array[String]?
+
+    @queried: Set[String]?
+
+    @guards: Array[Guards::Guard]?
+
+    @round_checks: ScarpProject::reports?
+
+    @project: Project?
+
+    @workspace: Workspace
+
+    @err: IO
+
+    @out: IO
+
+    @in: IO
 
     @left_in_migrations: Array[Diagnostic]
 
