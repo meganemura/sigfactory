@@ -12028,3 +12028,24 @@ Next choose parameter shapes (103, ceiling 463). Require invariant bindings
 under forwarding, defaults and positional post arguments. Complex calls
 (96, 456) and locals (57, 417) fall below threshold and would need checks
 for block exits and captured writes respectively.
+
+### Round 89 — invariant argument positions
+
+StableColumns retains only identical argument origins over successful
+expansion lengths through the number of fixed positional slots plus one.
+Beyond that width an expansion can grow only the rest or exceed arity.
+The scan caps enumeration at four expansions and 4096 combinations,
+falling back to the old bounds. Explicit keyword suffixes after unknown
+merges supersede earlier values. Unknown later keys invalidate that suffix.
+
+Of 103 parameter-shape targets, 32 lacked a definite site and 19 were
+aggregates. Three reached positional enumeration (two missing hosts, one
+aggregate). Two reached a stable keyword suffix (one unknown source and
+one aggregate). No complete proof. The graph and witness matched round
+88: 298 with 393 charges, 165 below the free screen ceiling.
+
+Next consider one expression analysis for complex calls, local bindings
+and unknown values (169, ceiling 531). All possible normal value origins
+must survive, including nil and skipped evaluation. Caller recovery (95,
+455) and delegation (52, 411) are below threshold and risk unseen calls
+and incorrect implementation identity respectively.
