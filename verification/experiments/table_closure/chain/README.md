@@ -11095,3 +11095,26 @@ Next compare branch refinement (234, ceiling 540), assignment paths
 (150, 457) and keyword calls (136, 443). Rebinding, alias writes or
 hash conversion can respectively invalidate the evidence. Start with
 branch-local facts and expire them when their subjects change.
+
+### 51. Attach branch facts to individual reads
+
+Run BranchResults on the 234 blocked returns containing if, unless,
+case or a short-circuit expression. Index each guarded read by AST
+identity. Continue a test past a guard only if its taken arm ends in
+return. Discard facts across block boundaries, captured writes, later
+assignments and writes outside the direct statement list. Validate
+nil? on every known host and Module#=== on a case class. The false
+edge of a bare local permits nil and false independently of its input.
+
+Four demanded reads had a candidate condition. Two lost it at the
+write check. The remaining two stopped on an unknown input and a
+constant. The 540 ceiling waived all remaining problems on these
+returns, including 48 definition and 31 input failures. No new proof.
+294 on 392 payments with identical provenance.
+
+Rounds 49–51 gained two. Switch from return paths to entry coverage.
+Compare non-constructor parameters (331, ceiling 642), storage (133,
+438) and initialization parameters (26, 329). Investigate whether
+different callers can share a bound through verified entry routing
+without silently dropping unobserved inputs. Aliasing threatens field
+identity and overridden construction can bypass initialize.
