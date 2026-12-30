@@ -21,6 +21,14 @@ class TwinNamesTest < Minitest::Test
 
             def ask(_, _) = _.upcase
 
+            def rest(_a, *_a) = _a
+
+            def block(_a, &_a) = _a
+
+            def flag(_a, full, _a:) = full ? _a.go : nil
+
+            def five(_, _) = 5
+
             private
 
             def row(_, _) = _.to_s
@@ -34,9 +42,13 @@ class TwinNamesTest < Minitest::Test
       end
       out, status = Open3.capture2e(RbConfig.ruby, "-I#{ROOT}/lib", "#{ROOT}/exe/sigfactory", "rbs", chdir: dir)
       assert_predicate status, :success?, out
-      lines = Dir.glob(File.join(dir, "sig/sigfactory/**/*.rbs")).flat_map { File.readlines(_1) }.grep(/def (row|apart|ask):/).map(&:strip)
+      lines = Dir.glob(File.join(dir, "sig/sigfactory/**/*.rbs")).flat_map { File.readlines(_1) }.grep(/def (?!go|to_s|upcase)|^\s+\|/).map(&:strip)
       assert_equal [
         "def ask: (untyped _, untyped _) ?{ (?) -> untyped } -> untyped",
+        "def block: (untyped _a) ?{ (?) -> untyped } -> untyped",
+        "def five: (untyped _, untyped _) ?{ (?) -> untyped } -> ::Integer",
+        "def flag: (untyped _a, top full, _a: untyped) ?{ (?) -> untyped } -> untyped",
+        "def rest: (untyped _a, *untyped _a) ?{ (?) -> untyped } -> untyped",
         "private def apart: (::Integer _a, ::String _b) ?{ (?) -> untyped } -> ::String",
         "private def row: (untyped _, untyped _) ?{ (?) -> untyped } -> untyped"
       ], lines.sort

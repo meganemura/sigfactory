@@ -29,6 +29,8 @@ module Sigfactory
   #   there, so a write of a local in it is one that they do not know.
   # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
   #   Hash or a Range, and the checkers call `to_a` on it.
+  # - `def row(_a, *_a) = _a`. Ruby reads the first of the parameters that
+  #   share a name, and the checkers the last.
   # - `order&.note and return`, with order read after. The checkers take the
   #   nil from order there, though it is nil whenever the note is not asked.
   module MisreadForms
@@ -101,6 +103,16 @@ module Sigfactory
     # @rbs &reason: (Prism::Node) -> String?
     # : (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
     def self.gather: (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
+
+    # Whether the def or the block reads a name that several of its parameters
+    # have, one that takes a list apart among them.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.shared_name: (Prism::Node) -> String?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes_of: (Prism::Node) -> Array[Prism::Node]
 
     # The write of a local in the value that an operator writes by a safe call.
     # @rbs node: Prism::Node

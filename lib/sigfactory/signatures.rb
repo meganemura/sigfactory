@@ -3528,6 +3528,9 @@ module Sigfactory
       #: (String, Facts::Method, String) -> Array[String]
       def overloads(owner, method, block)
         none = [] #: Array[Interfaces::Overload]
+        # The overloads speak of a parameter by its name.
+        return [] if Parameters.twins(method.parameters).any?
+
         all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
         asked = all.flat_map { |each| each.types.reject { |_, type| Interfaces::FLAGS.value?(type) }.keys }.uniq
         all.map do |overload|
