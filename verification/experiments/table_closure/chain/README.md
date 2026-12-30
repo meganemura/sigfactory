@@ -12809,3 +12809,22 @@ lifetimes (118 fields, free ceiling 492) with literal container shapes
 below 100 sites. Next track storage from initial nil through writes
 across method boundaries, retaining unverified external writers and
 rejecting assumptions that initialization always precedes reads.
+
+### 127. Storage lifetimes
+
+Compute an inclusive lifetime bound across method bodies. Follow direct
+copies, local aliases and verified plain readers on the same owner.
+Visit each source field once, even through cycles. Retain initial nil,
+all overlapping writes and each storage review. A reader with another
+statement or a hidden writer cannot establish an identity copy.
+
+118 fields screened. 79 passed writer inventory. 13 failed scope, 12
+dynamic writes, seven hidden writers, five writer macros and two unloaded
+owners. The one observed copy also had unscoped writes. No new complete
+bound or finite receiver. The free ceiling 492 exceeds the reproduced
+324 by 168. All outputs and charges match the preceding round.
+
+Next compare 117 returns containing calls with blocks (ceiling 492)
+with the exhausted storage screen (492). Choose block results on the
+tie. Distinguish normal block completion from early exits and retain
+unknown yield and invocation counts.
