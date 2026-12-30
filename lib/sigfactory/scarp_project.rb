@@ -164,7 +164,8 @@ module Sigfactory
 
     # Whether the installed scarp binary knows `--every-overload`, which
     # leaves out what OtherOverloads leaves out, by typing the code around a
-    # refusal again with each other overload. A check then runs no Steep.
+    # refusal again with each other overload. A check then asks Steep only
+    # about the lines of lines_of_union_blocks.
     # 0.4.10 knows the flag too, but loses what is refused inside a splat, so
     # Steep answers there.
     #: () -> bool
@@ -477,7 +478,7 @@ module Sigfactory
         if file["kind"] == "signature"
           found.concat(signature_diagnostics(file))
         else
-          lines = lines_of_choice(file) unless every || weighed
+          lines = weighed ? lines_of_union_blocks(file) : lines_of_choice(file) unless every
           asked[path] = AskedDefs.only(source(path), lines) unless lines.nil? || lines.empty?
           found.concat(source_diagnostics(file, untyped: untyped, hints: hints))
         end
@@ -1877,6 +1878,27 @@ module Sigfactory
         queue.concat(spec.runtime_dependencies.map(&:name))
       end
       found.values.sort
+    end
+
+    # The lines that a scarp which weighs the overloads leaves to Steep: a
+    # call that no overload takes for a union, with a block. The block may be
+    # right for each member of the union, and scarp keeps every such refusal,
+    # since it types the block for one overload alone. They are rare, so a
+    # check that finds none starts no Steep.
+    # @rbs file: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Array[Integer]
+    def lines_of_union_blocks(file)
+      return [] unless file["status"] == "typed"
+
+      reported = file.fetch("diagnostics").select { SEVERITIES.value?(_1["severity"]) && _1["code"] == UNRESOLVED }
+      return [] if reported.empty?
+
+      root, parents = tree(file.fetch("path"))
+      reported.select do |one|
+        node = node_of(one, root, parents)
+        node = node.children[0] if node && OtherOverloads::BLOCKS.include?(node.type)
+        node && (node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass } || OtherOverloads::BLOCKS.include?(parents[node]&.type)) && several_values?(file, node)
+      end.map { _1.dig("start", "line") }.uniq
     end
 
     # The lines of the file's diagnostics that may come only from the

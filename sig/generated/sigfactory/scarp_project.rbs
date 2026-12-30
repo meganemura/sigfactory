@@ -124,7 +124,8 @@ module Sigfactory
 
     # Whether the installed scarp binary knows `--every-overload`, which
     # leaves out what OtherOverloads leaves out, by typing the code around a
-    # refusal again with each other overload. A check then runs no Steep.
+    # refusal again with each other overload. A check then asks Steep only
+    # about the lines of lines_of_union_blocks.
     # 0.4.10 knows the flag too, but loses what is refused inside a splat, so
     # Steep answers there.
     # : () -> bool
@@ -716,6 +717,15 @@ module Sigfactory
     # from how the command was started.
     # : () -> Array[String]
     def steeps_gems: () -> Array[String]
+
+    # The lines that a scarp which weighs the overloads leaves to Steep: a
+    # call that no overload takes for a union, with a block. The block may be
+    # right for each member of the union, and scarp keeps every such refusal,
+    # since it types the block for one overload alone. They are rare, so a
+    # check that finds none starts no Steep.
+    # @rbs file: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Integer]
+    def lines_of_union_blocks: (Hash[String, untyped]) -> Array[Integer]
 
     # The lines of the file's diagnostics that may come only from the
     # overload the checker took for an untyped argument: a call with an
