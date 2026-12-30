@@ -25,7 +25,7 @@ class NilReadsTest < Minitest::Test
       args = ["check", "--no-baseline", path]
       status, out, err = Shop.sigfactory(dir, *args)
       assert_equal 1, status, err
-      assert_equal 1, out.lines.size, err + out
+      assert_equal 2, out.lines.size, err + out
       assert_match(/1 later read at 5/, out)
       _, json, = Shop.sigfactory(dir, *args, "--format", "json")
       first, later = json.lines.map { JSON.parse(_1) }

@@ -147,7 +147,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = [ROUTE] + (MISTAKES + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+      assert_equal [1, Shop.review(lines.join), "#{lines.size} diagnostics\n"], [status, out, err]
 
       # The facts were read with those libraries declared, and name them,
       # so the next check needs no boot: it runs with no bin/rails.
@@ -157,7 +157,7 @@ class NoCollectionTest < Minitest::Test
       assert_equal libraries.loaded, libraries.read
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
       FileUtils.rm(File.join(dir, "bin/rails"))
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [1, Shop.review(lines.join), "#{lines.size} diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       refute_match(/ClassMethods\[|Relation::Methods|Arel::Nodes::t\b/, order)
@@ -286,7 +286,7 @@ class NoCollectionTest < Minitest::Test
       INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = [ROUTE] + MISSPELLED.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+      assert_equal [1, Shop.review(lines.join), "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
 
@@ -329,7 +329,7 @@ class NoCollectionTest < Minitest::Test
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = [ROUTE] + MISSPELLED_HELPERS.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
-      assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
+      assert_equal [1, Shop.review(lines.join), "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
 end
