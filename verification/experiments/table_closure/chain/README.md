@@ -10417,3 +10417,24 @@ of a send (459 rows, optimistic 465 with one review per row). Missing
 implementations, dynamic dispatch and unbounded external receivers
 must remain unknown. Compare with entry reconstruction (214 rows,
 437 with 167 method coverage reviews), which can miss hidden callers.
+
+### Union across implementations (round 25)
+
+Run product_consensus.rb with the product_copies.rb inputs. Include
+hosts of nominal module bounds and evaluate each implementation in
+the appropriate caller frame. Union application result dependencies
+and pinned contracts. Keep every occurrence charge. A missing method,
+late definition or unknown receiver arm defeats coverage. Record
+the largest number of distinct entries actually encountered at one
+call separately from the number sharing its name. Failed searches
+can stop early, so this is not a count of all runtime possibilities.
+
+Among 459 targets, 392 encountered a name with multiple entries.
+169 reached one verified entry at most and 290 reached none. No
+multi-entry family completed. Last checks included 123 contract gaps,
+98 unknowns and 88 dynamic cases. Unchanged 279 on 393 decisions,
+186 below the optimistic 465. Compare reconstructing input tuples
+across indirect entry routes (214 targets, 167 coverage fees, upper
+437) with retrying only the 244 call-result rows (upper 424).
+Registration may transform arguments. A call name by itself cannot
+prove coverage. Next test the former, retaining producer fees.

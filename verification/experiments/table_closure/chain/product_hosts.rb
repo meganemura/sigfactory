@@ -154,6 +154,8 @@ module Chain
       [call.location.start_offset,call.location.end_offset]
     end
 
+    def check_family(_call,_targets) = nil
+
     def send_values(call,key,host,flow,last)
       throw :stop,:dynamic if call.block || call.attribute_write? || @excluded.include?(call) ||
         %i[method_missing send __send__ public_send eval initialize].include?(call.name)
@@ -174,6 +176,7 @@ module Chain
                   end.uniq
                 end
       throw :stop,:empty if targets.empty?
+      check_family(call,targets)
       plain = call.copy(flags: call.send(:flags) & ~Prism::CallNodeFlags::SAFE_NAVIGATION)
       targets.reduce(Set.new) do |out,target|
         next out | ["nil"] unless target
