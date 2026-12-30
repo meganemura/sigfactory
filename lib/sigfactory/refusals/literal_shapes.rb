@@ -140,8 +140,9 @@ module Sigfactory
     # @rbs newer: Array[Array[FilteredLists::place]]
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
+    # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false })
       @text = text
       @defines = defines
       @queries = queries
@@ -150,9 +151,10 @@ module Sigfactory
       @program = Trees.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
+      own = saved.empty? ? Set.new : text.scan(/\bdef (\w+[?!]?)/).to_set { |found,| found.to_s.to_sym } #: Set[Symbol]
       calls.each do |call|
         name = call.name.to_sym
-        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || (!saved.empty? && SavedRecords.name?(name))
+        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || own.include?(name) || (!saved.empty? && SavedRecords.name?(name))
       end
       more += MatchValues.new(defines).edits(@program)
       more += method_names(@program) unless defines.call("__method__")
@@ -160,7 +162,7 @@ module Sigfactory
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      @newer = [*newer, handed].map { |kind| kind.map { placed(_1) } }.reject(&:empty?)
+      @newer = [*newer, handed, SavedRecords.handed(@program, saved, once) { reached_by(_1, reached) }].map { |kind| kind.map { placed(_1) } }.reject(&:empty?)
       @edits = edits(reached, more) + @newer.flatten
     end
 

@@ -31,6 +31,16 @@ module Sigfactory
   # that may is called on what may be self (`rewriting`), or a block that the text does not
   # show runs.
   #
+  # A method that ends with such a call hands the record on, as a helper of a
+  # test does, and its own type says no more of the columns than `create!` does:
+  #
+  #     def sent(note)
+  #       Order.create!(note: note)
+  #     end
+  #
+  # So `sent("a").created_at` on self is read the same way (`handed`), where
+  # the project has one method of the name.
+  #
   # It is pure: a node and what its calls reach in, the places of the text
   # and what to write there out (LiteralShapes). It knows Prism and nothing of
   # Steep or files.
@@ -130,6 +140,65 @@ module Sigfactory
       else []
       end
     end
+
+    # The calls on self of a method of the same class whose every way out is a
+    # record that it just saved. once says whether the project defines the
+    # name in one place alone, and reached whether the call runs that one: on
+    # the class, or in a scope, a method of Rails or of Ruby may have the name.
+    # @rbs program: Prism::Node
+    # @rbs models: Set[String]
+    # @rbs once: ^(String) -> bool
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    #: (Prism::Node, Set[String], ^(String) -> bool) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.handed(program, models, once, &reached)
+      return [] if models.empty?
+
+      defs = {} #: Hash[String, String]
+      calls = [] #: Array[Prism::CallNode]
+      waiting = [[program, ""]] #: Array[[Prism::Node, String?]]
+      while (node, around = waiting.shift)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then around = around && "#{around}::#{node.constant_path.slice.delete_prefix("::")}"
+        when Prism::SingletonClassNode then around = nil
+        # `{ order: }` has no place for another value.
+        when Prism::ImplicitNode then next
+        when Prism::DefNode
+          record = saver(node, models, &reached) if around && node.receiver.nil? && once.call(node.name.to_s)
+          defs["#{around}##{node.name}"] = record if record
+        when Prism::CallNode then calls << node if node.receiver.nil? && node.block.nil?
+        end
+        node.compact_child_nodes.each { waiting << [_1, around] }
+      end
+      found = [] #: Array[FilteredLists::place]
+      calls.each do |call|
+        names = reached.call(call).uniq
+        record = defs[names.first.to_s] if names.one?
+        found << FilteredLists.front(call.location, "(") << FilteredLists.behind(call.location, ";#{record}.first!)") if record
+      end
+      found
+    end
+
+    # The model of the record that a def saves last, where nothing else can end
+    # it with a value. The arguments have to be of one record: `create!(rows)`
+    # of a list gives a list, and the checker does not know which one it is.
+    # @rbs node: Prism::DefNode
+    # @rbs models: Set[String]
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    #: (Prism::DefNode, Set[String]) { (Prism::CallNode) -> Array[String] } -> String?
+    def self.saver(node, models, &reached)
+      body = node.body
+      last = body.body.last if body.is_a?(Prism::StatementsNode)
+      return unless last.is_a?(Prism::CallNode) && !last.block && !returns?(node)
+      return unless (last.arguments&.arguments || []).all? { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
+
+      edits(last, models, &reached).last&.last.to_s[/\A;(::[\w:]+)\.first!\)\z/, 1]
+    end
+    private_class_method :saver
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.returns?(node) = node.is_a?(Prism::ReturnNode) || node.compact_child_nodes.any? { returns?(_1) }
+    private_class_method :returns?
 
     # The name of the local that stands for the saved record.
     # @rbs name: Symbol

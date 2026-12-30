@@ -84,6 +84,29 @@ class HandedNilsTest < Minitest::Test
         tail(found[:rest])
       end
 
+      def left_out(line)
+        list = "#{line}".split(",")
+        fetch(list.first, size: 3)
+        fetch("a")
+        fetch(list.first) if list.any?
+        stock(list.first, size: 3)
+        stock(list.last)
+        count(list.first, 3)
+        count("a")
+        total(list.first)
+        total("a", 3)
+        spell(list.first, size: 3)
+        spell("a")
+        label(list.first, size: 3)
+        label("a")
+        stamped(list.first, size: 3)
+        stamped("a")
+        named(list.first, size: 3)
+        named("a")
+        based(list.first, size: "3")
+        based("a")
+      end
+
       private
 
       def ship(word)
@@ -109,6 +132,28 @@ class HandedNilsTest < Minitest::Test
         row = { pid: IO.popen("true") { |out| out.pid } }
         row[:note] = nil
         word.upcase
+      end
+      def fetch(word, size: word.size) = "#{word}#{size}"
+      def stock(word, size: word.size) = "#{word}#{size}" # stays
+      def count(word, size = word.size) = "#{word}#{size}"
+      def total(word, size = word.size) = "#{word}#{size}" # stays
+      def spell(word, size: word.siez) = "#{word}#{size}" # stays
+      # What a default rules out says nothing of the callers that pass it.
+      def label(word, size: word.size)
+        "#{word.upcase}#{size}" # stays
+      end
+
+      def stamped(word, size: word.size,
+                  mark: word.upcase) # stays
+        "#{size}#{mark}"
+      end
+
+      def named(word, size: word.size > 1 ? word.size : 1)
+        "#{word.size}#{size}" # stays
+      end
+
+      def based(word, size: File.basename(word))
+        "#{word.upcase}#{size}" # stays
       end
       def head(word) = word.upcase
       def tail(word) = word.upcase # stays

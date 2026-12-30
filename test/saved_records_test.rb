@@ -80,6 +80,86 @@ class SavedRecordsTest < Minitest::Test
     end
   end
 
+  # A helper of a test that ends with a save hands the saved record on.
+  HANDED = <<~'RUBY'
+    require "test_helper"
+    class LabelsTest < ActiveSupport::TestCase
+      test "a saved order" do
+        Order.where(note: "a").find(paid("a").id)
+        Order.where(note: "a").find(maybe("a").id)
+        Order.where(note: "a").find(early("a").id)
+        Order.where(note: "a").find(twice("a").id)
+        Order.where(note: "a").find(paid("a").customer.id)
+        paid("a").id.nmae
+      end
+
+      private
+        def paid(note)
+          Order.create!(note: note)
+        end
+
+        def maybe(note)
+          Order.create(note: note)
+        end
+
+        def early(note)
+          return Order.new if note.empty?
+          Order.create!(note: note)
+        end
+
+        def twice(note)
+          Order.create!(note: note)
+        end
+    end
+  RUBY
+
+  def test_a_method_that_hands_on_the_record_it_saved
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\nSigfactory.check_tests = true\n", mode: "a")
+      Probe.write(dir, "test/models/labels_test.rb", HANDED)
+      Probe.write(dir, "test/models/other_test.rb", "require \"test_helper\"\nclass OtherTest < ActiveSupport::TestCase\n  private\n    def twice(note) = Order.new\nend\n")
+      out = Shop.sigfactory(dir, "check", "--no-baseline")[1]
+      assert_equal [5, 6, 7, 8, 9], out.scan(%r{^test/models/labels_test\.rb:(\d+):}).flatten.map(&:to_i).uniq, out
+    end
+  end
+
+  # On the class, `reorder` is the method of Rails, not the one below.
+  def test_a_method_of_the_name_that_another_object_answers
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "app/models/refund.rb", <<~'RUBY')
+        class Refund < ApplicationRecord
+          self.table_name = "orders"
+          def reorder(text) = Refund.create!(note: text)
+          def self.latest = reorder(placed_at: :desc).created_at
+          def again = reorder("a").created_at.to_date
+        end
+      RUBY
+      Probe.write(dir, "app/services/desk_pipes.rb", <<~'RUBY')
+        class DeskPipes
+          def fresh = Order.create!(note: "a")
+
+          def stopped
+            pipe = IO.popen(["cat"])
+            Process.kill("TERM", pipe.pid)
+          end
+
+          def import(rows) = Order.create!(rows)
+          def imported = import([{ note: "a" }]).id
+          def row = { fresh: }
+          def day = fresh.created_at.to_date
+        end
+      RUBY
+      Probe.write(dir, "sig/desk_pipes.rbs", "class DeskPipes\n  def import: (untyped rows) -> Array[Order]\nend\n")
+      out = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/refund.rb", "app/services/desk_pipes.rb")[1]
+      assert_equal %w[refund.rb:4 desk_pipes.rb:9 desk_pipes.rb:10], out.scan(/((?:refund|desk_pipes)\.rb:\d+):/).flatten.uniq, out
+    end
+  end
+
   def test_who_may_write_an_instance_variable
     writers = ->(*texts) { Sigfactory::SavedRecords.rewriting(texts).call(:@order)&.grep(/\w/)&.sort }
     assert_equal %i[@order anew through], writers.call("def anew = @order = 1\ndef through(a) = a.anew\ndef other = @orders = @order\n", "@order = 2\n")
