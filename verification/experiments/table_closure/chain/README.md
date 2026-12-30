@@ -12142,3 +12142,25 @@ Graph and witness unchanged (298, gap 268 to the free ceiling 566).
 For the next open experiment investigate local assignments inside
 blocks, keeping captures and later iterations distinct. Reject delayed
 execution and cross-iteration reads without a dominating fresh write.
+
+### Round 95 — iteration-local inputs (open experiment)
+
+IterationInputs starts every read name unknown at block entry. It retains
+literal leaves after dominating assignments and allows a send only under
+a verified lexical witness. Captured writes and nested blocks stop the
+local proof. Captured reads cannot become literal premises.
+
+322 blocked formal targets screened. Eight reached block-local analysis.
+The one destination confirmed in round 94 now has two complete paths:
+five reviews and one slot, or six reviews and one external decision, in
+addition to the common A reservation. Both use one product premise and
+no RBS. All 13 individual withdrawals blocked the corresponding proof.
+Possible targets rose 379 to 380. Ceiling 359 and the selected 298
+remain unchanged. The new conditional row is outside the witness.
+
+Next compare uncertain call routes (153, free ceiling 515) with targets
+having a definite site (103, 463). Test whether complete actual values
+can safely widen an anchored input even if destination resolution fails,
+retaining review fees. Never drop an uncertain contributor or count it
+as evidence of an actual call. The alternative needs complete producer
+bounds, including paths missing from observed caller sets.

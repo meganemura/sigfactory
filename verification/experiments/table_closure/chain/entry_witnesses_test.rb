@@ -2,17 +2,18 @@
 
 require "minitest/autorun"
 require_relative "entry_witnesses"
+require_relative "iteration_inputs"
 
 class EntryWitnessesTest < Minitest::Test
   ID = "p:::Shop#buy(item)"
-  def trial(calls,wrapper:"yield",late:Set.new)
+  def trial(calls,engine:Chain::EntryWitnesses,wrapper:"yield",late:Set.new)
     code = "class Shop\n def buy(item); end\n def run; #{calls}; end\n def around; #{wrapper}; end\nend"
     tree = Prism.parse(code)
     assert tree.success?
     path = "/runbox/app/shop.rb"
     methods = {"buy"=>[path,2,"buy"],"around"=>[path,4,"around"]}
     mods = {"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}
-    scan = Chain::EntryWitnesses.new({"modules"=>mods,"constants"=>["Shop"]},late)
+    scan = engine.new({"modules"=>mods,"constants"=>["Shop"]},late)
     scan.setup(tree.value,[[5,"/shop.rb",0]],nil)
     scan.cohort = Set[ID]
     graph = Chain::Graph.new
@@ -21,6 +22,18 @@ class EntryWitnessesTest < Minitest::Test
     fees = model.prices.keys-[ID]
     fees.each { |f| assert_empty model.replay(fees-[f]) }
     model.replay(fees)[ID]
+  end
+
+  def test_iteration
+    run = ->(body) { trial("around { #{body} }",engine:Chain::IterationInputs) }
+    assert_equal Set["::Integer"],run.call("v=1; buy(v)").types
+    assert_equal Set["::Integer","false"],run.call("if flag; v=1; else; v=false; end; buy(v)").types
+    assert_nil run.call("v=1 if flag; buy(v)")
+    assert_nil run.call("v ||= 1; buy(v)")
+    assert_nil run.call("v=1; defer { v=false }; buy(v)")
+    assert_nil run.call("v=source; buy(v)")
+    assert_nil trial("a=1; around { v=a; buy(v) }",engine:Chain::IterationInputs)
+    assert_equal Set["::Integer"],trial("a=1; around { v=(a ? 1 : 2); buy(v) }",engine:Chain::IterationInputs).types
   end
 
   def test_witness
