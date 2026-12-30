@@ -10397,3 +10397,23 @@ destinations (392 stopped rows, optimistic 467) with tracing unresolved
 call results (244, 424). These screens assume a complete transfer with
 one review. Overwriting an alias or omitting a control path invalidates
 a transfer. A repeated call need not produce the same value.
+
+### Copies after a producer (round 24)
+
+Run product_copies.rb with the product_uses.rb arguments. After a
+local assignment, follow the remaining statements, including the
+continuation of the enclosing branch. Copy names independently, kill
+only the overwritten name and require a typed destination on both
+arms. Reject possible interruptions before consumption. Keep the
+coverage and individual dispatch reviews.
+
+Of 392 stopped expressions, four reached a local continuation. Two
+stopped at another assignment and two at a predicate. No proof
+changed (279 on 393 decisions, gap 188 to 467). Rounds 22 through
+24 gained one non-symbolic field (278 to 279).
+
+Switch from tracing uses to a union across possible implementations
+of a send (459 rows, optimistic 465 with one review per row). Missing
+implementations, dynamic dispatch and unbounded external receivers
+must remain unknown. Compare with entry reconstruction (214 rows,
+437 with 167 method coverage reviews), which can miss hidden callers.

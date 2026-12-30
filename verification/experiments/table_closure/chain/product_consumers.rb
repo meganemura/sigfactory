@@ -54,6 +54,10 @@ module Chain
     def consumer_needs(_id) = %i[product_consumer total_identity entry_coverage]
 
     def consumers(id)
+      input_consumers(id)
+    end
+
+    def input_consumers(id)
       key,params,param = @formal_index.fetch(id) { throw :reject,:definition }
       throw :reject,:aggregate unless SCALAR.include?(param.type)
       params.compact_child_nodes.each do |p|
@@ -69,6 +73,10 @@ module Chain
     def same?(expr,names)
       Prism::LocalVariableReadNode === expr && expr.depth.zero? && names.include?(expr.name)
     end
+
+    def copy_source?(node,names) = same?(node.value,names)
+
+    def allow_store? = true
 
     def trace(nodes,key,names,writes)
       nodes.each_with_index do |node,i|
@@ -88,10 +96,10 @@ module Chain
         when Prism::LocalVariableWriteNode
           throw :reject,:write unless SIMPLE.include?(node.value.type)
           writes << node.name
-          same?(node.value,names) ? names.add(node.name) : names.delete(node.name)
+          copy_source?(node,names) ? names.add(node.name) : names.delete(node.name)
           return sink(method_id(key)) if tail && names.include?(node.name)
         when Prism::InstanceVariableWriteNode
-          throw :reject,:store unless same?(node.value,names) && !key[1]
+          throw :reject,:store unless allow_store? && same?(node.value,names) && !key[1]
           src = field(key,node.name)
           return sink(src) if @model.seeds.key?(src) && @modules.dig(key.first.delete_prefix("::"),"class")
           return sink(method_id(key)) if tail

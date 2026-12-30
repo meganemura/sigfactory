@@ -16,12 +16,12 @@ module Chain
       super
     end
 
-    def apply_uses(model,extra=[])
+    def apply_uses(model,extra=[],pattern: /^[mv]:/)
       @keys = defs.keys.to_h { |key| [method_id(key),key] }
       @bodies = {}.compare_by_identity
       defs.each { |key,ds| @bodies[ds.first] = key if ds.one? }
       @sites = @calls.values + extra.map(&:node)
-      copy = apply_consumers(model,pattern: /^[mv]:/)
+      copy = apply_consumers(model,pattern: pattern)
       @outcomes.each do |id,result|
         next unless id.start_with?("v:") && Array === result
         copy.graph.add(id,:initial,literal: "nil")
