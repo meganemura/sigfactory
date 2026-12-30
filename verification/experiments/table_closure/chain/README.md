@@ -11389,3 +11389,25 @@ calls on named classes or modules (143, 452). A callback can mutate
 the receiver through an alias. A class method can return an unrelated
 object or dispatch through a different singleton ancestor. Choose the
 second and bind actuals to the verified implementation or contract.
+
+### Round 62. Bind calls through singleton ancestors
+
+FactoryResults checks the actual singleton lookup including extended
+modules, inherited methods and coordinate-verified module copies.
+Bind the caller's argument packet before using an application body.
+For native and pinned gem signatures, use literal positional classes
+and keyword names. Retain every compatible overload for an unknown
+operand. An independently proved or paid return slot may carry the
+whole bound after binding. It cannot serve as an unknown receiver.
+
+143 blocked returns contained the syntax. 37 demanded the dispatch.
+Adding the coordinate index increased successful argument bindings
+from seven to 16 returns. Six reached Class#new. No complete result.
+Among the 37, twelve stopped on constant resolution, seven on definition
+identity, four on dynamic calls and three on missing signatures. The
+free ceiling of 452 bypassed these obligations. The witness stayed at
+295 with the same 391 payments and identical provenance.
+
+Compare block calls (112, free ceiling 421) and qualified constant paths
+(82, 389). Choose block effects. Aliases can mutate the iterated object,
+and a nested constant can shadow a name from the enclosing module.
