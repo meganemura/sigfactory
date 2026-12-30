@@ -7495,12 +7495,15 @@ module Sigfactory
       end
 
       # The route helpers of a test of a controller. It answers neither the
-      # polymorphic routes nor main_app, which are no named route.
+      # polymorphic routes nor main_app, which are no named route. One whose
+      # name another method has is untyped: the test may have that method, and
+      # Rails answers the name where it has not.
       #: () -> Array[String]
       def controller_test_routes
         return [] if @controller_tests.empty?
 
-        ["module ::#{ROUTE_TESTED}\n#{tested_routes.map { "  def #{Signatures.method_name(_1)}: (*untyped, **untyped) -> ::String\n" }.join}end\n"]
+        tested = tested_routes.to_set
+        ["module ::#{ROUTE_TESTED}\n#{@facts.route_helpers.map { "  def #{Signatures.method_name(_1)}: #{tested.include?(_1) ? "(*untyped, **untyped) -> ::String" : UNTYPED_ROUTE}\n" }.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's
