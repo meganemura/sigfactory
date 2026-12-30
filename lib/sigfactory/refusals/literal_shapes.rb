@@ -162,8 +162,12 @@ module Sigfactory
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      @newer = [*newer, handed, SavedRecords.handed(@program, saved, once) { reached_by(_1, reached) }].map { |kind| kind.map { placed(_1) } }.reject(&:empty?)
-      @edits = edits(reached, more) + @newer.flatten
+      # The text of the call that saves goes ahead of the others, since what
+      # an argument ends with, as `paid Order.first`, ends at the same byte.
+      records = SavedRecords.handed(@program, saved, once) { reached_by(_1, reached) }
+      later = [*newer, handed].map { |kind| kind.map { placed(_1) } }
+      @newer = [*later, records.map { placed(_1) }].reject(&:empty?)
+      @edits = edits(reached, more + records) + later.flatten
     end
 
     # The same without the places of one or more of the newer kinds, none

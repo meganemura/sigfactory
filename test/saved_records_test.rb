@@ -91,12 +91,19 @@ class SavedRecordsTest < Minitest::Test
         Order.where(note: "a").find(twice("a").id)
         Order.where(note: "a").find(paid("a").customer.id)
         paid("a").id.nmae
+        Order.find((booked Customer.create!(name: "a")).id)
+        order = booked Customer.create!(name: "a")
+        order.created_at.year
+        booked_order = booked Order.create!(note: "a")
+        booked_order.name
       end
 
       private
         def paid(note)
           Order.create!(note: note)
         end
+
+        def booked(from) = Order.create!(note: "for #{from.id}")
 
         def maybe(note)
           Order.create(note: note)
@@ -121,7 +128,7 @@ class SavedRecordsTest < Minitest::Test
       Probe.write(dir, "test/models/labels_test.rb", HANDED)
       Probe.write(dir, "test/models/other_test.rb", "require \"test_helper\"\nclass OtherTest < ActiveSupport::TestCase\n  private\n    def twice(note) = Order.new\nend\n")
       out = Shop.sigfactory(dir, "check", "--no-baseline")[1]
-      assert_equal [5, 6, 7, 8, 9], out.scan(%r{^test/models/labels_test\.rb:(\d+):}).flatten.map(&:to_i).uniq, out
+      assert_equal [5, 6, 7, 8, 9, 14], out.scan(%r{^test/models/labels_test\.rb:(\d+):}).flatten.map(&:to_i).uniq, out
     end
   end
 
