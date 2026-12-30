@@ -181,9 +181,8 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
-      known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
+      lines = came(before, after)
       left = after.to_set { [_1.line, _1.column, _1.id] }
-      lines = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
       gone = before.select { |row| !left.include?([row.line, moved(row.line, row.column), row.id]) && LiteralShapes.may?(row) }
       behind = lines & gone.map(&:line)
       scopes = (lines - behind).map { scope_of(@program, _1) }
@@ -193,7 +192,45 @@ module Sigfactory
       end
     end
 
+    # The same with fewer places, where the written text brings a new refusal
+    # into a def, which keeps every other one there. The places on lines with
+    # no refusal go first, as the pid in
+    #
+    #     row = { pid: out.pid }
+    #     row[:code] = $?.exitstatus
+    #
+    # which only makes `row` a hash of numbers, and then the ones on the line
+    # of the new refusal. Nil where that is no help.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    #: (Array[Diagnostic], Array[Diagnostic]) -> LiteralShapes?
+    def narrower(before, after)
+      lines = came(before, after)
+      return if lines.empty?
+
+      scopes = lines.map { scope_of(@program, _1) }
+      refused = before.select { LiteralShapes.may?(_1) }.map(&:line)
+      inside = @edits.select { |edit| scopes.any? { _1.equal?(scope_of(@program, edit.line)) } }
+      idle = inside.reject { refused.include?(_1.line) }
+      idle = inside.select { lines.include?(_1.line) } if idle.empty?
+      kept = @edits - idle
+      return if kept.empty? || idle.empty?
+
+      other = dup
+      other.instance_variable_set(:@edits, kept)
+      other
+    end
+
     private
+
+    # The lines where the written text brings a refusal.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
+    def came(before, after)
+      known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
+      after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
+    end
 
     # @rbs line: Integer
     # @rbs column: Integer

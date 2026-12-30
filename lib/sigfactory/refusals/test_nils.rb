@@ -108,14 +108,24 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
-      known = before.to_set { [_1.line, _1.id, _1.message] }
       left = after.to_set { [_1.line, _1.id, name(_1)] }
-      came = after.reject { known.include?([_1.line, _1.id, _1.message]) }.map(&:line)
+      others = came(before, after)
       @calls.filter_map do |row, _, scope|
         next if left.include?([row.line, row.id, name(row)])
 
-        row if came.none? { _1.between?(scope.location.start_line, scope.location.end_line) }
+        row if others.none? { _1.between?(scope.location.start_line, scope.location.end_line) }
       end
+    end
+
+    # The lines where the written text brings another refusal. The caller
+    # writes the text once more with no nil ruled out there, since such a
+    # line says nothing of the others in its block or def.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
+    def came(before, after)
+      known = before.to_set { [_1.line, _1.id, _1.message] }
+      after.reject { known.include?([_1.line, _1.id, _1.message]) }.map(&:line).uniq
     end
 
     private

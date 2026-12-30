@@ -55,10 +55,21 @@ class PipePidsTest < Minitest::Test
               Process.kill(:KILL, $stdin.pid)
             end
           end
+
+          # The number that the pid is known to be makes a hash of numbers,
+          # which refuses the status. That says nothing of the status itself.
+          def row(line)
+            out = IO.popen(line)
+            row = { pid: out.pid }
+            Process.wait(out.pid)
+            row[:code] = $?.exitstatus
+            row[:code] = $?.exitstatsu
+            row
+          end
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/poster.rb")
-      assert_equal %w[7 8], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[7 8 19], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
     end
   end
 end

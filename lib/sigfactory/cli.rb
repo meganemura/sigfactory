@@ -2746,10 +2746,21 @@ module Sigfactory
 
       with_reads = @held_with_reads
       project.held_at(with_reads) if with_reads
-      texts, after = read_again(project, texts, checked)
+      rows = checked.map(&:first).group_by(&:path)
+      gone = Set.new #: Set[Diagnostic]
+      # What one place brings into a def keeps the other refusals there, so
+      # such a file is read again without that place.
+      3.times do
+        break if texts.empty?
+
+        texts, after = read_again(project, texts, checked)
+        left = after.group_by(&:path)
+        texts.each_key { |path| gone.merge(read.fetch(path).gone(rows.fetch(path, []), left.fetch(path, []))) }
+        read = texts.keys.filter_map { |path| (one = read.fetch(path).narrower(rows.fetch(path, []), left.fetch(path, []))) && [path, one] }.to_h
+        texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      end
       as_written = @held
       project.held_at(as_written) if as_written
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
@@ -3036,7 +3047,6 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils(project, facts, checked)
-      rows = checked.map(&:first).group_by(&:path)
       settled = settled_locals(facts)
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       built = built_values(project, facts)
@@ -3046,6 +3056,25 @@ module Sigfactory
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 
+      gone, came = nils_gone(project, facts, checked, refused, {})
+      came = came.reject { |_, lines| lines.empty? }
+      gone += nils_gone(project, facts, checked, refused.slice(*came.keys), came).first unless came.empty?
+      @left_to_tests = gone.uniq.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The refused calls that go with their nil, and the lines of each file
+    # where that brought another refusal. No nil is ruled out on the lines
+    # of `apart`.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs refused: Hash[String, Array[Diagnostic]]
+    # @rbs apart: Hash[String, Array[Integer]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, Array[Diagnostic]], Hash[String, Array[Integer]]) -> [Array[Diagnostic], Hash[String, Array[Integer]]]
+    def nils_gone(project, facts, checked, refused, apart)
+      rows = checked.map(&:first).group_by(&:path)
+      refused = refused.to_h { |path, found| [path, found.reject { (apart[path] || []).include?(_1.line) }] }
       first = ruby_texts(project).slice(*refused.keys)
       read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
@@ -3056,11 +3085,9 @@ module Sigfactory
         texts, again = read_again(project, texts, checked)
         again = behind_nils(project, facts, texts, again, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
-        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
+        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { |row| TestNils.may?(row) && !(apart[path] || []).include?(row.line) }).written) && [path, more] }.to_h
       end
-      gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
-      @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
-      checked.reject { |row, _| gone.include?(row) }
+      [after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }, after.to_h { |path, left| [path, read.fetch(path).came(rows.fetch(path), left)] }]
     end
 
     # What says which reads are of a value that initialize wrote.

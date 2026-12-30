@@ -134,19 +134,25 @@ class TestNilsTest < Minitest::Test
             assert links.any? { |link| link.is_a?(URI) && link.origin == "https://shop.example" }
             assert links.none? { |link| link.is_a?(URI) && link.orign == "https://shop.example" }
           end
+
+          test "a nil behind another one" do
+            link = JSON.parse(File.read("links.json")).first
+            assert link.is_a?(URI) && File.exist?(link.path)
+            assert_equal 3, Order.first.total
+          end
         end
       RUBY
       FileUtils.mkdir_p(File.join(dir, "app/services"))
       File.write(File.join(dir, "app/services/first_order.rb"), "class FirstOrder\n  def total = Order.first.total\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       found = out.lines.filter_map { _1[/\A\S*?(\w+\.rb:\d+):/, 1] if _1.match?(/first_order/) }.uniq
-      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26 first_order_test.rb:32], found, out + err
+      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26 first_order_test.rb:32 first_order_test.rb:37], found, out + err
       # What went is counted, and listed on demand. The address of line 17 is
       # written out, so its path is there and nothing is left to the test.
-      assert_includes err, "left 3 calls that may be on nil to the tests that make them; sigfactory assumed lists them"
+      assert_includes err, "left 4 calls that may be on nil to the tests that make them; sigfactory assumed lists them"
       _, out, err = Shop.sigfactory(dir, "assumed")
-      assert_equal %w[5 18 31], out.lines.filter_map { _1[/first_order_test\.rb:(\d+):/, 1] }, out + err
-      assert_includes err, "3 calls that may be on nil left to the tests"
+      assert_equal %w[5 18 31 38], out.lines.filter_map { _1[/first_order_test\.rb:(\d+):/, 1] }, out + err
+      assert_includes err, "4 calls that may be on nil left to the tests"
     end
   end
 

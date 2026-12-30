@@ -76,6 +76,14 @@ module Sigfactory
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
 
+    # The lines where the written text brings another refusal. The caller
+    # writes the text once more with no nil ruled out there, since such a
+    # line says nothing of the others in its block or def.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
+    def came: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
+
     private
 
     # The method that a refusal names, whatever type it names with it.

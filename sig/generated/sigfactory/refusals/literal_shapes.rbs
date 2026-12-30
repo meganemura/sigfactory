@@ -144,7 +144,27 @@ module Sigfactory
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
 
+    # The same with fewer places, where the written text brings a new refusal
+    # into a def, which keeps every other one there. The places on lines with
+    # no refusal go first, as the pid in
+    #
+    #     row = { pid: out.pid }
+    #     row[:code] = $?.exitstatus
+    #
+    # which only makes `row` a hash of numbers, and then the ones on the line
+    # of the new refusal. Nil where that is no help.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> LiteralShapes?
+    def narrower: (Array[Diagnostic], Array[Diagnostic]) -> LiteralShapes?
+
     private
+
+    # The lines where the written text brings a refusal.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
+    def came: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
 
     # @rbs line: Integer
     # @rbs column: Integer
