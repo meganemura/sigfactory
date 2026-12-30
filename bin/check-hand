@@ -1949,8 +1949,9 @@ module CheckHand
         kind = key[1]
         type = if kind == :ivar
                  member.type
-               elsif member.overloads.one?
-                 member.overloads.first.method_type.type.return_type
+               else
+                 returns = member.overloads.map { _1.method_type.type.return_type }.uniq
+                 returns.first if returns.one?
                end
         next unless type && type.to_s != "void" && !Sigfactory::OpenType.untyped?(type)
 

@@ -138,6 +138,23 @@ class CheckHandTest < Minitest::Test
       assert_empty check.call("print")
     end
   end
+  def test_generated_overloads_need_one_known_result
+    signatures = { "sigfactory/shop.rbs" => <<~RBS }
+      class Shop
+        def save: () -> nil
+                | (String) -> nil
+        def find: () -> String
+                | (String) -> nil
+        def reset: () -> void
+                 | (String) -> void
+        def read: () -> untyped
+                | (String) -> untyped
+      end
+    RBS
+    types = CheckHand.generated_types(signatures, ["::Shop"])
+    assert_equal({ ["::Shop", :instance, :save] => "nil" }, types.transform_values(&:to_s))
+  end
+
 
   def test_a_handwritten_collection_can_cost_an_inferred_reader
     Dir.mktmpdir do |root|
@@ -158,6 +175,7 @@ class CheckHandTest < Minitest::Test
           class Bag
             def items: () -> untyped
             def count: () -> Integer
+                     | (String) -> Integer
             def label: () -> String
             def ignored: () -> String
             def other: (Bag) -> String
