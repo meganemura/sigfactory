@@ -89,16 +89,14 @@ module Sigfactory
 
       attr_reader bytes(): Range[Integer]
 
-      attr_reader width(): Integer
-
       attr_reader text(): String
 
-      def self.new: (Integer line, Integer from, Integer to, Range[Integer] bytes, Integer width, String text) -> instance
-                  | (line: Integer, from: Integer, to: Integer, bytes: Range[Integer], width: Integer, text: String) -> instance
+      def self.new: (Integer line, Integer from, Integer to, Range[Integer] bytes, String text) -> instance
+                  | (line: Integer, from: Integer, to: Integer, bytes: Range[Integer], text: String) -> instance
 
-      def self.members: () -> [ :line, :from, :to, :bytes, :width, :text ]
+      def self.members: () -> [ :line, :from, :to, :bytes, :text ]
 
-      def members: () -> [ :line, :from, :to, :bytes, :width, :text ]
+      def members: () -> [ :line, :from, :to, :bytes, :text ]
     end
 
     @rewriting: ^(Symbol) -> Set[Symbol]?
