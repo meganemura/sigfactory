@@ -61,7 +61,6 @@ require_relative "refusals/nil_given"
 require_relative "refusals/loaded_methods"
 require_relative "refusals/settled_locals"
 require_relative "refusals/factory_names"
-require_relative "refusals/template_defs"
 require_relative "refusals/test_blocks"
 require_relative "refusals/library_gaps"
 require_relative "refusals/literal_shapes"
@@ -2393,7 +2392,6 @@ module Sigfactory
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
-      found = without_template_defs(project, facts, found)
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
@@ -3035,31 +3033,6 @@ module Sigfactory
       texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| ModuleSelf.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
-    end
-
-    # The diagnostics without the calls in a template of a method that the
-    # template defines above them (TemplateDefs). A name that any other text
-    # holds, Ruby, a template that no check reads, or a signature of a
-    # helper, may have another method on the view.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_template_defs(project, facts, checked)
-      pages = project.page_texts.slice(*checked.map(&:first).select { TemplateDefs.may?(_1) }.map(&:path)).select { |_, text| text.match?(/\bdef\b/) }
-      return checked if pages.empty?
-
-      root = @workspace.root
-      texts = @workspace.code_texts.first.merge(facts.templates.map(&:path).select { File.file?(File.join(root, _1)) }.to_h { [_1, Inputs.text(File.join(root, _1))] })
-      signatures = [*project.library_texts.values, *Dir.glob("sig/**/*.rbs", base: root).map { Inputs.text(File.join(root, _1)) }]
-      moving = texts.values.grep(/\binstance_e(?:val|xec)\b/)
-      moved = ->(name) { moving.any? { _1.match?(/\bdef (?:self\.)?#{Regexp.escape(name)}(?!\w)/) } } #: ^(String) -> bool
-      read = pages.to_h do |path, text|
-        others = texts.except(path.delete_suffix(".rb")).values
-        elsewhere = ->(name) { others.any? { _1.match?(/(?<!\w)#{Regexp.escape(name)}(?!\w)/) } || signatures.any? { _1.match?(/\bdef (?:self\??\.)?#{Regexp.escape(name)}:/) } } #: ^(String) -> bool
-        [path, TemplateDefs.new(text, elsewhere:, moved:)]
-      end
-      checked.reject { |row, _| read[row.path]&.answers?(row) }
     end
 
     # How often the tests are read again for a nil that shows only once the
