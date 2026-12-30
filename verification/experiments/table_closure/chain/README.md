@@ -9893,3 +9893,32 @@ graph belongs to that family and recompute at 393. For receiver and
 call-result rows the bound is 588 (+338), for expression flow 419 (+169)
 and for binding 370 (+120). This optimistic relaxation drops any remaining
 inputs on each replaced row. None of its placeholders count as evidence.
+
+### Product-backed send chains
+
+Run `ruby product_chains.rb` with the same four path groups. Source ranges
+match both endpoints and retain the actual argument nodes for fixed RBS
+resolution. Each round uses the preceding round's concrete proofs. An
+intermediate inferred type is justified by its original product and review
+leaves, never by the ability to pay for an unrelated annotation. Unions need
+all arms. A product class is an upper bound. A visible override or delayed
+definition on a recorded subclass blocks the lookup. An indexed final app
+return or existing verified external input may be transferred symbolically.
+The receiver does not supply the result. Each successful round removes at
+least one pending destination. The process stops when none can be removed.
+
+On the frozen four-app cohort, 334 destinations were in scope. There were
+301 unknown roots, 21 unresolved first calls, 5 later stops and 1 alignment
+failure. Six paths closed, with 6 additional targets and none lost. The
+score rose from 250 to 256 at 393 decisions. Of 209 symbolic results, 5
+were new. The other new result used two fixed overloads, the product and
+the fixed-definition premise. Conditions by location are tracked separately.
+On the earlier 898-location review cohort, the literal test recovered 16.
+Six additional locations have finite boolean or nil alternatives. A nominal
+bound alone is not counted as a finite set of concrete classes.
+
+Validation masks 413 existing product types together, separate from scoring.
+16 paths rewrote, 9 could be compared without a new type decision, 8 had
+the same outer union after parsing, and one multiplication retained more
+overloads than the product. The other 404 have no comparison. Agreement
+does not establish correctness and no product annotation was emitted.

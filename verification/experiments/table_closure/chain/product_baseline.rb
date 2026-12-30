@@ -68,7 +68,7 @@ module Chain
 
     # A paid type is a variable, not an invented concrete type. Its identity
     # survives through all transfers. Review tokens carry no value.
-    def replay(paid)
+    def replay(paid,all: false)
       known = paid.to_h do |id|
         values = prices.fetch(id) == :review ? Set.new : Set[[:decision,id]]
         [id,Proof.new(values,Set[id],Set.new,Set.new)]
@@ -95,6 +95,7 @@ module Chain
         end
         break if known.size == before
       end
+      return known if all
       known.slice(*(targets - paid.to_set))
     end
 
