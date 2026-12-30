@@ -9771,3 +9771,16 @@ start offsets. One additional internal formal set contained both true
 so this is not a confirmed match or a new untyped target. No graph or
 decision change (1,357 with A, 14 signatures). Next use the existing
 graph boolean join for complete argument sets with both truth values.
+
+### 579 — Publish exhaustive boolean formal joins
+
+Use Graph.answer on complete multi-valued argument batches restricted
+to true, false and bool. Keep all prior premises and exclude review
+and free-result placeholders. One internal pair of true and false now
+yields bool under fixed definitions, body identity and all calls.
+The product has no matching parameter in either inventory or raw results,
+so this is uncomparable and outside the current-untyped mask. No other
+graph row changed. Same 393 decisions, one gained and none lost. A is
+408 + 950 = 1,358 (1,086 excluding actions, 269 untyped), 69 reviews
+and 14 signatures. Legacy remains 1,300 (1,028 and 262). Next check
+whether complete boolean joins at method exits can feed downstream calls.

@@ -103,4 +103,24 @@ class DeferredActualsTest < Minitest::Test
     assert_nil run.call("; work; rescue; unknown { take(1) }").first
     assert_empty run.call("(y = take(1)); binding").last
   end
+
+  def test_boolean_join_requires_complete_actuals
+    methods = %w[take run].each_with_index.to_h { |m,i| [m,["/runbox/app/shop.rb",i+2,m]] }
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}}
+    run = lambda do |extra|
+      tree = Prism.parse("class Shop\n def take(x: true); x; end\n def run; take; take(x: false); #{extra}; end\nend")
+      assert tree.success?
+      graph = Chain::Graph.new
+      id = "p:::Shop#take(x)"
+      graph.add(id,:pass,stop: :parameter_shape)
+      scan = Chain::DeferredActuals.new(table,Set.new)
+      scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil).first.close[id]
+    end
+    answer = run.call("")
+    assert_equal "bool",answer.type
+    assert_includes answer.requires,:all_calls
+    assert_nil run.call("take(x: nil)")
+    assert_nil run.call("take(x: unknown)")
+    assert_nil run.call("take(x: 0)")
+  end
 end

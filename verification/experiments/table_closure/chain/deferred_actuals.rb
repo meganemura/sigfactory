@@ -121,10 +121,24 @@ module Chain
       true
     end
 
+    attr_reader :boolean_inputs
+
     def argument_batch(graph,tree,rbs)
       @initial_fields ||= initializer_writes(graph)
       @deferred = {}
-      super
+      @boolean_inputs ||= Set.new
+      super.each do |id,(values,needs,sigs)|
+        next unless id.start_with?("p:") && needs.include?(:all_calls) && values.size > 1
+        next unless values.all? { |t| %w[true false bool].include?(t) }
+        edges = graph.rows.fetch(id,[])
+        next unless edges.all? { |e| e.kind == :pass && !e.message && !e.requires.include?(:free_result) }
+        join = Graph.new
+        values.each { |t| join.add(id,:pass,literal: t,requires: needs) }
+        next unless join.answer(id,{})&.type == "bool"
+        @boolean_inputs << id
+        values.replace(["bool"])
+        needs.replace(needs | edges.flat_map(&:requires))
+      end
     end
 
     def apply(...)
