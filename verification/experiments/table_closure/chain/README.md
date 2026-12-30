@@ -11835,3 +11835,29 @@ smaller group because generated definitions recur across both returns
 and writers. Try reconstructing the generator's value source from pinned
 declarations and framework facts, rejecting coincidental line matches,
 dynamic names and overrides. Assignment order remains sensitive to aliases.
+
+### Product round 80 — value sources behind generated methods
+
+On the 90 prior no-def locations, follow pinned query delegation through
+all and the model relation, CurrentAttributes singleton delegation to
+the instance, reflected singular reads, generated columns and native
+attribute readers. Check active owners, pinned generator locations and
+argument shapes. Collection associations, dynamic names and unresolved
+overrides do not supply a value. Keep nil on reads and preserve the
+source field or product fact. This is an exploratory screen.
+
+11 targets reached a value source. Seven newly reached an intermediate
+receiver resolution compared with the same targets in round 79.
+This is a partial expression count, not complete provenance through
+unseen calls and every write. Ten targets still stopped downstream:
+lookup three, opaque receiver two and five other blockers. One new
+symbolic field follows an initializer parameter through a reader.
+All four individual charge withdrawals removed the new proof. One old
+target displaced. Ceiling 396, gap 101, same 295 (54 concrete, 241
+symbolic). 217 reviews, 51 external, 120 slots, four A. Product alone
+15, A alone 50, both 18, both plus RBS three, A plus RBS four, other
+conditional 205, unconditional zero. 960 tests passed.
+
+Next choose assignment order (110, free ceiling 421) over mixed entry
+routing (80, 385). Do not assume a write reached a read across an
+unknown alias, or that a mixed call necessarily hits an entry.
