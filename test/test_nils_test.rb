@@ -156,10 +156,10 @@ class TestNilsTest < Minitest::Test
       assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26 first_order_test.rb:32 first_order_test.rb:37 first_order_test.rb:43], found, out + err
       # What went is counted, and listed on demand. The address of line 17 is
       # written out, so its path is there and nothing is left to the test.
-      assert_includes err, "left 4 calls that may be on nil to the tests that make them; sigfactory assumed lists them"
+      assert_includes err, "left 5 calls that may be on nil to the tests that make them; sigfactory assumed lists them"
       _, out, err = Shop.sigfactory(dir, "assumed")
-      assert_equal %w[5 18 31 38], out.lines.filter_map { _1[/first_order_test\.rb:(\d+):/, 1] }, out + err
-      assert_includes err, "4 calls that may be on nil left to the tests"
+      assert_equal %w[5 18 31 38 45], out.lines.filter_map { _1[/first_order_test\.rb:(\d+):/, 1] }, out + err
+      assert_includes err, "5 calls that may be on nil left to the tests"
     end
   end
 

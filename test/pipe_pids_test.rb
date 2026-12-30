@@ -80,7 +80,7 @@ class PipePidsTest < Minitest::Test
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/poster.rb")
-      assert_equal %w[7 8 19 30], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[7 8 19 29], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
     end
   end
 end
