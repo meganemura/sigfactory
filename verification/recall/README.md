@@ -85,6 +85,8 @@ ruby verification/recall/recall.rb score plan.jsonl OUT --base BASE.jsonl --verd
 - `check.jsonl`: what `sigfactory check --json --no-baseline` prints, and no such file where it could not start
 - `test.txt`: what the app's tests print
 
+Give `--base` the output of the unchanged app. An empty file means the check found nothing. A missing baseline or a check that printed even one `Sigfactory::NotChecked` stops scoring. Repeat a stopped check before scoring again.
+
 Where some tests fail in the unchanged app too, as those that want a network do, give `score` their output with `--base-tests test.txt`. A test that fails there says nothing of a mistake.
 
 It ends with an error only where the run itself broke off, as when a process was killed for lack of memory. Such a mistake is run again and never counts as `boot`.

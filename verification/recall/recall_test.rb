@@ -135,6 +135,44 @@ class RecallTest < Minitest::Test
     assert_equal "raises", outcome("#{offline}2 runs, 2 assertions, 0 failures, 1 errors, 0 skips\n")
   end
 
+  def test_score_needs_a_completed_baseline_even_when_it_has_no_findings
+    Dir.mktmpdir do |dir|
+      plan = "#{dir}/plan.jsonl"
+      base = "#{dir}/base.jsonl"
+      File.write(plan, JSON.generate(id: 1, kind: "argument_nil"))
+      FileUtils.mkdir_p("#{dir}/1")
+      File.write("#{dir}/1/done", "")
+      File.write("#{dir}/1/test.txt", "1 runs, 0 assertions, 1 failures, 0 errors, 0 skips\n")
+      finding = JSON.generate(path: "app/order.rb", id: "Ruby::NoMethod", message: "unknown method")
+      File.write("#{dir}/1/check.jsonl", finding)
+      score = -> { Recall.main(["score", plan, dir, "--base", base]) }
+
+      assert_raises(Errno::ENOENT) { capture_io(&score) }
+      File.write(base, JSON.generate(path: "app/other.rb", id: "Sigfactory::NotChecked", message: "stopped"))
+      assert_raises(ArgumentError) { capture_io(&score) }
+      File.write(base, [finding, JSON.generate(path: "app/other.rb", id: "Sigfactory::NotChecked", message: "stopped")].join("\n"))
+      assert_raises(ArgumentError) { capture_io(&score) }
+      File.write(base, "")
+      assert_equal 1, JSON.parse(capture_io(&score).first).dig("all", "found")
+      File.write(base, finding)
+      assert_equal 0, JSON.parse(capture_io(&score).first).dig("all", "found")
+    end
+  end
+
+  def test_a_stopped_check_is_not_a_detection
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/1")
+      File.write("#{dir}/1/done", "")
+      File.write("#{dir}/1/test.txt", "1 runs, 0 assertions, 1 failures, 0 errors, 0 skips\n")
+      File.write("#{dir}/1/check.jsonl", JSON.generate(path: "app/order.rb", id: "Sigfactory::NotChecked", message: "stopped"))
+      error = assert_raises(ArgumentError) { Recall.results([{ "id" => 1 }], dir, [], []) }
+      assert_includes error.message, "mistake 1"
+      finding = { "path" => "app/order.rb", "id" => "Ruby::NoMethod", "message" => "unknown method" }
+      File.open("#{dir}/1/check.jsonl", "a") { |file| file.puts "\n#{JSON.generate(finding)}" }
+      assert_raises(ArgumentError) { Recall.results([{ "id" => 1 }], dir, [finding], []) }
+    end
+  end
+
   private
 
   def in_app
