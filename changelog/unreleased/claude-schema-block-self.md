@@ -1,1 +1,0 @@
-- `sigfactory check` no longer refuses the statements of `db/schema.rb`, as `create_table`, on `Object` where the app holds a call by a computed name (`on.send(name)`). It leaves out each one that a migration answers, since Active Record runs the block of `ActiveRecord::Schema[8.1].define` on one. A misspelled statement stays refused.
