@@ -31,7 +31,7 @@ It leaves the lookups of controllers, mailers, jobs, and channels alone, since a
 
 Writebook, Campfire, CodeTriage, and Lobsters, app code, on a main of 2026-12-30, with types from bodies off: 76 confirmed findings.
 One of them is a `nothing_found`, on `gets`, and none is on a lookup of a record.
-A person graded all 76 as real.
+All 76 were graded as real by reading the code.
 
 ## What would settle it
 
