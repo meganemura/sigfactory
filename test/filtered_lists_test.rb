@@ -74,7 +74,7 @@ class FilteredListsTest < Minitest::Test
   def test_places_move_with_the_lines_in_front_of_them
     lists = Sigfactory::FilteredLists
     text = "# é\nship(size)\ntext.upcase\n"
-    place = [3, 0, 4, 16, 20, "@text"]
+    place = [3, 0, 4, 16, 20, "@text", 0]
     assert_equal "text", text.byteslice(16...20)
     assert_equal [place], lists.moved([place], text, text)
     anew = "# é\nship((size.to_s))\ntext.upcase\n"

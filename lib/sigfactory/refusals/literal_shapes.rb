@@ -110,6 +110,7 @@ module Sigfactory
       :from, #: Integer
       :to, #: Integer
       :bytes, #: Range[Integer]
+      :width, #: Integer
       :text #: String
     )
 
@@ -162,8 +163,6 @@ module Sigfactory
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      # The text of the call that saves goes ahead of the others, since what
-      # an argument ends with, as `paid Order.first`, ends at the same byte.
       records = SavedRecords.handed(@program, saved, once) { reached_by(_1, reached) }
       later = [*newer, handed].map { |kind| kind.map { placed(_1) } }
       @newer = [*later, records.map { placed(_1) }].reject(&:empty?)
@@ -191,9 +190,10 @@ module Sigfactory
       return if @edits.empty?
 
       bytes = @text.b
-      # Where two texts go to one place, that of the inner call stands first,
-      # and in front of a word that another one replaces.
-      @edits.each_with_index.sort_by { |edit, index| [-edit.bytes.begin, edit.from < edit.to ? 0 : 1, index] }.each { |edit, _| bytes[edit.bytes] = edit.text.b }
+      # Inserting twice at one byte puts the second text first. Close the
+      # wider call first so its argument closes inside it, even without
+      # parentheses. Replace a word before inserting anything ahead of it.
+      @edits.each_with_index.sort_by { |edit, index| [-edit.bytes.begin, edit.from < edit.to ? 0 : 1, -edit.width, index] }.each { |edit, _| bytes[edit.bytes] = edit.text.b }
       text = bytes.force_encoding(@text.encoding)
       # The checker refuses nothing in a text that is no Ruby.
       text if Prism.parse_success?(text)
@@ -285,7 +285,7 @@ module Sigfactory
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
-        found << Edit.new(line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
+        found << Edit.new(width: 0, line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
       end
       # A read that comes after two saves is named by both.
       over, between = found.partition { _1.from < _1.to }
@@ -308,8 +308,8 @@ module Sigfactory
     # @rbs place: FilteredLists::place
     #: (FilteredLists::place) -> Edit
     def placed(place)
-      line, from, to, first, last, text = place
-      Edit.new(line:, from:, to:, bytes: first...last, text:)
+      line, from, to, first, last, text, width = place
+      Edit.new(line:, from:, to:, bytes: first...last, width:, text:)
     end
 
     # @rbs call: Prism::CallNode
