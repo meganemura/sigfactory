@@ -131,7 +131,7 @@ class ShopTest < Minitest::Test
       assert_equal [1, ""], [status, err]
       assert_equal({ "path" => "app/services/planted.rb", "line" => 7, "column" => 22, "severity" => "error",
                      "id" => "Ruby::ArgumentTypeMismatch", "message" => "LineItem has no association ordr. Did you mean order? (associations: order)",
-                     "model" => "LineItem", "kind" => "missing_association", "name" => "ordr", "suggestion" => "order" },
+                     "model" => "LineItem", "kind" => "missing_association", "name" => "ordr", "suggestion" => "order", "likely" => nil },
                    JSON.parse(out.lines[2]))
       assert_equal 5, out.lines.size
     end
@@ -512,7 +512,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       assert_equal [1, ""], [status, err]
       assert_equal 11, out.lines.size
       assert_equal({ "path" => "sig/stockroom.rbs", "line" => 6, "column" => 15, "severity" => "error", "id" => "Sigfactory::FalseSignature",
-                     "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments" },
+                     "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments", "likely" => nil },
                    JSON.parse(out.lines.fetch(4)))
 
       assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (58 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
