@@ -820,6 +820,7 @@ end
     assert_empty singles("@box.size if @box")
     ["weigh(@box)\n    if @box\n      drop\n      @box.size\n    end", "weigh(@box)\n    @box.size if @box.nil?", "weigh(@box)\n    @box.size if ready? || @box",
      "weigh(@box)\n    return unless @box\n    later = -> { @box.size }\n    @box = nil\n    later.call", "weigh(@box)\n    return unless @box\n    later = proc { @box.size }\n    @box = nil\n    later.call",
+     "weigh(@box)\n    return unless @box\n    keep { @box.size }\n    @box = nil",
      "weigh(@box)\n    return unless @box\n    names.each { @box.size; @box = nil }"].each do |body|
       assert_empty singles(body, before: "  def drop = @box = nil\n"), body
     end

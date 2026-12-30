@@ -614,8 +614,8 @@ module Sigfactory
       # variable, by its path, nil where one may be a place that is no action:
       # another method, a layout, or a render whose template the text does not
       # name. The variable has to be one that `variables` typed, so no template
-      # writes it, and none is given where a template of the view may run a
-      # helper that does.
+      # writes it, and none is given where a template that may run in the
+      # view calls a helper that does.
       # @rbs view: String
       # @rbs name: String
       # @rbs dispatches: bool -- whether code of the app runs an action that no route names
@@ -627,7 +627,7 @@ module Sigfactory
         return {} if @moved || @written.include?(name)
 
         members = @templates.select { Templates.view_class(_1.owners, @facts.views) == view && @read.fetch(_1.path).include?(name) }
-        return {} if helpers_of(members).any? { |body| body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) } } && written_meanwhile(members, name)
+        return {} if helpers_of(members).any? { |body| body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) } } && written_beside?(members, name)
 
         members.to_h { |template| [template.path, @pages.key?(template.path) ? @pages[template.path] : @pages[template.path] = pages_of(template, Set.new)] }
       end
@@ -924,6 +924,23 @@ module Sigfactory
         owners = members.flat_map(&:owners).to_set
         found = @templates.find { |one| (one.owners.empty? || one.owners.any? { owners.include?(_1) }) && ViewWriters.run_by?(one.code.to_s, names) }
         "#{found.path} may change it after a test" if found
+      end
+
+      # Whether a template that may run in the views of these ones, whatever
+      # folder it is in, calls a helper that writes the variable, as
+      # `render @order.line_items` runs the page of a line item.
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      #: (Array[Facts::Template], String) -> bool
+      def written_beside?(members, name)
+        writers = @writers ||= ViewWriters.new(@texts) { |one| on_view?(one) }
+        names = writers.names(name) or return true
+        return false if names.empty?
+
+        owners = members.flat_map(&:owners).uniq
+        owners.empty? || @templates.any? do |one|
+          ViewWriters.run_by?(one.code.to_s, names) && (one.owners.empty? || (one.owners | may_run(one)).intersect?(owners))
+        end
       end
 
       # The controllers whose views may run the template, whatever the order

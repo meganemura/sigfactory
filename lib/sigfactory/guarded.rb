@@ -918,9 +918,6 @@ module Sigfactory
       end
     end
 
-    # The calls of Ruby that keep their block to run it later.
-    KEEPING = %i[lambda proc define_method define_singleton_method new at_exit].freeze #: Array[Symbol]
-
     # The calls whose block runs on self, or on what a concern stands in.
     WITHIN = [*ClosedWorld::LEXICAL_BLOCKS, :included, :prepended, :class_methods, :define_method].freeze #: Array[Symbol]
 
@@ -1297,13 +1294,43 @@ module Sigfactory
       #: (String, Prism::DefNode) -> Set[Integer]
       def shared(path, node)
         entries
-        walks = @code.classes.keys.map { |klass| Path.new(self, klass, @name, path, halts: false).tap { _1.run(node.body, false) } }
+        classes = apart(node)
+        walks = classes.map { |klass| Path.new(self, klass, @name, path, halts: false).tap { _1.run(node.body, false) } }
         found = walks.map(&:safe).inject(Set.new, :|) - walks.flat_map { |walk| walk.bare.map(&:start_offset) }
-        found.empty? ? found : found - @code.classes.keys.map { later(_1, node) }.inject(Set.new, :|)
+        found.empty? ? found : found - classes.map { later(_1, node) }.inject(Set.new, :|)
       end
 
-      # The offsets of the reads in the lambdas and the kept blocks of a def
-      # that may write the variable, since one may run after that write.
+      # One of the classes in which no def has a name that the def spells,
+      # since a walk is the same in each of them, and every other class.
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> Array[String]
+      def apart(node)
+        names = Set.new #: Set[Symbol]
+        pending = [node] #: Array[Prism::Node]
+        while (child = pending.pop)
+          case child
+          when Prism::CallNode, Prism::CallTargetNode then names << child.name
+          when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then names.merge([child.read_name, child.write_name])
+          when Prism::IndexTargetNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then names.merge(%i[[] []=])
+          when Prism::SymbolNode, Prism::StringNode then names << Literal.symbol(child.unescaped)
+          end
+          pending.concat(child.compact_child_nodes)
+        end
+        # Which blocks a local may hold hangs on the class too.
+        return @code.classes.keys if names.include?(:call)
+
+        kin = @kin
+        holders = @code.classes.keys.select { |klass| names.any? { @code.classes.fetch(klass).defs.key?(_1) } }
+        above = holders.flat_map { @code.chain(_1) }.to_set
+        others, plain = @code.classes.keys.partition do |klass|
+          above.include?(klass) || @code.chain(klass).intersect?(holders) || (kin && names.any? { kin.answering(klass, _1).any? })
+        end
+        others + plain.first(1)
+      end
+
+      # The offsets of the reads in the lambdas of a def that may write the
+      # variable, and in its blocks that are not known to run at once, since
+      # one may run after that write.
       #: (String, Prism::DefNode) -> Set[Integer]
       def later(klass, node)
         found = Set.new #: Set[Integer]
@@ -1314,7 +1341,7 @@ module Sigfactory
         while (pair = pending.pop)
           child, kept = pair
           found << child.location.start_offset if kept && child.is_a?(Prism::InstanceVariableReadNode) && child.name == @name
-          block = child.block if child.is_a?(Prism::CallNode) && KEEPING.include?(child.name)
+          block = child.block if child.is_a?(Prism::CallNode) && !in_place?(child)
           child.compact_child_nodes.each { pending << [_1, kept || child.is_a?(Prism::LambdaNode) || _1.equal?(block)] }
         end
         found

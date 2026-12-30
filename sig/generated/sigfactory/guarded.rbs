@@ -416,9 +416,6 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.passes?: (Prism::CallNode) -> bool
 
-    # The calls of Ruby that keep their block to run it later.
-    KEEPING: Array[Symbol]
-
     # The calls whose block runs on self, or on what a concern stands in.
     WITHIN: Array[Symbol]
 
@@ -630,8 +627,15 @@ module Sigfactory
       # : (String, Prism::DefNode) -> Set[Integer]
       def shared: (String, Prism::DefNode) -> Set[Integer]
 
-      # The offsets of the reads in the lambdas and the kept blocks of a def
-      # that may write the variable, since one may run after that write.
+      # One of the classes in which no def has a name that the def spells,
+      # since a walk is the same in each of them, and every other class.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Array[String]
+      def apart: (Prism::DefNode) -> Array[String]
+
+      # The offsets of the reads in the lambdas of a def that may write the
+      # variable, and in its blocks that are not known to run at once, since
+      # one may run after that write.
       # : (String, Prism::DefNode) -> Set[Integer]
       def later: (String, Prism::DefNode) -> Set[Integer]
 
