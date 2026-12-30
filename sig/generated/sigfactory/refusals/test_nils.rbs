@@ -17,8 +17,10 @@ module Sigfactory
   # text with `||raise` behind each such receiver, and the checker says of that
   # text what is left: a misspelled method stays refused.
   #
-  # Only a call on the value counts, because it raises on the spot. A nil given
-  # as an argument may be taken without a word, so that finding stays.
+  # Only a call on the value counts, because it raises on the spot, and so does
+  # `orders.each(&:touch)` on the first nil among them. A nil given
+  # as an argument may be taken without a word, so that finding stays, but for
+  # a number's arithmetic: `3.5 - started` raises for a nil as `nil - 3.5` does.
   #
   # The caller hands other refusals of a nil over in the same way where the
   # lines above the call rule it out (SettledLocals, LibraryGaps,
@@ -35,9 +37,17 @@ module Sigfactory
     # refused.
     ADDRESS: Regexp
 
-    @text: String
+    # A `&:touch` for elements that may be nil.
+    EACH: Regexp
+
+    BLOCK: String
+
+    # An operator of a number that takes no nil, and says so by raising.
+    COUNTS: Regexp
 
     @calls: Array[[ Diagnostic, Prism::Node, Prism::Node ]]
+
+    @text: String
 
     # Whether the diagnostic refuses a call on a value of some class or nil.
     # @rbs diagnostic: Diagnostic
@@ -77,10 +87,22 @@ module Sigfactory
 
     private
 
+    # A refusal by its words. The checker numbers a type it has not solved
+    # anew in each reading, which makes no new refusal.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> [Integer, String?, String]
+    def told: (Diagnostic) -> [ Integer, String?, String ]
+
     # The method that a refusal names, whatever type it names with it.
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> String
     def name: (Diagnostic) -> String
+
+    # The refusal of the call's `&:touch` for the nil among the elements.
+    # @rbs call: Prism::CallNode
+    # @rbs rows: Hash[[Integer, Integer, String], Diagnostic]
+    # : (Prism::CallNode, Hash[[Integer, Integer, String], Diagnostic]) -> Diagnostic?
+    def elements: (Prism::CallNode, Hash[[ Integer, Integer, String ], Diagnostic]) -> Diagnostic?
 
     # Each call on a value, with the code that its value reaches: the
     # statement or the condition it is in where that keeps it (`kept?`), else

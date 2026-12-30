@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../message_shape"
 require_relative "../trees"
 
 module Sigfactory
@@ -22,8 +23,10 @@ module Sigfactory
   # text with `||raise` behind each such receiver, and the checker says of that
   # text what is left: a misspelled method stays refused.
   #
-  # Only a call on the value counts, because it raises on the spot. A nil given
-  # as an argument may be taken without a word, so that finding stays.
+  # Only a call on the value counts, because it raises on the spot, and so does
+  # `orders.each(&:touch)` on the first nil among them. A nil given
+  # as an argument may be taken without a word, so that finding stays, but for
+  # a number's arithmetic: `3.5 - started` raises for a nil as `nil - 3.5` does.
   #
   # The caller hands other refusals of a nil over in the same way where the
   # lines above the call rule it out (SettledLocals, LibraryGaps,
@@ -39,6 +42,14 @@ module Sigfactory
     # another address raises there too. A name no web address answers stays
     # refused.
     ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic)` does not have method `([^`]+)`/ #: Regexp
+
+    # A `&:touch` for elements that may be nil.
+    EACH = /\ACannot pass a value of type `::Proc` as a block-pass-argument of type `\^\((?:\([^`]*? \| nil\)|\(nil \| [^`]*?\))\) -> / #: Regexp
+
+    BLOCK = "&" #: String
+
+    # An operator of a number that takes no nil, and says so by raising.
+    COUNTS = %r{\ACannot find compatible overloading of method `([-+*/%]|\*\*|[<>]=?)` of type `::(?:Integer|Float|Rational|BigDecimal)`} #: Regexp
 
     # @rbs @text: String
     # @rbs @calls: Array[[Diagnostic, Prism::Node, Prism::Node]]
@@ -57,16 +68,21 @@ module Sigfactory
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && (REFUSED.match?(diagnostic.message) || ADDRESS.match?(diagnostic.message))
+    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && [REFUSED, ADDRESS, EACH, COUNTS].any? { _1.match?(diagnostic.message) }
 
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     #: (String, Array[Diagnostic]) -> void
     def initialize(text, refused)
       @text = text
-      rows = refused.to_h { |row| [[row.line, row.column, name(row)], row] }
+      rows = refused.to_h { |row| [[row.line, row.column, name(row)], row] } #: Hash[[Integer, Integer, String], Diagnostic]
       @calls = []
       find(Trees.parse(text).value, nil, nil) do |call, receiver, scope|
+        if (row = elements(call, rows))
+          @calls << [row, receiver, scope]
+        elsif (row = rows[[call.location.start_line, call.location.start_character_column, call.name.to_s]]) && COUNTS.match?(row.message) && (given = call.arguments&.arguments) && given.one?
+          @calls << [row, given.fetch(0), scope]
+        end
         place = TestNils.place(call) or next
         row = rows.fetch([place.start_line, place.start_character_column, call.name.to_s], nil)
         # A checker can point at the assignment sign instead of the
@@ -88,7 +104,12 @@ module Sigfactory
       bytes = @text.b
       places = [] #: Array[[Integer, Integer, String]]
       @calls.each do |row, receiver, _|
-        front, behind = ADDRESS.match?(row.message) ? ["((address__=", ").is_a?(::URI::HTTP)?address__:raise)"] : ["(", "||raise)"]
+        front, behind =
+          case row.message
+          when ADDRESS then ["((address__=", ").is_a?(::URI::HTTP)?address__:raise)"]
+          when EACH then ["(", ").compact"]
+          else ["(", "||raise)"]
+          end
         places.push([receiver.location.end_offset, 0, behind], [receiver.location.start_offset, 1, front])
       end
       # From the end of the text on. Where one receiver ends at the place
@@ -107,9 +128,9 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
-      known = before.to_set { [_1.line, _1.id, _1.message] }
+      known = before.to_set { told(_1) }
       left = after.to_set { [_1.line, _1.id, name(_1)] }
-      came = after.reject { known.include?([_1.line, _1.id, _1.message]) }.map(&:line)
+      came = after.reject { known.include?(told(_1)) }.map(&:line)
       @calls.filter_map do |row, _, scope|
         next if left.include?([row.line, row.id, name(row)])
 
@@ -119,10 +140,30 @@ module Sigfactory
 
     private
 
+    # A refusal by its words. The checker numbers a type it has not solved
+    # anew in each reading, which makes no new refusal.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> [Integer, String?, String]
+    def told(diagnostic) = [diagnostic.line, diagnostic.id, MessageShape.of(diagnostic.message)]
+
     # The method that a refusal names, whatever type it names with it.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> String
-    def name(diagnostic) = diagnostic.message[/does not have method `([^`]+)`/, 1] || diagnostic.message
+    def name(diagnostic)
+      message = diagnostic.message
+      message[/does not have method `([^`]+)`/, 1] || message[COUNTS, 1] || (EACH.match?(message) ? BLOCK : message)
+    end
+
+    # The refusal of the call's `&:touch` for the nil among the elements.
+    # @rbs call: Prism::CallNode
+    # @rbs rows: Hash[[Integer, Integer, String], Diagnostic]
+    #: (Prism::CallNode, Hash[[Integer, Integer, String], Diagnostic]) -> Diagnostic?
+    def elements(call, rows)
+      block = call.block
+      return unless block.is_a?(Prism::BlockArgumentNode) && block.expression.is_a?(Prism::SymbolNode)
+
+      rows[[block.location.start_line, block.location.start_character_column, BLOCK]]
+    end
 
     # Each call on a value, with the code that its value reaches: the
     # statement or the condition it is in where that keeps it (`kept?`), else

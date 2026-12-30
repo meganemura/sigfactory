@@ -117,6 +117,7 @@ module Sigfactory
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
+    # @rbs @noted: Hash[String, Noted]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @page_texts: Hash[String, String]
@@ -148,6 +149,7 @@ module Sigfactory
       # The files a project that answered for another one raised on.
       @unanswered = {}
       @left_to_tests = []
+      @noted = {}
       @said = []
       @said_anew = {}
       @page_texts = {}
@@ -2847,6 +2849,7 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_first_values(project, checked)
+      @noted = {}
       refused = checked.map(&:first).select { FirstValues.may?(_1) }.group_by(&:path)
       files = ruby_texts(project).slice(*refused.keys)
       types = project.local_writes(files.keys).group_by(&:path)
@@ -2855,9 +2858,17 @@ module Sigfactory
       return checked if texts.empty?
 
       texts, after = read_again(project, texts, checked)
-      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      @noted = texts.to_h { |path, text| [path, Noted.new(text:, rows: after.select { _1.path == path }, values: read.fetch(path))] }
+      gone = @noted.flat_map { |path, noted| noted.values.gone(checked.map(&:first).select { _1.path == path }, noted.rows) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
+
+    # A file as FirstValues wrote it, with what the checker then said of it.
+    Noted = Data.define(
+      :text, #: String
+      :rows, #: Array[Diagnostic]
+      :values #: FirstValues
+    )
 
     # The diagnostics without the refusals of a nil that a test cannot read,
     # since its class's `setup` or the test itself writes the variable first
@@ -3042,9 +3053,19 @@ module Sigfactory
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
+      # `order = nil` in front of a block that writes it: the checker says that
+      # a read behind the block is of nil alone, and of the order or nil once
+      # a note names both. So a test's file is read with its notes here.
+      noted = @noted.select do |path, one|
+        said = rows.fetch(path, []).to_h { [place_of(_1), _1.message] }
+        one.rows.any? { TestNils.may?(_1) && said.key?(place_of(_1)) && said[place_of(_1)] != _1.message && one.values.speaks?(_1) }
+      end
+      noted.each do |path, one|
+        refused[path] = one.rows.select { TestNils.may?(_1) || shown.call(_1) }
+      end
       return checked if refused.empty?
 
-      first = ruby_texts(project).slice(*refused.keys)
+      first = ruby_texts(project).slice(*refused.keys).merge(noted.transform_values(&:text))
       read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       after = {} #: Hash[String, Array[Diagnostic]]
@@ -3056,10 +3077,19 @@ module Sigfactory
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
         texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
       end
-      gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
-      @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
+      gone = after.flat_map do |path, left|
+        one = noted[path] or next read.fetch(path).gone(rows.fetch(path), left)
+
+        places = read.fetch(path).gone(one.rows, left).to_set { place_of(_1) }
+        rows.fetch(path).select { |row| places.include?(place_of(row)) && (TestNils.may?(row) || shown.call(row) || one.values.speaks?(row)) }
+      end.to_set
+      @left_to_tests = gone.reject { shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
     end
+
+    # @rbs row: Diagnostic
+    #: (Diagnostic) -> [Integer, Integer, String?]
+    def place_of(row) = [row.line, row.column, row.id]
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project

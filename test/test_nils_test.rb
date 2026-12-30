@@ -77,6 +77,102 @@ class TestNilsTest < Minitest::Test
     refute gone?("[a.first, (b = 1)]\nb.now\n", now: 2)
   end
 
+  def other(line, column, message)
+    Sigfactory::Diagnostic.new(path: "test/a.rb", line:, column:, severity: "error", id: "Ruby::A", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+  end
+
+  EACH = "Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil)) -> T(%d)`"
+
+  def test_the_nil_is_ruled_out_of_the_elements_and_of_a_number_taken_away
+    each = other(1, 11, format(EACH, 3))
+    assert_equal "([a, b]).compact.map(&:touch)", Sigfactory::TestNils.new("[a, b].map(&:touch)", [each]).written
+    assert_nil Sigfactory::TestNils.new("[a, b].map(&touch)", [each]).written
+    minus = other(1, 4, "Cannot find compatible overloading of method `-` of type `::Float`")
+    assert_equal "ok (now - (started||raise)), 2", Sigfactory::TestNils.new("ok (now - started), 2", [minus]).written
+  end
+
+  def test_a_new_number_for_an_unsolved_type_is_no_new_refusal
+    text = "d do\n  [a, b].map(&:nme)\n  a.now\nend\n"
+    now = Sigfactory::Diagnostic.new(path: "test/a.rb", line: 3, column: 4, severity: "error", id: "Ruby::NoMethod", message: "Type `(::Order | nil)` does not have method `now`",
+                                     model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    left = other(2, 13, format(EACH, 3))
+    assert_equal [now], Sigfactory::TestNils.new(text, [now]).gone([now, left], [other(2, 13, format(EACH, 9))])
+    assert_empty Sigfactory::TestNils.new(text, [now]).gone([now, left], [other(2, 13, "Type `::Order` does not have method `nme`")])
+  end
+
+  # The locals that a block writes, and the elements of a list of them. The
+  # marked lines are wrong for the value that is no nil, or read the nil.
+  HELD = <<~RUBY
+    require "test_helper"
+
+    class HeldTest < ActiveSupport::TestCase
+      test "taken apart" do
+        first, second, third = Order.order(:id).to_a
+        assert_equal [3, 3], [first, second].map(&:total)
+        [third, first].each(&:touch)
+        assert_equal "aki", third.customer.name
+      end
+
+      test "taken apart, misspelled" do
+        first, second = Order.order(:id).to_a
+        [first, second].each(&:tuoch) # wrong
+      end
+
+      test "written in a block" do
+        order = nil
+        started = nil
+        assert_difference -> { Order.count } do
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          order = regular.orders.create!(total: 3)
+        end
+        assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2
+        assert_equal "aki", order.reload.customer.name
+      end
+
+      test "written in a block of a block" do
+        [1, 2].each do |id|
+          order = nil
+          assert_nothing_raised { order = Order.find(id) }
+          assert order.reload.total
+        end
+      end
+
+      test "written in a block, misspelled" do
+        order = nil
+        label = nil
+        assert_nothing_raised do
+          order = Order.first!
+          label = "late"
+        end
+        order.reolad # wrong
+        3.5 - label # wrong
+      end
+
+      test "read before the block" do
+        order = nil
+        order.reload # wrong
+        assert_nothing_raised { order = Order.first! }
+      end
+
+      test "never written" do
+        order = nil
+        order.reload # wrong
+      end
+    end
+  RUBY
+
+  def test_the_check_follows_a_local_that_a_block_of_the_test_writes
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "test/held_test.rb"), HELD)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/held_test.rb")
+      wrong = HELD.lines.each_index.select { HELD.lines[_1].include?("# wrong") }.map { _1 + 1 }
+      assert_equal wrong, out.lines.filter_map { _1[/held_test\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+    end
+  end
+
   def test_which_refusals_a_test_answers_for
     may = lambda do |message, path = "test/models/order_test.rb"|
       Sigfactory::TestNils.may?(Sigfactory::Diagnostic.new(path:, line: 1, column: 0, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil))
@@ -90,6 +186,14 @@ class TestNilsTest < Minitest::Test
     refute may.call("Type `nil` does not have method `total`")
     assert may.call("Type `(::URI::FTP | ::URI::HTTP)` does not have method `origin`")
     refute may.call("Type `(::Order | ::Coupon)` does not have method `total`")
+    assert may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil)) -> void`")
+    assert may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((nil | ::Order)) -> T(3)`")
+    refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil)) -> void`", "app/models/order.rb")
+    refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^(::Order) -> void`")
+    refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil), ::Integer) -> void`")
+    assert may.call("Cannot find compatible overloading of method `-` of type `::Float`")
+    refute may.call("Cannot find compatible overloading of method `==` of type `::Float`")
+    refute may.call("Cannot find compatible overloading of method `+` of type `::String`")
     refute may.call("Cannot pass a value of type `(::Order | nil)` as an argument of type `::Order`")
   end
 
