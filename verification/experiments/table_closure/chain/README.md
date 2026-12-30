@@ -12750,3 +12750,20 @@ composing argument producers with consumers. Nested calls in arguments
 screen 213 returns (590): reject incomplete binding and unverified
 dispatch and never dispatch on a symbolic result. Field coverage screens
 118 (492) but needs every write, including external writers.
+
+### 124. Producer frames
+
+Match consumer parameters before interpreting nested call arguments.
+Evaluate demanded producers in the caller environment. A verified but
+opaque terminal producer can use one shared paid bound. Such a bound
+cannot select a receiver. Keep argument-independent exits separate and
+reject incomplete bindings, including forwarded arguments.
+
+213 blocked returns contained calls inside arguments. Only one reached
+a demanded call operand, and no complete proof survived. First stops
+included 49 definition failures, 25 unknown inputs, 17 storage failures
+and 14 missing concrete hosts. The broad 590 screen assumed every row
+could be supplied for free. The gap remains 266. All 324 outputs and 393
+charges reproduced byte for byte, with no new finite receivers. Next
+use the fifth-round experiment to verify dispatch via local aliases,
+preserving the charged source and rejecting ambiguous reaching writes.
