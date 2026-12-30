@@ -104,7 +104,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 147 #: Integer
+    FORMAT = 148 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -165,10 +165,13 @@ module Sigfactory
     # A Data or a Struct class: its fields are its members, in order.
     # keyword_init is Struct's keyword_init?: true takes keywords only,
     # false positions only, and nil either; a Data class always takes either.
+    # plain_super is whether super in the class's own initialize reaches the
+    # one that Ruby wrote for Struct, false where a text alone was read.
     Record = Data.define(
       :kind, #: String
       :fields, #: Array[String]
-      :keyword_init #: bool?
+      :keyword_init, #: bool?
+      :plain_super #: bool
     )
 
     # A class or module the app's own code defines. superclass is the
@@ -1727,7 +1730,8 @@ end
         Record.new(
           kind: one_of("kind", %w[data struct]),
           fields: each("fields") { _1.as(String) },
-          keyword_init: self["keyword_init"].value.nil? ? nil : boolean("keyword_init")
+          keyword_init: self["keyword_init"].value.nil? ? nil : boolean("keyword_init"),
+          plain_super: boolean("plain_super")
         )
       end
 

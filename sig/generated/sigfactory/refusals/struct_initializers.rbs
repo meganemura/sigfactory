@@ -9,7 +9,8 @@ module Sigfactory
   # splat hides how many there are. One value too many raises, so its finding
   # stays, and so does each value where the members take keywords alone. A
   # module that the class mixes in, or a block given to `Struct.new`, may hold
-  # another initialize, which super would find first.
+  # another initialize, which super would find first, so the booted app says
+  # whose initialize it is (`Facts::Record#plain_super`).
   #
   # It is pure: a diagnostic, a text, and the facts in. It knows Prism and
   # nothing of Steep or files.

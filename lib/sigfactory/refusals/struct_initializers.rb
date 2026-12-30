@@ -13,7 +13,8 @@ module Sigfactory
   # splat hides how many there are. One value too many raises, so its finding
   # stays, and so does each value where the members take keywords alone. A
   # module that the class mixes in, or a block given to `Struct.new`, may hold
-  # another initialize, which super would find first.
+  # another initialize, which super would find first, so the booted app says
+  # whose initialize it is (`Facts::Record#plain_super`).
   #
   # It is pure: a diagnostic, a text, and the facts in. It knows Prism and
   # nothing of Steep or files.
@@ -30,9 +31,8 @@ module Sigfactory
       given(Trees.parse(text).value, []) do |name, arguments|
         next unless arguments.any? { [_1.location.start_line, _1.location.start_character_column] == [diagnostic.line, diagnostic.column] }
 
-        owner = facts.namespace(name)
-        record = owner&.record
-        return !!(owner && record && record.kind == "struct" && !record.keyword_init && owner.includes.empty? && owner.prepends.empty? && arguments.size <= record.fields.size)
+        record = facts.namespace(name)&.record
+        return !!(record && record.plain_super && !record.keyword_init && arguments.size <= record.fields.size)
       end
       false
     end

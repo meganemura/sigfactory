@@ -3667,7 +3667,7 @@ module Sigfactory
           end
         end
         fields = members.map { literal(_1).to_s }
-        Facts::Record.new(kind: kind, fields: fields, keyword_init: keyword_init)
+        Facts::Record.new(kind: kind, fields: fields, keyword_init: keyword_init, plain_super: false)
       end
 
       # Defines the method and says which it is, nil when the def is not

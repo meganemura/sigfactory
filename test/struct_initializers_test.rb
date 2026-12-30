@@ -4,7 +4,8 @@ require "test_helper"
 
 # What super in the initialize of a class below a `Struct.new` may be given.
 # Ruby raises on each line that stays refused but one: the def in the block of
-# `Struct.new` is right, and its form is not read.
+# `Struct.new` is right, and its form is not read. A module with no name, or
+# with a name that only its own namespace may use, holds an initialize too.
 class StructInitializersTest < Minitest::Test
   FILES = {
     "app/models/sticker.rb" => <<~RUBY,
@@ -46,6 +47,38 @@ class StructInitializersTest < Minitest::Test
         end
       end
     RUBY
+    "app/models/hidden.rb" => <<~RUBY,
+      class Hidden
+        module Whisper
+          def initialize = super()
+        end
+        private_constant :Whisper
+
+        class Inner < Struct.new(:path)
+          include Whisper
+
+          def initialize(path)
+            super(path)
+          end
+        end
+
+        class Unnamed < Struct.new(:path)
+          include(Module.new { def initialize = super() })
+
+          def initialize(path)
+            super(path)
+          end
+        end
+
+        class Sorted < Struct.new(:path)
+          include Comparable
+
+          def initialize(path)
+            super(path)
+          end
+        end
+      end
+    RUBY
     "app/models/quiet.rb" => <<~RUBY,
       module Quiet
         def initialize = super()
@@ -74,7 +107,7 @@ class StructInitializersTest < Minitest::Test
       FILES.each { |path, text| File.write(File.join(dir, path), text) }
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", *FILES.keys)
       said = out.lines.filter_map { _1[%r{models/(\w+\.rb:\d+):.*Unexpected positional argument}, 1] }
-      assert_equal %w[bare.rb:3 blocked.rb:1 blocked.rb:3 keyed.rb:3 mixed.rb:5 sticker.rb:16 sticker.rb:17 sticker.rb:18], said.sort, out + err
+      assert_equal %w[bare.rb:3 blocked.rb:1 blocked.rb:3 hidden.rb:11 hidden.rb:19 keyed.rb:3 mixed.rb:5 sticker.rb:16 sticker.rb:17 sticker.rb:18], said.sort, out + err
     end
   end
 end
