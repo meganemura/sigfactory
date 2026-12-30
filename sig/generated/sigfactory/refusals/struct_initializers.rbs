@@ -1,0 +1,39 @@
+# Generated from lib/sigfactory/refusals/struct_initializers.rb with RBS::Inline
+
+module Sigfactory
+  # In `class Image < Struct.new(:path, :width)`, super in initialize calls the
+  # initializer that Struct made, which takes a value for each member and no
+  # more. The checker sees the one of Object, which takes none.
+  #
+  # Only a super whose arguments are all written out one by one is read: a
+  # splat hides how many there are. One value too many raises, so its finding
+  # stays, and so does each value where the members take keywords alone. A
+  # module that the class mixes in, or a block given to `Struct.new`, may hold
+  # another initialize, which super would find first.
+  #
+  # It is pure: a diagnostic, a text, and the facts in. It knows Prism and
+  # nothing of Steep or files.
+  module StructInitializers
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    # : (Diagnostic, Facts) { (String) -> String? } -> bool
+    def self.taken?: (Diagnostic, Facts) { (String) -> String? } -> bool
+
+    # The arguments of each super in the initialize of a class that is written
+    # below a `Struct.new`, with the name of the class.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (String, Array[Prism::Node]) -> void
+    # : (Prism::Node, Array[String]) { (String, Array[Prism::Node]) -> void } -> void
+    def self.given: (Prism::Node, Array[String]) { (String, Array[Prism::Node]) -> void } -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.made?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs &block: (Array[Prism::Node]) -> void
+    # : (Prism::Node?) { (Array[Prism::Node]) -> void } -> void
+    def self.supers: (Prism::Node?) { (Array[Prism::Node]) -> void } -> void
+  end
+end
