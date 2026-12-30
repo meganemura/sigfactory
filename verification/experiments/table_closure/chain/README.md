@@ -12221,3 +12221,22 @@ Next compare local reads (284, free ceiling 649) with blocks (118,
 480). Trace priced operands back through reaching local definitions,
 keeping unknown incoming paths, captures and intervening writes.
 Block recovery would separately require dispatch and yield coverage.
+
+### Round 99 — sources reaching local reads
+
+Of 284 blocked returns with local reads, 134 reached a read, 69
+visited an operand, 15 encountered a join and 12 priced a provider.
+Among the 134, 44 stopped on unknown inputs and 27 on opaque receivers.
+No complete new row. All graph rows and the selected witness stayed
+equal at 298, 351 below the optimistic screen of 649.
+
+Rounds 97–99 added one conditional alternative and zero net results.
+Pivot from recovering return values to verifying existing prerequisites.
+For the round 100 free experiment, hypothetical removal of all dispatch
+gates raises the graph ceiling from 360 to 379 vs 362 for storage
+reviews. These are counterfactual bounds only. Reconstruct dispatch
+evidence at original occurrences under fixed definitions. Never waive
+a charge based on the row label alone. Missing provenance, ambiguous
+receivers and late definitions retain the original fee. Storage would
+instead require exhaustive writer and alias coverage. Neither alone
+can bridge the gap to 937.
