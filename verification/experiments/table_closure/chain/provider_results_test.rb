@@ -3,13 +3,14 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "provider_results"
+require_relative "shared_providers"
 
 class ProviderResultsTest < Minitest::Test
   A = "m:::Shop#first"
   B = "m:::Shop#second"
   TOKEN = 'external:[["::Base",false,"quote"],null]'
 
-  def trial(ids:[A,B],first:"quote(1)",second:"quote(2)",late:Set.new,existing:false,pinned:true)
+  def trial(engine:Chain::ProviderResults,ids:[A,B],first:"quote(1)",second:"quote(2)",late:Set.new,existing:false,pinned:true)
     Dir.mktmpdir do |root|
       Dir.mkdir("#{root}/app")
       File.write("#{root}/app/shop.rb","class Shop < Base\n def first; #{first}; end\n def second(value); #{second}; end\nend")
@@ -21,7 +22,7 @@ class ProviderResultsTest < Minitest::Test
       methods = {"first"=>[path,2,"first"],"second"=>[path,3,"second"]}
       mods = {"Shop"=>{"class"=>true,"objects"=>%w[Shop Base Kernel],"methods"=>methods},
         "Kernel"=>{"methods"=>{"raise"=>0}}, "Base"=>{"class"=>true,"objects"=>["Base"],"methods"=>{"quote"=>["/runbox/gems/base.rb",2,"quote"]}}}
-      scan = Chain::ProviderResults.new({"modules"=>mods,"constants"=>mods.keys},late).index(root,pins)
+      scan = engine.new({"modules"=>mods,"constants"=>mods.keys},late).index(root,pins)
       graph = Chain::Graph.new
       ids.each { |id| graph.add(id,:outside,stop: :call_result) }
       graph.add(TOKEN,:external,stop: :outside) if existing
@@ -29,6 +30,32 @@ class ProviderResultsTest < Minitest::Test
         ids.to_h { |id| [id,[:untyped,nil]] })
       scan.apply(model)
     end
+  end
+
+  def test_app_slot_is_charged_once
+    Dir.mktmpdir do |root|
+      Dir.mkdir("#{root}/app")
+      File.write("#{root}/app/shop.rb","class Shop\n def first; quote(1); end\n def second; quote(2); end\n def quote(x); x; end\nend")
+      path = "/runbox/app/app/shop.rb"
+      methods = %w[first second quote].map.with_index { |n,i| [n,[path,i+2,n]] }.to_h
+      mods = {"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}
+      scan = Chain::SharedProviders.new({"modules"=>mods,"constants"=>mods.keys},Set.new).index(root,nil)
+      graph = Chain::Graph.new
+      slot = "m:::Shop#quote"
+      ids = [A,B,slot]
+      ids.each { |id| graph.add(id,:outside,stop: :call_result) }
+      model = scan.apply(Chain::ProductBaseline.new([graph,ids,[],[],[]],ids.to_h { |id| [id,[:untyped,nil]] }))
+      assert_empty model.replay([])
+      assert_equal [A,B],model.replay([slot]).keys
+      assert_equal :slot,model.prices.fetch(slot)
+    end
+  end
+
+  def test_shared_block_provider
+    run = ->(body,late=Set.new) { trial(engine:Chain::SharedProviders,first:body,late:late) }
+    assert_equal [A,B],run.call("quote(1) { 2 }").replay([TOKEN]).keys
+    refute run.call("quote(1) { break 2 }").prices.key?(TOKEN)
+    refute run.call("quote(1) { 2 }",Set[["Shop","quote"]]).prices.key?(TOKEN)
   end
 
   def test_joint_contract

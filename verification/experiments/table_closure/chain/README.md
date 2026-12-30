@@ -11985,3 +11985,26 @@ and parameter shapes (103, 463). Prioritize provider contracts across
 multiple callers, guarding against aliasing different bodies or mistaking
 a single observed return for a universal bound. Storage requires complete
 writer coverage and argument shapes must preserve forwarded inputs.
+
+### Round 87 — shared implementation bounds
+
+SharedProviders combines source identity recovery and ordered local reads
+with universal provider bounds. A priced application return keeps its
+original slot identity even with arguments. Verified pinned implementations
+can share a decision across calls with blocks only if the bound covers all
+normal returns and no nonlocal jump bypasses it. The decision is never a
+receiver type. Synthetic tests exercise two callers, late changes and break.
+
+158 blocked returns screened. Three reached application providers and one
+reached a pinned provider. Other definition checks stopped the first three
+and an unresolved field stopped the fourth. No complete new row. Identical
+serialized graph, decisions and proof sets to round 86. At 393 charges the
+score stays 298, 221 below the free screen ceiling 519.
+
+Rounds 85–87 gained three, all net growth symbolic. Switch from pricing more
+unknowns to deriving bounds from how writes are constructed. Compare
+structural decomposition of field writes (120, free ceiling 480) with
+argument-shape normalization (103, 463) and complex calls (96, 456).
+Prioritize fields. Preserve every writer and reject implicit conversions
+without evidence. The other directions risk losing forwarded keywords and
+nonlocal block exits respectively.

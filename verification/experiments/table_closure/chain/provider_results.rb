@@ -44,9 +44,11 @@ module Chain
       [Slot.new(token)]
     end
 
+    def provider_ids(terms) = terms.grep(Slot).map(&:id).grep(/^external:/).uniq
+
     def proof(id)
       terms = super
-      ids = terms.grep(Slot).map(&:id).grep(/^external:/).uniq
+      ids = provider_ids(terms)
       throw :stop,:no_bound if ids.empty?
       proposals[id] = ids
       terms
