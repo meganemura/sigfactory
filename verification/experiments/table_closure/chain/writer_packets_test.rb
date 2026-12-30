@@ -3,10 +3,11 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "writer_packets"
+require_relative "structured_stores"
 
 class WriterPacketsTest < Minitest::Test
   ID = "v:::Shop@price"
-  def trial(expr,child:false,macro:"",late:Set.new,hook:0)
+  def trial(expr,engine:Chain::WriterPackets,child:false,macro:"",late:Set.new,hook:0)
     Dir.mktmpdir do |dir|
       Dir.mkdir("#{dir}/app")
       File.write("#{dir}/app/shop.rb",<<~SRC)
@@ -20,18 +21,32 @@ class WriterPacketsTest < Minitest::Test
       SRC
       path = "/runbox/app/app/shop.rb"
       mods = {
+        "Array"=>{"objects"=>["Array"],"methods"=>{"freeze"=>0}},
+        "Hash"=>{"objects"=>["Hash"],"methods"=>{"freeze"=>0}},
         "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"set"=>[path,2,"set"]}},
         "Other"=>{"class"=>true,"objects"=>child ? %w[Other Shop] : ["Other"],"itself"=>["Module"],
           "methods"=>{"update"=>[path,5,"update"]}},
         "Module"=>{"methods"=>{"attr_accessor"=>hook}}
       }
-      scan = Chain::WriterPackets.new({"modules"=>mods,"constants"=>mods.keys},late).index(dir,nil)
+      scan = engine.new({"modules"=>mods,"constants"=>mods.keys},late).index(dir,nil)
       graph = Chain::Graph.new
       graph.add(ID,:outside,stop: :outside)
       model = scan.apply(Chain::ProductBaseline.new([graph,[ID],[],[],[]],{ID=>[:untyped,nil]}))
       refute model.replay([]).key?(ID)
       model.replay(model.prices.select { |_,v| v==:review }.keys)[ID]&.types
     end
+  end
+
+  def test_structured
+    run = ->(expr,late=Set.new) { trial(expr,engine:Chain::StructuredStores,late:late) }
+    assert_equal Set["nil","::Array[::Integer | ::String]"],run.call("@price=[1,*[\"a\"]].freeze")
+    assert_equal Set["nil","::Hash[::Symbol, ::Integer]"],run.call("@price={x:1}.freeze")
+    assert_nil run.call("@price=[1]")
+    assert_nil run.call("@price=[1].freeze",Set[["Array","freeze"]])
+    assert_nil run.call("@price=[*other].freeze")
+    assert_nil run.call("@price=[[1]].freeze")
+    assert_equal Set["nil","::Integer"],run.call("x,*,@price,y=[0,*[1]]")
+    assert_nil run.call("x,*,@price=[0,*other]")
   end
 
   def test_parallel

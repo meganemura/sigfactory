@@ -12008,3 +12008,23 @@ argument-shape normalization (103, 463) and complex calls (96, 456).
 Prioritize fields. Preserve every writer and reject implicit conversions
 without evidence. The other directions risk losing forwarded keywords and
 nonlocal block exits respectively.
+
+### Round 88 — structural field writes
+
+StructuredStores expands literal array splats in parallel assignments,
+including discarded middle elements and missing trailing values. It checks
+the active native freeze implementation before retaining element types
+for a freshly built array or hash. Each column needs a complete bound.
+Unknown coercions, mutable nested literals and empty columns stop the proof.
+All existing writer checks, field reviews and the nil arm remain.
+
+On 120 blocked fields, eight reached mutable construction. None reached a
+verified frozen literal or a decomposable tuple. Definition identity (23)
+and unknown inputs (21) were the largest final stops. The free ceiling
+480 substantially overstated applicability. Graph and witness identical
+to round 87 (298 after 393 charges).
+
+Next choose parameter shapes (103, ceiling 463). Require invariant bindings
+under forwarding, defaults and positional post arguments. Complex calls
+(96, 456) and locals (57, 417) fall below threshold and would need checks
+for block exits and captured writes respectively.
