@@ -226,6 +226,7 @@ A kind is likely because of a count, and the count is no proof. We ran `check` o
 | `deprecated_method` | A call of a method that its signature marks as deprecated | 4 | 3 | 0 |
 
 282 of the 329 come from one app, and four findings are a small number, so the second line says `(a small number)` too.
+A route needs review where the controller writes `initialize` or `process` itself, or takes templates from a folder that the app does not configure: Rails may answer it all the same.
 A deprecated constant needs review: Ruby's signatures mark `DateTime`, and `DateTime.current` of Rails is right code.
 
 Read the ones that need review too: many are real faults, such as a misspelled column.

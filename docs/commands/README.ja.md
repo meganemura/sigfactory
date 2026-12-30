@@ -180,6 +180,8 @@ app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have m
 
 329 件のうち 282 件は 1 つのアプリのものです。
 4 件は少ないので、出力にも `(a small number)` と付きます。
+コントローラーが `initialize` や `process` を自分で書いている場合や、アプリの設定にないフォルダのテンプレートを使う場合、そのルートは要確認に入ります。
+Rails がそのまま応答することもあるからです。
 非推奨の定数は要確認に入ります。
 Ruby のシグネチャは `DateTime` を非推奨としますが、Rails の `DateTime.current` は正しいコードだからです。
 

@@ -100,10 +100,10 @@ module Shop
     test.skip("the fixture's signatures were written on Ruby #{ShopFacts::SIGNATURES_RUBY}, and this is Ruby #{Sigfactory::Inputs::RUBY}") unless ShopFacts::SIGNATURES_RUBY == Sigfactory::Inputs::RUBY
   end
 
-  # A copy of the fixture to change. With a database, the copy can boot.
   # What check prints of findings of no kind that Likely names.
   def self.review(text) = "Needs review (#{text.lines.size}): findings of these kinds can be wrong.\n#{text}"
 
+  # A copy of the fixture to change. With a database, the copy can boot.
   # With collection, the copy is the shop that keeps an RBS collection.
   # Of the caches it holds only what the shop's boot read in the texts of the
   # gems, which every boot of a copy would read again in seconds.

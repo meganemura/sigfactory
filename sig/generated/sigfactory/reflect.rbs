@@ -2136,14 +2136,21 @@ module Sigfactory
     # : (String, String, String) -> bool
     def self.external_action?: (String, String, String) -> bool
 
-    # What Rails itself runs for an action, nil where it cannot say. An
-    # action may be a template alone, so a missing method is no fault by
-    # itself. An object that never ran initialize is enough to ask, and runs
-    # none of the app's set-up.
+    # What of a controller stands between a route and Rails' own answer to it,
+    # where the app writes the method itself.
+    ANSWERING: Array[Symbol]
+
+    # What Rails itself runs for an action. An action may be a template alone,
+    # so a missing method is no fault by itself. The asked object never ran
+    # initialize, so the app's set-up does not run here, and nil says that it
+    # may matter: the app writes a method on the way, or the controller has a
+    # folder of templates that the inputs do not watch, so the answer could
+    # change with no new read.
+    # @rbs root: String
     # @rbs owner: String
     # @rbs action: String
-    # : (String, String) -> String?
-    def self.route_answer: (String, String) -> String?
+    # : (String, String, String) -> String?
+    def self.route_answer: (String, String, String) -> String?
 
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.

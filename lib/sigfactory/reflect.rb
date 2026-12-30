@@ -5367,25 +5367,37 @@ def self.check_scripts = @check_scripts
       !!file && !place([file, 1], root)
     end
 
-    # What Rails itself runs for an action, nil where it cannot say. An
-    # action may be a template alone, so a missing method is no fault by
-    # itself. An object that never ran initialize is enough to ask, and runs
-    # none of the app's set-up.
+    # What of a controller stands between a route and Rails' own answer to it,
+    # where the app writes the method itself.
+    ANSWERING = %i[initialize dispatch process method_for_action _prefixes lookup_context details_for_lookup].freeze #: Array[Symbol]
+
+    # What Rails itself runs for an action. An action may be a template alone,
+    # so a missing method is no fault by itself. The asked object never ran
+    # initialize, so the app's set-up does not run here, and nil says that it
+    # may matter: the app writes a method on the way, or the controller has a
+    # folder of templates that the inputs do not watch, so the answer could
+    # change with no new read.
+    # @rbs root: String
     # @rbs owner: String
     # @rbs action: String
-    #: (String, String) -> String?
-    def self.route_answer(owner, action)
+    #: (String, String, String) -> String?
+    def self.route_answer(root, owner, action)
       name = owner #: untyped
       klass = name.safe_constantize #: untyped
       return unless defined?(ActionController::Metal) && klass.is_a?(Class) && klass < ActionController::Metal
+      return if ANSWERING.any? { |each| (klass.method_defined?(each) || klass.private_method_defined?(each)) && place(klass.instance_method(each).source_location, root) }
 
-      found = klass.allocate.send(:method_for_action, action)
-      case found
+      watched = view_roots(root).map { File.join(root, _1) }
+      asked = klass #: untyped
+      folders = asked.respond_to?(:view_paths) ? asked.view_paths.map(&:to_s) : [] #: Array[String]
+      return unless folders.all? { |folder| (real = real(folder) || folder) && (watched.include?(real) || !real.start_with?("#{root}/")) }
+
+      case klass.allocate.send(:method_for_action, action)
       when nil then "none"
       when action then "method"
       when "default_render" then "template"
       end
-    rescue StandardError
+    rescue StandardError, ScriptError
       nil
     end
 
@@ -5429,7 +5441,7 @@ def self.check_scripts = @check_scripts
                    "a library supplies the controller and action"
                  end
         lines = location ? File.foreach(File.join(root, location.fetch(:path))).count : 0
-        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason:, answer: (route_answer(owner, action) unless reason) }
+        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason:, answer: (route_answer(root, owner, action) unless reason) }
       end
       found
     end

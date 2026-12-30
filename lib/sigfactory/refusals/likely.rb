@@ -69,7 +69,7 @@ module Sigfactory
         written << "Likely (#{rows.size}): #{each.words}. #{each.graded} graded in #{each.apps} real apps, none wrong#{few}."
         written.concat(rows.map(&line)) << ""
       end
-      rest = printed.reject { kind.call(_1) }
+      rest = groups.fetch(nil, [])
       return written.take(written.size - 1) if rest.empty? && !written.empty?
 
       written << "Needs review (#{rest.size}): findings of these kinds can be wrong." unless rest.empty?
