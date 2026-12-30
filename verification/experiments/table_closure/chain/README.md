@@ -11933,3 +11933,30 @@ inputs at missing boundaries. The former still needs overload and block
 coverage. The latter must charge each distinct unknown and must never
 dispatch on a symbolic type. Try the latter to address missing sources
 across multiple kinds of targets.
+
+### Round 85 — paid input boundaries (open experiment)
+
+BoundaryInputs prices a fresh universal type bound for an otherwise unusable
+formal or field. A field bound covers every write on every relevant host.
+No product type is imported for these decisions. The variable cannot drive
+dispatch or overload selection. Existing reviews, gates and nil arms remain.
+The outside-inventory variant alone reached no targets. Including absent,
+excluded and interface rows as independently charged inputs screened 541
+blocked returns and fields. The selected nine inputs cover eight interface
+parameters and one absent field. None is a target or a free product premise.
+
+At 393 (212 reviews, 59 external, 117 target slots, four A), 295 → 298
+(33 base, 265 further, 53 concrete, 245 symbolic). Eight gained and five
+displaced. All nine outputs using these inputs, including one previously
+reached through a different proof, require A and paid evidence, with no
+product or RBS evidence. Each individual fee withdrawal breaks its proof.
+One field decision reaches two outputs. No unconditional results. Dependency
+counts (product, A, RBS): 000 204, 100 13, 010 59, 110 15, 011 4, 111 3.
+The graph ceiling is 306. The gap of eight reflects constraints relaxed
+by the bound, not eight known attainable proofs.
+
+Next compare incomplete formal inputs (355, free ceiling 675), call
+providers (158, 469) and storage (120, 429). Try separating missing
+incoming arguments from verified callers. Keep entry reviews, and never
+substitute a paid copy of the entire target for a derived parameter.
+Provider identity and mutations through aliases constrain the other two.
