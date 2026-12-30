@@ -13,7 +13,7 @@
 # the document ends, since an artifact and a log of a public repository are
 # public too, and keep_runs.rb does so again before a push.
 require "json"
-require_relative "slots"
+require_relative "slot_causes"
 
 module PublicCounts
   COUNT = ->(value) { value.nil? || value == true || value == false || value.is_a?(Numeric) }
@@ -31,7 +31,7 @@ module PublicCounts
   COUNTS = { WORD => COUNT }.freeze
   REASONS = { WORD => SENTENCE }.freeze
   BY_ID = { DIAGNOSTIC => COUNT }.freeze
-  CAUSES = [{ "cause" => ->(value) { Slots::PUBLIC.include?(value) }, "untyped" => COUNT, "freed_alone" => COUNT }].freeze
+  CAUSES = [{ "cause" => ->(value) { SlotCauses::PUBLIC.include?(value) }, "untyped" => COUNT, "freed_alone" => COUNT }].freeze
   SLOTS = { "by_kind" => { WORD => COUNTS }, "gamma" => COUNTS, "causes" => CAUSES, "reasons" => REASONS, WORD => COUNT }.freeze
   RENAMES = { "groups" => COUNTS, WORD => COUNT }.freeze
   CHECK = { "before" => COUNTS, WORD => COUNT }.freeze
