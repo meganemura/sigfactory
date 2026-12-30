@@ -42,6 +42,8 @@ module Sigfactory
     TIMES = %w[created_at created_on updated_at updated_on].freeze #: Array[String]
     # The superclasses that say of a class that it has no callback of another.
     TOP = %w[ApplicationRecord ActiveRecord::Base].freeze #: Array[String]
+    # The class that another one stands below, as the text writes it.
+    ABOVE = /(?:\bclass\s+[\w:]+\s*<\s*|\bClass\.new[\s(]+)([\w:]+)/ #: Regexp
     BELOW = /\bclass\s+([\w:]+)\s*<\s*(?:::)?(?:#{Regexp.union(TOP).source})(?![\w:])/ #: Regexp
     # The calls on self, beside the readers, that change no column.
     STILL = %i[errors id class logger new_record? persisted? changed? raise puts format].freeze #: Array[Symbol]
@@ -60,6 +62,7 @@ module Sigfactory
     # @rbs @columns: Set[String]
     # @rbs @defines: ^(String) -> bool
     # @rbs @normalized: bool
+    # @rbs @above: Set[String]
 
     # readers are the columns and associations of the models, and columns those
     # of them that answer `note?` too. defines says whether a text of the app
@@ -76,6 +79,7 @@ module Sigfactory
       # A normalizer may make a nil of what is written.
       @normalized = texts.any?(/\bnormalizes\b/)
       @untimed = untimed(texts)
+      @above = texts.flat_map { |text| text.scan(ABOVE).map { |name,| name.to_s.split("::").last.to_s } }.to_set << "ApplicationRecord"
       some = {} #: Hash[Symbol, Array[[String?, Array[String]]]]
       texts.each { |text| callbacks(Trees.parse(text).value, nil, some) if CALLED.match?(text) }
       names = some.select { |_, rows| rows.any? { |_, asked| asked.any? } }.keys
@@ -264,10 +268,12 @@ module Sigfactory
         node, at, around = row
         block.call(node, at)
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
-          around = "#{around}#{node.constant_path.slice}::"
+          name = node.constant_path.slice
+          around = name.start_with?("::") ? "#{name.delete_prefix("::")}::" : "#{around}#{name}::"
           at = around.delete_suffix("::")
-          # What stands on ApplicationRecord runs for every model.
-          at = nil unless node.is_a?(Prism::ClassNode) && TOP.include?(node.superclass&.slice&.delete_prefix("::")) && !TOP.include?(at.delete_prefix("::"))
+          # A class below runs what stands on this one, as every model does
+          # with ApplicationRecord, in the module of an engine too.
+          at = nil unless node.is_a?(Prism::ClassNode) && TOP.include?(node.superclass&.slice&.delete_prefix("::")) && !@above.include?(at.split("::").last)
         end
         at = nil if node.is_a?(Prism::SingletonClassNode)
         waiting.concat(node.compact_child_nodes.map { [_1, at, around] })

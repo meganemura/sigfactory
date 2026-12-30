@@ -51,12 +51,14 @@ class AskedCallbacksTest < Minitest::Test
     other = "class Crate < ApplicationRecord\n  before_save :tidy\n  def tidy = nil\nend\n"
     ["after_create :tidy", "after_create_commit :tidy", "after_create :tidy, if: :note?"].each { assert_equal sure, head(_1, log), _1 }
     assert_equal sure, head("after_create :tidy", log, others: [other, "Crate.record_timestamps = false\n"])
-    assert_nil written(others: ["class ApplicationRecord < ActiveRecord::Base\n  before_validation :tidy\n  def tidy = nil\nend"])
+    ["class ApplicationRecord < ActiveRecord::Base", "class Stock::ApplicationRecord < ActiveRecord::Base", "module Stock\nclass ApplicationRecord < ActiveRecord::Base", "class Plain < ActiveRecord::Base\nend\nclass Crate < Plain\nend\nclass Plain < ActiveRecord::Base"].each do |top|
+      assert_nil written(others: ["#{top}\n  before_validation :tidy\n  def tidy = nil\nend#{"\nend" if top.start_with?("module")}"]), top
+    end
     ["after_save :tidy", "before_create :tidy", "after_update :tidy", "after_commit :tidy", "after_create :tidy\n  before_save :tidy", "after_create { tidy }"].each { assert_nil head(_1, log), _1 }
     assert_nil head("after_create :tidy", "self.created_at = nil; #{log}")
     ["Parcel.record_timestamps = false", "ActiveRecord::Base.record_timestamps = false", "kind.record_timestamps = false", "config.active_record.record_timestamps = false", "class Parcel\n  self.record_timestamps = false\nend",
      "class Box < Parcel\n  before_save :tidy\nend", "module Tidies\n  included { before_save :tidy }\nend", "Parcel.before_save :tidy", "Parcel.first.send(:tidy)",
-     "class ApplicationRecord < ActiveRecord::Base\n  before_save :tidy\nend", "class Box < Parcel\nend\nBox.record_timestamps = false"].each { assert_nil head("after_create :tidy", log, others: [_1]), _1 }
+     "class ApplicationRecord < ActiveRecord::Base\n  before_save :tidy\nend", "module Stock\n  class ::Parcel < ApplicationRecord\n    before_save :tidy\n  end\nend", "class Box < Parcel\nend\nBox.record_timestamps = false"].each { assert_nil head("after_create :tidy", log, others: [_1]), _1 }
     assert_nil written(PARCEL.sub("before_save :tidy, if: :note?", "after_create :tidy").sub("self.note = note.squish", log).sub("ApplicationRecord", "Crate"))
   end
 

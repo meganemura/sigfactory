@@ -37,6 +37,9 @@ module Sigfactory
     # The superclasses that say of a class that it has no callback of another.
     TOP: Array[String]
 
+    # The class that another one stands below, as the text writes it.
+    ABOVE: Regexp
+
     BELOW: Regexp
 
     # The calls on self, beside the readers, that change no column.
@@ -47,6 +50,8 @@ module Sigfactory
     KEEPING: Array[Symbol]
 
     CALLED: Regexp
+
+    @above: Set[String]
 
     @normalized: bool
 
