@@ -80,6 +80,9 @@ module Sigfactory
 
     NONE: Array[Symbol]
 
+    # What raises on a nil, by the constant, or nil for a call on self.
+    RAISES: Hash[String?, Array[Symbol]]
+
     COUNTS: Array[Symbol]
 
     # The tests of a value itself that hold for no nil, and that hold for one.
@@ -118,23 +121,25 @@ module Sigfactory
     # The nodes whose body may run again after its end.
     AGAIN: Array[Class]
 
-    @trees: Hash[String, Prism::Node]
-
-    @text: ^(String) -> String?
-
-    @gives: Hash[String, String]
-
-    @acts: ^(String, String?) -> bool
-
-    @keyed: Hash[String, String]
-
-    @defines: ^(String, String?) -> bool
-
-    @reader: ^(String) -> bool
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
     @column: ^(String) -> bool
 
-    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+    @reader: ^(String) -> bool
+
+    @defines: ^(String, String?) -> bool
+
+    @keyed: Hash[String, String]
+
+    @acts: ^(String, String?) -> bool
+
+    @gives: Hash[String, String]
+
+    @shadowed: ^(String) -> bool
+
+    @text: ^(String) -> String?
+
+    @trees: Hash[String, Prism::Node]
 
     # column says whether a method, by the name the checker gives it, reads a
     # column or an association of a model; reader whether one gives the same value until its
@@ -151,9 +156,10 @@ module Sigfactory
     # @rbs keyed: Hash[String, String]
     # @rbs acts: ^(String, String?) -> bool
     # @rbs gives: Hash[String, String]
+    # @rbs shadowed: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
-    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
+    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String], ?shadowed: ^(String) -> bool) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String], ?shadowed: ^(String) -> bool) { (String) -> String? } -> void
 
     # Whether the diagnostic refuses a call for a nil that a test in front of
     # it rules out.
@@ -226,6 +232,24 @@ module Sigfactory
     # @rbs file: String
     # : (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether a statement in front of the value handed it to a method that
+    # raises on a nil, as `uri = URI.parse(res["location"])` does. A statement
+    # around a block that the value is in says nothing, since the block may run later.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def handed?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether the call raises where the value is nil. The checker names no
+    # method for a call whose argument it refused, so a constant that the app
+    # has a class of too, as `Labels::URI` in Labels, says nothing.
+    # @rbs call: Prism::CallNode
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Prism::CallNode, Prism::CallNode, String) -> bool
+    def raises?: (Prism::CallNode, Prism::CallNode, String) -> bool
 
     # Whether the value is an association of the record that a query hands the
     # block around it, behind a test of its key.

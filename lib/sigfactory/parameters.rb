@@ -1249,6 +1249,14 @@ module Sigfactory
       end
     end
 
+    # The names that more than one parameter has, as Ruby allows for `_` and
+    # for a name that starts with one.
+    # @rbs parameters: Array[Facts::Parameter]
+    #: (Array[Facts::Parameter]) -> Array[String]
+    def self.twins(parameters)
+      parameters.filter_map(&:name).tally.select { _2 > 1 }.keys
+    end
+
     # For each typed parameter, the union of what the calls pass, or nil
     # and the first reason it cannot be. A loose call may reach the method or
     # not: it has to pass what the others pass.
@@ -1267,6 +1275,8 @@ module Sigfactory
       refused = typed.filter_map do |parameter|
         why = method.unfollowed[parameter.kind] and [parameter.name.to_s, "#{why}, #{left}"]
       end.to_h #: Hash[String, String]
+      # Ruby allows `def row(_, _)`, and a name then says no place.
+      twins(method.parameters).each { refused[_1] = "more than one parameter has this name, #{left}" }
       if (runner = method.unasked)
         typed.each do |parameter|
           name = parameter.name.to_s

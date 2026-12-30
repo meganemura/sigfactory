@@ -3512,7 +3512,7 @@ module Sigfactory
       #: (String, Facts::Method) -> Hash[String, String]
       def parameter_types(owner, method)
         none = {} #: Hash[String, String]
-        decided = @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        decided = @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none).except(*Parameters.twins(method.parameters))
         return decided if method.singleton || method.name != "resolve"
 
         decided.merge(graphql_types.fetch([owner.delete_prefix("::"), "resolve"], none))
@@ -7495,12 +7495,21 @@ module Sigfactory
       end
 
       # The route helpers of a test of a controller. It answers neither the
-      # polymorphic routes nor main_app, which are no named route.
+      # polymorphic routes nor main_app, which are no named route. One whose
+      # name another method has is untyped: the test may have that method, and
+      # Rails answers the name where it has not. One that a class or a module
+      # of a test is known to answer itself is left out, since the module here
+      # would stand in front of that signature.
       #: () -> Array[String]
       def controller_test_routes
         return [] if @controller_tests.empty?
 
-        ["module ::#{ROUTE_TESTED}\n#{tested_routes.map { "  def #{Signatures.method_name(_1)}: (*untyped, **untyped) -> ::String\n" }.join}end\n"]
+        tested = tested_routes.to_set
+        others = @facts.route_helpers.reject { tested.include?(_1) }
+        owners = @controller_tests.flat_map { lineage([_1, TEST_CASE]) }.uniq - [POLYMORPHIC]
+        named = owners.flat_map { @ahead.fetch(_1, []).map(&:first) }.reject { _1.match?(MISSING) }
+        own = others.select { |route| named.any? { _1.match?(route) } || (owners - ROUTED_TESTS).any? { |owner| answers?(owner, :instance, route) } }.to_set
+        ["module ::#{ROUTE_TESTED}\n#{@facts.route_helpers.reject { own.include?(_1) }.map { "  def #{Signatures.method_name(_1)}: #{tested.include?(_1) ? "(*untyped, **untyped) -> ::String" : UNTYPED_ROUTE}\n" }.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's

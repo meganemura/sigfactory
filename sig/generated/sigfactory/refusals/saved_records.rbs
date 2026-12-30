@@ -22,8 +22,8 @@ module Sigfactory
   # since Rails does not read that one back (`computed?`).
   #
   # An instance variable is followed too, as `if @order.save` in an action.
-  # Another method may write it, so nothing is said of it once self is asked
-  # for a method that may (`rewriting`), or a block that the text does not
+  # Another method may write it, so nothing is said of it once a method
+  # that may is called on what may be self (`rewriting`), or a block that the text does not
   # show runs.
   #
   # It is pure: a node and what its calls reach in, the places of the text
@@ -64,6 +64,9 @@ module Sigfactory
     SAVES: Array[Symbol]
 
     SAYS: Array[Symbol]
+
+    # The calls of Active Record that an action of a controller has the name of.
+    ACTIONS: Array[Symbol]
 
     CALLED: Regexp
 
@@ -127,12 +130,34 @@ module Sigfactory
     def self.named: (Prism::Node?, ?Symbol) -> Symbol
 
     # Whether a node may run code that writes the instance variable: a call of
-    # a method that may, on any receiver, since that may be self, a call of a
-    # name that the text does not give, and `super` or `yield`.
+    # a method that may, on any receiver that may be self, a call of a name that
+    # the text does not give, `super`, `yield`, and a block that is handed on.
     # @rbs node: Prism::Node
     # @rbs methods: Set[Symbol]
-    # : (Prism::Node, Set[Symbol]) -> bool
-    def self.rewrites?: (Prism::Node, Set[Symbol]) -> bool
+    # @rbs name: Symbol
+    # @rbs models: Set[String]
+    # : (Prism::Node, Set[Symbol], Symbol, Set[String]) -> bool
+    def self.rewrites?: (Prism::Node, Set[Symbol], Symbol, Set[String]) -> bool
+
+    # Whether the call is one of Active Record's own that an action has the
+    # name of, on a model or on the saved record, and is not handed self:
+    # `Receipt.create(order: @order)` in an action `create` does not run the
+    # action again. Any other class may be self, or lead back to it.
+    # @rbs call: Prism::CallNode
+    # @rbs name: Symbol
+    # @rbs models: Set[String]
+    # : (Prism::CallNode, Symbol, Set[String]) -> bool
+    def self.elsewhere?: (Prism::CallNode, Symbol, Set[String]) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs models: Set[String]
+    # : (Prism::Node?, Set[String]) -> bool
+    def self.model?: (Prism::Node?, Set[String]) -> bool
+
+    # Whether self may be in what is handed over, or in code that is.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.holds_self?: (Prism::Node?) -> bool
 
     # The writer that one of CALLED_WRITES calls.
     # @rbs node: untyped
@@ -164,9 +189,10 @@ module Sigfactory
     # @rbs name: Symbol
     # @rbs nodes: Array[Prism::Node]
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
+    # @rbs models: Set[String]
     # @rbs &block: () -> Array[FilteredLists::place]
-    # : (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
-    def self.read: (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+    # : (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?, Set[String]) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+    def self.read: (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?, Set[String]) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
 
     # The variables that a condition saves wherever it holds, each with its model.
     # @rbs test: Prism::Node?

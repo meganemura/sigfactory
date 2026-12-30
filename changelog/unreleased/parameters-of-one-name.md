@@ -1,0 +1,1 @@
+- `def row(_, _)` gave both parameters the type of the last one. Parameters that share a name are untyped now.

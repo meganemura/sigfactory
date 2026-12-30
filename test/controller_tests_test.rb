@@ -64,7 +64,7 @@ class ControllerTestsTest < Minitest::Test
   GIVEN = "pending?"
   REFUSED = "order_path"
 
-  # The file of a test, with the one name that is refused in it.
+  # The file of a test, with the one name that is refused in it, nil where none is.
   TESTS = {
     "orders_controller_test" => ["class OrdersControllerTest < ActionController::TestCase\n  #{CALL}\nend\n", GIVEN],
     "url_test" => ["class UrlTest < ActionController::TestCase\n  tests OrdersController\n  test(\"a\") { order_url(3).pending? }\nend\n", GIVEN],
@@ -73,7 +73,7 @@ class ControllerTestsTest < Minitest::Test
     "misspelled_test" => ["class MisspelledTest < ActionController::TestCase\n  tests OrdersController\n  test(\"a\") { ordr_path(3) }\nend\n", "ordr_path"],
     "main_app_test" => ["class MainAppTest < ActionController::TestCase\n  tests OrdersController\n  test(\"a\") { main_app }\nend\n", "main_app"],
     "polymorphic_test" => ["class PolymorphicTest < ActionController::TestCase\n  tests OrdersController\n  test(\"a\") { polymorphic_path([:root]) }\nend\n", "polymorphic_path"],
-    "coupon_test" => ["class CouponTest < ActionController::TestCase\n  tests OrdersController\n  test(\"a\") { coupon_path }\nend\n", "coupon_path"],
+    "coupon_test" => ["class CouponTest < ActionController::TestCase\n  tests OrdersController\n  test(\"a\") { coupon_path }\nend\n", nil],
     "nowhere_test" => ["class NowhereTest < ActionController::TestCase\n  #{CALL}\nend\n", REFUSED],
     "computed_test" => ["class ComputedTest < ActionController::TestCase\n  tests \"orders\"\n  #{CALL}\nend\n", REFUSED],
     "kept_controller_test" => ["class KeptControllerTest < ActionController::TestCase\n  #{CALL}\nend\n", REFUSED],
@@ -135,38 +135,40 @@ class ControllerTestsTest < Minitest::Test
 
   # A method that has the name of a route helper, by the file that has it, and
   # whether a test of a controller still answers the helper: only where no
-  # test and no controller can have that method. An object has the last one
-  # itself, so its call reaches that one.
+  # test and no controller can have that method. Any other is untyped, since the
+  # test may answer that method or the helper.
   PLACES = {
     "none" => [nil, "", "helper"],
     "customer" => ["app/models/customer_place.rb", "class CustomerPlace < ApplicationRecord\n  def customer_path = 1\nend", "helper"],
     "plain" => ["app/models/plain_place.rb", "class PlainPlace\n  def plain_path = 1\nend", "helper"],
     "above_plain" => ["app/models/above_place.rb", "class AbovePlace\n  def above_plain_path = 1\nend\nclass BelowPlace < AbovePlace\nend", "helper"],
     "own" => ["app/models/own_place.rb", "class OwnPlace\n  def self.own_path = 1\nend", "helper"],
-    "struct" => ["app/models/struct_place.rb", "class StructPlace < Struct.new(:a)\n  def struct_path = 1\nend", "refused"],
-    "library" => ["app/models/library_place.rb", "class LibraryPlace < StringIO\n  def library_path = 1\nend", "refused"],
-    "controller" => ["app/controllers/place_controller.rb", "class PlaceController < ApplicationController\n  def controller_path = 1\nend", "refused"],
-    "module" => ["app/models/module_place.rb", "module ModulePlace\n  def module_path = 1\nend", "refused"],
-    "one" => ["app/models/one_place.rb", "class OnePlace\n  def one(test)\n    def test.one_path = 1\n  end\nend", "refused"],
-    "defined" => ["app/models/defined_place.rb", "class DefinedPlace\n  define_method(:defined_path) { 1 }\nend", "refused"],
-    "evaluated" => ["app/models/evaluated_place.rb", "class EvaluatedPlace\n  def on(test) = test.instance_eval(\"def evaluated_path = 1\")\nend", "refused"],
+    "struct" => ["app/models/struct_place.rb", "class StructPlace < Struct.new(:a)\n  def struct_path = 1\nend", "untyped"],
+    "library" => ["app/models/library_place.rb", "class LibraryPlace < StringIO\n  def library_path = 1\nend", "untyped"],
+    "controller" => ["app/controllers/place_controller.rb", "class PlaceController < ApplicationController\n  def controller_path = 1\nend", "untyped"],
+    "module" => ["app/models/module_place.rb", "module ModulePlace\n  def module_path = 1\nend", "untyped"],
+    "one" => ["app/models/one_place.rb", "class OnePlace\n  def one(test)\n    def test.one_path = 1\n  end\nend", "untyped"],
+    "defined" => ["app/models/defined_place.rb", "class DefinedPlace\n  define_method(:defined_path) { 1 }\nend", "untyped"],
+    "evaluated" => ["app/models/evaluated_place.rb", "class EvaluatedPlace\n  def on(test) = test.instance_eval(\"def evaluated_path = 1\")\nend", "untyped"],
     "metaclass" => ["app/models/metaclass_place.rb", "class MetaclassPlace\n  class << self\n    def metaclass_path = 1\n  end\nend", "helper"],
     # Who runs the block has the method.
-    "kept" => ["app/models/kept_place.rb", "class KeptPlace\n  GIVE = proc do\n    def kept_path = 1\n  end\nend", "refused"],
-    "handed" => ["app/models/handed_place.rb", "class HandedPlace\n  def self.give = lambda { |_| def handed_path = 1 }\nend", "refused"],
+    "kept" => ["app/models/kept_place.rb", "class KeptPlace\n  GIVE = proc do\n    def kept_path = 1\n  end\nend", "untyped"],
+    "handed" => ["app/models/handed_place.rb", "class HandedPlace\n  def self.give = lambda { |_| def handed_path = 1 }\nend", "untyped"],
     # `class` opens what the constant holds, and that may be a test.
-    "assigned" => ["test/support/assigned_place.rb", "Above = ActiveSupport::TestCase\nclass Above\n  def assigned_path = 1\nend", "refused"],
-    "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "refused"],
-    "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "refused"],
-    "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "refused"],
-    "reopened" => ["test/support/reopened_place.rb", "Object.send(*[:const_set, :ReopenedPlace, OrdersController])\nclass ReopenedPlace; def reopened_path = 17; end", "refused"],
-    "repeated" => ["test/support/repeated_place.rb", "class RepeatedPlace; def repeated_path = 17; end", "refused"],
+    "assigned" => ["test/support/assigned_place.rb", "Above = ActiveSupport::TestCase\nclass Above\n  def assigned_path = 1\nend", "untyped"],
+    "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "untyped"],
+    "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "untyped"],
+    "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "untyped"],
+    "reopened" => ["test/support/reopened_place.rb", "Object.send(*[:const_set, :ReopenedPlace, OrdersController])\nclass ReopenedPlace; def reopened_path = 17; end", "untyped"],
+    "repeated" => ["test/support/repeated_place.rb", "class RepeatedPlace; def repeated_path = 17; end", "untyped"],
     # The constant writes above leave even a single loaded definition open.
-    "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "refused"],
-    "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "refused"],
-    "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "refused"],
-    "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
-    "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
+    "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "untyped"],
+    "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "untyped"],
+    "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "untyped"],
+    "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "untyped"],
+    "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "untyped"],
+    # The test includes this one, whose own type stands.
+    "answered" => ["test/support/answered_place.rb", "module AnsweredPlace\n  def answered_path = 1\nend", "helper"]
   }.freeze
 
   def test_the_same_file_can_be_loaded_again_after_constant_replacement
@@ -194,7 +196,7 @@ class ControllerTestsTest < Minitest::Test
         writer.files
         routes = writer.send(:controller_test_routes).join
         assert_includes routes, "def order_path:"
-        refute_includes routes, "def ink_path:"
+        assert_includes routes, "def ink_path: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped"
       end
     end
   end
@@ -217,8 +219,9 @@ class ControllerTestsTest < Minitest::Test
       routes = File.join(dir, "config/routes.rb")
       File.write(routes, File.read(routes).sub(/^end\s*\z/, "  draw(:places)\nend\n"))
       calls = PLACES.keys.map { "    #{_1}_path.pending?\n" }.join
-      write(dir, "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase\n  def test_places\n#{calls}  end\nend\n")
+      write(dir, "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase; include AnsweredPlace\n  def test_places\n#{calls}  end\nend\n")
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      write(dir, "sig/answered_place.rbs" => "module AnsweredPlace\n  def answered_path: () -> Integer\nend\n")
       check_places(dir)
       # The same with declarations that a person wrote. A class that only
       # these declare is the app's still, and one that a library defines is
@@ -265,7 +268,7 @@ class ControllerTestsTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.check_scripts = true\n", mode: "a")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers/orders_controller_test.rb")
       assert_includes out, "test/controllers/orders_controller_test.rb:3:15: [error] Type `::String` does not have method `pending?`", err
-      assert_includes out, "test/controllers/orders_controller_test.rb:4:4: [error] Type `::OrdersControllerTest` does not have method `kept_path`"
+      refute_includes out, "kept_path"
     end
   end
 
@@ -300,7 +303,7 @@ class ControllerTestsTest < Minitest::Test
   def check_places(dir)
     _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers")
     lines = out.scan(/^test[^:]*:(\d+):.*method `([\w?]+)`/).to_h { |line, name| [Integer(line), name] }
-    found = PLACES.keys.each_with_index.to_h { |name, i| [name, { "pending?" => "helper", "#{name}_path" => "refused", nil => "own" }.fetch(lines[i + 3])] }
+    found = PLACES.keys.each_with_index.to_h { |name, i| [name, { "pending?" => "helper", nil => "untyped" }.fetch(lines[i + 3])] }
     assert_equal PLACES.transform_values(&:last), found, out + err
   end
 

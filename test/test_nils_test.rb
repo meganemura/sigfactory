@@ -91,6 +91,34 @@ class TestNilsTest < Minitest::Test
     assert may.call("Type `(::URI::FTP | ::URI::HTTP)` does not have method `origin`")
     refute may.call("Type `(::Order | ::Coupon)` does not have method `total`")
     refute may.call("Cannot pass a value of type `(::Order | nil)` as an argument of type `::Order`")
+    assert may.call("Cannot pass a value of type `((::Order & ::Order::_Unsaved) | nil)` as an argument of type `::Sigfactory::_Needs_note`")
+    refute may.call("Cannot pass a value of type `(::Order | ::Coupon)` as an argument of type `::Sigfactory::_Needs_note`")
+  end
+
+  # A parameter with no other type says what its method calls on it, so a nil
+  # raises there. The checker speaks of it only behind another nil.
+  def test_a_nil_given_to_a_method_that_calls_it
+    text = <<~RUBY
+      require "test_helper"
+
+      class HandedTest < ActiveSupport::TestCase
+        def enter(order) = puts(order.note)
+        def price(order) = puts(order.note, order.title)
+        def named(order:) = puts(order.note)
+        def order = Order.create
+
+        test("right") { enter order.coupon.orders.first }
+        test("named") { named(order: order.coupon.orders.first) }
+        test("misspelled") { price order.coupon.orders.first }
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = true\n", mode: "a")
+      File.write(File.join(dir, "test/handed_test.rb"), text)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/handed_test.rb")
+      assert_equal [text.lines.index { _1.include?('"misspelled"') } + 1], out.scan(/handed_test\.rb:(\d+):/).map { Integer(_1[0]) }.uniq, out + err
+    end
   end
 
   def test_the_check_reads_the_shops_tests
