@@ -10285,3 +10285,31 @@ and subclasses. A block can change self. The alternative is specializing
 callee bodies for actual arguments (245 expressions containing a name
 also defined in the app, ceiling 425). A matching name alone cannot
 justify substitution. Both screens allow one review per affected output.
+
+### Host-specific self chains (round 19)
+
+Run product_hosts.rb with the product_fields.rb arguments. Keep the
+same host through implicit and explicit self sends, including mixins
+and singleton ancestry. Require all indexed hosts, matching body
+locations and compatible arguments. Reject delayed definitions,
+block rebinding, unsupported control flow, reflection and cycles.
+On a nested call prefer an established receiver proof. Otherwise
+follow the app body in that host context. Keep all path fees and
+charge additional inner sends. A pinned external terminal can be
+priced as in round 12. Its paid variable is never a receiver class.
+Coverage of the runtime hosts remains conditional on the review.
+
+Of 259 candidates, nine gained complete paths. The last recorded
+checks included 107 missing contracts, 53 excluded sends or contexts
+and 30 failed lookups. Without paid terminal contracts the total
+remained 275. With them, eight entered and five left the witness,
+all symbolic. Total 278 on 392 decisions, 228 symbolic and 50 without
+type variables. Gap to the optimistic 431 is 153. Removing each of
+the eight proofs' payments separately broke all 22 replays. Five of
+the additions overlap the older 898-row cohort. A nominal receiver
+bound still leaves the concrete classes open.
+
+Next compare specializing actuals for calls with a name in the app
+index (239 targets, ceiling 423) with constant-receiver calls (123,
+ceiling 356). Method and constant identity must be verified before
+either substitution. The first screen only locates potential calls.
