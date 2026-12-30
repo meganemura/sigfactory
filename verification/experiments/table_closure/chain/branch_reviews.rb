@@ -41,11 +41,13 @@ module Chain
     def receiver_allowed?(call) = !call.receiver || Prism::SelfNode===call.receiver
     def review_evidence = %i[fixed_definitions host_coverage branch_review]
 
+    def review_target?(id) = id.start_with?("m:")
+
     def apply(model)
       g = Graph.new
       g.rows.merge!(model.graph.rows)
       g.rows.each do |id,edges|
-        next unless id.start_with?("m:")
+        next unless review_target?(id)
         updated = edges.dup
         edges.each do |gate|
           token = gate.source

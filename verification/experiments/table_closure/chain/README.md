@@ -12668,3 +12668,27 @@ stores, one unknown input and one non-call. No complete new proof.
 Identical 319 witnesses, gap 339 to the free screen 658.
 In the next open round examine the 22 paid field dispatches separately
 from storage coverage. Never waive an unproved writer obligation.
+
+### Round 120 — verify field RHS dispatch (open experiment)
+
+Reconcile the field index against active writer bodies on every host.
+Require matching store multiplicity and destination, including exact app
+definitions for charged providers outside the slot inventory. Preserve
+all storage, initialization and identity premises, other gates and
+external charges. Only the verified dispatch gate is discharged.
+
+15 of 52 verified, including 12 of 22 previously paid. Of the paid set,
+two each stopped on dynamic writes, inheritance, location and shape;
+one each on a hidden writer and a writer declaration. Blanket field
+dispatch waiver replay 326, gap three. Graph ceiling 370 to 372.
+319 to 323 (35 + 288, 55 concrete, 268 symbolic). Reviews 190, external
+70, slots 128, A four. Product only 13, A only 144, both 32, A plus RBS
+four, all three three, other conditional 127, unconditional zero.
+Four entered, none dropped; all symbolic, none in the 898. Removing
+each of 14 individual charges blocked the corresponding new proof.
+
+Rounds 118–120 gained four. Instead of more gate reductions compare
+path-sensitive fallback results (230 blocked returns with branching
+or short-circuit control, free screen 604), field coverage (118, 491)
+and controller returns (66, 439). Try the first: preserve false and nil
+and reject unknown truthy alternatives or unverified exception paths.
