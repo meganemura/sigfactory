@@ -29,7 +29,7 @@ module Chain
       return :multiplicity unless edges.count { |e| e.kind==:return && e.source==source }==calls.size
       calls.each do |call|
         return :not_exit unless flow.returns.include?(call)
-        return :receiver unless (!call.receiver || Prism::SelfNode===call.receiver) &&
+        return :receiver unless receiver_allowed?(call) &&
           !call.block && !call.attribute_write? && !call.safe_navigation? &&
           call.name!=:method_missing && !Requirements::REFLECTION.include?(call.name)
         state = verify_call(key,d,path,call,edge,eigen:key[1])
@@ -37,6 +37,9 @@ module Chain
       end
       :verified
     end
+
+    def receiver_allowed?(call) = !call.receiver || Prism::SelfNode===call.receiver
+    def review_evidence = %i[fixed_definitions host_coverage branch_review]
 
     def apply(model)
       g = Graph.new
@@ -52,7 +55,7 @@ module Chain
           if dest==id && Integer===index && index>=0 && edges.count { |e| e.source==token }==1
             status = certify_branch(id,edges,index)
             if status==:verified
-              proof = edges[index].requires | gate.requires | %i[fixed_definitions host_coverage branch_review]
+              proof = edges[index].requires | gate.requires | review_evidence
               updated[index] = edges[index].with(requires:proof)
               updated[edges.index(gate)] = nil
             end

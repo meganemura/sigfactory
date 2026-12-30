@@ -3,7 +3,7 @@
 require_relative "opaque_results"
 
 module Chain
-  class ConstantResults < OpaqueResults
+  module ConstantResolution
     attr_reader :paths
 
     def initialize(table,late)
@@ -32,14 +32,6 @@ module Chain
           target = n.respond_to?(:target) ? n.target : n
           @unstable << target.name.to_s
         end
-      end
-    end
-
-    def eligible?(id)
-      @current = id
-      @screening = false
-      @targets.fetch(id,[]).any? do |_,body,_|
-        ResponseRoute.nodes(body).any? { |n| Prism::ConstantReadNode===n || Prism::ConstantPathNode===n }
       end
     end
 
@@ -72,6 +64,19 @@ module Chain
         return if parent && name!="#{parent}::#{part}"
         return unless @constants.include?(name) && !@pending.include?(name) && @modules.key?(name)
         name
+      end
+    end
+
+  end
+
+  class ConstantResults < OpaqueResults
+    include ConstantResolution
+
+    def eligible?(id)
+      @current = id
+      @screening = false
+      @targets.fetch(id,[]).any? do |_,body,_|
+        ResponseRoute.nodes(body).any? { |n| Prism::ConstantReadNode===n || Prism::ConstantPathNode===n }
       end
     end
 

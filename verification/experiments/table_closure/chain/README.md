@@ -12475,3 +12475,25 @@ dispatch gates by target kind are 374 for returns, 371 for fields and
 368 for parameters. Require receiver identity across all alternatives,
 preserve constructor and lexical constant checks, and keep separate
 charges for external results.
+
+### Round 110 — explicit constant receivers (free experiment)
+
+Reuse the lexical constant resolver and reaching exit checks. Require
+the active caller, stable constant identity, ordinary Class#new for a
+fresh instance and exact provider identity. Keep all unrelated charges.
+Of 167 remaining return dispatch gates, 33 verified, including 11 in
+the previous selection. Two lexical scope and eleven other constant
+failures retained their fees. Fourteen selected proofs use this check.
+
+313 to 317 (35 base and 282 additional), four new symbolic results,
+none displaced. All 13 individual charge withdrawals broke their new
+proofs. No new concrete type or incorrect result found. Charges are
+197 reviews, 69 external, 123 slots and four A. Of 317, 154 have other
+conditions, 112 A alone, 14 product alone, 30 product and A, four A
+and RBS, three all three. None unconditional. Two newly selected in
+the 898 cohort remain symbolic. Ceiling 367 to 368 vs optimistic 374.
+
+Next compare 232 blocked parameters without a no-visible-call stop
+(free ceiling 603) with 118 fields (487). Use lexical constant and
+construction evidence to distinguish actual callers, preserving unknown
+alternatives and coverage fees. Fields need exhaustive writer coverage.
