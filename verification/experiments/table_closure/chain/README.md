@@ -13002,3 +13002,14 @@ blocked parameters with missing calls or unsupported shapes (584) with
 118 fields (502). Prefer the former. Require registration and invocation
 evidence together; preserve uncertain external calls and never use a
 default as the sole bound for an optional argument.
+
+### 136 — Captured entry points
+
+Of 198 inputs blocked on missing callers or argument shape, none had a
+verified single-use method handle or native array iteration route. Of three
+job forms, two lacked constant resolution and one lacked verified dispatch.
+Do not infer argument identity through serialization or callbacks. The
+optimistic screen of 584 exceeds observed coverage by 248. All 336 proofs
+were unchanged at cost 392. The next screen combines 118 fields and 70
+returns reading instance state (573 optimistic), ahead of 91 container
+returns (475). An intervening write can invalidate a helper's stored value.
