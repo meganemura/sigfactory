@@ -12337,3 +12337,24 @@ with blocks or array literals (144, 511). Project demanded keys
 through binding and result expressions. Preserve unknown key overwrites,
 keyword separation and mutation barriers. The alternative requires
 proving callback isolation from mutable collection aliases.
+
+### Round 104 — demand individual record keys
+
+Follow literal string and symbol keys through fresh hashes, static
+spreads, nested dig, keyword rest and positional argument binding.
+Preserve last-write order and keep named keywords out of keyword rest.
+A fetch default is evaluated even for a hit. Allow a nonliteral default
+only for a direct fresh literal receiver. Reject unknown spreads and
+unverified Hash dispatch.
+
+Of 151 screened returns, 15 reached a keyed read. Six failed the
+mutation guard, four the call shape, three receiver identity and two
+arity. No new proof or incorrect type found. Graph and 392-charge
+witness equal at 306, 212 below the optimistic 518. 1,003 tests passed.
+
+Next free experiment: verify existing dispatch across multiple exit
+paths. Removing all remaining method return dispatch gates in a
+counterfactual graph gives a ceiling of 374 vs 368 for fields and 364
+currently. The corresponding parameter bound is 362: the relaxation
+can tighten after edge removal, so differences are not guaranteed gains.
+Require exact occurrence identity and keep non-dispatch reviews.
