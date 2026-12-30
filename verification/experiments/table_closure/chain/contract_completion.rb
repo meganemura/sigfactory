@@ -7,6 +7,7 @@ module Chain
     def required_evidence = :contract_completion
 
     def completion_evidence = :terminal_chain
+    def intermediate_head?(type) = %w[::Array ::Hash ::Set ::Proc].include?(type)
 
     def proof(id)
       terms = super
@@ -37,7 +38,7 @@ module Chain
       result = info==0 ? resolve.call(@pins) : @pins.gem_contract(info.first,owner,side,node.name.to_s,&resolve)
       return unless Array===result
       types,sigs = result
-      return if types.empty? || types.any? { |t| !Graph.exact?(t) && !(intermediate && %w[::Array ::Hash ::Set ::Proc].include?(t)) }
+      return if types.empty? || types.any? { |t| !Graph.exact?(t) && !(intermediate && intermediate_head?(t)) }
       @needs.merge(%i[rbs fixed_definitions])
       @used.merge(sigs)
       events[@current] << (intermediate ? :inner_contract : :outer_contract)

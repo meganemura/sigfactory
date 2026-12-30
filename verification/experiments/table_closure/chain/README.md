@@ -12917,3 +12917,25 @@ Next compare constant-receiver calls (180, ceiling 565) with fields
 (118, 501). Test class-object flow through verified factory returns
 and singleton contracts. Keep class objects distinct from instances,
 reject unstable constants and require every possible dispatch.
+
+### 132. Class objects as intermediate receivers
+
+Carry a class object from a verified constant, class-side self, product
+signature or fixed singleton contract. Resolve its next call on the
+singleton chain, covering subclass objects and checking every union arm.
+Reject unstable names and unknown alternatives. Do not publish a class
+object as an instance type.
+
+180 screened returns. 56 attempted intermediate contracts and one
+resolved, but no verified singleton dispatch. First failures included
+57 definition mismatches, 16 storage failures, 15 absent concrete hosts
+and 13 unresolved constants. Identical 333 at 393 charges. Free ceiling
+565, gap 232. No new concrete result or finite receiver.
+
+Rounds 130–132 gained one symbolic result. Pivot to dependencies of
+the existing witnesses. Waiving 154 paid dispatch gates gives a bound
+of 392. Supplying 125 paid locations for free gives 483. Of these, 100
+have no current route. Choose the latter: trace from paid locations to
+verified origins across parameters, fields and returns, retaining all
+coverage obligations. Reject circular support and never let a paid
+location count as its own output.

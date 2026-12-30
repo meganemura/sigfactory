@@ -104,14 +104,18 @@ module Chain
         return invoke(type.delete_prefix("singleton(::").delete_suffix(")"),true,node,depth)
       end
       receiver_terms(recv,ctx).uniq.flat_map do |type|
-        throw :stop,:opaque_receiver unless String===type
-        next ["nil"] if type=="nil" && node.safe_navigation?
-        klass = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(type,type.delete_prefix("::"))
-        hosts = type=="bool" ? %w[TrueClass FalseClass] : @hosts.fetch(klass,[])
-        throw :stop,:host if hosts.empty?
-        @needs << :host_coverage
-        hosts.flat_map { |h| invoke(h,false,node,depth) }
+        dispatch_term(type,node,depth)
       end
+    end
+
+    def dispatch_term(type,node,depth)
+      throw :stop,:opaque_receiver unless String===type
+      return ["nil"] if type=="nil" && node.safe_navigation?
+      klass = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(type,type.delete_prefix("::"))
+      hosts = type=="bool" ? %w[TrueClass FalseClass] : @hosts.fetch(klass,[])
+      throw :stop,:host if hosts.empty?
+      @needs << :host_coverage
+      hosts.flat_map { |h| invoke(h,false,node,depth) }
     end
 
     def opaque_source?(_id) = false
