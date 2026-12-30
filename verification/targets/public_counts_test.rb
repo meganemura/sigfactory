@@ -6,6 +6,7 @@ require "minitest/autorun"
 require "open3"
 require "tmpdir"
 require_relative "numbers"
+require_relative "slots"
 require_relative "keep_runs"
 require_relative "run_folder"
 
