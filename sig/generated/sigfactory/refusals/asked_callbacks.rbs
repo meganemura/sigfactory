@@ -19,11 +19,28 @@ module Sigfactory
   # no def of it calls super, since a def below it could take the value away
   # first. A name that a text puts together from parts is not seen. No type stands on this.
   #
+  # The insert of a row has written its times (`created_at`), so a method that
+  # only callbacks behind an insert run reads them so too, unless a text may
+  # turn the times of the class off.
+  #
   # It is pure: the texts of the app and the names of the readers in, and for a
   # tree the places and what to write there out. It knows Prism and nothing of
   # Steep or files.
   class AskedCallbacks
     MACROS: Array[Symbol]
+
+    # What runs behind the insert of a row alone, and what the insert fills.
+    INSERTED: Array[Symbol]
+
+    TIMES: Array[String]
+
+    # The superclasses that say of a class that it has no callback of another.
+    TOP: Array[String]
+
+    # The class that another one stands below, as the text writes it.
+    ABOVE: Regexp
+
+    BELOW: Regexp
 
     # The calls on self, beside the readers, that change no column.
     STILL: Array[Symbol]
@@ -34,6 +51,8 @@ module Sigfactory
 
     CALLED: Regexp
 
+    @above: Set[String]
+
     @normalized: bool
 
     @defines: ^(String) -> bool
@@ -42,7 +61,9 @@ module Sigfactory
 
     @readers: Set[String]
 
-    @asked: Hash[Symbol, Array[String]]
+    @untimed: Set[String]?
+
+    @asked: Hash[Symbol, Array[[ String?, Array[String] ]]]
 
     # readers are the columns and associations of the models, and columns those
     # of them that answer `note?` too. defines says whether a text of the app
@@ -60,6 +81,19 @@ module Sigfactory
     def edits: (Prism::Node) -> Array[FilteredLists::place]
 
     private
+
+    # The classes that a text turns the times off for, by the constant's last
+    # name, or nil where it may be any.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[String]?
+    def untimed: (Array[String]) -> Set[String]?
+
+    # What every callback asks that may run the method of the class. A class
+    # right below the top one runs its own callbacks alone.
+    # @rbs name: Symbol
+    # @rbs owner: String?
+    # : (Symbol, String?) -> Array[String]
+    def asked_of: (Symbol, String?) -> Array[String]
 
     # Each read, and whether it stands in a block, which code may keep and run
     # behind a change that the text has further on.
@@ -89,12 +123,26 @@ module Sigfactory
     # : (Prism::Node?, String) -> bool
     def kept?: (Prism::Node?, String) -> bool
 
-    # What each callback asks, by the method that it runs. One with no
-    # condition, or with another, asks for nothing.
+    # What each callback asks, by the method that it runs, with the class it is
+    # on where that takes no callback of another. One with no condition, or with
+    # another, asks for nothing.
     # @rbs program: Prism::Node
-    # @rbs given: Hash[Symbol, Array[Array[String]]]
-    # : (Prism::Node, Hash[Symbol, Array[Array[String]]]) -> void
-    def callbacks: (Prism::Node, Hash[Symbol, Array[Array[String]]]) -> void
+    # @rbs owner: String?
+    # @rbs given: Hash[Symbol, Array[[String?, Array[String]]]]
+    # : (Prism::Node, String?, Hash[Symbol, Array[[String?, Array[String]]]]) -> void
+    def callbacks: (Prism::Node, String?, Hash[Symbol, Array[[ String?, Array[String] ]]]) -> void
+
+    # The times that the insert of a row of the class writes.
+    # @rbs owner: String?
+    # : (String?) -> Array[String]
+    def times: (String?) -> Array[String]
+
+    # Each node, with the class around it.
+    # @rbs program: Prism::Node
+    # @rbs owner: String?
+    # @rbs &block: (Prism::Node, String?) -> void
+    # : (Prism::Node, ?String?) { (Prism::Node, String?) -> void } -> void
+    def within: (Prism::Node, ?String?) { (Prism::Node, String?) -> void } -> void
 
     # @rbs options: Prism::KeywordHashNode
     # : (Prism::KeywordHashNode) -> Array[String]
@@ -131,9 +179,9 @@ module Sigfactory
     def reader: (String, bool) -> String?
 
     # @rbs program: Prism::Node
-    # @rbs &block: (Prism::DefNode) -> void
-    # : (Prism::Node) { (Prism::DefNode) -> void } -> void
-    def defs: (Prism::Node) { (Prism::DefNode) -> void } -> void
+    # @rbs &block: (Prism::DefNode, String?) -> void
+    # : (Prism::Node) { (Prism::DefNode, String?) -> void } -> void
+    def defs: (Prism::Node) { (Prism::DefNode, String?) -> void } -> void
 
     # Whether the def hands nothing on to one above it.
     # @rbs node: Prism::Node

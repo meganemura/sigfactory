@@ -11,6 +11,52 @@ Each run of [the Targets workflow](../.github/workflows/targets.yml) writes them
 - The numbers come from what the run already holds. `kpi.rb` runs nothing and writes nothing, so a kept run folder gives the same numbers again.
 - `health` holds the exit status of the run (`run`), of the gem on a copy of the target (`gem`), and of `renamable.rb` (`renamable`). Read it first: a group whose step failed is all `null`.
 
+## The three central numbers
+
+For now the work follows three numbers, read side by side, since each can be raised by spoiling another:
+a type that is wrong raises the first and lowers the second, and a check that reports everything raises the third and says little.
+
+| Number | What it asks | State |
+| --- | --- | --- |
+| [Coverage](#coverage) | Of all the values in the code, how many have a type? | 45.2% of 31,538 places over the four targets, by hand on 2026-12-30 with types from bodies |
+| [Truth](#truth) | Of the types written, how many hold when the application runs? | Defined; first runs by hand |
+| [Recall](#recall) | Of the real faults in the code, how many does `sigfactory check` report? | Defined; first measurement running |
+
+### Coverage
+
+Every place in the application's own code that makes, reads, or binds a value is counted: calls, reads of locals, instance variables, and constants, parameters, names a pattern or a multiple assignment binds, and literals.
+`scarp` lists the places from the text alone, before it looks at a type, so code that the checker skips is still counted ([its rules](https://github.com/meganemura/scarp/blob/main/docs/coverage.md)).
+
+- A place is `typed` where its type holds no `untyped`, `partial` where it says something and holds one (`Array[untyped]`), an `interface` where it names methods and no class, and `untyped` otherwise. Only `typed` counts in the share.
+- Literals and the names of classes are shown apart and never in the share, since the text alone says what each one is.
+- Two shares stand beside it: with class names counted (50.1% in the same run), and without any constant (44.8%).
+- Templates are counted apart, and so is each file that could not be read, with its reason.
+- A type can be wrong and still count here. That is what the second number is for.
+
+It is another count than [the type slots](#the-type-slots-slots), which are the declarations alone: a method's result, a parameter, an instance variable.
+
+### Truth
+
+One counted thing is a [type slot](#the-type-slots-slots) of the application's own code (a method's result, a parameter, or an instance variable) with a class or a value for its type.
+The application's tests run, and each value that reaches the slot is held to the type written there.
+
+- The denominator is the typed slots that a value reached. The numerator is those where every value was of the type, in full or as far as it could be asked: an `untyped` inside a type and an empty list settle nothing.
+- Shown apart, and never counted as right: slots that no value reached, slots where what came settles nothing, slots that only the tests' own objects broke, interfaces, and `void`.
+- Derived and hand-written types are counted apart.
+- A union with a member that no value was of counts as maybe too wide, never as an error.
+- No type is made from what was seen.
+
+It asks of slots, while coverage asks of every value, so the two shares have different denominators.
+
+### Recall
+
+Recall is measured by planting: one small mistake goes into a copy of the application, and it counts as found when `check` gives a finding that the unchanged application does not give, compared by file, kind, and message, without the line.
+
+- The denominator is the planted mistakes that change what the application does: an exception starts in its code (`raises`), or it does something else (`wrong`). The application's tests decide, and where they all pass, a reader who does not see the findings.
+- Shown apart and never in the share: changes that break nothing, changes that keep the application from loading, and ones that nobody could tell.
+- There are 16 kinds of mistake (names, arguments, nil, values mixed up), with the same number of places each, picked by a seed. The number claims no weight by how often a kind occurs. The share over `raises` alone and the average over the kinds stand beside it.
+- It has two values, for all findings and for confirmed findings alone, each with a 95% interval and the number of false findings beside it.
+
 ## A. Rename (`rename`)
 
 The share of the application's methods that tydy renames with sigfactory's signatures alone ([safe renames](goals.md#safe-renames)).
