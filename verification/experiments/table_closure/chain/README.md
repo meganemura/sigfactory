@@ -12106,3 +12106,22 @@ Next prioritize implicit calls with arguments (114, ceiling 475) over
 field reads (73, 433). Distinguish invocation hosts, argument evaluation
 and changes of self inside blocks. A field read alone cannot establish
 that all writers have been covered.
+
+### Round 93 — implicit receiver frames
+
+ImplicitFrames keeps dispatch on the execution host and reads arguments
+in the caller's frame, including a transparent forwarding relay. It
+rejects implicit sends inside potentially rebinding blocks and opaque
+splat coercions. Of 114 screened returns, 35 reached an implicit call,
+24 resolved a target and 10 encountered a keyword packet. No relay or
+literal splat completed a new proof. Identical graph and witness, 298
+against free ceiling 475.
+
+Rounds 91–93 gained zero. Move from callee interpretation to the
+existence and coverage of caller edges. Round 86 left 204 formal inputs
+without a definite caller (free ceiling 566), versus 99 with callers
+but no independently bounded actual (459). Among the former, 118 have
+mixed sites and 27 have no sites. Investigate a separate paid dispatch
+confirmation for an independently supported candidate while retaining
+every possible contributor and the entry coverage fee. Never turn a
+missing call into a value or assume a positive answer without evidence.
