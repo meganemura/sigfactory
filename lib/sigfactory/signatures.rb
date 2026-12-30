@@ -7497,13 +7497,19 @@ module Sigfactory
       # The route helpers of a test of a controller. It answers neither the
       # polymorphic routes nor main_app, which are no named route. One whose
       # name another method has is untyped: the test may have that method, and
-      # Rails answers the name where it has not.
+      # Rails answers the name where it has not. One that a class or a module
+      # of a test is known to answer itself is left out, since the module here
+      # would stand in front of that signature.
       #: () -> Array[String]
       def controller_test_routes
         return [] if @controller_tests.empty?
 
         tested = tested_routes.to_set
-        ["module ::#{ROUTE_TESTED}\n#{@facts.route_helpers.map { "  def #{Signatures.method_name(_1)}: #{tested.include?(_1) ? "(*untyped, **untyped) -> ::String" : UNTYPED_ROUTE}\n" }.join}end\n"]
+        others = @facts.route_helpers.reject { tested.include?(_1) }
+        owners = @controller_tests.flat_map { lineage([_1, TEST_CASE]) }.uniq - [POLYMORPHIC]
+        named = owners.flat_map { @ahead.fetch(_1, []).map(&:first) }.reject { _1.match?(MISSING) }
+        own = others.select { |route| named.any? { _1.match?(route) } || (owners - ROUTED_TESTS).any? { |owner| answers?(owner, :instance, route) } }.to_set
+        ["module ::#{ROUTE_TESTED}\n#{@facts.route_helpers.reject { own.include?(_1) }.map { "  def #{Signatures.method_name(_1)}: #{tested.include?(_1) ? "(*untyped, **untyped) -> ::String" : UNTYPED_ROUTE}\n" }.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's

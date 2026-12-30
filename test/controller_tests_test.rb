@@ -166,7 +166,9 @@ class ControllerTestsTest < Minitest::Test
     "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "untyped"],
     "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "untyped"],
     "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "untyped"],
-    "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "untyped"]
+    "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "untyped"],
+    # The test includes this one, whose own type stands.
+    "answered" => ["test/support/answered_place.rb", "module AnsweredPlace\n  def answered_path = 1\nend", "helper"]
   }.freeze
 
   def test_the_same_file_can_be_loaded_again_after_constant_replacement
@@ -217,8 +219,9 @@ class ControllerTestsTest < Minitest::Test
       routes = File.join(dir, "config/routes.rb")
       File.write(routes, File.read(routes).sub(/^end\s*\z/, "  draw(:places)\nend\n"))
       calls = PLACES.keys.map { "    #{_1}_path.pending?\n" }.join
-      write(dir, "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase\n  def test_places\n#{calls}  end\nend\n")
+      write(dir, "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase; include AnsweredPlace\n  def test_places\n#{calls}  end\nend\n")
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      write(dir, "sig/answered_place.rbs" => "module AnsweredPlace\n  def answered_path: () -> Integer\nend\n")
       check_places(dir)
       # The same with declarations that a person wrote. A class that only
       # these declare is the app's still, and one that a library defines is
