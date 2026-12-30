@@ -1756,6 +1756,12 @@ module Sigfactory
       end
     end
 
+    # Every place of the files that gives a value, by path, or nil where the
+    # checker lists none, as Steep does.
+    # @rbs _paths: Array[String]
+    #: (Array[String]) -> Hash[String, Array[ValueCoverage::Place]?]?
+    def values(_paths) = nil
+
     # The files as the calls JSON of a rename tool reads them: each file's
     # path, whether the checker read it, and each call with where it is,
     # the declarations it reached, and the types of its receiver and its

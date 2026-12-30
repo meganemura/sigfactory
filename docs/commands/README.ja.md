@@ -390,11 +390,18 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 
 ## `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]`
 
-検査対象ファイルについて、型の内訳、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
+検査対象ファイルについて、値のカバレッジ、型の内訳、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
 
 ```
 $ bundle exec sigfactory stats
-Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+Value coverage: 52.38% (22/42 places)
+  calls: 12 typed, 1 partial, 9 untyped
+  reads of locals: 5 typed, 1 interface, 5 untyped
+  parameters: 5 typed, 1 interface, 3 untyped
+  with the names of classes: 60.00% (30/50 places); without any constant: 52.38% (22/42 places)
+  not in the share, names of classes: 8 typed
+  not in the share, literals: 11 typed
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 declared places)
   results: 3 class or value, 0 interface, 2 void, 5 untyped
   parameters: 5 class or value, 1 interface, 0 void, 1 untyped
   instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
@@ -406,7 +413,25 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   scope: all checked files
 ```
 
+- **値のカバレッジ（Value coverage）**
+  コードの中で値を作る・読む・受け取るすべての箇所のうち、型が付いている割合です。
+  呼び出し、ローカル変数・インスタンス変数・定数の読み取り、引数などを数えます。
+  [中心となる 3 つの数字](../metrics.md#the-three-central-numbers) の 1 つ目です。
+  数える箇所は [scarp](https://github.com/meganemura/scarp/blob/main/docs/coverage.md) がコードの文面だけから決めるので、型検査器が読み飛ばしたコードも数に入ります。
+  - 割合に入るのは `typed` だけです。
+    `interface` はメソッドだけが分かっていてクラスが分からない型、`partial` は `Array[untyped]` のように中に `untyped` を含む型、`unchecked` は型検査器が型を持たない箇所です。
+    間違った型も `typed` に数えます。
+  - リテラルとクラス名は、文面だけで何か分かるので、割合に入れず別に表示します。
+    内訳の下の行に、クラス名を入れた割合と、定数をすべて除いた割合を表示します。
+  - 対象のファイルは「型の内訳」と同じです。
+    読めなかったファイルは名前を表示します。
+    テンプレートは数えず、その数だけを表示します。
+    型検査器が読むのはテンプレートから変換した Ruby で、誰も書いていないコードを含むためです。
+  - scarp 0.4.11 以降が必要で、Steep で検査しているときは `N/A` になります。
+    scarp をもう 1 回実行します。
+    `--json` では `value_coverage` に入ります。
 - **型の内訳（Types）**
+  宣言だけを、何回使われていても 1 回ずつ数えます。
   アプリのコードの戻り値・引数・インスタンス変数について、どこまで型が分かっているかを表示します。
   数え方は [`check` の最後の行](#最後の行の読み方) と同じです。
   `--json` では `types` に全体の `class_or_value`、`interface`、`void`、`untyped`、`total` が入り、`results`、`parameters`、`instance_variables` にそれぞれの内訳が入ります。
@@ -428,7 +453,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 - **オプション**
   `--json` は CI 向けに JSON オブジェクトを出力します。
   `--frozen` は `check --frozen` と同じく、コミット済みのシグネチャが今のアプリと合うかを確かめ、書き換えません。
-  `PATH` を渡すと、型カバレッジと呼び出しカバレッジの対象をそのファイルに絞ります。
+  `PATH` を渡すと、値のカバレッジ、型カバレッジ、呼び出しカバレッジの対象をそのファイルに絞ります。
 
 ## `sigfactory templates DIR` と `sigfactory checked DIR`
 

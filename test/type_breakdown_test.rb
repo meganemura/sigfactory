@@ -127,7 +127,7 @@ class TypeBreakdownTest < Minitest::Test
       types = JSON.parse(json).fetch("types")
       said = line[/places: ([^;\n]*)/, 1]
       assert_equal said, Sigfactory::TypeBreakdown.words(types.slice("class_or_value", "interface", "void", "untyped"))
-      assert text.start_with?("Types: #{said} (4 places)\n  results: "), text
+      assert_includes text, "Types: #{said} (4 declared places)\n  results: "
     end
   end
 end

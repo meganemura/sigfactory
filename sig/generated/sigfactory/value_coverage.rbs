@@ -1,0 +1,73 @@
+# Generated from lib/sigfactory/value_coverage.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: every place of the code that makes, reads, or binds a value, with
+  # the type the checker has there, in, how many have a type out, as
+  # `sigfactory stats` prints it. The checker lists the places from the text
+  # alone, so one that it skipped is counted too. TypeBreakdown counts the
+  # declarations: a method's result, a parameter, an instance variable. It
+  # knows neither a checker nor files.
+  module ValueCoverage
+    class Place < Data
+      attr_reader kind(): String
+
+      attr_reader state(): String
+
+      attr_reader type(): String?
+
+      def self.new: (String kind, String state, String? type) -> instance
+                  | (kind: String, state: String, type: String?) -> instance
+
+      def self.members: () -> [ :kind, :state, :type ]
+
+      def members: () -> [ :kind, :state, :type ]
+    end
+
+    CLASS_NAME: String
+
+    # The text alone says what these are, so counting them would raise the
+    # share and say nothing of the code. They are shown beside it.
+    APART: Hash[String, String]
+
+    # The words of each kind, in the order they are printed. A kind that is
+    # not here, as a newer checker may give, is counted and goes by its name.
+    KINDS: Hash[String, String]
+
+    # A state that is not here is counted as one the checker did not check.
+    STATES: Array[String]
+
+    UNSUPPORTED: String
+
+    # @rbs files: Hash[String, Array[Place]?]? -- nil for a file that could not be read, and for all where the checker lists no places
+    # @rbs templates: Integer -- how many templates the count leaves out
+    # : (Hash[String, Array[Place]?]?, ?templates: Integer) -> Hash[String, untyped]
+    def self.measure: (Hash[String, Array[Place]?]?, ?templates: Integer) -> Hash[String, untyped]
+
+    # @rbs report: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> String
+    def self.table: (Hash[String, untyped]) -> String
+
+    # The name of a class or a module is the constant whose value is that
+    # very class.
+    # @rbs place: Place
+    # : (Place) -> String
+    def self.kind: (Place) -> String
+
+    # An interface that says which methods a body asks for names no class.
+    # @rbs place: Place
+    # : (Place) -> String
+    def self.state: (Place) -> String
+
+    # @rbs rows: Array[Hash[String, Integer]]
+    # : (Array[Hash[String, Integer]]) -> Hash[String, untyped]
+    def self.share: (Array[Hash[String, Integer]]) -> Hash[String, untyped]
+
+    # @rbs row: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> String
+    def self.ratio: (Hash[String, untyped]) -> String
+
+    # @rbs row: Hash[String, Integer]
+    # : (Hash[String, Integer]) -> String
+    def self.words: (Hash[String, Integer]) -> String
+  end
+end

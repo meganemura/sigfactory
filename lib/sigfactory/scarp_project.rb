@@ -17,6 +17,7 @@ require_relative "declarations"
 require_relative "checker/declared_overloads"
 require_relative "checker/nil_arguments"
 require_relative "trees"
+require_relative "value_coverage"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -979,6 +980,23 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # Every place of the files that gives a value, with its type. An untyped
+    # branch counts here as it does in the rounds (`--exact-joins`), so this
+    # is a run of its own. The flags that go beyond Steep stay out: a number
+    # that hung on them would say something else on another machine.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> Hash[String, Array[ValueCoverage::Place]?]?
+    def values(paths)
+      return unless self.class.flags.include?("--values") && self.class.exact_joins_supported?
+
+      changed, = checked_inputs
+      args = %w[check --format=json --values --exact-joins]
+      args << "--validate=skip" if self.class.skipping_supported?
+      args << "--with-fixes" if self.class.with_fixes_supported?
+      read = JSON.parse(check_text(changed, args)).fetch("files").to_h { [_1.fetch("path"), _1["values"]] } #: Hash[String, Array[Hash[String, untyped]]?]
+      paths.to_h { |path| [path, read[path]&.map { ValueCoverage::Place.new(kind: _1.fetch("kind"), state: _1.fetch("state"), type: _1["type"]) }] }
     end
 
     # This project where scarp prints results with the facts the rounds
