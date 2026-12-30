@@ -20,15 +20,13 @@ module Sigfactory
   # no class but Object, so RBS can give the module no self type, and the
   # checker refuses `image_tag` in a def that only a view ever calls.
   #
-  # A def gets one of three notes. Where a call on the class and one on a
-  # view may reach it, self is a union of every class that holds the module
-  # and of the view: the checker answers a call on a union only where each
-  # member answers it, so `image_tag` there stays refused, as it fails on the
-  # controller. Where nothing outside the views names the def, self is the
-  # view alone. Where only the class does, as a callback that redirects, self
-  # is the classes alone.
+  # A def gets one of two notes. Where a call on the class may reach it,
+  # self is a union of every class that holds the module and of the view:
+  # the checker answers a call on a union only where each member answers
+  # it, so `image_tag` there stays refused, as it fails on the controller.
+  # Where nothing outside the views names the def, self is the view alone.
   #
-  # The last two say that no call was missed, so they are asked by the
+  # The second note says that no call was missed, so it is asked by the
   # name and not by a list of ways to call: any mention of the name that is
   # not a call with no receiver in code that runs on a view counts as a
   # call on the class. So does a call by a computed name that may land on
@@ -49,10 +47,8 @@ module Sigfactory
     # ancestors. methods holds each instance method by name, with its
     # parameters. selves are the classes and modules whose own code may run
     # on an object of a holder: a holder, what inherits from it, and what
-    # each of those has among its ancestors. own are the classes whose every
-    # object holds the module, and records the models: an object of either
-    # stands for no view, as one that delegates may. called are the names a
-    # library may call on a holder.
+    # each of those has among its ancestors. called are the names a library
+    # may call on a holder.
     Mixed = Data.define(
       :name, #: String
       :view, #: String
@@ -60,8 +56,6 @@ module Sigfactory
       :mixers, #: Set[String]
       :methods, #: Hash[String, Array[Facts::Parameter]]
       :selves, #: Set[String]
-      :own, #: Set[String]
-      :records, #: Set[String]
       :called #: Set[String]
     )
 
@@ -89,21 +83,17 @@ module Sigfactory
 
     # A call by a name the text does not give: the class it is written in
     # when it runs on self there, nil for any other receiver, how many
-    # arguments the method gets, nil when that is not plain, and what it runs
-    # on: :any object, a :view, or a :mailer.
+    # arguments the method gets, nil when that is not plain, and whether it is
+    # Devise's line, which runs a method on a mailer.
     Computed = Data.define(
       :owner, #: String?
       :passes, #: Integer?
-      :on #: Symbol
+      :mail #: bool
     )
 
-    # The calls in a class body whose symbols name methods that Rails runs on
-    # an object of that class.
-    CALLBACKS = /\A(?:prepend_|append_|skip_)?(?:before|after|around)_[a-z_]+\z/ #: Regexp
-
-    # The class above every mailer. A call on a mailer's class runs a method
-    # of an object of it.
-    MAILER = "ActionMailer::Base" #: String
+    # What stands above a mailer, by name, as a gem's own mailer may. A call on
+    # a mailer's class runs a method of an object of it.
+    MAILER = /\AActionMailer::Base\z|Mailer\z/ #: Regexp
 
     # The ways to name a method whose name a computed argument may hold.
     # ComputedNames knows the others, such as a block value and a fold.
@@ -153,11 +143,11 @@ module Sigfactory
       # @rbs @handed: Set[String]
       # @rbs @added: Hash[String, Set[String]]
       # @rbs @defs: Array[[String, String, Prism::DefNode]]
-      # @rbs @viewed: Set[String]
-      # @rbs @mails: Set[Integer]
       # @rbs @open: bool
-      # @rbs @ran: Set[String]
+      # @rbs @ran: Array[String]
       # @rbs @held: HeldConstants
+      # @rbs @own: Hash[String, Array[String]]
+      # @rbs @mails: Set[Integer]
       # @rbs @mailer: bool
       # @rbs @names: ComputedNames
 
@@ -173,10 +163,6 @@ module Sigfactory
         @views = views
         @known = known
         @outside = routes.to_set(&:action)
-        @viewed = Set.new
-        @mails = Set.new
-        @ran = Set.new
-        @mailer = true
         @within = Hash.new { |all, key| all[key] = Set.new }
         @computed = []
         @handed = Set.new
@@ -187,15 +173,18 @@ module Sigfactory
         code = (texts.checked.to_a + texts.others.to_a).reject { |path, _| HelperSelf.test?(path) }.to_h
         @open = routes.any? { OPEN_ROUTES.include?(_1.reason) }
         trees = code.each_value.map { Trees.parse(_1).value }
-        trees.each { @ran.merge(RouteReach.run_directly(_1)) }
+        @ran = trees.flat_map { RouteReach.run_directly(_1) }.uniq
         @held = HeldConstants.new(trees)
+        @own = Hash.new { |all, last| all[last] = [] }
+        trees.each { classes(_1, nil) }
+        @mails = Set.new
+        @mailer = true
       end
 
       #: () -> Array[Note]
       def notes
         read
-        reached = reach(false)
-        viewed = reach(true)
+        reached = reach
         @defs.filter_map do |path, owner, node|
           mixed = @modules.fetch(owner)
           next if @handed.include?(owner) || (mixed.holders.empty? && @added[owner].empty?)
@@ -204,10 +193,7 @@ module Sigfactory
           name = node.name.to_s
           alone = !reached.include?([owner, name])
           holders = mixed.holders.map { "::#{_1}" } + (@added[owner].to_a - mixed.holders).sort.map { "(::#{_1} & ::#{owner})" }
-          type = if alone then mixed.view
-                 elsif viewed.include?([owner, name]) then [*holders, "(#{mixed.view})"].join(" | ")
-                 else holders.join(" | ")
-                 end
+          type = alone ? mixed.view : [*holders, "(#{mixed.view})"].join(" | ")
           Note.new(path:, line:, owner:, method: name, type:, alone:)
         end
       end
@@ -240,19 +226,18 @@ module Sigfactory
         # A name computed another way than by a send may be any, on any
         # object. A test calls nothing on a class of the app.
         @names.places(tree).each { any } unless kind == :test
-        walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, rebound: kind == :run, callback: false))
+        walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, rebound: kind == :run))
         @mails = outer
       end
 
-      # The defs a call on an object of a holder may reach, or with view a
-      # call on a view, by module and name. A def that is reached reaches what
-      # it calls with no receiver.
-      #: (bool) -> Set[[String, String]]
-      def reach(view)
+      # The defs a call on an object of a holder may reach, by module and
+      # name. A def that is reached reaches what it calls with no receiver.
+      #: () -> Set[[String, String]]
+      def reach
         all = @modules.values.flat_map { |mixed| mixed.methods.keys.map { [mixed, _1] } } #: Array[[Mixed, String]]
-        reached = all.select { |mixed, name| (!view && every?(mixed)) || mixed.called.include?(name) || computed?(mixed, name, view) }.to_set { |mixed, name| [mixed.name, name] } #: Set[[String, String]]
+        reached = all.select { |mixed, name| every?(mixed) || mixed.called.include?(name) || computed?(mixed, name) }.to_set { |mixed, name| [mixed.name, name] } #: Set[[String, String]]
         keys = all.map { |mixed, name| [mixed.name, name] } #: Array[[String, String]]
-        names = (view ? @viewed : @outside).dup
+        names = @outside.dup
         reached.each { names.merge(@within[_1]) }
         loop do
           fresh = keys.select { |key| names.include?(key.last) && reached.add?(key) }
@@ -262,27 +247,42 @@ module Sigfactory
         end
       end
 
+      # The classes that a text opens, by the last part of their names.
+      # @rbs node: Prism::Node
+      # @rbs around: String?
+      #: (Prism::Node, String?) -> void
+      def classes(node, around)
+        if node.is_a?(Prism::ClassNode)
+          around = [around, node.constant_path.slice.delete_prefix("::")].compact.join("::")
+          @own[around.split("::").last.to_s] << around
+        elsif node.is_a?(Prism::ModuleNode) then around = [around, node.constant_path.slice.delete_prefix("::")].compact.join("::")
+        end
+        node.compact_child_nodes.each { classes(_1, around) }
+      end
+
       # Whether a request, or code that starts one by itself, may run any
       # method of a holder as an action. Such code names the class, or a
-      # constant that a text writes, which may hold it.
+      # constant that a text writes, which may hold it. A class of the texts
+      # that the booted app does not hold may inherit from a holder. Any other
+      # name is a library's own.
       #: (Mixed) -> bool
       def every?(mixed)
         @open || @ran.any? do |written|
           last = written.split("::").last.to_s
-          @held.held?(written) || @held.writes.key?(last) || mixed.selves.any? { _1.split("::").last == last }
+          @held.held?(written) || @held.writes.key?(last) || @own.fetch(last, []).any? { !@known.(_1) } || mixed.selves.any? { _1.split("::").last == last }
         end
       end
 
       # Whether a call by a computed name may run the method on an object
-      # of a holder, or with view on a view.
-      #: (Mixed, String, bool) -> bool
-      def computed?(mixed, name, view)
+      # of a holder.
+      #: (Mixed, String) -> bool
+      def computed?(mixed, name)
         method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name], above: [], unfollowed: {}, unasked: nil, stops: nil, mixed: false)
         @computed.any? do |call|
+          next false if call.mail && @mailer && mixed.selves.none?(MAILER)
+
           owner = call.owner
-          next false if call.on == :mailer && @mailer && (view || !mixed.selves.include?(MAILER))
-          next false if call.on == :view && !view
-          next false if owner && @known.(owner) && (view ? mixed.own.include?(owner) || mixed.records.include?(owner) : !mixed.selves.include?(owner))
+          next false if owner && @known.(owner) && !mixed.selves.include?(owner)
 
           Parameters.accepts?(method, call.passes)
         end
@@ -291,38 +291,20 @@ module Sigfactory
       # Every word of a text that gives no Ruby.
       #: (String) -> void
       def words(text)
-        text.scan(/[a-zA-Z_][a-zA-Z0-9_]*[?!]?/) { |word| both(word.to_s) }
+        text.scan(/[a-zA-Z_][a-zA-Z0-9_]*[?!]?/) { |word| @outside << word.to_s }
         @modules.each_key { |name| @handed << name if text.include?(name.split("::").last.to_s) }
       end
 
-      # A name that a class and a view may both be asked.
-      #: (String) -> void
-      def both(name)
-        @outside << name
-        @viewed << name
-      end
-
-      # A name that code of a class asks of its own object. An object of a
-      # class that is no holder may stand for a view, as a SimpleDelegator
-      # over one does, and so may one that has a module of a holder.
-      #: (String, String?) -> void
-      def asked(name, owner)
-        @outside << name
-        @viewed << name unless owner && @modules.each_value.select { _1.methods.key?(name) }.all? { _1.own.include?(owner) || _1.records.include?(owner) }
-      end
-
       # Where a node stands: its file, whether a request runs that code,
-      # the class or module around it, the def's name, whether a block around
-      # it, or a string, runs on another self, and whether it is an argument
-      # of a callback of the class around it.
+      # the class or module around it, the def's name, and
+      # whether a block around it, or a string, runs on another self.
       Place = Data.define(
         :path, #: String
         :kind, #: Symbol
         :checked, #: bool
         :nesting, #: Array[String]
         :method, #: String?
-        :rebound, #: bool
-        :callback #: bool
+        :rebound #: bool
       )
 
       class Place
@@ -349,20 +331,15 @@ module Sigfactory
         when Prism::AssocNode
           # The key of a hash or a keyword calls nothing.
           walk(node.key, place) unless node.key.is_a?(Prism::SymbolNode)
-          key = node.key
-          template(node.value, place) if key.is_a?(Prism::SymbolNode) && key.unescaped == "inline"
           walk(node.value, place)
           return
         when Prism::SymbolNode, Prism::StringNode
           return if place.kind == :test
 
+          @outside << node.unescaped
           @mailer = false if node.unescaped == "devise_mailer"
-          place.callback ? asked(node.unescaped, place.owner) : both(node.unescaped)
           hand(node.unescaped)
-          template(node, place) if node.unescaped.include?("<%")
           any if ELSEWHERE.include?(node.unescaped)
-        when Prism::InterpolatedStringNode
-          template(node, place) if node.slice.include?("<%")
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           hand(node.slice.delete_prefix("::"))
           # `ERB.new` is read where it is called.
@@ -370,20 +347,10 @@ module Sigfactory
           walk(node.parent, place) if node.is_a?(Prism::ConstantPathNode) && node.parent && !constant?(node.parent)
           return
         when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
-          both(node.read_name.to_s)
-          both(node.write_name.to_s)
+          @outside << node.read_name.to_s << node.write_name.to_s
         when Prism::CallNode then return called(node, place)
-        when Prism::LambdaNode then place = place.with(callback: false)
         end
         node.compact_child_nodes.each { walk(_1, place) }
-      end
-
-      # A template that a text holds: a view runs what its words say.
-      # @rbs node: Prism::Node
-      # @rbs place: Place
-      #: (Prism::Node, Place) -> void
-      def template(node, place)
-        Trees.nodes(node).each { words(_1.unescaped) if _1.is_a?(Prism::StringNode) } unless place.kind == :test
       end
 
       # @rbs node: Prism::DefNode
@@ -392,13 +359,14 @@ module Sigfactory
       def define(node, place)
         name = node.name.to_s
         owner = place.owner
+        # The app's own method may give an object of any class.
         @mailer = false if name == "devise_mailer"
         if owner && @modules.key?(owner) && node.receiver.nil? && place.method.nil?
           @defs << [place.path, owner, node] if place.checked
         elsif place.kind != :test
           # A def of the name elsewhere may stand ahead of the module's and
           # reach it with super.
-          asked(name, owner)
+          @outside << name
         end
         place = place.with(method: node.receiver ? "self.#{name}" : name, rebound: place.rebound || !place.method.nil?)
         node.compact_child_nodes.each { walk(_1, place) }
@@ -408,15 +376,13 @@ module Sigfactory
       # @rbs place: Place
       #: (Prism::CallNode, Place) -> void
       def called(node, place)
-        place = place.with(callback: false)
         receiver = node.receiver
         own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
         mention(node.name.to_s, own, receiver, place)
         by_name(node, own, place)
         mixes(node, place)
         walk(receiver, place) if receiver && !(constant?(receiver) && !OPENS.include?(node.name))
-        given = callback?(node, place) ? place.with(callback: true) : place
-        node.arguments&.arguments&.each { walk(_1, given) unless mixed_in?(node, _1, place) }
+        node.arguments&.arguments&.each { walk(_1, place) unless mixed_in?(node, _1, place) }
         body = node.block or return
         # The block of instance_eval runs on another self, and so does one
         # that is made a method of another object.
@@ -425,17 +391,6 @@ module Sigfactory
         # A block written elsewhere may call any name there.
         any if away && body.is_a?(Prism::BlockArgumentNode) && !body.expression.is_a?(Prism::SymbolNode) && place.kind != :test
         walk(body, place)
-      end
-
-      # Whether the call is a callback macro in the body of a class or module
-      # that no view mixes in.
-      # @rbs node: Prism::CallNode
-      # @rbs place: Place
-      #: (Prism::CallNode, Place) -> bool
-      def callback?(node, place)
-        owner = place.owner
-        node.receiver.nil? && node.name.match?(CALLBACKS) && place.kind == :code && place.method.nil? && !place.rebound && !owner.nil? &&
-          !@views.include?(owner) && !@modules.key?(owner)
       end
 
       # @rbs name: String
@@ -447,12 +402,11 @@ module Sigfactory
         return if place.kind == :test
 
         owner = place.owner
-        if !own || place.rebound then both(name)
-        elsif place.kind == :view && owner.nil? then @viewed << name
-        elsif owner.nil? || place.method.nil? || place.method.to_s.start_with?("self.") then both(name)
+        if !own || place.rebound then @outside << name
+        elsif place.kind == :view && owner.nil? then nil
+        elsif owner.nil? || place.method.nil? || place.method.to_s.start_with?("self.") then @outside << name
         elsif @modules.key?(owner) then @within[[owner, place.method.to_s]] << name
-        elsif @views.include?(owner) then @viewed << name
-        else asked(name, owner)
+        elsif !@views.include?(owner) then @outside << name
         end
       end
 
@@ -478,11 +432,11 @@ module Sigfactory
         return if named?(named)
 
         # A view runs its own computed names on itself.
-        on = own && !place.rebound && (place.kind == :view || @views.include?(place.owner.to_s)) ? :view : :any
-        on = :mailer if @mails.include?(node.location.start_offset)
+        return if own && !place.rebound && (place.kind == :view || @views.include?(place.owner.to_s))
+
         plain = (ClosedWorld::SENDS + ClosedWorld::TRIES).include?(node.name) && !named.is_a?(Prism::SymbolNode) && !named.is_a?(Prism::StringNode) &&
                 given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-        @computed << Computed.new(owner: own && !place.rebound && on == :any ? place.owner : nil, passes: plain ? given.size - 1 : nil, on:)
+        @computed << Computed.new(owner: own && !place.rebound ? place.owner : nil, passes: plain ? given.size - 1 : nil, mail: @mails.include?(node.location.start_offset))
       end
 
       # A string that runs as Ruby: the code it spells, on a self the text
@@ -502,7 +456,7 @@ module Sigfactory
       # Counts a call by any name on any object.
       #: () -> void
       def any
-        @computed << Computed.new(owner: nil, passes: nil, on: :any)
+        @computed << Computed.new(owner: nil, passes: nil, mail: false)
       end
 
       # Whether the node spells a method's name, and not that of another

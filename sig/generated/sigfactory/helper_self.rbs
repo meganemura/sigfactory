@@ -6,15 +6,13 @@ module Sigfactory
   # no class but Object, so RBS can give the module no self type, and the
   # checker refuses `image_tag` in a def that only a view ever calls.
   #
-  # A def gets one of three notes. Where a call on the class and one on a
-  # view may reach it, self is a union of every class that holds the module
-  # and of the view: the checker answers a call on a union only where each
-  # member answers it, so `image_tag` there stays refused, as it fails on the
-  # controller. Where nothing outside the views names the def, self is the
-  # view alone. Where only the class does, as a callback that redirects, self
-  # is the classes alone.
+  # A def gets one of two notes. Where a call on the class may reach it,
+  # self is a union of every class that holds the module and of the view:
+  # the checker answers a call on a union only where each member answers
+  # it, so `image_tag` there stays refused, as it fails on the controller.
+  # Where nothing outside the views names the def, self is the view alone.
   #
-  # The last two say that no call was missed, so they are asked by the
+  # The second note says that no call was missed, so it is asked by the
   # name and not by a list of ways to call: any mention of the name that is
   # not a call with no receiver in code that runs on a view counts as a
   # call on the class. So does a call by a computed name that may land on
@@ -35,10 +33,8 @@ module Sigfactory
     # ancestors. methods holds each instance method by name, with its
     # parameters. selves are the classes and modules whose own code may run
     # on an object of a holder: a holder, what inherits from it, and what
-    # each of those has among its ancestors. own are the classes whose every
-    # object holds the module, and records the models: an object of either
-    # stands for no view, as one that delegates may. called are the names a
-    # library may call on a holder.
+    # each of those has among its ancestors. called are the names a library
+    # may call on a holder.
     class Mixed < Data
       attr_reader name(): String
 
@@ -52,18 +48,14 @@ module Sigfactory
 
       attr_reader selves(): Set[String]
 
-      attr_reader own(): Set[String]
-
-      attr_reader records(): Set[String]
-
       attr_reader called(): Set[String]
 
-      def self.new: (String name, String view, Array[String] holders, Set[String] mixers, Hash[String, Array[Facts::Parameter]] methods, Set[String] selves, Set[String] own, Set[String] records, Set[String] called) -> instance
-                  | (name: String, view: String, holders: Array[String], mixers: Set[String], methods: Hash[String, Array[Facts::Parameter]], selves: Set[String], own: Set[String], records: Set[String], called: Set[String]) -> instance
+      def self.new: (String name, String view, Array[String] holders, Set[String] mixers, Hash[String, Array[Facts::Parameter]] methods, Set[String] selves, Set[String] called) -> instance
+                  | (name: String, view: String, holders: Array[String], mixers: Set[String], methods: Hash[String, Array[Facts::Parameter]], selves: Set[String], called: Set[String]) -> instance
 
-      def self.members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :own, :records, :called ]
+      def self.members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :called ]
 
-      def members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :own, :records, :called ]
+      def members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :called ]
     end
 
     # A note for the checker: at the end of a line of a def, the type of
@@ -112,30 +104,26 @@ module Sigfactory
 
     # A call by a name the text does not give: the class it is written in
     # when it runs on self there, nil for any other receiver, how many
-    # arguments the method gets, nil when that is not plain, and what it runs
-    # on: :any object, a :view, or a :mailer.
+    # arguments the method gets, nil when that is not plain, and whether it is
+    # Devise's line, which runs a method on a mailer.
     class Computed < Data
       attr_reader owner(): String?
 
       attr_reader passes(): Integer?
 
-      attr_reader on(): Symbol
+      attr_reader mail(): bool
 
-      def self.new: (String? owner, Integer? passes, Symbol on) -> instance
-                  | (owner: String?, passes: Integer?, on: Symbol) -> instance
+      def self.new: (String? owner, Integer? passes, bool mail) -> instance
+                  | (owner: String?, passes: Integer?, mail: bool) -> instance
 
-      def self.members: () -> [ :owner, :passes, :on ]
+      def self.members: () -> [ :owner, :passes, :mail ]
 
-      def members: () -> [ :owner, :passes, :on ]
+      def members: () -> [ :owner, :passes, :mail ]
     end
 
-    # The calls in a class body whose symbols name methods that Rails runs on
-    # an object of that class.
-    CALLBACKS: Regexp
-
-    # The class above every mailer. A call on a mailer's class runs a method
-    # of an object of it.
-    MAILER: String
+    # What stands above a mailer, by name, as a gem's own mailer may. A call on
+    # a mailer's class runs a method of an object of it.
+    MAILER: Regexp
 
     # The ways to name a method whose name a computed argument may hold.
     # ComputedNames knows the others, such as a block value and a fold.
@@ -191,15 +179,15 @@ module Sigfactory
 
       @defs: Array[[ String, String, Prism::DefNode ]]
 
-      @viewed: Set[String]
-
-      @mails: Set[Integer]
-
       @open: bool
 
-      @ran: Set[String]
+      @ran: Array[String]
 
       @held: HeldConstants
+
+      @own: Hash[String, Array[String]]
+
+      @mails: Set[Integer]
 
       @mailer: bool
 
@@ -229,41 +217,37 @@ module Sigfactory
       # : (Prism::Node, String, String, Symbol, ?checked: bool) -> void
       def start: (Prism::Node, String, String, Symbol, ?checked: bool) -> void
 
-      # The defs a call on an object of a holder may reach, or with view a
-      # call on a view, by module and name. A def that is reached reaches what
-      # it calls with no receiver.
-      # : (bool) -> Set[[String, String]]
-      def reach: (bool) -> Set[[ String, String ]]
+      # The defs a call on an object of a holder may reach, by module and
+      # name. A def that is reached reaches what it calls with no receiver.
+      # : () -> Set[[String, String]]
+      def reach: () -> Set[[ String, String ]]
+
+      # The classes that a text opens, by the last part of their names.
+      # @rbs node: Prism::Node
+      # @rbs around: String?
+      # : (Prism::Node, String?) -> void
+      def classes: (Prism::Node, String?) -> void
 
       # Whether a request, or code that starts one by itself, may run any
       # method of a holder as an action. Such code names the class, or a
-      # constant that a text writes, which may hold it.
+      # constant that a text writes, which may hold it. A class of the texts
+      # that the booted app does not hold may inherit from a holder. Any other
+      # name is a library's own.
       # : (Mixed) -> bool
       def every?: (Mixed) -> bool
 
       # Whether a call by a computed name may run the method on an object
-      # of a holder, or with view on a view.
-      # : (Mixed, String, bool) -> bool
-      def computed?: (Mixed, String, bool) -> bool
+      # of a holder.
+      # : (Mixed, String) -> bool
+      def computed?: (Mixed, String) -> bool
 
       # Every word of a text that gives no Ruby.
       # : (String) -> void
       def words: (String) -> void
 
-      # A name that a class and a view may both be asked.
-      # : (String) -> void
-      def both: (String) -> void
-
-      # A name that code of a class asks of its own object. An object of a
-      # class that is no holder may stand for a view, as a SimpleDelegator
-      # over one does, and so may one that has a module of a holder.
-      # : (String, String?) -> void
-      def asked: (String, String?) -> void
-
       # Where a node stands: its file, whether a request runs that code,
-      # the class or module around it, the def's name, whether a block around
-      # it, or a string, runs on another self, and whether it is an argument
-      # of a callback of the class around it.
+      # the class or module around it, the def's name, and
+      # whether a block around it, or a string, runs on another self.
       class Place < Data
         attr_reader path(): String
 
@@ -277,14 +261,12 @@ module Sigfactory
 
         attr_reader rebound(): bool
 
-        attr_reader callback(): bool
+        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, bool rebound) -> instance
+                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, rebound: bool) -> instance
 
-        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, bool rebound, bool callback) -> instance
-                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, rebound: bool, callback: bool) -> instance
+        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
 
-        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound, :callback ]
-
-        def members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound, :callback ]
+        def members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
       end
 
       class Place
@@ -297,12 +279,6 @@ module Sigfactory
       # : (Prism::Node, Place) -> void
       def walk: (Prism::Node, Place) -> void
 
-      # A template that a text holds: a view runs what its words say.
-      # @rbs node: Prism::Node
-      # @rbs place: Place
-      # : (Prism::Node, Place) -> void
-      def template: (Prism::Node, Place) -> void
-
       # @rbs node: Prism::DefNode
       # @rbs place: Place
       # : (Prism::DefNode, Place) -> void
@@ -312,13 +288,6 @@ module Sigfactory
       # @rbs place: Place
       # : (Prism::CallNode, Place) -> void
       def called: (Prism::CallNode, Place) -> void
-
-      # Whether the call is a callback macro in the body of a class or module
-      # that no view mixes in.
-      # @rbs node: Prism::CallNode
-      # @rbs place: Place
-      # : (Prism::CallNode, Place) -> bool
-      def callback?: (Prism::CallNode, Place) -> bool
 
       # @rbs name: String
       # @rbs own: bool

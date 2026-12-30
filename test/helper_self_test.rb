@@ -25,7 +25,7 @@ class HelperSelfTest < Minitest::Test
     mixed = Reading::Mixed.new(
       name: "PriceHelper", view: VIEW, holders:, mixers: Set["OrdersController", "PaidController"],
       methods: Prism.parse(helper).value.statements.body.first.body.body.grep(Prism::DefNode).to_h { [_1.name.to_s, parameters] },
-      selves: selves.to_set, own: Set["OrdersController", "PaidController"], records: Set["Order"], called: called.to_set
+      selves: selves.to_set, called: called.to_set
     )
     texts = Reading::Texts.new(checked: { "app/helpers/price_helper.rb" => helper, **ruby }, others:, views:, unread:)
     known = %w[OrdersController PaidController ApplicationController Order PriceHelper LineHelper Gem::Builder]
@@ -60,46 +60,14 @@ class HelperSelfTest < Minitest::Test
     ].each { |line| assert_equal({ "price_tag" => BOTH }, selves(in_controller(line)), line) }
   end
 
-  # A def that views never name runs on the class alone, where a call that
-  # only a controller answers, as redirect_to, is right.
-  def test_a_def_that_only_the_class_reaches_runs_there
-    none = { "app/views/a.html.erb" => "link_to(1)" }
-    helper = "module PriceHelper\n  def price_tag(cents)\n    away(cents)\n  end\n\n  def away(cents)\n    redirect_to(cents)\n  end\nend\n"
-    ["def show = price_tag(1)", "before_action :price_tag", "after_action :other, if: :price_tag", "def price_tag(cents) = super"].each do |line|
-      assert_equal({ "price_tag" => "::OrdersController", "away" => "::OrdersController" }, selves(in_controller(line), helper:, views: none), line)
-    end
-    # Each of these may run it on a view too.
-    [
-      "helper_method :price_tag", "def show = helpers.price_tag(1)", "def show = view_context.send(name, 1)", "before_action -> { helpers.send(:price_tag, 1) }",
-      "before_action { helpers.send(:price_tag, 1) }", "after_action(helpers.method(:price_tag))", "def show = send(:price_tag, 1)"
-    ].each { |line| assert_equal({ "price_tag" => BOTH, "away" => BOTH }, selves(in_controller(line), helper:, views: none), line) }
-    ["away(1)", "send(name, 1)", "helpers.away(1)"].each do |line|
-      assert_equal BOTH, selves(in_controller("def show = price_tag(1)"), helper:, views: { "app/views/a.html.erb" => line }).fetch("away"), line
-    end
-    # A class that is no holder may stand for a view, and a helper runs in one.
-    called = in_controller("def show = price_tag(1)")
-    ["price_tag(1)", "public_send(name, 1)"].each do |line|
-      ["Row < SimpleDelegator", "ApplicationController"].each do |name|
-        assert_equal BOTH, selves({ **called, "app/models/row.rb" => "class #{name}\n  def show(name) = #{line}\nend\n" }, helper:, views: none).fetch("price_tag"), "#{name}: #{line}"
-      end
-      # A model delegates to no view.
-      assert_equal "::OrdersController", selves({ **called, "app/models/order.rb" => "class Order\n  def show(name) = #{line}\nend\n" }, helper:, views: none).fetch("price_tag"), line
-    end
-    # A template written in the code runs in a view.
-    ["render(inline: \"<%= price_tag(1) %>\")", "render(inline: \"= price_tag(1)\", type: :haml)", "PAGE = \"<%= \#{ONE}price_tag(1) %>\""].each do |line|
-      assert_equal BOTH, selves(in_controller("def show = price_tag(1)\n  #{line.start_with?("PAGE") ? line : "def note = #{line}"}"), helper:, views: none).fetch("price_tag"), line
-    end
-    line = { "app/helpers/line_helper.rb" => "module LineHelper\n  def line = price_tag(1)\nend\n" }
-    assert_equal BOTH, selves({ **in_controller("def show = price_tag(1)"), **line }, helper:, views: none).fetch("price_tag")
-  end
-
   # Code that runs an action by itself names the controller's class.
   def test_code_that_runs_an_action_reaches_the_class_it_names
     run = ->(line) { selves(others: { "config/initializers/a.rb" => line }).fetch("price_tag") }
     ["OrdersController.action(name)", "::OrdersController.new.process(name)", "PaidController.dispatch(name, request, response)", "Held = OrdersController\nHeld.action(name)", "Held ||= OrdersController\nHeld.action(name)",
      "Front::HELD = OrdersController\nFront::HELD.action(name)", "HELD, B = OrdersController, 1\nHELD.action(name)", "Object.const_set(:HELD, OrdersController)\nHELD.action(name)",
-     "HELD = Class.new(OrdersController)\nHELD.action(name)"].each { |line| assert_equal BOTH, run.(line), line }
-    ["Gem::Processor.new(controller, context).process", "Printer.dispatch(job)"].each { |line| assert_equal VIEW, run.(line), line }
+     "HELD = Class.new(OrdersController)\nHELD.action(name)",
+     "class Probe < OrdersController\nend\nProbe.action(name)"].each { |line| assert_equal BOTH, run.(line), line }
+    ["Gem::Processor.new(controller, context).process", "Printer.dispatch(job)", "class Order\nend\nOrder.new.process"].each { |line| assert_equal VIEW, run.(line), line }
   end
 
   # Devise's line runs a method on a mailer, whatever the name.
@@ -107,6 +75,7 @@ class HelperSelfTest < Minitest::Test
     line = { "app/models/order.rb" => "# A note.\nclass Order\n  def send_mail(name, *args) = devise_mailer.send(name, self, *args)\nend\n" }
     assert_equal({ "price_tag" => VIEW }, selves(line))
     assert_equal({ "price_tag" => BOTH }, selves(line, selves: ["OrdersController", "ActionMailer::Base"]))
+    assert_equal({ "price_tag" => BOTH }, selves(line, selves: ["OrdersController", "Gem::Mailer"]))
     assert_equal({ "price_tag" => BOTH }, selves(line.transform_values { _1.sub("devise_mailer.", "printer.") }))
     ["def devise_mailer = Printer.new", "define_method(:devise_mailer) { Printer.new }"].each do |own|
       assert_equal({ "price_tag" => BOTH }, selves(line.transform_values { _1.sub("  def", "  #{own}\n  def") }), own)
@@ -265,7 +234,7 @@ class HelperSelfTest < Minitest::Test
       found = out.lines.grep(/money_helper/).map { _1.chomp.gsub("::ActionView::Base & ::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers & ::Sigfactory::RoutePolymorphicHelpers & ::Sigfactory::RouteMountedHelpers & ::MoneyHelper & ::MoneyHelper::_View", "VIEW") }
       assert_equal [
         "app/helpers/money_helper.rb:15:4: [error] Type `#{both}` does not have method `link_to`",
-        "app/helpers/money_helper.rb:19:4: [error] Type `::ReceiptMailer` does not have method `content_tag`",
+        "app/helpers/money_helper.rb:19:4: [error] Type `#{both}` does not have method `content_tag`",
         "app/helpers/money_helper.rb:23:4: [error] Type `(VIEW)` does not have method `link_too`"
       ], found
 
@@ -276,9 +245,9 @@ class HelperSelfTest < Minitest::Test
     end
   end
 
-  # A presenter includes the helper for one def, and a controller for its
-  # callbacks. What each really runs stays refused where it fails.
-  def test_a_check_gives_each_def_the_objects_that_run_it
+  # A presenter includes the helper for one def, and the others run in views.
+  # The def that the presenter calls stays refused where it fails there.
+  def test_a_check_leaves_the_defs_that_a_presenter_never_calls_to_the_view
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -301,30 +270,15 @@ class HelperSelfTest < Minitest::Test
           end
         end
       RUBY
-      write(dir, "app/helpers/visits_helper.rb", <<~RUBY)
-        module VisitsHelper
-          def require_visit
-            redirect_to("/") if request.get?
-          end
-
-          def forget_visit
-            redirect_too("/")
-          end
-
-          def visit_input
-            text_field_tag("visit")
-          end
-        end
-      RUBY
       write(dir, "app/models/order_export.rb", "class OrderExport\n  include OrdersHelper\n\n  def rows(order)\n    [label(order), exported(order)]\n  end\nend\n")
       write(dir, "app/models/mailing.rb", "module Mailing\n  def send_mail(name, *args)\n    devise_mailer.send(name, self, *args)\n  end\nend\n")
-      write(dir, "app/controllers/visits_controller.rb", "class VisitsController < ActionController::Base\n  include VisitsHelper\n\n  before_action :require_visit, :forget_visit\n\n  def show\n    render plain: \"x\"\n  end\nend\n")
-      write(dir, "app/views/visits/show.html.erb", "<%= visit_input %><%= linked_order(1) %><%= exported(1) %><%= misspelled(1) %>\n")
+      write(dir, "app/controllers/visits_controller.rb", "class VisitsController < ActionController::Base\n  def show\n  end\nend\n")
+      write(dir, "app/views/visits/show.html.erb", "<%= linked_order(1) %><%= exported(1) %><%= misspelled(1) %>\n")
       write(dir, "config/initializers/visits.rb", "VISITED = ->(controller) { Visits::Processor.new(controller).process }\n")
       assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
-      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/orders_helper.rb", "app/helpers/visits_helper.rb")
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/orders_helper.rb")
       assert_equal [
-        "orders_helper.rb:11: link_to", "orders_helper.rb:11: order_url", "orders_helper.rb:15: link_too", "visits_helper.rb:7: redirect_too"
+        "orders_helper.rb:11: link_to", "orders_helper.rb:11: order_url", "orders_helper.rb:15: link_too"
       ], out.lines.filter_map { |line| "#{$1}: #{$2}" if line =~ %r{app/helpers/(\S+?:\d+):.*method `(\w+)`} }.sort, out
     end
   end
