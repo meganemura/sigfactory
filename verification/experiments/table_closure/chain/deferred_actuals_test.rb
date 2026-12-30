@@ -44,4 +44,20 @@ class DeferredActualsTest < Minitest::Test
     end
     assert_nil infer("take(y); take(price); take(unknown)")
   end
+
+  def test_branch_actuals
+    y = "p:::Shop#run(y)"
+    price = "m:::Shop#price"
+    infer("take(flag ? self.price : y)") do |graph,id|
+      assert_equal Set[y,price],graph.rows[id].map(&:source).to_set
+      assert_nil graph.close({y=>"::String"})[id]
+      assert_equal "::String",graph.close({y=>"::String",price=>"::String"})[id].type
+    end
+    infer("v = case flag; when 1 then y; end; take(v)") do |graph,id|
+      assert_equal Set[y,"nil"],graph.rows[id].map { |e| e.source || e.literal }.to_set
+    end
+    assert_nil infer("take(flag ? y : unknown)")
+    assert_nil infer("take(flag ? y : price)",Set[["Shop","price"]])
+    assert_nil infer("take(flag ? y : [external])")
+  end
 end

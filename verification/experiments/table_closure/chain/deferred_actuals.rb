@@ -7,6 +7,31 @@ module Chain
     Slot = Data.define(:source)
     attr_reader :deferred, :installed
 
+    attr_reader :actual_branches
+
+    def branch_values(expr)
+      context = [@key,@written,@locals,@rebound]
+      span = [expr.location.start_offset,expr.location.end_offset]
+      (@actual_branches ||= {})[span] = :unknown
+      throw :unknown if ResponseRoute.nodes(expr).any? do |n|
+        %i[return_node break_node next_node redo_node retry_node rescue_node ensure_node
+          block_node lambda_node].include?(n.type)
+      end
+      inputs = Set.new
+      alternatives(expr).each do |arm|
+        @key,@written,@locals,@rebound = context
+        values = arm ? actual_values(arm) : Set["nil"]
+        throw :unknown if values.empty? || values.include?(:erased_container)
+        inputs.merge(values)
+      end
+      throw :unknown unless inputs.any? { |v| Slot === v }
+      @needs.merge(%i[ordinary_control exit_coverage])
+      @actual_branches[span] = :complete
+      inputs
+    ensure
+      @key,@written,@locals,@rebound = context
+    end
+
     def actual_values(expr)
       needs,signatures = @needs.dup,@signatures.dup
       values = catch(:unknown) { super }
@@ -27,6 +52,8 @@ module Chain
         throw :unknown unless write.location.end_offset <= expr.location.start_offset
         expr = write.value
       end
+      return branch_values(expr) if Prism::IfNode === expr || Prism::UnlessNode === expr ||
+        Prism::CaseNode === expr || Prism::ParenthesesNode === expr
       throw :unknown unless Prism::CallNode === expr && @contexts.key?(expr) &&
         !expr.block && !expr.safe_navigation? && !expr.attribute_write? &&
         !%i[method_missing send public_send __send__ eval initialize].include?(expr.name)

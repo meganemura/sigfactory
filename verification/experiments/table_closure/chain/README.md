@@ -9738,3 +9738,13 @@ body identity, all callers and two slot decisions. No new concrete label
 or discrepancy. Four A decisions, 144 external, 176 slots, 69 reviews
 and 14 signatures. Next expand alternatives within a single actual while
 requiring every branch to supply a source.
+
+### 576 — Multiple inputs within one actual argument
+
+Expand conditional and case expressions, including those reached by a
+dominating local write. Restore the caller context between arms, include
+nil for missing alternatives and reject unknown arms or nonlocal exits.
+Only one actual reached this retry across four apps and it did not yield
+a complete set. Graphs, selections and labels were unchanged from 575
+(407 + 950 with A, 14 signatures). Defer this low-volume path. Next try
+retaining verified field slots as unresolved inputs to formal parameters.
