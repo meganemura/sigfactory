@@ -28,7 +28,9 @@ module Sigfactory
   # A fourth holds for the record that a query hands its block: a test of the
   # key of a `belongs_to`, `vote.comment.body if vote.comment_id`, where the
   # database refuses a key that names no row. The block may do nothing with the
-  # record ahead of the read but read its columns and associations.
+  # record ahead of the read but read its columns and associations, and nothing
+  # at all that may take a row away: another record of the query may hold the
+  # same key.
   #
   # What runs between the test and the call may change the answer. So the
   # text between may not write what the value is read from, hand it on, or
@@ -98,6 +100,11 @@ module Sigfactory
 
     BATCHES: Array[Symbol]
 
+    # The names that may write a row or take one away.
+    CHANGES: Regexp
+
+    SENDS: Array[Symbol]
+
     # What gives a record other columns than its table's.
     CHOOSES: Array[Symbol]
 
@@ -107,6 +114,8 @@ module Sigfactory
     @trees: Hash[String, Prism::Node]
 
     @text: ^(String) -> String?
+
+    @acts: ^(String) -> bool
 
     @keyed: Hash[String, String]
 
@@ -123,15 +132,17 @@ module Sigfactory
     # object changes; and defines whether the app may define a method of a
     # name itself, on a class where that is given. keyed has the reader of the
     # key for each reader of an association that gives a record wherever the key
-    # of a record just loaded is there.
+    # of a record just loaded is there. acts says whether a method of a name is
+    # one that the app wrote, which may change any record.
     # @rbs calls: Array[Parameters::Call]
     # @rbs column: ^(String) -> bool
     # @rbs reader: ^(String) -> bool
     # @rbs defines: ^(String, String?) -> bool
     # @rbs keyed: Hash[String, String]
+    # @rbs acts: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String]) { (String) -> String? } -> void
-    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String]) { (String) -> String? } -> void
+    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String) -> bool) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String) -> bool) { (String) -> String? } -> void
 
     # Whether the diagnostic refuses a call for a nil that a test in front of
     # it rules out.
@@ -243,6 +254,19 @@ module Sigfactory
     # @rbs file: String
     # : (Prism::Node, Symbol, Integer, String) -> bool
     def only_read?: (Prism::Node, Symbol, Integer, String) -> bool
+
+    # Whether nothing that the block calls may take a row away or write a
+    # record that is held here. The checker does not say what a call behind the
+    # nil reaches, so there the name decides.
+    # @rbs block: Prism::Node
+    # @rbs file: String
+    # : (Prism::Node, String) -> bool
+    def keeps_rows?: (Prism::Node, String) -> bool
+
+    # @rbs name: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> bool
+    def quiet?: (String, Array[String]) -> bool
 
     # Whether the value is picked from a list or a hash that is written out
     # with something in it, there or in the one line that gives the local, or

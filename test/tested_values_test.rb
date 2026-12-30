@@ -192,7 +192,11 @@ class TestedValuesTest < Minitest::Test
 
           puts format("%s", one.order.status)
           Integer(one.order.status)
-          puts one.order.summary.split[0..10].join(" ")
+          puts one.order.status.to_s.split[0..10].join(" ")
+        end
+        Receipt.order(:id).each do |one|
+          next unless one.order_id
+
           one.order_id = nil
           puts one.order.status # wrong
         end
@@ -204,6 +208,15 @@ class TestedValuesTest < Minitest::Test
         Receipt.limit(3).each { |one| puts one.coupon.code if one.coupon_id } # wrong
         Receipt.limit(3).each { |one| puts one.order.status unless one.order_id } # wrong
         Receipt.limit(3).each { |one| puts one.order&.coupon.code if one.order_id } # wrong
+        Receipt.find_each { |one| one.order.destroy! if one.order_id } # wrong
+        Receipt.find_each { |one| one.order.summary if one.order_id } # wrong
+        Receipt.find_each { |one| { 1 => Receipt.new(order_id: 9) }.each { |two, one| puts two, one.order.status if one.order_id } } # wrong
+        Receipt.find_each do |one|
+          next unless one.order_id
+
+          puts one.order.status # wrong
+          one.order.line_items.each(&:destroy) # wrong
+        end
         kept.each { |one| puts one.order.status if one.order_id }
         Receipt.select(:id).limit(3).each { |one| puts one.order.status if one.order_id } # wrong
         Receipt.limit(3).each { |one| puts one.order.status if one.order_id && renumber(one) } # wrong

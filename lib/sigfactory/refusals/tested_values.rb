@@ -41,7 +41,9 @@ module Sigfactory
   # A fourth holds for the record that a query hands its block: a test of the
   # key of a `belongs_to`, `vote.comment.body if vote.comment_id`, where the
   # database refuses a key that names no row. The block may do nothing with the
-  # record ahead of the read but read its columns and associations.
+  # record ahead of the read but read its columns and associations, and nothing
+  # at all that may take a row away: another record of the query may hold the
+  # same key.
   #
   # What runs between the test and the call may change the answer. So the
   # text between may not write what the value is read from, hand it on, or
@@ -109,6 +111,10 @@ module Sigfactory
     QUERIES = %i[eager_load includes joins left_joins left_outer_joins limit not offset order preload reorder where].freeze #: Array[Symbol]
     BATCHES = %i[find_each].freeze #: Array[Symbol]
 
+    # The names that may write a row or take one away.
+    CHANGES = /\A(?!(?:find|first|last|take|raise)\w*!?\z)(?:\w+!|(?:destroy|delete|update|touch|save|clear|toggle|increment|decrement|remove|create|insert|upsert|import|reload|build|execute|exec)\w*|[a-z]\w*=|<<)\z/ #: Regexp
+    SENDS = %i[__send__ public_send send try].freeze #: Array[Symbol]
+
     # What gives a record other columns than its table's.
     CHOOSES = %i[extending from reselect select unscoped with].freeze #: Array[Symbol]
 
@@ -120,6 +126,7 @@ module Sigfactory
     # @rbs @reader: ^(String) -> bool
     # @rbs @defines: ^(String, String?) -> bool
     # @rbs @keyed: Hash[String, String]
+    # @rbs @acts: ^(String) -> bool
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::Node]
 
@@ -128,20 +135,23 @@ module Sigfactory
     # object changes; and defines whether the app may define a method of a
     # name itself, on a class where that is given. keyed has the reader of the
     # key for each reader of an association that gives a record wherever the key
-    # of a record just loaded is there.
+    # of a record just loaded is there. acts says whether a method of a name is
+    # one that the app wrote, which may change any record.
     # @rbs calls: Array[Parameters::Call]
     # @rbs column: ^(String) -> bool
     # @rbs reader: ^(String) -> bool
     # @rbs defines: ^(String, String?) -> bool
     # @rbs keyed: Hash[String, String]
+    # @rbs acts: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    #: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String]) { (String) -> String? } -> void
-    def initialize(calls, column, reader, defines, keyed: {}, &text)
+    #: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String) -> bool) { (String) -> String? } -> void
+    def initialize(calls, column, reader, defines, keyed: {}, acts: ->(_) { true }, &text)
       @calls = calls.group_by { [_1.path, _1.line, _1.name] }
       @column = column
       @reader = reader
       @defines = defines
       @keyed = keyed
+      @acts = acts
       @text = text
       @trees = {}
     end
@@ -313,16 +323,16 @@ module Sigfactory
       key = keys.first if keys.one?
       return false unless key
 
-      at = path.rindex { _1.is_a?(Prism::BlockNode) && FilledTexts.given?(_1, record) } or return false
+      at = path.rindex { Conditions::BLOCKS.include?(_1.class) } or return false
       call = path[at - 1] if at.positive?
       block = path[at]
-      return false unless call.is_a?(Prism::CallNode) && block && loaded?(call, key[/\A[^#]+/].to_s, file)
+      return false unless call.is_a?(Prism::CallNode) && block.is_a?(Prism::BlockNode) && FilledTexts.given?(block, record) && loaded?(call, key[/\A[^#]+/].to_s, file)
       return false unless Conditions.holding(path).any? { !_1.outside && asks?(_1, record, key, file) }
 
       # `vote.comment.body if vote.comment_id` runs what is behind it first.
       upto = path.drop(at).filter_map { _1.predicate.location.end_offset if _1.is_a?(Prism::IfNode) || _1.is_a?(Prism::UnlessNode) }.push(value.location.start_offset).max
       upto = block.location.end_offset if again?(path.drop(at + 1), block)
-      only_read?(block, record.name, upto, file)
+      only_read?(block, record.name, upto, file) && keeps_rows?(block, file)
     end
 
     # Whether the test says that the key of the record is there.
@@ -394,6 +404,45 @@ module Sigfactory
         ours << of if names.any? && names.all? { @column.call(_1) || @reader.call(_1) }
       end
       reads.all? { |read| ours.any? { _1.equal?(read) } }
+    end
+
+    # Whether nothing that the block calls may take a row away or write a
+    # record that is held here. The checker does not say what a call behind the
+    # nil reaches, so there the name decides.
+    # @rbs block: Prism::Node
+    # @rbs file: String
+    #: (Prism::Node, String) -> bool
+    def keeps_rows?(block, file)
+      each(block) do |node|
+        case node
+        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallTargetNode then return false
+        when Prism::BlockArgumentNode then return false unless node.expression.is_a?(Prism::SymbolNode) && quiet?(node.expression.unescaped, [])
+        when Prism::CallNode
+          # What a template writes its text to.
+          next if node.receiver.is_a?(Prism::InstanceVariableReadNode) && node.receiver.name == :@output_buffer
+
+          name = node.name.to_s
+          if SENDS.include?(node.name)
+            sent = node.arguments&.arguments&.first
+            next if sent.nil? && node.name == :try
+            return false unless sent.is_a?(Prism::SymbolNode)
+
+            name = sent.unescaped
+          end
+          return false unless quiet?(name, name == node.name.to_s ? reached(node, file) : [])
+        end
+      end
+      true
+    end
+
+    # @rbs name: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> bool
+    def quiet?(name, names)
+      return false if CHANGES.match?(name)
+      return true if name.end_with?("_path", "_url") || (names.any? && names.all? { @column.call(_1) || @reader.call(_1) })
+
+      !@acts.call(name)
     end
 
     # Whether the value is picked from a list or a hash that is written out

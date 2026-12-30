@@ -3107,7 +3107,22 @@ module Sigfactory
         # A def in a class of the app is none of another class.
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
-      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), &text)
+      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), acts: app_methods(facts), &text)
+    end
+
+    # Whether a name is one of a method that the app wrote, and of no column,
+    # association, or method of the plain values that a column holds: a `to_s` of
+    # the app says what the value is and changes no row.
+    # @rbs facts: Facts
+    #: (Facts) -> ^(String) -> bool
+    def app_methods(facts)
+      written = nil #: Set[String]?
+      lambda do |name|
+        known = written ||= Redefined.definitions(@workspace.other_texts([])).select { _1.label == "def" }.flat_map { _1.names || [] }.to_set -
+                    facts.models.flat_map { |model| model.attributes.map(&:name) + model.associations.map(&:name) } -
+                    [String, Integer, Array, Hash].flat_map { _1.instance_methods.map(&:to_s) } - Kernel.private_instance_methods.map(&:to_s)
+        known.include?(name)
+      end
     end
 
     # The reader of the key for each reader of a belongs_to that gives a
@@ -3133,7 +3148,7 @@ module Sigfactory
         model.associations.filter_map do |one|
           key = one.foreign_key
           next unless one.keyed && one.model && key.is_a?(String)
-          next if [one.name, key].any? { |name| below.any? { _1.replaced.key?(name) } || defs.any? { ClosedWorld.gives?(_1, name) && ((owners = _1.owners || []).empty? || owners.intersect?(names)) } }
+          next if [one.name, key].any? { |name| below.any? { _1.replaced.key?(name) } || below.any? { |lower| lower.associations.none? { _1.name == one.name && _1.keyed && _1.foreign_key == key } } || defs.any? { ClosedWorld.gives?(_1, name) && ((owners = _1.owners || []).empty? || owners.intersect?(names)) } }
           next if texts.each_value.any? { _1.match?(/\bas\s+\W{0,2}#{Regexp.escape(key)}\b/i) }
 
           ["::#{model.name}##{one.name}", "::#{model.name}##{key}"]

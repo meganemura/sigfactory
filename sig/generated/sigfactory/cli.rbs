@@ -1048,6 +1048,13 @@ module Sigfactory
     # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
     def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
 
+    # Whether a name is one of a method that the app wrote, and of no column,
+    # association, or method of the plain values that a column holds: a `to_s` of
+    # the app says what the value is and changes no row.
+    # @rbs facts: Facts
+    # : (Facts) -> ^(String) -> bool
+    def app_methods: (Facts) -> ^(String) -> bool
+
     # The reader of the key for each reader of a belongs_to that gives a
     # record of a query wherever the key is there. One that the model or a
     # class below it answers another way, and a key that a query may fill with
