@@ -8,6 +8,7 @@ require_relative "../diagnosis"
 require_relative "filled_targets"
 require_relative "../filtered_lists"
 require_relative "filtered_readers"
+require_relative "handed_forms"
 require_relative "leading_slices"
 require_relative "literal_rows"
 require_relative "match_values"
@@ -114,6 +115,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @defines: ^(String) -> bool
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
     # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
@@ -137,6 +139,7 @@ module Sigfactory
     #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
     def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
       @text = text
+      @defines = defines
       @queries = queries
       @saved = saved
       @rewriting = rewriting
@@ -237,6 +240,7 @@ module Sigfactory
         waiting.concat(node.compact_child_nodes)
         SavedRecords.edits(node, @saved, @rewriting) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
+        HandedForms.edits(node, @defines).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         AskedNils.edits(node, @program).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LeadingSlices.edits(node, scope_of(@program, node.location.start_line), @program) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LiteralRows.edits(node, scope_of(@program, node.location.start_line)) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)

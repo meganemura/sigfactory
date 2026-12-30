@@ -587,14 +587,24 @@ module Sigfactory
       at = path.rindex { _1.is_a?(Prism::BlockNode) } or return false
       call = path[at - 1] if at.positive?
       block = path[at]
-      return false unless call.is_a?(Prism::CallNode) && block.is_a?(Prism::BlockNode) && EACH.include?(call.name) && FilledTexts.given?(block, read) && (list = call.receiver)
+      return false unless call.is_a?(Prism::CallNode) && block.is_a?(Prism::BlockNode) && FilledTexts.given?(block, read) && (list = call.receiver)
 
-      least = FilledTexts.least(list) or return false
-      ours = [call, *FilledTexts.chain(list)].all? do |node|
+      program = @trees[file] or return false
+      least = if EACH.include?(call.name) then FilledTexts.least(list, program)
+              elsif FilledTexts::MATCHES.include?(call.name) then FilledTexts.matched(call, program)
+              end
+      return false if least.nil?
+
+      # The block of `gsub` gets what its own pattern matched.
+      chain = EACH.include?(call.name) ? [call, *FilledTexts.chain(list)] : [call]
+      ours = chain.all? do |node|
         names = reached(node, file)
         names.any? && names.all? { _1.match?(/\A::(?:Array|Enumerable|String|Kernel)#/) } && %w[Array Enumerable String].none? { @defines.call(node.name.to_s, _1) }
       end
-      least >= need && ours && reached(value, file).all? { _1.start_with?("::String#") } && between(path, list, value).none? { changes?(_1, value, file) }
+      # The signature of `scan` says that an element may be a list, which one
+      # of a pattern with no group is not.
+      scans = chain.last&.name == :scan
+      least >= need && ours && reached(value, file).all? { _1.start_with?("::String#") || (scans && _1 == "::Array#[]") } && between(path, list, value).none? { changes?(_1, value, file) }
     end
 
     # Whether the value is a slice in the branch of a `case` that asks for

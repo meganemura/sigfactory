@@ -105,6 +105,8 @@ module Sigfactory
 
     @queries: FilteredReaders::Queries
 
+    @defines: ^(String) -> bool
+
     @edits: Array[Edit]
 
     @program: Prism::Node

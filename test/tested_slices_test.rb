@@ -635,7 +635,8 @@ class TestedSlicesTest < Minitest::Test
     { "line.split" => 1, 'line.split(" ")' => 1, "line.chars.uniq" => 1, "line.lines.sort_by(&:size).first(3)" => 1, 'line.split(",").reject(&:empty?)' => 1, 'line.split(",").select(&:present?).reverse' => 1, 'rows.reject(&:blank?).compact' => 1,
       "%w[red blue]" => 3, '["red", color]' => 0, 'line.split(",")' => nil, 'line.split(" ", 2)' => nil, "line.split.map(&:strip)" => nil, "line.split { _1 }" => nil, 'line.split(",").reject(&:nil?)' => nil, "rows.select(&:empty?)" => nil, "rows" => nil,
       "line&.split" => nil, "line.lines(chomp: true)" => nil }.each do |list, least|
-      found = Sigfactory::FilledTexts.least(Prism.parse(list).value.statements.body.first)
+      program = Prism.parse(list).value
+      found = Sigfactory::FilledTexts.least(program.statements.body.first, program)
       least ? assert_equal(least, found, list) : assert_nil(found, list)
     end
   end

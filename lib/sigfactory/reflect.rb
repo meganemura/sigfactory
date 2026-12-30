@@ -5536,7 +5536,9 @@ def self.check_scripts = @check_scripts
         # The folder of compiled files is inside the library's.
         root = roots.select { file.start_with?(_1) }.max_by(&:size) or next []
         parts = file.delete_prefix(root).sub(/\.[^.\/]+\z/, "").split("/")
-        (1..parts.size).map { parts.take(_1).join("-") }
+        names = (1..parts.size).map { parts.take(_1).join("-") }
+        # RBS names the library of English.rb in small letters.
+        names.include?("English") ? [*names, "english"] : names
       end
       loaded = features.to_set.merge(Gem.loaded_specs.keys)
       asked = request.fetch("asked") #: Array[String]

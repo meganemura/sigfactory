@@ -16,10 +16,17 @@ module Sigfactory
   # that is written once. A test of another name keeps it, and so does any
   # app that writes a `respond_to?` of its own.
   #
+  # A constant that no signature declares and that the code reads only where
+  # `defined?` found it, as `Tracker.call if defined?(Tracker)`, goes the same
+  # way: such a library is there in one environment and not in another. The
+  # test has to name that constant, or one inside it.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class AskedFirst
     REFUSED: String
+
+    UNKNOWN: String
 
     # A method that a value said it answers: the value as written, nil for
     # self, and the name.
@@ -38,9 +45,9 @@ module Sigfactory
       def members: () -> [ :value, :name, :hidden ]
     end
 
-    @text: ^(String) -> String?
-
     @trees: Hash[String, Prism::Node]
+
+    @text: ^(String) -> String?
 
     # How often the code gives the local a value, a parameter of the name
     # included.
@@ -63,7 +70,25 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def answered?: (Diagnostic) -> bool
 
+    # Whether the constant is read only where `defined?` found it.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def found?: (Diagnostic) -> bool
+
     private
+
+    # Whether finding the one constant finds the other.
+    # @rbs found: Prism::Node
+    # @rbs read: String
+    # : (Prism::Node, String) -> bool
+    def inside?: (Prism::Node, String) -> bool
+
+    # The nodes around the constant that the diagnostic is of, with it last.
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # @rbs name: String
+    # : (Prism::Node, Diagnostic, String) -> Array[Prism::Node]?
+    def constant_to: (Prism::Node, Diagnostic, String) -> Array[Prism::Node]?
 
     # The nodes around the refused call, the outermost first, with the call
     # last.
