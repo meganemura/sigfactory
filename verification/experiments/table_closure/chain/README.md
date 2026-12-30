@@ -10941,3 +10941,28 @@ obligations on these returns. No new proof, identical decisions and
 provenance. Next use the fifth-round experiment to test whether exact
 source coordinates can recover declarations hidden by lexical indexing
 without accepting aliases or dynamic replacements.
+
+### 45. Recover source bodies at verified coordinates
+
+Fifth-round experiment. Run CoordinateResults instead of ConstantResults
+on the same 228 returns. Index direct module_function copies and defs
+in class_methods blocks as candidates. Reject duplicate same-line names.
+Require active owner, side, original name, pinned path and start line
+before following a body. A macro location alone cannot stand in for a
+def. Late definitions remain unknown. No new shared signatures.
+
+Of 37 stops after resolving a constant at the definition check, 36
+pointed into gems and one into the app. Recovered five module copy
+uses and one concern use. All six hit a further constant barrier
+(five receiver lookups and one constant value). The other 31 still
+lack a verified body. Even granting the 37 directly would leave
+other proof obligations. 292 to 292, identical cost, types of evidence
+and decisions. No new outputs. The broad screen ceiling remains 534.
+
+Rounds 43–45 gained one. Switch from locating declarations to binding
+values at each individual call, keeping actual arguments separate
+across invocations. Broad screens over blocked returns with a call
+taking arguments (375, ceiling 689), a block or yield (121, 425),
+or a field read (75, 376) waive all obstacles on those rows. These
+are optimistic overlapping counts. Avoid conflating splats, keywords
+and defaults, missing block escapes or assuming fields are initialized.
