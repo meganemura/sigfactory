@@ -11861,3 +11861,19 @@ conditional 205, unconditional zero. 960 tests passed.
 Next choose assignment order (110, free ceiling 421) over mixed entry
 routing (80, 385). Do not assume a write reached a read across an
 unknown alias, or that a mixed call necessarily hits an entry.
+
+### Round 81 — ordered expression transfers
+
+OrderedSlice follows stores through argument lists, arrays and hashes, joins
+skipped safe-navigation paths and drops field facts across intervening calls.
+The four frozen apps exposed 110 blocked targets (17 returns, 17 fields and
+76 parameters). Ordered locals reached 15 return and 29 parameter analyses,
+and a direct field read reached one field analysis. Finite intermediate
+receivers among the 76 stayed at 6. No new complete proof survived. The
+393-charge witness is identical to round 80 (295, gap 126 to free ceiling 421).
+
+Rounds 79–81 gained zero net locations. Pivot from expression order to
+tracking initialization by allocation until escape (127 blocked fields,
+free ceiling 433). Aliasing, partial initialization and calls before reads
+can invalidate a store. Separating mixed caller inputs instead screens 80
+parameters (ceiling 385), below threshold and unsafe if a caller is missed.
