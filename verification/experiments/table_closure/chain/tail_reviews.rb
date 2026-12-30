@@ -17,13 +17,18 @@ module Chain
         !call.block && !call.attribute_write? && !call.safe_navigation? && call.name!=:method_missing &&
         !Requirements::REFLECTION.include?(call.name)
       return :control if ResponseRoute.nodes(d).any? { |n| Prism::ReturnNode===n || Prism::SuperNode===n }
+      verify_call(key,d,path,call,edge)
+    end
+
+    def verify_call(key,d,path,call,edge,eigen:false)
       owner = key.first.delete_prefix("::")
-      hosts = @hosts.fetch(owner,[])
+      hosts = eigen ? @modules.filter_map { |h,mod| h if mod.fetch("itself",[]).include?("<#{owner}>") } : @hosts.fetch(owner,[])
       return :hosts if hosts.empty?
+      return :hosts if eigen && !hosts.include?(owner)
       name = call.name.to_s
       hosts.each do |h|
-        return :caller unless lookup(h,false,key.last)==[owner,false,[path,d.location.start_line,key.last]]
-        target,side,info = lookup(h,false,name)
+        return :caller unless lookup(h,eigen,key.last)==[owner,eigen,[path,d.location.start_line,key.last]]
+        target,side,info = lookup(h,eigen,name)
         return :lookup unless target
         dest = ["::#{target}",side,name]
         if edge.source.start_with?("external:")

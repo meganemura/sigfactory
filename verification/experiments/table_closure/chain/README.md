@@ -12358,3 +12358,30 @@ counterfactual graph gives a ceiling of 374 vs 368 for fields and 364
 currently. The corresponding parameter bound is 362: the relaxation
 can tighten after edge removal, so differences are not guaranteed gains.
 Require exact occurrence identity and keep non-dispatch reviews.
+
+### Round 105 — branch dispatch review (free experiment)
+
+Require a matching occurrence count, return-flow membership, and
+identical dispatch for every occurrence of the provider name under
+every indexed host. For class methods use singleton ancestor chains.
+Keep unrelated gates and the provider decision. Of 336 method dispatch
+gates, 169 verified, including 19 in the previous selection. 53 had
+nonmatching receivers, 30 lacked flow and 22 lacked matching tokens.
+18 selected proofs now use the branch check.
+
+306 to 313 with no lost results. 392 charges (201 reviews, 66 external,
+121 slots, four A). No one-charge extension for this selection. Six new
+symbolic results and one concrete product response on the nonrecursive
+exits of a grounded retry. All 21 individual decision withdrawals broke
+their new proofs. No incorrect type found. Two newly selected in the 898
+cohort are symbolic. Of 313, 163 require other conditions, 100 A only,
+15 product only, 28 product and A, four A and RBS, three all three.
+None unconditional. Graph ceiling 364 to 367 vs optimistic 374.
+1,005 tests passed.
+
+Rounds 103–105 gained seven from verification. Pivot to creating new
+paths by composing receiver alternatives across chained calls (341
+screened returns, free ceiling 713). Preserve nil and unresolved arms,
+and require dispatch on every host before merging provider decisions.
+Recovering entries without a visible call (89, ceiling 457) risks
+missing external callers and falls below the size threshold.
