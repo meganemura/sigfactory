@@ -24,22 +24,30 @@ module Sigfactory
   #
   # - The `def` stands at the top of the template, in no branch and no block,
   #   ahead of the call.
-  # - Each `def` of the name in any template takes what the call passes, since
-  #   all templates give their methods to one class, and one that renders in
-  #   between puts its own in place.
-  # - Each block around the call runs on the view (ON_THE_VIEW, HELPERS).
+  # - Each `def` of the name in the template takes what the call passes.
+  # - No other text of the project holds the name, as the caller says. All
+  #   templates give their methods to one class, so another one that renders
+  #   in between may put its own in place, and a helper of the name answers
+  #   ahead of the `def`, since the view of each controller stands below
+  #   that class.
+  # - Each block around the call runs on the view: the method is a listed one
+  #   (ON_THE_VIEW, HELPERS), and no text of the project may give a method of
+  #   that name which runs its block on another object.
   # - A call in the body of another such `def` runs when that one is called,
   #   which another template may do. So there both have to stand ahead of the
   #   first line that may run any other code (`still?`).
   #
-  # A name that the template also spells as a symbol or a string, or that any
-  # template undefines or defines by name, keeps its refusals.
+  # A name that the template also spells as a symbol or a string, as `undef`
+  # does, keeps its refusals, and so does every name where the template
+  # changes methods by a name (CHANGES).
   #
-  # It is pure: the texts the checker read and the diagnostics in. It knows
+  # It is pure: the text the checker read and the diagnostics in. It knows
   # Prism and nothing of Steep, files, or Rails.
   class TemplateDefs
     # @rbs @defs: Hash[Symbol, Array[Prism::DefNode]]
-    # @rbs @pages: Pages
+    # @rbs @every: Hash[Symbol, Array[Prism::DefNode]]
+    # @rbs @elsewhere: ^(String) -> bool
+    # @rbs @moved: ^(String) -> bool
     # @rbs @calls: Hash[[Integer, Symbol], Array[bool]]
     # @rbs @view: String?
     # @rbs @first: Integer
@@ -51,59 +59,38 @@ module Sigfactory
     ON_THE_VIEW = Parameters::ITERATORS.to_set(&:to_sym).freeze #: Set[Symbol]
     HELPERS = %i[button_to cache capture content_for content_tag form_for form_with link_to].to_set.freeze #: Set[Symbol]
 
-    # The calls that define, undefine, or rename a method they are given the
-    # name of.
-    DEFINERS = /method\z|\Aattr/ #: Regexp
+    # A method that changes the methods of a class by the names it is given,
+    # which a text can compute.
+    CHANGES = /\b(?:define|undef|remove|alias)_(?:singleton_)?method\b/ #: Regexp
 
     # The nodes of a statement that runs no code of the app.
     STILL = [Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode,
              Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode,
              Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::InstanceVariableReadNode].freeze #: Array[Class]
 
-    # What the templates do to the methods of their view: each def, and each
-    # name that a line takes away or defines by name.
-    Pages = Data.define(
-      :defs, #: Hash[Symbol, Array[Prism::DefNode]]
-      :named #: Set[String]
-    )
-
-    # @rbs texts: Array[String] -- each template as the method of its view
-    #: (Array[String]) -> Pages
-    def self.pages(texts)
-      nodes = texts.flat_map { |text| text.match?(/\b(?:def|undef|alias|attr\w*|\w*method)\b/) ? within(Trees.parse(text).value) : [] }
-      naming = nodes.select do |node|
-        case node
-        when Prism::UndefNode, Prism::AliasMethodNode then true
-        when Prism::CallNode then node.name.match?(DEFINERS)
-        end
-      end
-      named = naming.flat_map { within(_1) }.filter_map { _1.unescaped.to_s if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
-      Pages.new(defs: nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }.group_by(&:name), named: named.to_set)
-    end
-
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> Array[Prism::Node]
-    def self.within(node) = [node, *node.compact_child_nodes.flat_map { within(_1) }]
-
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def self.may?(diagnostic) = diagnostic.id == "Ruby::NoMethod" && diagnostic.message.match?(REFUSED)
 
     # @rbs text: String -- the template as the method of its view
-    # @rbs pages: Pages -- what every template does, this one among them
-    #: (String, Pages) -> void
-    def initialize(text, pages)
-      @pages = pages
+    # @rbs elsewhere: ^(String) -> bool -- whether another text of the project holds the name
+    # @rbs moved: ^(String) -> bool -- whether a method of the name in the project may run its block on another object
+    #: (String, elsewhere: ^(String) -> bool, moved: ^(String) -> bool) -> void
+    def initialize(text, elsewhere:, moved:)
+      @elsewhere = elsewhere
+      @moved = moved
+      @every = {}
       @calls = Hash.new { |all, key| all[key] = [] }
       @defs = {}
       @first = text.bytesize
       statements = body(Trees.parse(text).value)
       own = statements.filter_map { _1 if _1.is_a?(Prism::DefNode) }.select { _1.receiver.nil? }
-      return if own.empty?
+      return if own.empty? || text.match?(CHANGES)
 
       nodes = statements.flat_map { inside(_1) }
       spelled = nodes.flat_map { |node| node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? [node.unescaped.to_s] : [] }.to_set
-      @defs = own.group_by(&:name).reject { |name, _| spelled.include?(name.to_s) || pages.named.include?(name.to_s) }
+      @defs = own.group_by(&:name).reject { |name, _| spelled.include?(name.to_s) }
+      @every = nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }.group_by(&:name)
       @first = statements.find { |statement| !still?(statement) }&.location&.start_offset || @first
       holders = nodes.select { _1.is_a?(Prism::DefNode) || _1.is_a?(Prism::LambdaNode) || (_1.is_a?(Prism::CallNode) && _1.block.is_a?(Prism::BlockNode)) }
       nodes.filter_map { _1 if _1.is_a?(Prism::CallNode) }.each do |call|
@@ -121,7 +108,7 @@ module Sigfactory
       return false unless TemplateDefs.may?(diagnostic) && (found = diagnostic.message.match(REFUSED)) && found[1] == @view
 
       calls = @calls.fetch([diagnostic.line, found[2].to_s.to_sym]) { return false }
-      calls.all?
+      calls.all? && !@elsewhere.call(found[2].to_s)
     end
 
     private
@@ -178,14 +165,14 @@ module Sigfactory
     end
 
     # Whether the view has the method when the call runs, and each def of the
-    # name in any template takes what the call passes.
+    # name in the template takes what the call passes.
     # @rbs call: Prism::CallNode
     # @rbs holders: Array[Prism::Node] -- the defs, the lambdas, and the calls with a block
     # @rbs own: Array[Prism::DefNode]
     #: (Prism::CallNode, Array[Prism::Node], Array[Prism::DefNode]) -> bool
     def answered?(call, holders, own)
       defs = @defs[call.name] or return false
-      return false unless @pages.defs.fetch(call.name, []).all? { takes?(_1, call) }
+      return false unless @every.fetch(call.name).all? { takes?(_1, call) }
 
       around = [] #: Array[Prism::DefNode]
       holders.each do |holder|
@@ -204,7 +191,7 @@ module Sigfactory
 
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool
-    def on_the_view?(call) = ON_THE_VIEW.include?(call.name) || (call.receiver.nil? && HELPERS.include?(call.name))
+    def on_the_view?(call) = (ON_THE_VIEW.include?(call.name) || (call.receiver.nil? && HELPERS.include?(call.name))) && !@moved.call(call.name.to_s)
 
     # Whether the text shows that the def takes the arguments of the call. A
     # splat shows nothing.

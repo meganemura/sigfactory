@@ -17,18 +17,24 @@ module Sigfactory
   #
   # - The `def` stands at the top of the template, in no branch and no block,
   #   ahead of the call.
-  # - Each `def` of the name in any template takes what the call passes, since
-  #   all templates give their methods to one class, and one that renders in
-  #   between puts its own in place.
-  # - Each block around the call runs on the view (ON_THE_VIEW, HELPERS).
+  # - Each `def` of the name in the template takes what the call passes.
+  # - No other text of the project holds the name, as the caller says. All
+  #   templates give their methods to one class, so another one that renders
+  #   in between may put its own in place, and a helper of the name answers
+  #   ahead of the `def`, since the view of each controller stands below
+  #   that class.
+  # - Each block around the call runs on the view: the method is a listed one
+  #   (ON_THE_VIEW, HELPERS), and no text of the project may give a method of
+  #   that name which runs its block on another object.
   # - A call in the body of another such `def` runs when that one is called,
   #   which another template may do. So there both have to stand ahead of the
   #   first line that may run any other code (`still?`).
   #
-  # A name that the template also spells as a symbol or a string, or that any
-  # template undefines or defines by name, keeps its refusals.
+  # A name that the template also spells as a symbol or a string, as `undef`
+  # does, keeps its refusals, and so does every name where the template
+  # changes methods by a name (CHANGES).
   #
-  # It is pure: the texts the checker read and the diagnostics in. It knows
+  # It is pure: the text the checker read and the diagnostics in. It knows
   # Prism and nothing of Steep, files, or Rails.
   class TemplateDefs
     @first: Integer
@@ -37,7 +43,11 @@ module Sigfactory
 
     @calls: Hash[[ Integer, Symbol ], Array[bool]]
 
-    @pages: Pages
+    @moved: ^(String) -> bool
+
+    @elsewhere: ^(String) -> bool
+
+    @every: Hash[Symbol, Array[Prism::DefNode]]
 
     @defs: Hash[Symbol, Array[Prism::DefNode]]
 
@@ -49,44 +59,22 @@ module Sigfactory
 
     HELPERS: Set[Symbol]
 
-    # The calls that define, undefine, or rename a method they are given the
-    # name of.
-    DEFINERS: Regexp
+    # A method that changes the methods of a class by the names it is given,
+    # which a text can compute.
+    CHANGES: Regexp
 
     # The nodes of a statement that runs no code of the app.
     STILL: Array[Class]
-
-    # What the templates do to the methods of their view: each def, and each
-    # name that a line takes away or defines by name.
-    class Pages < Data
-      attr_reader defs(): Hash[Symbol, Array[Prism::DefNode]]
-
-      attr_reader named(): Set[String]
-
-      def self.new: (Hash[Symbol, Array[Prism::DefNode]] defs, Set[String] named) -> instance
-                  | (defs: Hash[Symbol, Array[Prism::DefNode]], named: Set[String]) -> instance
-
-      def self.members: () -> [ :defs, :named ]
-
-      def members: () -> [ :defs, :named ]
-    end
-
-    # @rbs texts: Array[String] -- each template as the method of its view
-    # : (Array[String]) -> Pages
-    def self.pages: (Array[String]) -> Pages
-
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> Array[Prism::Node]
-    def self.within: (Prism::Node) -> Array[Prism::Node]
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
     def self.may?: (Diagnostic) -> bool
 
     # @rbs text: String -- the template as the method of its view
-    # @rbs pages: Pages -- what every template does, this one among them
-    # : (String, Pages) -> void
-    def initialize: (String, Pages) -> void
+    # @rbs elsewhere: ^(String) -> bool -- whether another text of the project holds the name
+    # @rbs moved: ^(String) -> bool -- whether a method of the name in the project may run its block on another object
+    # : (String, elsewhere: ^(String) -> bool, moved: ^(String) -> bool) -> void
+    def initialize: (String, elsewhere: ^(String) -> bool, moved: ^(String) -> bool) -> void
 
     # Whether the refusal, at its line of the text, is of such calls alone.
     # @rbs diagnostic: Diagnostic
@@ -123,7 +111,7 @@ module Sigfactory
     def plain?: (Prism::CallNode) -> bool
 
     # Whether the view has the method when the call runs, and each def of the
-    # name in any template takes what the call passes.
+    # name in the template takes what the call passes.
     # @rbs call: Prism::CallNode
     # @rbs holders: Array[Prism::Node] -- the defs, the lambdas, and the calls with a block
     # @rbs own: Array[Prism::DefNode]

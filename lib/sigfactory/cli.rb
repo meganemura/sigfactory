@@ -2393,7 +2393,7 @@ module Sigfactory
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
-      found = without_template_defs(project, found)
+      found = without_template_defs(project, facts, found)
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
@@ -3038,17 +3038,27 @@ module Sigfactory
     end
 
     # The diagnostics without the calls in a template of a method that the
-    # template defines above them (TemplateDefs).
+    # template defines above them (TemplateDefs). A name that any other text
+    # holds, Ruby, a template that no check reads, or a signature of a
+    # helper, may have another method on the view.
     # @rbs project: Project
+    # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_template_defs(project, checked)
-      refused = checked.map(&:first).select { TemplateDefs.may?(_1) }.map(&:path).uniq
-      return checked if refused.empty?
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_template_defs(project, facts, checked)
+      pages = project.page_texts.slice(*checked.map(&:first).select { TemplateDefs.may?(_1) }.map(&:path)).select { |_, text| text.match?(/\bdef\b/) }
+      return checked if pages.empty?
 
-      texts = project.page_texts
-      pages = TemplateDefs.pages(texts.values)
-      read = texts.slice(*refused).transform_values { TemplateDefs.new(_1, pages) }
+      root = @workspace.root
+      texts = @workspace.code_texts.first.merge(facts.templates.map(&:path).select { File.file?(File.join(root, _1)) }.to_h { [_1, Inputs.text(File.join(root, _1))] })
+      signatures = [*project.library_texts.values, *Dir.glob("sig/**/*.rbs", base: root).map { Inputs.text(File.join(root, _1)) }]
+      moving = texts.values.grep(/\binstance_e(?:val|xec)\b/)
+      moved = ->(name) { moving.any? { _1.match?(/\bdef (?:self\.)?#{Regexp.escape(name)}(?!\w)/) } } #: ^(String) -> bool
+      read = pages.to_h do |path, text|
+        others = texts.except(path.delete_suffix(".rb")).values
+        elsewhere = ->(name) { others.any? { _1.match?(/(?<!\w)#{Regexp.escape(name)}(?!\w)/) } || signatures.any? { _1.match?(/\bdef (?:self\??\.)?#{Regexp.escape(name)}:/) } } #: ^(String) -> bool
+        [path, TemplateDefs.new(text, elsewhere:, moved:)]
+      end
       checked.reject { |row, _| read[row.path]&.answers?(row) }
     end
 

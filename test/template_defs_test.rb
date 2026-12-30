@@ -7,9 +7,8 @@ class TemplateDefsTest < Minitest::Test
   VIEW = "::Sigfactory::AnyView"
 
   # Whether each call of the name, by its line, loses its refusal.
-  def gone(name, code, *others)
-    texts = [code, *others].map { "class #{VIEW}; def template(); #{_1}\nend; end\n" }
-    read = Sigfactory::TemplateDefs.new(texts.first, Sigfactory::TemplateDefs.pages(texts))
+  def gone(name, code, *others, moved: [])
+    read = Sigfactory::TemplateDefs.new("class #{VIEW}; def template(); #{code}\nend; end\n", elsewhere: others.method(:include?).to_proc, moved: moved.method(:include?).to_proc)
     lines = code.lines.each_index.map { _1 + 1 }
     lines.select do |line|
       read.answers?(Sigfactory::Diagnostic.new(path: "app/views/a.html.erb", line:, column: 0, severity: "error", id: "Ruby::NoMethod", message: "Type `#{VIEW}` does not have method `#{name}`",
@@ -30,6 +29,7 @@ class TemplateDefsTest < Minitest::Test
     assert_empty gone("tall", "def wide\ndef tall = 4\nend\ntall\n")
     assert_empty gone("tall", "class Row\ndef tall = 4\nend\ntall\n")
     assert_empty gone("tall", "def tall = 4\nundef tall\ntall\n")
+    assert_empty gone("tall", "def tall = 4\nself.class.undef_method(%w[ta ll].join)\ntall\n")
     assert_empty gone("tall", "def tall = 4\nself.class.send(:remove_method, \"tall\")\ntall\n")
   end
 
@@ -68,15 +68,12 @@ class TemplateDefsTest < Minitest::Test
     assert_equal [2], gone("tall", "size = local_assigns[:size]; if false; @output_buffer.safe_append='x'.freeze; end\ndef area = tall\n@output_buffer.safe_append='y'.freeze\ndef tall = 4\nrender \"row\"\n")
   end
 
-  # All templates give their methods to one class.
-  def test_a_def_of_another_template
+  # Another template may put a def of its own in place, and a helper answers
+  # ahead of this one.
+  def test_a_name_that_another_text_holds
     code = "def tall(one) = one\nrender \"row\"\ntall(1)\n"
-    assert_equal [3], gone("tall", code, "def tall(one, two = 2) = one\n")
-    assert_equal [3], gone("tall", code, "render \"row\", tall: 1\n")
-    assert_empty gone("tall", code, "def tall(one, two) = one\n")
-    assert_empty gone("tall", code, "if note\ndef tall = 4\nend\n")
-    assert_empty gone("tall", code, "undef tall\n")
-    assert_empty gone("tall", code, "self.class.define_method(:tall) { 4 }\n")
+    assert_equal [3], gone("tall", code, "wide")
+    assert_empty gone("tall", code, "tall")
   end
 
   # A block may run on another object, which has no such method.
@@ -85,6 +82,7 @@ class TemplateDefsTest < Minitest::Test
     ["rows.instance_eval { tall }", "with_options(class: 1) { tall }", "row.link_to { tall }", "-> { tall }", "rows.each { row.instance_exec { tall } }"].each do |line|
       assert_empty gone("tall", "def tall = 4\n#{line}\n"), line
     end
+    assert_empty gone("tall", "def tall = 4\nrows.each { |row| tall }\n", moved: ["each"])
     assert_equal [2], gone("tall", "def tall = 4\nrows.instance_eval(tall) { size }\n")
   end
 
@@ -112,17 +110,23 @@ class TemplateDefsTest < Minitest::Test
     <%
       def tall = 4
 
-      def area(wide)
+      def stripe_width(wide)
         wide * tall
       end
     %>
     <p><%= tall %></p>
     <% [1, 2].each do |wide| %>
-      <%= area(wide) %>
-      <%= area %>
-      <%= aera(wide) %>
+      <%= stripe_width(wide) %>
+      <%= stripe_width %>
+      <%= stirpe_width(wide) %>
     <% end %>
     <%= tall(1) %>
+    <%
+      def deep = 4
+      def high = 4
+    %>
+    <%= deep %>
+    <%= high %>
   ERB
 
   def test_a_page_of_the_shop
@@ -132,9 +136,12 @@ class TemplateDefsTest < Minitest::Test
       page = File.join(dir, "app/views/receipt_mailer/receipt.html.erb")
       FileUtils.mkdir_p(File.dirname(page))
       File.write(page, PAGE)
+      # No check reads the partial, since no render names it.
+      File.write(File.join(dir, "app/views/receipt_mailer/_other.html.erb"), "<% def deep(one) = one %>\n")
+      File.write(File.join(dir, "app/helpers/high_helper.rb"), "module HighHelper\n  def high(one) = one\nend\n")
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_templates = true\n", mode: "a")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["11 `area`", "12 `aera`", "14 `tall`"], out.scan(/receipt\.html\.erb:(\d+):.*does not have method (`\w+`)/).map { _1.join(" ") }, out + err
+      assert_equal ["11 `stripe_width`", "12 `stirpe_width`", "14 `tall`", "19 `deep`", "20 `high`"], out.scan(/receipt\.html\.erb:(\d+):.*does not have method (`\w+`)/).map { _1.join(" ") }, out + err
     end
   end
 end
