@@ -12572,3 +12572,26 @@ actual-argument dispatch reviews by full caller replay (82 paid parameter
 reviews, never waive external coverage) with importing independently
 checked boundary contracts (risk of circular evidence). Try the former
 in the next open round, preserving every unverified obligation.
+
+### Round 115 — replay parameter dispatch (open experiment)
+
+For a whole parameter, reconstruct visible calls, binding and actual
+sources under A. Require exact agreement on the source/literal set.
+Reject mixed destinations or additional operand reviews. Retain unrelated
+gates and all prior assumptions. Replace verified per-edge dispatch with
+the existing paid per-method entry coverage obligation. The latter still
+covers unobserved calls. No claim of closed-world caller discovery.
+
+156 candidate formals, 17 certified. Of 82 previously paid parameter
+dispatches, 20 matched, 16 had no anchor, 11 were outside the eligible
+shape, and 35 failed other checks. 16 method coverage charges added.
+Blanket waiver replay 349 (optimistic comparison, not an optimum); gap
+30. At 393 charges (193 reviews, 69 external, 125 slots, four A) one
+symbolic result entered, none left. 318 to 319 (35 + 284; 55 concrete,
+264 symbolic). Product only 12, A only 129, both 32, A with RBS 4, all
+three 3, other conditional 139, unconditional zero. Three withdrawals
+blocked the new proof. One of the 898 reentered, no new finite receiver.
+
+Next compare blocked returns containing constant references (224, whole
+row ceiling 598) to fields (118, 489). Resolve lexical constant identity
+through argument and result chains; reject shadowing and reassignment.
