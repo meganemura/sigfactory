@@ -1593,6 +1593,9 @@ module Sigfactory
       # string, and only the booted app knows whether that is its name. An
       # initializer, which is not checked, holds most of them.
       loaded = (sources + other_texts(checked).values).flat_map { LoadedBlocks.paths(_1) }.uniq.reject { declared.declared?(_1) || defined.include?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      # The block of a load hook runs on a class that only the booted app
+      # knows, and the code in it is read on that class (Reflect.hooked).
+      hooked = sources.flat_map { |text| text.scan(/\bActiveSupport\.on_load\W+(\w+)/).flatten }.uniq.map { Facts::Reference.new(path: "::#{Implements::ON_LOAD}#{_1}>", nesting: none) }
       # A collection may declare both classes without the calls that
       # the delivery delegates. Read both method tables even then.
       own = declared.names.select { declared.own?(_1) }
@@ -1615,7 +1618,7 @@ module Sigfactory
       # code never names (Specs).
       grouped = sources.any? { |text| Specs::GROUPS.any? { text.include?(_1) } && Outline.of(text, path: "spec").any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } }
       groups = grouped && !declared.declared?(Specs::EXAMPLE_GROUP) ? [Facts::Reference.new(path: "::#{Specs::EXAMPLE_GROUP}", nesting: none)] : [] #: Array[Facts::Reference]
-      (written + named + opened + typed + groups + loaded).uniq.sort_by { [_1.path, _1.nesting] }
+      (written + named + opened + typed + groups + loaded + hooked).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
     # Resolving an integration test class can load action_controller/test_case,

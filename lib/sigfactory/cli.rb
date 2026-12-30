@@ -3046,7 +3046,8 @@ module Sigfactory
       return checked if refused.empty?
 
       extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
+      loaded = facts.load_hooks.filter_map { |hook| (base = hook.base) && [hook.name, "::#{base}"] }.to_h #: Hash[String, String]
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, loaded:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -3428,7 +3429,7 @@ module Sigfactory
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      wide = WideArguments.new(facts) { text_of(_1) }
+      wide = WideArguments.new(facts, ids: -> { WideArguments.plain_ids?(@workspace.other_texts([])) }) { text_of(_1) }
       # A Steepfile may ask for the checker's own word on these: that one stays.
       hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)

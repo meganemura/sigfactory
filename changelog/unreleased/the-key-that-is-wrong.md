@@ -1,0 +1,1 @@
+- Where a `create!` holds a value of the wrong type beside a key that only a writer takes, `sigfactory check` names the value: "Letter.note takes String, not Integer." It said that the model has no column for the writer's key.

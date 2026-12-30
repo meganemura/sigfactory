@@ -29,10 +29,17 @@ module Sigfactory
   # block runs on an object of that class, and the checker reads it on the
   # module.
   #
+  # And the block of `ActiveSupport.on_load(:active_record) { prepend Audited }`
+  # runs on the class or module that loads under that name, which the booted
+  # app shows. Implements says so in a note where the lines of the block have
+  # room for one, and a block of one line has none.
+  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
     REFUSED: Regexp
+
+    ON_MAIN: Regexp
 
     ON_MODULE: Regexp
 
@@ -58,6 +65,7 @@ module Sigfactory
       def members: () -> [ :from, :to ]
     end
 
+    # a body, what Ruby runs it on, and what is refused in it
     @found: Array[[ Condition, String, Array[Diagnostic] ]]
 
     @text: String
@@ -68,12 +76,14 @@ module Sigfactory
     def self.may?: (Diagnostic, Set[String]) -> bool
 
     # refused holds the diagnostics that may stand on it, all of this text, and
-    # extended a class that extends itself with each module, by its name.
+    # extended a class that extends itself with each module, by its name, and
+    # loaded what the block of each load hook runs on, by the hook's name.
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, String]
-    # : (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
-    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
+    # @rbs loaded: Hash[String, String]
+    # : (String, Array[Diagnostic], ?extended: Hash[String, String], ?loaded: Hash[String, String]) -> void
+    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, String], ?loaded: Hash[String, String]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
@@ -86,6 +96,14 @@ module Sigfactory
     def gone: (Array[Diagnostic]) -> Array[Diagnostic]
 
     private
+
+    # The blocks of ActiveSupport.on_load whose hook one class or module runs.
+    # A def in one is for Implements, and a class or module is a self of its own.
+    # @rbs node: Prism::Node
+    # @rbs loaded: Hash[String, String]
+    # @rbs &block: (Condition, String) -> void
+    # : (Prism::Node, Hash[String, String]) { (Condition, String) -> void } -> void
+    def hooked: (Prism::Node, Hash[String, String]) { (Condition, String) -> void } -> void
 
     # The blocks of `define_method` in the class methods of a concern, each
     # with the module that Ruby keeps those in.
