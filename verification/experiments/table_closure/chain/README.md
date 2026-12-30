@@ -12385,3 +12385,25 @@ screened returns, free ceiling 713). Preserve nil and unresolved arms,
 and require dispatch on every host before merging provider decisions.
 Recovering entries without a visible call (89, ceiling 457) risks
 missing external callers and falls below the size threshold.
+
+### Round 106 — compose per-host provider decisions
+
+Checked 341 blocked returns containing chained calls. Permit previously
+grounded nominal receivers with a graph evidence edge and intermediate
+pinned signatures by argument shape. Keep all matching overloads. At
+a terminal call, first try the normal proof for each host, then roll back
+failed evidence before pricing that implementation. No symbolic provider
+can become an intermediate receiver. Preserve nil on safe navigation.
+
+163 targets attempted intermediate dispatch, 104 attempted signature
+lookup and one used it. Twelve resolved an intermediate receiver.
+Four reached terminal pricing; two stopped at provider identity and two
+at lookup. No complete new proof or incorrect type found. All graph
+rows and the selected 392-charge witness were unchanged at 313, 400
+below the free screening ceiling of 713. 1,009 tests passed.
+
+Next compare definition, generated method, pin and host barriers (125,
+free ceiling 494) with input, storage and opaque receivers (113, 481).
+Try recovering implementation identity from the loaded owner, original
+name and pinned location. Never merge distinct alias bodies or assume
+unreadable code. The alternative needs full write and caller coverage.
