@@ -37,4 +37,11 @@ class StoreFieldsCertificateTest < Minitest::Test
     refute taken
     assert_match Contracts::ContractCase::REFUSED, printed
   end
+
+  # The conformance holds each of the three calls to a Field.
+  def test_the_shipped_types_hold_what_the_conformance_saw
+    assert_shipped_type_holds "store_fields", "ActiveRecord::TypedStore::DSL#string", ["ActiveRecord::TypedStore::Field"]
+    assert_shipped_type_holds "store_fields", "ActiveRecord::TypedStore::DSL#boolean", ["ActiveRecord::TypedStore::Field"]
+    assert_shipped_type_holds "store_fields", "ActiveRecord::TypedStore::DSL#integer", ["ActiveRecord::TypedStore::Field"]
+  end
 end

@@ -32,4 +32,13 @@ class TurboElementsTest < Minitest::Test
   def test_another_answer_stops_the_run
     assert_raises(RuntimeError) { written("turbo_elements", text: BEFORE, sources: SOURCES, seen: SEEN.merge(source: "String")) }
   end
+
+  # "buffer" is the conformance's word for an ActiveSupport::SafeBuffer.
+  def test_the_shipped_types_hold_what_the_conformance_saw
+    kinds = ->(given) { Array(given).map { _1.sub("buffer", "ActiveSupport::SafeBuffer") } }
+    assert_shipped_type_holds "turbo_elements", "Turbo::FramesHelper#turbo_frame_tag", kinds.(SEEN[:frames])
+    assert_shipped_type_holds "turbo_elements", "Turbo::Streams::ActionHelper#turbo_stream_action_tag", kinds.(SEEN[:actions])
+    assert_shipped_type_holds "turbo_elements", "Turbo::Streams::ActionHelper#turbo_stream_refresh_tag", kinds.(SEEN[:refresh])
+    assert_shipped_type_holds "turbo_elements", "Turbo::StreamsHelper#turbo_stream_from", kinds.(SEEN[:source])
+  end
 end
