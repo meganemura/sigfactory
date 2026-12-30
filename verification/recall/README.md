@@ -83,7 +83,9 @@ ruby verification/recall/recall.rb score plan.jsonl OUT --base BASE.jsonl --verd
 - `check.jsonl`: what `sigfactory check --json --no-baseline` prints, and no such file where it could not start
 - `test.txt`: what the app's tests print
 
-A mistake whose folder has the file `done` is not run again, so a run that was cut off goes on, and `--part I/N` splits the work over several copies.
+It ends with an error only where the run itself broke off, as when a process was killed for lack of memory. Such a mistake is run again and never counts as `boot`.
+
+A mistake whose folder has the file `done` is not run again. So a run that was cut off goes on, and `--part I/N` splits the work over several copies.
 
 `verdicts.jsonl` holds a line `{"id": 7, "outcome": "same", "why": "..."}` for each mistake that the tests did not notice. `score --unread` lists those that still need one, with the place and the change and without the findings.
 

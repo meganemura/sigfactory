@@ -72,6 +72,16 @@ class RecallTest < Minitest::Test
     end
   end
 
+  def test_a_run_that_broke_off_is_taken_again
+    in_app do |app, dir|
+      plan = Recall.plan(app, seed: 5, each: 1).first(1)
+      Recall.run(app, plan, "#{dir}/out", ["false"])
+      assert_empty Recall.results(plan, "#{dir}/out", [], [])
+      Recall.run(app, plan, "#{dir}/out", ["sh", "-c", "echo x > $RECALL_OUT/test.txt"])
+      assert_equal ["boot"], Recall.results(plan, "#{dir}/out", [], []).map { _1["outcome"] }
+    end
+  end
+
   def test_a_file_is_put_back_when_the_run_is_cut_off
     in_app do |app, _|
       before = Recall.sources(app)

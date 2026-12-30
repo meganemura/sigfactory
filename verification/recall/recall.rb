@@ -67,8 +67,9 @@ module Recall
       next if File.exist?("#{dir}/done")
 
       FileUtils.mkdir_p(dir)
-      plant(app, one) { system({ "RECALL_OUT" => dir }, *command) }
-      File.write("#{dir}/done", "")
+      # A command that was killed, as for lack of memory, says nothing of the
+      # mistake, so the next run takes it again.
+      File.write("#{dir}/done", "") if plant(app, one) { system({ "RECALL_OUT" => dir }, *command) }
     end
   end
 
