@@ -153,8 +153,8 @@ class CheckDbTest < Minitest::Test
   end
 
   # A call by a computed name may give any object another method, so no
-  # written type stands on the self of define's block. The check still reads
-  # the statements there on the migration, and refuses the misspelled one.
+  # written type stands on the self of define's block. The check then asks
+  # which statements the migration answers, and refuses the misspelled one.
   def test_a_computed_call_leaves_the_schema_on_the_migration
     Dir.mktmpdir do |dir|
       migrated(dir)
@@ -163,7 +163,7 @@ class CheckDbTest < Minitest::Test
       assert_match(/Definition::ClassMethods method define: .* may give define another body/, untyped)
 
       refused = -> { Shop.sigfactory(dir, "check", "--no-baseline")[1].lines.grep(%r{\Adb/schema}).map { _1[/\A\S+ \[\w+\] Type `[^`]+` does not have method `\w+`/] } }
-      assert_equal ["db/schema.rb:7:2: [error] Type `::ActiveRecord::Migration::Current` does not have method `add_indx`"], refused.call
+      assert_equal ["db/schema.rb:7:2: [error] Type `::Object` does not have method `add_indx`"], refused.call
 
       # A text that gives define a body of its own may run the block on
       # anything, so nothing is said of its self.
@@ -173,10 +173,27 @@ class CheckDbTest < Minitest::Test
     end
   end
 
+  # A type that the app writes for define says what runs the block, so what
+  # only that type declares is not refused on the migration.
+  def test_a_type_of_the_apps_own_for_define_stays
+    Dir.mktmpdir do |dir|
+      migrated(dir)
+      File.write(File.join(dir, "app/models/desk.rb"), "class Desk\n  def tell(on, name, *args) = on.send(name, self, *args)\nend\n")
+      File.write(File.join(dir, "db/schema.rb"), "ActiveRecord::Schema.define(version: 1) do\n  gem_table \"bins\"\n  add_indx \"bins\"\nend\n")
+      File.write(File.join(dir, "sig/schema.rbs"), <<~RBS)
+        class ActiveRecord::Schema
+          def self.define: (?version: untyped) { () [self: ActiveRecord::Schema] -> void } -> void
+          def gem_table: (String) -> void
+        end
+      RBS
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["add_indx"], out.lines.grep(%r{\Adb/schema}).map { _1[/does not have method `(\w+)`/, 1] }, out
+    end
+  end
+
   # A test file may make a table of its own ahead of the helper that uses
-  # it. The note on the block goes beside the notes on the helper's defs,
-  # which say what runs them, and takes the place of none.
-  def test_a_schema_in_a_test_helper_keeps_the_notes_of_its_defs
+  # it. What is asked of the block says nothing new of the helper's defs.
+  def test_a_schema_in_a_test_helper_leaves_its_defs_alone
     Dir.mktmpdir do |dir|
       migrated(dir)
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")

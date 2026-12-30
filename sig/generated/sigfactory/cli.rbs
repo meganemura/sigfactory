@@ -673,15 +673,6 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
 
-    # The block of a schema file, which Active Record runs on a migration
-    # (SchemaSelf). Only where the booted app holds the bodies that the
-    # contract on `define` was read from, and settles the statements that
-    # the signatures declare on a migration.
-    # @rbs facts: Facts
-    # @rbs checked: Hash[String, String]
-    # : (Facts, Hash[String, String]) -> Hash[String, Hash[Integer, String]]
-    def schema_code: (Facts, Hash[String, String]) -> Hash[String, Hash[Integer, String]]
-
     # The defs of a module that the tests define and mix into their classes,
     # each with what the classes of its callers have in common.
     # @rbs facts: Facts
@@ -1025,6 +1016,17 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_module_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the statements of a schema file that the
+    # migration answers on which Active Record runs its block (SchemaSelf).
+    # The checker reads those files again with that self. Only where the
+    # booted app holds the bodies that the contract on `define` was read
+    # from, and settles what a migration answers.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_schema_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # How often the tests are read again for a nil that shows only once the
     # one in front of it is ruled out, as in `Order.first.customer.name`. A

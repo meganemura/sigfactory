@@ -18,15 +18,21 @@ module Sigfactory
   # written type may stand on it where a call by a computed name on an
   # unknown object may reach it (`on.send(name)`). The checker then reads the
   # block on the self around it, which is Object, and refuses every
-  # statement of the file. A check is not a written type, so it keeps the
-  # self until a text gives one of the methods on the way another body.
-  # Any other use of the class in a text counts as one that may do so.
-  # Only the call at the top of a file counts, where the constant can name
-  # nothing but Active Record's class. A misspelled statement stays refused,
-  # on the migration.
+  # statement of the file.
   #
-  # It is pure: texts and their definitions in, the notes out. It knows
-  # Prism and nothing of Steep, files, or the booted app.
+  # So the checker reads the file again on the migration, and a refusal on
+  # Object that is gone there goes. Nothing new is said, so a type that the
+  # app writes for `define` itself stays as it is, and a misspelled
+  # statement stays refused.
+  #
+  # Only the call at the top of a file counts, where the constant can name
+  # nothing but Active Record's class. A text that names another body for a
+  # method on the way, or uses the class in any other way, keeps every
+  # refusal.
+  #
+  # It is pure: texts and refusals in, the text to read and the refusals
+  # that go out. It knows Prism and nothing of Steep, files, or the booted
+  # app.
   module SchemaSelf
     SELF = "ActiveRecord::Migration::Current" #: String
 
@@ -52,32 +58,58 @@ module Sigfactory
       "Object", "Kernel", "BasicObject", "Module", "Class"
     ].freeze #: Array[String]
 
-    # The lines that open such a block, by path, each with the type of self.
-    # @rbs texts: Hash[String, String] -- the texts the checker reads
-    # @rbs others: Hash[String, String] -- the app's other Ruby texts
-    #: (Hash[String, String], Hash[String, String]) -> Hash[String, Hash[Integer, String]]
-    def self.notes(texts, others)
-      found = texts.transform_values { lines(_1) }.reject { |_, lines| lines.empty? }
-      return {} if found.empty?
+    REFUSED = /\AType `::Object` does not have method `([^`]+)`/ #: Regexp
 
-      every = others.merge(texts)
-      return {} if every.each_value.any? { handed?(_1) } || Redefined.definitions(every).any? { replaces?(_1) }
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.may?(diagnostic) = REFUSED.match?(diagnostic.message)
 
-      found.transform_values { |lines| lines.to_h { [_1, "::#{SELF}"] } }
+    # The lines of each such block of the texts, by path.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, Array[Range[Integer]]]
+    def self.blocks(texts) = texts.transform_values { ranges(_1) }.reject { |_, found| found.empty? }
+
+    # Whether a text may have the block run on another object.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    #: (Hash[String, String]) -> bool
+    def self.replaced?(texts) = texts.each_value.any? { handed?(_1) } || Redefined.definitions(texts).any? { replaces?(_1) }
+
+    # The text with the self of its blocks said on the lines that open them.
+    # @rbs text: String
+    # @rbs blocks: Array[Range[Integer]]
+    #: (String, Array[Range[Integer]]) -> String
+    def self.written(text, blocks) = Implements.noted(text, blocks.to_h { [_1.begin, "::#{SELF}"] })
+
+    # The refusals in the blocks that the checker takes back once it reads
+    # them on the migration.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs blocks: Array[Range[Integer]]
+    #: (Array[Diagnostic], Array[Diagnostic], Array[Range[Integer]]) -> Array[Diagnostic]
+    def self.gone(before, after, blocks)
+      left = after.to_set { [_1.line, name(_1)] }
+      before.select { |row| may?(row) && blocks.any? { _1.cover?(row.line) } && !left.include?([row.line, name(row)]) }
     end
 
+    # The method that a refusal names, whatever type it names with it.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> String
+    def self.name(diagnostic) = diagnostic.message[/does not have method `([^`]+)`/, 1] || diagnostic.message
+    private_class_method :name
+
     # @rbs text: String
-    #: (String) -> Array[Integer]
-    def self.lines(text)
+    #: (String) -> Array[Range[Integer]]
+    def self.ranges(text)
       return [] unless text.include?("ActiveRecord::Schema")
 
       Trees.of(text).value.statements.body.filter_map do |node|
         next unless node.is_a?(Prism::CallNode) && node.name == :define && schema?(node.receiver)
 
-        Implements.do_line(node.block)
+        line = Implements.do_line(node.block)
+        line && (line..node.location.end_line)
       end
     end
-    private_class_method :lines
+    private_class_method :ranges
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
@@ -142,7 +174,7 @@ module Sigfactory
     #: (Prism::Node, bool) -> bool
     def self.names?(node, opened)
       case node
-      when Prism::ConstantPathNode, Prism::ConstantPathTargetNode then %w[ActiveRecord ActiveRecord::Schema].include?(written(node))
+      when Prism::ConstantPathNode, Prism::ConstantPathTargetNode then %w[ActiveRecord ActiveRecord::Schema].include?(spelled(node))
       when Prism::ConstantReadNode then node.name == :ActiveRecord || (opened && node.name == :Schema)
       when Prism::ConstantWriteNode, Prism::ConstantTargetNode then node.name == :ActiveRecord || (opened && node.name == :Schema)
       when Prism::StringNode, Prism::SymbolNode then SPELLED.match?(node.unescaped)
@@ -154,12 +186,12 @@ module Sigfactory
     # The name that a path spells, nil where it starts from an expression.
     # @rbs node: Prism::ConstantPathNode | Prism::ConstantPathTargetNode
     #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode) -> String?
-    def self.written(node)
+    def self.spelled(node)
       parent = node.parent or return node.name.to_s
       above = Implements.path(parent)
       above && "#{above}::#{node.name}"
     end
-    private_class_method :written
+    private_class_method :spelled
 
     # Where a name that a text computes may be one that defines, Redefined
     # counts every call as a definition of any name. That says no more than

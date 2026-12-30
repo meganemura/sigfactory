@@ -2095,7 +2095,7 @@ module Sigfactory
       checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }
       if modules.empty?
-        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)) { |_, one, other| one.merge(other) })
+        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)))
         return []
       end
 
@@ -2106,24 +2106,8 @@ module Sigfactory
       )
       views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
       notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
-      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)) { |_, one, other| one.merge(other) })
+      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)))
       notes
-    end
-
-    # The block of a schema file, which Active Record runs on a migration
-    # (SchemaSelf). Only where the booted app holds the bodies that the
-    # contract on `define` was read from, and settles the statements that
-    # the signatures declare on a migration.
-    # @rbs facts: Facts
-    # @rbs checked: Hash[String, String]
-    #: (Facts, Hash[String, String]) -> Hash[String, Hash[Integer, String]]
-    def schema_code(facts, checked)
-      return {} unless facts.expansions&.fetch("migration_statements", nil)&.any?
-
-      typed = @workspace.contracts.select { |contract| contract.typed.any? { _1.method_name == SchemaSelf::DEFINE } }
-      return {} unless Contracts.standing(typed, facts.bodies).any?(&:stands?)
-
-      SchemaSelf.notes(checked, @workspace.other_texts(checked.keys + facts.templates.map(&:path)))
     end
 
     # The defs of a module that the tests define and mix into their classes,
@@ -2406,7 +2390,7 @@ module Sigfactory
       found = without_given_paths(project, found)
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
-      found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
+      found = without_schema_self(project, facts, without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found))))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
@@ -3046,6 +3030,32 @@ module Sigfactory
 
       texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| ModuleSelf.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the statements of a schema file that the
+    # migration answers on which Active Record runs its block (SchemaSelf).
+    # The checker reads those files again with that self. Only where the
+    # booted app holds the bodies that the contract on `define` was read
+    # from, and settles what a migration answers.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_schema_self(project, facts, checked)
+      refused = checked.map(&:first).select { SchemaSelf.may?(_1) }.group_by(&:path)
+      return checked if refused.empty? || !facts.expansions&.fetch("migration_statements", nil)&.any?
+
+      typed = @workspace.contracts.select { |contract| contract.typed.any? { _1.method_name == SchemaSelf::DEFINE } }
+      return checked unless Contracts.standing(typed, facts.bodies).any?(&:stands?)
+
+      texts = ruby_texts(project)
+      blocks = SchemaSelf.blocks(texts.slice(*refused.keys))
+      return checked if blocks.empty? || SchemaSelf.replaced?(texts.merge(@workspace.other_texts(texts.keys + facts.templates.map(&:path))))
+
+      read = blocks.to_h { |path, lines| [path, SchemaSelf.written(texts.fetch(path), lines)] }
+      read, after = read_again(project, read, checked)
+      gone = read.keys.flat_map { |path| SchemaSelf.gone(refused.fetch(path), after.select { _1.path == path }, blocks.fetch(path)) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
