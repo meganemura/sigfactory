@@ -10677,3 +10677,25 @@ of the argument class against the signature. Granting all 14 free rows for
 capacity only gives 296 (314 possible less 18 mandatory omissions), versus
 the earlier 465 estimate for all 431 with a review each. Replay reaches 281
 with 390 charges, 53 concrete and 228 conditional on symbolic types.
+
+### Terminal stores (round 35)
+
+StoreBounds indexes the app and lib source trees and checks each write
+against the active method location in the frozen definition table.
+A final plain assignment or memoizing assignment at method top level
+returns the stored value whenever it writes normally. Reuse the entire
+return bound for that write only. Include nil before initialization,
+preserve prior gates and charge one storage coverage review per field.
+This review must exclude writes from outside the index, including
+reflective and framework writers. A fixes definitions, not storage.
+Never infer the return from the field in the same step. Replay requires
+a paid or independently established source and rejects unsupported cycles.
+
+On 140 previously blocked fields, 47 hit dynamic operations, 5 named
+writers, 9 uncertain scopes, 2 missing owners, 4 complex stores and 66
+unresolved right sides (first failure only). Seven complete bounds cost
+seven return decisions and seven reviews. All 14 withdrawals broke the
+corresponding proof. Seven in, four out, 281 to 284 at 391 charges.
+All seven are symbolic. No new concrete type. With one review per
+hypothetical replacement, remaining parameter rows (363) have a relaxed
+ceiling of 488 and method returns (430) 466.
