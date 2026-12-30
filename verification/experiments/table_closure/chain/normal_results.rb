@@ -80,6 +80,8 @@ module Chain
       summarize(body,key,host,eigen,depth+1)
     end
 
+    def receiver_terms(node,ctx) = value(node,ctx)
+
     def send_result(node,ctx)
       key,host,eigen,depth = ctx
       if node.attribute_write?
@@ -99,7 +101,7 @@ module Chain
         @needs << :constant_identity
         return invoke(type.delete_prefix("singleton(::").delete_suffix(")"),true,node,depth)
       end
-      value(recv,ctx).uniq.flat_map do |type|
+      receiver_terms(recv,ctx).uniq.flat_map do |type|
         throw :stop,:opaque_receiver unless String===type
         next ["nil"] if type=="nil" && node.safe_navigation?
         klass = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(type,type.delete_prefix("::"))

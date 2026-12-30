@@ -10830,3 +10830,31 @@ contracts on calls including external constructors cover 286 candidates
 receivers and complex sends 193 (498). An apparent shared result may
 vary with a block, overload or subclass. A formal may have an unseen
 caller. Receiver resolution must retain each unknown alternative.
+
+### Shared external returns (round 41)
+
+Run SharedResults with the previous models, loaded table, late names
+and pinned sources as in round 37. Screen the first stop for a call
+result, external call or external constructor. A terminal application
+of a pinned definition can reuse its existing external payment. The
+agent must bound the entire definition across admissible inputs and
+hosts. An individual observed return is insufficient. Block-dependent
+calls, unverified locations and reflective sends supply no such proof.
+Evaluate receivers independently. Never dispatch on the paid variable.
+
+Also try introducing external payments in the same per-app namespace.
+Require two distinct completed destinations for each new token, pruning
+unsupported partners to stability. Entry and storage coverage incur
+separate reviews and existing gates remain mandatory. In the first pass
+existing tokens alone gave no proof. With independent receiver traversal
+and new tokens, the only new candidate had a single destination.
+The 286 rows covered 194 results, 61 fields and 31 parameters. First
+stops included 66 unknown inputs, 46 storage failures and 41 unmatched
+definitions. The free ceiling was 591. All 291 results and charges replayed
+identically, including 51 external decisions.
+
+Compare three free relaxations. Entry and binding failures (207, ceiling
+512) need coverage even for hidden callers. Receiver and complex send
+failures (193, 498) require all possible dispatches. Local binding,
+unknown values, expressions and control flow (139, 444) require every
+reaching assignment.
