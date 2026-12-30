@@ -9862,3 +9862,34 @@ optimization, even when multiple holes feed one location. They may still
 supply downstream locations. Gross is a diagnostic for the same selection,
 not the score. Excluding directly supplied locations changes the eligible
 set, so downstream counts need not be monotone in the idealizations.
+
+### Checking incoming calls
+
+Run `ruby product_callers.rb` with the same six paths per app as product_run.
+This experiment only replaces a missing caller input on a required positional
+parameter. It checks every syntactic candidate, including names seen outside
+method bodies. Templates are screened but cannot certify dispatch. Unmatched
+registrations, unresolved receivers, unsupported shapes and incomplete actuals
+keep the original stop. Constructors require ordinary Class#new and the
+initializer's definition position. A nominal product receiver also requires
+the same indexed definition on every recorded subclass. Its proof contributes
+premises and no argument type. Coverage of the caller set remains a separate
+decision per definition, including unseen calls, dynamic entry and unreadable
+files. Each nested argument producer also costs a review. No execution
+observations are used to infer values.
+
+The four-app run on the first product snapshot had 100 untyped required
+arguments without a visible call. There were 16 with no candidate, 30 with
+an indirect mention or unsupported shape, 51 without full destination
+verification and 3 with verified destinations but incomplete actuals.
+No input passed every check. The score remains 250, including 204 symbolic
+results, with 389 decisions. The candidate scan makes no product edits.
+
+The planning bounds answer a different question from the forced input
+table. If an implementation could prove all destinations in one family at
+no extra cost, how many could it reach, including those destinations?
+Replace only rows whose complete set of stops in the projected product
+graph belongs to that family and recompute at 393. For receiver and
+call-result rows the bound is 588 (+338), for expression flow 419 (+169)
+and for binding 370 (+120). This optimistic relaxation drops any remaining
+inputs on each replaced row. None of its placeholders count as evidence.

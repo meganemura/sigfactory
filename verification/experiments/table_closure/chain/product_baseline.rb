@@ -79,12 +79,13 @@ module Chain
           next if known.key?(id) || edges.empty? || edges.any?(&:stop)
           sources = edges.filter_map(&:source).uniq
           next unless sources.all? { |k| known.key?(k) }
-          inputs = sources.map { |k| known.fetch(k) }
+          values_from = edges.reject { |e| e.kind == :receiver_evidence }.filter_map(&:source).to_set
           values = edges.reject { |e| e.kind == :lookup }.filter_map(&:literal).to_set
           decisions,assumptions,products = Set.new,edges.flat_map(&:requires).to_set,Set.new
           products << id if seeds.key?(id)
-          inputs.each do |p|
-            values.merge(p.types)
+          sources.each do |source|
+            p = known.fetch(source)
+            values.merge(p.types) if values_from.include?(source)
             decisions.merge(p.decisions)
             assumptions.merge(p.assumptions)
             products.merge(p.products)
