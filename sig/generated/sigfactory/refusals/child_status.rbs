@@ -16,11 +16,6 @@ module Sigfactory
   # `def sh(command) = system(command)`, is such a line where it is called.
   # Any other call may have run none.
   #
-  # Ruby puts nil back into `$?` where it closes a pipe of `popen` whose
-  # process something waited for before. So the walk keeps the pipes whose
-  # pid was waited for (@waited), and no status is known behind the `close`
-  # of one of them, or behind the end of its block.
-  #
   # It is pure: a tree in, the places of its text and what to write there out.
   # It knows Prism and nothing of Steep or files.
   class ChildStatus
@@ -31,32 +26,16 @@ module Sigfactory
 
     WAITS: Array[Symbol]
 
-    CLOSES: Array[Symbol]
-
     # What nothing comes after.
     LEAVES: Array[Symbol]
 
     # The methods that run their block once before they come back, or raise.
     ONCE: Array[Symbol]
 
-    # What has one way through it.
-    PLAIN: Array[singleton(Prism::Node)]
-
     # A block of these may run in another thread, whose `$?` is its own.
     THREADS: Regexp
 
     LATER: Array[Symbol]
-
-    @depth: Integer
-
-    # how many such pipes the walk saw closed
-    @closed: Integer
-
-    # the pipe behind each local that holds a pid
-    @pids: Hash[String, String]
-
-    # the pipes, as the code spells them
-    @waited: Set[String]
 
     @running: Hash[Symbol, bool]
 
@@ -88,12 +67,6 @@ module Sigfactory
     # : (Prism::Node?, bool) -> bool
     def step: (Prism::Node?, bool) -> bool
 
-    # The same, where @depth says how much stands around the node.
-    # @rbs node: Prism::Node?
-    # @rbs ran: bool
-    # : (Prism::Node?, bool) -> bool
-    def passed: (Prism::Node?, bool) -> bool
-
     # @rbs nodes: Array[Prism::Node]
     # @rbs ran: bool
     # : (Array[Prism::Node], bool) -> bool
@@ -103,51 +76,6 @@ module Sigfactory
     # @rbs ran: bool
     # : (Prism::CallNode, bool) -> bool
     def call: (Prism::CallNode, bool) -> bool
-
-    # A walk through code that is no part of what stands around it.
-    # : () { () -> bool } -> bool
-    def apart: () { () -> bool } -> bool
-
-    # The parameter that a block has for the pipe.
-    # @rbs block: Prism::BlockNode
-    # : (Prism::BlockNode) -> String?
-    def opened: (Prism::BlockNode) -> String?
-
-    # Keeps which pipe the pid in a local is of. A local that gets another
-    # value is another pipe.
-    # @rbs node: Prism::LocalVariableWriteNode
-    # : (Prism::LocalVariableWriteNode) -> void
-    def named: (Prism::LocalVariableWriteNode) -> void
-
-    # The pipe whose pid the node reads.
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> String?
-    def piped: (Prism::Node?) -> String?
-
-    # Whether the call closes a pipe whose process something waited for, by
-    # itself or as a method of the same text that takes the pipe. Keeps the
-    # pipe that it waits for.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def closes?: (Prism::CallNode) -> bool
-
-    # The pipes that a method waits for and the ones it closes, as its caller
-    # spells them: a parameter by the argument, an instance variable alike.
-    # @rbs node: Prism::DefNode
-    # @rbs given: Array[Prism::Node]
-    # : (Prism::DefNode, Array[Prism::Node]) -> [Array[String], Array[String]]
-    def touched: (Prism::DefNode, Array[Prism::Node]) -> [ Array[String], Array[String] ]
-
-    # Whether nothing in the def runs behind the statement.
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> bool
-    def leaves?: (Prism::Node?) -> bool
-
-    # Whether the call runs its block once in this thread, or raises.
-    # `Timeout.timeout` raises where the time runs out.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def once?: (Prism::CallNode) -> bool
 
     # Whether the call itself leaves a status behind, or never comes back.
     # @rbs node: Prism::CallNode
