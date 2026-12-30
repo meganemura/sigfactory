@@ -34,6 +34,11 @@ module Sigfactory
   # value, so the reads of the variable in the class, and of its
   # `attr_reader`, are read so too.
   #
+  # A read in the default of another parameter runs only for the callers that
+  # leave that one out, so only they are asked:
+  #
+  #     def ship(order, label: order.note.strip)
+  #
   # The type of the parameter stays as it is: the test may be one that holds
   # only while nothing else changes the rows of a table in between.
   #
@@ -50,7 +55,8 @@ module Sigfactory
       :index, #: Integer? -- its place among the arguments, nil for a keyword
       :reads, #: Array[Prism::LocalVariableReadNode | Prism::InstanceVariableReadNode | Prism::CallNode]
       :asks, #: Array[String]
-      :refused #: bool -- whether a refusal stands on it, else it is only handed on
+      :refused, #: bool -- whether a refusal stands on it, else it is only handed on
+      :beside #: [String, Integer?]? -- the parameter whose default holds the reads, with its place among the arguments
     )
 
     # A call written at a caller.
@@ -120,10 +126,18 @@ module Sigfactory
     def asked(one, calls)
       places = {} #: Hash[String, Array[FilteredLists::place]]
       probes = [] #: Array[Probe]
+      spared = false
       calls.select { _1.reached.include?(one.name) }.group_by { [_1.path, _1.line] }.each_value do |rows|
         return nil if rows.any?(&:spread)
 
-        types = rows.map { (index = one.index) ? _1.arguments[index]&.last : _1.keywords[one.parameter] }
+        # A nil that comes with the other parameter too reaches no default.
+        if one.beside
+          rows, passed = rows.partition { left_out?(one, _1) }
+          spared ||= passed.any? { |row| given(one, row)&.then { holds_nil?(_1) } }
+          next if rows.empty?
+        end
+
+        types = rows.map { given(one, _1) }
         # A keyword or an argument that is not there would be the default's.
         whole = types.compact
         return nil if whole.size < types.size
@@ -141,7 +155,8 @@ module Sigfactory
           asks.each { probes << Probe.new(path:, line: value.location.start_line, ask: _1) }
         end
       end
-      [places, probes]
+      # Where no caller explains the nil of the type, it is from elsewhere.
+      [places, probes] if one.beside.nil? || spared || probes.any?
     end
 
     # Whether the checker refuses the probe for a nil among these rows.
@@ -153,12 +168,31 @@ module Sigfactory
     end
 
     # A value that is no nil in place of each read of the parameter, and of
-    # the variable that keeps it.
+    # the variable that keeps it. In a default the value has to tell the
+    # checker nothing of the parameter itself: the body runs for the callers
+    # that pass the other one too, and they may hand on the nil.
     # @rbs one: Taken
     #: (Taken) -> Array[FilteredLists::place]
-    def self.edits(one) = one.reads.map { FilteredLists.over(_1.location, "(#{_1.slice}||::Kernel.raise)") }
+    def self.edits(one)
+      one.reads.map { FilteredLists.over(_1.location, one.beside ? "([#{_1.slice}].compact.fetch(0))" : "(#{_1.slice}||::Kernel.raise)") }
+    end
 
     private
+
+    # The type of what a call hands on for the parameter.
+    # @rbs one: Taken
+    # @rbs row: Parameters::Call
+    #: (Taken, Parameters::Call) -> String?
+    def given(one, row) = (index = one.index) ? row.arguments[index]&.last : row.keywords[one.parameter]
+
+    # Whether a call leaves out the parameter whose default holds the reads.
+    # @rbs one: Taken
+    # @rbs row: Parameters::Call
+    #: (Taken, Parameters::Call) -> bool
+    def left_out?(one, row)
+      name, index = one.beside
+      index ? row.arguments.size <= index : !row.keywords.key?(name.to_s)
+    end
 
     # @rbs type: String
     #: (String) -> bool
@@ -192,12 +226,19 @@ module Sigfactory
           next unless row.owner.delete_prefix("::") == owner && row.method == named
 
           index = placed(node, row.parameter) or next
-          reads = reads(node, row.parameter) or next
+          name = node.name == :initialize ? "::#{owner}.new" : "::#{owner}#{node.receiver ? "." : "#"}#{node.name}"
+          place = index if index.is_a?(Integer)
+          defaults(node).each do |beside, value|
+            on = rows.select { |one| ([one.line, one.column] <=> [value.location.start_line, value.location.start_character_column]).to_i >= 0 && ([one.line, one.column] <=> [value.location.end_line, value.location.end_character_column]).to_i < 0 }
+            next if on.empty?
+
+            read = reads(value, row.parameter) or next
+            found << Taken.new(path:, name:, parameter: row.parameter, index: place, reads: read, asks: names(on), refused: true, beside:)
+          end
+          reads = reads(node.body, row.parameter) or next
           reads += kept(path, owner, node, row.parameter) if named == "initialize"
           on = rows.select { |one| reads.any? { |read| one.line.between?(read.location.start_line, read.location.end_line + 1) } }
-          name = node.name == :initialize ? "::#{owner}.new" : "::#{owner}#{node.receiver ? "." : "#"}#{node.name}"
-          asks = on.filter_map { _1.message[REFUSED, 1] }.grep(PLAIN).tally.sort_by { |ask, count| [-count, ask] }.map(&:first)
-          found << Taken.new(path:, name:, parameter: row.parameter, index: (index if index.is_a?(Integer)), reads:, asks:, refused: on.any?)
+          found << Taken.new(path:, name:, parameter: row.parameter, index: place, reads:, asks: names(on), refused: on.any?, beside: nil)
         end
       end
       found
@@ -215,14 +256,29 @@ module Sigfactory
       list.requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name.to_s == name }
     end
 
+    # The methods that the rows refuse, the most frequent first.
+    # @rbs rows: Array[Diagnostic]
+    #: (Array[Diagnostic]) -> Array[String]
+    def names(rows) = rows.filter_map { _1.message[REFUSED, 1] }.grep(PLAIN).tally.sort_by { |ask, count| [-count, ask] }.map(&:first)
+
+    # The default of each parameter, with the parameter's name and its place.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> Array[[[String, Integer?], Prism::Node]]
+    def defaults(node)
+      list = node.parameters or return []
+      found = list.optionals.filter_map.with_index { |one, at| [[one.name.to_s, list.requireds.size + at], one.value] if one.is_a?(Prism::OptionalParameterNode) && list.posts.empty? } #: Array[[[String, Integer?], Prism::Node]]
+      list.keywords.each { |one| found << [[one.name.to_s, nil], one.value] if one.is_a?(Prism::OptionalKeywordParameterNode) }
+      found
+    end
+
     # The reads of the parameter, and nil where the def gives the name
     # another value, or reads it in a shape that no expression can take.
-    # @rbs node: Prism::DefNode
+    # @rbs node: Prism::Node?
     # @rbs name: String
-    #: (Prism::DefNode, String) -> Array[Prism::LocalVariableReadNode]?
+    #: (Prism::Node?, String) -> Array[Prism::LocalVariableReadNode]?
     def reads(node, name)
       found = [] #: Array[Prism::LocalVariableReadNode]
-      waiting = [node.body].compact #: Array[Prism::Node]
+      waiting = [node].compact #: Array[Prism::Node]
       while (one = waiting.shift)
         case one
         when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then next

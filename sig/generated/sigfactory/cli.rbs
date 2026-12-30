@@ -8,41 +8,43 @@ module Sigfactory
 
     COMMANDS: Array[String]
 
-    @in: IO
-
-    @out: IO
-
-    @err: IO
-
-    @workspace: Workspace
-
-    @project: Project?
-
-    @round_checks: ScarpProject::reports?
-
-    @guards: Array[Guards::Guard]?
-
-    @queried: Set[String]?
-
-    @pure_results: Array[String]?
-
-    @steady_results: Hash[String, bool]?
-
-    @decisions: Results::Decisions?
-
-    @test_classes: TestHelperSelf::Known?
-
-    @built: Set[[ String, String ]]?
+    @left_to_tests: Array[Diagnostic]
 
     @unanswered: Hash[String, String]
 
-    @left_to_tests: Array[Diagnostic]
+    @built: Set[[ String, String ]]?
+
+    @test_classes: TestHelperSelf::Known?
+
+    @decisions: Results::Decisions?
+
+    @steady_results: Hash[String, bool]?
+
+    @pure_results: Array[String]?
+
+    @queried: Set[String]?
+
+    @guards: Array[Guards::Guard]?
+
+    @round_checks: ScarpProject::reports?
+
+    @project: Project?
+
+    @workspace: Workspace
+
+    @err: IO
+
+    @out: IO
+
+    @in: IO
 
     @left_in_migrations: Array[Diagnostic]
 
     @said: Array[[ Diagnostic, (Call | Read)? ]]
 
     @said_anew: Hash[String, String]
+
+    @at_callers: bool
 
     @page_texts: Hash[String, String]
 
@@ -1062,7 +1064,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, TestedValues). The checker reads the files
+    # LibraryGaps, TestedValues) or answer it (RescuedCalls). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.
@@ -1073,7 +1075,8 @@ module Sigfactory
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The refused calls that go once the checker reads them with no nil. A nil
-    # that shows behind the first one is of a newer kind only where asked.
+    # that shows behind the first one, left to a test or answered by a rescue,
+    # is of a newer kind only where asked.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -1081,6 +1084,14 @@ module Sigfactory
     # @rbs newer: bool
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
     def nils_gone: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
+
+    # What says which nils a rescue on their line answers. None is answered
+    # while HandedNils asks the callers of a method: the call that it writes
+    # there stands for one in the body, which may be in a thread or a lambda
+    # that runs once the rescued line is done.
+    # @rbs &text: (String) -> String?
+    # : () { (String) -> String? } -> RescuedCalls
+    def rescued_calls: () { (String) -> String? } -> RescuedCalls
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project
