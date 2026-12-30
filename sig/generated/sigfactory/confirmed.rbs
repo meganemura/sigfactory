@@ -12,12 +12,13 @@ module Sigfactory
   # - The text settles it: a deprecated method, a file
   #   that does not parse, a signature that is not valid.
   # - The checker says that it did not read some code.
-  # - The value is what `find_by`, `where(...).first`, or `gets` gave, which
-  #   is nil when nothing is there, and no line around asks whether it is.
   #
   # Every other finding is not confirmed: it may be right, and `check` lists
   # it apart. It lists what confirms and never what is false, so a form that
-  # nobody thought of ends on the careful side. Add a rule only with the count
+  # nobody thought of ends on the careful side. A nil is never confirmed: a
+  # call on what `find_by` gave with no test around it was tried and refused,
+  # since a check in another class, or a row that every install has, makes it
+  # right, and no text of the method says so. Add a rule only with the count
   # of false findings it lets through on real apps, which has to be 0. A
   # column that may be NULL was tried and refused: 2 of 25 such findings were
   # false and 12 nobody could decide.
@@ -28,8 +29,6 @@ module Sigfactory
     MISSING: Regexp
 
     CONSTANT: Regexp
-
-    CALLED: Regexp
 
     # Types whose methods the booted process alone does not settle: those of
     # the libraries that build a class or an object as the code runs.
@@ -45,13 +44,6 @@ module Sigfactory
 
     MIGRATION: String
 
-    # Calls that give nil where nothing is there, whatever the app does.
-    ONE_OF_WHERE: Array[Symbol]
-
-    ASKS: Array[Symbol]
-
-    FORKS: Array[singleton(Prism::Node)]
-
     # Questions of the code whether something is there in this process.
     PRESENCE: Regexp
 
@@ -65,15 +57,12 @@ module Sigfactory
 
     VIEWS: Regexp
 
-    CALLED_BACK: Regexp
+    # How a controller finds the method of an action.
+    ACTIONS: Regexp
 
     CONDITIONAL_GEMS: Regexp
 
     LOADS: Regexp
-
-    # Calls that write no row, leave no method, and check nothing, whoever
-    # defines them.
-    QUIET: Array[Symbol]
 
     @late: bool?
 
@@ -154,7 +143,8 @@ module Sigfactory
     def own: () -> Array[String]
 
     # Whether any text of the app defines the name or spells it as a value,
-    # in whatever class. Code can load a file again, mix a module in, refine a
+    # in whatever class, or holds it as a word of a string, as SQL that gives
+    # a record the value and code in a string do. Code can load a file again, mix a module in, refine a
     # class, or define a method while it runs, and each of these spells the
     # name somewhere. A misspelled one stands at its call alone.
     # @rbs name: String
@@ -193,75 +183,17 @@ module Sigfactory
     def no_attribute?: (Diagnostic) -> bool
 
     # A constant that no module of the process holds, that no text of the app
-    # writes, in a file that requires nothing itself.
+    # writes, in a file that requires nothing itself. One behind a module may be
+    # made by it when it is named, as some clients make a class for each error.
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
     def no_constant?: (Diagnostic) -> bool
 
-    # @rbs diagnostic: Diagnostic
-    # : (Diagnostic) -> bool
-    def nothing_found?: (Diagnostic) -> bool
-
-    # Whether everything that runs in the scope ahead of the value is known to
-    # write nothing, to leave nothing, and to check nothing. A row that a
-    # method of any name wrote may be the one the lookup finds.
-    # @rbs scope: Prism::Node
-    # @rbs value: Prism::Node
-    # : (Prism::Node, Prism::Node) -> bool
-    def quiet?: (Prism::Node, Prism::Node) -> bool
-
-    # Whether the call reads a column or an association of some model.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def column?: (Prism::CallNode) -> bool
-
-    # Whether a def of the app has the name.
-    # @rbs name: Symbol
-    # : (Symbol) -> bool
-    def replaced?: (Symbol) -> bool
-
-    # Whether the file names the class of the lookup nowhere else, since
-    # another method of the file may ask it for the record first.
-    # @rbs tree: Prism::Node
-    # @rbs lookup: Prism::CallNode
-    # : (Prism::Node, Prism::CallNode) -> bool
-    def once?: (Prism::Node, Prism::CallNode) -> bool
-
-    # What a chain of calls starts from.
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> Prism::Node?
-    def root: (Prism::Node?) -> Prism::Node?
-
-    # Every node that gives a local or an instance variable of the name a
-    # value.
-    # @rbs scope: Prism::Node
-    # @rbs name: Symbol
-    # @rbs kind: String
-    # : (Prism::Node, Symbol, String) -> Array[Prism::Node]
-    def writes: (Prism::Node, Symbol, String) -> Array[Prism::Node]
-
-    # Whether the call gives nil where nothing is there.
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def finds?: (Prism::Node) -> bool
-
-    # Whether any line of the scope asks something of the value, in any form.
-    # What it asks does not matter: a condition that says nothing of a nil
-    # ends here too.
-    # @rbs scope: Prism::Node
-    # @rbs text: String
-    # : (Prism::Node, String) -> bool
-    def asked?: (Prism::Node, String) -> bool
-
-    # Whether the rescue is written for a call on nil. One that takes every
-    # error, as a last line of an action does, says nothing of this value.
-    # @rbs node: Prism::RescueNode | Prism::RescueModifierNode
-    # : (Prism::RescueNode | Prism::RescueModifierNode) -> bool
-    def rescues_nil?: (Prism::RescueNode | Prism::RescueModifierNode) -> bool
-
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> Prism::Node?
-    def bare: (Prism::Node?) -> Prism::Node?
+    # Whether a rescue, or one after it, takes the error that a missing name
+    # raises. Code may ask that way whether a library is there.
+    # @rbs clause: Prism::RescueNode
+    # : (Prism::RescueNode) -> bool
+    def takes_name_error?: (Prism::RescueNode) -> bool
 
     # @rbs above: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool

@@ -22,6 +22,9 @@ module Sigfactory
 
       MIGRATION: String
 
+      # From how many names on one look at every word of a file is faster.
+      FEW: Integer
+
       # Rails draws the routes at the first call of a helper, in the
       # method_missing of a module with no name. The reader leaves names that
       # end as a helper's do open too.
@@ -37,13 +40,41 @@ module Sigfactory
       def self.answered: (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]] }
 
       # The names that no module of the process holds as a constant and no
-      # file of the bundle or of Ruby writes one of: a gem can wait to be
+      # file of the bundle or of Ruby holds as a word: a gem can wait to be
       # required. None where a gem of the app is not in this process, since no
-      # text here shows what it holds.
+      # text here shows what it holds, or where a class of the app, or one
+      # above it, makes the constants it lacks.
+      # @rbs names: Array[String]
+      # @rbs files: Array[String]
+      # @rbs own: Array[String]
+      # : (Array[String], Array[String], Array[String]) -> Array[String]
+      def self.absent: (Array[String], Array[String], Array[String]) -> Array[String]
+
+      # @rbs mod: untyped
+      # : (untyped) -> bool
+      def self.makes_constants?: (untyped) -> bool
+
+      # The names that code of the app calls and that no file of the bundle
+      # or of Ruby holds as a word. Such a name comes from no library: not
+      # from a file that only a task requires, nor from a module that a script
+      # mixes in. A name that the app defines or spells itself is left out,
+      # since the reader finds it in the texts.
+      # @rbs texts: Array[String]
+      # @rbs files: Array[String]
+      # : (Array[String], Array[String]) -> Array[String]
+      def self.uncalled: (Array[String], Array[String]) -> Array[String]
+
+      # A name with the mark at its end left out, as the name of a column
+      # stands in the texts for each method that comes from it.
+      # @rbs name: String | Symbol
+      # : (String | Symbol) -> String
+      def self.word: (String | Symbol) -> String
+
+      # The names that none of the files holds as a word.
       # @rbs names: Array[String]
       # @rbs files: Array[String]
       # : (Array[String], Array[String]) -> Array[String]
-      def self.absent: (Array[String], Array[String]) -> Array[String]
+      def self.unwritten: (Array[String], Array[String]) -> Array[String]
 
       # Whether the Gemfile names a gem for this platform that the bundle here
       # was set up without, as it often is without the group production.

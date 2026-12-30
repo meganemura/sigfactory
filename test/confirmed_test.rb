@@ -11,7 +11,8 @@ class ConfirmedTest < Minitest::Test
   DENIALS = Sigfactory::Facts::Denials.new(
     methods: [%w[customer note number save], %w[find_by where], %w[label], %w[add_column create_table execute]],
     types: { "Order" => [[0], [1]], "OrdersController" => [[2], [1]], "OAuthController" => [[2], [1]], "Anything" => [nil, [1]], "ActiveRecord::Migration" => [[3], [1]] },
-    constants: %w[Ordr Later]
+    constants: %w[Ordr Later],
+    uncalled: %w[badge create_view nubmer unpaid]
   )
 
   def test_a_method_the_process_lacks
@@ -39,7 +40,8 @@ class ConfirmedTest < Minitest::Test
     # A file that runs later may open the class, a class below it, or an object.
     ["class Later\n  def badge = 1\nend\n", "class << desk\n  def badge = 1\nend\n", "define_method(:badge) { 1 }\n", "refine(Order) { def badge = 1 }\n", "Order.class_eval(\"def badge = 1\")\n",
      "%w[bad].each { |one| define_method(\"\#{one}ge\") { 1 } }\n", "attr_accessor :badge\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
-    assert_equal "no_method", missing("Order", "badge", text, "app/a.rb": "raise \"no badge here\"\n", "test/a_test.rb": "def badge = 1\n")
+    assert_equal "no_method", missing("Order", "badge", text, "test/a_test.rb": "def badge = 1\n")
+    assert_nil missing("Order", "badge", text, "app/a.rb": "raise \"no badge here\"\n"), "a string may be SQL or code"
   end
 
   def test_a_name_that_a_query_gives
@@ -118,56 +120,56 @@ class ConfirmedTest < Minitest::Test
     assert_nil unknown.(text, "config/a.rb": "TRACED = defined?(Ordr)\n")
   end
 
+  # The fourth review: a name that only a library, a query, or data gives.
+  def test_what_a_library_or_data_may_give
+    text = "class Desk\n  def go(order) = order.nubmer\nend\n"
+    assert_nil missing("Order", "bulk_import", text.gsub("nubmer", "bulk_import")), "a text of a library holds the word"
+    assert_nil missing("Order", "nubmer", text, "app/models/order.rb": "class Order\n  scope :counted, -> { select(\"orders.*, COUNT(line_items.id) nubmer\") }\nend\n"), "SQL needs no AS"
+    late = ->(line) { missing("Order", "nubmer", text, "app/models/box.rb": "class Box\n  def fill(section, name)\n    #{line}\n  end\nend\n") }
+    assert_nil late.("define_singleton_method(\"\#{section}_\#{name}\") { 1 }")
+    assert_nil late.("self.class.class_attribute(name, default: 1)")
+    assert_nil late.("singleton_class.delegate(*name, to: :box)")
+    assert_equal "no_method", late.("define_singleton_method(\"box_\#{name}\") { 1 }")
+    assert_equal "no_method", late.("self.class.find(name)")
+  end
+
+  # A name with a module in front may be made by it, and code may ask for a
+  # library by the error of its name.
+  def test_a_constant_that_may_be_there
+    unknown = ->(body) { text = "class Desk\n  def go\n    #{body}\n  end\nend\n"; by("app/models/desk.rb", *at(text, "Ordr"), "Ruby::UnknownConstant", "Cannot find the declaration of constant: `Ordr`", "app/models/desk.rb" => text) }
+    assert_equal "no_constant", unknown.("Ordr.new")
+    ["Client::Errors::Ordr.new", "Ordr.new rescue 1", "Ordr.new\n  rescue NameError\n    1", "Ordr.new\n  rescue IOError\n    2\n  rescue => error\n    1", "RUBY_ENGINE == \"jruby\" ? Ordr.go : 1"].each do |body|
+      assert_nil unknown.(body), body
+    end
+  end
+
+  def test_the_names_no_library_holds
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "import.rb"), "def bulk_import = 1\n# nubmers\n")
+      text = "order.nubmer\norder.bulk_import(1)\norder.totl?\norder.shelf\ndef shelf = 1\n"
+      assert_equal %w[nubmer order totl], Sigfactory::Reflect::Denials.uncalled([text], Dir[File.join(dir, "*.rb")])
+    end
+    made = Class.new { def self.const_missing(name) = name }
+    assert Sigfactory::Reflect::Denials.makes_constants?(made)
+    refute Sigfactory::Reflect::Denials.makes_constants?(String)
+  end
+
   # A gem of the group production is in the Gemfile and not in the process.
   def test_a_bundle_that_leaves_a_gem_out
     refute Sigfactory::Reflect::Denials.gem_left_out?
     held = Gem.loaded_specs.delete("minitest")
     assert Sigfactory::Reflect::Denials.gem_left_out?
-    assert_empty Sigfactory::Reflect::Denials.absent(["Ordr"], [])
+    assert_empty Sigfactory::Reflect::Denials.absent(["Ordr"], [], [])
+    assert_empty Sigfactory::Reflect::Denials.uncalled(["order.nubmer"], [])
     assert_equal({ methods: [], types: {} }, Sigfactory::Reflect::Denials.answered(["String"]))
   ensure
     Gem.loaded_specs["minitest"] = held if held
   end
 
-  def test_what_a_query_may_not_find
-    ["Order.find_by(number: 1).note", "Order.where(number: 1).first.note", "order = Order.find_by(number: 1)\norder.note", "@order = Order.find_by(number: 1)\n@order.note"].each do |code|
-      assert_equal "nothing_found", nils(code), code
-    end
-    # Each of these asks, or gets the value in a way that may hold no nil.
-    ["order = Order.find_by(number: 1)\nreturn if order.nil?\norder.note", "order = Order.find_by(number: 1) || Order.new\norder.note",
-     "order = Order.find_by(number: 1)\norder ||= Order.new\norder.note", "order = Order.find_by(number: 1)\norder&.save\norder.note",
-     "(order = Order.find_by(number: 1)) or return\norder.note", "Order.first.note", "Order.where(number: 1).first(2).note", "order.note",
-     "Order.find_by(number: 1).note rescue nil", "@order.note"].each do |code|
-      assert_nil nils(code), code
-    end
-    assert_nil nils("@order = Order.find_by(number: 1)\n@order.note", "  def ready = @order.present?\n"), "another method asks"
-    assert_nil nils("@order = Order.find_by(number: 1)\n@order.note", "  def set = @order = Order.new\n"), "another method writes"
-    # The lookup may stand on a record that the lines around know.
-    ["Order.create!(number: 1)\nOrder.find_by(number: 1).note", "return unless Order.exists?(number: 1)\nOrder.find_by(number: 1).note",
-     "order = Order.find_by(number: 1)\ncheck!(order)\norder.note", "order = Order.find_by(number: 1)\norder => Order\norder.note"].each do |code|
-      assert_nil nils(code), code
-    end
-    # What runs ahead may write the row, leave the method, or check, and a
-    # guard may read the value under another name.
-    ["Customer.create!\nOrder.find_by(number: 1).note", "ensure_order(1)\nOrder.find_by(number: 1).note", "order = Order.find_by(number: 1)\nmissing = order == nil\nreturn if missing\norder.note",
-     "order = Order.find_by(number: 1)\nfound = order\nreturn unless found\norder.note", "return unless Order.find_by(number: 1)\nOrder.where(number: 1).first.note",
-     "ids = Order.where(number: 1).map(&:id)\nreturn if ids.empty?\nOrder.find_by(number: 1).note", "made = Order.new(number: 1)\nmade.save!\nOrder.find_by(number: 1).note",
-     "customer.orders.create!(number: 1)\nOrder.find_by(number: 1).note", "order = Order.find_by(number: 1)\nChecks.present(order)\norder.note",
-     "Order.find_by(number: 1).note if params[:number]"].each { |code| assert_nil nils(code), code }
-    %w[rescue].push("rescue => error", "rescue StandardError").each do |line|
-      text = "class Desk\n  def go\n    Order.find_by(number: 1).note\n  #{line}\n    nil\n  end\nend\n"
-      assert_nil by("app/models/desk.rb", 3, 29, "Ruby::NoMethod", "Type `(::Order | nil)` does not have method `note`", "app/models/desk.rb" => text), line
-    end
-    assert_nil nils("Order.find_by(number: 1).note", "  def check = Order.exists?(number: 1)\n"), "another method of the file asks for the record"
-    assert_nil nils("@order = Order.find_by(number: 1)\nreturn unless order\n@order.note", "  attr_reader :order\n"), "a reader of the variable"
-    assert_nil nils("Order.find_by(number: 1).note", "  def all = Order.create!(number: 1) && go\n"), "the caller made the record"
-    assert_nil nils("Order.find_by(number: 1).note", "  before_action :check, only: :go\n"), "something names the method"
-    assert_nil nils("`rake orders`\nOrder.find_by(number: 1).note"), "a command may write the row"
-    assert_equal "nothing_found", nils("puts params[:number]\norder = Order.find_by(number: params[:number])\norder.note"), "these write nothing"
-    assert_nil nils("Order.find_by(id: item.order_id).note"), "a key of another record"
-    inside = "class Desk\n  def go = Order.find_by(number: 1).note\nend\n"
-    assert_nil by("app/controllers/desk.rb", *at(inside, "note"), "Ruby::NoMethod", "Type `(::Order | nil)` does not have method `note`", "app/controllers/desk.rb" => inside), "a callback may have checked"
-    assert_nil nils("Order.find_by(number: 1).note", "  def self.find_by(**) = Order.new\n"), "a method of the app's own"
+  # A check in another class, or a row that every install has, makes such a
+  # call right, and nothing near it says so.
+  def test_a_nil_is_never_confirmed
+    ["Order.find_by(number: 1).note", "Order.where(number: 1).first.note", "@order.note", "gets.note"].each { |code| assert_nil nils(code), code }
   end
 
   def test_what_the_text_alone_settles
@@ -232,7 +234,7 @@ class ConfirmedTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       open = "app/services/desk.rb:2:40: [error] Type `(::Order | nil)` does not have method `total`\n"
-      sure = "app/services/desk.rb:3:45: [error] Type `(::Order | nil)` does not have method `note`\n"
+      sure = "app/services/desk.rb:3:29: [error] Type `::Customer` does not have method `nubmer`\n"
       path = "app/services/desk.rb"
       Probe.write(dir, path, "class Desk\n  def last = Customer.first!.last_order.total\nend\n")
       args = ["check", "--no-baseline", path]
@@ -240,10 +242,10 @@ class ConfirmedTest < Minitest::Test
       assert_equal [0, Shop.not_confirmed(open), "0 diagnostics, 1 not confirmed\n"], [status, out, err]
       assert_equal 1, Shop.sigfactory(dir, *args, "--strict").first
 
-      Probe.write(dir, path, "class Desk\n  def last = Customer.first!.last_order.total\n  def text(note) = Order.find_by(note: note).note\nend\n")
+      Probe.write(dir, path, "class Desk\n  def last = Customer.first!.last_order.total\n  def text = Customer.first!.nubmer\nend\n")
       assert_equal [1, "#{sure}\n#{Shop.not_confirmed(open)}", "1 diagnostic, 1 not confirmed\n"], Shop.sigfactory(dir, *args)
       status, out, = Shop.sigfactory(dir, *args, "--json")
-      assert_equal [1, [[2, nil], [3, "nothing_found"]]], [status, out.lines.map { JSON.parse(_1).values_at("line", "confirmed_by") }]
+      assert_equal [1, [[2, nil], [3, "no_method"]]], [status, out.lines.map { JSON.parse(_1).values_at("line", "confirmed_by") }]
 
       assert_equal 0, Shop.sigfactory(dir, "baseline").first
       status, out, = Shop.sigfactory(dir, "check", "--strict", path)

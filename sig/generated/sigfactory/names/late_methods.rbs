@@ -20,6 +20,12 @@ module Sigfactory
 
     DEFINERS: Array[Symbol]
 
+    # Macros of Rails and Ruby that define methods by the names they take, for
+    # the class that a method hands them to.
+    MACROS: Regexp
+
+    CLASSES: Regexp
+
     EVALS: Array[Symbol]
 
     SENDS: Array[Symbol]
@@ -62,6 +68,11 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def adds?: (Prism::CallNode) -> bool
+
+    # A name or an option that the text writes.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def literal?: (Prism::Node) -> bool
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool

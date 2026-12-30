@@ -4,38 +4,34 @@ require "test_helper"
 require "hegel"
 require "sigfactory/confirmed"
 
-# Whatever lines stand around it, one question about a value that a query may
-# not find is enough to say that somebody thought of the nil, and without
-# one the finding stands.
+# Whatever stands in the texts, one place that may give the name to an object
+# is enough to end the evidence, and calls alone leave it.
 class HegelConfirmedTest < Minitest::Test
   include Hegel::Syntax::Methods
 
-  FACTS = Data.define(:denials, :models).new(denials: nil, models: [])
-  QUIET = ["puts 1", "total = 2", "if params[:ready] then puts 3 end", "begin; puts 4; rescue IOError; end", "other = Customer.find(3)"].freeze
-  PLAIN = (QUIET + ["[1].each { |one| puts one }", "log.info(order)", "note = order.number", "Shelf.fill"]).freeze
-  QUESTIONS = ["return if order.nil?", "return unless order", "puts 5 if order && ready", "order&.touch", "raise unless order.present?", "order ||= build", "case order when nil then return end",
-               "while order do break end", "puts(order ? 1 : 2)", "order = build", "kept = order || build", "check!(order)", "ready?(order)", "log(order)", "Order.create!(number: 1)", "order => { number: }"].freeze
+  DENIALS = Sigfactory::Facts::Denials.new(methods: [%w[note]], types: { "Order" => [[0], [0]] }, constants: [], uncalled: %w[nubmer])
+  FACTS = Data.define(:denials, :models, :route_helpers).new(denials: DENIALS, models: [], route_helpers: [])
+  PLAIN = ["order.nubmer", "order.note", "def note = 1", "attr_reader :shelf", "extend Comparable", "%w[a b].each { |one| puts one }", "define_method(:label) { 1 }", "# nubmer", "puts \"numbers\""].freeze
+  GIVES = ["def nubmer = 1", "attr_reader :nubmer", "alias nubmer note", "def order.nubmer = 1", "Order.select(\"COUNT(*) nubmer\")", "class_eval \"def nubmer = 1\"", "%w[nub].each { |one| define_method(\"\#{one}mer\") { 1 } }",
+           "def fill(name) = self.class.define_method(name) { 1 }", "def fill(name) = singleton_class.attr_accessor(name)", "def fill(one) = one.extend(Comparable)", "def fill(text) = instance_eval(text)", "order.respond_to?(:nubmer)"].freeze
 
-  def test_one_question_ends_the_evidence
+  def test_one_place_that_may_give_the_name_ends_the_evidence
     Hegel.test(test_cases: 200) do |tc|
-      before = tc.draw(arrays(sampled_from(QUIET), max_size: 4))
-      after = tc.draw(arrays(sampled_from(PLAIN), max_size: 4))
-      assert_equal "nothing_found", evidence(before, after)
+      lines = tc.draw(arrays(sampled_from(PLAIN), max_size: 6))
+      assert_equal "no_method", evidence(lines), lines.inspect
 
-      question = tc.draw(sampled_from(QUESTIONS))
-      place = tc.draw(integers(min_value: 0, max_value: after.size))
-      assert_nil evidence(before + [question], after), "ahead: #{question}"
-      assert_nil evidence(before, after.dup.insert(place, question)), "behind: #{question}"
+      gives = tc.draw(sampled_from(GIVES))
+      place = tc.draw(integers(min_value: 0, max_value: lines.size))
+      assert_nil evidence(lines.dup.insert(place, gives)), gives
     end
   end
 
   private
 
-  def evidence(before, after)
-    lines = ["def go", "  order = Order.find_by(number: 1)", *before.map { "  #{_1}" }, "  order.note", *after.map { "  #{_1}" }, "end"]
-    text = "class Desk\n#{lines.map { "  #{_1}\n" }.join}end\n"
-    found = Sigfactory::Diagnostic.new(path: "app/desk.rb", line: before.size + 4, column: 10, severity: "error", id: "Ruby::NoMethod", message: "Type `(::Order | nil)` does not have method `note`",
+  def evidence(lines)
+    texts = { "app/desk.rb" => "class Desk\n  def go(order) = order.nubmer\nend\n", "app/shelf.rb" => "class Shelf\n#{lines.map { "  #{_1}\n" }.join}end\n" }
+    found = Sigfactory::Diagnostic.new(path: "app/desk.rb", line: 2, column: 24, severity: "error", id: "Ruby::NoMethod", message: "Type `::Order` does not have method `nubmer`",
                                        model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::Confirmed.new(FACTS, -> { { "app/desk.rb" => text } }) { text }.by(found)
+    Sigfactory::Confirmed.new(FACTS, -> { texts }) { texts[_1] }.by(found)
   end
 end

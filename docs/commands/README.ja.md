@@ -158,11 +158,11 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
 
 ```
 app/services/reminder.rb:2:24: [error] Order has no column staus. Did you mean status? (columns: ...)
-app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
 
-Not confirmed (1): sigfactory found no evidence of its own that these are faults.
+Not confirmed (2): sigfactory found no evidence of its own that these are faults.
 app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
-2 diagnostics, 1 not confirmed (45 in the baseline)
+app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
+1 diagnostic, 2 not confirmed (45 in the baseline)
 ```
 
 終了コードを失敗にするのは、確かな指摘だけです。
@@ -171,10 +171,9 @@ app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have metho
 
 | `confirmed_by` | 確かめた根拠 |
 | --- | --- |
-| `no_method`、`no_constant` | 起動したアプリのどこにもその名前がない。読み込んだクラスとモジュール、これから読み込めるライブラリ、テストを除くアプリのコードのどれにもない。コードについては、同じ名前の定義に加えて、シンボルや文字列に書かれた名前も探す |
+| `no_method`、`no_constant` | 起動したアプリのどこにもその名前がない。gem と Ruby のどのファイルにも、その名前の単語が出てこない。テストを除くアプリのコードにも、その名前の定義はなく、シンボルや文字列にも出てこない |
 | `no_action` | ルートの行き先のアクションが、コントローラにない |
 | `no_attribute` | モデルにそのカラムも関連もなく、同じ名前のメソッドもない。アプリの SQL にもその名前は出てこない |
-| `nothing_found` | `find_by`、`where(...).first`、`gets` の結果のメソッドを呼んでいて、見つかったかどうかを周りのコードが調べていない。同じメソッドのそれより前にも、レコードを作ったり有無を確かめたりしうる処理がない |
 | `deprecated` | シグネチャがそのメソッドを非推奨としている |
 | `signature`、`syntax` | シグネチャが誤っているか読み込めない、またはファイルを構文解析できない |
 | `not_checked` | 型チェッカーがそのコードを読んでいない |

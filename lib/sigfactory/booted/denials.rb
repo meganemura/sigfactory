@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "prism"
+require "set"
+
 module Sigfactory
   module Reflect
     # Runs inside the app: every method that an object of each of the app's
@@ -21,6 +24,8 @@ module Sigfactory
       # the reader leaves open by its name (Confirmed).
       SETTLED = %w[BasicObject Object Kernel ActiveModel::AttributeMethods ActiveRecord::AttributeMethods ActiveRecord::DynamicMatchers].freeze #: Array[String]
       MIGRATION = "ActiveRecord::Migration" #: String
+      # From how many names on one look at every word of a file is faster.
+      FEW = 100 #: Integer
       # Rails draws the routes at the first call of a helper, in the
       # method_missing of a module with no name. The reader leaves names that
       # end as a helper's do open too.
@@ -37,7 +42,11 @@ module Sigfactory
         return { methods: [], types: {} } if gem_left_out?
 
         table = Owners.new
-        asked = own.filter_map { |name| (mod = resolve(name)) && [mod, name] }.to_h.compare_by_identity #: Hash[untyped, String]
+        # By identity from the start: a class may have a `hash` of its own that
+        # gives no Integer.
+        asked = {} #: Hash[untyped, String]
+        asked.compare_by_identity
+        own.each { |name| (mod = resolve(name)) && asked[mod] = name }
         asked[resolve(MIGRATION)] = MIGRATION if resolve(MIGRATION)
         asked.each_key { attribute_methods(_1) }
         objects = {} #: Hash[untyped, Hash[untyped, bool]]
@@ -74,31 +83,87 @@ module Sigfactory
       end
 
       # The names that no module of the process holds as a constant and no
-      # file of the bundle or of Ruby writes one of: a gem can wait to be
+      # file of the bundle or of Ruby holds as a word: a gem can wait to be
       # required. None where a gem of the app is not in this process, since no
-      # text here shows what it holds.
+      # text here shows what it holds, or where a class of the app, or one
+      # above it, makes the constants it lacks.
+      # @rbs names: Array[String]
+      # @rbs files: Array[String]
+      # @rbs own: Array[String]
+      #: (Array[String], Array[String], Array[String]) -> Array[String]
+      def self.absent(names, files, own)
+        left = names.grep(/\A[A-Z]\w*\z/).uniq
+        return left if left.empty?
+        return [] if gem_left_out? || own.any? { |name| (mod = resolve(name)) && makes_constants?(mod) }
+
+        held = Reflect.modules.flat_map { Reflect.ask(_1, :constants, false) }.to_set(&:to_s)
+        unwritten(left.reject { held.include?(_1) }, files)
+      end
+
+      # @rbs mod: untyped
+      #: (untyped) -> bool
+      def self.makes_constants?(mod)
+        found = Reflect.ask(mod, :method, :const_missing)
+        !Reflect.same?(found.owner, Module)
+      rescue NameError
+        true
+      end
+
+      # The names that code of the app calls and that no file of the bundle
+      # or of Ruby holds as a word. Such a name comes from no library: not
+      # from a file that only a task requires, nor from a module that a script
+      # mixes in. A name that the app defines or spells itself is left out,
+      # since the reader finds it in the texts.
+      # @rbs texts: Array[String]
+      # @rbs files: Array[String]
+      #: (Array[String], Array[String]) -> Array[String]
+      def self.uncalled(texts, files)
+        return [] if gem_left_out?
+
+        called = Set.new #: Set[String]
+        spelled = Set.new #: Set[String]
+        texts.each do |text|
+          waiting = [Prism.parse(text).value] #: Array[Prism::Node]
+          while (node = waiting.pop)
+            case node
+            when Prism::CallNode then called << word(node.name)
+            when Prism::DefNode then spelled << word(node.name)
+            when Prism::SymbolNode then spelled << word(node.unescaped)
+            else nil
+            end
+            waiting.concat(node.compact_child_nodes)
+          end
+        end
+        unwritten((called - spelled).grep(/\A[a-z_]\w*\z/i), files)
+      end
+
+      # A name with the mark at its end left out, as the name of a column
+      # stands in the texts for each method that comes from it.
+      # @rbs name: String | Symbol
+      #: (String | Symbol) -> String
+      def self.word(name) = name.to_s.b.delete_suffix("=").delete_suffix("?").delete_suffix("!").force_encoding("UTF-8")
+
+      # The names that none of the files holds as a word.
       # @rbs names: Array[String]
       # @rbs files: Array[String]
       #: (Array[String], Array[String]) -> Array[String]
-      def self.absent(names, files)
-        left = names.grep(/\A[A-Z]\w*\z/).uniq
-        return left if left.empty?
-        return [] if gem_left_out?
-
-        held = Reflect.modules.flat_map { Reflect.ask(_1, :constants, false) }.to_set(&:to_s)
-        left = left.reject { held.include?(_1) }
+      def self.unwritten(names, files)
+        left = names.to_h { [_1.b, true] }
         files.each do |file|
           break if left.empty?
 
-          any = Regexp.union(left)
           text = File.binread(file)
-          next unless text.match?(any)
-
-          text.scan(/(?:\b(?:class|module)\s+(?:\w+::)*|\bautoload[\s(]+[:"']|\bconst_set[\s(]+[:"'])(#{any})\b|\b(#{any})\s*(?:\|\|)?=(?![=~>])/n) { left -= [$1, $2] }
+          # Most names go in the first files. A search for each of the few
+          # that stay is faster than a look at every word.
+          if left.size > FEW
+            text.scan(/[A-Za-z_]\w*/n) { |word| left.delete(word) }
+          else
+            left.delete_if { |name, _| text.include?(name) && text.match?(/\b#{name}\b/n) }
+          end
         rescue SystemCallError
           next
         end
-        left.sort
+        left.keys.map { _1.dup.force_encoding("UTF-8") }.sort
       end
 
       # Whether the Gemfile names a gem for this platform that the bundle here
@@ -121,7 +186,12 @@ module Sigfactory
 
       # @rbs mod: untyped
       #: (untyped) -> Hash[untyped, bool]
-      def self.above(mod) = Reflect.ancestors_of(mod).to_h { [_1, true] }.compare_by_identity
+      def self.above(mod)
+        found = {} #: Hash[untyped, bool]
+        found.compare_by_identity
+        Reflect.ancestors_of(mod).each { found[_1] = true }
+        found
+      end
 
       # Active Record defines the readers and writers of the columns with the
       # first record.

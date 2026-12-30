@@ -19,9 +19,13 @@ module Sigfactory
   # It lists what is known to add nothing unseen. It is pure: texts in, yes or
   # no out. It knows Prism and nothing of Rails, the checker, or files.
   class LateMethods
-    TEXTS = /\b(?:include|extend|prepend|extending|define_\w*method|attr_\w+|alias_method|\w+_eval|\w+_exec|eval)\b/ #: Regexp
+    TEXTS = /\b(?:singleton_class|class\.\w+|[A-Z]\w*\.(?:define_|attr|alias|delegate|class_attribute|scope|enum|store|has_|belongs_to)|include|extend|prepend|extending|define_\w*method|attr_\w+|alias_method|\w+_eval|\w+_exec|eval)\b/ #: Regexp
     MIXERS = %i[include extend prepend extending].freeze #: Array[Symbol]
     DEFINERS = %i[define_method define_singleton_method attr_accessor attr_reader attr_writer attr alias_method].freeze #: Array[Symbol]
+    # Macros of Rails and Ruby that define methods by the names they take, for
+    # the class that a method hands them to.
+    MACROS = /\A(?:define_\w+|(?:[cm]|config_|class_|thread_[cm])?attr(?:_\w+)?|alias_\w+|delegate(?:_\w+)?|(?:instance_|single_)?delegate|def_(?:instance_)?delegators?|class_attribute|attribute|scope|enum|store_accessor|store|has_\w+|belongs_to|composed_of|serialize|encrypts|normalizes|generates_\w+|accepts_\w+)\z/ #: Regexp
+    CLASSES = /(?:\A|\.)(?:singleton_class|class)\z|(?:\A|::)[A-Z]\w*\z/ #: Regexp
     EVALS = %i[class_eval module_eval instance_eval class_exec module_exec instance_exec eval].freeze #: Array[Symbol]
     SENDS = %i[send __send__ public_send].freeze #: Array[Symbol]
     # A class or a module that the code makes on the spot is nobody else's.
@@ -101,20 +105,26 @@ module Sigfactory
         given = given.drop(1)
       end
       if MIXERS.include?(name) then given.any? { |one| unseen?(one, name, node.receiver) }
-      # A name written out, or made of parts that a text writes, is found by
-      # its spelling.
+      # A name written out, or one that begins or ends with a written part, is
+      # found by its spelling.
       elsif DEFINERS.include?(name) then !given.first.is_a?(Prism::SymbolNode) && !written?(given.first)
+      elsif name.match?(MACROS) && node.receiver&.slice.to_s.match?(CLASSES) then given.any? { !literal?(_1) }
       elsif EVALS.include?(name) then !given.empty? && node.block.nil? && !written?(given.first)
       else false
       end
     end
+
+    # A name or an option that the text writes.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def literal?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::KeywordHashNode) || written?(node)
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
     def written?(node)
       case node
       when Prism::StringNode then true
-      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode then node.parts.any? { _1.is_a?(Prism::StringNode) && _1.unescaped.match?(/\w/) }
+      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode then [node.parts.first, node.parts.last].any? { _1.is_a?(Prism::StringNode) && _1.unescaped.match?(/[a-zA-Z]/) }
       else false
       end
     end

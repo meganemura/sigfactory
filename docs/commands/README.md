@@ -211,11 +211,11 @@ A type checker reports what the types do not rule out, and some of that is right
 
 ```
 app/services/reminder.rb:2:24: [error] Order has no column staus. Did you mean status? (columns: ...)
-app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
 
-Not confirmed (1): sigfactory found no evidence of its own that these are faults.
+Not confirmed (2): sigfactory found no evidence of its own that these are faults.
 app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
-2 diagnostics, 1 not confirmed (45 in the baseline)
+app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
+1 diagnostic, 2 not confirmed (45 in the baseline)
 ```
 
 Only the confirmed ones fail the run. One that is not confirmed may well be a fault: read it, or leave it where it is.
@@ -223,10 +223,9 @@ A finding is confirmed where one of these holds:
 
 | `confirmed_by` | What confirms it |
 | --- | --- |
-| `no_method`, `no_constant` | Nothing in the booted app answers the name: no class, module, or library it loaded or could load, and no text of the app outside its tests defines the name or spells it as a symbol or a string |
+| `no_method`, `no_constant` | Nothing in the booted app answers the name, no file of a gem or of Ruby holds it as a word, and no text of the app outside its tests defines it or holds it in a symbol or a string |
 | `no_action` | A route leads to an action that the controller does not have |
 | `no_attribute` | The model has no such column or association, and answers no method of the name, and no SQL of the app names it |
-| `nothing_found` | The code calls a method on what `find_by`, `where(...).first`, or `gets` gives, nothing around it asks whether something was found, and nothing ahead of it in the method could have made the record or checked for it |
 | `deprecated` | The signature marks the method as deprecated |
 | `signature`, `syntax` | A signature is wrong or does not load, or a file does not parse |
 | `not_checked` | The checker did not read this code |

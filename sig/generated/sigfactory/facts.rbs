@@ -1024,7 +1024,8 @@ module Sigfactory
     # What the booted app says it does not have (Reflect::Denials): the methods
     # of its own classes, each owner's names once, the owners by their index for
     # the objects of a class and for the class itself, nil where a
-    # method_missing may answer any name, and the constants that nothing holds.
+    # method_missing may answer any name, the constants that nothing holds, and
+    # the names that the app's code calls and no text of a library holds.
     class Denials < Data
       attr_reader methods(): Array[Array[String]]
 
@@ -1032,15 +1033,23 @@ module Sigfactory
 
       attr_reader constants(): Array[String]
 
-      def self.new: (Array[Array[String]] methods, Hash[String, [ Array[Integer]?, Array[Integer]? ]] types, Array[String] constants) -> instance
-                  | (methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]], constants: Array[String]) -> instance
+      attr_reader uncalled(): Array[String]
 
-      def self.members: () -> [ :methods, :types, :constants ]
+      def self.new: (Array[Array[String]] methods, Hash[String, [ Array[Integer]?, Array[Integer]? ]] types, Array[String] constants, Array[String] uncalled) -> instance
+                  | (methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]], constants: Array[String], uncalled: Array[String]) -> instance
 
-      def members: () -> [ :methods, :types, :constants ]
+      def self.members: () -> [ :methods, :types, :constants, :uncalled ]
+
+      def members: () -> [ :methods, :types, :constants, :uncalled ]
     end
 
     class Denials
+      # Whether no text of a library, or of Ruby, holds the name as a word. A name
+      # the app was not asked about may stand in one.
+      # @rbs name: String
+      # : (String) -> bool
+      def unwritten?: (String) -> bool
+
       # Whether nothing in the booted app gives an object of the class, or the
       # class itself, the method. A name the app was not asked about is never
       # denied.

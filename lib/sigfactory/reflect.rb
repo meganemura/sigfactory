@@ -512,15 +512,19 @@ def self.check_scripts = @check_scripts
     end
 
     # What the process says it does not have (Denials): of the methods of the
-    # app's own classes, and of the constants that nothing declares.
+    # app's own classes, of the constants that nothing declares, and of the
+    # names that the app's code calls.
     # @rbs facts: Hash[Symbol, untyped]
     # @rbs root: String
     # @rbs unresolved: Array[String]
     #: (Hash[Symbol, untyped], String, Array[String]) -> Hash[Symbol, untyped]
     def self.denials(facts, root, unresolved)
       require_relative "booted/denials"
-      files = unresolved.empty? ? [] : bundled(root).keys #: Array[String]
-      { **Denials.answered(facts.fetch(:namespaces).map { _1.fetch(:name) }), constants: Denials.absent(unresolved, files) }
+      own = facts.fetch(:namespaces).map { _1.fetch(:name) }
+      files = bundled(root).select { |_, runs| runs }.keys | other_library_files(root)
+      texts = Dir.glob("{app,lib,config,db,script}/**/*.{rb,rake}", base: root).sort.filter_map { |path| Inputs.text(File.join(root, path)) if File.file?(File.join(root, path)) }
+      texts.concat((facts[:templates] || []).filter_map { _1[:code] })
+      { **Denials.answered(own), constants: Denials.absent(unresolved, files, own), uncalled: Denials.uncalled(texts, files) }
     end
 
     # The facts that take most of the time of a read, from what every class of

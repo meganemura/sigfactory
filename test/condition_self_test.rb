@@ -104,7 +104,7 @@ class ConditionSelfTest < Minitest::Test
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal %w[3], out.lines.filter_map { _1[/notes_mailer\.rb:(\d+):/, 1] }, out + err
-      assert_equal %w[7 9 11 13], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[7 9 11 13], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }.sort_by(&:to_i), out + err
     end
   end
 end

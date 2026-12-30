@@ -721,14 +721,22 @@ CorePlaces = Data.define(
 # What the booted app says it does not have (Reflect::Denials): the methods
 # of its own classes, each owner's names once, the owners by their index for
 # the objects of a class and for the class itself, nil where a
-# method_missing may answer any name, and the constants that nothing holds.
+# method_missing may answer any name, the constants that nothing holds, and
+# the names that the app's code calls and no text of a library holds.
 Denials = Data.define(
   :methods, #: Array[Array[String]]
   :types, #: Hash[String, [Array[Integer]?, Array[Integer]?]]
-  :constants #: Array[String]
+  :constants, #: Array[String]
+  :uncalled #: Array[String]
 )
 
 class Denials
+  # Whether no text of a library, or of Ruby, holds the name as a word. A name
+  # the app was not asked about may stand in one.
+  # @rbs name: String
+  #: (String) -> bool
+  def unwritten?(name) = uncalled.include?(name.sub(/[?!=]\z/, ""))
+
   # Whether nothing in the booted app gives an object of the class, or the
   # class itself, the method. A name the app was not asked about is never
   # denied.
@@ -2023,7 +2031,7 @@ end
           sides = self["types"].fetch(name, Array) #: Array[Array[Integer]?]
           [name, [sides[0], sides[1]]] #: [String, [Array[Integer]?, Array[Integer]?]]
         end
-        Denials.new(methods: each("methods") { |row| row.as(Array).map { _1.to_s } }, types: types, constants: names("constants"))
+        Denials.new(methods: each("methods") { |row| row.as(Array).map { _1.to_s } }, types: types, constants: names("constants"), uncalled: names("uncalled"))
       end
 
       # A key that may be absent or null.
