@@ -115,6 +115,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @newer: Array[Edit]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
     # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
@@ -153,9 +154,26 @@ module Sigfactory
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
-      more += PipePids.edits(@program) if PipePids::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      @edits = edits(reached, more)
+      # A place of these kinds is read in a second reading (`older`).
+      newer = PipePids::CALLED.match?(text) ? PipePids.edits(@program) : [] #: Array[FilteredLists::place]
+      @edits = edits(reached, more + newer)
+      @newer = newer.map { placed(_1) }
+    end
+
+    # The same without the places of the newer kinds, and nil where the text
+    # has none. A place may bring a refusal of its own into a def, as the pid
+    # does in `row = { pid: out.pid }` ahead of `row[:note] = nil`, and that
+    # keeps every other refusal there. So the caller reads both texts and
+    # leaves out what is gone in either: a newer kind then never costs what
+    # the others settle.
+    #: () -> LiteralShapes?
+    def older
+      return if @newer.empty?
+
+      other = dup
+      other.instance_variable_set(:@edits, @edits - @newer)
+      other
     end
 
     # The text the checker is to read, or nil where it holds no such call.
@@ -181,8 +199,9 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
-      lines = came(before, after)
+      known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
       left = after.to_set { [_1.line, _1.column, _1.id] }
+      lines = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
       gone = before.select { |row| !left.include?([row.line, moved(row.line, row.column), row.id]) && LiteralShapes.may?(row) }
       behind = lines & gone.map(&:line)
       scopes = (lines - behind).map { scope_of(@program, _1) }
@@ -192,45 +211,7 @@ module Sigfactory
       end
     end
 
-    # The same with fewer places, where the written text brings a new refusal
-    # into a def, which keeps every other one there. The places on lines with
-    # no refusal go first, as the pid in
-    #
-    #     row = { pid: out.pid }
-    #     row[:code] = $?.exitstatus
-    #
-    # which only makes `row` a hash of numbers, and then the ones on the line
-    # of the new refusal. Nil where that is no help.
-    # @rbs before: Array[Diagnostic]
-    # @rbs after: Array[Diagnostic]
-    #: (Array[Diagnostic], Array[Diagnostic]) -> LiteralShapes?
-    def narrower(before, after)
-      lines = came(before, after)
-      return if lines.empty?
-
-      scopes = lines.map { scope_of(@program, _1) }
-      refused = before.select { LiteralShapes.may?(_1) }.map(&:line)
-      inside = @edits.select { |edit| scopes.any? { _1.equal?(scope_of(@program, edit.line)) } }
-      idle = inside.reject { refused.include?(_1.line) }
-      idle = inside.select { lines.include?(_1.line) } if idle.empty?
-      kept = @edits - idle
-      return if kept.empty? || idle.empty?
-
-      other = dup
-      other.instance_variable_set(:@edits, kept)
-      other
-    end
-
     private
-
-    # The lines where the written text brings a refusal.
-    # @rbs before: Array[Diagnostic]
-    # @rbs after: Array[Diagnostic]
-    #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
-    def came(before, after)
-      known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
-      after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
-    end
 
     # @rbs line: Integer
     # @rbs column: Integer

@@ -140,13 +140,20 @@ class TestNilsTest < Minitest::Test
             assert link.is_a?(URI) && File.exist?(link.path)
             assert_equal 3, Order.first.total
           end
+
+          test "a nil that a local carries on" do
+            link = JSON.parse(File.read("links.json")).first
+            path = link.path if link.is_a?(URI)
+            assert File.exist?(path)
+            assert_equal 3, Order.first.total
+          end
         end
       RUBY
       FileUtils.mkdir_p(File.join(dir, "app/services"))
       File.write(File.join(dir, "app/services/first_order.rb"), "class FirstOrder\n  def total = Order.first.total\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       found = out.lines.filter_map { _1[/\A\S*?(\w+\.rb:\d+):/, 1] if _1.match?(/first_order/) }.uniq
-      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26 first_order_test.rb:32 first_order_test.rb:37], found, out + err
+      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26 first_order_test.rb:32 first_order_test.rb:37 first_order_test.rb:43], found, out + err
       # What went is counted, and listed on demand. The address of line 17 is
       # written out, so its path is there and nothing is left to the test.
       assert_includes err, "left 4 calls that may be on nil to the tests that make them; sigfactory assumed lists them"

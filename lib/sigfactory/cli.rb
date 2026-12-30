@@ -2741,27 +2741,25 @@ module Sigfactory
       return checked if files.empty?
 
       read = literal_shapes(project, facts, files, reads)
-      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
-      return checked if texts.empty?
-
       with_reads = @held_with_reads
       project.held_at(with_reads) if with_reads
-      rows = checked.map(&:first).group_by(&:path)
-      gone = Set.new #: Set[Diagnostic]
-      # What one place brings into a def keeps the other refusals there, so
-      # such a file is read again without that place.
-      3.times do
-        break if texts.empty?
-
-        texts, after = read_again(project, texts, checked)
-        left = after.group_by(&:path)
-        texts.each_key { |path| gone.merge(read.fetch(path).gone(rows.fetch(path, []), left.fetch(path, []))) }
-        read = texts.keys.filter_map { |path| (one = read.fetch(path).narrower(rows.fetch(path, []), left.fetch(path, []))) && [path, one] }.to_h
-        texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
-      end
+      gone = [read, read.transform_values(&:older).compact].flat_map { shapes_gone(project, checked, _1) }.to_set
       as_written = @held
       project.held_at(as_written) if as_written
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The refusals that are gone once the checker reads the texts of these.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs read: Hash[String, LiteralShapes]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Hash[String, LiteralShapes]) -> Array[Diagnostic]
+    def shapes_gone(project, checked, read)
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return [] if texts.empty?
+
+      texts, after = read_again(project, texts, checked)
+      texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }
     end
 
     # @rbs project: Project
@@ -3056,25 +3054,22 @@ module Sigfactory
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 
-      gone, came = nils_gone(project, facts, checked, refused, {})
-      came = came.reject { |_, lines| lines.empty? }
-      gone += nils_gone(project, facts, checked, refused.slice(*came.keys), came).first unless came.empty?
-      @left_to_tests = gone.uniq.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
+      older = refused.select { |_, found| found.any? { TestNils.newer?(_1) } }.transform_values { |found| found.reject { TestNils.newer?(_1) } }
+      gone = (nils_gone(project, facts, checked, refused) + nils_gone(project, facts, checked, older, newer: false)).to_set
+      @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
     end
 
-    # The refused calls that go with their nil, and the lines of each file
-    # where that brought another refusal. No nil is ruled out on the lines
-    # of `apart`.
+    # The refused calls that go once the checker reads them with no nil. A nil
+    # that shows behind the first one is of a newer kind only where asked.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs refused: Hash[String, Array[Diagnostic]]
-    # @rbs apart: Hash[String, Array[Integer]]
-    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, Array[Diagnostic]], Hash[String, Array[Integer]]) -> [Array[Diagnostic], Hash[String, Array[Integer]]]
-    def nils_gone(project, facts, checked, refused, apart)
+    # @rbs newer: bool
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
+    def nils_gone(project, facts, checked, refused, newer: true)
       rows = checked.map(&:first).group_by(&:path)
-      refused = refused.to_h { |path, found| [path, found.reject { (apart[path] || []).include?(_1.line) }] }
       first = ruby_texts(project).slice(*refused.keys)
       read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
@@ -3085,9 +3080,9 @@ module Sigfactory
         texts, again = read_again(project, texts, checked)
         again = behind_nils(project, facts, texts, again, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
-        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { |row| TestNils.may?(row) && !(apart[path] || []).include?(row.line) }).written) && [path, more] }.to_h
+        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) && (newer || !TestNils.newer?(_1)) }).written) && [path, more] }.to_h
       end
-      [after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }, after.to_h { |path, left| [path, read.fetch(path).came(rows.fetch(path), left)] }]
+      after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }
     end
 
     # What says which reads are of a value that initialize wrote.

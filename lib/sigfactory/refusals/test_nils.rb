@@ -60,6 +60,13 @@ module Sigfactory
     #: (Diagnostic) -> bool
     def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && (REFUSED.match?(diagnostic.message) || ADDRESS.match?(diagnostic.message))
 
+    # Whether the refusal is of a newer kind, which the caller has the checker
+    # read in a second reading alone: what the text brings for one keeps every
+    # other refusal of the test, and that must not cost what the first settles.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.newer?(diagnostic) = diagnostic.message.start_with?("Type `::URI` ")
+
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     #: (String, Array[Diagnostic]) -> void
@@ -108,24 +115,14 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone(before, after)
+      known = before.to_set { [_1.line, _1.id, _1.message] }
       left = after.to_set { [_1.line, _1.id, name(_1)] }
-      others = came(before, after)
+      came = after.reject { known.include?([_1.line, _1.id, _1.message]) }.map(&:line)
       @calls.filter_map do |row, _, scope|
         next if left.include?([row.line, row.id, name(row)])
 
-        row if others.none? { _1.between?(scope.location.start_line, scope.location.end_line) }
+        row if came.none? { _1.between?(scope.location.start_line, scope.location.end_line) }
       end
-    end
-
-    # The lines where the written text brings another refusal. The caller
-    # writes the text once more with no nil ruled out there, since such a
-    # line says nothing of the others in its block or def.
-    # @rbs before: Array[Diagnostic]
-    # @rbs after: Array[Diagnostic]
-    #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
-    def came(before, after)
-      known = before.to_set { [_1.line, _1.id, _1.message] }
-      after.reject { known.include?([_1.line, _1.id, _1.message]) }.map(&:line).uniq
     end
 
     private

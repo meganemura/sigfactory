@@ -66,10 +66,21 @@ class PipePidsTest < Minitest::Test
             row[:code] = $?.exitstatsu
             row
           end
+
+          # Here the hash of numbers is made on a line that is refused itself,
+          # and the status in front of it stays known.
+          def group(line)
+            system(line)
+            raise line unless $?.success?
+            out = IO.popen(line, pgroup: true)
+            row = { group: -out.pid }
+            row[:note] = nil
+            row
+          end
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/poster.rb")
-      assert_equal %w[7 8 19], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[7 8 19 30], out.lines.filter_map { _1[/poster\.rb:(\d+):/, 1] }, out + err
     end
   end
 end

@@ -105,6 +105,8 @@ module Sigfactory
 
     @queries: FilteredReaders::Queries
 
+    @newer: Array[Edit]
+
     @edits: Array[Edit]
 
     @program: Prism::Node
@@ -130,6 +132,15 @@ module Sigfactory
     # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
     def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
 
+    # The same without the places of the newer kinds, and nil where the text
+    # has none. A place may bring a refusal of its own into a def, as the pid
+    # does in `row = { pid: out.pid }` ahead of `row[:note] = nil`, and that
+    # keeps every other refusal there. So the caller reads both texts and
+    # leaves out what is gone in either: a newer kind then never costs what
+    # the others settle.
+    # : () -> LiteralShapes?
+    def older: () -> LiteralShapes?
+
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
     def written: () -> String?
@@ -144,27 +155,7 @@ module Sigfactory
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
 
-    # The same with fewer places, where the written text brings a new refusal
-    # into a def, which keeps every other one there. The places on lines with
-    # no refusal go first, as the pid in
-    #
-    #     row = { pid: out.pid }
-    #     row[:code] = $?.exitstatus
-    #
-    # which only makes `row` a hash of numbers, and then the ones on the line
-    # of the new refusal. Nil where that is no help.
-    # @rbs before: Array[Diagnostic]
-    # @rbs after: Array[Diagnostic]
-    # : (Array[Diagnostic], Array[Diagnostic]) -> LiteralShapes?
-    def narrower: (Array[Diagnostic], Array[Diagnostic]) -> LiteralShapes?
-
     private
-
-    # The lines where the written text brings a refusal.
-    # @rbs before: Array[Diagnostic]
-    # @rbs after: Array[Diagnostic]
-    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
-    def came: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
 
     # @rbs line: Integer
     # @rbs column: Integer

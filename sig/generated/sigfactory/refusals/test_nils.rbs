@@ -56,6 +56,13 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def self.may?: (Diagnostic) -> bool
 
+    # Whether the refusal is of a newer kind, which the caller has the checker
+    # read in a second reading alone: what the text brings for one keeps every
+    # other refusal of the test, and that must not cost what the first settles.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.newer?: (Diagnostic) -> bool
+
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # : (String, Array[Diagnostic]) -> void
@@ -75,14 +82,6 @@ module Sigfactory
     # @rbs after: Array[Diagnostic]
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
-
-    # The lines where the written text brings another refusal. The caller
-    # writes the text once more with no nil ruled out there, since such a
-    # line says nothing of the others in its block or def.
-    # @rbs before: Array[Diagnostic]
-    # @rbs after: Array[Diagnostic]
-    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
-    def came: (Array[Diagnostic], Array[Diagnostic]) -> Array[Integer]
 
     private
 
