@@ -7,14 +7,11 @@
   "stages": [],
   "conformances_reused": 0,
   "gem": {
-    "status": 1,
-    "log": []
+    "status": 1
   },
   "renamable": {
-    "status": 1,
-    "log": []
+    "status": 1
   },
-  "log": [],
   "kpi": {
     "version": 1,
     "rename": {
@@ -294,5 +291,6 @@
       "renamable": 1
     }
   },
-  "ref": "b42c11e76c5aa2862b16faa7cf1017146b06d2a0"
+  "ref": "b42c11e76c5aa2862b16faa7cf1017146b06d2a0",
+  "stopped": []
 }

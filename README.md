@@ -4,7 +4,7 @@ The last 20 scheduled runs of `verification/targets/run.sh`, newest first.
 Each cell is the errors of the last stage and the untyped calls, then what the gem itself says on the target: its check lines and untyped calls, and the methods and instance variables of the app whose types it would write; then the methods tydy can rename.
 Rows with a free-name share use the gem in a clone. Tydy searches checked files, Ruby files and templates listed by Git, including untracked files that Git does not ignore.
 The first share includes every method asked about. The second excludes names fixed by a route or another external use. Earlier rows searched only the portable check folder.
-`runs/<run>/<target>.json` lists each error and each check line.
+`runs/<run>/<target>.json` holds the counts. The lines they count name places of an application, and stay out of this branch.
 
 | Run | sigfactory | codetriage | lobsters | writebook |
 | --- | --- | --- | --- | --- |
