@@ -10374,3 +10374,26 @@ raises. Total 278 on 392 decisions, gap 206 to the optimistic 484.
 Next try typed consumers of results and fields (559 rows, ceiling 467).
 A single use cannot stand for every call. A narrower store-only
 approach (130 rows, 360) falls below the 100 additional target cutoff.
+
+### Output coverage (round 23)
+
+Pass the product_consumers.rb inputs to product_uses.rb. For a result,
+require every candidate call to bind to the source definition and
+deliver its value to a typed consumer. Charge each reviewed dispatch.
+For a field, inspect writes across the host ancestry, reject generated
+writers and dynamic stores, and include nil before the first store.
+A write returning directly from a method inherits the product result
+bound. The additional review covers completeness of calls or stores.
+A read alone never establishes a field invariant.
+
+Of 559 blocked outputs, one field qualified. Its sole assignment was
+also the method result. Removing the coverage review lost that proof.
+The first stops included scope (136), receiver (85), discard (67),
+transformation (62) and indirect use (62). Total 279 on 393 decisions,
+228 symbolic, 188 below the 467 screen. No prior proof was lost.
+
+Next compare tracking expression values across local copies to typed
+destinations (392 stopped rows, optimistic 467) with tracing unresolved
+call results (244, 424). These screens assume a complete transfer with
+one review. Overwriting an alias or omitting a control path invalidates
+a transfer. A repeated call need not produce the same value.

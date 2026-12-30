@@ -12,14 +12,14 @@ module Chain
     SCALAR = %i[required_parameter_node optional_parameter_node
       required_keyword_parameter_node optional_keyword_parameter_node].freeze
 
-    def apply_consumers(model)
+    def apply_consumers(model,pattern: /^p:/)
       prepare_actuals
       @model = model
       @outcomes = {}
       graph = Graph.new
       graph.rows.merge!(model.graph.rows)
       prices = model.prices.dup
-      model.targets.grep(/^p:/).each do |id|
+      model.targets.grep(pattern).each do |id|
         next if model.missing.include?(id) || !model.requirements.fetch(id).empty?
         rows = graph.rows.fetch(id,[])
         next unless rows.any?(&:stop)
@@ -30,7 +30,7 @@ module Chain
           next
         end
         @outcomes[id] = result
-        needs = %i[product_consumer total_identity entry_coverage]
+        needs = consumer_needs(id)
         needs += %i[fixed_definitions reviewed_dispatch host_coverage] if result.any?(&:last)
         edges = rows.select { |e| e.kind == :gate && e.source }
         @receivers.each { |src| edges << Edge.new(:receiver_evidence,src,nil,nil,needs,nil) }
@@ -50,6 +50,8 @@ module Chain
       copy.instance_variable_set(:@requirements,nil)
       copy
     end
+
+    def consumer_needs(_id) = %i[product_consumer total_identity entry_coverage]
 
     def consumers(id)
       key,params,param = @formal_index.fetch(id) { throw :reject,:definition }
