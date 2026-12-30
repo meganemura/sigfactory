@@ -11647,3 +11647,27 @@ Next compare shared writer coverage for 128 fields (434 if free, unsafe
 when a dynamic writer escapes the set) with recovering operand sources
 for 123 parameters (429, unsafe if a union member is dropped). Choose
 field coverage, retaining distinct value decisions.
+
+### Product round 72 — shared writer definitions
+
+WriterPackets indexes each encountered writer body once. The definition
+check and parallel assignment layout can be reused. Keep separate field
+coverage fees and independent RHS proofs, including nil. Only direct
+array tuples without expansion or nested destructuring are projected.
+A matching method set does not establish identical dynamic write access.
+
+128 unresolved fields, 107 with at least one indexed writer attempted.
+Of 123 distinct methods, 40 occurred for multiple fields. 49 fields in
+18 groups had identical observed host/writer sets, before checking
+completeness. One tuple projection, no complete new proof. First stops
+included unknown input 28, definition 24, dynamic writing 12 and scope
+10. Ceiling 434, gap 139, identical 295 replay. 938 tests passed.
+
+Rounds 70–72: 295 to 295, with one swap. Sharing index work did not
+reduce semantic obligations. Change direction. Compare proving that a
+callee cannot complete normally across app boundaries (213 returns
+and fields stopped at call results, all-free ceiling 522) with reconstructing
+framework entry signatures (199 parameters, 510). Try the first.
+These are broad screening ceilings. Preserve rescue and ensure paths,
+reject unresolved dispatch, and never award a type to a bottom-only
+exit. Framework contracts would require verified callback registration.
