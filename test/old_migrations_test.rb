@@ -11,13 +11,36 @@ class OldMigrationsTest < Minitest::Test
   include InitFixture
   include Hegel::Syntax::Methods
 
-  NO_TEXT = ->(_) {} #: ^(String) -> String?
+  MIGRATION = ->(path) { "class #{File.basename(path, ".rb").sub(/\A\d+_/, "").split("_").map(&:capitalize).join} < ActiveRecord::Migration[8.1]\nend\n" } #: ^(String) -> String?
+  ALONE = ->(_) { [] } #: ^(String) -> Array[String]
 
+  # A file is a migration by its class, wherever it lies: a test of one, a
+  # seed that names the class in a comment, and a file that does not parse
+  # are none.
   def test_the_files_that_have_a_version
-    texts = { "db/data/20250101000000_fill.rb" => "class Fill < ActiveRecord::Migration[8.1]\nend\n", "db/seeds/001_users.rb" => "User.create!\n" }
-    versions = %w[db/migrate/20250101000000_add_notes.rb db/queue_migrate/002_add_jobs.rb db/migrate/old/3_add_x.rb engines/box/db/migrate/4_add_y.rb
-                  db/data/20250101000000_fill.rb db/seeds/001_users.rb db/migrate/helper.rb db/schema.rb app/models/1_order.rb]
-    assert_equal [20250101000000, 2, 3, 4, 20250101000000, nil, nil, nil, nil], versions.map { |path| Sigfactory::OldMigrations.version(path) { texts[_1] } }
+    {
+      "db/migrate/20250101000000_add_notes.rb" => [20250101000000, "class AddNotes < ActiveRecord::Migration[8.1]\nend\n"],
+      "db/queue_migrate/002_add_api_key.rb" => [2, "class Row; end\nclass AddAPIKey < ::ActiveRecord::Migration\nend\n"],
+      "db/data/3_fill.active_storage.rb" => [3, "class Fill < ActiveRecord::Migration[8.1]\nend\n"],
+      "test/db/migrate/20250101000000_add_notes_test.rb" => [nil, "class AddNotes < ActiveRecord::Migration[8.1]\nend\nclass AddNotesTest < ActiveSupport::TestCase\nend\n"],
+      "db/seeds/001_users.rb" => [nil, "# class Users < ActiveRecord::Migration[8.1]\nUser.create!\n"],
+      "db/migrate/4_add_x.rb" => [nil, "class AddX < ActiveRecord::Migration[8.1]\n"],
+      "db/migrate/5_add_y.rb" => [nil, "class AddY < Base\nend\n"],
+      "db/migrate/helper.rb" => [nil, "class Helper < ActiveRecord::Migration[8.1]\nend\n"],
+      "db/migrate/6_gone.rb" => [nil, nil]
+    }.each { |path, (version, text)| assert_equal [path, version], [path, Sigfactory::OldMigrations.version(path) { text }] }
+  end
+
+  # A folder that counts its files gets its next one with a low number, so
+  # the time that another folder reached says nothing of it.
+  def test_a_count_is_old_only_where_its_folder_went_on_to_times
+    old = ->(version, after, beside = []) { Sigfactory::OldMigrations.old?(version, after, beside) }
+    assert old.(20240101000000, 20250101000000)
+    refute old.(20250201000000, 20250101000000)
+    refute old.(2, 20250101000000, %w[001_add_jobs.rb 002_add_more.rb])
+    assert old.(2, 20250101000000, %w[002_add_more.rb 20240101000000_add_notes.rb])
+    assert old.(2, 5)
+    refute old.(20250101000000, 5)
   end
 
   # Whatever the versions are, nothing is lost, a finding is set apart only
@@ -29,15 +52,16 @@ class OldMigrationsTest < Minitest::Test
       after = tc.draw(integers(min_value: 0, max_value: 20))
       named = tc.draw(arrays(integers(min_value: 0, max_value: 20), max_size: 3)).map { "db/migrate/#{_1}_x.rb" }
       found = [finding("app/models/order.rb"), *versions.map { finding("db/migrate/#{_1}_x.rb") }]
-      kept, old = Sigfactory::OldMigrations.apart(found, after:, named:, &NO_TEXT)
+      kept, old = Sigfactory::OldMigrations.apart(found, after:, beside: ALONE, named:, &MIGRATION)
       assert_equal found.sort_by(&:path), (kept + old).sort_by(&:path)
       assert_equal versions.map { ["db/migrate/#{_1}_x.rb", _1] }.select { |path, version| version <= after && !named.include?(path) }.map(&:first), old.map(&:path)
-      assert_equal [found, []], Sigfactory::OldMigrations.apart(found, after: nil, &NO_TEXT)
+      assert_equal [found, []], Sigfactory::OldMigrations.apart(found, after: nil, beside: ALONE, &MIGRATION)
     end
   end
 
   def test_the_version_is_read_from_the_text
     assert_nil Sigfactory::Plain.migrations_after(nil)
+    assert_equal 1, Sigfactory::Plain.migrations_after("::Sigfactory.check_migrations_after = 1\n")
     assert_nil Sigfactory::Plain.migrations_after("# Sigfactory.check_migrations_after = 1\n")
     assert_equal 20250101000000, Sigfactory::Plain.migrations_after("Sigfactory.check_db = true\nSigfactory.check_migrations_after = 2025_01_01_000000\n")
     ["Sigfactory.check_migrations_after = \"20250101000000\"\n", "Sigfactory.check_migrations_after = ENV[\"V\"].to_i\n",
@@ -93,6 +117,9 @@ class OldMigrationsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       bare(dir)
       migrations(dir)
+      # A second database that counts its migrations.
+      FileUtils.mkdir_p(File.join(dir, "db/queue_migrate"))
+      File.write(File.join(dir, "db/queue_migrate/001_add_jobs.rb"), "class AddJobs < ActiveRecord::Migration[8.1]\nend\n")
       _, out, err = Shop.sigfactory(dir, "init")
       assert_equal 20250101000000, Sigfactory::Plain.migrations_after(File.read(File.join(dir, "config/sigfactory.rb")))
       assert_empty listed(out), out
@@ -103,6 +130,10 @@ class OldMigrationsTest < Minitest::Test
       _, out, err = Shop.sigfactory(dir, "check")
       assert_equal %w[20250201000000], listed(out).uniq, out
       refute_includes err, "no longer"
+
+      File.write(File.join(dir, "db/queue_migrate/002_fill_jobs.rb"), "class FillJobs < ActiveRecord::Migration[8.1]\n  def up = Order.where(statsu: 1).delete_all\nend\n")
+      _, out, = Shop.sigfactory(dir, "check")
+      assert_includes out, "db/queue_migrate/002_fill_jobs.rb:2"
     end
   end
 

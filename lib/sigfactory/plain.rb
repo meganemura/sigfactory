@@ -123,7 +123,7 @@ module Sigfactory
       queue = [*top] #: Array[Prism::Node]
       while (node = queue.shift)
         queue.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode) && node.name == :check_migrations_after= && Outline.written(node.receiver) == "Sigfactory"
+        next unless node.is_a?(Prism::CallNode) && node.name == :check_migrations_after= && Outline.written(node.receiver)&.delete_prefix("::") == "Sigfactory"
 
         value = node.arguments&.arguments&.first
         unless value.is_a?(Prism::IntegerNode) && top.include?(node)

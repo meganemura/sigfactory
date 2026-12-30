@@ -381,6 +381,14 @@ module Sigfactory
       Plain.migrations_after(Inputs.text(config)) if File.file?(config)
     end
 
+    # The names of the files in the folder of a path from the root.
+    # @rbs path: String
+    #: (String) -> Array[String]
+    def names_beside(path)
+      folder = File.dirname(File.expand_path(path, @root))
+      File.directory?(folder) ? Dir.children(folder) : []
+    end
+
     # The version of the newest migration under db/, or nil where there is
     # none.
     #: () -> Integer?

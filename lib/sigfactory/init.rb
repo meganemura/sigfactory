@@ -73,6 +73,8 @@ module Sigfactory
     # switches alone, which sigfactory reads from the text and never runs.
     # migration is the version of the newest migration the app has. The
     # config names it, so the check starts with the ones written from now on.
+    # The caller gives none where that version is no time: a count says
+    # nothing of the files of another folder.
     # @rbs types: Array[String]
     # @rbs plain: bool
     # @rbs migration: Integer?

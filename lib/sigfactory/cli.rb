@@ -908,7 +908,7 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Array[Diagnostic], ?Array[String]) -> Array[Diagnostic]
     def without_old_migrations(found, paths = [])
-      kept, @left_in_migrations = OldMigrations.apart(found, after: @workspace.migrations_after, named: paths.map { @workspace.relative(_1) }) { text_of(_1) }
+      kept, @left_in_migrations = OldMigrations.apart(found, after: @workspace.migrations_after, beside: ->(path) { @workspace.names_beside(path) }, named: paths.map { @workspace.relative(_1) }) { text_of(_1) }
       kept
     end
 
@@ -1020,7 +1020,7 @@ module Sigfactory
       # The config is an input of the facts, and so are the standard
       # libraries they were read with. The facts are read again below, once
       # both are settled, so a first init boots the app twice and no more.
-      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types, plain: facts.read_from == "text", migration: @workspace.newest_migration) } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
+      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types, plain: facts.read_from == "text", migration: @workspace.newest_migration&.then { _1 if _1 >= OldMigrations::TIME }) } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
       # Which standard libraries the app can call, and which it leans on
       # beyond what its collection locks, is known once the app is read. A
       # Steepfile sigfactory wrote just now is sigfactory's to finish, so

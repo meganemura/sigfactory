@@ -178,6 +178,11 @@ module Sigfactory
     # : () -> Integer?
     def migrations_after: () -> Integer?
 
+    # The names of the files in the folder of a path from the root.
+    # @rbs path: String
+    # : (String) -> Array[String]
+    def names_beside: (String) -> Array[String]
+
     # The version of the newest migration under db/, or nil where there is
     # none.
     # : () -> Integer?
