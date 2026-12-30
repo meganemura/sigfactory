@@ -123,4 +123,22 @@ class DeferredActualsTest < Minitest::Test
     assert_nil run.call("take(x: unknown)")
     assert_nil run.call("take(x: 0)")
   end
+
+  def test_exception_exit_join
+    run = lambda do |body|
+      tree = Prism.parse("class Shop; def run; #{body}; end; end")
+      assert tree.success?
+      graph = Chain::Graph.new
+      id = "m:::Shop#run"
+      graph.add(id,:return,stop: :receiver)
+      scan = Chain::DeferredActuals.new({"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true}}},Set.new)
+      scan.apply([graph],tree.value,[[2,"/shop.rb",0]],nil).first.close[id]&.type
+    end
+    assert_equal "bool",run.call("true; rescue; false")
+    assert_equal "bool",run.call("work; rescue; false; else; true")
+    assert_nil run.call("return nil if flag; true; rescue; false")
+    assert_nil run.call("true; rescue ArgumentError; false; rescue; unknown")
+    assert_nil run.call("true; rescue; false; ensure; return nil")
+    assert_nil run.call("x = true; x; rescue; x")
+  end
 end

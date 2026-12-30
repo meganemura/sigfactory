@@ -121,6 +121,49 @@ module Chain
       true
     end
 
+    attr_reader :exception_exits
+
+    def exits(d,key,rbs = nil)
+      return super unless @iterating && Prism::BeginNode === d.body
+      body = d.body
+      checks = (@exception_exits ||= {})
+      checks[key] = :control
+      nodes = ResponseRoute.nodes(d)
+      return if nodes.any? do |n|
+        (n != d && %i[def_node class_node module_node singleton_class_node lambda_node
+          block_node ensure_node retry_node break_node redo_node].include?(n.type)) ||
+          (Prism::CallNode === n && %i[binding eval local_variable_set instance_variable_set].include?(n.name))
+      end
+      # A rescue arm can be reached before any body assignment completes.
+      @key,@rbs,@locals,@rebound = key,rbs,{},Set.new
+      @written = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
+      @needs = Set[:ordinary_control,:body_identity,:exit_coverage]
+      @signatures = []
+      paths = nodes.grep(Prism::ReturnNode)
+      paths << (body.else_clause ? body.else_clause.statements : body.statements)
+      arm = body.rescue_clause
+      while arm
+        paths << arm.statements
+        arm = arm.subsequent
+      end
+      checks[key] = :unknown
+      catch(:unknown) do
+        types = paths.reduce(Set.new) do |all,path|
+          values = evaluate(path)
+          throw :unknown if values.empty?
+          all | values
+        end
+        checks[key] = :other
+        throw :unknown unless types.subset?(Set["true","false","bool"])
+        join = Graph.new
+        types.each { |type| join.add("exit",:return,literal: type,requires: @needs.to_a) }
+        result = join.answer("exit",{})
+        throw :unknown unless result
+        checks[key] = :resolved
+        Set[result.type]
+      end
+    end
+
     attr_reader :boolean_inputs
 
     def argument_batch(graph,tree,rbs)

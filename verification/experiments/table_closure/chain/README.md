@@ -9784,3 +9784,21 @@ graph row changed. Same 393 decisions, one gained and none lost. A is
 408 + 950 = 1,358 (1,086 excluding actions, 269 untyped), 69 reviews
 and 14 signatures. Legacy remains 1,300 (1,028 and 262). Next check
 whether complete boolean joins at method exits can feed downstream calls.
+
+### 580 — Boolean method exits through exception handlers
+
+Ordinary statement bodies already join truth values. Extend the fixed
+point to method-level exception bodies, checking the normal or else
+tail, every rescue tail and every explicit return. Exclude ensure,
+nested scopes and nonlocal control. Do not carry ordinary local writes
+into handlers. Of 84 definitions, 23 failed control checks and 61 had
+unknown exits. No graph, decision or label changes (1,358 with A).
+
+571–580: A gained two, from 1,356 to 1,358. Non-action coverage rose
+from 1,084 to 1,086 and current untyped from 268 to 269. One transfer
+required two selected sources in 575. One boolean formal in 579 lacked
+a product comparison row. Legacy stayed at 1,300. The gap is 2,183.
+The largest recorded argument barrier was receiver resolution (221),
+ahead of absent calls (197) and context (171). Next ask whether receiver
+class sets can be proved from complete caller inputs before the exact
+parameter type is known. Unknown sources must still block dispatch.
