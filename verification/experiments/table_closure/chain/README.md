@@ -11500,3 +11500,35 @@ graph ceiling is 302. Compare local receivers (237, free ceiling 549)
 and field receivers (54, 358). Next evaluate reaching definitions at
 local receiver uses independently of exit traversal. Reject captured
 writes. Field recovery would also require complete writer coverage.
+
+### Round 66. Start at the local receiver read
+
+LocalReceivers indexes the reads before summarizing any exit. Keep a
+separate cache per method, keyed by AST identity. Require every host
+and reaching assignment. For unsupported surrounding flow, allow a
+stable parameter or a unique direct write preceding a later sibling,
+excluding captured writes and reflective access. Treat the RHS call
+as a receiver demand. Merge sources, contracts and assumptions only
+when a result actually consumes that bound in the original frame.
+The independent comparison uses the previous receiver evaluator on
+the same reads, without the new cache.
+
+237 blocked returns contain 950 local receiver calls. Finite nominal
+bounds rose from 38 to 40 across the same sites. Two additional reads
+in different methods have multiple alternatives including nil. No
+unknown arm was removed. 18 methods had at least one finite bound,
+but only six consumed one before another stop (four definition checks,
+one capture, one storage). Of 910 unresolved reads, 269 lacked input,
+167 had unknown writes and 137 lacked flow. The ideal ceiling 549
+skipped whole methods. No new row. Replay stayed byte-identical at
+295 on 393 payments. The two reads lack full write-to-use provenance
+across the unobserved entry boundary.
+
+Rounds 64–66 gained zero. The detached-variable correction also raised
+the cost of the witness by two. Instead of requiring one receiver bound
+across all invocations, compare specializing whole result paths on
+caller argument packets (151 blocked returns with parameter-name reads,
+free ceiling 459) with binding callback values (110 with block reads,
+417). Choose the first. Unobserved calls need coverage review and
+unknown operands remain unknown. The second risks rebinding or a
+different yield arity. Both are broad screens, not predicted gains.
