@@ -26,7 +26,10 @@ module Chain
       throw :stop,:parameter_return if body.parameters && ResponseRoute.nodes(body.parameters).any? { |n| Prism::ReturnNode===n }
       ctx = [key,host,eigen,depth,body]
       paths = walk(body.body,ctx)
-      leaves = (paths.returns+paths.tails).uniq
+      exit_terms((paths.returns+paths.tails).uniq,ctx)
+    end
+
+    def exit_terms(leaves,ctx)
       throw :stop,:single unless leaves.size>1
       events[@current] << :multiple
       known = false

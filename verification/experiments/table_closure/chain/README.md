@@ -12200,3 +12200,24 @@ Next compare returns containing writes (158, free ceiling 520) with
 instance reads (73, 433). Recover assignment values separately from
 setter results, guarding against short circuits and re-evaluation.
 Reads require complete writer coverage.
+
+### Round 98 — charge the source of a store
+
+158 unresolved returns contained writes. Fifteen reached a store
+operand. Five stopped on unknown inputs, four on non-calls, two each
+on opaque receivers and constants, and one on an unknown alternative.
+One memoized result required both a decision covering the field across
+all represented hosts (including prior contents) and a verified external
+provider decision. Withdrawing either broke the proof. Keep the prior
+truthy alternative; a setter return is never the assignment value.
+
+One symbolic result replaced another at 298 (222 below the free screen
+of 520). Charges: 211 reviews, 61 external, 115 slots and four A.
+Product + A moved from 15 to 19, A alone from 67 to 63. Other groups
+unchanged. No new concrete type or new finite set in the 898 cohort.
+Graph capacity 359 to 360. All 994 tests passed.
+
+Next compare local reads (284, free ceiling 649) with blocks (118,
+480). Trace priced operands back through reaching local definitions,
+keeping unknown incoming paths, captures and intervening writes.
+Block recovery would separately require dispatch and yield coverage.
