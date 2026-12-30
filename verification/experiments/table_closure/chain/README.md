@@ -10177,3 +10177,35 @@ Next compare conservative unions of incoming arguments (216 targets,
 169 coverage fees, ceiling 436) with field recovery (363). Missing
 indirect callers would invalidate an argument union. Including extra
 same-name callers can widen a sound result.
+
+### Conservative argument unions (round 15)
+
+Run product_union.rb with the product_generated.rb inputs. Require
+at least one indexed call reaching the target definition. Include
+additional same-name inputs even for uncertain receiver identities.
+Reject the entire transfer for unsupported inputs or indirect routes.
+The method coverage review must still establish that no callers were
+missed, including implicit or dynamically supplied arguments. Charge
+nested producer checks separately. No membership or coverage claim
+follows just from a matching name.
+
+Of 216 blocked inputs, 36 lacked even a candidate call. Relaxing
+the other 180 with one review per method gives a ceiling of 411.
+An initial result of 285 was rejected: an unrelated singleton method
+could be the only source for an instance method parameter. Requiring
+a verified destination excluded 19 of 21 provisional transfers.
+The two remaining parameters replace two slot decisions with two
+coverage reviews, one producer check and a return decision. Both
+downstream fields stay reachable. Total 275 on 392 decisions, 225
+symbolic, gap 136. One new parameter has a concrete nominal bound,
+the other still depends on a paid return. Neither proves a finite
+set of receiver classes in the earlier cohort.
+
+Rounds 13–15 gained two. Change direction from resolving more sends
+to evaluating composite Ruby values as a whole. ProductOpportunities
+relaxation of expression_flow plus unknown_value followed by
+ProductCapacity.report gives 189 rows and ceiling 469, assuming every
+blocked expression were resolved for free. Escapes and mutations
+can invalidate inferred shapes. A state-only alternative (complex
+stores, locals and memoization) has 90 rows and ceiling 368, below
+threshold. Ignoring writes through an alias would be unsound.
