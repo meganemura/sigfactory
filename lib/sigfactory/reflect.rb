@@ -7525,13 +7525,40 @@ def self.check_scripts = @check_scripts
     # @rbs checked: Array[[String, String, String]]
     #: (untyped, untyped, String?, Array[[String, String, String]]) -> bool
     def self.held?(klass, reflection, target, checked)
+      return false unless checked_key?(klass, reflection, target, checked)
+
+      !klass.columns_hash[reflection.foreign_key].null
+    end
+
+    # Whether a record that a query of the model just loaded reads a record
+    # through a belongs_to wherever its key is there: what held? asks but for
+    # the NULL, which the code tests itself. A callback that runs while the
+    # record loads may write the key, on the model or on a class below it.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs target: String?
+    # @rbs checked: Array[[String, String, String]]
+    #: (untyped, untyped, String?, Array[[String, String, String]]) -> bool
+    def self.keyed?(klass, reflection, target, checked)
+      return false unless checked_key?(klass, reflection, target, checked)
+
+      [klass, *klass.descendants].all? { _1._initialize_callbacks.empty? && _1._find_callbacks.empty? }
+    end
+
+    # Whether a key of a belongs_to that is not NULL always names a row that
+    # the reader finds.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs target: String?
+    # @rbs checked: Array[[String, String, String]]
+    #: (untyped, untyped, String?, Array[[String, String, String]]) -> bool
+    def self.checked_key?(klass, reflection, target, checked)
       return false unless reflection.macro == :belongs_to && target && reflection.scope.nil?
 
       key = reflection.foreign_key
       return false unless key.is_a?(String)
 
-      column = klass.columns_hash[key] #: untyped
-      return false if column.nil? || column.null
+      return false if klass.columns_hash[key].nil?
 
       other = reflection.klass
       return false if other.finder_needs_type_condition? || default_scoped?(other)
@@ -7580,6 +7607,7 @@ def self.check_scripts = @check_scripts
         scoped: !reflection.scope.nil?,
         defaulted: reflection.options[:default].is_a?(Proc),
         held: held?(klass, reflection, target, checked),
+        keyed: keyed?(klass, reflection, target, checked),
         collection: collection,
         # A loaded collection whose macro names inverse_of finds by a scan of
         # its records (CollectionAssociation#find), which Signatures reads.
