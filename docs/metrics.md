@@ -13,6 +13,8 @@ Each run of [the Targets workflow](../.github/workflows/targets.yml) writes them
 
 ## The three central numbers
 
+The words of this section, in English and Japanese, are in [Terms](terms/README.md#the-three-central-numbers).
+
 For now the work follows three numbers, read side by side, since each can be raised by spoiling another:
 a type that is wrong raises the first and lowers the second, and a check that reports everything raises the third and says little.
 
