@@ -127,6 +127,12 @@ module Chain
       [type]
     end
 
+    def incoming(name,ctx)
+      key,_,_,_,body = ctx
+      throw :stop,:gem_input unless @targets[method_id(key)]&.any? { |_,d,_| d.equal?(body) }
+      product(parameter_id(key,name))
+    end
+
     def local(node,ctx)
       key,_,_,_,body = ctx
       flow = @flows.fetch(body) { @flows[body] = ExitSlice.analyze(body) }
@@ -134,9 +140,7 @@ module Chain
       throw :stop,:flow unless origins && !origins.empty?
       origins.flat_map do |origin|
         case origin
-        when ExitSlice::Param
-          throw :stop,:gem_input unless @targets[method_id(key)]&.any? { |_,d,_| d.equal?(body) }
-          product(parameter_id(key,origin.name))
+        when ExitSlice::Param then incoming(origin.name,ctx)
         when :nil then ["nil"]
         when :unknown then throw :stop,:capture
         else

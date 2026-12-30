@@ -10966,3 +10966,30 @@ taking arguments (375, ceiling 689), a block or yield (121, 425),
 or a field read (75, 376) waive all obstacles on those rows. These
 are optimistic overlapping counts. Avoid conflating splats, keywords
 and defaults, missing block escapes or assuming fields are initialized.
+
+### 46. Demand actual operands in the caller's environment
+
+Run ArgumentResults on the frozen round 45 models with the same table,
+late definitions and pins. Screen blocked returns with a CallNode carrying
+arguments anywhere in the definition. Keep the original combined-source
+screen even for definitions the individual files cannot verify.
+
+Install a frame only when dispatching, after evaluating the receiver.
+Use reaching definitions to distinguish parameter reads from subsequent
+assignments. Demand the corresponding operand under the parent frame,
+including when nested calls reuse the same parameter names. Check
+positional, trailing and keyword bindings. Allow literal defaults.
+Reject ambiguous expansion, dynamic keys, escaping blocks and complex
+defaults. Whole-slot decisions remain symbolic and cannot drive lookup.
+
+375 screened, broad ceiling 689. The first stops include 65 definition
+checks, 50 opaque receivers, 50 unknown inputs, 37 storage checks and
+29 host checks. Only one proof reached a demanded actual. It led to
+a product interface, still outside the nominal seeds. The screen waived
+every other obstacle on a row even if the call was incidental. No new
+output. Decisions and provenance unchanged at 292 on 393 charges.
+
+Next compare chained sends (343, ceiling 654), blocks (121, 425) and
+field reads (75, 376). Recover intermediate receiver types only if
+all alternatives support dispatch. A missing union arm, an escaping
+block or a read before initialization can invalidate those transfers.

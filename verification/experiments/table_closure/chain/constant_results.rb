@@ -84,9 +84,11 @@ module Chain
       "singleton(::#{name})"
     end
 
+    def required_evidence = :constant_result
+
     def proof(id)
       result = super
-      throw :stop,:unused unless @needs.include?(:constant_result)
+      throw :stop,:unused unless @needs.include?(required_evidence)
       result
     end
   end
