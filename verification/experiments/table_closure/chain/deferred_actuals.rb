@@ -36,11 +36,13 @@ module Chain
     end
 
     # Keep slots out of the concrete fixed point. Only a complete batch
-    # with the same source at every matching call may become a pass edge.
+    # can supply edges. Every distinct source must subsequently close.
     def receiver_only_argument?(id,values)
       return super unless values.any? { |v| Slot === v }
-      if values.one? && values.first.source != id
-        @deferred[id] = [values.first.source,@needs.to_a,@signatures.dup]
+      slots,types = values.partition { |v| Slot === v }
+      sources = slots.map(&:source)
+      if !sources.include?(id) && types.all? { |t| String === t && Graph.exact?(t) }
+        @deferred[id] = [sources,types,@needs.to_a,@signatures.dup]
       end
       true
     end
@@ -53,13 +55,16 @@ module Chain
     def apply(...)
       graph,*rest = super
       @installed = Set.new
-      @deferred.each do |id,(source,needs,sigs)|
+      @deferred.each do |id,(sources,types,needs,sigs)|
         edges = graph.rows.fetch(id,[])
-        next unless graph.rows.key?(source) && !facts.key?(id) && revisit_parameter?(edges)
+        next unless sources.all? { |source| graph.rows.key?(source) } && !facts.key?(id) && revisit_parameter?(edges)
         next unless edges.any?(&:stop) && edges.all? do |e|
-          e.kind == :pass && !e.message && (!e.source || e.source == source) && !e.requires.include?(:free_result)
+          e.kind == :pass && !e.message && (!e.source || sources.include?(e.source)) &&
+            (!e.literal || types.include?(e.literal)) && !e.requires.include?(:free_result)
         end
-        graph.rows[id] = [Edge.new(:pass,source,nil,nil,needs | edges.flat_map(&:requires),nil)]
+        requires = needs | edges.flat_map(&:requires)
+        graph.rows[id] = sources.map { |source| Edge.new(:pass,source,nil,nil,requires,nil) } +
+          types.map { |type| Edge.new(:pass,nil,type,nil,requires,nil) }
         contracts[id] = sigs unless sigs.empty?
         @installed << id
       end

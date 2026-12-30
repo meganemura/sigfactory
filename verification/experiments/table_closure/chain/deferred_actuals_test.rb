@@ -17,16 +17,31 @@ class DeferredActualsTest < Minitest::Test
     graph.add("m:::Shop#price",:return,stop: :outside)
     result = scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil).first
     assert_nil scan.facts[id]
+    return yield(result,id) if block_given?
     result.rows[id].first.source
   end
 
   def test_all_calls
     assert_equal "p:::Shop#run(y)",infer("v = y; take(v); take(y)")
     assert_equal "m:::Shop#price",infer("take(price); take(self.price)")
-    assert_nil infer("take(y); take(price)")
     assert_nil infer("take(y); take(unknown)")
-    assert_nil infer("take(y); take(1)")
     assert_nil infer("take(price)",Set[["Shop","price"]])
     assert_nil infer("take(y)",Set[["Shop","take"]])
+  end
+
+  def test_multiple_inputs
+    y = "p:::Shop#run(y)"
+    price = "m:::Shop#price"
+    infer("take(y); take(price); take(y)") do |graph,id|
+      assert_equal Set[y,price],graph.rows[id].map(&:source).to_set
+      assert_nil graph.close({y=>"::Integer"})[id]
+      assert_nil graph.close({y=>"::Integer",price=>"::String"})[id]
+      assert_equal "::Integer",graph.close({y=>"::Integer",price=>"::Integer"})[id].type
+    end
+    infer("take(y); take(1)") do |graph,id|
+      assert_nil graph.close({y=>"::String"})[id]
+      assert_equal "::Integer",graph.close({y=>"::Integer"})[id].type
+    end
+    assert_nil infer("take(y); take(price); take(unknown)")
   end
 end

@@ -9722,3 +9722,19 @@ had other unstopped paths, which were preserved. Zero edges installed.
 Repeat measurement was byte-identical. Graphs, decisions, labels and
 14 contracts remained unchanged (1,356 with A). Next handle complete
 sets of distinct sources rather than requiring a single shared slot.
+
+### 575 — Keep all distinct deferred actuals
+
+Represent every distinct unresolved formal or checked return and every
+known concrete alternative as separate pass edges. Require all slots to
+exist, all matching calls to bind and all prior dependencies to survive.
+Concrete labels still require agreement. Nine additional multi-input
+batches were complete and two replaced stopped rows. One had both inputs
+already selected, the other still lacked one input. With exactly the same
+393 decisions and no lost targets, A increased to 407 + 950 = 1,357
+(1,085 excluding action returns, 269 currently untyped). Legacy remains
+1,300 (1,028 and 262). The gain is structural, conditional on dispatch,
+body identity, all callers and two slot decisions. No new concrete label
+or discrepancy. Four A decisions, 144 external, 176 slots, 69 reviews
+and 14 signatures. Next expand alternatives within a single actual while
+requiring every branch to supply a source.
