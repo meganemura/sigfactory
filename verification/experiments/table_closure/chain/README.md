@@ -10916,3 +10916,28 @@ with branching syntax could be filled. Next compare constant references
 (228, ceiling 534), block exits (121, 425) and exception paths (33, 332).
 Lexical shadowing, escaping blocks and replacing a pending return from
 ensure can invalidate the respective transfers.
+
+### 44. Resolve constant receivers under fixed definitions
+
+Run ConstantResults#index on the frozen project and pinned contracts,
+then apply to round 43. Keep the original 228 blocked returns containing
+a constant in the combined source scan. Two lack a matching declaration
+in the file index. Of 226 indexed, 140 never need a constant receiver
+before another stop or an unrelated result. Of 86 reaching lookup, 15
+fail constant identity and 71 resolve every attempted constant. Of those
+71, 37 stop at method definition identity, eight at storage and six at
+native contracts. Resolving a module does not establish the result of
+sending a message to it.
+
+Require the named class or module in the eager table, check lexical
+nesting and ancestors, require direct qualified children, and reject
+competing names, pending loads and syntactically named mutations in
+app and lib. Absolute roots bypass lexical shadowing. Computed writes
+remain an A exposure. No constant value inferred from a test or from
+a class name alone. Existing late-method vetoes still apply.
+
+292 to 292 on 393 charges. The optimistic 534 waived all remaining
+obligations on these returns. No new proof, identical decisions and
+provenance. Next use the fifth-round experiment to test whether exact
+source coordinates can recover declarations hidden by lexical indexing
+without accepting aliases or dynamic replacements.
