@@ -10722,3 +10722,30 @@ of unknown values on 430 returns (735 if all are free) with framework
 entry contracts for 357 inputs (482 at one review per input). Both are
 broad relaxations. An ignored normal exit invalidates the former, an
 unobserved caller the latter.
+
+### Normal results with unknown inputs (round 37)
+
+Build NormalResults with the fixed definition table and late-name veto,
+index the source root and FixedContracts for its locked bundle, then
+apply to the round 36 models. Point KEYSTONE_GIT_CACHE at the existing
+read-only checkouts to verify git-pinned sources by revision and bytes.
+No app evaluation is required.
+
+The bound covers normal completions. Conditions and ignored parameters
+can be unknown. Scan explicit returns even in discarded expressions,
+include rescue arms and implicit nil, follow reaching local writes and
+recurse into matched bodies without assuming a type for their arguments.
+For a short-circuit conjunction, only false and nil can escape from its
+left operand. A disjunction cannot discard unknown truthy values.
+Keep product dependencies, definition stability, closed host coverage
+and fixed core signatures explicit. Unknown aliases, recursion limits
+and incomplete evidence prevent acceptance. Failure categories record
+the first obstruction in traversal order, not disjoint root causes.
+
+None of the 430 blocked returns passed. The previous 735 relaxation
+assumed all would pass for free. The 284-result witness was byte-identical
+on all four apps. First stops include 121 unknown inputs, 64 unmatched
+definitions and 51 unresolved constants. Granting all 121 outcomes for
+free yields a ceiling of 416. Compare framework entry contracts on the
+remaining 357 parameters (482 under one review per input). A framework
+caller alone cannot establish complete coverage.
