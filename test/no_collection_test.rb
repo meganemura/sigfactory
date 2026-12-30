@@ -110,7 +110,7 @@ class NoCollectionTest < Minitest::Test
   # association its models lack, a method of the app's own class, and an
   # argument its library's method does not take. The library's models and
   # JSON are not the app's own classes, so nobody asked the app of them.
-  CONFIRMED = [3, 5, 6, 7, 9, 11, 12, 14, 35].freeze
+  CONFIRMED = [3, 5, 6, 7, 9, 12, 14].freeze
 
   # The shop's route to a controller it does not have. The routes are read
   # in a folder of their own that comes before the rest of app/.

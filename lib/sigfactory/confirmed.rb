@@ -16,7 +16,7 @@ module Sigfactory
   # - The booted app has no such method, action, column, or association, no
   #   such constant (Facts::Denials), or answers otherwise than the app's own
   #   signature file says.
-  # - The text settles it: an argument too many, a deprecated method, a file
+  # - The text settles it: a deprecated method, a file
   #   that does not parse, a signature that is not valid.
   # - The checker says that it did not read some code.
   # - The value is what `find_by`, `where(...).first`, or `gets` gave, which
@@ -55,7 +55,10 @@ module Sigfactory
     # Where a text may define a method by a name it computes.
     DEFINES = /\bdefine_(?:singleton_)?method\b|_eval\b|_exec\b/ #: Regexp
     CODE = /\bdef\b|\battr_|\balias|\bdefine_/ #: Regexp
+    VIEWS = /\b(?:append|prepend)_view_paths?\b|\bview_paths?\b|\blookup_context\.prefixes\b|\bpaths\[["']app\/views/ #: Regexp
     LOADS = /^\s*(?:require|load|autoload|using)\b/ #: Regexp
+    MIXES = /\b(?:include|extend|prepend|extending)\b/ #: Regexp
+    MADE = /\A(?:::)?(?:Class|Module)\.new\b/ #: Regexp
     # Calls that write no row, leave no method, and check nothing, whoever
     # defines them.
     QUIET = %i[find where find_by first last take order limit includes joins params [] == to_s to_i puts print p gets].freeze #: Array[Symbol]
@@ -66,6 +69,7 @@ module Sigfactory
     # @rbs @all: Hash[String, String]?
     # @rbs @made_of: Array[[String, String]]?
     # @rbs @own: Array[String]?
+    # @rbs @mixes_late: bool?
 
     # texts gives every text of the app, and is asked for only where a
     # finding needs it.
@@ -80,6 +84,7 @@ module Sigfactory
       @all = nil
       @made_of = nil
       @own = nil
+      @mixes_late = nil
     end
 
     # What confirms the finding, nil where nothing does.
@@ -101,7 +106,6 @@ module Sigfactory
       case diagnostic.id
       when "Ruby::SyntaxError" then "syntax" unless Prism.parse_success?(@text.call(diagnostic.path) || "")
       when "Ruby::DeprecatedReference" then "deprecated"
-      when "Ruby::UnexpectedPositionalArgument" then "arguments" if too_many?(diagnostic)
       when "Ruby::UnknownConstant" then "no_constant" if no_constant?(diagnostic)
       when /\ARuby::/ then diagnostic.message.match?(/\bnil\b/) ? ("nothing_found" if nothing_found?(diagnostic)) : no_method(diagnostic)
       end
@@ -123,7 +127,7 @@ module Sigfactory
       singleton = !match[1].nil?
       return ("no_action" if type.end_with?("Controller") && denied?(type, singleton, name) && !rendered?(type, name)) if ROUTES.match?(diagnostic.path)
       return unless denied?(type, singleton, name) || migration?(diagnostic.path, type, singleton, name)
-      return if spelled?(name) || selected?(name)
+      return if spelled?(name) || selected?(name) || mixes_late?
 
       text = @text.call(diagnostic.path) or return
       # What a file loads as it runs may bring any method.
@@ -155,6 +159,8 @@ module Sigfactory
     #: (String, String) -> bool
     def rendered?(type, name)
       return true unless denied?(type, false, "action_missing")
+      # The facts hold the templates of the app's own folders alone.
+      return true if own.any? { _1.match?(VIEWS) }
 
       above = [type] #: Array[String]
       while (up = @facts.namespaces.find { _1.name == above.last }&.superclass) && !above.include?(up)
@@ -178,6 +184,8 @@ module Sigfactory
         Trees.nodes(Trees.of(text).value).any? do |node|
           case node
           when Prism::IfNode, Prism::UnlessNode then node.predicate.slice.match?(PRESENCE) && node.slice.include?(name)
+          # A line ahead of it may leave the method.
+          when Prism::DefNode then node.slice.include?(name) && node.slice.match?(PRESENCE)
           when Prism::BeginNode then node.slice.include?(name) && !(clause = node.rescue_clause).nil? && rescues_nil?(clause)
           when Prism::RescueModifierNode then node.expression.slice.include?(name)
           else false
@@ -236,6 +244,51 @@ module Sigfactory
     # @rbs name: String
     #: (String) -> bool
     def computed?(name) = made_of.any? { |front, back| (!front.empty? && name.start_with?(front)) || (!back.empty? && name.end_with?(back)) }
+
+    # Whether code mixes a module that is not the app's own into something
+    # while it runs, since no text of the app spells what that module brings.
+    #: () -> bool
+    def mixes_late?
+      held = @mixes_late
+      return held unless held.nil?
+
+      names = own.flat_map { |text| text.scan(/^\s*module\s+(?:\w+::)*(\w+)/).flatten }.to_set
+      @mixes_late = own.any? { |text| text.match?(MIXES) && late?(Trees.of(text).value, false, names) }
+    end
+
+    # late says whether the node is in a method. The boot ran the body of each
+    # class.
+    # @rbs node: Prism::Node
+    # @rbs late: bool
+    # @rbs names: Set[String]
+    #: (Prism::Node, bool, Set[String]) -> bool
+    def late?(node, late, names)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode then late = false
+      when Prism::DefNode then late = true
+      when Prism::CallNode
+        # A class or a module that the call makes is nobody else's.
+        late = false if node.block && node.slice.match?(MADE)
+        mixed = %i[include extend prepend extending].include?(node.name) && (late || !node.receiver.nil?) && !node.receiver&.slice.to_s.match?(MADE)
+        return true if mixed && (node.arguments&.arguments || []).any? { |one| late_module?(one, node, names) }
+      end
+      node.compact_child_nodes.any? { late?(_1, late, names) }
+    end
+
+    # Whether the argument may be a module of a library: a constant that is
+    # none of the app's, or a value that no constant shows.
+    # @rbs one: Prism::Node
+    # @rbs call: Prism::CallNode
+    # @rbs names: Set[String]
+    #: (Prism::Node, Prism::CallNode, Set[String]) -> bool
+    def late_module?(one, call, names)
+      case one
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then !names.include?(one.slice.split("::").last)
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::KeywordHashNode then false
+      # A list and a string answer include and prepend too.
+      else call.name == :extend || call.name == :extending || call.receiver.nil? || call.receiver&.slice.to_s.match?(/(?:\A|::)[A-Z]\w*[a-z]\w*\z|\Aself\z|class\z/) || false
+      end
+    end
 
     # @rbs node: Prism::Node
     # @rbs name: String
@@ -301,6 +354,10 @@ module Sigfactory
       # A column that the model leaves out is still in the table.
       return false if all.each_value.any? { |one| one.include?("ignored_columns") && one.match?(/\b#{Regexp.escape(name)}\b/) }
 
+      # A key with a hash of its own names a table, or the alias of one that
+      # the query joins twice.
+      return false if Trees.nodes(Trees.of(text).value).any? { _1.is_a?(Prism::AssocNode) && _1.value.is_a?(Prism::HashNode) && _1.key.slice.delete(%(:"' )) == name }
+
       !selected?(name)
     end
 
@@ -314,7 +371,7 @@ module Sigfactory
       return false if template?(diagnostic.path) || (@text.call(diagnostic.path) || "").match?(LOADS)
 
       # A gem of another environment may hold it.
-      return false if asks_of_process?(@text.call(diagnostic.path) || "", name)
+      return false if (@text.call(diagnostic.path) || "").match?(PRESENCE)
 
       return false if all.each_value.any? { _1.match?(/\bconst_set\b|\bconst_missing\b|\bstub_const\b/) }
 
@@ -322,45 +379,6 @@ module Sigfactory
       # there, as an initializer or the Gemfile does.
       file = name.gsub(/([a-z\d])([A-Z])/, '\1[-_]?\2')
       all.none? { |path, one| one.match?(path == diagnostic.path ? /\b(?:class|module)\s+(?:\w+::)*#{name}\b|\b#{name}\s*(?:\|\|)?=(?![=~>])/ : /\b#{file}\b/i) }
-    end
-
-    # @rbs diagnostic: Diagnostic
-    #: (Diagnostic) -> bool
-    def too_many?(diagnostic)
-      return false if template?(diagnostic.path)
-
-      node, above = place(@text.call(diagnostic.path) || "", diagnostic)
-      return false unless node
-
-      call = above.reverse.find { _1.is_a?(Prism::CallNode) && _1.arguments } #: Prism::CallNode?
-      return false if call.nil? || call.arguments&.arguments&.any?(Prism::SplatNode)
-
-      return false if call.receiver.nil? && in_block?(above)
-
-      # A signature may be behind the code, so the defs of the app say it.
-      name = call.name.to_s
-      given = (call.arguments&.arguments || []).count { !_1.is_a?(Prism::KeywordHashNode) }
-      defs = [] #: Array[Prism::DefNode]
-      own.each do |text|
-        next unless text.include?(name)
-
-        Trees.nodes(Trees.of(text).value).each do |one|
-          if one.is_a?(Prism::DefNode) then defs << one if one.name.to_s == name
-          elsif spells?(one, name) then return false
-          end
-        end
-      end
-      !defs.empty? && !computed?(name) && defs.all? { |one| (most = most(one)) && most < given }
-    end
-
-    # How many positional arguments the def takes, nil for any number.
-    # @rbs node: Prism::DefNode
-    #: (Prism::DefNode) -> Integer?
-    def most(node)
-      takes = node.parameters or return 0
-      return if takes.rest || takes.keyword_rest || !takes.keywords.empty?
-
-      takes.requireds.size + takes.optionals.size + takes.posts.size
     end
 
     # @rbs diagnostic: Diagnostic
@@ -380,7 +398,9 @@ module Sigfactory
       value = bare(node) or return false
       scope = above.reverse.find { _1.is_a?(Prism::DefNode) } || tree
       # A condition or a block around the call may stand on the record.
-      return false if above.drop(above.index { _1.equal?(scope) } || 0).any? { FORKS.include?(_1.class) }
+      return false if above.drop(above.index { _1.equal?(scope) } || 0).any? { FORKS.include?(_1.class) || (_1.is_a?(Prism::BeginNode) && !_1.rescue_clause.nil?) }
+      # What calls the method in this file may have asked, or made the record.
+      return false if scope.is_a?(Prism::DefNode) && Trees.nodes(tree).any? { (_1.is_a?(Prism::CallNode) && _1.name == scope.name) || (_1.is_a?(Prism::SymbolNode) && _1.unescaped == scope.name.to_s) }
 
       case value
       when Prism::CallNode then lookup = value
@@ -396,7 +416,9 @@ module Sigfactory
       end
       return false unless lookup.is_a?(Prism::CallNode) && finds?(lookup) && !asked?(scope, value.slice)
 
-      lookup.receiver.nil? || (quiet?(scope, value) && once?(tree, lookup))
+      return !(@text.call(diagnostic.path) || "").match?(/\beof|\bARGF\b/) if lookup.receiver.nil?
+
+      quiet?(scope, value) && once?(tree, lookup)
     end
 
     # Whether everything that runs in the scope ahead of the value is known to
@@ -410,7 +432,7 @@ module Sigfactory
         next true if node.location.start_offset >= value.location.start_offset
 
         case node
-        when Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then false
+        when Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::XStringNode, Prism::InterpolatedXStringNode then false
         when Prism::CallNode
           # A call around the value runs after it.
           node.location.end_offset >= value.location.end_offset || ((QUIET.include?(node.name) || column?(node)) && !replaced?(node.name))

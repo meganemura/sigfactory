@@ -24,13 +24,13 @@ This code is right as long as nobody deletes the customer in between, and nothin
 ## What the code does now
 
 `Confirmed#nothing_found?` confirms the finding in `greet`.
-It does so only where the value is read for the first time, no condition or block stands around it, everything ahead of it in the method is on a short list of calls that do nothing, and the file names the class nowhere else.
+It does so only where the value is read for the first time, no condition or block stands around it, everything ahead of it in the method is on a short list of calls that do nothing, and the file neither names the class nor calls the method anywhere else.
 
 ## Size
 
-Main at c5655dad on Writebook, Campfire, CodeTriage, and Lobsters, app code, with types from bodies off: 79 confirmed findings.
+Writebook, Campfire, CodeTriage, and Lobsters, app code, on a main of 2026-12-30, with types from bodies off: 76 confirmed findings.
 One of them is a `nothing_found`, on `gets`, and none is on a lookup of a record.
-A person graded all 79 as real.
+A person graded all 76 as real.
 
 ## What would settle it
 

@@ -93,7 +93,7 @@ class OpenSplatsTest < Minitest::Test
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/label_of.rb")
-      assert_equal [5, 6, 7, 8], out.lines.filter_map { Integer($1) if _1 =~ /label_of\.rb:(\d+):/ }.uniq, out + err
+      assert_equal [5, 6, 7, 8], out.lines.filter_map { Integer($1) if _1 =~ /label_of\.rb:(\d+):/ }.uniq.sort, out + err
     end
   end
 end

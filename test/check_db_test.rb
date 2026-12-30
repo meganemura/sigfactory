@@ -148,7 +148,7 @@ class CheckDbTest < Minitest::Test
                     "db/migrate/20250101000000_add_notes.rb:12:4: [error] Type `::AddNotes` does not have method `add_colum`",
                     "db/schema.rb:4:6: [error] Type `::ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition` does not have method `strin`",
                     "db/schema.rb:7:2: [error] Type `::ActiveRecord::Migration::Current` does not have method `add_indx`"],
-                   out.lines.grep(%r{\Adb/}).map { _1.chomp.sub(/(` does not have method `\w+`).*/, '\1') }
+                   out.lines.grep(%r{\Adb/}).map { _1.chomp.sub(/(` does not have method `\w+`).*/, '\1') }.sort_by { |line| [line[/\A[^:]+/].to_s, line[/:(\d+):/, 1].to_i] }
     end
   end
 

@@ -9,7 +9,7 @@ module Sigfactory
   # - The booted app has no such method, action, column, or association, no
   #   such constant (Facts::Denials), or answers otherwise than the app's own
   #   signature file says.
-  # - The text settles it: an argument too many, a deprecated method, a file
+  # - The text settles it: a deprecated method, a file
   #   that does not parse, a signature that is not valid.
   # - The checker says that it did not read some code.
   # - The value is what `find_by`, `where(...).first`, or `gets` gave, which
@@ -63,11 +63,19 @@ module Sigfactory
 
     CODE: Regexp
 
+    VIEWS: Regexp
+
     LOADS: Regexp
+
+    MIXES: Regexp
+
+    MADE: Regexp
 
     # Calls that write no row, leave no method, and check nothing, whoever
     # defines them.
     QUIET: Array[Symbol]
+
+    @mixes_late: bool?
 
     @own: Array[String]?
 
@@ -158,6 +166,27 @@ module Sigfactory
     # : (String) -> bool
     def computed?: (String) -> bool
 
+    # Whether code mixes a module that is not the app's own into something
+    # while it runs, since no text of the app spells what that module brings.
+    # : () -> bool
+    def mixes_late?: () -> bool
+
+    # late says whether the node is in a method. The boot ran the body of each
+    # class.
+    # @rbs node: Prism::Node
+    # @rbs late: bool
+    # @rbs names: Set[String]
+    # : (Prism::Node, bool, Set[String]) -> bool
+    def late?: (Prism::Node, bool, Set[String]) -> bool
+
+    # Whether the argument may be a module of a library: a constant that is
+    # none of the app's, or a value that no constant shows.
+    # @rbs one: Prism::Node
+    # @rbs call: Prism::CallNode
+    # @rbs names: Set[String]
+    # : (Prism::Node, Prism::CallNode, Set[String]) -> bool
+    def late_module?: (Prism::Node, Prism::CallNode, Set[String]) -> bool
+
     # @rbs node: Prism::Node
     # @rbs name: String
     # : (Prism::Node, String) -> bool
@@ -185,15 +214,6 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
     def no_constant?: (Diagnostic) -> bool
-
-    # @rbs diagnostic: Diagnostic
-    # : (Diagnostic) -> bool
-    def too_many?: (Diagnostic) -> bool
-
-    # How many positional arguments the def takes, nil for any number.
-    # @rbs node: Prism::DefNode
-    # : (Prism::DefNode) -> Integer?
-    def most: (Prism::DefNode) -> Integer?
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool

@@ -27,6 +27,10 @@ class ConfirmedTest < Minitest::Test
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": lending)
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": "def Order.badge = 1\none = Order.new\ndef one.badge = 1\n")
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": "one.define_singleton_method(:badge) { 1 }\n")
+    # A module of a library spells its methods in no text of the app.
+    ["def go = extend(MonitorMixin)\n", "class Shelf\n  def go = self.class.include(Comparable)\nend\n", "Order.include(kind)\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
+    ["class Shelf\n  include Comparable\n  extend Forwardable\nend\n", "module Helps\n  def self.included(base) = base.extend(ClassMethods)\n  module ClassMethods\n  end\nend\n", "module Own\nend\ndef go = extend(Own)\n",
+     "def go = Module.new { extend ActiveSupport::Concern }\n", "list.prepend(\"a\")\n"].each { |code| assert_equal "no_method", missing("Order", "badge", text, "lib/later.rb": code), code }
     # A file that runs later may open the class, a class below it, or an object.
     ["class Later\n  def badge = 1\nend\n", "class << desk\n  def badge = 1\nend\n", "define_method(:badge) { 1 }\n", "refine(Order) { def badge = 1 }\n", "Order.class_eval(\"def badge = 1\")\n",
      "%w[bad].each { |one| define_method(\"\#{one}ge\") { 1 } }\n", "attr_accessor :badge\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
@@ -43,6 +47,7 @@ class ConfirmedTest < Minitest::Test
     assert_nil missing("Order", "badge", "class Desk\n  def go(order)\n    if defined?(Badges)\n      order.badge\n    end\n  end\nend\n")
     assert_nil missing("Order", "badge", "class Desk\n  def go(order)\n    order.badge\n  rescue NoMethodError\n    1\n  end\nend\n")
     assert_nil missing("Order", "badge", "class Desk\n  def go(order) = (order.badge if Rails.env.staging?)\nend\n")
+    assert_nil missing("Order", "badge", "class Desk\n  def go(order)\n    return unless Rails.env.staging?\n\n    order.badge\n  end\nend\n")
   end
 
   # A block of a class body, or of a library, may run on another object.
@@ -73,6 +78,7 @@ class ConfirmedTest < Minitest::Test
     assert_equal "no_action", of.("app/views/customers/edit.html.erb")
     assert_equal "no_action", of.("app/views/orders/edited.html.erb")
     assert_nil of.("app/views/customers/edit.html.erb", { "app/a.rb" => "def self.local_prefixes = [\"customers\"]\n" }), "code names another folder"
+    assert_nil of.("app/views/customers/edit.html.erb", { "app/a.rb" => "class OrdersController\n  append_view_path \"themes\"\nend\n" }), "code adds a folder"
     assert_nil of.("app/views/customers/edit.html.erb", held: [controllers.fetch(0)]), "a library's controller stands above it"
   end
 
@@ -100,19 +106,6 @@ class ConfirmedTest < Minitest::Test
     assert_nil unknown.(text.gsub("Ordr", "Known"), name: "Known"), "some module or gem has the name"
   end
 
-  def test_an_argument_too_many
-    many = lambda do |text, argument, held = "class Order\n  def save(one) = one\nend\n"|
-      by("app/models/desk.rb", *at(text, argument), "Ruby::UnexpectedPositionalArgument", "Unexpected positional argument", "app/models/desk.rb" => text, "app/models/order.rb" => held)
-    end
-    call = "class Desk\n  def go(order) = order.save(1, 20)\nend\n"
-    assert_nil many.(call, "20", "class Order\n  def save(one, two = 2) = one\nend\n"), "the signature is behind the def"
-    assert_nil many.(call, "20", "class Order\n  define_method(:save) { |*all| all }\n  def save(one) = one\nend\n")
-    assert_nil many.(call, "20", ""), "no def says how many a library takes"
-    assert_equal "arguments", many.("class Desk\n  def go(order) = order.save(1, 20)\nend\n", "20")
-    assert_nil many.("class Desk\n  def go(order, *all) = order.save(*all, 20)\nend\n", "20")
-    assert_nil many.("class Desk\n  def go = run { save(20) }\nend\n", "20"), "another object may answer"
-  end
-
   def test_what_a_query_may_not_find
     ["Order.find_by(number: 1).note", "Order.where(number: 1).first.note", "order = Order.find_by(number: 1)\norder.note", "@order = Order.find_by(number: 1)\n@order.note"].each do |code|
       assert_equal "nothing_found", nils(code), code
@@ -138,8 +131,15 @@ class ConfirmedTest < Minitest::Test
      "ids = Order.where(number: 1).map(&:id)\nreturn if ids.empty?\nOrder.find_by(number: 1).note", "made = Order.new(number: 1)\nmade.save!\nOrder.find_by(number: 1).note",
      "customer.orders.create!(number: 1)\nOrder.find_by(number: 1).note", "order = Order.find_by(number: 1)\nChecks.present(order)\norder.note",
      "Order.find_by(number: 1).note if params[:number]"].each { |code| assert_nil nils(code), code }
+    %w[rescue].push("rescue => error", "rescue StandardError").each do |line|
+      text = "class Desk\n  def go\n    Order.find_by(number: 1).note\n  #{line}\n    nil\n  end\nend\n"
+      assert_nil by("app/models/desk.rb", 3, 29, "Ruby::NoMethod", "Type `(::Order | nil)` does not have method `note`", "app/models/desk.rb" => text), line
+    end
     assert_nil nils("Order.find_by(number: 1).note", "  def check = Order.exists?(number: 1)\n"), "another method of the file asks for the record"
     assert_nil nils("@order = Order.find_by(number: 1)\nreturn unless order\n@order.note", "  attr_reader :order\n"), "a reader of the variable"
+    assert_nil nils("Order.find_by(number: 1).note", "  def all = Order.create!(number: 1) && go\n"), "the caller made the record"
+    assert_nil nils("Order.find_by(number: 1).note", "  before_action :check, only: :go\n"), "something names the method"
+    assert_nil nils("`rake orders`\nOrder.find_by(number: 1).note"), "a command may write the row"
     assert_equal "nothing_found", nils("puts params[:number]\norder = Order.find_by(number: params[:number])\norder.note"), "these write nothing"
     assert_nil nils("Order.find_by(number: 1).note", "  def self.find_by(**) = Order.new\n"), "a method of the app's own"
   end
@@ -175,6 +175,9 @@ class ConfirmedTest < Minitest::Test
     wider = "class Desk\n  def go = Order.from(sums).where(totl: 1)\nend\n"
     diagnostic = diagnostic("app/models/desk.rb", *at(wider, "totl"), "Ruby::UnresolvedOverloading", "Order has no column totl.").with(model: "Order", kind: "missing_column", name: "totl")
     assert_nil rules(Shop.facts.with(models: [model], denials: DENIALS), { "app/models/desk.rb" => wider }).by(diagnostic), "a query of another table"
+    twice = "class Desk\n  def go = Order.joins(customer: :orders).where(orders_customers: { note: 1 })\nend\n"
+    diagnostic = diagnostic("app/models/desk.rb", *at(twice, "orders_customers"), "Ruby::UnresolvedOverloading", "Order has no column orders_customers.").with(model: "Order", kind: "missing_column", name: "orders_customers")
+    assert_nil rules(Shop.facts.with(models: [model], denials: DENIALS), { "app/models/desk.rb" => twice }).by(diagnostic), "the alias of a table"
   end
 
   def test_the_booted_shop
