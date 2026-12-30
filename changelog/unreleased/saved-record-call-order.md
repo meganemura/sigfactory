@@ -1,0 +1,1 @@
+- `sigfactory check` keeps the right model for nested calls that save records without parentheses. A helper that saves a record no longer gives its type to an unrelated call.
