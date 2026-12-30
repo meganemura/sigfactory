@@ -22,6 +22,8 @@ module Sigfactory
 
     self.@untyped_answers_supported: bool
 
+    self.@every_overload_supported: bool
+
     @overloads_key: String?
 
     @refusals: KeptRefusals
@@ -32,7 +34,9 @@ module Sigfactory
 
     @extensions: Array[String]?
 
-    @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool, bool ]?
+    @weighed: bool
+
+    @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool, bool, bool ]?
 
     @with_hints: bool
 
@@ -119,6 +123,14 @@ module Sigfactory
     # goes without those types where it does not.
     # : () -> bool
     def self.untyped_answers_supported?: () -> bool
+
+    # Whether the installed scarp weighs the other overloads of a refused call
+    # itself (`--every-overload`), by typing the code around it again with each.
+    # A check then starts no Steep. Before 0.4.12 the flag loses a refusal where
+    # one overload makes each of two calls right and none makes both, so Steep
+    # answers there.
+    # : () -> bool
+    def self.every_overload_supported?: () -> bool
 
     # The flags of scarp that go beyond Steep, and that sigfactory passes only
     # where SIGFACTORY_SCARP_FLAGS asks for them: `all` for each one of these
@@ -510,8 +522,9 @@ module Sigfactory
     # read bodies (exact_joins) a run leaves it out.
     # @rbs results: bool
     # @rbs signatures: bool
-    # : (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
-    def check: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
+    # @rbs weighed: bool?
+    # : (?results: bool, ?signatures: bool, ?weighed: bool?) -> Hash[String, Hash[String, untyped]]
+    def check: (?results: bool, ?signatures: bool, ?weighed: bool?) -> Hash[String, Hash[String, untyped]]
 
     # : (Hash[String, String], Array[String]) -> String
     def check_text: (Hash[String, String], Array[String]) -> String
