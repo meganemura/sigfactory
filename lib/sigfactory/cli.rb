@@ -60,6 +60,7 @@ require_relative "refusals/ranged_rand"
 require_relative "set_up"
 require_relative "refusals/nil_given"
 require_relative "refusals/loaded_methods"
+require_relative "refusals/rescued_calls"
 require_relative "refusals/settled_locals"
 require_relative "refusals/factory_names"
 require_relative "refusals/test_blocks"
@@ -3053,7 +3054,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, TestedValues). The checker reads the files
+    # LibraryGaps, TestedValues) or answer it (RescuedCalls). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.
@@ -3064,10 +3065,11 @@ module Sigfactory
     def without_ruled_nils(project, facts, checked)
       settled = settled_locals(facts)
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
+      rescued = RescuedCalls.new { text_of(_1) }
       built = built_values(project, facts)
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
-      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
+      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row) || rescued.answered?(row)) } #: ^(Diagnostic) -> bool
       refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 
