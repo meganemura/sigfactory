@@ -10618,3 +10618,43 @@ and one review per relaxed blocked row, actual arguments (218, optimistic
 Next inspect the actual-argument refusal, preserving every unmatched
 caller and every unknown branch. Choosing one overload prematurely
 or treating the first reported unknown as the only cause would be unsafe.
+
+### Round 33. Follow every argument in a product refusal
+
+Start with the unmodified round 31 ledger (no markers). In each clean
+test copy move the cached results aside. Run argument_trace.rb TRACE
+in the pinned bundle with the product on the load path. It records the
+sure and possible calls given to Parameters.types and returns the exact
+original answer. Require the same inventory on the entire fixed population.
+ArgumentReplay.read consumes the pinned project, the round 32 control
+checker document, the definition table and late names. Supply the original
+slot reasons and the trace to apply. Only the last matching refusal is used.
+Reject generated class-side proxies to instance methods and do not treat a
+module as a known class for self. Each dispatch without a matching table
+entry costs a review, as does coverage of a method's input set. Existing
+gates remain. Loose calls must contribute too unless a different exact
+destination is verified. Unresolved producers and shadowed or mutable
+captures stop the proof. A trace establishes no types by itself.
+
+On 218 blocked parameters, 13 linked (3/5/3/2), 8 still required a choice
+of the target or had no support, 5 had independent supports. The 205
+others stopped at producer 61, block 54, position 33, proxy or destination
+14, no sure anchor 12, unknown leaf 12, flow 11 and other 8. Three new
+targets entered the witness and two left. Withdrawing each charge for
+the three new proofs invalidated that proof in all nine checks. None
+entered the old 898 cohort. No confirmed new wrong type. One new result
+is concrete and two remain conditional variables.
+
+The 393 limit is a budget. Actual charges were 392 in rounds 31 and 32
+(218 reviews, 54 external, 116 slots, 4 A), not 393 spent. Now 390
+(220, 54, 112, 4). 279 to 280, 135 below the optimistic 415. 31 base,
+249 more, 228 symbolic, none unconditional. Product only 16, A only 31,
+product and A 16, product and A and RBS 2, A and RBS 2, other 213.
+
+Rounds 31-33 gained one. Change direction from intervening on the same
+checker to comparing independent analyses. Under one review per blocked
+row, checking 431 method exits with the other bundled checker has a
+relaxed ceiling of 465. Reconstructing storage invariants for 140 fields
+has 368. A checker may discard an unknown branch, and a field can be
+written outside the indexed paths. Choose the former and keep the ledger
+fixed. Agreement on incomplete inputs is not a proof.
