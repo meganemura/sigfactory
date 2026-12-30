@@ -64,8 +64,9 @@ module Sigfactory
     # around them.
     AGAIN = [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::BeginNode].freeze #: Array[Class]
 
-    # A local's def or block, its name, the line of the note, the type it gives, and
-    # the first line it speaks of: above it the checker's own type held.
+    # A local's def or block, its name, the line of the note, the type it
+    # gives, and the first line it speaks of: above it the checker's own type
+    # held.
     Note = Data.define(
       :scope, #: Prism::DefNode | Prism::BlockNode
       :name, #: Symbol
@@ -121,11 +122,23 @@ module Sigfactory
       end
     end
 
-    # Whether the checker's own words speak of a local at the first of its
-    # values alone, and the written text's words of all of them.
+    # Whether the refused line reads a local whose last value, as the lines run,
+    # comes from a block, a loop, or a rescue in front of it. The checker still
+    # speaks of an earlier value there. A read in front of that block, in it
+    # ahead of the write, or behind another write is told right.
     # @rbs row: Diagnostic
     #: (Diagnostic) -> bool
-    def speaks?(row) = noted(row).any?
+    def speaks?(row)
+      noted(row).any? do |note|
+        last = writes(note.scope).fetch(note.name, []).select { _1.location.end_line < row.line }.max_by { _1.location.start_offset } or next false
+        !value(last).is_a?(Prism::NilNode) && arounds(note.scope, [last]).any? && arounds(note.scope, [last]).all? { _1.location.end_line < row.line }
+      end
+    end
+
+    # Whether the refused line names a local that has a note.
+    # @rbs row: Diagnostic
+    #: (Diagnostic) -> bool
+    def names_one?(row) = @notes.any? { |note| within?(note.scope, row.line) && names?(row.line, note.name) }
 
     private
 
@@ -227,16 +240,26 @@ module Sigfactory
     # @rbs nodes: Array[Prism::Node]
     #: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Integer?
     def again(scope, nodes)
-      return if nodes.size < 2
+      arounds(scope, nodes).map { _1.location.start_line }.min if nodes.size > 1
+    end
 
-      from = [] #: Array[Integer]
+    # The blocks, loops, and rescues in the def that hold one of the writes.
+    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs nodes: Array[Prism::Node]
+    #: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Array[Prism::Node]
+    def arounds(scope, nodes)
+      found = [] #: Array[Prism::Node]
       each(scope) do |around|
         next if !AGAIN.include?(around.class) || around.equal?(scope) || around.equal?(scope.body)
 
-        each(around) { |node| from << around.location.start_line if nodes.any? { _1.equal?(node) } }
+        each(around) { |node| found << around if nodes.any? { _1.equal?(node) } }
       end
-      from.min
+      found
     end
+
+    # @rbs write: Prism::Node
+    #: (Prism::Node) -> Prism::Node?
+    def value(write) = write.is_a?(Prism::LocalVariableWriteNode) ? write.value : nil
 
     # All that the local may hold.
     # @rbs nodes: Array[Prism::Node]

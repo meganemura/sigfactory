@@ -51,8 +51,9 @@ module Sigfactory
     # around them.
     AGAIN: Array[Class]
 
-    # A local's def or block, its name, the line of the note, the type it gives, and
-    # the first line it speaks of: above it the checker's own type held.
+    # A local's def or block, its name, the line of the note, the type it
+    # gives, and the first line it speaks of: above it the checker's own type
+    # held.
     class Note < Data
       attr_reader scope(): Prism::DefNode | Prism::BlockNode
 
@@ -104,11 +105,18 @@ module Sigfactory
     # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
     def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
 
-    # Whether the checker's own words speak of a local at the first of its
-    # values alone, and the written text's words of all of them.
+    # Whether the refused line reads a local whose last value, as the lines run,
+    # comes from a block, a loop, or a rescue in front of it. The checker still
+    # speaks of an earlier value there. A read in front of that block, in it
+    # ahead of the write, or behind another write is told right.
     # @rbs row: Diagnostic
     # : (Diagnostic) -> bool
     def speaks?: (Diagnostic) -> bool
+
+    # Whether the refused line names a local that has a note.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> bool
+    def names_one?: (Diagnostic) -> bool
 
     private
 
@@ -158,6 +166,16 @@ module Sigfactory
     # @rbs nodes: Array[Prism::Node]
     # : (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Integer?
     def again: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Integer?
+
+    # The blocks, loops, and rescues in the def that hold one of the writes.
+    # @rbs scope: Prism::DefNode | Prism::BlockNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Array[Prism::Node]
+    def arounds: (Prism::DefNode | Prism::BlockNode, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # @rbs write: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def value: (Prism::Node) -> Prism::Node?
 
     # All that the local may hold.
     # @rbs nodes: Array[Prism::Node]

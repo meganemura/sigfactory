@@ -88,7 +88,12 @@ class TestNilsTest < Minitest::Test
     assert_equal "([a, b]).compact.map(&:touch)", Sigfactory::TestNils.new("[a, b].map(&:touch)", [each]).written
     assert_nil Sigfactory::TestNils.new("[a, b].map(&touch)", [each]).written
     minus = other(1, 4, "Cannot find compatible overloading of method `-` of type `::Float`")
-    assert_equal "ok (now - (started||raise)), 2", Sigfactory::TestNils.new("ok (now - started), 2", [minus]).written
+    given = Sigfactory::TestNils.new("ok (now - started), 2", [minus])
+    assert_equal "ok (now - (started||raise)), 2", given.written
+    assert_equal "ok (now - (started).given_at_1_4__), 2", given.asking
+    assert_equal [minus], given.counted([other(1, 21, "Type `(::Float | nil)` does not have method `given_at_1_4__`")])
+    assert_empty given.counted([other(1, 21, "Type `nil` does not have method `given_at_1_4__`")])
+    assert_empty given.counted([other(1, 21, "Type `::String` does not have method `given_at_1_4__`")])
   end
 
   def test_a_new_number_for_an_unsolved_type_is_no_new_refusal
@@ -156,7 +161,35 @@ class TestNilsTest < Minitest::Test
 
       test "never written" do
         order = nil
+        started = nil
         order.reload # wrong
+        3.5 - started # wrong
+        3.5 - false # wrong
+      end
+
+      test "misspelled where it is written" do
+        started = nil
+        assert_nothing_raised { strated = 1.5 }
+        3.5 - started # wrong
+      end
+
+      test "nil again behind the block" do
+        order = nil
+        started = nil
+        3.5 - started # wrong
+        assert_nothing_raised { order = Order.first! }
+        assert_nothing_raised { started = 1.5 }
+        order = nil
+        order.reload # wrong
+        3.5 - started
+      end
+
+      test "read in the block ahead of the write" do
+        order = nil
+        assert_nothing_raised do
+          order.reload # wrong
+          order = Order.first!
+        end
       end
     end
   RUBY
@@ -191,9 +224,12 @@ class TestNilsTest < Minitest::Test
     refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil)) -> void`", "app/models/order.rb")
     refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^(::Order) -> void`")
     refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil), ::Integer) -> void`")
-    assert may.call("Cannot find compatible overloading of method `-` of type `::Float`")
-    refute may.call("Cannot find compatible overloading of method `==` of type `::Float`")
-    refute may.call("Cannot find compatible overloading of method `+` of type `::String`")
+    counts = ->(message, path = "test/a.rb") { Sigfactory::TestNils.counts?(other(1, 0, message).with(path:)) }
+    assert counts.call("Cannot find compatible overloading of method `-` of type `::Float`")
+    refute counts.call("Cannot find compatible overloading of method `-` of type `::Float`", "app/models/order.rb")
+    refute may.call("Cannot pass a value of type `::Proc` as a block-pass-argument of type `^((::Order | nil), (::Integer | nil)) -> void`")
+    refute counts.call("Cannot find compatible overloading of method `==` of type `::Float`")
+    refute counts.call("Cannot find compatible overloading of method `+` of type `::String`")
     refute may.call("Cannot pass a value of type `(::Order | nil)` as an argument of type `::Order`")
   end
 

@@ -27,6 +27,10 @@ module Sigfactory
   # `orders.each(&:touch)` on the first nil among them. A nil given
   # as an argument may be taken without a word, so that finding stays, but for
   # a number's arithmetic: `3.5 - started` raises for a nil as `nil - 3.5` does.
+  # The checker names no type there, and `started||raise` of a value that is nil
+  # alone would pass for every type. So the caller first has the checker read
+  # `asking`, where a call on the argument makes it say the type, and hands
+  # over the ones that `counted` gives.
   #
   # The caller hands other refusals of a nil over in the same way where the
   # lines above the call rule it out (SettledLocals, LibraryGaps,
@@ -44,7 +48,7 @@ module Sigfactory
     ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic)` does not have method `([^`]+)`/ #: Regexp
 
     # A `&:touch` for elements that may be nil.
-    EACH = /\ACannot pass a value of type `::Proc` as a block-pass-argument of type `\^\((?:\([^`]*? \| nil\)|\(nil \| [^`]*?\))\) -> / #: Regexp
+    EACH = /\ACannot pass a value of type `::Proc` as a block-pass-argument of type `\^\(\((?:[^`(),]* \| nil|nil \| [^`(),]*)\)\) -> / #: Regexp
 
     BLOCK = "&" #: String
 
@@ -68,7 +72,13 @@ module Sigfactory
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && [REFUSED, ADDRESS, EACH, COUNTS].any? { _1.match?(diagnostic.message) }
+    def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && [REFUSED, ADDRESS, EACH].any? { _1.match?(diagnostic.message) }
+
+    # Whether it is of a number's operator in a test, whose refusal does not
+    # say if a nil is what the number was given.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.counts?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && COUNTS.match?(diagnostic.message)
 
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
@@ -96,26 +106,34 @@ module Sigfactory
       end
     end
 
+    # The text in which the checker says what each number was given.
+    #: () -> String?
+    def asking
+      write(@calls.filter_map { |row, given, _| [given, "(", ").#{asked(row)}"] if TestNils.counts?(row) })
+    end
+
+    # The refusals whose number was given a nil or another value: after is what
+    # the checker said of `asking`.
+    # @rbs after: Array[Diagnostic]
+    #: (Array[Diagnostic]) -> Array[Diagnostic]
+    def counted(after)
+      said = after.filter_map { _1.message[REFUSED, 1] }.to_set
+      @calls.filter_map { |row,| row if TestNils.counts?(row) && said.include?(asked(row)) }
+    end
+
     # The text the checker is to read, or nil where it holds no such call.
     #: () -> String?
     def written
-      return if @calls.empty?
-
-      bytes = @text.b
-      places = [] #: Array[[Integer, Integer, String]]
-      @calls.each do |row, receiver, _|
+      edits = @calls.map do |row, receiver, _|
         front, behind =
           case row.message
           when ADDRESS then ["((address__=", ").is_a?(::URI::HTTP)?address__:raise)"]
           when EACH then ["(", ").compact"]
           else ["(", "||raise)"]
           end
-        places.push([receiver.location.end_offset, 0, behind], [receiver.location.start_offset, 1, front])
-      end
-      # From the end of the text on. Where one receiver ends at the place
-      # another starts, the end is written in front.
-      places.sort_by { |offset, opens, _| [-offset, -opens] }.each { |offset, _, piece| bytes.insert(offset, piece) }
-      bytes.force_encoding(@text.encoding)
+        [receiver, front, behind]
+      end #: Array[[Prism::Node, String, String]]
+      write(edits)
     end
 
     # The refusals that the checker takes back once it reads that text. One
@@ -139,6 +157,25 @@ module Sigfactory
     end
 
     private
+
+    # The text with each node between two pieces of text, or nil for none.
+    # @rbs edits: Array[[Prism::Node, String, String]]
+    #: (Array[[Prism::Node, String, String]]) -> String?
+    def write(edits)
+      return if edits.empty?
+
+      bytes = @text.b
+      places = edits.flat_map { |node, front, behind| [[node.location.end_offset, 0, behind], [node.location.start_offset, 1, front]] } #: Array[[Integer, Integer, String]]
+      # From the end of the text on. Where one receiver ends at the place
+      # another starts, the end is written in front.
+      places.sort_by { |offset, opens, _| [-offset, -opens] }.each { |offset, _, piece| bytes.insert(offset, piece) }
+      bytes.force_encoding(@text.encoding)
+    end
+
+    # The name of a method that no object has, one for each place.
+    # @rbs row: Diagnostic
+    #: (Diagnostic) -> String
+    def asked(row) = "given_at_#{row.line}_#{row.column}__"
 
     # A refusal by its words. The checker numbers a type it has not solved
     # anew in each reading, which makes no new refusal.

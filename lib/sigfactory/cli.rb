@@ -3058,14 +3058,16 @@ module Sigfactory
       # a note names both. So a test's file is read with its notes here.
       noted = @noted.select do |path, one|
         said = rows.fetch(path, []).to_h { [place_of(_1), _1.message] }
-        one.rows.any? { TestNils.may?(_1) && said.key?(place_of(_1)) && said[place_of(_1)] != _1.message && one.values.speaks?(_1) }
+        one.rows.any? { (TestNils.counts?(_1) || (TestNils.may?(_1) && said.key?(place_of(_1)) && said[place_of(_1)] != _1.message)) && one.values.speaks?(_1) }
       end
       noted.each do |path, one|
         refused[path] = one.rows.select { TestNils.may?(_1) || shown.call(_1) }
       end
+      files = ruby_texts(project).merge(noted.transform_values(&:text))
+      counted_nils(project, files, rows.merge(noted.transform_values(&:rows)), checked).each { |row| (refused[row.path] ||= []) << row }
       return checked if refused.empty?
 
-      first = ruby_texts(project).slice(*refused.keys).merge(noted.transform_values(&:text))
+      first = files.slice(*refused.keys)
       read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       after = {} #: Hash[String, Array[Diagnostic]]
@@ -3081,10 +3083,26 @@ module Sigfactory
         one = noted[path] or next read.fetch(path).gone(rows.fetch(path), left)
 
         places = read.fetch(path).gone(one.rows, left).to_set { place_of(_1) }
-        rows.fetch(path).select { |row| places.include?(place_of(row)) && (TestNils.may?(row) || shown.call(row) || one.values.speaks?(row)) }
+        rows.fetch(path).select { |row| places.include?(place_of(row)) && (TestNils.may?(row) || (TestNils.counts?(row) && !one.values.names_one?(row)) || shown.call(row) || one.values.speaks?(row)) }
       end.to_set
       @left_to_tests = gone.reject { shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The refusals of a number's operator in a test that was given a nil or
+    # another value, which the checker says once it is asked for the type.
+    # @rbs project: Project
+    # @rbs files: Hash[String, String]
+    # @rbs rows: Hash[String, Array[Diagnostic]]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Hash[String, String], Hash[String, Array[Diagnostic]], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
+    def counted_nils(project, files, rows, checked)
+      read = rows.transform_values { |said| said.select { TestNils.counts?(_1) } }.reject { |_, said| said.empty? }.to_h { |path, said| [path, TestNils.new(files.fetch(path), said)] }
+      texts = read.filter_map { |path, one| (text = one.asking) && [path, text] }.to_h
+      return [] if texts.empty?
+
+      texts, after = read_again(project, texts, checked)
+      texts.keys.flat_map { |path| read.fetch(path).counted(after.select { _1.path == path }) }
     end
 
     # @rbs row: Diagnostic
