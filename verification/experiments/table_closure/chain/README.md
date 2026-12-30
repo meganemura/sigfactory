@@ -12164,3 +12164,24 @@ can safely widen an anchored input even if destination resolution fails,
 retaining review fees. Never drop an uncertain contributor or count it
 as evidence of an actual call. The alternative needs complete producer
 bounds, including paths missing from observed caller sets.
+
+### Round 96 — actuals at uncertain destinations
+
+UncertainActuals retains a candidate's argument even if dispatch fails to
+resolve. A separate definite caller is mandatory. Each uncertain direct
+call needs its own confirmation in addition to coverage. Unknown operands,
+unbound arguments and indirect calls continue to block the proof.
+
+153 targets, 28 with a definite caller and 22 reaching the widening rule.
+Seven stopped at argument binding, five at indirect calls, four at
+unknown sources, two at unknown leaves and four at other barriers.
+No completed new proof. Graph and witness unchanged at 298 (217 below
+the optimistic screen of 515).
+
+Rounds 94–96 gained zero selected results and one conditional row.
+Change from caller recovery to decomposing normal exits. Conditionals or
+explicit returns screen 187 targets (free ceiling 549), versus 158 with
+writes (520). Price only independent unresolved exit sources, never the
+entire target. Require a separately proven normal alternative, include
+implicit nil and preserve nonlocal and ensure semantics. Write-based
+recovery instead needs alias and mutation coverage.

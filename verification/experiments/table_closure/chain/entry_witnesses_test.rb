@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require_relative "entry_witnesses"
 require_relative "iteration_inputs"
+require_relative "uncertain_actuals"
 
 class EntryWitnessesTest < Minitest::Test
   ID = "p:::Shop#buy(item)"
@@ -22,6 +23,16 @@ class EntryWitnessesTest < Minitest::Test
     fees = model.prices.keys-[ID]
     fees.each { |f| assert_empty model.replay(fees-[f]) }
     model.replay(fees)[ID]
+  end
+
+  def test_uncertain_actuals
+    run = ->(body) { trial(body,engine:Chain::UncertainActuals) }
+    proof = run.call("buy(1); other.buy(false)")
+    assert_equal Set["::Integer","false"],proof.types
+    assert_equal 2,proof.decisions.size
+    assert_nil run.call("other.buy(1)")
+    assert_nil run.call("buy(1); other.buy(unknown)")
+    assert_nil run.call("buy(1); other.buy(*args)")
   end
 
   def test_iteration
