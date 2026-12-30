@@ -11897,3 +11897,20 @@ and parameter shapes (106, 413). Pursue joint completion of call results
 from previously separate partial proofs. Never splice proofs across different
 invocations or drop a gate. Receiver narrowing can omit dynamic subclasses,
 and shape matching can miss forwarded arguments.
+
+### Round 83 — joint call evaluation
+
+JointCalls composes ordered reaching definitions with active body lookup,
+macro readers and operand contracts in the same frame for returns and
+writes. Entry packets combine ordered argument reads and generated receiver
+contracts, retaining all caller obligations. No cross-invocation stitching.
+
+All 241 blocked call-result targets were visited (158 returns, 55 fields,
+28 parameters). Ordered locals were consulted for 96 targets. Dispatch was
+attempted for 131 return or field targets. Four of 19 nonliteral operand
+cases reached complete argument sets. Leading stops were definition identity
+49, unknown input 40 and opaque receiver 36. No witness changes (295 of
+937, free ceiling 551). Next prioritize receiver candidates (124, ceiling
+431) over parameter shapes (106, 413) and complex calls (96, 402).
+Receiver alternatives must retain unknown branches and every dispatch
+obligation. Parameter forwarding and block effects limit the other screens.

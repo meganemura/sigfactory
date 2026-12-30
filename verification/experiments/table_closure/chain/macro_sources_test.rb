@@ -3,13 +3,14 @@
 require "minitest/autorun"
 require "tmpdir"
 require_relative "macro_sources"
+require_relative "joint_calls"
 
 class MacroSourcesTest < Minitest::Test
-  def trial(kind,late:Set.new,original:"item",macro:0,poly:false)
+  def trial(kind,engine:Chain::MacroSources::Returns,expr:"item",late:Set.new,original:"item",macro:0,poly:false)
     Dir.mktmpdir do |dir|
       Dir.mkdir("#{dir}/app")
       Dir.mkdir("#{dir}/.sigfactory")
-      File.write("#{dir}/app/shop.rb","class Shop\n def run; item; end\n attr_reader :item\nend")
+      File.write("#{dir}/app/shop.rb","class Shop\n def run; #{expr}; end\n attr_reader :item\nend")
       path = "/runbox/app/app/shop.rb"
       owner = "Shop::Generated#{kind}Methods"
       methods = {"run"=>[path,2,"run"]}
@@ -28,15 +29,26 @@ class MacroSourcesTest < Minitest::Test
       item = {"name"=>"item","model"=>"Item","collection"=>false,"polymorphic"=>poly,"macro"=>"belongs_to"}
       facts = [{"name"=>"Shop","associations"=>[item],"attributes"=>[{"name"=>"item","reads"=>"::Integer"}]},{"name"=>"Item"}]
       File.write("#{dir}/.sigfactory/facts.json",JSON.generate(models:facts))
-      scan = Chain::MacroSources::Returns.new({"modules"=>mods,"constants"=>["Shop"]},late).index(dir,pins).load_facts({"modules"=>mods,"constants"=>["Shop"]},dir)
+      scan = engine.new({"modules"=>mods,"constants"=>["Shop"]},late).index(dir,pins).load_facts({"modules"=>mods,"constants"=>["Shop"]},dir)
       id = "m:::Shop#run"
       scan.cohort = Set[id]
+      scan.registry = Struct.new(:premises).new({}) if scan.respond_to?(:registry=)
       field = "v:::Shop@item"
       g = Chain::Graph.new
       [id,field].each { |k| g.add(k,:outside,stop: :call_result) }
       model = Chain::ProductBaseline.new([g,[id,field],[],[],[]],{id=>[:untyped,nil],field=>[:typed,"::String"]})
       scan.apply(model).replay([])[id]
     end
+  end
+
+  def test_ordered_generated_read
+    run = ->(expr) { trial("Attribute",engine:Chain::JointCalls::Returns,expr:expr) }
+    proof = run.call("a=item; a")
+    assert_equal Set["::Integer","nil"],proof.types
+    assert_includes proof.assumptions,:ordered_slice
+    assert_includes proof.assumptions,:macro_source
+    assert_nil run.call("a=item; a=unknown; a")
+    assert_nil run.call("a=item; a=unknown if flag; a")
   end
 
   def test_attribute

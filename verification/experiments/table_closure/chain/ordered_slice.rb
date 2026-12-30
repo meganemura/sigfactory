@@ -110,14 +110,7 @@ module Chain
       end
     end
 
-    class Inputs < EntryPackets
-      def collect(id)
-        throw :blocked,:outside unless OrderedSlice.screen?(@model,id)
-        result = super
-        throw :blocked,:unused unless @evidence.include?(:ordered_slice)
-        result
-      end
-
+    module InputReads
       def leaves(scope,expr)
         @flows[scope] ||= OrderedSlice.analyze(defs.fetch(scope).first)
         throw :blocked,:flow unless @flows[scope]
@@ -137,6 +130,17 @@ module Chain
         end
         super
       end
+    end
+
+    class Inputs < EntryPackets
+      def collect(id)
+        throw :blocked,:outside unless OrderedSlice.screen?(@model,id)
+        result = super
+        throw :blocked,:unused unless @evidence.include?(:ordered_slice)
+        result
+      end
+
+      include InputReads
     end
   end
 end
