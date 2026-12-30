@@ -9563,3 +9563,21 @@ alternatives. None passed every check. No changes in selected decisions
 or derived targets. A 406 + 949 = 1355 (1083, 268), 69 reviews and
 12 signatures. Legacy 1300 (1028, 262). Defer this small subset. Next
 revisit missing call roots through intermediate library receiver types.
+
+### 563 — Intermediate library containers after nominal calls
+
+IntermediateCalls retries a failed receiver expression using its resolved
+inner nominal receiver and the pinned core or gem RBS matcher. Require
+every receiver alternative, reject unsupported calls and restore proof
+state before retrying. Erase Array/Hash parameters only to dispatch the
+next call. Never publish that erasure as a field, argument or return type.
+
+One of 341 distinct retry offsets resolved. The last observed barrier
+for the others was receiver evaluation (241), lookup (36), gem signature
+(62) or core signature (one). A method returning text feeds String#split
+and then Array#size. Two more shared signatures (12 to 14) support one
+new Integer label, matching the product after inference. No unconditional
+gain. Exactly one graph row changed, with identical selected decisions.
+A 407 + 949 = 1356 (1084, 268), 144 external, 176 slot, 69 review and
+four A. Legacy 1300 (1028, 262). Next test the same dispatch-only rule
+for container exits in pinned gem bodies without usable signatures.

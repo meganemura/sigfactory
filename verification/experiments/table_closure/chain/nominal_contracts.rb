@@ -58,7 +58,7 @@ module Chain
       :unreadable
     end
 
-    def gem_contract(path,owner,eigen,message,actual: nil,receiver: nil,keywords: [])
+    def gem_contract(path,owner,eigen,message,actual: nil,receiver: nil,keywords: [],intermediate: false)
       pair = pinned_source(path)
       return pair if Symbol === pair
       root, = pair
@@ -70,7 +70,7 @@ module Chain
       return :unverified_path unless files.all? { |p| File.realpath(p) == p }
       contracts = @bundles[dir] ||= self.class.new(@core,signature_dir: dir)
       if actual
-        return contracts.resolve(owner,eigen,message,actual.size,actual,receiver: receiver,keywords: keywords) || :no_match
+        return contracts.resolve(owner,eigen,message,actual.size,actual,receiver: receiver,keywords: keywords,intermediate: intermediate) || :no_match
       end
       contracts.invariant(owner,eigen,message) || :no_invariant
     rescue RBS::BaseError, SystemCallError
