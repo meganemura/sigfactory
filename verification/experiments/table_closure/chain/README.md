@@ -11301,3 +11301,33 @@ Host recovery (unknown arm or source, missing host, constructor or
 unresolved dispatch) covers 102 with 409. These overlap. Choose the
 first, retaining every actual and default through binding. A missing
 write or an omitted subclass can invalidate the respective approaches.
+
+### Round 59. Bind operands in their own environment
+
+OperandInputs evaluates actuals in the caller and defaults in the
+definition. Keep all reaching assignments and all arms including
+implicit nil. Reject captured writes, a default referring to a local,
+a rebound self, or an unsupported source. Carry the full product,
+field and fixed-definition evidence. A producer lookup and coverage
+review each cost a decision. Known native contracts require a complete
+bound across hosts.
+
+216 blocked parameters in the round 58 operand screen. At least one
+operand completed for 38. First stops include producer 40, scope 35,
+unknown source 25 and flow 19. Only one entire parameter closed, by
+following an omitted keyword through its default and a verified method
+return to a paid field. This is a symbolic transfer dependent on two
+product slots and A. Each of the three local payments was necessary
+under individual withdrawal. No new RBS dependence. Intermediate
+finite events for 28 inputs include two outside rounds 54 and 58.
+There is still no complete provenance for unobserved writes and uses.
+
+The optimistic ceiling 525 bypassed all other obligations. One field
+left the witness when the new parameter entered. 294 to 294 with
+392 to 391 payments including four A decisions. Product plus A only
+rose from 15 to 16. No product, A or RBS dependence fell from 207
+to 206, still conditional on other premises. No unconditional result.
+
+Use round 60's open experiment for grounded recursive value transfers.
+Try simultaneous propagation through cycles with an independent value
+source. A cycle of receiver checks alone cannot supply a value.
