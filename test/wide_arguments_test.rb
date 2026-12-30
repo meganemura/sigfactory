@@ -155,6 +155,25 @@ class WideArgumentsTest < Minitest::Test
      "def order.respond_to?(name) = false\n"].each { |text| refute plain.(text), text }
   end
 
+  def test_the_sentence_names_the_key_that_is_wrong_beside_a_writer
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/letter.rb"), <<~RUBY)
+        class Letter < ApplicationRecord
+          self.table_name = "orders"
+          def memo=(text)
+            self.note = text
+          end
+          def self.a = create!(note: 5, memo: "x")
+          def self.b = create!(note: 5, mmo: "x")
+          def self.c = create!(note: "5", memo: "x")
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/letter.rb")
+      assert_equal [["6", "Letter.note takes String, not Integer."], ["7", "Letter has no column mmo."]], out.scan(/^app\S+?:(\d+):\d+: \[error\] (Letter[^(]+?\.)(?: \(|$)/), out + err
+    end
+  end
+
   def test_the_primary_key_can_change_after_boot
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

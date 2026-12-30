@@ -274,7 +274,13 @@ module Sigfactory
       kinds = written.elements.map { _1.is_a?(Prism::AssocNode) ? pair(diagnostic, call, taken, _1, path) : nil }
       return if kinds.all? && kinds.include?(:wide)
 
-      wide = written.elements.zip(kinds).filter_map { |pair, kind| pair.key.unescaped if kind == :wide && pair.is_a?(Prism::AssocNode) && (_ = pair.key).is_a?(Prism::SymbolNode) }
+      # A key that a writer of the app takes is no column, and nothing is wrong
+      # with it, so the sentence is about the key that is.
+      wide = written.elements.zip(kinds).filter_map do |pair, kind|
+        next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+
+        key.unescaped if kind == :wide || (kind == :sure && kinds.include?(nil) && taken[key.unescaped.to_s] == "untyped")
+      end
       [diagnostic, call.with(arguments: call.arguments.reject { wide.include?(_1.keyword) })]
     end
 
