@@ -12854,3 +12854,23 @@ both 32, all three 3, A with RBS 4, other conditional 127, unconditional
 zero. Next compare chained receivers (330 returns, free ceiling 717)
 with fields (118, 501). Test composition of normal bounds with verified
 intermediate contracts. Never use a paid symbolic result to pick a host.
+
+### 129. Intermediate contracts and terminal completion
+
+Match pinned signatures at intermediate and terminal calls, including
+block presence and keyword shape. Use container heads for lookup only.
+Require all possible hosts and retain separate escape destinations.
+Keep the repeated-use filter for any new paid implementation bounds.
+
+330 blocked returns screened. 100 attempted intermediate contracts.
+One resolved and then failed lookup. First stops included 85 definition
+failures, 48 unknown inputs, 36 storage failures and 25 opaque receivers.
+No new witness or finite receiver. Identical 332 outputs and charges.
+Gap 385 to the 717 free screen.
+
+Rounds 127–129 gained eight symbolic outputs, no concrete gain.
+Shift away from adding return rules. Compare certifying individual
+formal dispatch reviews (65 paid indexed gates) with storage completeness
+(12 paid storage reviews requiring external writer coverage). Use the
+next free experiment for the former. Require evidence tying each gate
+to its actual invocation and keep unrelated sites and coverage paid.
