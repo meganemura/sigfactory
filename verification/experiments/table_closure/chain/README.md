@@ -11068,3 +11068,30 @@ without product rises from two to four, other conditional from 209
 to 208. No new unconditional results. Next use the fifth-round
 experiment to combine normal exits with verified non-returning calls
 across guard and rescue paths.
+
+### 50. Separate abrupt paths, returned values and fallthrough
+
+Fifth-round experiment. Run ExceptionResults on the 48 blocked method
+returns containing a handler, ensure or a candidate nonlocal call.
+Keep explicit returns apart from the tails of statements. A rescue
+contributes possible results even if the protected body always raises.
+An else consumes only ordinary fallthrough. An ensure with no normal
+exit replaces the pending transfers. Require the active native Kernel
+definition before dropping an exception arm. Reject retry and returns
+hidden inside expressions the walker cannot decompose.
+
+21 methods reached a verified Kernel transfer. The broad 348 ceiling
+also waived independent stops such as six block forms, six embedded
+returns and six missing definition matches. One memoized result gained
+a symbolic bound shared with its field. Both the existing storage
+review and external result decision are necessary. Removing either
+loses the result. Treating Kernel raise as late in all four tables
+also takes 294 back to 293.
+
+293 to 294 on exactly the same 392 charges. 33 base and 261 subsequent,
+55 concrete and 239 symbolic. A without product or RBS rises from 48
+to 49, still conditional on the two decisions. No new signatures.
+Next compare branch refinement (234, ceiling 540), assignment paths
+(150, 457) and keyword calls (136, 443). Rebinding, alias writes or
+hash conversion can respectively invalidate the evidence. Start with
+branch-local facts and expire them when their subjects change.
