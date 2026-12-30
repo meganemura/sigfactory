@@ -13134,3 +13134,20 @@ Next compare shape-independent results for complex or external calls
 (110, ceiling 494), formal binding (103, 488) and expression/control
 flow (46, 430). The first needs coverage across overloads and block
 escapes. The others risk omitted actuals and overlooked exits.
+
+### 144 — Shape-independent normal returns
+
+Union every overload, including optional and implicit nil. Reject the
+family on an untyped signature, unresolved result variable, or escaping
+block. A pinned Ruby fallback requires a matching lexical definition
+and literal results on every exit. Retain the outer dispatch review.
+Of 110 targets, 79 stopped at receiver inference, 11 at block checks,
+five at scope, four at absent names and two at lookup. Nine reached
+contract checks and none passed. The free ceiling of 494 exceeded
+actual coverage by 158. All 336 proofs at cost 390 were unchanged.
+
+Rounds 142–144 added zero. Move from output contracts to complete
+argument binding for unsupported formals (103, ceiling 488). Test rest
+element bounds separately from container types and retain the coverage
+fee. Compare with reconstructing invisible entries (89, 473) and local
+operands (69, 454), risking missing callers and stale reads respectively.
