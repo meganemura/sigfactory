@@ -2096,6 +2096,32 @@ module Sigfactory
         wrote ? false : state
       end
 
+      # In a diagnostic walk, a possible write alone would also discard a
+      # guard for a replacement value. A lone assignment of nil has no
+      # later statement or handler that can restore the value.
+      #: (Prism::BeginNode) -> bool
+      def cleared_before_ensure?(node)
+        statements = node.statements
+        return false unless statements && statements.body.size == 1 && !node.rescue_clause && !node.else_clause
+
+        # A branch can skip the read, and a helper can put the value back.
+        # Only change the diagnostic for an immediate call on the variable.
+        cleanup = node.ensure_clause&.statements
+        return false unless cleanup && cleanup.body.size == 1
+
+        call = cleanup.body.first
+        return false unless call.is_a?(Prism::CallNode) && ours?(call.receiver) && !call.safe_navigation? && !call.arguments && !call.block
+
+        last = statements.body.first
+        if last.is_a?(Prism::ReturnNode)
+          values = last.arguments
+          return false unless values && values.arguments.size == 1
+
+          last = values.arguments.first
+        end
+        last.is_a?(Prism::InstanceVariableWriteNode) && last.name == @name && last.value.is_a?(Prism::NilNode)
+      end
+
       # The state after a call with a block. A block that runs again comes
       # back to its first line with what its last one left, and one that the
       # call may keep runs after any other method of the object.
@@ -2251,7 +2277,7 @@ module Sigfactory
           # clause runs after every way out of it, a return among them.
           cut = @walk.typing && [node.statements, node.rescue_clause, node.else_clause].any? { |part| part && writes?(part) }
           ensured = node.ensure_clause&.statements
-          maybe(ensured, state && !cut)
+          maybe(ensured, state && !cut && !cleared_before_ensure?(node)) if ensured
           met = meet(body, rescued)
           return met unless ensured && writes?(ensured)
 

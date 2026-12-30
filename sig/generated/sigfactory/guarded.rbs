@@ -989,6 +989,12 @@ module Sigfactory
       # : (Prism::Node?, state) -> state
       def maybe: (Prism::Node?, state) -> state
 
+      # In a diagnostic walk, a possible write alone would also discard a
+      # guard for a replacement value. A lone assignment of nil has no
+      # later statement or handler that can restore the value.
+      # : (Prism::BeginNode) -> bool
+      def cleared_before_ensure?: (Prism::BeginNode) -> bool
+
       # The state after a call with a block. A block that runs again comes
       # back to its first line with what its last one left, and one that the
       # call may keep runs after any other method of the object.

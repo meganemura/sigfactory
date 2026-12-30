@@ -1,0 +1,1 @@
+- `check` now reports an unsafe call in `ensure` when the guarded instance variable was just set to `nil`, including when returning the assignment.
