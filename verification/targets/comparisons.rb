@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# Join the settings of one run by target. Only counts and locations go
-# into the run document. Source text stays in the pinned checkout.
+# Join the settings of one run by target. Counts go
+# into the run document, and locations too where a folder holds the
+# blockers, as one that you measured yourself does. The folders of the
+# Targets workflow hold counts alone.
 require "json"
 require "set"
 require_relative "refusals"
@@ -33,7 +35,7 @@ module Comparisons
         counts[mode] = JSON.parse(File.read(summary))
         variables = File.join(folder, "controller_variables.json")
         counts[mode]["controller_variables"] = JSON.parse(File.read(variables)) if File.file?(variables)
-        folder
+        folder if File.file?(File.join(folder, "blockers.jsonl"))
       end
       counts["#{contracts}-on"]["interface_matches"] = matches(off, on) if off && on
     end

@@ -15,7 +15,8 @@
 # for each target both runs hold: every check line of the gem that one run
 # alone has, the untyped calls, the methods tydy can rename (all asked, and
 # those whose name nothing outside fixes), the refusals by reason, and the
-# errors of the pipeline's last stage that one run alone has. So a branch
+# errors of the pipeline's last stage that one run alone has. The branch keeps
+# no line, so for its documents it prints the ids whose count moved. So a branch
 # run is read against a main run with no target run in the reader's own
 # container.
 
@@ -76,7 +77,7 @@ module Compare
     lines.concat(gem_lines(before["gem"], after["gem"]))
     lines.concat(renamable_lines(before["renamable"], after["renamable"]))
     lines << "  pipeline errors #{before.fetch('errors')} -> #{after.fetch('errors')}, untyped calls #{before['untyped_calls']} -> #{after['untyped_calls']}"
-    lines.concat(only(before.fetch("lines"), after.fetch("lines"), "pipeline errors"))
+    lines.concat(differences(before, after, "errors_by_id", "pipeline errors"))
   end
 
   def self.label(document)
@@ -88,7 +89,7 @@ module Compare
 
     ["  gem check lines #{before.fetch('check_lines')} -> #{after.fetch('check_lines')}, " \
      "untyped calls #{before.fetch('untyped_calls')} -> #{after.fetch('untyped_calls')}",
-     *only(before.fetch("lines"), after.fetch("lines"), "check lines")]
+     *differences(before, after, "check_lines_by_id", "check lines")]
   end
 
   def self.renamable_lines(before, after)
@@ -121,7 +122,16 @@ module Compare
   end
 
   # Every line that one side alone has. A line is its place, id, and
-  # message, so a line moved by one column is another line.
+  # message, so a line moved by one column is another line. The documents
+  # on the targets branch hold no lines, so for them it says which ids moved.
+  def self.differences(before, after, ids, name)
+    return only(before["lines"], after["lines"], name) if before["lines"] && after["lines"]
+
+    first, second = [before, after].map { _1.fetch(ids) }
+    moved = (first.keys | second.keys).sort.reject { first[_1] == second[_1] }
+    moved.empty? ? [] : ["  #{name} by id: #{moved.map { "#{_1} #{first.fetch(_1, 0)} -> #{second.fetch(_1, 0)}" }.join(", ")}"]
+  end
+
   def self.only(before, after, name)
     key = ->(line) { line.values_at("path", "line", "column", "id", "message") }
     order = ->(line) { [line["path"].to_s, line["line"].to_i, line["column"].to_i, line["id"].to_s, line["message"].to_s] }

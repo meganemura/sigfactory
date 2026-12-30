@@ -4,6 +4,13 @@
 #   ruby verification/targets/numbers.rb <target> <output folder> <exit status> [--started TIME]
 #     [--gem FOLDER STATUS] [--renamable FOLDER STATUS] [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE]
 #     [--require-numbers]
+#   ruby verification/targets/numbers.rb pipeline-half <target> <output folder> <exit status> [--started TIME]
+#   ruby verification/targets/numbers.rb gem-half <target> [the options from --gem to --ledger] [--stages FILE]
+#   ruby verification/targets/numbers.rb join <pipeline half> [<gem half>] [--require-numbers]
+# The two jobs of a run each count their own files into a half, and a
+# third joins them, so only counts leave a job: what this file prints goes
+# through public_counts.rb, which lists what may be public. In memory the
+# document also holds each line with its place, for the KPIs.
 # The scheduled job (.github/workflows/targets.yml) writes one per target
 # and keeps them, so a ticket names two runs and compares them instead of
 # running the target again. It reads the last stage of the output folder
@@ -39,7 +46,7 @@
 # the dashboard reads: each one, or null with the reason it is missing.
 #
 # A run that failed has no numbers. The document still says which commits
-# it ran, with its exit status and the last lines of its log, so a missing
+# it ran, with its exit status and the premises it stopped at, so a missing
 # number is never read as zero.
 #
 # With --require-numbers, it still prints the document, and then exits 1
@@ -48,19 +55,21 @@
 # empty hides the gap: one target's stayed empty for hours when a
 # failed pipeline dropped the gem's numbers too, and nothing turned red.
 
+require "digest"
 require "json"
 require_relative "last_stage"
 require_relative "kpi"
 require_relative "ledger"
 require_relative "check_counts"
 require_relative "target_patch"
+require_relative "public_counts"
 
 module Numbers
   # How many lines of a failed run's log the document keeps.
   LOG_LINES = 20
   # What run.sh's pipeline gives, as against how it ran (stages, reused)
   # and what later steps of the job add (gem, renamable).
-  PIPELINE = %w[target sigfactory target_commit target_patch status stage errors errors_by_id untyped_calls lines].freeze
+  PIPELINE = %w[target sigfactory target_commit target_patch status stage errors errors_by_id untyped_calls lines_digest].freeze
 
   # The checkout of sigfactory the run measured.
   ROOT = File.expand_path("../..", __dir__)
@@ -74,7 +83,23 @@ module Numbers
   # ledger: the file of the ledger of graded check lines.
   def self.of(target:, output:, status:, sigfactory:, started: nil, gem: nil, renamable: nil, full_check: nil, ledger: nil,
               full_check_tests: nil, trust: nil, finished: Time.now.utc)
-    document = measured(target:, output:, status:, sigfactory:, started:, gem:, renamable:)
+    join(pipeline_half(target:, output:, status:, sigfactory:, started:),
+         gem_half(target:, gem:, renamable:, full_check:, full_check_tests:, ledger:), trust:, finished:)
+  end
+
+  # Two jobs measure a target at once, one the pipeline and one the gem,
+  # and each counts its own files, so no file that names a place of the app
+  # goes from job to job through an artifact, which anyone can read.
+  # join makes the document of the two halves.
+  def self.gem_half(target:, gem: nil, renamable: nil, full_check: nil, full_check_tests: nil, ledger: nil, stages: nil)
+    document = {}
+    document["gem"] = gem_numbers(**gem) if gem
+    document["renamable"] = renamable_numbers(**renamable) if renamable
+    if renamable
+      folder = File.join(renamable.fetch(:folder), "tests")
+      result = File.join(folder, "status")
+      document["renamable_tests"] = renamable_numbers(folder:, status: Integer(File.read(result))) if File.file?(result)
+    end
     diagnostics = full_diagnostics(full_check)
     document["full_check"] = full_numbers(full_check.fetch(:status), diagnostics) if full_check
     tests = full_diagnostics(full_check_tests)
@@ -82,16 +107,24 @@ module Numbers
     if full_check_tests && renamable && !document["renamable_tests"]
       document["renamable_tests"] = { "status" => 1, "log" => ["Missing test rename status"] }
     end
-    document.merge("kpi" => Kpi.of(document, renamable: renamable&.fetch(:folder), target_dir: File.join(__dir__, target),
-                                             trust: trust || (@trust ||= Kpi.trust(ROOT)), finished:,
-                                             full_check: diagnostics, full_check_tests: tests, ledger: ledger && Ledger.read(ledger)))
+    document["stages"] = seconds_of(stages) if stages
+    document.merge("counted" => Kpi.counted(target:, renamable: renamable&.fetch(:folder), target_dir: File.join(__dir__, target),
+                                            full_check: diagnostics, full_check_tests: tests, ledger: ledger && Ledger.read(ledger)))
+  end
+
+  def self.join(pipeline, gem, trust: nil, finished: Time.now.utc)
+    # The seconds of the gem's own steps stand after the pipeline's.
+    stages = pipeline.fetch("stages") + gem.fetch("stages", [])
+    document = pipeline.merge(gem, "stages" => stages)
+    kpi = Kpi.of(document, target_dir: File.join(__dir__, document.fetch("target")), trust: trust || (@trust ||= Kpi.trust(ROOT)), finished:)
+    document.except("counted").merge("kpi" => kpi)
   end
 
   # Why a document lacks the numbers a kept run must have: the pipeline's
   # and the check's with both switches on. Empty when it has both.
   def self.missing(document)
     reasons = []
-    reasons << "run.sh exited #{document["status"]}: #{stops(Array(document["log"])).join(" / ")}" unless document["status"].zero?
+    reasons << "run.sh exited #{document["status"]}: #{stops(document["log"] || document["stopped"] || []).join(" / ")}" unless document["status"].zero?
     full = document["full_check"]
     if full.nil?
       reasons << "the gem's check with both switches on did not run (see the gem's status and log in the document)"
@@ -133,29 +166,24 @@ module Numbers
     { "status" => 0 }.merge(CheckCounts.count(diagnostics))
   end
 
-  def self.measured(target:, output:, status:, sigfactory:, started:, gem:, renamable:)
+  def self.pipeline_half(target:, output:, status:, sigfactory:, started: nil)
     document = { "target" => target, "sigfactory" => sigfactory, "target_commit" => target_commit(target),
                  "started" => started, "status" => status,
                  "stages" => stages(output), "conformances_reused" => reused(output) }
     patch = TargetPatch.digest(File.join(__dir__, target))
     document["target_patch"] = patch if patch
-    document["gem"] = gem_numbers(**gem) if gem
-    document["renamable"] = renamable_numbers(**renamable) if renamable
-    if renamable
-      folder = File.join(renamable.fetch(:folder), "tests")
-      result = File.join(folder, "status")
-      document["renamable_tests"] = renamable_numbers(folder:, status: Integer(File.read(result))) if File.file?(result)
-    end
     return document.merge("log" => log_tail(output)) unless status.zero?
 
     stage = LastStage.read(output)
     errors = stage.errors.sort_by(&:order)
+    lines = errors.map { { "path" => _1.path, "line" => _1.line, "column" => _1.column, "id" => _1.id, "message" => _1.message } }
     document.merge(
       "stage" => stage.name,
       "errors" => errors.size,
       "errors_by_id" => errors.map(&:id).tally.sort.to_h,
       "untyped_calls" => stage.untyped,
-      "lines" => errors.map { { "path" => _1.path, "line" => _1.line, "column" => _1.column, "id" => _1.id, "message" => _1.message } }
+      "lines" => lines,
+      "lines_digest" => Digest::SHA256.hexdigest(JSON.generate(lines))
     )
   end
 
@@ -196,7 +224,11 @@ module Numbers
   # the KPI says why.
   def self.slots(folder)
     found = File.join(folder, "slots", "slots.json")
-    File.file?(found) ? { "slots" => JSON.parse(File.read(found)) } : {}
+    return {} unless File.file?(found)
+
+    counts = JSON.parse(File.read(found))
+    # The causes with names of the app stay in the file.
+    { "slots" => counts.except("public_causes").merge("causes" => counts.fetch("public_causes", counts.fetch("causes"))) }
   end
 
   # folder: renamable.rb's output; status: its exit status. The seconds
@@ -245,8 +277,9 @@ module Numbers
   end
 
   # Each step's name and seconds, in the order they ran.
-  def self.stages(output)
-    file = File.join(output, "stages.tsv")
+  def self.stages(output) = seconds_of(File.join(output, "stages.tsv"))
+
+  def self.seconds_of(file)
     return [] unless File.file?(file)
 
     File.readlines(file, chomp: true).map do |line|
@@ -288,14 +321,19 @@ if $PROGRAM_NAME == __FILE__ && ARGV.first == "same"
   differences.each { warn _1 }
   exit(differences.empty? ? 0 : 1)
 elsif $PROGRAM_NAME == __FILE__
+  usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [GEM] [--require-numbers]\n" \
+          "       numbers.rb pipeline-half <target> <output folder> <exit status> [--started TIME]\n" \
+          "       numbers.rb gem-half <target> [GEM] [--stages FILE]\n" \
+          "       numbers.rb join <pipeline half> [<gem half>] [--require-numbers]\n" \
+          "       numbers.rb same <document> <document>\n" \
+          "GEM: [--gem FOLDER STATUS] [--renamable FOLDER STATUS] [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE]"
   args = ARGV.dup
-  at = args.index("--started")
-  started = at && args.slice!(at, 2).last
-  at = args.index("--ledger")
-  ledger = at && args.slice!(at, 2).last
+  command = %w[pipeline-half gem-half join].include?(args.first) ? args.shift : "all"
+  started, ledger, stages = %w[--started --ledger --stages].map do |option|
+    at = args.index(option)
+    at && args.slice!(at, 2).last
+  end
   required = !args.delete("--require-numbers").nil?
-  usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS] [--renamable FOLDER STATUS]" \
-          " [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE] [--require-numbers] | numbers.rb same <document> <document>"
   gem, renamable, full_check, full_check_tests = %w[--gem --renamable --full-check --full-check-tests].map do |option|
     at = args.index(option)
     next unless at
@@ -304,12 +342,28 @@ elsif $PROGRAM_NAME == __FILE__
     abort usage unless status.to_s.match?(/\A\d+\z/)
     { (option.start_with?("--full-check") ? :file : :folder) => place, status: Integer(status) }
   end
-  abort usage unless args.size == 3 && args[2].match?(/\A\d+\z/)
-  target, output, status = args
-  sigfactory = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
-  document = Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:, gem:, renamable:, full_check:, full_check_tests:, ledger:)
+  measured = lambda do
+    abort usage unless args.size == 3 && args[2].match?(/\A\d+\z/)
+    sigfactory = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
+    { target: args[0], output: args[1], status: Integer(args[2]), sigfactory:, started: }
+  end
+  parts = { gem:, renamable:, full_check:, full_check_tests:, ledger: }
+  document =
+    case command
+    when "pipeline-half" then Numbers.pipeline_half(**measured.call)
+    when "gem-half"
+      abort usage unless args.size == 1
+      Numbers.gem_half(target: args.first, **parts, stages:)
+    when "join"
+      abort usage unless args.size.between?(1, 2)
+      Numbers.join(*args.map { JSON.parse(File.read(_1)) }, *([{}] if args.one?))
+    else Numbers.of(**measured.call, **parts)
+    end
+  # Whatever this prints ends in a public artifact or on the targets
+  # branch, so it prints counts alone (public_counts.rb).
+  document = PublicCounts.of(document)
   puts JSON.pretty_generate(document)
   missing = required ? Numbers.missing(document) : []
-  missing.each { warn "#{target}: #{_1}" }
+  missing.each { warn "#{document.fetch("target")}: #{_1}" }
   exit 1 unless missing.empty?
 end

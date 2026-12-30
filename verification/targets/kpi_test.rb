@@ -33,9 +33,14 @@ class KpiTest < Minitest::Test
     end
   end
 
+  # The document before its KPIs, with the job's files still at hand.
+  def halves(dir, output, renamable:, status: 0, gem: 0)
+    Numbers.pipeline_half(target: "parcels", output:, status:, sigfactory: "a" * 40, started: "2026-12-15T13:00:00Z")
+           .merge(Numbers.gem_half(target: "parcels", gem: { folder: "#{dir}/own", status: gem }, renamable:).except("counted"))
+  end
+
   def kpi_of(dir, output, status: 0, gem: 0, renamable: 0)
-    document = Numbers.measured(target: "parcels", output:, status:, sigfactory: "a" * 40, started: "2026-12-15T13:00:00Z",
-                                gem: { folder: "#{dir}/own", status: gem }, renamable: { folder: "#{dir}/renamable", status: renamable })
+    document = halves(dir, output, status:, gem:, renamable: { folder: "#{dir}/renamable", status: renamable })
     Kpi.of(document, renamable: "#{dir}/renamable", target_dir: "#{dir}/parcels", trust: TRUST, finished: Time.utc(2026, 12, 15, 13, 10))
   end
 
@@ -75,8 +80,7 @@ class KpiTest < Minitest::Test
       ledger = [entry.("no grams", 2, "false", graded_on), entry.("no volume", 4, "real", changed_on)]
       diagnostics = [before.merge("line" => 3, "message" => "no grams"), before.merge("line" => 4, "message" => "no volume"),
                      before.merge("line" => 3, "message" => "no round")]
-      document = Numbers.measured(target: "parcels", output:, status: 0, sigfactory: "a" * 40, started: nil,
-                                  gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
+      document = halves(dir, output, renamable: nil)
       document["full_check"] = { "status" => 0, "lines" => 3, "places" => 3, "groups" => 0 }
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: diagnostics, ledger:)
       assert_equal({ "lines" => 3, "places" => 3, "real" => 0, "false" => 1, "unsure" => 0, "asks" => 0, "ungraded" => 2, "switches_off" => 1,
@@ -104,8 +108,7 @@ class KpiTest < Minitest::Test
       place = { "path" => "test/crate_test.rb", "line" => 2, "column" => 26, "id" => "Ruby::NoMethod", "message" => "no grams" }
       ledger = [{ "key" => Ledger.key(target: "parcels", path: place["path"], code: place["id"], message: place["message"], line: 2, column: 26, lines:),
                   "target" => "parcels", "verdict" => "false" }]
-      document = Numbers.measured(target: "parcels", output:, status: 0, sigfactory: "a" * 40, started: nil,
-                                  gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
+      document = halves(dir, output, renamable: nil)
       document["full_check_tests"] = { "status" => 0, "lines" => 2, "places" => 2, "groups" => 0, "seconds" => 40 }
       tests = [place, place.merge("line" => 3, "message" => "no box")]
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check_tests: tests, ledger:)
@@ -124,8 +127,7 @@ class KpiTest < Minitest::Test
     Dir.mktmpdir do |dir|
       output = record(dir)
       File.open("#{output}/stages.tsv", "a") { _1.write("job: rename_tests\t20.5\njob: renamable_tests\t40.25\n") }
-      document = Numbers.measured(target: "parcels", output:, status: 0, sigfactory: "a" * 40, started: nil,
-                                  gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
+      document = halves(dir, output, renamable: nil)
       document["renamable_tests"] = { "status" => 0, "asked" => 12, "renamable" => 7, "renamable_with_other_assumptions" => 1,
                                       "fixed_names" => 2, "free_renamable" => 8 }
       document["full_check"] = { "status" => 0, "lines" => 3, "places" => 4, "groups" => 1 }
