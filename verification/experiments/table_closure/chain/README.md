@@ -11532,3 +11532,26 @@ free ceiling 459) with binding callback values (110 with block reads,
 417). Choose the first. Unobserved calls need coverage review and
 unknown operands remain unknown. The second risks rebinding or a
 different yield arity. Both are broad screens, not predicted gains.
+
+### Round 67. Keep each caller's arguments together
+
+PacketResults binds actuals and omitted defaults before evaluating
+the normal exits for each call and host. Keep mixed calls, require a
+verified anchor, retain the coverage review and all dispatch gates.
+Only a stable Boolean or nil formal with a determinate truth value
+can prune an if or unless. An unresolved operand can use an existing
+whole-parameter product premise. An unknown arm vetoes the join even
+when other packets succeed. Record every attempted outcome.
+
+Of 151 parameter-name screens, 54 reached packet evaluation. There
+were 124 attempts, including 22 methods with multiple attempts. Only
+one method had any complete attempts. Five of its 13 succeeded, six
+lacked receiver bounds and two lacked a scope. One method pruned a
+branch but still lacked a receiver. Across all screens 32 lacked an
+anchor, 19 a host and 17 a source. The free ceiling of 459 skipped
+these conditions. No new row. 295 on 393 decisions, identical replay.
+
+Compare local and implicit reads inside blocks (110, free ceiling 417)
+and destructuring or splats (22, 326). Choose the first. A yielded
+argument must not be confused with an outer capture. Array conversion
+and trailing positionals could change the second mapping.
