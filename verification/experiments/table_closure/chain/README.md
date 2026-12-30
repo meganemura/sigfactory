@@ -11274,3 +11274,30 @@ cover 160 slots (free ceiling 468). Producer and operand recovery
 covers 78 (381). Choose the former. A template or callback may run
 under several hosts, and finding a caller does not prove coverage.
 Keep all reviews. Operand recovery alone could miss a reaching write.
+
+### Round 58. Recover entry context
+
+ContextInputs distinguishes an anchor verified against the loaded
+body from a possible extra caller. Retain the latter's actuals when
+they are literal or lexical and independent of a rebound self. Require
+a complete chain of ordinary primitive yields to restore block self.
+Charge each such dispatch, each verified native forwarding site and
+the existing coverage review. Unknown callback registration, binding
+and operands still veto the whole parameter.
+
+160 blocked inputs from the round 52 screen. At least one literal
+was recovered for 24 inputs and a lexical operand for two. No complete
+yield path or verified forwarding site. First stops included 73 context
+values, 19 indirect routes and 17 producers. The optimistic ceiling
+468 waived all outstanding obligations. No new row, 294 to 294 with
+identical decisions and proof dependencies. Partial finite receiver
+events for 25 inputs include four outside the earlier round 54 hits.
+These are intermediate lookups, with no complete write-to-use paths.
+
+Compare the union of still blocked input route tags in rounds 52,
+54 and 58. Operand recovery (context value, flow, producer, unknown,
+constant, binding or default) covers 216 with a free ceiling of 525.
+Host recovery (unknown arm or source, missing host, constructor or
+unresolved dispatch) covers 102 with 409. These overlap. Choose the
+first, retaining every actual and default through binding. A missing
+write or an omitted subclass can invalidate the respective approaches.
