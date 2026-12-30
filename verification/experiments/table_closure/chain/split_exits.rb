@@ -47,9 +47,14 @@ module Chain
       terms.uniq
     end
 
+  end
+
+  module PricedProvider
+    def provider_evidence = :split_exit
+
     def residual(call,ctx)
       throw :stop,:not_call unless Prism::CallNode===call && !call.block && !call.attribute_write? &&
-        !call.safe_navigation? && !NONLOCAL.include?(call.name) && call.name!=:method_missing
+        !call.safe_navigation? && !ExceptionResults::NONLOCAL.include?(call.name) && call.name!=:method_missing
       key,host,eigen = ctx
       receiver = call.receiver
       if Prism::ConstantReadNode===receiver || Prism::ConstantPathNode===receiver
@@ -101,17 +106,17 @@ module Chain
       else
         throw :stop,:provider
       end
-      @needs.merge(%i[split_exit fixed_definitions])
+      @needs.merge([provider_evidence,:fixed_definitions])
       events[@current] << :priced_exit
-      [Slot.new(token)]
+      [OpaqueResults::Slot.new(token)]
     end
 
     def apply(model)
       copy = super
-      prices = model.prices.dup
+      prices = copy.prices.dup
       audit.each do |id,terms|
         next unless Array===terms
-        terms.grep(Slot).map(&:id).grep(/^external:/).uniq.each do |token|
+        terms.grep(OpaqueResults::Slot).map(&:id).grep(/^external:/).uniq.each do |token|
           next if prices[token]==:external
           raise "collision" if copy.graph.rows.key?(token) || prices.key?(token)
           copy.graph.add(token,:external,stop: :outside)
@@ -122,4 +127,5 @@ module Chain
       copy
     end
   end
+  SplitExits.include PricedProvider
 end

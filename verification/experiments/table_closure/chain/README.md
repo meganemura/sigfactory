@@ -12288,3 +12288,31 @@ containing blocks (483). Try verifying the dispatch of writer methods
 per concrete host before combining assigned values, retaining alias,
 dynamic write and missing initialization barriers. The block alternative
 needs complete yield and nonlocal control coverage.
+
+### Round 102 — concrete writer dispatch
+
+Check each overlapping writer against the host's first implementation.
+A hidden writer can still execute through super or an alias, so fail
+the field instead of discarding the write. Keep nil, storage review and
+old gates. Only price a residual RHS call after identifying its body,
+receiver set and provider. Unknown input values stay symbolic.
+
+Of 120 blocked fields, 99 reached host checks, 77 attempted provider
+lookup, nine priced at least one provider and two obtained complete
+conditional rows. Seven encountered a hidden writer. Twelve stopped at
+dynamic writes. Graph ceiling 363 to 364. One new symbolic field
+displaced another result at 306, 178 below the optimistic 484. Its
+product receiver, fixed definitions, storage review and external return
+decision are required. Removing either charge broke the proof. No
+new concrete type or incorrect result found. 392 charges (206 reviews,
+63 external, 119 slots, four A). No single additional charge completes
+a missing path for this selection. Product plus A 22 to 23, other
+conditional 176 to 175. The new selection in the 898 cohort remains
+symbolic. All 1,001 tests passed.
+
+Rounds 100–102 gained eight results, all net growth from verifying
+existing dispatch. Pivot to synthesizing block result contracts from
+the flow of yields and normal exits (118 screened, free ceiling 484).
+Require complete block escape and nonlocal control handling. Compare
+exception and case path reconstruction (32, ceiling 397), which risks
+dropping rescue alternatives and is below the size threshold.
