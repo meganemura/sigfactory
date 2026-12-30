@@ -11439,3 +11439,30 @@ alternative, narrowing on class, nil and presence predicates, covers
 50 (355). Overlap alone is no proof. Composition must preserve every
 gate and the same call frame. A redefined predicate can invalidate
 narrowing. Choose composition.
+
+### Round 64. Compose transfers in one evaluation
+
+CombinedResults installs the original assignment, branch, index,
+keyword and factory rules as shared modules on the collection and
+block evaluator. They share lexical bindings, the call stack, host
+checks and evidence. Keep the mutable-store veto even if assignment
+analysis supplies the RHS directly. A failed specialization for a
+collection name can retry ordinary dispatch without a block. Restore
+the evidence sets before retrying. A successful proof requires at
+least two distinct rule families. An attempted rule is not a proof.
+
+Intersect the combined source index with blocked returns present in
+two or more of the seven round 63 screens. Of 264 returns, 176 stopped
+without a retained rule tag, 71 with one and 17 with two. Among the
+17, five stopped on definition identity, four on constants, three on
+storage, two on aliases and one each on forwarding, flow and capture.
+45 returns tried ordinary dispatch after a failed specialization.
+None completed it. The free ceiling 578 treated every screened return
+as already proved. No new proof. Replay remained byte-identical at
+295 on 391 payments.
+
+Round 65 is an open experiment. Feed concrete derived bounds back
+into receiver lookup, carrying the underlying evidence and charges.
+The current witness has 55 concrete results and 240 symbolic ones.
+A paid variable cannot dispatch. A later payment overriding a derived
+slot must not erase the prerequisites that justified dispatch.
