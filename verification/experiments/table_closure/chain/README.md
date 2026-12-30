@@ -10576,3 +10576,45 @@ including four fixed-definition premises. 31 base, 248 further, 228
 symbolic, none unconditional. No confirmed erroneous new type. The
 optimistic gap of 191 is not a count of checker errors. Next test
 upstream markers, keeping expression counts separate from target slots.
+
+### Round 32. Do high-volume unknown expressions reach slots?
+
+Use the unchanged round 31 control and the fixed checker document
+(check with calls and results on app Ruby files). MarkerExperiment.score
+matches untyped calls to one pinned gem definition, including gem-defined
+accessors, or to a target formal. It counts parameter reads and calls via
+receiver chains or a unique preceding local write, within one definition.
+This is a ranking proxy, not a proof. It misses ambiguous positions,
+overloads and unknowns without an editable generated declaration. One
+source is one declaration per application. Break ties by app and slot.
+
+MarkerExperiment.plans selects 50 across all apps (39 library results,
+11 parameters, 1109 ranked expressions). Repeat the fresh isolated
+round 31 run with marker_writer.rb PLAN SEEN instead of product_replay.rb.
+The plan maps generated relative filenames to slot/marker pairs. Use
+both, library only and parameter only. Reuse the control for an empty
+arm and the joint run for identical plans. Markers are arbitrary
+nominal classes in the disposable RBS only. Never install or ship them.
+MarkerAudit.audit compares the arms, excluding the same 11 injection
+sites throughout. MarkerExperiment.reach compares unambiguous calls
+in the control and joint checker documents by path, span and name.
+
+All 50 markers were offered and 42 appeared in 607 of 9409 comparable
+previously untyped call expressions. These include direct uses. Among
+1235 slots: 11 inputs, 22 library-only downstream changes, 7 parameter-
+only, zero shared or joint, one interface, one excluded partial type and
+1193 untyped. 25 of 29 downstream types explicitly contain a marker.
+Even the other four are experimental. Outside the target, 56 void rows
+became typed, and five typed and eight interface rows became untyped.
+The intervention changes checker behavior. It is not a sound upper bound.
+
+Residual reasons: 289 call results, 261 actual arguments, 174 first
+unknowns, 107 receivers, 64 body values, 59 possible callers, 51 widened
+mutable arrays, 35 written values, 58 unclassified and 95 other named
+stops. The 29 outcomes miss the 50-slot continuation threshold. No
+marker is evidence, so 279 remains unchanged. With the original ledger
+and one review per relaxed blocked row, actual arguments (218, optimistic
+415) lead call results (202, 403) and first unknowns (110, 350).
+Next inspect the actual-argument refusal, preserving every unmatched
+caller and every unknown branch. Choosing one overload prematurely
+or treating the first reported unknown as the only cause would be unsafe.
