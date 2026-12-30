@@ -12650,3 +12650,21 @@ The free screen of 571 exceeded the identical 319 witnesses by 252.
 Next compare local read flow (283 returns, screen 658) with fields
 (118, 489). Distinguish capture writes from read-only captures and keep
 unknowns on escaping or rebound paths.
+
+### Round 119 — lexical cells and escaping writers
+
+Compare Prism read/write depth with block nesting. Ignore an inner
+shadow, retain ordinary reaching definitions for read-only captures,
+and refuse a captured writer unless an immediate native yield is
+verified. Fall back to the union of all supported writes to a cell,
+including nil when entry initialization is not established. A provider
+decision bounds an operand only; it cannot resolve receiver identity.
+
+Among 283 blocked returns, the syntactic screen found 224 without
+outer block captures, 51 read-only and eight with writes. Demanded
+paths encountered five read-only cases and two escaping writers. Of
+12 all-write attempts, seven stopped on unsupported RHS, three complex
+stores, one unknown input and one non-call. No complete new proof.
+Identical 319 witnesses, gap 339 to the free screen 658.
+In the next open round examine the 22 paid field dispatches separately
+from storage coverage. Never waive an unproved writer obligation.
