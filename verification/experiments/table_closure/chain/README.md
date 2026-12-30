@@ -12268,3 +12268,23 @@ actual method table and forwarding signature, preserving unknown
 external callers and argument changes. Field recovery needs complete
 writer coverage. These population ceilings assume free resolution of
 every screened site, not proof of contract availability.
+
+### Round 101 — inherited argument packets
+
+An ancestor signature does not bound every input to an override.
+Follow actuals into the selected implementation instead. Check the
+active caller and next ancestor for super, bind explicit arguments or
+unaltered required positionals, and combine with ordinary same-name
+sites. Retain the caller coverage fee and reject unknown alternatives.
+
+Of 321 blocked parameters, 53 singleton targets were unsupported and
+267 had no matching inheritance route. No matching super site. One
+inherited self call had a second possible input with an unknown leaf.
+No new row or incorrect type found. Graph and witness unchanged at
+306, 382 below the optimistic 688. All 999 tests passed.
+
+Next compare 120 blocked fields (free ceiling 484) with 118 returns
+containing blocks (483). Try verifying the dispatch of writer methods
+per concrete host before combining assigned values, retaining alias,
+dynamic write and missing initialization barriers. The block alternative
+needs complete yield and nonlocal control coverage.
