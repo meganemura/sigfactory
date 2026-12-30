@@ -13063,3 +13063,23 @@ For the next exploratory round, 61 paid indexed parameter dispatch
 checks remain. Test whether the same call and destination can be proved
 across sibling formal parameters, retaining caller coverage and every
 unresolved origin. Equal argument types alone do not identify a call.
+
+### 140 — Sibling formal dispatch (exploratory)
+
+Of 61 paid indexed formal dispatch reviews, 49 destinations had only
+one paid formal and two had two. For the latter four rows, reconstruct
+the sole lexical call to the same destination, match each positional
+operand to an unchanged caller parameter, and reject shadowing, extra
+origins or nested dispatch. One paid check per call still has to confirm
+its destination and complete caller coverage. Keep every operand premise.
+Previously four charges, now two, the maximum saving for these pairs.
+All 336 target IDs retained at cost 390 (180 reviews, 77 external,
+129 slots and four definition assumptions). Seven proofs depended on
+the shared reviews. Each of 17 individual decision withdrawals broke
+the corresponding proof. No change in concrete or symbolic counts.
+
+Next compare missing call results (236, ceiling 622), missing receivers
+(108, 493), and local or unknown values (69, 454). For the first,
+recover original graph messages and verify output witnesses across all
+operands before rebuilding a row. A receiver type cannot stand in for
+the output. The other screens risk incomplete host sets or stale locals.
