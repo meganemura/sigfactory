@@ -11596,3 +11596,32 @@ versus checking complete call families (355 blocked parameters, 670).
 Neither screen estimates actual reuse. Try the former in round 70.
 Do not merge unrelated sends by spelling, or discard costs for dispatch,
 inputs or context. Entry families would also need unseen callers covered.
+
+### Product round 70 — shared provider bounds
+
+Across all 415 blocked returns, join normal exits after dispatch and
+charge a symbolic external bound per app and active owner, method side
+and name. This assumes a decision covering all arguments and receivers.
+Use only table-native entries or unique pinned gem bodies, never dispatch
+on that bound, and retain prior gates. New bounds must serve at least two
+different complete rows even after dropping other singleton proposals.
+
+Rejected preliminary 296: a pair shared Kernel raise. A nonreturning
+call cannot supply a value. Reusing ExceptionResults removed the pure
+raise case and left only the normal provider for the mixed case.
+Of 415, four complete proposals remained. Three were new singletons,
+one reused an existing external key but no other selected output used
+that key. Two fee withdrawals each invalidated the new symbolic result.
+There was one displacement, no new concrete type or finite receiver.
+Main stops included definition identity 92, unknown input 56, opaque
+receiver 41 and storage 40. All-free ceiling 734, actual 295, gap 439.
+
+393 charges (216 reviews, 51 external bounds, 121 slots, four A).
+33 base and 262 propagated, 54 concrete and 241 symbolic. Product only
+15, A only 49, both 18, all three 3, A and RBS 4, other conditional 206,
+unconditional zero. 934 tests and 66,576 assertions passed.
+
+Next compare grouping complete entry packets across parameters (355,
+free ceiling 671) with sharing field write coverage (128, 434). Choose
+entry packets. Unseen calls and positional or keyword mismatches must
+remain obligations. Storage would require proving common writer sets.
