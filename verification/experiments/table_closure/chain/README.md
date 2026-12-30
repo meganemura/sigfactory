@@ -10777,3 +10777,29 @@ Next compare the 121 blocked returns with unusable inputs from round
 37 (free ceiling 416), 159 blocked call results (382 at one review)
 and 107 parameter shapes (355 at one review). Projecting away unknown
 union members or erasing element types could invalidate the first.
+
+### Whole-slot transfers at normal exits (round 39)
+
+Run OpaqueResults with the same inputs as NormalResults on round 38
+models. The 121 input stops split into 64 untyped, 43 interface, three
+product, three excluded, three absent and five outside the inventory.
+No void inputs. The 416 estimate was too high for composite product
+types. Relaxing only the three product cases yields 292, and even
+including all 64 untyped inputs for free gives 360.
+
+Combine both sources of value identity under one rule. A complete slot
+can flow to the result even when its class cannot be used for lookup.
+Include the 159 stopped call results (free ceiling 453). After overlap
+there are 189 candidates with a free ceiling of 485. This is a different
+relaxation from one review per call. Preserve gates and require payment
+or a separate proof for every term. A normal memoizing assignment returns
+either a previous truthy value or the value just stored. Both are bounded
+by a field contract covering all stored values. A nonlocal return bypasses
+that argument and needs a separate term. Never infer a receiver class
+from a symbolic term.
+
+Twelve new symbolic proofs (eleven memoizing assignments and a conditional
+call), five displaced, 284 to 291. Each of twelve individual withdrawals
+removed its result. 392 charges including A. The resulting graph has a
+297 ceiling, 326 even if every review gate were free. These ceilings
+are for the current equations and do not bound other methods of inference.

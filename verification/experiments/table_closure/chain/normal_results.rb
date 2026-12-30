@@ -63,6 +63,7 @@ module Chain
       if info.first.to_s.start_with?("/runbox/app/app/")
         found = @targets.fetch(id,[])
         throw :stop,:definition unless found.one? && found[0][2]==info.first && found[0][1].location.start_line==info[1]
+        return product(id) if opaque_source?(id)
         if Graph.exact?(@model.seeds[id])
           @sources << id
           return [@model.seeds[id]]
@@ -99,6 +100,7 @@ module Chain
         return invoke(type.delete_prefix("singleton(::").delete_suffix(")"),true,node,depth)
       end
       value(recv,ctx).uniq.flat_map do |type|
+        throw :stop,:opaque_receiver unless String===type
         next ["nil"] if type=="nil" && node.safe_navigation?
         klass = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(type,type.delete_prefix("::"))
         hosts = type=="bool" ? %w[TrueClass FalseClass] : @hosts.fetch(klass,[])
@@ -106,6 +108,14 @@ module Chain
         @needs << :host_coverage
         hosts.flat_map { |h| invoke(h,false,node,depth) }
       end
+    end
+
+    def opaque_source?(_id) = false
+    def complete?(term) = Graph.exact?(term)
+    def eligible?(_id) = true
+
+    def link(graph,id,term)
+      graph.add(id,:independent_exit,literal:term,requires:@needs.to_a)
     end
 
     def product(id)
@@ -212,7 +222,7 @@ module Chain
       throw :stop,:definition unless lookup(owner,key[1],key.last)==expected
       @needs.merge(%i[fixed_definitions host_coverage])
       types = hosts.uniq.flat_map { |h| summarize(body,key,h,key[1],0) }.uniq
-      throw :stop,:empty if types.empty? || types.any? { |t| !Graph.exact?(t) }
+      throw :stop,:empty if types.empty? || types.any? { |t| !complete?(t) }
       types
     end
 
@@ -222,12 +232,13 @@ module Chain
       graph.rows.merge!(model.graph.rows)
       model.targets.grep(/^m:/).each do |id|
         next if model.missing.include?(id) || !model.requirements.fetch(id).empty?
+        next unless eligible?(id)
         status = catch(:stop) { proof(id) }
         audit[id] = status
         next unless Array===status
         contracts[id] = @used.to_a
         graph.rows[id] = graph.rows.fetch(id,[]).select { |e| e.kind==:gate }
-        status.each { |t| graph.add(id,:independent_exit,literal:t,requires:@needs.to_a) }
+        status.each { |t| link(graph,id,t) }
         @sources.each { |s| graph.add(id,:receiver_evidence,source:s) }
       end
       copy = model.dup
