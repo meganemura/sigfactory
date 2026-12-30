@@ -331,6 +331,8 @@ module Chain
                   :no_write
                 end
               end
+              origin = Prism::LocalVariableReadNode === recv ? @locals[recv.name]&.value : recv
+              (@argument_origins ||= {})[id] = [origin.location.start_offset,origin.location.end_offset] if Prism::CallNode === origin
               types = if !recv || Prism::SelfNode === recv
                         throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
                         Set[@key[1] ? "singleton(#{@key.first})" : @key.first]

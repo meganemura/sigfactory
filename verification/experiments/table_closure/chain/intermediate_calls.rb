@@ -214,6 +214,36 @@ module Chain
       true
     end
 
+    # Evaluate only the receiver class of each normal app exit. A returned
+    # self refers to the actual receiver, including inherited methods.
+    def app_receiver_exits(type,call)
+      dest,bindings = indexed_target(type,call,@locations)
+      throw :unknown unless dest
+      d = defs.fetch(dest).first
+      throw :unknown unless Prism::StatementsNode === d.body
+      nodes = ResponseRoute.nodes(d)
+      throw :unknown if nodes.any? do |n|
+        (n != d && %i[def_node class_node module_node singleton_class_node block_node lambda_node
+          rescue_node ensure_node retry_node break_node redo_node].include?(n.type)) ||
+          (Prism::CallNode === n && %i[binding eval local_variable_set instance_eval].include?(n.name))
+      end
+      writes = nodes.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
+      paths = (nodes.grep(Prism::ReturnNode) + [d.body]).flat_map { |n| alternatives(n) }
+      paths.flat_map { |n| transfer_leaves(n,writes,d.body) }.reduce(Set.new) do |out,leaf|
+        case leaf
+        when nil then out | ["nil"]
+        when Prism::SelfNode then out | [type]
+        when Prism::ArrayNode then out | ["::Array"]
+        when Prism::HashNode then out | ["::Hash"]
+        when Prism::LocalVariableReadNode
+          mode,arg = bindings[leaf.name]
+          throw :unknown unless mode == :actual && leaf.depth.zero? && !writes.key?(leaf.name)
+          out | receiver_values(arg)
+        else out | [seed(leaf,dest) || throw(:unknown)]
+        end
+      end
+    end
+
     def receiver_values(node)
 
       needs,signatures = @needs.dup,@signatures.dup
@@ -263,6 +293,12 @@ module Chain
         name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
         name = {"nil"=>"NilClass","true"=>"TrueClass","false"=>"FalseClass"}.fetch(name,name)
         owner,eigen,info = lookup(name,type.start_with?("singleton("),node.name.to_s)
+        if Array === info && info.first.to_s.start_with?("/runbox/app/")
+          checks[offset] = :app
+          result.merge(app_receiver_exits(type,node))
+          @needs.merge(%i[body_identity ordinary_control exit_coverage])
+          next
+        end
         answer = if info == 0
                    checks[offset] = :core
                    @rbs.resolve(owner,eigen,node.name.to_s,args.size,actual,receiver: type,keywords: keys,intermediate: :dispatch)

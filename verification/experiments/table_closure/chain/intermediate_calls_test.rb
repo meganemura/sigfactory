@@ -179,4 +179,24 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil check.call("@a = external")
     end
   end
+
+  def test_mixed_app_exits
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    check = lambda do |body,late = Set.new|
+      table = {"constants"=>["Shop"],"modules"=>{
+        "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"wrap"=>["/runbox/app/shop.rb",2,"wrap"]}},
+        "Array"=>{"objects"=>["Array"],"methods"=>{"size"=>0}},
+        "String"=>{"objects"=>["String"],"methods"=>{"size"=>0}}}}
+      tree = Prism.parse("class Shop\n def wrap(x); #{body}; end\n def run; wrap([]).size; end\nend")
+      assert tree.success?
+      graph = Chain::Graph.new
+      graph.add("m:::Shop#run",:return,stop: :receiver)
+      scan = Chain::IntermediateCalls.new(table,late)
+      scan.apply([graph],tree.value,[[5,"/shop.rb",0]],core).first.close["m:::Shop#run"]&.type
+    end
+    assert_equal "::Integer",check.call('return x if flag; "ok"')
+    assert_nil check.call('return x if flag; external')
+    assert_nil check.call('x = external; return x if flag; "ok"')
+    assert_nil check.call('return x if flag; "ok"',Set[["Shop","wrap"]])
+  end
 end

@@ -9814,3 +9814,15 @@ calls, 52 implicit receivers and 40 field reads. Only 25 were local reads
 without a write. Graphs, labels and decisions remained unchanged (1,358
 with A, 14 signatures). Next target the 88 direct or local call results,
 preserving all possible result classes at intermediate dispatch.
+
+### 582 — Receiver classes across mixed app exits
+
+For indexed app calls with matching arguments, recover dispatch-only
+classes from all normal exits. Follow dominating writes, preserve actual
+self, and evaluate unwritten formals in the caller. Reject incomplete
+branches and late definitions. Of 88 parameter barriers involving a call
+result, 36 lacked the inner receiver, 32 stopped at app dispatch or
+body checks, 11 at unsigned gem bodies and nine at lookup. All four
+graphs, decisions and labels were unchanged (1,358 with A, 14 signatures).
+Defer these small subgroups. Next address the 52 implicit receivers
+without assuming that a module determines self.
