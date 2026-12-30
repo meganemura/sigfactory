@@ -39,8 +39,9 @@ module Sigfactory
     # What `URI.parse` and `URI.join` give: a class for each scheme, of which
     # only the web's answers `request_uri` or `origin`. A test that parses
     # another address raises there too. A name no web address answers stays
-    # refused.
-    ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic)` does not have method `([^`]+)`/ #: Regexp
+    # refused. A value with no type that `is_a?(URI)` asked is `::URI` for the
+    # checker, the module that each of these classes mixes in.
+    ADDRESS = /\AType `(?:\([^`]*::URI::HTTP\b[^`]*\)|::URI::Generic|::URI)` does not have method `([^`]+)`/ #: Regexp
 
     NEEDED = /\ACannot pass a value of type `(?=[^`]*(?:\| nil\)|\(nil \|))\([^`]*\)` as an argument of type `(::Sigfactory::_Needs_\w+)`/ #: Regexp
 
@@ -62,6 +63,13 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def self.may?(diagnostic) = diagnostic.path.match?(%r{\A(?:test|spec)/}) && !diagnostic.path.include?("/previews/") && [REFUSED, ADDRESS, NEEDED].any? { _1.match?(diagnostic.message) }
+
+    # Whether the refusal is of a newer kind, which the caller has the checker
+    # read in a second reading alone: what the text brings for one keeps every
+    # other refusal of the test, and that must not cost what the first settles.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.newer?(diagnostic) = diagnostic.message.start_with?("Type `::URI` ")
 
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]

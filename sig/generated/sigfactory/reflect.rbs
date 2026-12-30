@@ -104,6 +104,18 @@ module Sigfactory
   # : () -> bool?
   def self.check_db: () -> bool?
 
+  # Where the check of the migrations starts: sigfactory check lists what it
+  # finds in the migrations after this version, and only counts what it finds
+  # in the ones up to it. sigfactory reads the number from the text of
+  # config/sigfactory.rb, not from this call, so the call only checks that it
+  # is one:
+  #
+  #   Sigfactory.check_migrations_after = 20250101000000
+  #
+  # @rbs version: untyped
+  # : (untyped) -> void
+  def self.check_migrations_after=: (untyped) -> void
+
   self.@check_scripts: bool
 
   # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -313,12 +325,21 @@ module Sigfactory
     # no lib file of a gem in the app's bundle, one of Rails, and one whose
     # require raises bring none. Each require runs in a child process of its
     # own that cannot reach a database, so what one brings is not taken for
-    # another's.
+    # another's. One that asks where a name stands is answered here.
     # @rbs features: Array[String]
     # @rbs reader: Namespaces
     # @rbs missing: Array[Hash[String, untyped]]
     # : (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
     def self.required_constants: (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+
+    # Whether Ruby finds a name of two parts or more at the top from a body
+    # that is written with a compact name: `Robot::CallJob in Customer::Robot`
+    # gives `Robot::CallJob` where no body around it has a Robot, and neither
+    # has anything that the innermost one descends from or mixes in. Ruby looks
+    # a bare name up so, private constants and modules with no name included.
+    # @rbs question: String
+    # : (String) -> Array[String]
+    def self.at_the_top: (String) -> Array[String]
 
     # How the app's Rake files run, as asked: the feature that Rake's
     # command requires is required, where it is a lib file of a gem in the

@@ -43,6 +43,11 @@ module Sigfactory
   # because it may run without this one. A second assignment leaves the
   # constant there, so only what takes it away or hides it counts against it.
   #
+  # So is a constant that the body of a `class << self` writes, for the code
+  # of that body: no signature can declare it, since it belongs to the
+  # singleton class. The code around the body does not find it, so a read
+  # there keeps its finding.
+  #
   # It is pure: the texts, the facts, and a diagnostic in. It knows Prism
   # and nothing of Steep or files.
   class RequiredConstants
@@ -309,9 +314,30 @@ module Sigfactory
       names = {} #: Hash[[Integer, Integer], String]
       program = Trees.parse(text).value
       written(program, names) unless requires.empty?
-      [requires, names, own(program)]
+      [requires, names, own(program).merge(singletons(program))]
     end
 
+    # The same as own for the body of each `class << self`, where Ruby looks
+    # before it looks in the class. A def above the constant keeps its
+    # finding, since the value of the constant, or a line between, may call it.
+    # @rbs node: Prism::Node
+    # @rbs found: Hash[[Integer, Integer], String]
+    #: (Prism::Node, ?Hash[[Integer, Integer], String]) -> Hash[[Integer, Integer], String]
+    def singletons(node, found = {})
+      body = node.body if node.is_a?(Prism::SingletonClassNode)
+      if body.is_a?(Prism::StatementsNode)
+        body.body.each_with_index do |statement, index|
+          targets(statement).each do |name, place|
+            found[[place.start_line, place.start_character_column]] = name
+            body.body.drop(index + 1).each do |one|
+              alone(one) { |read| found[[read.location.start_line, read.location.start_character_column]] = name if read.is_a?(Prism::ConstantReadNode) && read.name.to_s == name }
+            end
+          end
+        end
+      end
+      node.compact_child_nodes.each { singletons(_1, found) }
+      found
+    end
     # Each place where the file writes a constant at its top, and each below
     # that reads it alone, with the name.
     # @rbs program: Prism::ProgramNode

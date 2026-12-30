@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `link.origin` or `link.path` in a test behind `link.is_a?(URI)` where nothing else gives `link` a type. The checker knows only the module there. A misspelled name keeps its finding.

@@ -49,6 +49,15 @@ module Sigfactory
     # : (String?) -> Array[[Integer, String]]
     def self.withdrawn: (String?) -> Array[[ Integer, String ]]
 
+    # The version of `Sigfactory.check_migrations_after`, or nil where the
+    # config sets none. It changes only what the check lists, so it is read
+    # from the text and is no fact of the app. It must be a number written at
+    # the top of the file: anywhere else, only a run of the config says
+    # whether the line counts.
+    # @rbs text: String?
+    # : (String?) -> Integer?
+    def self.migrations_after: (String?) -> Integer?
+
     # Of the standard libraries asked about, the ones the project can call:
     # one that a checked file requires by a literal name, and one that is a
     # gem of the lock. A feature's name is every folder above its file and

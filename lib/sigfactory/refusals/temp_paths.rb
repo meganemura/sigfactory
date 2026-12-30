@@ -60,7 +60,7 @@ module Sigfactory
       all = ways(@program, [])
       all.filter_map do |way|
         call = way.last
-        next unless call.is_a?(Prism::CallNode) && call.name == :path && call.arguments.nil? && call.block.nil? && !call.safe_navigation?
+        next unless call.is_a?(Prism::CallNode) && call.name == asked && call.arguments.nil? && call.block.nil? && !call.safe_navigation?
 
         file = call.receiver
         next unless file.is_a?(Prism::LocalVariableReadNode)
@@ -75,6 +75,10 @@ module Sigfactory
     SCOPES = [Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
 
     private
+
+    # The method that gives what may be nil.
+    #: () -> Symbol
+    def asked = :path
 
     # Each node, with the ones around it.
     # @rbs node: Prism::Node
@@ -138,23 +142,40 @@ module Sigfactory
         return node.location.end_offset
       end
       # `Tempfile.open("report") { |file| … }`
-      return unless node.is_a?(Prism::RequiredParameterNode)
+      node.location.end_offset if yielded?(way) { _1.name == :open && CLASSES.include?(_1.receiver&.slice) }
+    end
 
-      block = way.rindex { _1.is_a?(Prism::BlockNode) } or return
+    # Whether the node is the first parameter of the block of such a call.
+    # @rbs way: Array[Prism::Node]
+    # @rbs &made: (Prism::CallNode) -> boolish
+    #: (Array[Prism::Node]) { (Prism::CallNode) -> boolish } -> bool
+    def yielded?(way, &made)
+      node = way.fetch(-1)
+      return false unless node.is_a?(Prism::RequiredParameterNode)
+
+      block = way.rindex { _1.is_a?(Prism::BlockNode) } or return false
       call = way[block - 1]
       parameters = way[block + 2]
-      return unless call.is_a?(Prism::CallNode) && call.name == :open && CLASSES.include?(call.receiver&.slice)
+      return false unless call.is_a?(Prism::CallNode) && yield(call)
 
-      node.location.end_offset if parameters.is_a?(Prism::ParametersNode) && parameters.requireds.first.equal?(node) && way.size == block + 4
+      parameters.is_a?(Prism::ParametersNode) && parameters.requireds.first.equal?(node) && way.size == block + 4
     end
 
     # Whether the read of the local leaves the file where it is.
     # @rbs way: Array[Prism::Node]
     #: (Array[Prism::Node]) -> bool
     def keeps?(way)
-      read, call, above = way[-1], way[-2], way[-3]
+      read, call = way[-1], way[-2]
       return KEEPS.include?(call.name) && (call.name != :close || call.arguments.nil?) if call.is_a?(Prism::CallNode) && read.equal?(call.receiver)
 
+      copied?(way)
+    end
+
+    # Whether the read of the local hands it to a call that copies it.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def copied?(way)
+      call, above = way[-2], way[-3]
       call.is_a?(Prism::ArgumentsNode) && above.is_a?(Prism::CallNode) && COPIES.include?(above.name) && HANDS.include?(above.receiver&.slice)
     end
   end

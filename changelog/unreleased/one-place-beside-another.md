@@ -1,0 +1,1 @@
+- `sigfactory check` leaves out a refusal that the code answers for also where another place of the same method, once it is read without its nil, brings a refusal of its own. Before, that one kept all the others of the method.
