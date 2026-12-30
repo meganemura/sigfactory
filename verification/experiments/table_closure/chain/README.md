@@ -9618,3 +9618,15 @@ spans, 301 had another call as input. Counts cannot be compared with the
 previous start-only offsets. Three container extensions since 563 have
 produced no new scored type. Move to non-container intermediate call
 results, retaining unknowns for incomplete signatures.
+
+### 567 — Non-container RBS intermediate dispatch
+
+Walk optional and union return nodes in the retry path and allow named
+singleton objects, Set and Proc as dispatch inputs. Keep all alternatives,
+reject unknown members and retain the original scored selector. No graph,
+decision or label changes across four apps (1,356 with A, 14 signatures).
+Among 301 calls waiting on another call, the immediate inner retry stopped
+at a receiver in 162, an unsigned gem body in 105, lookup in 31, core in
+one and outside retry coverage in two. These are outer spans, not distinct
+definitions. Next target the 105 gem-body cases with all-exit nominal
+proofs, without adding contracts for unavailable signatures.

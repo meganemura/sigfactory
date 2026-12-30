@@ -85,4 +85,16 @@ class IntermediateCallsTest < Minitest::Test
     assert_nil run.call("take([])","x.first")
     assert_nil run.call("take([])","x = external; x.size")
   end
+
+  def test_dispatch_contract_union
+    choose = lambda do |result,mode = :dispatch|
+      type = RBS::Parser.parse_method_type("() -> (#{result})")
+      Chain::FixedContracts.allocate.select([type],0,intermediate: mode)&.first
+    end
+    assert_equal Set["singleton(::Shop)","::Set","nil"],choose.call("singleton(::Shop) | ::Set[::String]?")
+    assert_nil choose.call("singleton(::Shop) | ::Set[::String]?",false)
+    assert_nil choose.call("singleton(::Shop) | ::Set[untyped]")
+    assert_nil choose.call("singleton(::Shop) | ::Object")
+    assert_nil choose.call("singleton(::Shop) | unknown")
+  end
 end

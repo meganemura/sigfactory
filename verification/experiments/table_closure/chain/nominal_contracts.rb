@@ -87,6 +87,24 @@ module Chain
       @builder = RBS::DefinitionBuilder.new(env: @env)
     end
 
+    # Only the dispatch retry can consume these names. Never give an
+    # erased generic or a class object to the scored label selector.
+    def dispatch_members(type)
+      case type
+      when RBS::Types::Union then type.types.flat_map { |t| dispatch_members(t) }
+      when RBS::Types::Optional then dispatch_members(type.type) + ["nil"]
+      when RBS::Types::ClassInstance
+        return [type.name.to_s] if %w[::Array ::Hash ::Set].include?(type.name.to_s)
+        [type.to_s]
+      else [type.to_s]
+      end
+    end
+
+    def dispatch_name?(value)
+      %w[::Set ::Proc].include?(value) ||
+        value&.match?(/\Asingleton\(::[A-Z]\w*(?:::[A-Z]\w*)*\)\z/)
+    end
+
     def select(types,argc,actual = [],keywords: [],block: false,receiver: nil,intermediate: false)
       return unless types.all? { |m| RBS::Types::Function === m.type }
       matches = types.select do |m|
@@ -108,6 +126,7 @@ module Chain
       return if matches.empty? || matches.any? { |m| m.to_s.match?(/\buntyped\b/) }
       values = matches.flat_map do |m|
         result = m.type.return_type
+        next dispatch_members(result) if intermediate == :dispatch
         if intermediate && RBS::Types::ClassInstance === result && %w[::Array ::Hash].include?(result.name.to_s)
           next [result.name.to_s]
         end
@@ -116,7 +135,10 @@ module Chain
         end
       end
       values.map! { |value| value == "self" ? receiver : value }
-      return unless values.all? { |value| Graph.exact?(value) || (intermediate && %w[::Array ::Hash].include?(value)) }
+      return unless values.all? do |value|
+        Graph.exact?(value) || (intermediate && %w[::Array ::Hash].include?(value)) ||
+          (intermediate == :dispatch && dispatch_name?(value))
+      end
       [values.to_set,matches.map(&:to_s)]
     end
 

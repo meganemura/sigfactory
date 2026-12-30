@@ -4,7 +4,7 @@ require_relative "complete_exits"
 
 module Chain
   class IntermediateCalls < CompleteExits
-    attr_reader :intermediate_checks, :receiver_inputs
+    attr_reader :inner_spans, :intermediate_checks, :receiver_inputs
 
     def gem_container(info,call)
       pair = @rbs.pinned_source(info.first)
@@ -72,6 +72,10 @@ module Chain
       checks = (@intermediate_checks ||= {})
       offset = [node.location.start_offset,node.location.end_offset]
       checks[offset] = :receiver
+      if Prism::CallNode === node.receiver
+        loc = node.receiver.location
+        (@inner_spans ||= {})[offset] = [loc.start_offset,loc.end_offset]
+      end
       (@receiver_inputs ||= {})[offset] = node.receiver&.type || :implicit
       types = if !node.receiver || Prism::SelfNode === node.receiver
                 throw :unknown unless @key && @modules.dig(@key.first.delete_prefix("::"),"class")
@@ -92,10 +96,10 @@ module Chain
         owner,eigen,info = lookup(name,type.start_with?("singleton("),node.name.to_s)
         answer = if info == 0
                    checks[offset] = :core
-                   @rbs.resolve(owner,eigen,node.name.to_s,args.size,actual,receiver: type,keywords: keys,intermediate: true)
+                   @rbs.resolve(owner,eigen,node.name.to_s,args.size,actual,receiver: type,keywords: keys,intermediate: :dispatch)
                  elsif Array === info && info[2] == node.name.to_s && info.first.to_s.start_with?("/runbox/gems/")
                    checks[offset] = :gem
-                   @rbs.gem_contract(info.first,owner,eigen,info[2],actual: actual,receiver: type,keywords: keys,intermediate: true)
+                   @rbs.gem_contract(info.first,owner,eigen,info[2],actual: actual,receiver: type,keywords: keys,intermediate: :dispatch)
                  end
         if answer == :no_signature_files
           checks[offset] = :gem_body
@@ -111,7 +115,7 @@ module Chain
         result.merge(answer.first)
         @signatures |= answer.last
       end
-      throw :unknown unless result.intersect?(Set["::Array","::Hash"])
+      throw :unknown if result.empty?
       checks[offset] = :resolved
       @needs << :fixed_definitions
       result
