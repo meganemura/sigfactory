@@ -14,13 +14,13 @@ module Sigfactory
   # lists what has no type for it. A misspelled method on the list itself is
   # a refusal of its own.
   #
-  # One use is a mistake: to ask the literal for an element and call a method
-  # on the nil that it gives, as `[].max + 1` does. The checker says no more
-  # than its request there, so that one stays, in words that name the nil
-  # where the caller knows what nil answers.
+  # One use may be a mistake: to ask the literal for an element and call a
+  # method on the nil that it gives, as `[].max + 1` does. The checker says no
+  # more than its request there, so that one stays as it is. It says nothing
+  # of nil, since a library that only a test loads may give nil the method.
   #
-  # It is pure: a text, a diagnostic, and what nil answers in, what is left of
-  # the diagnostic out. It knows Prism and nothing of Steep or files.
+  # It is pure: a text and a diagnostic in, whether it names no mistake out.
+  # It knows Prism and nothing of Steep or files.
   module EmptyLiterals
     ID: String
 
@@ -38,20 +38,17 @@ module Sigfactory
     KEYS: Hash[Class, Array[Class]]
 
     # The methods that nil has in Ruby itself.
-    RUBY: Set[Symbol]
+    ANSWERED: Set[Symbol]
 
-    # The diagnostic, or nil for a request that names no mistake. The names
-    # that nil answers are the booted app's, or nil where nothing booted: a
-    # library may give nil more methods then, so the request stays as it is.
+    # Whether the diagnostic is a request that names no mistake.
     # @rbs diagnostic: Diagnostic
-    # @rbs answers: Set[Symbol]?
-    # @rbs defines: ^(String) -> bool -- whether a text may define the name
     # @rbs &text: (String) -> String?
-    # : (Diagnostic, answers: Set[Symbol]?, defines: ^(String) -> bool) { (String) -> String? } -> Diagnostic?
-    def self.left: (Diagnostic, answers: Set[Symbol]?, defines: ^(String) -> bool) { (String) -> String? } -> Diagnostic?
+    # : (Diagnostic) { (String) -> String? } -> bool
+    def self.runs?: (Diagnostic) { (String) -> String? } -> bool
 
     # The empty literal at the place of the diagnostic, and the two nodes
-    # around it.
+    # around it. It walks the whole tree, since the body of a heredoc stands
+    # outside the place of the node that holds it.
     # @rbs tree: Prism::Node
     # @rbs diagnostic: Diagnostic
     # : (Prism::Node, Diagnostic) -> Array[Prism::Node]
@@ -67,10 +64,5 @@ module Sigfactory
     # @rbs read: Prism::CallNode
     # : (Prism::Node, Prism::CallNode) -> bool
     def self.gives_nil?: (Prism::Node, Prism::CallNode) -> bool
-
-    # @rbs location: Prism::Location
-    # @rbs diagnostic: Diagnostic
-    # : (Prism::Location, Diagnostic) -> bool
-    def self.holds?: (Prism::Location, Diagnostic) -> bool
   end
 end

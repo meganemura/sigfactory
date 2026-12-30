@@ -40,7 +40,7 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 | `types_from_bodies` | The lines with `infer_types` on. The key keeps the switch's old name, so the history stays one line |
 
 The ledger (`verification/targets/ledger.rb`) names places of the application, so it is kept in private. The daily run does not read it, and these keys are null there with the reason; a run by hand gives the counts.
-Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. `check` leaves such a request out since it names no mistake, so only the verdicts of older runs hold one.
+Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. `check` leaves such a request out where it names no mistake, so most verdicts of that kind are of older runs.
 A place keeps its verdict while its file, its diagnostic, its column from the first non-blank character, and the text of its line and the lines on each side stay the same; the line number is not part of it.
 So a line that moved keeps its verdict, and a place whose code changed is `ungraded` until someone grades it again.
 A place in a template at line 0, whose line the template's handler did not give, stands on the text of the whole file.

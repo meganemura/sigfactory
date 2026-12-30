@@ -2289,29 +2289,7 @@ module Sigfactory
       ensure
         @page_texts = {}
       end
-      without_empty_literals(project, facts, (found + hints).reject { |row,| KeptInMemory.wider?(row.message) })
-    end
-
-    # The diagnostics without the requests for the type of an empty list or
-    # hash (EmptyLiterals). It comes last: the words it puts on a row name a
-    # nil, and the passes before it would take that for one a test rules out.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_empty_literals(project, facts, checked)
-      # A method of the app's own class is none of nil's.
-      classes = facts.namespaces.select { _1.kind == "class" }.to_set(&:name) - %w[Array BasicObject Hash NilClass Object]
-      definitions = nil #: Array[Redefined::Definition]?
-      defines = lambda do |name|
-        found = (definitions ||= Redefined.definitions(@workspace.other_texts([]).merge(ruby_texts(project))))
-        found.any? { |one| ClosedWorld.gives?(one, name) && !((owners = one.owners) && owners.any? && owners.all? { classes.include?(_1) }) }
-      end #: ^(String) -> bool
-      answers = facts.nil_answers&.to_set(&:to_sym)
-      checked.filter_map do |diagnostic, at|
-        left = EmptyLiterals.left(diagnostic, answers:, defines:) { text_of(_1) }
-        [left, at] if left #: [Diagnostic, (Call | Read)?]?
-      end
+      (found + hints).reject { |row,| KeptInMemory.wider?(row.message) || EmptyLiterals.runs?(row) { text_of(_1) } }
     end
 
     # A setup lookup can tell the checker what an instance variable
