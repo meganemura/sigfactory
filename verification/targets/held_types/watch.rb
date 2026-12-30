@@ -52,13 +52,16 @@ module HeldTypes
   KEYS = Hash.instance_method(:size)
   FROM = Range.instance_method(:begin)
   TO = Range.instance_method(:end)
+  BY_ID = Hash.instance_method(:compare_by_identity?)
+  LIST = Hash.instance_method(:to_a)
+  METHOD = Kernel.instance_method(:method)
+  SPELLED = [String, Symbol, Integer, TrueClass, FalseClass].to_h { [_1.name, _1.instance_method(:to_s)] }
 
   # Whether a value is of a type: :yes, :no, or :part where what could be
   # asked holds and something was left open (`untyped` inside, an empty list,
   # a class that only RBS has).
   module Judge
     WORST = { yes: 0, part: 1, no: 2 }.freeze
-    @consts = {}
 
     class << self
       def ask(value, type, me)
@@ -72,7 +75,7 @@ module HeldTypes
         when "instance" then yes(IS.bind_call(Module === me ? me : CLASS.bind_call(me), value))
         when "or" then type[1].map { ask(value, _1, me) }.min_by { WORST[_1] }
         when "and" then all(type[1].map { ask(value, _1, me) })
-        when "literal" then yes(NAME.bind_call(CLASS.bind_call(value)) == type[1] && value.to_s == type[2])
+        when "literal" then yes(NAME.bind_call(CLASS.bind_call(value)) == type[1] && SPELLED.fetch(type[1]).bind_call(value) == type[2])
         when "proc" then IS.bind_call(Proc, value) ? :part : :no
         when "tuple" then IS.bind_call(Array, value) && SIZE.bind_call(value) == type[1].size ? all(type[1].each_with_index.map { |t, i| ask(AT.bind_call(value, i), t, me) }) : :no
         when "record" then record(value, type[1], me)
@@ -84,12 +87,9 @@ module HeldTypes
 
       def key(kind, name) = kind == "Symbol" ? name.to_sym : (kind == "Integer" ? name.to_i : name)
 
-      # The class a name stands for now; :late for one that is not loaded, so
+      # The class a name stands for now, asked each time since code may be loaded again; :late for one that is not loaded, so
       # that no value is of it, and nil for one that is in RBS alone.
       def const(name)
-        found = @consts[name]
-        return found if found
-
         scope = Object
         name.delete_prefix("::").split("::").each do |part|
           return nil unless Module === scope && DEFINED.bind_call(scope, part, Object.equal?(scope))
@@ -97,7 +97,7 @@ module HeldTypes
 
           scope = GET.bind_call(scope, part, Object.equal?(scope))
         end
-        Module === scope ? @consts[name] = scope : nil
+        Module === scope ? scope : nil
       rescue NameError
         nil
       end
@@ -111,10 +111,10 @@ module HeldTypes
         return :no unless IS.bind_call(Hash, value)
 
         seen = 0
-        plain = Hash.equal?(CLASS.bind_call(value))
+        plain = Hash.equal?(CLASS.bind_call(value)) && !BY_ID.bind_call(value)
         asked = fields.map do |kind, name, type, required|
           key = key(kind, name)
-          # A class below Hash may keep its keys in another form.
+          # A class below Hash may keep its keys in another form, and one by identity finds no equal key.
           next (plain ? (required ? :no : :yes) : :part) unless KEY.bind_call(value, key)
 
           seen += 1
@@ -233,16 +233,19 @@ module HeldTypes
         return type[1].any? { fake?(value, _1, me) } if type[0] == "or"
 
         inside = case NAME.bind_call(CLASS.bind_call(value))
-                 when "Array" then type[0] == "tuple" ? (value.zip(type[1]) if value.size == type[1].size) : (value.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
-                 when "Set" then value.map { [_1, type[2][0]] } if type[1] == "::Set" && type[2][0]
+                 when "Array"
+                   # A splat reads the list with no call of its methods.
+                   list = [*value]
+                   type[0] == "tuple" ? (list.zip(type[1]) if list.size == type[1].size) : (list.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
+                 when "Set" then Set.instance_method(:to_a).bind_call(value).map { [_1, type[2][0]] } if type[1] == "::Set" && type[2][0]
                  when "Hash"
                    if type[0] == "record"
                      fields = type[1].map { |kind, name, of, required| [Judge.key(kind, name), of, required] }
                      # A key that is missing is no work of a test's object.
-                     return false if fields.any? { |key, _, required| required && !value.key?(key) }
+                     return false if fields.any? { |key, _, required| required && !KEY.bind_call(value, key) }
 
-                     fields.filter_map { |key, of, _| [value[key], of] if value.key?(key) }
-                   elsif type[1] == "::Hash" && type[2].size == 2 then value.flat_map { |key, held| [[key, type[2][0]], [held, type[2][1]]] }
+                     fields.filter_map { |key, of, _| [FETCH.bind_call(value, key), of] if KEY.bind_call(value, key) }
+                   elsif type[1] == "::Hash" && type[2].size == 2 then LIST.bind_call(value).flat_map { |key, held| [[key, type[2][0]], [held, type[2][1]]] }
                    end
                  end
         return double?(value) unless inside
@@ -272,7 +275,7 @@ module HeldTypes
         return "singleton(#{NAME.bind_call(value)})" if Module === value
         return NAME.bind_call(klass) || "anonymous < #{NAME.bind_call(SUPERCLASS.bind_call(klass))}" unless depth < 2 && (klass.equal?(Array) || klass.equal?(Hash))
 
-        inside = (klass.equal?(Array) ? value.first(20) : value.first(20).flatten(1)).map { shape(_1, depth + 1) }.uniq.sort.join(" | ")
+        inside = (klass.equal?(Array) ? [*value].first(20) : LIST.bind_call(value).first(20).flatten(1)).map { shape(_1, depth + 1) }.uniq.sort.join(" | ")
         "#{klass}[#{inside}]"
       end
 
@@ -282,7 +285,7 @@ module HeldTypes
       def double?(value)
         klass = Module === value ? value : CLASS.bind_call(value)
         name = NAME.bind_call(klass)
-        return true if name&.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)/)
+        return true if name&.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)(::|\z)/)
 
         # A class of the app that a test opens too has methods from both.
         places = [(Object.const_source_location(name) if name), *BODIES.bind_call(klass, false).map { BODY.bind_call(klass, _1).source_location }].compact
@@ -294,6 +297,8 @@ module HeldTypes
   end
 
   module Trace
+    # What another thread sends waits until the watcher is done, so that no rescue here takes it.
+    LATER = { Exception => :never }.freeze
     @files = {}
     @owners = {}.compare_by_identity
     @variables = {}.compare_by_identity
@@ -511,18 +516,27 @@ module HeldTypes
 
       def start
         TracePoint.new(:call, :return, :raise, :rescue, :class) do |tp|
-          case tp.event
-          when :class then opened(tp.self) unless SINGLETON.bind_call(tp.self)
-          when :raise then raised(tp.raised_exception)
-          when :rescue then rescued(tp.raised_exception)
-          else
-            next unless own?(tp.path) && tp.defined_class
-
-            tp.event == :call ? called(tp) : returned(tp)
-          end
-        rescue StandardError => e
-          Tally.trouble(e)
+          Thread.handle_interrupt(LATER) { seen(tp) }
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          # Only what another thread sent, as a timeout does, comes out of there.
+          # Ruby traces no raise in here, so it is told where it goes on.
+          raised(e)
+          raise
         end.enable
+      end
+
+      def seen(tp)
+        case tp.event
+        when :class then opened(tp.self) unless SINGLETON.bind_call(tp.self)
+        when :raise then raised(tp.raised_exception)
+        when :rescue then rescued(tp.raised_exception)
+        else
+          return unless own?(tp.path) && tp.defined_class
+
+          tp.event == :call ? called(tp) : returned(tp)
+        end
+      rescue StandardError => e
+        Tally.trouble(e)
       end
     end
   end
@@ -530,7 +544,7 @@ module HeldTypes
   # The test that runs now, by its file and name.
   module Runs
     def run(...)
-      file = method(name).source_location&.first.to_s
+      file = METHOD.bind_call(self, name).source_location&.first.to_s
       Tally.tests!
       Tally.test = "#{file.delete_prefix(ROOT)} #{name}"
       super

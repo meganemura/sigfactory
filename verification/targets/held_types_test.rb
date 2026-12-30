@@ -1002,6 +1002,86 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # A timeout, a class that is loaded again, and a test with a method named as one of Ruby's.
+  LATE = {
+    "app/rate.rb" => <<~'RUBY',
+      class Rate
+        def value = 1
+      end
+    RUBY
+    "app/order.rb" => <<~'RUBY',
+      require "timeout"
+      class Slow < StandardError; end
+      class Poll
+        def tick = 1
+        def turns(most)
+          n = 0
+          n += tick while n < most
+          n
+        end
+        def wait(most) = Timeout.timeout(0.2, Slow) { turns(most) }
+      end
+      class Payment
+        def label(kind) = kind.to_s
+      end
+      class Desk
+        def rate = Rate.new
+      end
+      class Shelf
+        def keep(rate) = @rate = rate
+        def give = @rate
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Slow < ::StandardError
+      end
+      class Poll
+        def tick: () -> ::Integer
+        def turns: (::Integer most) -> ::Integer
+        def wait: (::Integer most) -> ::Integer
+      end
+      class Payment
+        def label: (::Symbol kind) -> ::String
+      end
+      class Rate
+        def value: () -> ::Integer
+      end
+      class Desk
+        def rate: () -> ::Rate
+      end
+      class Shelf
+        @rate: untyped
+        def keep: (untyped rate) -> untyped
+        def give: () -> ::Rate
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      load File.expand_path("../app/rate.rb", __dir__)
+      require_relative "../app/order"
+      class CardTest < Minitest::Test
+        def method = :card
+        def test_label = assert_equal("card", Payment.new.label(method))
+      end
+      class OrderTest < Minitest::Test
+        def test_wait
+          ended = Array.new(3) { Poll.new.wait(600_000) && :came_back rescue :slow }
+          assert_equal [:slow] * 3, ended
+        end
+        def test_loaded_again
+          Desk.new.rate
+          old = Rate.new
+          Object.send(:remove_const, :Rate)
+          load File.expand_path("../app/rate.rb", __dir__)
+          assert_instance_of Rate, Desk.new.rate
+          shelf = Shelf.new
+          shelf.keep(old)
+          refute_kind_of Rate, shelf.give
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -1095,6 +1175,15 @@ class HeldTypesTest < Minitest::Test
 
     assert_equal ["Card#size", "CardApart#size", "Clean#size", "CleanApart#size", "Maker#bag", "Tree#look", "TreeApart#look",
                   *%w[Card CardApart Clean CleanApart Plain PlainApart].map { "variable #{_1} @size" }], broke
+  end
+
+  def test_the_run_goes_on_as_it_would_alone
+    said = places(LATE).transform_values(&:first)
+
+    assert_match(/^tests run: 3; /, @totals)
+    assert_equal %w[held broke held], said.values_at("result Desk#rate", "result Shelf#give", "result Payment#label")
+    assert_includes %w[held partly], said["result Poll#tick"]
+    assert_equal %w[open open], said.values_at("result Poll#turns", "result Poll#wait")
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
