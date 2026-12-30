@@ -46,10 +46,12 @@ module Chain
 
     def provider_ids(terms) = terms.grep(Slot).map(&:id).grep(/^external:/).uniq
 
+    def contract_only? = false
+
     def proof(id)
       terms = super
       ids = provider_ids(terms)
-      throw :stop,:no_bound if ids.empty?
+      throw :stop,:no_bound if ids.empty? && !contract_only?
       proposals[id] = ids
       terms
     end

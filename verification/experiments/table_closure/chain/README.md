@@ -12613,3 +12613,21 @@ Next screen calls whose names lack any explicit indexed app definition
 (399 returns, 776) versus fields (118, 489). Resolve generated and
 library implementations through pinned declaration provenance. A shared
 source line alone cannot identify a generated method or its return.
+
+### Round 117 — pinned declarations at intermediate and terminal calls
+
+Match the active owner, side, name and line against a direct declaration
+in the pinned file. For generated methods support explicit symbol lists
+and an adjacent frozen list of symbols, rejecting unknown options and
+computed names. Identity alone is never a type. Intermediate calls need
+a verified contract or a body proof. Terminal external bounds are charged
+and new ones must be reusable. Contract-only proofs retain RBS evidence.
+
+399 screened returns, 129 attempted pinned declaration lookup. 56 reached
+ordinary definitions and 19 generated declarations. All 75 lacked gem
+signature files. Two single-use proposals rejected. Identical 319 witnesses
+at 393 charges, gap 457 to the free screen 776. No new concrete claims.
+Next compare entry argument reconstruction for invisible calls and
+unsupported formal or actual shapes (198, ceiling 571) with fields
+(118, 489). Callback registration and argument omission need evidence;
+a default alone never bounds an externally supplied argument.
