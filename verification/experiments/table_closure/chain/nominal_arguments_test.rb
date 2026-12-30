@@ -105,10 +105,14 @@ class NominalArgumentsTest < Minitest::Test
     target = "m:::Shop#price"
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
       "methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"],"item"=>["/runbox/app/shop.rb",3,"item"]}}}}
-    check = lambda do |body,late = Set.new|
+    check = lambda do |body,late = Set.new,rootless: false|
       tree = Prism.parse("class Shop\n def price; external; end\n def item; self; end\n def run; #{body}; end\nend").value
       graph = Chain::Graph.new
-      graph.add(id,:return,source: "root",requires: [:free_result])
+      if rootless
+        graph.add(id,:return,stop: :receiver)
+      else
+        graph.add(id,:return,source: "root",requires: [:free_result])
+      end
       2.times { |i| graph.add(id,:gate,source: "review:" + JSON.generate([id,0,i])) }
       graph.add(target,:return,stop: :outside)
       graph.add("m:::Shop#item",:return,literal: "::Shop")
@@ -118,6 +122,9 @@ class NominalArgumentsTest < Minitest::Test
       scan.review_routes.values
     end
     assert_equal [target,target],check.call("x = item; x.price")
+    assert_equal [target,target],check.call("x = item; x.price",rootless: true)
+    assert_empty check.call("x = external; x.price",rootless: true)
+    assert_empty check.call("x = item; x.price",Set[["Shop","price"]],rootless: true)
     assert_equal [target,target],check.call("x = item; y = x.price; audit(y); z = y; z")
     assert_empty check.call("x = item; y = x.price; y = external; y")
     assert_empty check.call("x = item; y = x.price if ok; y")

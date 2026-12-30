@@ -9530,3 +9530,21 @@ and current untyped coverage stayed at 267. Three rounds without a gain
 close caller recovery. Next investigate the method and field producers
 that feed reviews with no established root, keeping the unknown input
 distinct from the receiver of an intermediate call.
+
+### 561 — Reconstruct missing receiver paths at return sites
+
+When a sole return path stops at a receiver with no source, re-evaluate
+the receiver in its indexed lexical context. Require one checked app
+destination across all variants and preserve its return slot as a
+dependency. Never publish the receiver type as the result. Tests retain
+unresolved values and late overrides as barriers.
+
+Of 115 candidates, 18 lacked a supported exit, 96 did not establish a
+usable destination and one linked a class-side constructor wrapper to
+an instance result. The chosen callee return decision supports the
+wrapper. Reselection changes one choice with no lost targets. Both
+slots are currently untyped. This is structural propagation, with no
+new concrete label for comparison. A 406 + 949 = 1355 (1083, 268),
+144 external, 176 slot, 69 review and four A decisions. Twelve signatures.
+Legacy 1300 (1028, 262). Next handle several return paths while requiring
+a proof for every branch.

@@ -6,7 +6,7 @@ module Chain
   class NominalArguments < NominalShortcuts
     attr_reader :barriers, :receiver_shapes
 
-    attr_reader :review_routes
+    attr_reader :review_routes, :rootless_checks
 
     def review_lookup(root,message)
       types = facts[root]
@@ -75,6 +75,7 @@ module Chain
     def apply(row,tree,locations,rbs)
       graph,*rest = super
       @review_routes = {}
+      @rootless_checks = {}
       copy = Graph.new
       copy.rows.merge!(graph.rows)
       defs.each do |key,ds|
@@ -85,18 +86,27 @@ module Chain
         next unless paths.one? && !gates.empty?
         next unless gates.each_with_index.all? { |g,i| g.source == "review:" + JSON.generate([id,0,i]) }
         path = paths.first
-        next unless path.kind == :return && path.requires.include?(:free_result)
+        next unless path.kind == :return
+        rootless = path.stop == :receiver && !path.source && !path.message
+        next unless rootless || path.requires.include?(:free_result)
+        @rootless_checks[id] = :exit if rootless
         call = reviewed_exit(ds.first)
         next unless call
         @needs = Set.new
         @signatures = []
         @rbs = rbs
         @rebound = @contexts.fetch(call)[1]
-        direct = resolve(call,key,locations) unless Prism::LocalVariableReadNode === call.receiver
-        dest, = direct || reviewed_target(call,path,key,locations) || context_target(call,locations)
+        if rootless
+          @rootless_checks[id] = :receiver
+          dest, = context_target(call,locations)
+        else
+          direct = resolve(call,key,locations) unless Prism::LocalVariableReadNode === call.receiver
+          dest, = direct || reviewed_target(call,path,key,locations) || context_target(call,locations)
+        end
         next unless dest
         source = method_id(dest)
         next unless source != id && graph.rows.key?(source)
+        @rootless_checks[id] = :linked if rootless
         # A resolves dispatch, not the result. Depend on the callee slot.
         needs = (path.requires - [:free_result]) | [:fixed_definitions,:body_identity] | @needs.to_a
         copy.rows[id] = [Edge.new(:return,source,nil,nil,needs,nil)]
