@@ -19,7 +19,7 @@ For an interface, a value has to answer each of its methods.
 The rows named `beside` are defs that `stats` does not count, such as the ones in a concern's `class_methods` block.
 The last line counts unions with a member that no value was of. Such a type may be too wide, or the tests may not try that case, so it is no error.
 
-What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range, nor those of a class that inherits from one of these with elements of a named type; the default of a Hash; the values a block is given; the second of two parameters with one name; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
+What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range, nor those of a class that inherits from one of these with elements of a named type; the default of a Hash; the values a block is given; the second of two parameters with one name; the argument of a writer that Ruby makes; and the instance variables of a class itself.
 Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call and return of a method of the object. An object seen with the variable unset, once its `initialize` came back or while another method runs, makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen, and neither is an alias of a reader, or a def that takes the reader's place later in the run. A reader that comes after the first object of its class was seen has no count of its own.
 A variable is read when a method of its object is called and when it comes back. A value that was written and replaced with no such call or return in between is not seen, and neither is the nil that a read of an unset variable gives: `held` for a variable speaks of the values it was found with. The last line of the report counts the variables without nil in their type that some object had not set.
 A parameter is read behind the defaults of the parameters after it, which may have changed what it holds.
@@ -30,6 +30,16 @@ Such a nil that no rescue explains, or one that may be the default of a paramete
 Where a call may have taken one of several overloads, because of its block, the number of its arguments, or values that fit more than one, a result has to be of each of them, else it is `partly` too.
 A Ractor is not watched. What a signal's trap raises while a value is asked `respond_to?` is lost. A method that ends with its thread, or that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand. So does, now and then, one that a timeout ends: Ruby traces no raise that comes in the last instant of the watcher's own work, and what it left counts as `open` only where a `rescue` takes it before the next call.
 A worker process that is killed leaves no tally, and the report says how many did, so run a suite that forks workers in one process.
+
+## Columns and associations
+
+Rails writes the readers of columns and associations while the app runs, so `sigfactory stats` counts none of them, and the report has a table of their own for them. The names come from the booted app's facts.
+A place there is one type written for one reader. A column that no row holds yet may be nil, so a model can have two types for a reader: one for a `saved` record and one for a `new` one, in its `_Unsaved` interface. Each value is held to the type of the record it came from, and to the reader of each model above it. A reader with one type is held to that by `any record`.
+The type of a saved record speaks of what the database holds. A nil that code assigned and no row holds is `assigned`, and any other value that is not of the type is `broke`.
+Only the body that answers the call counts: a reader that the app defines again is a place of the table above.
+A nil is `open` where something was raised while the reader ran.
+A collection's class is asked and its records are not. A collection of a class that only the signatures have is `partly` at the best.
+It does not see what comes by another way than the reader, as `record[:note]`, `pluck`, or a query's value, nor the other methods that Rails makes for a column, as `note_was`.
 
 Read every `broke` row by hand before calling a type wrong. Four kinds are not errors:
 

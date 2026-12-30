@@ -1372,6 +1372,79 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # What stands for Active Record: the readers are made in a string, in a
+  # module of the class, and a record says in @new_record whether a row holds it.
+  MODELS = {
+    ".sigfactory/facts.json" => JSON.generate("models" => [
+      { "name" => "Order", "attributes" => %w[id note code size kind lost own blank].map { { "name" => _1 } }, "aliases" => { "label" => "note" },
+        "associations" => [{ "name" => "buyer", "macro" => "belongs_to", "foreign_key" => "buyer_id" }, { "name" => "lines", "macro" => "has_many", "ids" => "line_ids" }] },
+      { "name" => "Rush", "attributes" => [{ "name" => "note" }] }
+    ]),
+    "app/order.rb" => <<~'RUBY',
+      Held = Struct.new(:given) { def changed? = given }
+      class Base
+        def self.reads(names, **bodies)
+          made = Module.new
+          names.each { made.module_eval("def #{_1} = @attributes['#{_1}'].then { |held| Held === held ? @values['#{_1}'] : held }") }
+          bodies.each { |name, body| made.module_eval("def #{name} = #{body}") }
+          include made
+        end
+        def initialize(values = {}, saved: true, given: [])
+          @values = values
+          @attributes = values.to_h { |name, _| [name, Held.new(given.include?(name))] }
+          @new_record = !saved
+        end
+      end
+      class Order < Base
+        reads(%w[id note code size kind own buyer lines line_ids blank], label: "note", lost: "raise(KeyError)")
+        def own = super.to_s
+      end
+      class Rush < Order
+        reads(%w[note])
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~RBS,
+      class Order
+        include ::Order::_Record
+        def code: () -> ::Integer
+        def size: () -> ::String?
+        def kind: () -> ("a" | "b")
+        def lost: () -> ::Integer
+        def own: () -> ::String
+        def buyer: () -> ::Order
+        def lines: () -> ::Array[::Order]
+        def line_ids: () -> ::Array[::Integer]
+        def label: () -> ::String
+      end
+      interface ::Order::_Record
+        def id: () -> ::Integer
+        def note: () -> ::String
+      end
+      interface ::Order::_Unsaved
+        def id: () -> ::Integer?
+        def note: () -> ::String?
+        def code: () -> ::Integer?
+      end
+      class Rush < Order
+        def note: () -> ::Integer
+      end
+    RBS
+    "test/order_test.rb" => <<~RUBY
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def test_all
+          saved = Order.new({ "id" => 1, "note" => "x", "code" => nil, "size" => nil, "kind" => "c", "own" => 1, "buyer" => nil, "buyer_id" => nil, "lines" => [saved], "line_ids" => %w[1] }, given: %w[kind buyer_id])
+          %i[id note code size kind own buyer lines line_ids].each { saved.public_send(_1) }
+          assert_raises(KeyError) { saved.lost }
+          Order.new({ "id" => nil, "note" => nil }, saved: false).then { [_1.id, _1.note] }
+          Order.new({ "note" => nil }).label
+          Rush.new({ "note" => "x" }).note
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -1526,5 +1599,20 @@ class HeldTypesTest < Minitest::Test
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
     kept = places(spoil: true).select { |_, (said, *)| %w[held partly].include?(said) }
     assert_empty kept
+  end
+
+  def test_a_reader_of_a_column_is_held_to_the_type_of_its_record
+    said = places(MODELS).transform_values(&:first).select { |id, _| id.start_with?("column ", "association ") }
+
+    assert_equal({
+      "column Order#id saved" => "held", "column Order#id new" => "held",
+      "column Order#note saved" => "broke", "column Order#note new" => "held",
+      "column Order#code saved" => "broke", "column Order#code new" => "unreached",
+      "column Order#size" => "held", "column Order#kind" => "broke", "column Order#lost" => "open",
+      "column Order#label" => "broke", "column Order#blank" => "unreached",
+      # A nil that code gave and no row holds is apart; another value is not.
+      "association Order#buyer" => "assigned", "association Order#lines" => "broke", "association Order#line_ids" => "broke",
+      "column Rush#note" => "broke"
+    }, said)
   end
 end

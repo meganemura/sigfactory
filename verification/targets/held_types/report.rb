@@ -23,6 +23,7 @@ Dir["#{prefix}.*.json"].each do |path|
     row["no"].each do |shape, broke|
       sum = all["no"][shape] ||= { "count" => 0, "fake" => broke["fake"], "at" => [] }
       sum["count"] += broke["count"]
+      sum["assigned"] = sum["assigned"].to_i + broke["assigned"].to_i
       sum["at"] = (sum["at"] + broke["at"]).first(8)
     end
   end
@@ -79,6 +80,22 @@ end
 puts "typed places with a member of the union that never came: #{wide.sort.to_h}"
 unset = plan["places"].count { |place| place["kind"] == "typed" && seen.dig(place["id"], "unset").to_i.positive? }
 puts "typed variables without nil that some object had not set when a method of it ran: #{unset}"
+# The readers of columns and associations, each type written for one. assigned:
+# only a nil that code gave a record, and that no row holds, was not of the type.
+made = Hash.new { |all, key| all[key] = Hash.new(0) }
+lines += plan.fetch("models", []).map do |place|
+  row = seen[place["id"]]
+  said = verdict.(row)
+  said = "assigned" if said == "broke" && row["no"].values.all? { _1["fake"] || _1["assigned"] == _1["count"] }
+  made[[place["group"], place["kind"], place["state"] || "any record"]][said] += 1
+  [said, place["by"], place["kind"], place["id"], place["type"], row&.values_at("yes", "part", "left")&.join("/"), "",
+   (row && row["no"].map { |shape, broke| "#{shape} x#{broke["count"]} #{broke["at"].first(2).map { |at| at.join(" < ") }.join(" ;; ")}" }.join(" || "))].join("\t")
+end
+unless made.empty?
+  verdicts = VERDICTS.dup.insert(4, "assigned")
+  puts format("%-32s%s%8s", "columns and associations", verdicts.map { format("%10s", _1) }.join, "all")
+  made.sort.each { |key, row| puts format("%-32s%s%8d", key.join(" "), verdicts.map { format("%10d", row[_1]) }.join, row.values.sum) }
+end
 if flag == "--places"
   File.write(list, "#{lines.sort.join("\n")}\n")
   File.write("#{list}.missing", missing.sort_by { -_2 }.map { "#{_2}\t#{_1}\n" }.join)
