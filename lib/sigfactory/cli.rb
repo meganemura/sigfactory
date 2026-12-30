@@ -2796,7 +2796,8 @@ module Sigfactory
       FilteredReaders::Queries.new(
         columns: columns.reject { defines.call("#{_1}?") }.to_set, readers: (columns - others).reject { defines.call(_1) }.to_set,
         times: [*FilteredReaders::TIMES, *FilteredReaders::SPANS, *FilteredReaders::NOW, *FilteredReaders::LENGTHS].reject { defines.call(_1.to_s) }.to_set,
-        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS
+        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS,
+        compared: facts.models.flat_map { |model| model.attributes.reject { |one| model.replaced.key?(one.name) || model.enums.any? { _1.attribute == one.name } }.map { "::#{model.name}.where #{_1.name}" } }.to_set
       )
     end
 
