@@ -5396,11 +5396,15 @@ def self.check_scripts = @check_scripts
     # is no gem's and that the inputs do not watch, so the answer could change
     # with no new read. The inputs do not look behind a link, and Action View
     # does, so a folder that is a link or holds one counts as unwatched.
+    # The caller keeps `linked` for one reading of the routes, since listing a
+    # folder of templates again for each route costs routes times templates.
+    # It is no cache of the module: a later reading has to look again.
     # @rbs root: String
     # @rbs owner: String
     # @rbs action: String
-    #: (String, String, String) -> String?
-    def self.route_answer(root, owner, action)
+    # @rbs linked: Hash[String, bool]
+    #: (String, String, String, Hash[String, bool]) -> String?
+    def self.route_answer(root, owner, action, linked)
       name = owner #: untyped
       klass = name.safe_constantize #: untyped
       return unless defined?(ActionController::Metal) && klass.is_a?(Class) && klass < ActionController::Metal
@@ -5412,7 +5416,7 @@ def self.check_scripts = @check_scripts
       folders = asked.respond_to?(:view_paths) ? asked.view_paths.map(&:to_s) : [] #: Array[String]
       return unless folders.all? do |folder|
         real = real(folder) || folder
-        gems.any? { real.start_with?("#{_1}/") } || (watched.include?(folder) && Dir.glob("**/*", base: folder).none? { File.symlink?(File.join(folder, _1)) })
+        gems.any? { real.start_with?("#{_1}/") } || (watched.include?(folder) && !linked.fetch(folder) { linked[folder] = holds_link?(folder) })
       end
 
       case klass.allocate.send(:method_for_action, action)
@@ -5424,13 +5428,19 @@ def self.check_scripts = @check_scripts
       nil
     end
 
+    # Whether anything below a folder is a link.
+    # @rbs folder: String
+    #: (String) -> bool
+    def self.holds_link?(folder) = Dir.glob("**/*", base: folder).any? { File.symlink?(File.join(folder, _1)) }
+
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String
     # @rbs routes: untyped
     # @rbs parents: Array[untyped]
-    #: (String, ?untyped, ?Array[untyped]) -> Array[Hash[Symbol, untyped]]
-    def self.routes(root, routes = Rails.application.routes, parents = [])
+    # @rbs linked: Hash[String, bool]
+    #: (String, ?untyped, ?Array[untyped], ?Hash[String, bool]) -> Array[Hash[Symbol, untyped]]
+    def self.routes(root, routes = Rails.application.routes, parents = [], linked = {})
       return [] if parents.include?(routes)
 
       found = [] #: Array[Hash[Symbol, untyped]]
@@ -5438,7 +5448,7 @@ def self.check_scripts = @check_scripts
         endpoint = route.app
         app = endpoint.is_a?(ActionDispatch::Routing::Mapper::Constraints) ? endpoint.app : endpoint
         if (app.is_a?(Class) && app < Rails::Engine) || app.is_a?(Rails::Engine)
-          found.concat(self.routes(root, app.routes, parents + [routes]))
+          found.concat(self.routes(root, app.routes, parents + [routes], linked))
           next
         end
         next if app.is_a?(ActionDispatch::Routing::Redirect)
@@ -5464,7 +5474,7 @@ def self.check_scripts = @check_scripts
                    "a library supplies the controller and action"
                  end
         lines = location ? File.foreach(File.join(root, location.fetch(:path))).count : 0
-        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason:, answer: (route_answer(root, owner, action) unless reason) }
+        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason:, answer: (route_answer(root, owner, action, linked) unless reason) }
       end
       found
     end
