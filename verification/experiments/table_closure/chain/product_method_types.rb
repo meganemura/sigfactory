@@ -21,6 +21,22 @@ module Chain
     end
   end
 
+  module FormalPairs
+    def pairs(function,args,kw)
+      req = function.required_positionals
+      trail = function.trailing_positionals
+      opts = function.optional_positionals
+      middle = args.size - req.size - trail.size
+      rest = [middle-opts.size,0].max
+      types = req + opts.take(middle) + Array.new(rest,function.rest_positionals) + trail
+      positional = types.zip(args)
+      keywords = kw.map do |name,expr|
+        [function.required_keywords[name] || function.optional_keywords[name] || function.rest_keywords,expr]
+      end
+      positional + keywords
+    end
+  end
+
   class ProductMethodTypes < ProductPrefix
     attr_reader :attempts, :generic_sites, :solved
 
@@ -47,19 +63,7 @@ module Chain
       @frame = prior
     end
 
-    def pairs(function,args,kw)
-      req = function.required_positionals
-      trail = function.trailing_positionals
-      opts = function.optional_positionals
-      middle = args.size - req.size - trail.size
-      rest = [middle-opts.size,0].max
-      types = req + opts.take(middle) + Array.new(rest,function.rest_positionals) + trail
-      positional = types.zip(args)
-      keywords = kw.map do |name,expr|
-        [function.required_keywords[name] || function.optional_keywords[name] || function.rest_keywords,expr]
-      end
-      positional + keywords
-    end
+    include FormalPairs
 
     # A nested occurrence must also contribute, even when a direct
     # argument supplied a value. Never guess a container conversion.

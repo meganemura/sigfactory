@@ -12450,3 +12450,28 @@ argument calls, free ceiling 743) versus callback isolation for blocks
 or arrays (144, 513). Reject unresolved overloads, type variables and
 argument shape changes. Callback isolation risks untracked mutation.
 These screens do not imply that every call has an applicable signature.
+
+### Round 109 — method variables and symbolic operands
+
+Share formal pairing with the concrete method type analysis. Carry
+direct operand decisions through unbounded variables, unions and
+optionals. Require every matching signature. Reject latent conversions,
+unbound variables and ambiguous class substitutions. For immediate
+dispatch only, a tuple or container can contribute its nominal class
+when every overload supplies a known container head. Never publish
+that erased class as a final result.
+
+Of 370 screened returns, 48 reached argument signature lookup and
+two matched generic results. Both supplied a receiver class only.
+One stopped at native dispatch and one lacked a verified provider
+on every host even with paid alternatives. One of these intermediates
+is in the 898 cohort. No new complete path or incorrect type found.
+Graph and 392-charge witness unchanged at 313, 430 below the free
+ceiling of 743. 1,015 tests passed.
+
+Round 110 free experiment: verify remaining return dispatch with
+explicit receivers. Counterfactual ceilings after dropping remaining
+dispatch gates by target kind are 374 for returns, 371 for fields and
+368 for parameters. Require receiver identity across all alternatives,
+preserve constructor and lexical constant checks, and keep separate
+charges for external results.
