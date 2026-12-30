@@ -164,6 +164,28 @@ module HeldTypes
     end
   end
 
+  JUMPED = [Prism::BlockNode, Prism::RescueNode, Prism::RescueModifierNode, Prism::EnsureNode, Prism::ForNode].freeze
+
+  # The defs, by file and line, that may come back by a `return` in a block, a
+  # rescue, an ensure or a for of their own, or out of a begin with both. Where a method written in C made
+  # the call, Ruby tells a trace that such a def gave nil, whatever it gave.
+  def self.jumps(files, root)
+    found = []
+    walk = lambda do |node, path, line, around|
+      case node
+      when Prism::DefNode then line, around = node.location.start_line, []
+      when Prism::LambdaNode then line = nil
+      when *JUMPED then around |= [:jump]
+      # A `return` that leaves both a rescue and an ensure is told so too, and one of the two alone is not.
+      when Prism::BeginNode then around |= [(:rescue if node.rescue_clause), (:ensure if node.ensure_clause)].compact
+      when Prism::ReturnNode then found << "#{path}:#{line}" if line && (around.include?(:jump) || (%i[rescue ensure] - around).empty?)
+      end
+      node.compact_child_nodes.each { walk.(_1, path, line, around) }
+    end
+    files.each { |path, text| walk.(Prism.parse(text).value, path.to_s.delete_prefix("#{root}/"), nil, []) }
+    found.uniq
+  end
+
   def self.environment(root)
     loader = RBS::EnvironmentLoader.new
     path = File.join(root, Sigfactory::Workspace::FACTS)
@@ -191,7 +213,7 @@ if $PROGRAM_NAME == __FILE__
       row["shape"] &&= wrong
     end
   end
-  File.write(out, JSON.generate(plan.merge("root" => root)))
+  File.write(out, JSON.generate(plan.merge("root" => root, "jumps" => HeldTypes.jumps(files, root))))
   counted = plan["places"].reject { _1["beside"] }
   puts "#{counted.size} places: #{counted.map { _1.values_at("by", "kind").join(" ") }.tally.sort.to_h}"
 end

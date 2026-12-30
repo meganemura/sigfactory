@@ -22,6 +22,8 @@ module HeldTypes
   # How many elements of a collection are looked at. A longer one is sampled,
   # and what a sample does not break is held in part only.
   LOOK = 500
+  # The defs whose nil may stand for another value (plan.rb).
+  JUMPS = PLAN.fetch("jumps").to_h { [_1, true] }
 
   # A test may stub Process.pid.
   PID = Process.method(:pid)
@@ -319,8 +321,6 @@ module HeldTypes
   module Trace
     # What another thread sends waits until the watcher is done, so that no rescue here takes it.
     LATER = { Exception => :never }.freeze
-    # A name that a constant gave; one that Ruby makes up, or a temporary one, goes.
-    LASTS = /\A[[:upper:]][[:word:]:]*[.#]?\z/
     @files = {}
     @owners = {}.compare_by_identity
     @variables = {}.compare_by_identity
@@ -337,6 +337,9 @@ module HeldTypes
         held.nil? ? @files[path] = path.start_with?(ROOT) && path.delete_prefix(ROOT).match?(%r{\A(app|lib)/.*\.rb\z}) : held
       end
 
+      # Whether the class has its name of a constant; one that Ruby makes up, or a temporary one, goes.
+      def lasts?(klass) = (name = NAME.bind_call(klass)) && klass.equal?(Judge.const(name))
+
       def owner(klass)
         kept = @owners[klass] and return kept
 
@@ -347,7 +350,7 @@ module HeldTypes
           "#{NAME.bind_call(klass)}#"
         end
         # A class that `new` makes runs its block before a constant names it.
-        LASTS.match?(name) ? @owners[klass] = name : name
+        lasts?(Module === object ? object : klass) ? @owners[klass] = name : name
       end
 
       def called(tp)
@@ -359,7 +362,7 @@ module HeldTypes
         # The method may replace a value that was read before it ran.
         variables(tp.self)
         unset(tp.self) unless tp.method_id == :initialize
-        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil, tp.self])
+        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil, tp.self, "#{tp.path.delete_prefix(ROOT)}:#{tp.lineno}"])
         return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
 
         fits = row["overloads"]
@@ -434,7 +437,7 @@ module HeldTypes
           # it, so the defs that it left just now looked as if they gave nil.
           # Ruby tells no raise of a stack that ran out either, but a def of
           # the app that came back before it is no part of that.
-          nils.each { Tally.unput(*_1) }.clear unless told.key?(error) || SystemStackError === error
+          nils.each { Tally.unput(*_1) }.clear unless told.key?(error) || SystemStackError === error || NoMemoryError === error
           return
         end
 
@@ -493,6 +496,8 @@ module HeldTypes
           return
         end
 
+        return Tally.row(row["id"])["left"] += 1 if nil.equal?(value) && JUMPS[frame[4]]
+
         fits = frame && frame[2] || row["overloads"]
         # An overload that hangs on a block, or on how many arguments came, is not told here.
         # No overload took the arguments, so none says what comes back.
@@ -534,7 +539,7 @@ module HeldTypes
         klass = CLASS.bind_call(me)
         above = @above[klass] ||= ANCESTORS.bind_call(klass).to_h { [_1, true] }.compare_by_identity
         kept = @variables[klass] || above.keys.flat_map { variables_in(_1) }
-        @variables[klass] ||= kept if LASTS.match?(NAME.bind_call(klass).to_s)
+        @variables[klass] ||= kept if lasts?(klass)
         late = @modules.keys.select { !above.key?(_1) && KIND.bind_call(me, _1) }
         late.empty? ? kept : kept + late.flat_map { @variables[_1] ||= variables_in(_1) }
       end

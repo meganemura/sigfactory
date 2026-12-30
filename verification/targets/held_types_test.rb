@@ -1232,6 +1232,146 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # Defs that come back by a `return` in a block or a rescue, called by a method written in C.
+  JUMPS = {
+    "app/order.rb" => <<~'RUBY',
+      class Order
+        def initialize(notes) = @notes = notes
+        # Wrong: a String for `::Integer?`.
+        def long
+          @notes.each { |note| return note if note.size > 2 }
+          nil
+        end
+        def long_apart = @notes.find { |note| note.size > 2 }
+        def read
+          Integer(@notes.first)
+        rescue ArgumentError
+          return @notes.first
+        end
+        def read_apart
+          Integer(@notes.first)
+        rescue ArgumentError
+          @notes.first
+        end
+        def parse(note)
+          Integer(note)
+        rescue ArgumentError
+          return note
+        end
+        def parse_apart(note)
+          Integer(note)
+        rescue ArgumentError
+          note
+        end
+        # Right: a String for `::String`.
+        def title
+          @notes.each { |note| return note if note.size > 2 }
+          "none"
+        end
+        def title_apart = @notes.find { |note| note.size > 2 } || "none"
+        # Wrong, and called by a plain call.
+        def plain
+          @notes.each { |note| return note if note.size > 2 }
+          nil
+        end
+      end
+      class Row
+        def by_inject(_row = nil) = [1].each { return "x" }
+        def by_each_obj(_row) = [1].each { return "x" }
+        def by_proc(_row = nil) = proc { return "x" }.call
+        def by_ensure(_row = nil) = begin; 1; ensure; [1].each { return "x" }; end
+        def by_modifier(_row = nil) = (Integer("x") rescue return "x")
+        def by_nested(_row = nil) = [[1]].each { |list| list.each { return "x" } }
+        def by_send(_row = nil) = [1].each { return "x" }
+        def by_try(_row = nil) = [1].each { return "x" }
+        def by_loop(_row = nil) = loop { return "x" }
+        def by_for(_row = nil) = (for _ in [1] do return "x" end)
+        def by_while(_row = nil) = (while true do return "x" end)
+        def by_begin(_row = nil)
+          return "x"
+        rescue ArgumentError
+          1
+        ensure
+          2
+        end
+        def by_body(_row = nil)
+          return "x"
+        ensure
+          2
+        end
+        def self.call(_row) = [1].each { return "x" }
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Order
+        @notes: ::Array[::String]
+        def initialize: (::Array[::String] notes) -> void
+        def long: () -> ::Integer?
+        def long_apart: () -> ::Integer?
+        def read: () -> ::Integer?
+        def read_apart: () -> ::Integer?
+        def parse: (::String note) -> ::Integer?
+        def parse_apart: (::String note) -> ::Integer?
+        def title: () -> ::String
+        def title_apart: () -> ::String
+        def plain: () -> ::Integer?
+      end
+      class Row
+        def self.call: (untyped _row) -> ::Integer?
+        def by_inject: (?untyped _row) -> ::Integer?
+        def by_each_obj: (?untyped _row) -> ::Integer?
+        def by_proc: (?untyped _row) -> ::Integer?
+        def by_ensure: (?untyped _row) -> ::Integer?
+        def by_modifier: (?untyped _row) -> ::Integer?
+        def by_nested: (?untyped _row) -> ::Integer?
+        def by_send: (?untyped _row) -> ::Integer?
+        def by_try: (?untyped _row) -> ::Integer?
+        def by_loop: (?untyped _row) -> ::Integer?
+        def by_for: (?untyped _row) -> ::Integer?
+        def by_while: (?untyped _row) -> ::Integer?
+        def by_begin: (?untyped _row) -> ::Integer?
+        def by_body: (?untyped _row) -> ::Integer?
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def orders = [Order.new(%w[book])]
+        def test_long
+          assert_equal ["book"], orders.map(&:long)
+          assert_equal ["book"], orders.map(&:long_apart)
+        end
+        def test_read
+          assert_equal "book", orders.first.public_send(:read)
+          assert_equal "book", orders.first.public_send(:read_apart)
+        end
+        def test_parse
+          order = orders.first
+          assert_equal ["x"], ["x"].map(&order.method(:parse))
+          assert_equal ["x"], ["x"].map(&order.method(:parse_apart))
+        end
+        def test_title
+          assert_equal ["book"], orders.map(&:title)
+          assert_equal ["book"], orders.map(&:title_apart)
+        end
+        def test_plain = assert_equal("book", orders.first.plain)
+      end
+      class RowTest < Minitest::Test
+        def test_all
+          row = Row.new
+          assert_equal "x", [row, 1].inject(:by_inject)
+          assert_equal ["x"], [1].map(&row.method(:by_each_obj))
+          assert_equal ["x"], [1].map(&Row.method(:call))
+          %i[by_proc by_ensure by_modifier by_nested by_loop by_for by_while by_begin by_body].each { |name| assert_equal "x", row.public_send(name) }
+          assert_equal "x", row.send(:by_send)
+          name = :by_try
+          assert_equal "x", row.__send__(name)
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -1372,6 +1512,15 @@ class HeldTypesTest < Minitest::Test
     said = places(AHEAD).transform_values(&:first)
 
     assert_equal %w[broke broke broke], said.values_at("result Order#rolled_back", "result Tree#root", "result Money.label")
+  end
+
+  def test_a_nil_that_may_stand_for_another_value_settles_nothing
+    said = places(JUMPS).transform_values(&:first).select { |id, _| id.start_with?("result ") && !id.end_with?("#initialize") }
+    broke = %w[Order#long_apart Order#read_apart Order#parse_apart Order#plain Row#by_send Row#by_try Row#by_while Row#by_body].map { "result #{_1}" }
+
+    assert_equal broke.sort, said.select { _2 == "broke" }.keys.sort
+    assert_equal ["result Order#title_apart"], said.select { _2 == "held" }.keys
+    assert_equal ["open"], said.reject { %w[broke held].include?(_2) }.values.uniq
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks

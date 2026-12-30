@@ -24,6 +24,7 @@ Ruby shows no trace a call of a reader it made, so the variable answers for it, 
 A variable is read when a method of its object is called and when it comes back. A value that was written and replaced with no such call or return in between is not seen, and neither is the nil that a read of an unset variable gives: `held` for a variable speaks of the values it was found with. The last line of the report counts the variables without nil in their type that some object had not set.
 A parameter is read behind the defaults of the parameters after it, which may have changed what it holds.
 A collection of more than 500 elements is sampled, so it is `partly` at the best.
+A nil from a def that may come back by a `return` in a block, a `rescue`, an `ensure`, or a `for` of its own, or out of a `begin` that has both, is `open`: where a method written in C made the call, as `map(&:title)` does, Ruby tells a trace nil for whatever the def gave. So a wrong nil of such a def is no finding, and a `return` in a string of code is not seen.
 A nil from a def that a raise left is `open`, and `bot` is held only where the raise was rescued outside the def.
 Such a nil that no rescue explains, or one that may be the default of a parameter, makes the place `partly` at the best.
 Where a call may have taken one of several overloads, because of its block, the number of its arguments, or values that fit more than one, a result has to be of each of them, else it is `partly` too.
