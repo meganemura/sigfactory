@@ -69,6 +69,7 @@ module Chain
       return :no_signature_files if files.empty?
       return :unverified_path unless files.all? { |p| File.realpath(p) == p }
       contracts = @bundles[dir] ||= self.class.new(@core,signature_dir: dir)
+      return yield(contracts) if block_given?
       if actual
         return contracts.resolve(owner,eigen,message,actual.size,actual,receiver: receiver,keywords: keywords,intermediate: intermediate) || :no_match
       end
@@ -105,7 +106,7 @@ module Chain
         value&.match?(/\Asingleton\(::[A-Z]\w*(?:::[A-Z]\w*)*\)\z/)
     end
 
-    def select(types,argc,actual = [],keywords: [],block: false,receiver: nil,intermediate: false)
+    def select(types,argc,actual = [],keywords: [],block: false,receiver: nil,intermediate: false,implicit: Set.new)
       return unless types.all? { |m| RBS::Types::Function === m.type }
       matches = types.select do |m|
         f = m.type
@@ -124,6 +125,7 @@ module Chain
         matches = matches.select { |m| m.type.required_positionals[i].type.to_s == type }
       end
       return if matches.empty? || matches.any? { |m| m.to_s.match?(/\buntyped\b/) }
+      return matches if intermediate == :signatures
       values = matches.flat_map do |m|
         result = m.type.return_type
         next dispatch_members(result) if intermediate == :dispatch
@@ -135,11 +137,18 @@ module Chain
         end
       end
       values.map! { |value| value == "self" ? receiver : value }
+      values << "nil" if matches.any? { |m| implicit.include?(m) }
       return unless values.all? do |value|
         Graph.exact?(value) || (intermediate && %w[::Array ::Hash].include?(value)) ||
           (intermediate == :dispatch && dispatch_name?(value))
       end
       [values.to_set,matches.map(&:to_s)]
+    end
+
+    def implicit_nil(method)
+      method.defs.filter_map do |d|
+        d.type if d.each_annotation.any? { |a| a.string == "implicitly-returns-nil" }
+      end.to_set
     end
 
     # External tokens omit arity. A single result must cover every overload.
@@ -155,6 +164,7 @@ module Chain
       end
       return unless types.all? { |m| RBS::Types::Function === m.type && !m.to_s.match?(/\buntyped\b/) }
       results = types.map { |m| m.type.return_type.to_s }.uniq
+      return unless implicit_nil(method).empty? || results == ["nil"]
       return unless results.one? && Graph.exact?(results.first)
       [results.first,types.map { |m| [owner,eigen,message,m.to_s] }]
     end
@@ -168,7 +178,7 @@ module Chain
       if @signature_dir
         return unless method.method_types.all? { |t| t.location&.buffer&.name.to_s.start_with?("#{@signature_dir}/") }
       end
-      values,used = select(method.method_types,argc,actual,keywords: keywords,block: block,receiver: receiver,intermediate: intermediate)
+      values,used = select(method.method_types,argc,actual,keywords: keywords,block: block,receiver: receiver,intermediate: intermediate,implicit: implicit_nil(method))
       [values,used.map { |sig| [owner,eigen,message,sig] }] if values
     end
   end

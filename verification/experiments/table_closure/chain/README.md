@@ -10081,3 +10081,31 @@ lacked a usable contract. The next untried direction is checking
 inherited entry contracts with full caller coverage (218 rows,
 170 method charges, ceiling 438). An override need not accept
 exactly the same inputs as its parent.
+
+### Inherited inputs and generic exits (round 11)
+
+Run product_generic.rb with the same four input tuples as
+product_reverse.rb. Looking for an inherited parameter needs an
+actual ancestor definition. Check every recorded host of each
+module. Only 57 of 218 targets have such a definition. Even giving
+all 57 a free answer leaves a ceiling of 331, a gain of at most 59.
+The earlier estimate of 438 overlooked missing parent definitions.
+The 249 blocked chains alone, retaining their path fees, were also
+below threshold (355). Neither relaxation enters the scored graph.
+
+Evaluate whole return bodies with class arguments preserved during
+lookup and substituted in pinned signatures. Check every normal exit
+and retain the original review fees. A type variable bound by a
+method cannot inherit a same-named class argument. Honor the RBS
+implicitly-returns-nil annotation per overload. For example, a
+no-argument read of the first array element may return nil even when
+the written return type is the element variable alone.
+
+Of 360 candidates, 340 still had an unresolved call, 16 an
+unsupported scope, two a yield, one self and one a hash. No new
+complete proof emerged (272 on 390 decisions, ceiling 438).
+The next two bounds use the product diagnostic only to locate
+blocked targets. A named dependency (432 targets, ceiling 467)
+can be unrelated to the actual returned value. A checker-rejected
+argument (217 targets, ceiling 431) can have additional callers.
+A diagnostic on its own establishes neither link.
