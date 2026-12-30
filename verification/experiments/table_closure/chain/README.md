@@ -12070,3 +12070,22 @@ Methods containing blocks screen 118 returns (479 free ceiling). Compare
 implicit calls with arguments (114, 475) where module lookup may differ
 across hosts. Prioritize block contracts, checking yielding, nonlocal exits
 and omitted overloads before using a callback-independent result.
+
+### Round 91 — callback-independent contracts
+
+CallbackContracts checks pinned gem or native dispatch and all overloads
+matching the call shape. The callback can return void, top or an unconstrained
+method variable used only as the callback result. No such type becomes
+a seed. The outer result must be closed and precise. Reject nonlocal
+exits, unknown positional arguments and ambiguous overloads. Keep the
+ordinary fixed-definition and RBS dependencies.
+
+Of 118 blocked returns with blocks, 67 reached block evaluation and 15
+reached library callbacks. Thirteen lacked a qualifying contract and two
+had unsupported arguments. No new accepted signatures. The graph and
+witness stayed identical (298, gap 181 to the free screen).
+
+Next investigate singleton dispatch through constant receivers (188,
+free ceiling 550) over implicit receivers with arguments (114, 475).
+Constant rebinding and inherited singleton implementations require
+separate checks. Implicit calls can change meaning across module hosts.
