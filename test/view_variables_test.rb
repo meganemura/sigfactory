@@ -103,6 +103,26 @@ class ViewVariablesTest < Minitest::Test
     assert_nil pages.(dispatches: true)
   end
 
+  # A helper that writes the variable takes the pages of the views whose
+  # templates run it, and of no other view.
+  def test_a_helper_that_writes_takes_only_the_pages_that_may_run_it
+    helper = { "app/helpers/desk_helper.rb" => "module DeskHelper\n  def as_parcel\n    @parcel = nil\n    yield\n  end\n\n  def as_later = as_parcel { 1 }\nend\n" }
+    path = "app/views/parcels/show.html.erb"
+    pages = lambda do |*others, code: "@parcel.weight\n"|
+      base = facts([controller(PARCELS, %w[show index edit update])])
+      views = base.views.map { _1.owner == "::ParcelsController" ? _1.with(helpers: ["DeskHelper"]) : _1 }
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => PARCELS }.merge(helper), base.with(views:, routes: []), [template(path, code), *others])
+      decision.pages(VIEW, "@parcel", dispatches: false).key?(path)
+    end
+    assert pages.()
+    assert pages.(template("app/views/desk/index.html.erb", "as_parcel { 1 }\n", owners: ["::DeskController"]))
+    refute pages.(code: "as_parcel { 1 }\n@parcel.weight\n")
+    refute pages.(code: "as_later\n@parcel.weight\n")
+    refute pages.(code: "send(params[:how])\n@parcel.weight\n")
+    refute pages.(template("app/views/parcels/_row.html.erb", "as_parcel { 1 }\n"))
+    refute pages.(template("app/views/shared/_row.html.erb", "as_parcel { 1 }\n", owners: []))
+  end
+
   # An action of another controller renders a page by its full name.
   def test_a_page_that_another_controller_names_in_full_has_its_actions_too
     path = "app/views/parcels/edit.html.erb"

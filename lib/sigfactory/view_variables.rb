@@ -614,7 +614,8 @@ module Sigfactory
       # variable, by its path, nil where one may be a place that is no action:
       # another method, a layout, or a render whose template the text does not
       # name. The variable has to be one that `variables` typed, so no template
-      # writes it, and none is given where a helper of the view does.
+      # writes it, and none is given where a template of the view may run a
+      # helper that does.
       # @rbs view: String
       # @rbs name: String
       # @rbs dispatches: bool -- whether code of the app runs an action that no route names
@@ -626,7 +627,7 @@ module Sigfactory
         return {} if @moved || @written.include?(name)
 
         members = @templates.select { Templates.view_class(_1.owners, @facts.views) == view && @read.fetch(_1.path).include?(name) }
-        return {} if helpers_of(members).any? { |body| body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) } }
+        return {} if helpers_of(members).any? { |body| body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) } } && written_meanwhile(members, name)
 
         members.to_h { |template| [template.path, @pages.key?(template.path) ? @pages[template.path] : @pages[template.path] = pages_of(template, Set.new)] }
       end
@@ -907,6 +908,15 @@ module Sigfactory
         odd = members.find { |one| (@locals[[one.path, name]] ||= [Templates.local_of(one.code.to_s, name)]).first.nil? }
         return "the checker does not narrow it after a test in #{odd.path}" if odd
 
+        written_meanwhile(members, name)
+      end
+
+      # What may write the variable while one of the templates renders, or nil:
+      # a template of the same views that calls a helper which does.
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      #: (Array[Facts::Template], String) -> String?
+      def written_meanwhile(members, name)
         writers = @writers ||= ViewWriters.new(@texts) { |one| on_view?(one) }
         names = writers.names(name) or return "a method of the app that writes it may run after a test"
         return if names.empty?

@@ -379,7 +379,8 @@ module Sigfactory
       # variable, by its path, nil where one may be a place that is no action:
       # another method, a layout, or a render whose template the text does not
       # name. The variable has to be one that `variables` typed, so no template
-      # writes it, and none is given where a helper of the view does.
+      # writes it, and none is given where a template of the view may run a
+      # helper that does.
       # @rbs view: String
       # @rbs name: String
       # @rbs dispatches: bool -- whether code of the app runs an action that no route names
@@ -482,6 +483,13 @@ module Sigfactory
       # @rbs name: String
       # : (Array[Facts::Template], String) -> String?
       def unnarrowed: (Array[Facts::Template], String) -> String?
+
+      # What may write the variable while one of the templates renders, or nil:
+      # a template of the same views that calls a helper which does.
+      # @rbs members: Array[Facts::Template]
+      # @rbs name: String
+      # : (Array[Facts::Template], String) -> String?
+      def written_meanwhile: (Array[Facts::Template], String) -> String?
 
       # The controllers whose views may run the template, whatever the order
       # of their writes: all of them where no text says which.
