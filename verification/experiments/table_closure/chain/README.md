@@ -13184,3 +13184,20 @@ Next test alternate names for the 102 required positional targets
 (ceiling 486). Check original definition identity and call position,
 since aliases can retain a replaced body. Local/unknown operands (69,
 454) and expression/control flow (46, 430) remain below threshold.
+
+### 147 — Alternate entry names
+
+Match an alternate method name by original name, source path and line.
+Check actual receiver ancestry, reject late or replaced bodies, retain
+the direct calls and paid caller coverage. No matching alternate label
+was present for the 102 required positional targets. Coverage stayed
+336 at cost 390, 150 below the 486 free screen.
+
+Rounds 145–147 gained zero. Change from recovering callers to testing
+explicit dispatch obligations. Of the blocked returns, 223 contain an
+explicit receiver send with at least one same-name app definition.
+Granting a result at one new review per target screens at 580. This
+is optimistic: each unresolved occurrence must be charged separately,
+and names alone cannot prove coverage. Keep hypothetical outcomes
+separate when a destination cannot be confirmed. Compare with local
+operands (69, 454, stale values) and control flow (46, 430, missed exits).
