@@ -12185,3 +12185,18 @@ writes (520). Price only independent unresolved exit sources, never the
 entire target. Require a separately proven normal alternative, include
 implicit nil and preserve nonlocal and ensure semantics. Write-based
 recovery instead needs alias and mutation coverage.
+
+### Round 97 — independent return alternatives
+
+Of 187 screened returns, 106 had multiple exits. Eight reached a
+priced source on at least one exit. None completed all alternatives.
+Across the screen, 42 stopped at non-call expressions, 17 at definitions,
+16 at missing concrete hosts and 11 at opaque receivers. All receiver
+alternatives need verified dispatch. Failed alternatives roll back
+evidence. Graph and 393-charge witness identical to round 96 at 298,
+251 below the free ceiling of 549. No new types to audit.
+
+Next compare returns containing writes (158, free ceiling 520) with
+instance reads (73, 433). Recover assignment values separately from
+setter results, guarding against short circuits and re-evaluation.
+Reads require complete writer coverage.
