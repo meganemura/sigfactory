@@ -68,7 +68,34 @@ module Chain
     attr_reader :memo_checks
 
     # Definition stability says nothing about pre-existing object state.
-    # Only an immediately preceding direct store can replace that unknown.
+    # Across methods require the existing all-stores and initialization
+    # premises. Include previous executions of the memoizing write itself.
+    attr_reader :prior_checks
+
+    def initialized_memo(receiver,name,span)
+      checks = (@prior_checks ||= {})
+      checks[span] = :receiver
+      return unless receiver.start_with?("::") && @modules.dig(receiver.delete_prefix("::"),"class")
+      checks[span] = :initializer
+      key = [receiver,false,"initialize"]
+      ds = defs.fetch(key,[])
+      return unless ds.one? && Prism::StatementsNode === ds.first.body
+      d = ds.first
+      owner = receiver.delete_prefix("::")
+      line = d.location.start_line
+      _,file,start = @locations.find { |limit,*| limit >= line }
+      return unless file && lookup(owner,false,"initialize") == [owner,false,["/runbox/app#{file}",line-start,"initialize"]]
+      checks[span] = :writer
+      return if @dynamic.include?(receiver) || @writers.include?(name.to_s.delete_prefix("@"))
+      writes = @stores.fetch(name,[])
+      return unless writes.one? && Prism::InstanceVariableWriteNode === writes.first && d.body.body.first.equal?(writes.first)
+      checks[span] = :value
+      value = LITERALS[writes.first.value.type]
+      return unless value
+      checks[span] = :verified
+      value
+    end
+
     def memo_exits(d,leaf,receiver,span)
       proof = []
       rhs = literal_exits(leaf.value,receiver) do |type,call|
@@ -77,9 +104,12 @@ module Chain
       body = d.body.body if Prism::StatementsNode === d.body
       prior = body[-2] if body && body.last.equal?(leaf)
       stored = LITERALS[prior.value.type] if Prism::InstanceVariableWriteNode === prior && prior.name == leaf.name
+      adjacent = stored
+      stored ||= initialized_memo(receiver,leaf.name,span)
       known = !rhs.empty? && rhs.all? { |type| Graph.exact?(type) }
       (@memo_checks ||= {})[span] = [!!stored,known,leaf.value.type]
       throw :unknown unless stored && known
+      @needs.merge(%i[after_initialization all_stores field_identity]) unless adjacent
       @signatures |= proof
       @needs << :rbs unless proof.empty?
       rhs | ([stored] - %w[nil false])

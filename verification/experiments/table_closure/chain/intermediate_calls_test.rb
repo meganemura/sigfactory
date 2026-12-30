@@ -131,4 +131,24 @@ class IntermediateCallsTest < Minitest::Test
     assert_nil choose.call("singleton(::Shop) | ::Object")
     assert_nil choose.call("singleton(::Shop) | unknown")
   end
+
+  def test_memo_initializer_and_later_writes
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
+      "methods"=>{"initialize"=>["/runbox/app/shop.rb",2,"initialize"]}}}}
+    check = lambda do |init,extra = "",late = Set.new|
+      scan = Chain::IntermediateCalls.new(table,late)
+      tree = Prism.parse("class Shop\n def initialize; #{init}; end\n #{extra}\nend").value
+      scan.apply([Chain::Graph.new],tree,[[5,"/shop.rb",0]],nil)
+      d = Prism.parse("def items; @a ||= 3; end").value.statements.body.first
+      scan.instance_variable_set(:@needs,Set.new)
+      scan.instance_variable_set(:@signatures,[])
+      catch(:unknown) { scan.memo_exits(d,d.body.body.last,"::Shop",[0,1]) }
+    end
+    assert_equal ["::Integer"],check.call("@a = nil")
+    assert_equal Set["::String","::Integer"],check.call('@a = "s"').to_set
+    assert_nil check.call("@a = nil","def replace; @a = external; end")
+    assert_nil check.call("@a = nil","attr_writer :a")
+    assert_nil check.call("@a = nil if flag")
+    assert_nil check.call("@a = nil","",Set[["Shop","initialize"]])
+  end
 end

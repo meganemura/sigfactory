@@ -9671,3 +9671,16 @@ stayed at 1,300. The last seven rounds produced no gain. Change the
 question from recognizing more exit syntax to whether complete writer
 sets and independently established initializer facts can prove prior
 state. Definition stability alone cannot justify this inference.
+
+### 571 — App initialization before a gem memoized read
+
+Look up the exact receiver's own app initializer at the recorded
+location. Require an unconditional first literal store, no competing
+indexed write or visible setter, and a complete RHS for prior executions
+of the memoized store. Initialization, field identity and complete store
+coverage remain separate premises from A. The app index alone cannot
+prove the absence of external stores. Of 51 outer spans, 50 stopped at
+the app initializer check and one at receiver eligibility. None reached
+the writer check. All four graphs, selections and labels were unchanged
+(1,356 with A, 14 signatures). Next try ancestor lookup with pinned gem
+initializers before leaving this group.
