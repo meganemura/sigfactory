@@ -34,10 +34,14 @@ module Sigfactory
     DEFINE = "ActiveRecord::Schema::Definition::ClassMethods#define" #: String
 
     # The methods between the constant and the block.
-    NAMES = %w[[] define instance_eval].freeze #: Array[String]
+    NAMES = %w[[] define new instance_eval].freeze #: Array[String]
 
-    # What a text may call on the class and leave it as it is.
-    CALLED = %i[[] define].freeze #: Array[Symbol]
+    # The class in a string or a symbol, or the module around it, which is
+    # one step away from it.
+    SPELLED = /\A(?:Schema|(?:::)?ActiveRecord(?:::Schema(?:::\w+)*)?)\z/ #: Regexp
+
+    # The calls without an argument that give their receiver on.
+    HANDS_ON = %i[itself then tap dup clone singleton_class freeze method_missing].freeze #: Array[Symbol]
 
     # What answers a call of NAMES on the way. The schema's own class counts
     # only for a definition that names one, since `handed?` finds every
@@ -84,43 +88,78 @@ module Sigfactory
     private_class_method :schema?
 
     # Whether a text does anything with the class of the schema but call
-    # `define` on it: it may open the class, mix a module into it, or put
-    # another class in its place, and no list of the ways would be whole.
+    # `define` on it, or on what `[]` gives, which is one class for each
+    # version: it may open the class, mix a module into it, or put another
+    # class in its place, and no list of the ways would be whole. The module
+    # ActiveRecord counts so where a text uses it as a value.
     # @rbs text: String
     #: (String) -> bool
     def self.handed?(text)
-      return false unless text.include?("Schema") && text.include?("ActiveRecord")
+      return false unless text.include?("Schema") || text.include?("ActiveRecord")
 
-      root = Trees.of(text).value
-      called = Set.new #: Set[Prism::Node]
+      harmless = Set.new #: Set[Prism::Node]
       nodes = [] #: Array[Prism::Node]
-      queue = [root] #: Array[Prism::Node]
+      queue = [Trees.of(text).value] #: Array[Prism::Node]
       while (node = queue.shift)
         nodes << node
-        called << node.receiver if node.is_a?(Prism::CallNode) && CALLED.include?(node.name) && node.receiver
+        harmless.merge(harmless_in(node))
         queue.concat(node.compact_child_nodes)
       end
       opened = nodes.any? { _1.is_a?(Prism::ModuleNode) && Implements.path(_1.constant_path) == "ActiveRecord" }
-      nodes.any? { !called.include?(_1) && names?(_1, opened) }
+      nodes.any? { !harmless.include?(_1) && names?(_1, opened) }
     end
     private_class_method :handed?
 
-    # Whether the node names the class: by its path, by its last name in a
-    # text that opens ActiveRecord, or in a string or a symbol.
+    # The names right below the node that it uses in a way that changes
+    # nothing: the schema's class in a call of `define`, and ActiveRecord as
+    # the front of a longer name, as the module that a text opens, or as the
+    # receiver of a call that hands it nothing.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.harmless_in(node)
+      case node
+      when Prism::ConstantPathNode, Prism::ConstantPathTargetNode then [node.parent].compact
+      when Prism::ModuleNode then Implements.path(node.constant_path) == "ActiveRecord" ? [node.constant_path] : []
+      when Prism::CallNode
+        given = node.receiver or return []
+        if node.name == :define && schema?(given)
+          [given.is_a?(Prism::CallNode) ? given.receiver : given].compact
+        elsif node.arguments.nil? && node.block.nil? && !HANDS_ON.include?(node.name) && Implements.path(given) == "ActiveRecord"
+          [given]
+        else
+          []
+        end
+      else []
+      end
+    end
+    private_class_method :harmless_in
+
+    # Whether the node names the class or the module around it: by its path,
+    # by its last name in a text that opens ActiveRecord, or in a string or a
+    # symbol.
     # @rbs node: Prism::Node
     # @rbs opened: bool
     #: (Prism::Node, bool) -> bool
     def self.names?(node, opened)
       case node
-      when Prism::ConstantPathNode, Prism::ConstantPathTargetNode
-        parent = node.parent
-        node.name == :Schema && !parent.nil? && Implements.path(parent) == "ActiveRecord"
-      when Prism::ConstantReadNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode then opened && node.name == :Schema
-      when Prism::StringNode, Prism::SymbolNode then %w[Schema ActiveRecord::Schema ::ActiveRecord::Schema].include?(node.unescaped)
+      when Prism::ConstantPathNode, Prism::ConstantPathTargetNode then %w[ActiveRecord ActiveRecord::Schema].include?(written(node))
+      when Prism::ConstantReadNode then node.name == :ActiveRecord || (opened && node.name == :Schema)
+      when Prism::ConstantWriteNode, Prism::ConstantTargetNode then node.name == :ActiveRecord || (opened && node.name == :Schema)
+      when Prism::StringNode, Prism::SymbolNode then SPELLED.match?(node.unescaped)
       else false
       end
     end
     private_class_method :names?
+
+    # The name that a path spells, nil where it starts from an expression.
+    # @rbs node: Prism::ConstantPathNode | Prism::ConstantPathTargetNode
+    #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode) -> String?
+    def self.written(node)
+      parent = node.parent or return node.name.to_s
+      above = Implements.path(parent)
+      above && "#{above}::#{node.name}"
+    end
+    private_class_method :written
 
     # Where a name that a text computes may be one that defines, Redefined
     # counts every call as a definition of any name. That says no more than

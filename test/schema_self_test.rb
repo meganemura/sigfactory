@@ -25,6 +25,8 @@ class SchemaSelfTest < Minitest::Test
 
   def test_a_computed_name_on_an_unknown_object_keeps_the_note
     ["def load_tables = ActiveRecord::Schema.define { create_table(:notes) }\n",
+     "ActiveRecord::Schema[8.1].define { create_table(:notes) }\nputs ActiveRecord.version, ActiveRecord::Base.name\n",
+     "module ActiveRecord\n  module Quiet\n  end\nend\n",
      "class Schema < GraphQL::Schema\nend\nclass Order < ActiveRecord::Base\nend\n",
      "class Desk\n  def tell(on, name, *args) = on.send(name, self, *args)\nend\n",
      "class Desk\n  def define(name) = name\n  def [](key) = key\nend\n",
@@ -40,6 +42,14 @@ class SchemaSelfTest < Minitest::Test
      "module ActiveRecord\n  class Schema\n    extend Quiet\n  end\nend\n",
      "schema = ActiveRecord::Schema\nschema.extend(Quiet)\n",
      "ActiveRecord::Schema = Quiet\n",
+     "ActiveRecord::Schema[8.1].extend(Quiet)\n",
+     "schema = ActiveRecord::Schema[8.1]\nschema.extend(Quiet)\n",
+     "AR = ActiveRecord\nAR::Schema.extend(Quiet)\n",
+     "include ActiveRecord\nSchema.extend(Quiet)\n",
+     "ActiveRecord.module_eval { self::Schema.extend(Quiet) }\n",
+     "ActiveRecord.then { |all| all::Schema.extend(Quiet) }\n",
+     "\"ActiveRecord::Schema::Definition\".constantize.prepend(Quiet)\n",
+     "class ActiveRecord::Migration\n  def self.new(*) = Quiet\nend\n",
      "ActiveRecord.const_set(:Schema, Quiet)\n",
      "\"ActiveRecord::Schema\".constantize.extend(Quiet)\n",
      "ActiveRecord::Schema::Definition::ClassMethods.module_eval { def define(*) = yield }\n",

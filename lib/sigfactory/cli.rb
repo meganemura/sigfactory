@@ -2095,7 +2095,7 @@ module Sigfactory
       checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }
       if modules.empty?
-        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)))
+        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)) { |_, one, other| one.merge(other) })
         return []
       end
 
@@ -2106,7 +2106,7 @@ module Sigfactory
       )
       views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
       notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
-      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)))
+      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)).merge(schema_code(facts, checked)) { |_, one, other| one.merge(other) })
       notes
     end
 

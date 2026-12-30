@@ -173,6 +173,47 @@ class CheckDbTest < Minitest::Test
     end
   end
 
+  # A test file may make a table of its own ahead of the helper that uses
+  # it. The note on the block goes beside the notes on the helper's defs,
+  # which say what runs them, and takes the place of none.
+  def test_a_schema_in_a_test_helper_keeps_the_notes_of_its_defs
+    Dir.mktmpdir do |dir|
+      migrated(dir)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      FileUtils.mkdir_p([File.join(dir, "test/support"), File.join(dir, "test/integration")])
+      File.write(File.join(dir, "test/support/stamp_helper.rb"), <<~RUBY)
+        ActiveRecord::Schema.define do
+          create_table :stamps
+        end
+
+        module StampHelper
+          def open_orders
+            get "/orders"
+            assert_response :success
+            asert_nothing
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "test/integration/stamp_test.rb"), <<~RUBY)
+        require "test_helper"
+        class StampTest < ActionDispatch::IntegrationTest
+          include StampHelper
+          test("opens") do
+            open_orders
+          end
+        end
+        class CouponCaseTest < ActiveSupport::TestCase
+          include StampHelper
+          test("holds") do
+            assert true
+          end
+        end
+      RUBY
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["asert_nothing"], out.lines.grep(/stamp_helper/).map { _1[/does not have method `(\w+)`/, 1] }, out
+    end
+  end
+
   # Where the configurations name two adapters, the app does not settle
   # the connection a migration runs on: nothing a migration sends on is
   # declared, so the checker refuses those calls as it does with no

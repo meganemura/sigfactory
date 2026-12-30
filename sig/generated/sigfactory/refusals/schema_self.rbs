@@ -30,8 +30,12 @@ module Sigfactory
     # The methods between the constant and the block.
     NAMES: Array[String]
 
-    # What a text may call on the class and leave it as it is.
-    CALLED: Array[Symbol]
+    # The class in a string or a symbol, or the module around it, which is
+    # one step away from it.
+    SPELLED: Regexp
+
+    # The calls without an argument that give their receiver on.
+    HANDS_ON: Array[Symbol]
 
     # What answers a call of NAMES on the way. The schema's own class counts
     # only for a definition that names one, since `handed?` finds every
@@ -55,18 +59,34 @@ module Sigfactory
     def self.schema?: (Prism::Node?) -> bool
 
     # Whether a text does anything with the class of the schema but call
-    # `define` on it: it may open the class, mix a module into it, or put
-    # another class in its place, and no list of the ways would be whole.
+    # `define` on it, or on what `[]` gives, which is one class for each
+    # version: it may open the class, mix a module into it, or put another
+    # class in its place, and no list of the ways would be whole. The module
+    # ActiveRecord counts so where a text uses it as a value.
     # @rbs text: String
     # : (String) -> bool
     def self.handed?: (String) -> bool
 
-    # Whether the node names the class: by its path, by its last name in a
-    # text that opens ActiveRecord, or in a string or a symbol.
+    # The names right below the node that it uses in a way that changes
+    # nothing: the schema's class in a call of `define`, and ActiveRecord as
+    # the front of a longer name, as the module that a text opens, or as the
+    # receiver of a call that hands it nothing.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.harmless_in: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the node names the class or the module around it: by its path,
+    # by its last name in a text that opens ActiveRecord, or in a string or a
+    # symbol.
     # @rbs node: Prism::Node
     # @rbs opened: bool
     # : (Prism::Node, bool) -> bool
     def self.names?: (Prism::Node, bool) -> bool
+
+    # The name that a path spells, nil where it starts from an expression.
+    # @rbs node: Prism::ConstantPathNode | Prism::ConstantPathTargetNode
+    # : (Prism::ConstantPathNode | Prism::ConstantPathTargetNode) -> String?
+    def self.written: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode) -> String?
 
     # Where a name that a text computes may be one that defines, Redefined
     # counts every call as a definition of any name. That says no more than
