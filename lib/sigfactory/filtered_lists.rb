@@ -42,11 +42,10 @@ module Sigfactory
     PICKED = "map{|_s|_s[0]}" #: String
 
     # @rbs!
-    #   type place = [Integer, Integer, Integer, Integer, Integer, String, Integer]
+    #   type place = [Integer, Integer, Integer, Integer, Integer, String]
 
     # Each place is a line, the columns from and to, the bytes from and to,
-    # the text to stand there, and the byte length of the expression
-    # an insertion follows (zero for other edits).
+    # and the text to stand there.
     # @rbs call: Prism::CallNode
     # @rbs reached: Array[String]
     #: (Prism::CallNode, Array[String]) -> Array[place]
@@ -91,7 +90,7 @@ module Sigfactory
       last = call.closing_loc
       return [] unless given.one? && last && call.block.nil? && (kind.is_a?(Prism::ConstantReadNode) || kind.is_a?(Prism::ConstantPathNode)) && selector.start_line == last.end_line
 
-      [[selector.start_line, selector.start_character_column, last.end_character_column, selector.start_offset, last.end_offset, "filter_map{|_x|[_x] if #{kind.slice}===_x}#{call.safe_navigation? ? "&." : "."}#{PICKED}", 0]]
+      [[selector.start_line, selector.start_character_column, last.end_character_column, selector.start_offset, last.end_offset, "filter_map{|_x|[_x] if #{kind.slice}===_x}#{call.safe_navigation? ? "&." : "."}#{PICKED}"]]
     end
     private_class_method :grepped
 
@@ -184,17 +183,17 @@ module Sigfactory
     # @rbs place: Prism::Location
     # @rbs text: String
     #: (Prism::Location, String) -> place
-    def self.front(place, text) = [place.start_line, place.start_character_column, place.start_character_column, place.start_offset, place.start_offset, text, 0]
+    def self.front(place, text) = [place.start_line, place.start_character_column, place.start_character_column, place.start_offset, place.start_offset, text]
 
     # @rbs place: Prism::Location
     # @rbs text: String
     #: (Prism::Location, String) -> place
-    def self.behind(place, text) = [place.end_line, place.end_character_column, place.end_character_column, place.end_offset, place.end_offset, text, place.length]
+    def self.behind(place, text) = [place.end_line, place.end_character_column, place.end_character_column, place.end_offset, place.end_offset, text]
 
     # @rbs place: Prism::Location
     # @rbs text: String
     #: (Prism::Location, String) -> place
-    def self.over(place, text) = [place.start_line, place.start_character_column, place.end_character_column, place.start_offset, place.end_offset, text, 0]
+    def self.over(place, text) = [place.start_line, place.start_character_column, place.end_character_column, place.start_offset, place.end_offset, text]
 
     # The places of a text in another one with the same lines, some of them
     # written anew. A line that is not as it was says no place.
@@ -207,11 +206,11 @@ module Sigfactory
 
       was = text.b.lines
       now = anew.b.lines
-      places.filter_map do |line, first, last, from, to, put, width|
+      places.filter_map do |line, first, last, from, to, put|
         next if was[line - 1] != now[line - 1]
 
         by = now.first(line - 1).sum(&:bytesize) - was.first(line - 1).sum(&:bytesize)
-        [line, first, last, from + by, to + by, put, width]
+        [line, first, last, from + by, to + by, put]
       end
     end
   end

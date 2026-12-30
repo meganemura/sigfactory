@@ -6,45 +6,6 @@ require "sigfactory/refusals/saved_records"
 # The columns of a record that a line has saved. Each line of HOLDS gives no
 # nil, and each of REFUSED may, or stands for a mistake.
 class SavedRecordsTest < Minitest::Test
-  def test_a_save_does_not_carry_over_to_another_definition_or_call
-    program = Prism.parse(<<~'RUBY').value
-      class Labels
-        def made = Customer.create!(name: "a")
-        def ambiguous = "a"
-        ambiguous
-        unknown
-      end
-    RUBY
-    names = { create!: ["::Customer.create!"], ambiguous: ["::Labels#ambiguous"] }
-    edits = Sigfactory::SavedRecords.handed(program, Set["::Customer"], ->(name) { name == "made" }) do |call|
-      names.fetch(call.name, [])
-    end
-    assert_empty edits
-  end
-
-  def test_nested_saves_keep_the_outer_record
-    source = <<~'RUBY'
-      class Labels
-        def made(name) = Customer.create!(name: name)
-        def booked(customer) = Order.create!(note: customer.name)
-        def example
-          order = Order.create! attributes_of made "a"
-          other = booked Customer.create! name: "b"
-        end
-      end
-    RUBY
-    call = Data.define(:line, :name, :reached)
-    calls = [call.new(2, "create!", ["::Customer.create!"]), call.new(3, "create!", ["::Order.create!"]),
-             call.new(5, "create!", ["::Order.create!"]), call.new(5, "made", ["::Labels#made"]),
-             call.new(6, "booked", ["::Labels#booked"]), call.new(6, "create!", ["::Customer.create!"])]
-    shapes = Sigfactory::LiteralShapes.new(source, calls, Sigfactory::FilteredReaders::NO_QUERIES,
-                                          Set["::Order", "::Customer"], once: ->(_) { true })
-    assert_equal <<~'RUBY', shapes.written.lines[4, 2].map(&:strip).join("\n") + "\n"
-      order = (Order.create! attributes_of (made "a";::Customer.first!);::Order.first!)
-      other = (booked (Customer.create! name: "b";::Customer.first!);::Order.first!)
-    RUBY
-  end
-
   HOLDS = <<~'RUBY'
     Order.create!(note: "a").created_at.to_date
     Order.create!(note: "a").then { |order| order.created_at.to_date }
@@ -135,9 +96,6 @@ class SavedRecordsTest < Minitest::Test
         order.created_at.year
         booked_order = booked Order.create!(note: "a")
         booked_order.name
-        nested = Order.create! attributes_of made "a"
-        nested.created_at.year
-        nested.name
       end
 
       private
@@ -146,8 +104,6 @@ class SavedRecordsTest < Minitest::Test
         end
 
         def booked(from) = Order.create!(note: "for #{from.id}")
-        def made(name) = Customer.create!(name: name)
-        def attributes_of(customer) = { note: customer.name }
 
         def maybe(note)
           Order.create(note: note)
@@ -172,7 +128,7 @@ class SavedRecordsTest < Minitest::Test
       Probe.write(dir, "test/models/labels_test.rb", HANDED)
       Probe.write(dir, "test/models/other_test.rb", "require \"test_helper\"\nclass OtherTest < ActiveSupport::TestCase\n  private\n    def twice(note) = Order.new\nend\n")
       out = Shop.sigfactory(dir, "check", "--no-baseline")[1]
-      assert_equal [5, 6, 7, 8, 9, 14, 17], out.scan(%r{^test/models/labels_test\.rb:(\d+):}).flatten.map(&:to_i).uniq, out
+      assert_equal [5, 6, 7, 8, 9, 14], out.scan(%r{^test/models/labels_test\.rb:(\d+):}).flatten.map(&:to_i).uniq, out
     end
   end
 

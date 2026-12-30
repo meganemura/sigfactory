@@ -163,9 +163,7 @@ module Sigfactory
         # `{ order: }` has no place for another value.
         when Prism::ImplicitNode then next
         when Prism::DefNode
-          record = if around && node.receiver.nil? && once.call(node.name.to_s)
-                     saver(node, models, &reached)
-                   end
+          record = saver(node, models, &reached) if around && node.receiver.nil? && once.call(node.name.to_s)
           defs["#{around}##{node.name}"] = record if record
         when Prism::CallNode then calls << node if node.receiver.nil? && node.block.nil?
         end
@@ -174,9 +172,7 @@ module Sigfactory
       found = [] #: Array[FilteredLists::place]
       calls.each do |call|
         names = reached.call(call).uniq
-        next unless names.one?
-
-        record = defs[names.first.to_s]
+        record = defs[names.first.to_s] if names.one?
         found << FilteredLists.front(call.location, "(") << FilteredLists.behind(call.location, ";#{record}.first!)") if record
       end
       found
@@ -195,7 +191,7 @@ module Sigfactory
       return unless last.is_a?(Prism::CallNode) && !last.block && !returns?(node)
       return unless (last.arguments&.arguments || []).all? { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
 
-      edits(last, models, &reached).last&.fetch(5).to_s[/\A;(::[\w:]+)\.first!\)\z/, 1]
+      edits(last, models, &reached).last&.last.to_s[/\A;(::[\w:]+)\.first!\)\z/, 1]
     end
     private_class_method :saver
 

@@ -41,11 +41,10 @@ module Sigfactory
     # signature of `first` does not say.
     PICKED: String
 
-    type place = [ Integer, Integer, Integer, Integer, Integer, String, Integer ]
+    type place = [ Integer, Integer, Integer, Integer, Integer, String ]
 
     # Each place is a line, the columns from and to, the bytes from and to,
-    # the text to stand there, and the byte length of the expression
-    # an insertion follows (zero for other edits).
+    # and the text to stand there.
     # @rbs call: Prism::CallNode
     # @rbs reached: Array[String]
     # : (Prism::CallNode, Array[String]) -> Array[place]
