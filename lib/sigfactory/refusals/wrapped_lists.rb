@@ -27,9 +27,9 @@ module Sigfactory
   # It is pure: a text, the calls the checker found in it, and the diagnostics
   # in. It knows Prism and nothing of Steep or files.
   class WrappedLists
-    # What the checker says of an element, of a block that takes one, and of a
-    # value that goes to the list.
-    SPEAKS = /`(?:[^`]*[^`\w:])?bot(?:[^`\w][^`]*)?`/ #: Regexp
+    # What the checker says of an element, of a block that takes one, of a
+    # value that goes to the list, and of a write into the list (`ids[0] = 1`).
+    SPEAKS = /`(?:[^`]*[^`\w:])?bot(?:[^`\w][^`]*)?`|\ACannot find compatible overloading of method `[^`]*` of type `\[\]`/ #: Regexp
 
     WRAPS = :Array #: Symbol
     REACHED = "::Kernel#Array" #: String
