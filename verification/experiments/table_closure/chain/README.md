@@ -12240,3 +12240,31 @@ a charge based on the row label alone. Missing provenance, ambiguous
 receivers and late definitions retain the original fee. Storage would
 instead require exhaustive writer and alias coverage. Neither alone
 can bridge the gap to 937.
+
+### Round 100 — verify existing tail dispatch (free experiment)
+
+Match the original index-zero return, body location, self call and
+provider identity for every indexed host. Preserve other gates and the
+source decision. A shared review token may still be necessary elsewhere.
+Of 1,679 gate occurrences, 73 verified, including 22 on previously
+paid direct rows. 1,547 failed the shape check, 35 the tail check,
+13 were singleton methods, nine lacked matching locations and two
+failed control or caller checks. A still costs four decisions.
+
+At 393 charges (207 reviews, 62 external, 120 slots, four A), 298 to
+306, 33 base plus 273 additional. Eight added, none displaced. Seven
+symbolic, one concrete String via a product return passed as an actual
+with caller coverage and dispatch reviews. All 30 individual decision
+withdrawals broke their respective new proofs. No incorrect type found.
+23 selected proofs depend on this check. Of 306, 176 have other
+conditions, 86 A alone, 15 product alone, 22 product and A, four A
+and RBS, three all three. None unconditional. One newly selected in
+the 898 cohort is symbolic, not a finite candidate set. Graph ceiling
+360 to 363 vs 379 if every dispatch gate disappeared.
+
+Next compare blocked parameters (321, free ceiling 688) with fields
+(120, 484). Reconstruct inherited entry contracts by checking the
+actual method table and forwarding signature, preserving unknown
+external callers and argument changes. Field recovery needs complete
+writer coverage. These population ceilings assume free resolution of
+every screened site, not proof of contract availability.
