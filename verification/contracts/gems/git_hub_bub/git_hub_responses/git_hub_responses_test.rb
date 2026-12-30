@@ -31,4 +31,16 @@ class GitHubResponsesTest < Minitest::Test
     assert_equal 7, gated.size
     assert_equal %w[GitHubBub::Response#last_page? GitHubBub::Response#first_page?], free.map { _1[:method] }
   end
+
+  def test_the_shipped_types_hold_what_the_conformance_saw
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#get", [SEEN[:requests].fetch("get")]
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#head", [SEEN[:requests].fetch("head")]
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#post", [SEEN[:requests].fetch("post")]
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#put", [SEEN[:requests].fetch("put")]
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#patch", [SEEN[:requests].fetch("patch")]
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#delete", [SEEN[:requests].fetch("delete")]
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::<<self#valid_token?", SEEN[:tokens].values
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::Response#first_page?", SEEN[:pages].values.flatten
+    assert_shipped_type_holds "git_hub_responses", "GitHubBub::Response#last_page?", SEEN[:pages].values.flatten
+  end
 end

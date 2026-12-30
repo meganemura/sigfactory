@@ -32,4 +32,12 @@ class GraphDataTest < Minitest::Test
   def test_another_answer_stops_the_run
     assert_raises(RuntimeError) { written("graph_data", text: BEFORE, sources: SOURCES, seen: SEEN.merge(plot: [1, 2, 2, 1])) }
   end
+
+  # The conformance says how many sets the Array holds, and raises for a
+  # value that is neither an Array nor nil.
+  def test_the_shipped_types_hold_what_the_conformance_saw
+    kinds = ->(sizes) { sizes.map { _1 ? :array : "nil" } }
+    assert_shipped_type_holds "graph_data", "SVG::Graph::Plot#add_data", kinds.(SEEN[:plot])
+    assert_shipped_type_holds "graph_data", "SVG::Graph::TimeSeries#add_data", kinds.(SEEN[:series])
+  end
 end
