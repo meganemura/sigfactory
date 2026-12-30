@@ -12898,3 +12898,22 @@ compare branching exits (184 returns, free ceiling 568) and fields
 (118, 501). Try composing shared charged endpoints across branches
 without requiring a concrete anchor. Include every normal exit,
 especially bare returns and rescue fallthrough.
+
+### 131. Complete branches with shared endpoints
+
+Require a bound for every normal exit, allowing different paid endpoints
+on each arm. Count bare returns and absent else paths as nil. Follow
+locals after a merge, rejecting incomplete origins. Retain the existing
+shared external decision filter, rescue paths and distinct block escapes.
+
+184 screened returns. 113 reached multiple exits including six joins
+through a final local. 15 tried a paid branch provider and six resolved
+at least one, but none completed all paths. First stops included 44
+single exits, 21 definition failures, 17 unknown inputs and 17 opaque
+receivers. Same 333 witnesses at 393 charges. Free ceiling 568, gap
+235. No new concrete result or finite receiver.
+
+Next compare constant-receiver calls (180, ceiling 565) with fields
+(118, 501). Test class-object flow through verified factory returns
+and singleton contracts. Keep class objects distinct from instances,
+reject unstable constants and require every possible dispatch.

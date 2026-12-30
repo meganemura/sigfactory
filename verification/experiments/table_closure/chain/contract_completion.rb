@@ -6,9 +6,11 @@ module Chain
   class ContractCompletion < BlockCompletion
     def required_evidence = :contract_completion
 
+    def completion_evidence = :terminal_chain
+
     def proof(id)
       terms = super
-      throw :stop,:no_chain unless @needs.include?(:terminal_chain)
+      throw :stop,:no_chain unless @needs.include?(completion_evidence)
       terms
     end
 
