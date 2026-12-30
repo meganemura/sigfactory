@@ -44,6 +44,10 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.direct?: (Prism::Node) -> bool
 
+    # The last part of each constant that such a call is written on.
+    # : (Prism::Node) -> Array[String]
+    def self.run_directly: (Prism::Node) -> Array[String]
+
     # Whether any of the texts changes the parameters of an object it was
     # handed, or may: a filter's object, a service, or a helper that holds
     # the controller or its request writes what the controller reads next,

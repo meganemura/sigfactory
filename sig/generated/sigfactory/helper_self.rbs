@@ -6,13 +6,15 @@ module Sigfactory
   # no class but Object, so RBS can give the module no self type, and the
   # checker refuses `image_tag` in a def that only a view ever calls.
   #
-  # A def gets one of two notes. Where a call on the class may reach it,
-  # self is a union of every class that holds the module and of the view:
-  # the checker answers a call on a union only where each member answers
-  # it, so `image_tag` there stays refused, as it fails on the controller.
-  # Where nothing outside the views names the def, self is the view alone.
+  # A def gets one of three notes. Where a call on the class and one on a
+  # view may reach it, self is a union of every class that holds the module
+  # and of the view: the checker answers a call on a union only where each
+  # member answers it, so `image_tag` there stays refused, as it fails on the
+  # controller. Where nothing outside the views names the def, self is the
+  # view alone. Where only the class does, as a callback that redirects, self
+  # is the classes alone.
   #
-  # The second note says that no call was missed, so it is asked by the
+  # The last two say that no call was missed, so they are asked by the
   # name and not by a list of ways to call: any mention of the name that is
   # not a call with no receiver in code that runs on a view counts as a
   # call on the class. So does a call by a computed name that may land on
@@ -103,20 +105,31 @@ module Sigfactory
     end
 
     # A call by a name the text does not give: the class it is written in
-    # when it runs on self there, nil for any other receiver, and how many
-    # arguments the method gets, nil when that is not plain.
+    # when it runs on self there, nil for any other receiver, how many
+    # arguments the method gets, nil when that is not plain, and what it runs
+    # on: :any object, a :view, or a :mailer.
     class Computed < Data
       attr_reader owner(): String?
 
       attr_reader passes(): Integer?
 
-      def self.new: (String? owner, Integer? passes) -> instance
-                  | (owner: String?, passes: Integer?) -> instance
+      attr_reader on(): Symbol
 
-      def self.members: () -> [ :owner, :passes ]
+      def self.new: (String? owner, Integer? passes, Symbol on) -> instance
+                  | (owner: String?, passes: Integer?, on: Symbol) -> instance
 
-      def members: () -> [ :owner, :passes ]
+      def self.members: () -> [ :owner, :passes, :on ]
+
+      def members: () -> [ :owner, :passes, :on ]
     end
+
+    # The calls in a class body whose symbols name methods that Rails runs on
+    # an object of that class.
+    CALLBACKS: Regexp
+
+    # The class above every mailer. A call on a mailer's class runs a method
+    # of an object of it.
+    MAILER: String
 
     # The ways to name a method whose name a computed argument may hold.
     # ComputedNames knows the others, such as a block value and a fold.
@@ -154,7 +167,15 @@ module Sigfactory
     class Reach
       @names: ComputedNames
 
-      @every: bool
+      @set: Set[String]
+
+      @ran: Set[String]
+
+      @open: bool
+
+      @mails: Set[Integer]
+
+      @viewed: Set[String]
 
       @defs: Array[[ String, String, Prism::DefNode ]]
 
@@ -194,28 +215,47 @@ module Sigfactory
 
       # @rbs tree: Prism::Node
       # @rbs path: String
+      # @rbs text: String
       # @rbs kind: Symbol
       # @rbs checked: bool
-      # : (Prism::Node, String, Symbol, ?checked: bool) -> void
-      def start: (Prism::Node, String, Symbol, ?checked: bool) -> void
+      # : (Prism::Node, String, String, Symbol, ?checked: bool) -> void
+      def start: (Prism::Node, String, String, Symbol, ?checked: bool) -> void
 
-      # The defs a call on an object of a holder may reach, by module and
-      # name. A def that is reached reaches what it calls with no receiver.
-      # : () -> Set[[String, String]]
-      def reach: () -> Set[[ String, String ]]
+      # The defs a call on an object of a holder may reach, or with view a
+      # call on a view, by module and name. A def that is reached reaches what
+      # it calls with no receiver.
+      # : (bool) -> Set[[String, String]]
+      def reach: (bool) -> Set[[ String, String ]]
+
+      # Whether a request, or code that starts one by itself, may run any
+      # method of a holder as an action. Such code names the class; a constant
+      # that a text writes may hold it under another name.
+      # : (Mixed) -> bool
+      def every?: (Mixed) -> bool
 
       # Whether a call by a computed name may run the method on an object
-      # of a holder.
-      # : (Mixed, String) -> bool
-      def computed?: (Mixed, String) -> bool
+      # of a holder, or with view on a view.
+      # : (Mixed, String, bool) -> bool
+      def computed?: (Mixed, String, bool) -> bool
 
       # Every word of a text that gives no Ruby.
       # : (String) -> void
       def words: (String) -> void
 
+      # A name that a class and a view may both be asked.
+      # : (String) -> void
+      def both: (String) -> void
+
+      # A name that code of a class asks of its own object. Only a class that
+      # holds the module runs it on a holder; another may stand for a view, as
+      # a SimpleDelegator over one does.
+      # : (String, String?) -> void
+      def asked: (String, String?) -> void
+
       # Where a node stands: its file, whether a request runs that code,
-      # the class or module around it, the def's name, and
-      # whether a block around it, or a string, runs on another self.
+      # the class or module around it, the def's name, whether a block around
+      # it, or a string, runs on another self, and whether it is an argument
+      # of a callback of the class around it.
       class Place < Data
         attr_reader path(): String
 
@@ -229,12 +269,14 @@ module Sigfactory
 
         attr_reader rebound(): bool
 
-        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, bool rebound) -> instance
-                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, rebound: bool) -> instance
+        attr_reader callback(): bool
 
-        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
+        def self.new: (String path, Symbol kind, bool checked, Array[String] nesting, String? method, bool rebound, bool callback) -> instance
+                    | (path: String, kind: Symbol, checked: bool, nesting: Array[String], method: String?, rebound: bool, callback: bool) -> instance
 
-        def members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound ]
+        def self.members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound, :callback ]
+
+        def members: () -> [ :path, :kind, :checked, :nesting, :method, :rebound, :callback ]
       end
 
       class Place
@@ -256,6 +298,13 @@ module Sigfactory
       # @rbs place: Place
       # : (Prism::CallNode, Place) -> void
       def called: (Prism::CallNode, Place) -> void
+
+      # Whether the call is a callback macro in the body of a class or module
+      # that no view mixes in.
+      # @rbs node: Prism::CallNode
+      # @rbs place: Place
+      # : (Prism::CallNode, Place) -> bool
+      def callback?: (Prism::CallNode, Place) -> bool
 
       # @rbs name: String
       # @rbs own: bool

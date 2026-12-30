@@ -60,19 +60,20 @@ module Sigfactory
     DIRECT_ON_NEW = %i[process process_action dispatch].freeze #: Array[Symbol]
 
     #: (Prism::Node) -> bool
-    def self.direct?(tree)
-      constant = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) }
-      stack = [tree] #: Array[Prism::Node]
-      while (current = stack.pop)
-        if current.is_a?(Prism::CallNode)
-          receiver = current.receiver
-          return true if DIRECT.include?(current.name) && constant.(receiver)
-          return true if DIRECT_ON_NEW.include?(current.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :new &&
-            constant.(receiver.receiver)
+    def self.direct?(tree) = !run_directly(tree).empty?
+
+    # The last part of each constant that such a call is written on.
+    #: (Prism::Node) -> Array[String]
+    def self.run_directly(tree)
+      Trees.nodes(tree).filter_map do |node|
+        next unless node.is_a?(Prism::CallNode)
+
+        receiver = node.receiver
+        if DIRECT_ON_NEW.include?(node.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :new then receiver = receiver.receiver
+        elsif !DIRECT.include?(node.name) then next
         end
-        stack.concat(current.compact_child_nodes)
+        receiver.slice.split("::").last if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
       end
-      false
     end
 
     # Whether any of the texts changes the parameters of an object it was
