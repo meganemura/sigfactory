@@ -9581,3 +9581,14 @@ gain. Exactly one graph row changed, with identical selected decisions.
 A 407 + 949 = 1356 (1084, 268), 144 external, 176 slot, 69 review and
 four A. Legacy 1300 (1028, 262). Next test the same dispatch-only rule
 for container exits in pinned gem bodies without usable signatures.
+
+### 564 — Unsigned gem containers as intermediate receivers
+
+For pinned gems without signature files, require one matching definition at
+the recorded line, compatible arguments and literal containers on every
+ordinary exit. Retain body and exit assumptions without charging an RBS
+signature for that step. None of the 62 gem offsets passed. All four graphs,
+selected inputs and inferred labels stayed unchanged from 563. With A the
+result remains 407 + 949 = 1,356 (1,084 excluding actions, 268 untyped),
+14 signatures and 393 decisions including four definition assumptions.
+Next follow the unresolved receiver inputs, the largest remaining group (241).

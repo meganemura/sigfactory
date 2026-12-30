@@ -6,6 +6,24 @@ module Chain
   class IntermediateCalls < CompleteExits
     attr_reader :intermediate_checks
 
+    def gem_container(info,call)
+      pair = @rbs.pinned_source(info.first)
+      return unless Array === pair
+      defs = (@container_defs ||= {})[pair.last] ||= begin
+        tree = Prism.parse_file(pair.last)
+        return unless tree.success?
+        ResponseRoute.nodes(tree.value).grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
+      end
+      entries = defs.fetch(info.drop(1),[])
+      return unless entries.one?
+      d = entries.first
+      return unless positional_shape?(d.parameters,call)
+      return if ResponseRoute.nodes(d).any? do |n|
+        Prism::YieldNode === n || (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval].include?(n.name))
+      end
+      container_exits(d)
+    end
+
     def receiver_values(node)
       needs,signatures = @needs.dup,@signatures.dup
       result = catch(:unknown) { super }
@@ -41,13 +59,23 @@ module Chain
                    checks[offset] = :gem
                    @rbs.gem_contract(info.first,owner,eigen,info[2],actual: actual,receiver: type,keywords: keys,intermediate: true)
                  end
+        if answer == :no_signature_files
+          checks[offset] = :gem_body
+          containers = gem_container(info,node)
+          throw :unknown unless containers
+          @needs.merge(%i[body_identity ordinary_control exit_coverage])
+          result.merge(containers)
+          next
+        end
         throw :unknown unless Array === answer
+        @needs << :rbs
+
         result.merge(answer.first)
         @signatures |= answer.last
       end
       throw :unknown unless result.intersect?(Set["::Array","::Hash"])
       checks[offset] = :resolved
-      @needs.merge(%i[fixed_definitions rbs])
+      @needs << :fixed_definitions
       result
     end
   end
