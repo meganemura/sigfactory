@@ -12631,3 +12631,22 @@ Next compare entry argument reconstruction for invisible calls and
 unsupported formal or actual shapes (198, ceiling 571) with fields
 (118, 489). Callback registration and argument omission need evidence;
 a default alone never bounds an externally supplied argument.
+
+### Round 118 — supplied and omitted entry arguments
+
+Track supplied and default operands per formal, including a default that
+reads an earlier parameter without intervening writes. Project invariant
+post arguments after a splat and recognize immediate native Method calls.
+Keep the entry review, and price unusable boundary inputs separately.
+No invocation is inferred from the mere presence of a default.
+
+Of 198 blocked parameters, candidate sites supplied 81 and omitted 14,
+with nine overlapping. These are partial bindings, not coverage proofs.
+69 lacked an anchor, 22 had unknown sources and 19 required aggregate
+binding. No complete row, no new claims. The 24 traces with a finite
+receiver subexpression do not establish finite parameters or enumerate
+unobserved inputs and write paths. No Backbone restart evidence.
+The free screen of 571 exceeded the identical 319 witnesses by 252.
+Next compare local read flow (283 returns, screen 658) with fields
+(118, 489). Distinguish capture writes from read-only captures and keep
+unknowns on escaping or rebound paths.
