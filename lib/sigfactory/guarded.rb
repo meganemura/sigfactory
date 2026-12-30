@@ -119,8 +119,9 @@ module Sigfactory
     # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
     # @rbs loaded: Hash[String, Hash[String, String]]? -- takes, by the path of a template, the variables that hold a record that a query loaded wherever it renders, though another page of the controller gets a new one, each with its class
     # @rbs roomless: Array[Note]? -- takes the note, on the line of the def, for each def that holds a value and has no room to say so, as one of one line
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?, ?roomless: Array[Note]?, ?loaded: Hash[String, Hash[String, String]]?) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {}, hosts: nil, framed: nil, roomless: nil, loaded: nil)
+    # @rbs single: Hash[[String, String], Set[Integer]]? -- takes, by path and variable, the offsets of the reads that find a value in a def where another read may not
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?, ?roomless: Array[Note]?, ?loaded: Hash[String, Hash[String, String]]?, ?single: Hash[[String, String], Set[Integer]]?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {}, hosts: nil, framed: nil, roomless: nil, loaded: nil, single: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -143,6 +144,8 @@ module Sigfactory
       after = [*files.values, *others.values].any? { _1.match?(AFTER) }
       asked = pages ? Rendered.new(variables, pages) : nil
       nameless = typing ? nil : nameless([*files.values, *others.values])
+      open = {} #: Hash[[String, String], Set[Integer]]
+      walks = {} #: Hash[String, Walk]
       notes = variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
@@ -162,6 +165,16 @@ module Sigfactory
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
+        # A false that the variable may hold is no nil, and `||` would drop it.
+        walks[name] ||= walk
+        if single && held && !Results.arms(held).intersect?(%w[nil bool false])
+          walk.reads.each do |found, safe, bare|
+            key = [found.path, name] #: [String, String]
+            (single[key] ||= Set.new).merge(safe) unless choices.key?(found)
+            # Another class may hold the def with nothing in the variable.
+            (open[key] ||= Set.new).merge(bare)
+          end
+        end
         if roomless && held && !Results.arms(held).include?("nil")
           enders.each { |klass, path, call| roomless << Note.new(path:, line: call.location.start_line, owner:, name:, type: held) if walk.ender?(klass, path, call) }
         end
@@ -175,6 +188,19 @@ module Sigfactory
         end
       end
       loaded&.replace(asked.loaded) if asked
+      if single
+        shared = variables.reject { |owner,| code.classes.key?(owner) }.group_by { _1[1] }
+        shared.each do |name, rows|
+          walk = walks[name]
+          next if walk.nil? || rows.any? { |_, _, type| Results.arms(type).intersect?(%w[bool false untyped]) }
+
+          defs = shared_defs(files, name)
+          next if defs.size * code.classes.size > WALKS
+
+          defs.each { |path, node| (single[[path, name]] ||= Set.new).merge(walk.shared(path, node)) }
+        end
+      end
+      single&.each { |key, places| places.subtract(open.fetch(key, [])) }
       notes + (asked&.notes || [])
     end
 
@@ -479,6 +505,44 @@ module Sigfactory
       found
     end
 
+    # How many walks the defs of the modules may take for one variable, each
+    # one for every class: about four seconds. No two classes are taken as
+    # one, since what a call on self reaches may differ far behind the def.
+    WALKS = 40_000 #: Integer
+
+    # The defs in the body of a module that read the variable, each with its
+    # path. A module with a method of its own that names the variable may be
+    # an object itself, so it is left out.
+    # @rbs files: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> Array[[String, Prism::DefNode]]
+    def self.shared_defs(files, name)
+      found = [] #: Array[[String, Prism::DefNode]]
+      files.each do |path, text|
+        next unless text.include?(name)
+
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          next if node.is_a?(Prism::DefNode)
+
+          pending.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::ModuleNode)
+
+          lines = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [] #: Array[Prism::Node]
+          defs = lines.flat_map { _1.is_a?(Prism::CallNode) && _1.receiver.nil? ? _1.arguments&.arguments.to_a : [_1] }.grep(Prism::DefNode).select { |one| names?(one, name) } #: Array[Prism::DefNode]
+          defs.each { found << [path, _1] } if defs.all? { _1.receiver.nil? }
+        end
+      end
+      found
+    end
+    private_class_method :shared_defs
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> bool
+    def self.names?(node, name) = [*Assigned::Code.reads(node).map(&:name), *Assigned::Code.writes(node)].include?(name.to_sym)
+    private_class_method :names?
+
     # The defs that a class's own table and module_defs leave out, by name,
     # and the names that an alias gives a def, each with the defs' own names:
     # a def under a condition, one of a single object, or one in a block or
@@ -724,6 +788,7 @@ module Sigfactory
       # an away module that holds one is read whole, as the rest of the file.
       alone = apart.flat_map { AwayModules.nodes(_1, away) } #: Array[[Prism::Node, String]]
       apart.each { called_on_self(_1, nil, found, without: alone.map(&:first), takers:) }
+      records = controllers.empty? ? Set.new : records(trees + apart, controllers) #: Set[String]
       roots = trees.map { [_1, ""] } #: Array[[Prism::Node, String]]
       roots.concat(alone).each do |tree, outside|
         pending = [[tree, false, outside, false]] #: Array[[Prism::Node, bool, String, bool]]
@@ -748,6 +813,12 @@ module Sigfactory
             # A block of an away module runs on what the module stands in,
             # unless the call may hand it to another object.
             block = node.block
+            if in_class && records.include?(around) && (scope = scope_of(node))
+              sent_on_self(scope, found)
+              (node.arguments&.arguments || []).each { pending << [_1, in_class, around, off] unless _1.equal?(scope) }
+              pending << [block, in_class, around, off] if block
+              next
+            end
             if off && block.is_a?(Prism::BlockNode) && WITHIN.include?(node.name)
               [*(node.compact_child_nodes - [block]), *block.compact_child_nodes].each { pending << [_1, in_class, around, off] }
               next
@@ -760,6 +831,57 @@ module Sigfactory
       end
       found
     end
+
+    # The classes whose `scope :late, -> { where(sent: false) }` names a query:
+    # each has a class above it and is no controller, and no text writes a
+    # `scope` of its own. Active Record runs the lambda on a relation, so
+    # `all` in one runs no `def all` of a controller.
+    # @rbs trees: Array[Prism::Node]
+    # @rbs controllers: Array[Facts::Controller]
+    #: (Array[Prism::Node], Array[Facts::Controller]) -> Set[String]
+    def self.records(trees, controllers)
+      found = Set.new #: Set[String]
+      pending = trees.map { [_1, ""] } #: Array[[Prism::Node, String]]
+      while (pair = pending.pop)
+        node, around = pair
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          around = AwayModules.opened(node, around)
+          found << around if node.is_a?(Prism::ClassNode) && node.superclass
+        when Prism::DefNode then return Set.new if node.name == :scope
+        # `validates :code, uniqueness: { scope: :shop_id }` names an option.
+        when Prism::AssocNode
+          key = node.key
+          if key.is_a?(Prism::SymbolNode) && key.unescaped == "scope" && key.opening_loc.nil? && [Prism::SymbolNode, Prism::ArrayNode, Prism::StringNode].any? { node.value.is_a?(_1) }
+            pending << [node.value, around]
+            next
+          end
+        # A macro may make one: `define_singleton_method(:scope)`.
+        when Prism::SymbolNode, Prism::StringNode then return Set.new if node.unescaped == "scope"
+        end
+        node.compact_child_nodes.each { pending << [_1, around] }
+      end
+      found - controllers.map { _1.name.delete_prefix("::") }
+    end
+    private_class_method :records
+
+    # The lambda of a `scope` with a name, where no block in it may run on
+    # another object.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::LambdaNode?
+    def self.scope_of(node)
+      name, body = node.arguments&.arguments
+      return unless node.name == :scope && node.receiver.nil? && name.is_a?(Prism::SymbolNode) && body.is_a?(Prism::LambdaNode)
+
+      pending = body.compact_child_nodes
+      while (one = pending.pop)
+        return if one.is_a?(Prism::BlockNode) || one.is_a?(Prism::LambdaNode)
+
+        pending.concat(one.compact_child_nodes)
+      end
+      body
+    end
+    private_class_method :scope_of
 
     # The names that a call with arguments may run a def of: some def of the
     # name takes parameters, or `define_method` writes one. Ruby refuses the
@@ -1157,6 +1279,52 @@ module Sigfactory
           walk.run(found.node.body, entries.fetch([klass, name]))
           found if walk.needed.positive? && walk.bare.empty?
         end
+      end
+
+      # The defs where a read of the variable needs a value, each with the
+      # offsets of the reads that are guarded and of the ones that are not.
+      #: () -> Array[[Assigned::Def, Set[Integer], Set[Integer]]]
+      def reads
+        entries = entries()
+        all_defs.filter_map do |klass, name, found|
+          walk = Path.new(self, klass, @name, found.path, halts: false)
+          walk.run(found.node.body, entries.fetch([klass, name]))
+          next unless walk.needed.positive?
+
+          bare = walk.bare.to_set(&:start_offset)
+          [found, walk.safe - bare - later(klass, found.node), bare] #: [Assigned::Def, Set[Integer], Set[Integer]]
+        end
+      end
+
+      # The offsets of the reads in a module's def that find a value whatever
+      # class of the texts holds the module, though nothing is known when the
+      # def starts. Each class may answer the calls on self in its own way.
+      #: (String, Prism::DefNode) -> Set[Integer]
+      def shared(path, node)
+        entries
+        classes = @code.classes.keys
+        walks = classes.map { |klass| Path.new(self, klass, @name, path, halts: false).tap { _1.run(node.body, false) } }
+        found = walks.map(&:safe).inject(Set.new, :|) - walks.flat_map { |walk| walk.bare.map(&:start_offset) }
+        found.empty? ? found : found - classes.map { later(_1, node) }.inject(Set.new, :|)
+      end
+
+      # The offsets of the reads in the lambdas of a def that may write the
+      # variable, and in its blocks that are not known to run at once, since
+      # one may run after that write.
+      #: (String, Prism::DefNode) -> Set[Integer]
+      def later(klass, node)
+        found = Set.new #: Set[Integer]
+        body = node.body
+        return found if body.nil? || !clears?(klass, body)
+
+        pending = [[body, false]] #: Array[[Prism::Node, bool]]
+        while (pair = pending.pop)
+          child, kept = pair
+          found << child.location.start_offset if kept && child.is_a?(Prism::InstanceVariableReadNode) && child.name == @name
+          block = child.block if child.is_a?(Prism::CallNode) && !in_place?(child)
+          child.compact_child_nodes.each { pending << [_1, kept || child.is_a?(Prism::LambdaNode) || _1.equal?(block)] }
+        end
+        found
       end
 
       # Whether the variable is guarded wherever the action renders the page:
@@ -1822,6 +1990,10 @@ module Sigfactory
       # The reads that need a value and are not guarded.
       attr_reader :bare #: Array[Prism::Location]
 
+      # The offsets of the reads that need a value and found one, on some way
+      # to them.
+      attr_reader :safe #: Set[Integer]
+
       # How many reads need a value.
       attr_reader :needed #: Integer
 
@@ -1851,6 +2023,7 @@ module Sigfactory
         @halts = halts
         @returns = :gone
         @bare = []
+        @safe = Set.new
         @needed = 0
       end
 
@@ -2111,6 +2284,7 @@ module Sigfactory
 
         @needed += 1
         @bare << node.location unless state == true
+        @safe << node.location.start_offset if state.equal?(true)
       end
 
       # Whether a rescue finds the object that the first statement builds:

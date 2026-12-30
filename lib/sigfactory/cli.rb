@@ -28,7 +28,7 @@ require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
-require_relative "refusals/empty_schemas"
+require_relative "refusals/empty_literals"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -127,6 +127,7 @@ module Sigfactory
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @loaded: Hash[String, Hash[String, String]]?
     # @rbs @roomless: Array[Guarded::Note]?
+    # @rbs @single: Hash[[String, String], Set[Integer]]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
     # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
@@ -1842,10 +1843,12 @@ module Sigfactory
       @held = held
       @built = made
       roomless = @roomless || []
+      single = @single || {}
       project.held_at(held)
       @own_reads = reads = OwnReaders.edits(files, others, variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") })
       lines = held.flat_map { |path, rows| rows.map { |line, note| [path, note.first, line] } }.group_by { [_1[0], _1[1]] }.transform_values { |rows| rows.map { _1[2] } } #: Hash[[String, String], Array[Integer]]
       BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
+      single.each { |(path, name), offsets| reads[path] = (reads.fetch(path, []) + BuiltValues.at(files.fetch(path), name, offsets)).uniq if offsets.any? }
       roomless.group_by(&:path).each { |path, rows| reads[path] = (reads.fetch(path, []) + BuiltValues.guarded(files.fetch(path), rows)).uniq }
       return if reads.empty?
 
@@ -1902,7 +1905,7 @@ module Sigfactory
       end #: ^(String, String) -> bool
       noted = lambda do |texts|
         notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass },
-                                             framed: -> { @workspace.frame_writer(texts, facts) }, roomless: (@roomless = [] unless typing), loaded: (@loaded = {} unless typing))
+                                             framed: -> { @workspace.frame_writer(texts, facts) }, roomless: (@roomless = [] unless typing), single: (@single = {} unless typing), loaded: (@loaded = {} unless typing))
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       held = noted.call(files)
@@ -2291,7 +2294,7 @@ module Sigfactory
       ensure
         @page_texts = {}
       end
-      (found + hints).reject { |row,| KeptInMemory.wider?(row.message) }
+      (found + hints).reject { |row,| KeptInMemory.wider?(row.message) || EmptyLiterals.runs?(row) { text_of(_1) } }
     end
 
     # A setup lookup can tell the checker what an instance variable
@@ -2381,7 +2384,6 @@ module Sigfactory
         hints.concat(hinted)
       end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
-      found = found.reject { |diagnostic,| EmptySchemas.asks?(diagnostic) { text_of(_1) } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
@@ -2778,7 +2780,7 @@ module Sigfactory
       above = facts.namespaces.filter_map { _1.superclass&.delete_prefix("::") }.to_set + facts.models.flat_map { [_1.name, _1.superclass.delete_prefix("::")] }
       classes = facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name, !above.include?(_1.name)] }
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
-      rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
+      rewriting = SavedRecords.rewriting(saved.empty? ? [] : running_texts(project, facts))
       truths, filled = facts.models.flat_map(&:attributes).partition { _1.reads.to_s.match?(/\bbool\b/) }
       models = filled.map(&:name).to_set - truths.map(&:name)
       # `email?` of an enum with that value asks nothing of the column.
@@ -2805,7 +2807,8 @@ module Sigfactory
       FilteredReaders::Queries.new(
         columns: columns.reject { defines.call("#{_1}?") }.to_set, readers: (columns - others).reject { defines.call(_1) }.to_set,
         times: [*FilteredReaders::TIMES, *FilteredReaders::SPANS, *FilteredReaders::NOW, *FilteredReaders::LENGTHS].reject { defines.call(_1.to_s) }.to_set,
-        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS
+        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS,
+        compared: facts.models.flat_map { |model| model.attributes.reject { |one| model.replaced.key?(one.name) || model.enums.any? { _1.attribute == one.name } }.map { "::#{model.name}.where #{_1.name}" } }.to_set
       )
     end
 
@@ -2821,7 +2824,7 @@ module Sigfactory
     #: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
     def behind_nils(project, facts, texts, after, checked)
       said = checked.to_set { |row,| told_as(row) }
-      came = after.select { LiteralShapes.may?(_1) && !TestNils.nil?(_1) && !said.include?(told_as(_1)) }.group_by(&:path)
+      came = after.select { LiteralShapes.may?(_1) && !said.include?(told_as(_1)) }.group_by(&:path)
       files = texts.slice(*came.keys)
       return after if files.empty?
 
@@ -2834,6 +2837,17 @@ module Sigfactory
       written, left = read_again(project, written, checked)
       rows = after.group_by(&:path)
       after - written.keys.flat_map { |path| read.fetch(path).gone(rows.fetch(path), left.select { _1.path == path }) }
+    end
+
+    # The Ruby of every text of the app, a template as the Ruby that it runs:
+    # read as it is written, its text would spell each variable it reads.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[String]
+    def running_texts(project, facts)
+      codes = facts.templates.filter_map { |one| (code = one.code) && [one.path, code] }.to_h
+      others = @workspace.other_texts([]).map { |path, text| codes[path] || (InlineTemplates.compiled(text) if path.end_with?(".erb")) || text }
+      [*ruby_texts(project).values, *others]
     end
 
     # The models whose `save` is that of Active Record, where one that raises
@@ -3117,7 +3131,56 @@ module Sigfactory
         # A def in a class of the app is none of another class.
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
-      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, &text)
+      gives = facts.models.flat_map { |model| model.associations.filter_map { |one| ["::#{model.name}##{one.name}", one.model] if one.model && !one.collection } }.to_h
+      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), acts: app_methods(facts), gives:, &text)
+    end
+
+    # The macros of Rails that make a reader of what the record holds.
+    ATTRIBUTES = /\A(?:attribute|belongs_to|has_one|has_many|enum)\b/ #: Regexp
+
+    # Whether the app wrote a method of a name, on a class where that is given
+    # or on one that the text does not show.
+    # @rbs facts: Facts
+    #: (Facts) -> ^(String, String?) -> bool
+    def app_methods(facts)
+      written = nil #: Hash[String, Array[String]]?
+      lambda do |name, owner|
+        known = written ||= Redefined.definitions(@workspace.other_texts([])).reject { ATTRIBUTES.match?(_1.label) }.flat_map { |one| (one.names || []).map { [_1, one.owners || [""]] } } #: Array[[String, Array[String]]]
+                                     .group_by(&:first).transform_values { |rows| rows.flat_map(&:last) }
+        owners = known[name] or next false
+        owner.nil? || owners.intersect?([owner, "", "Object", "Kernel", "BasicObject", "ApplicationRecord"])
+      end
+    end
+
+    # The reader of the key for each reader of a belongs_to that gives a
+    # record of a query wherever the key is there. One that the model or a
+    # class below it answers another way, and a key that a query may fill with
+    # something else (`select("0 AS coupon_id")`), say nothing. A method that
+    # code makes under a computed name counts here no more than for the type of
+    # the column, which such code takes away by itself (LateChanges).
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def keyed_readers(facts)
+      return {} if facts.models.none? { |model| model.associations.any?(&:keyed) }
+
+      texts = @workspace.other_texts([])
+      defs = Redefined.definitions(texts).select { _1.label == "def" }
+      asked = (TestedValues::QUERIES + TestedValues::BATCHES + TestedValues::EACH).map(&:to_s)
+      facts.models.flat_map do |model|
+        next [] if model.queries.keys.any? { asked.include?(_1.delete_prefix("self.")) }
+
+        below = [model] #: Array[Facts::Model]
+        below.each { |upper| below.concat(facts.models.select { _1.superclass.delete_prefix("::") == upper.name }) }
+        names = below.map(&:name) + %w[Object Kernel BasicObject]
+        model.associations.filter_map do |one|
+          key = one.foreign_key
+          next unless one.keyed && one.model && key.is_a?(String)
+          next if [one.name, key].any? { |name| below.any? { _1.replaced.key?(name) } || below.any? { |lower| lower.associations.none? { _1.name == one.name && _1.keyed && _1.foreign_key == key } } || defs.any? { ClosedWorld.gives?(_1, name) && ((owners = _1.owners || []).empty? || owners.intersect?(names)) } }
+          next if texts.each_value.any? { _1.match?(/\bas\s+\W{0,2}#{Regexp.escape(key)}\b/i) }
+
+          ["::#{model.name}##{one.name}", "::#{model.name}##{key}"]
+        end
+      end.to_h
     end
 
     # The declarations of the `placed_at?` that Rails gives each column, where

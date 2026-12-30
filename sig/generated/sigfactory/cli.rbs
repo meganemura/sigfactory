@@ -54,6 +54,8 @@ module Sigfactory
 
     @roomless: Array[Guarded::Note]?
 
+    @single: Hash[[ String, String ], Set[Integer]]?
+
     @own_reads: Hash[String, Array[FilteredLists::place]]?
 
     @own_texts: Hash[String, String]?
@@ -944,6 +946,13 @@ module Sigfactory
     # : (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
     def behind_nils: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[ Diagnostic, (Call | Read)? ]]) -> Array[Diagnostic]
 
+    # The Ruby of every text of the app, a template as the Ruby that it runs:
+    # read as it is written, its text would spell each variable it reads.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[String]
+    def running_texts: (Project, Facts) -> Array[String]
+
     # The models whose `save` is that of Active Record, where one that raises
     # nothing has written the row, with every column that holds no nil read
     # back (SavedRecords), and whose `first!` has the type of its record.
@@ -1055,6 +1064,25 @@ module Sigfactory
     # @rbs &text: (String) -> String?
     # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
     def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
+
+    # The macros of Rails that make a reader of what the record holds.
+    ATTRIBUTES: Regexp
+
+    # Whether the app wrote a method of a name, on a class where that is given
+    # or on one that the text does not show.
+    # @rbs facts: Facts
+    # : (Facts) -> ^(String, String?) -> bool
+    def app_methods: (Facts) -> ^(String, String?) -> bool
+
+    # The reader of the key for each reader of a belongs_to that gives a
+    # record of a query wherever the key is there. One that the model or a
+    # class below it answers another way, and a key that a query may fill with
+    # something else (`select("0 AS coupon_id")`), say nothing. A method that
+    # code makes under a computed name counts here no more than for the type of
+    # the column, which such code takes away by itself (LateChanges).
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def keyed_readers: (Facts) -> Hash[String, String]
 
     # The declarations of the `placed_at?` that Rails gives each column, where
     # the app defines none of its own.

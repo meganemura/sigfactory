@@ -109,6 +109,22 @@ module Sigfactory
       found.uniq
     end
 
+    # The reads of the variable at the offsets, which Guarded shows to find a
+    # value where another read of the same def may not:
+    #
+    #     filters = Filter.of(@user)
+    #     redirect_to(@user.page) if @user
+    #
+    # @rbs text: String
+    # @rbs name: String
+    # @rbs offsets: Set[Integer]
+    #: (String, String, Set[Integer]) -> Array[FilteredLists::place]
+    def self.at(text, name, offsets)
+      return [] if offsets.empty?
+
+      reads(Trees.parse(text).value, name).select { offsets.include?(_1.start_offset) }.map { FilteredLists.over(_1, "(#{name}||::Kernel.raise)") }
+    end
+
     # @rbs node: Prism::Node
     # @rbs name: String
     #: (Prism::Node, String) -> Array[Prism::Location]

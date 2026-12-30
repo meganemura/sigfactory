@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `receipt.order.total if receipt.order_id` for a nil, for the record that a query hands its block, where the database checks the key.

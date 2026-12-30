@@ -9096,8 +9096,8 @@ module Sigfactory
     def said(diagnostics)
       # An interface may expose an empty collection that the checker
       # previously accepted as untyped. Its request for element types
-      # says nothing about the methods the collection answers. Keep
-      # that warning in check, but not as evidence against the interface.
+      # says nothing about the methods the collection answers, so it is
+      # no evidence against the interface.
       diagnostics.reject do |row|
         row.path.start_with?("test/", "spec/") && row.id == "Ruby::UnannotatedEmptyCollection" && row.severity == "warning"
       end.to_h do |row|

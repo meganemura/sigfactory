@@ -280,7 +280,8 @@ module Sigfactory
     # default, which Rails runs on the record.
     # held says a saved record always reads a record through a belongs_to:
     # the database refuses a row without the target, and nothing narrows
-    # the read. polymorphic says a belongs_to names no one target model,
+    # the read. keyed says the same of a record that a query just loaded,
+    # where its key is not NULL. polymorphic says a belongs_to names no one target model,
     # so Rails defines no build_ or create_ method for it. disable_joins
     # says a collection reads its records with a query per step of its
     # through chain, so its queries do not give the association relation.
@@ -295,6 +296,7 @@ module Sigfactory
       :scoped, #: bool
       :defaulted, #: bool
       :held, #: bool
+      :keyed, #: bool
       :collection, #: bool
       :inverse_of, #: bool
       :polymorphic, #: bool
@@ -303,6 +305,15 @@ module Sigfactory
       :extensions, #: Array[String]
       :extended #: bool
     )
+
+    class Association
+      # @rbs!
+      #   def self.new: (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, held: bool, ?keyed: bool, collection: bool, inverse_of: bool, polymorphic: bool, disable_joins: bool, ids: String?, extensions: Array[String], extended: bool) -> instance
+      #               | ...
+
+      #: (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, held: bool, collection: bool, inverse_of: bool, polymorphic: bool, disable_joins: bool, ids: String?, extensions: Array[String], extended: bool, ?keyed: bool) -> void
+      def initialize(name:, macro:, model:, foreign_key:, optional:, scoped:, defaulted:, held:, collection:, inverse_of:, polymorphic:, disable_joins:, ids:, extensions:, extended:, keyed: false) = super
+    end
 
     # plural is the class method that returns the mapping.
     Enum = Data.define(
@@ -1894,6 +1905,7 @@ end
           scoped: boolean("scoped"),
           defaulted: boolean("defaulted"),
           held: boolean("held"),
+          keyed: boolean("keyed"),
           collection: boolean("collection"),
           inverse_of: boolean("inverse_of"),
           polymorphic: boolean("polymorphic"),
