@@ -11914,3 +11914,22 @@ cases reached complete argument sets. Leading stops were definition identity
 431) over parameter shapes (106, 413) and complex calls (96, 402).
 Receiver alternatives must retain unknown branches and every dispatch
 obligation. Parameter forwarding and block effects limit the other screens.
+
+### Round 84 — alternative receiver heads
+
+ReceiverArms projects conditionals, short circuit expressions and literal
+containers only at dispatch. Unknown reachable arms abort the join.
+The same 124 targets (80 returns, 20 fields, 24 arguments) ran through
+JointCalls alone and with projection. Intermediate call resolution grew
+from 14 to 16, finite input traces stayed at two. Both gains passed array
+construction and stopped at native or unmatched contracts. Unchanged
+393-charge witness (295, free ceiling 431). The one lost intermediate in
+round 83 stopped earlier on an opaque operand, with no lost final proof.
+
+Rounds 82–84 gained zero. More receiver precision alone leaves independent
+contract and input obligations. For the next open experiment compare
+projecting output-independent library contracts with supplying symbolic
+inputs at missing boundaries. The former still needs overload and block
+coverage. The latter must charge each distinct unknown and must never
+dispatch on a symbolic type. Try the latter to address missing sources
+across multiple kinds of targets.
