@@ -36,6 +36,10 @@ class QueryArgumentsTest < Minitest::Test
     Order.order([:id, "total"]).to_a
     Order.order([{ total: :desc }]).to_a
     Order.order({ total: :desc }).to_a
+    Order.order([{ orders: { total: :desc } }]).to_a
+    Order.joins(:customer).order([:id, { customers: { email: "DESC", name: :asc } }]).to_a
+    Order.includes(:customer).order([orders: { total: :desc }, customers: { email: :asc }]).to_a
+    Order.includes(:customer).where(id: 1).reorder([{ customers: { email: :asc } }]).to_a
     Order.reorder([Arel.sql("total > ?"), 1]).to_a
   RUBY
 
@@ -62,6 +66,8 @@ class QueryArgumentsTest < Minitest::Test
     "Order.joins(:customer).unscope(:joins).pluck(customers: [:email])" => "Cannot find compatible overloading",
     "Order.joins(:customer).pluck(:id, customers: [:email], line_items: :id)" => "Cannot find compatible overloading",
     "Order.order([{ customers: { email: :desc } }]).to_a" => "Cannot pass a value of type",
+    "Order.includes(:line_items).order([{ customers: { email: :desc } }]).to_a" => "Cannot pass a value of type",
+    "Order.includes(:customer).order([{ customers: { emial: :desc } }]).to_a" => "Customer has no column emial. Did you mean email?",
     "Order.joins(\"/* JOIN customers ON 1 */\").pluck(customers: [:email])" => "Cannot find compatible overloading",
     "Order.joins('JOIN coupons AS \"JOIN customers ON\" ON 1=1').pluck(customers: [:email])" => "Cannot find compatible overloading",
     "Order.joins(\"JOIN customers buyers ON buyers.id = orders.customer_id\").pluck(customers: [:email])" => "Cannot find compatible overloading",

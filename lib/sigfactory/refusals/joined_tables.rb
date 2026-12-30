@@ -15,6 +15,10 @@ module Sigfactory
   # alone. Here a refusal of such a call goes, where the calls it is written
   # on join the table and every name in it is a column.
   #
+  # `order` takes them with a direction, and there the signatures take the
+  # Hash by itself and not in a list, which Rails takes as well:
+  # `Order.includes(:customer).order([customers: { name: :asc }])`.
+  #
   # Where the join is written elsewhere, in a scope or on a local, the
   # refusal stays: what a relation joined there is not read.
   #
@@ -23,7 +27,12 @@ module Sigfactory
   class JoinedTables
     # The queries, with what a table's columns stand as under its name:
     # select takes a list or new names for them, and the others one or a list.
-    QUERIES = %w[select group pluck pick].freeze #: Array[String]
+    QUERIES = %w[select group pluck pick order reorder].freeze #: Array[String]
+
+    # The queries that give a direction for each column. They name the tables
+    # for the ones that `includes` loads, which are joined for that.
+    ORDERS = %i[order reorder].freeze #: Array[Symbol]
+    DIRECTIONS = %w[asc desc ASC DESC].freeze #: Array[String]
 
     # What the checker says of an argument that no overload takes.
     REFUSALS = %w[Ruby::UnresolvedOverloading Ruby::ArgumentTypeMismatch Ruby::UnexpectedKeywordArgument].freeze #: Array[String]
@@ -112,10 +121,11 @@ module Sigfactory
           next false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
 
           table = key.unescaped.to_s
-          next query.name == :select && name?(pair.value) if model.table != table && column?(model, key)
+          next query.name == :select && name?(pair.value) if model.table != table && !ORDERS.include?(query.name) && column?(model, key)
+          next column?(model, key) if ORDERS.include?(query.name) && direction?(pair.value)
 
           # Two associations can join one table for two models.
-          held = table == model.table ? [model] : joined(query.receiver, model).filter_map { |name, one| one if name == table }
+          held = table == model.table ? [model] : joined(query.receiver, model, ORDERS.include?(query.name)).filter_map { |name, one| one if name == table }
           held.any? && held.all? { columns?(query, _1, pair.value) }
         end
       else false
@@ -128,6 +138,7 @@ module Sigfactory
     # @rbs value: Prism::Node
     #: (Prism::CallNode, Facts::Model, Prism::Node) -> bool
     def columns?(query, holder, value)
+      return value.is_a?(Prism::HashNode) && value.elements.any? && value.elements.all? { _1.is_a?(Prism::AssocNode) && column?(holder, _1.key) && direction?(_1.value) } if ORDERS.include?(query.name)
       return value.elements.any? && value.elements.all? { column?(holder, _1) } if value.is_a?(Prism::ArrayNode)
       return column?(holder, value) unless query.name == :select
 
@@ -150,16 +161,21 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def name?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
 
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def direction?(node) = name?(node) && DIRECTIONS.include?((_ = node).unescaped.to_s)
+
     # The tables that the calls a query is written on join, each with the
-    # model whose columns it gives.
+    # model whose columns it gives. With loaded, `includes` counts as a join.
     # @rbs node: Prism::Node?
     # @rbs model: Facts::Model
-    #: (Prism::Node?, Facts::Model) -> Array[[String, Facts::Model]]
-    def joined(node, model)
+    # @rbs loaded: bool
+    #: (Prism::Node?, Facts::Model, bool) -> Array[[String, Facts::Model]]
+    def joined(node, model, loaded)
       return [] unless node.is_a?(Prism::CallNode)
-      return (node.arguments&.arguments || []).flat_map { reached(_1, model) } + joined(node.receiver, model) if JOINS.include?(node.name)
+      return (node.arguments&.arguments || []).flat_map { reached(_1, model) } + joined(node.receiver, model, loaded) if JOINS.include?(node.name) || (loaded && node.name == :includes)
 
-      KEEPS.include?(node.name) ? joined(node.receiver, model) : []
+      KEEPS.include?(node.name) ? joined(node.receiver, model, loaded) : []
     end
 
     # The tables that an argument of a join brings: of an association, of

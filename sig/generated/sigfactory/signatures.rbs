@@ -3043,9 +3043,20 @@ module Sigfactory
       # signature of a library nor the booted app has one of the name. The
       # app's own signature files may declare it: the booted app was asked
       # about each name that they alone declare, and says which is a library's.
+      # A class that the app requires from a file of its own, such as one
+      # under lib/, is outside what the autoloaders load and still the app's.
       # @rbs name: String
       # : (String) -> bool
       def own_class?: (String) -> bool
+
+      # Whether a class that the booted app holds outside the autoloaded files
+      # is one below Object that files of the app write in full: no library sets its
+      # constant, every method it defines stands in a file of the app, and
+      # no text spells its name, so none may put another class there before the
+      # file runs again.
+      # @rbs outside: Facts::Outside
+      # : (Facts::Outside) -> bool
+      def app_file_class?: (Facts::Outside) -> bool
 
       # Why the test below ActionController::TestCase gets no route helper,
       # nil where it gets the ones of tested_routes.
