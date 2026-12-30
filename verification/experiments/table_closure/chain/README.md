@@ -9509,3 +9509,24 @@ This pass only resolves lexical self and constants as hosts. No new
 target facts. A 406 + 948 = 1354 (1082, 267), legacy 1300 (1028, 262),
 69 reviews and 12 signatures. Defer the small block subset and return
 to the 54 parameter-rooted occurrences outside the caller diagnostic.
+
+### 560 — Re-evaluate linked but unresolved actuals
+
+Revisit unresolved pass-only rows even when the original inputs already
+point to source slots. Require the indexed caller checks, a matching
+number of distinct covered call offsets, and retain prior premises.
+Counts alone cannot establish completeness. Keep the all-calls premise,
+and never drop reviews or availability-only inputs. Shop tests exercise
+multiple callers, missing values, incomplete coverage and a retained gate.
+
+Of 54 first steps outside the previous diagnostic, 33 now reach it:
+22 stop at actual evaluation, eight at context and three at receiver.
+21 remain outside. No new facts. A 406 + 948 = 1354 (1082, 267), legacy
+1300 (1028, 262), 69 reviews and 12 signatures.
+
+551–560: A gained seven, six conditional initializer fields in 554
+and one conditional parameter in 557. Non-action count rose by seven
+and current untyped coverage stayed at 267. Three rounds without a gain
+close caller recovery. Next investigate the method and field producers
+that feed reviews with no established root, keeping the unknown input
+distinct from the receiver of an intermediate call.

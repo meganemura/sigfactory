@@ -269,7 +269,8 @@ module Chain
     # earlier result that only represents availability.
     def revisit_parameter?(edges)
       return true if edges.one? && %i[no_visible_call parameter_shape].include?(edges.first.stop)
-      return false unless edges.any? { |e| e.stop }
+      return false if edges.empty?
+      return false unless edges.any? { |e| e.stop || e.source }
       edges.all? do |e|
         e.kind == :pass && !e.message && !e.requires.include?(:free_result) &&
           (!e.stop || %i[local_binding external_constructor external_call complex_call argument_shape].include?(e.stop))
@@ -287,6 +288,8 @@ module Chain
           id = parameter_id(key,p.name)
           edges = graph.rows.fetch(id,[])
           next unless !facts.key?(id) && revisit_parameter?(edges)
+          linked = edges.none?(&:stop)
+          covered = Set.new
           calls = key.last == "initialize" ? constructor_calls(key) : @sites.fetch(key.last.to_sym,[]) + @parent_sites.fetch(key,[])
           if Symbol === calls
             @barriers[id] = calls
@@ -354,10 +357,16 @@ module Chain
                 throw :unknown if nodes.grep(Prism::CallNode).any? { |n| %i[binding eval local_variable_set].include?(n.name) }
                 @written = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
               end
+              covered << call.location.start_offset if linked
               out | evaluate(value)
             end
           end
           next unless values && !values.empty?
+          if linked
+            @barriers[id] = :coverage
+            next unless covered.size == edges.size
+            @needs.merge(edges.flat_map(&:requires))
+          end
           @barriers[id] = :accepted
           batch[id] = [values,@needs.to_a,@signatures]
         end
