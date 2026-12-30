@@ -36,6 +36,10 @@ class IntermediateCallsTest < Minitest::Test
         def items(x); return nil if x; {}; end
         def items(x); eval(x); {}; end
         def items(x); {key: x}; end
+        def items(x); return x if ok; flag ? self : :empty; end
+        def items(x); return external if ok; x; end
+        def items(x); x = external; x; end
+        def items(x); case x; when 0 then "zero"; end; end
       SRC
       check = lambda do |line,expr = "shop.items(1)"|
         scan.gem_container([path,line,"items"],Prism.parse(expr).value.statements.body.first)
@@ -45,7 +49,18 @@ class IntermediateCallsTest < Minitest::Test
       assert_nil check.call(2)
       assert_nil check.call(3)
       assert_nil check.call(1,"shop.items")
-      assert_nil check.call(5)
+      assert_nil check.call(9)
+      exits = lambda do |line,arg = "1"|
+        call = Prism.parse("shop.items(#{arg})").value.statements.body.first
+        scan.gem_container([path,line,"items"],call,"::Shop")
+      end
+      assert_equal Set["nil","::Hash"],exits.call(2)
+      assert_nil exits.call(3)
+      assert_equal Set["::Integer","::Shop","::Symbol"],exits.call(5)
+      assert_nil exits.call(5,"self")
+      assert_nil exits.call(6)
+      assert_nil exits.call(7)
+      assert_equal Set["::String","nil"],exits.call(8)
 
       run = lambda do |body,late = Set.new|
         table = {"constants"=>["Shop"],"modules"=>{

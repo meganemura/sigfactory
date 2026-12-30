@@ -6,22 +6,69 @@ module Chain
   class IntermediateCalls < CompleteExits
     attr_reader :inner_spans, :intermediate_checks, :receiver_inputs
 
-    def gem_container(info,call)
+    def gem_container(info,call,receiver = nil)
+      span = [call.location.start_offset,call.location.end_offset]
+      stops = (@gem_stops ||= {})
+      stops[span] = :pin
       pair = @rbs.pinned_source(info.first)
       return unless Array === pair
+      stops[span] = :parse
       defs = (@container_defs ||= {})[pair.last] ||= begin
         tree = Prism.parse_file(pair.last)
         return unless tree.success?
         ResponseRoute.nodes(tree.value).grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
       end
       entries = defs.fetch(info.drop(1),[])
+      stops[span] = :definition
       return unless entries.one?
       d = entries.first
+      stops[span] = :shape
       return unless positional_shape?(d.parameters,call)
+      stops[span] = :dynamic
       return if ResponseRoute.nodes(d).any? do |n|
         Prism::YieldNode === n || (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval].include?(n.name))
       end
-      container_exits(d)
+      return container_exits(d) unless receiver
+      nominal_gem_exits(d,call,receiver)
+    end
+
+    attr_reader :gem_stops
+
+    def nominal_gem_exits(d,call,receiver)
+      nodes = ResponseRoute.nodes(d)
+      span = [call.location.start_offset,call.location.end_offset]
+      stops = (@gem_stops ||= {})
+      stops[span] = :control
+      return if nodes.any? do |n|
+        (n != d && %i[def_node block_node lambda_node rescue_node ensure_node retry_node
+          redo_node break_node class_node module_node singleton_class_node].include?(n.type)) ||
+          (Prism::CallNode === n && n.name == :local_variable_set)
+      end
+      bindings = nominal_bindings(d.parameters,call)
+      writes = nodes.filter_map { |n| n.name if n.type.to_s.match?(/local_variable_.*(write|target)/) }.to_set
+      catch(:unknown) do
+        leaves = (nodes.grep(Prism::ReturnNode) + [d.body]).flat_map { |n| alternatives(n) }
+        result = leaves.map do |leaf|
+          next "nil" unless leaf
+          stops[span] = leaf.type
+          if Prism::LocalVariableReadNode === leaf
+            throw :unknown unless leaf.depth.zero? && !writes.include?(leaf.name)
+            mode,value = bindings[leaf.name]
+            throw :unknown unless mode == :actual || mode == :default
+            # Caller self and callee self may differ. Only use literals.
+            leaf = value
+          elsif Prism::SelfNode === leaf
+            next receiver
+          end
+          case leaf
+          when Prism::ArrayNode then "::Array"
+          when Prism::HashNode then "::Hash"
+          else LITERALS[leaf.type] || throw(:unknown)
+          end
+        end.to_set
+        stops[span] = :resolved
+        result
+      end
     end
 
     attr_reader :container_parameters, :container_reads
@@ -103,10 +150,10 @@ module Chain
                  end
         if answer == :no_signature_files
           checks[offset] = :gem_body
-          containers = gem_container(info,node)
-          throw :unknown unless containers
+          exits = gem_container(info,node,type)
+          throw :unknown unless exits
           @needs.merge(%i[body_identity ordinary_control exit_coverage])
-          result.merge(containers)
+          result.merge(exits)
           next
         end
         throw :unknown unless Array === answer

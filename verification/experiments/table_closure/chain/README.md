@@ -9630,3 +9630,15 @@ at a receiver in 162, an unsigned gem body in 105, lookup in 31, core in
 one and outside retry coverage in two. These are outer spans, not distinct
 definitions. Next target the 105 gem-body cases with all-exit nominal
 proofs, without adding contracts for unavailable signatures.
+
+### 568 — Complete nominal exits for pinned gem calls
+
+Use the recorded line and name, argument binding and ordinary-control
+checks before expanding explicit returns and conditional tails. Preserve
+missing else as nil. Allow self, literals and unwritten formals bound to
+literal actuals or defaults. Reject any unknown exit. Of 105 outer spans
+waiting on unsigned gem bodies, 51 lacked a unique matching def, 51
+stopped at instance variable memoization and three at another call. No
+change to the four graphs, decisions or labels (1,356 with A). Next try
+the definition group using statically named generated bodies, retaining
+unknowns for ambiguous generators.
