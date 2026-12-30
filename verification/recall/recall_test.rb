@@ -148,7 +148,9 @@ class RecallTest < Minitest::Test
       score = -> { Recall.main(["score", plan, dir, "--base", base]) }
 
       assert_raises(Errno::ENOENT) { capture_io(&score) }
-      File.write(base, JSON.generate(id: "Sigfactory::NotChecked"))
+      File.write(base, JSON.generate(path: "app/other.rb", id: "Sigfactory::NotChecked", message: "stopped"))
+      assert_raises(ArgumentError) { capture_io(&score) }
+      File.write(base, [finding, JSON.generate(path: "app/other.rb", id: "Sigfactory::NotChecked", message: "stopped")].join("\n"))
       assert_raises(ArgumentError) { capture_io(&score) }
       File.write(base, "")
       assert_equal 1, JSON.parse(capture_io(&score).first).dig("all", "found")
@@ -165,6 +167,9 @@ class RecallTest < Minitest::Test
       File.write("#{dir}/1/check.jsonl", JSON.generate(path: "app/order.rb", id: "Sigfactory::NotChecked", message: "stopped"))
       error = assert_raises(ArgumentError) { Recall.results([{ "id" => 1 }], dir, [], []) }
       assert_includes error.message, "mistake 1"
+      finding = { "path" => "app/order.rb", "id" => "Ruby::NoMethod", "message" => "unknown method" }
+      File.open("#{dir}/1/check.jsonl", "a") { |file| file.puts "\n#{JSON.generate(finding)}" }
+      assert_raises(ArgumentError) { Recall.results([{ "id" => 1 }], dir, [finding], []) }
     end
   end
 
