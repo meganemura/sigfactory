@@ -11365,3 +11365,27 @@ builders screen 128 blocked returns (optimistic ceiling 434). Exceptional
 control flow screens 46 (350). These are broad method screens. Mutation
 after construction or a changed block result can break the first approach.
 A rescue path or replacement exit in ensure can invalidate the second.
+
+### Round 61. Build collection types from complete elements
+
+CollectionResults checks fresh array and hash literals, including
+nested values, and builds RBS type arguments from all possible arms.
+Reject empty columns, spread operands, symbolic elements and reuse
+of a fresh construction through mutable storage. Check each native
+builder and the underlying each implementation for Enumerable.
+Block exits can replace the whole result. Exclude unverified callbacks
+on existing arrays, and never infer a column type from pluck by name.
+
+On the four frozen apps, 128 blocked returns contained collection
+syntax. 34 demanded a builder, five a hash and three an array
+(overlapping screens). The first stops included 25 callbacks where
+mutation could not be excluded, 19 definition mismatches, 14 missing
+host sets and 11 storage barriers. None completed a construction.
+The free ceiling 434 waived the whole method. The witness remained
+295 on 391 decisions with byte-identical provenance.
+
+Compare calls inside blocks (112, ceiling 421) with argument-bearing
+calls on named classes or modules (143, 452). A callback can mutate
+the receiver through an alias. A class method can return an unrelated
+object or dispatch through a different singleton ancestor. Choose the
+second and bind actuals to the verified implementation or contract.
