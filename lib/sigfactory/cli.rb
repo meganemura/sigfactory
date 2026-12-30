@@ -28,7 +28,7 @@ require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
-require_relative "refusals/empty_schemas"
+require_relative "refusals/empty_literals"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -2292,7 +2292,7 @@ module Sigfactory
       ensure
         @page_texts = {}
       end
-      (found + hints).reject { |row,| KeptInMemory.wider?(row.message) }
+      (found + hints).reject { |row,| KeptInMemory.wider?(row.message) || EmptyLiterals.runs?(row) { text_of(_1) } }
     end
 
     # A setup lookup can tell the checker what an instance variable
@@ -2382,7 +2382,6 @@ module Sigfactory
         hints.concat(hinted)
       end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
-      found = found.reject { |diagnostic,| EmptySchemas.asks?(diagnostic) { text_of(_1) } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)

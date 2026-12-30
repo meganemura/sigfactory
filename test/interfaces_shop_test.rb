@@ -220,7 +220,7 @@ class InterfacesShopTest < Minitest::Test
       assert_match(/editor_spec\.rb:4:.*Integer/, out, err)
       refute_match(/editor_test\.rb:[78]:/, out, err)
       assert_includes signature, "def edit: (?fields: ::Sigfactory::_Needs_select)"
-      assert_match(/editor_test.*\[warning\] Empty hash/, out, err)
+      refute_match(/Empty hash/, out, err)
     end
   end
 
