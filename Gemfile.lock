@@ -112,13 +112,13 @@ GEM
     rbs-inline (0.14.0)
       prism (>= 0.29)
       rbs (~> 4.0)
-    scarp (0.4.11)
+    scarp (0.4.13)
       rbs (= 4.3.0)
-    scarp (0.4.11-aarch64-linux-gnu)
+    scarp (0.4.13-aarch64-linux-gnu)
       rbs (= 4.3.0)
-    scarp (0.4.11-arm64-darwin)
+    scarp (0.4.13-arm64-darwin)
       rbs (= 4.3.0)
-    scarp (0.4.11-x86_64-linux-gnu)
+    scarp (0.4.13-x86_64-linux-gnu)
       rbs (= 4.3.0)
     securerandom (0.4.1)
     steep (2.2.0)
@@ -172,7 +172,7 @@ DEPENDENCIES
   minitest (= 6.0.6)
   mutineer (= 1.12.0)
   rbs-inline (= 0.14.0)
-  scarp (= 0.4.11)
+  scarp (= 0.4.13)
   sigfactory!
   steep (= 2.2.0)
 
@@ -228,10 +228,10 @@ CHECKSUMS
   rb-inotify (0.11.1) sha256=a0a700441239b0ff18eb65e3866236cd78613d6b9f78fea1f9ac47a85e47be6e
   rbs (4.3.0) sha256=b8d2b93b10b13599251ffc47545773b10856ca42be83b1339c743e28ed4c9ee0
   rbs-inline (0.14.0) sha256=eaf47b46690d63acddab1f6804c9cc205a4bc78e637cfc421a0b1239874ef51c
-  scarp (0.4.11) sha256=ec61bddb6f71e34c7bd02d42a82652612b575cb1787475d15194cc3f60f9b62b
-  scarp (0.4.11-aarch64-linux-gnu) sha256=1e13c655f183fec8a88bcd374a1d28cfea7195cbe04ba762b06d906968f48eb4
-  scarp (0.4.11-arm64-darwin) sha256=68e59c5dae0d4699f0ce2d1faeea1a5120ebab4d56a47721caa3276be5f6e54d
-  scarp (0.4.11-x86_64-linux-gnu) sha256=c439c2fe90eaa6a93ef9e272a073c0a70755452ae4e1297bf4a0dc215d2bb96c
+  scarp (0.4.13) sha256=d0420ca69c0ab25adfbc609a16c1d2d4b50d376ff5d0588b52d22f48f7e9023e
+  scarp (0.4.13-aarch64-linux-gnu) sha256=7e423e3008bf2c6a88c4e3f45af7f6de346ef792666d07fcb0059a2deb909183
+  scarp (0.4.13-arm64-darwin) sha256=56bf4db767c66327e9453884cd62995f29c48b4c3c72be51dbd7284b60e9861f
+  scarp (0.4.13-x86_64-linux-gnu) sha256=af52cf25da4290aa45aec62ca2b3a57adb42ed7bc9f1a02dc820b98940212470
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
   sigfactory (0.3.0)
   steep (2.2.0) sha256=1c403b0322050853f81433b3e9205fa8cf72e83f62d8bb5a409a5296ecdd5e17

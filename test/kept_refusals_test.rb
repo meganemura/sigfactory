@@ -21,9 +21,18 @@ class KeptRefusalsTest < Minitest::Test
   LIBRARY = ".gem_rbs_collection/lantern_ledger/1.0/lantern_ledger.rbs"
   REFUSALS = Sigfactory::Workspace::REFUSALS
 
+  # A scarp that weighs the other overloads itself asks Steep nothing, so
+  # these tests take the way of one that does not.
   def setup
     skip "only scarp's project asks Steep" unless Sigfactory::ScarpProject.available?
+
+    @weighs = Sigfactory::ScarpProject.every_overload_supported?
+    weigh(false)
   end
+
+  def teardown = (weigh(@weighs) unless @weighs.nil?)
+
+  def weigh(value) = Sigfactory::ScarpProject.instance_variable_set(:@every_overload_supported, value)
 
   def app
     Dir.mktmpdir do |dir|
@@ -108,6 +117,20 @@ class KeptRefusalsTest < Minitest::Test
       assert_equal [], check(dir)
       Probe.write(dir, "sig/box.rbs", BOX.sub("-> String", "-> Float"))
       assert_equal PLANTED, check(dir)
+      assert_equal PLANTED, check(dir)
+    end
+  end
+
+  def test_a_scarp_that_weighs_the_overloads_gives_the_same_with_no_steep
+    skip "this scarp has no --every-overload" unless @weighs
+
+    app do |dir|
+      asked = check(dir)
+      File.delete(File.join(dir, REFUSALS))
+      weigh(true)
+      assert_equal asked, check(dir)
+      refute_path_exists File.join(dir, REFUSALS)
+      Probe.write(dir, "sig/box.rbs", BOX.sub("-> String", "-> Float"))
       assert_equal PLANTED, check(dir)
     end
   end

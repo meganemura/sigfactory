@@ -35,6 +35,7 @@ module Sigfactory
     #   self.@skipping_supported: bool
     #   self.@with_fixes_supported: bool
     #   self.@untyped_answers_supported: bool
+    #   self.@every_overload_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # The project of Steep that says what other overloads give. It keeps the
@@ -46,7 +47,8 @@ module Sigfactory
     # @rbs @with_results: bool
     # @rbs @with_signatures: bool
     # @rbs @with_hints: bool
-    # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool, bool]?
+    # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool, bool, bool]?
+    # @rbs @weighed: bool
     # @rbs @extensions: Array[String]?
     # @rbs @extended: bool
     # @rbs @checked_key: String?
@@ -162,6 +164,18 @@ module Sigfactory
       @untyped_answers_supported = flags.include?(UNTYPED_ANSWERS)
     end
 
+    # Whether the installed scarp weighs the other overloads of a refused call
+    # itself (`--every-overload`), by typing the code around it again with each.
+    # A check then starts no Steep. Before 0.4.13 the flag loses a refusal past
+    # an unsure union receiver (such as a list wrapped in one branch), so Steep
+    # answers there.
+    #: () -> bool
+    def self.every_overload_supported?
+      return @every_overload_supported if defined?(@every_overload_supported)
+
+      @every_overload_supported = flags.include?("--every-overload") && Gem::Version.new(Scarp::VERSION) >= Gem::Version.new("0.4.13")
+    end
+
     # The flags of scarp that go beyond Steep, and that sigfactory passes only
     # where SIGFACTORY_SCARP_FLAGS asks for them: `all` for each one of these
     # that the installed scarp knows, or a list with commas. The measurements
@@ -170,7 +184,7 @@ module Sigfactory
     # counted as one with the flag. Only what `sigfactory check` reports
     # reads them (#extended): the rounds, and all else that decides a type,
     # take no answer for true that stands on one of these flags.
-    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values --untyped-answers].freeze #: Array[String]
+    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values --past-nil --untyped-answers].freeze #: Array[String]
 
     # @rbs value: String?
     #: (?String?) -> Array[String]
@@ -450,7 +464,8 @@ module Sigfactory
       # marks locals and assignments whose type came from an untyped overload
       # choice (`chosen_by_untyped`), so sigfactory does not report a column
       # mismatch on them.
-      files = check(results: self.class.results_supported?, signatures: !@exact_joins || paths.empty? || paths.any? { _1.end_with?(".rbs") })
+      weighed = !every && self.class.every_overload_supported?
+      files = check(weighed: weighed, results: self.class.results_supported?, signatures: !@exact_joins || paths.empty? || paths.any? { _1.end_with?(".rbs") })
       asked = {} #: Hash[String, String]
       silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
@@ -461,7 +476,7 @@ module Sigfactory
         if file["kind"] == "signature"
           found.concat(signature_diagnostics(file))
         else
-          lines = lines_of_choice(file) unless every
+          lines = lines_of_choice(file) unless every || weighed
           asked[path] = AskedDefs.only(source(path), lines) unless lines.nil? || lines.empty?
           found.concat(source_diagnostics(file, untyped: untyped, hints: hints))
         end
@@ -486,6 +501,7 @@ module Sigfactory
       with_results = @with_results
       with_signatures = @with_signatures
       with_hints = @with_hints
+      weighed = @weighed
       trees = @trees
       begin
         super
@@ -495,6 +511,7 @@ module Sigfactory
         @with_results = with_results
         @with_signatures = with_signatures
         @with_hints = with_hints
+        @weighed = weighed
         @trees = trees
       end
     end
@@ -1033,7 +1050,7 @@ module Sigfactory
     #: () -> void
     def reread
       files = @files
-      @last_run = [files, @trees, @checked_key, @with_results, @with_signatures, @with_hints] if files
+      @last_run = [files, @trees, @checked_key, @with_results, @with_signatures, @with_hints, @weighed] if files
       @files = nil
     end
 
@@ -1333,17 +1350,27 @@ module Sigfactory
     # read bodies (exact_joins) a run leaves it out.
     # @rbs results: bool
     # @rbs signatures: bool
-    #: (?results: bool, ?signatures: bool) -> Hash[String, Hash[String, untyped]]
-    def check(results: false, signatures: !@exact_joins)
+    # @rbs weighed: bool?
+    #: (?results: bool, ?signatures: bool, ?weighed: bool?) -> Hash[String, Hash[String, untyped]]
+    def check(results: false, signatures: !@exact_joins, weighed: nil)
       changed, key = checked_inputs
       files = @files
       signatures ||= !self.class.skipping_supported?
       # The document holds no hint that nobody asked for.
       hints = @missed_nils
-      return files if files && key == @checked_key && (@with_results || !results) && (@with_signatures || !signatures) && (@with_hints || !hints)
+      # Whoever does not say takes what is there, and asks for what a check asks for.
+      # Runs that write types (@exact_joins) never weigh overloads.
+      weighing = if @exact_joins
+        false
+      elsif weighed.nil?
+        self.class.every_overload_supported?
+      else
+        weighed
+      end
+      return files if files && key == @checked_key && (weighed.nil? || @weighed == weighed) && (@with_results || !results) && (@with_signatures || !signatures) && (@with_hints || !hints)
 
-      if (last = @last_run) && last[2] == key && (last[3] || !results) && (last[4] || !signatures) && (last[5] || !hints)
-        @files, @trees, @checked_key, @with_results, @with_signatures, @with_hints = last
+      if (last = @last_run) && last[2] == key && (weighed.nil? || last[6] == weighed) && (last[3] || !results) && (last[4] || !signatures) && (last[5] || !hints)
+        @files, @trees, @checked_key, @with_results, @with_signatures, @with_hints, @weighed = last
         return last.first
       end
 
@@ -1356,6 +1383,7 @@ module Sigfactory
       args << "--validate=skip" unless signatures
       args << "--severity-level=hint" if hints
       args << "--with-fixes" if self.class.with_fixes_supported?
+      args << "--every-overload" if weighing
       exts = @extensions ||= self.class.extensions
       args.concat(exts - [UNTYPED_ANSWERS]) if @extended && !@exact_joins
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
@@ -1378,6 +1406,7 @@ module Sigfactory
       @with_results = results
       @with_signatures = signatures
       @with_hints = hints
+      @weighed = weighing
       @checked_key = key
       @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
       read.each { |path, file| mark_none_passed(path, file) } if results

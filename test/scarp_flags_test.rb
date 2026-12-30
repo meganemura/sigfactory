@@ -57,6 +57,23 @@ class ScarpFlagsTest < Minitest::Test
     end
   end
 
+  def test_every_overload_is_off_during_exact_joins
+    skip "scarp is not installed" unless Project.available? && Project.every_overload_supported?
+
+    Dir.mktmpdir do |dir|
+      { "Steepfile" => "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n", "app/one.rb" => "class One\nend\n", "sig/one.rbs" => "class One\nend\n" }.each { |path, text| Probe.write(dir, path, text) }
+      project = Project.new(dir)
+      ran = [] #: Array[bool]
+      own = project.method(:check_text)
+      project.define_singleton_method(:check_text) { |changed, args| ran << args.include?("--every-overload") && own.call(changed, args) }
+      project.exact_joins(true)
+      project.results
+      project.exact_joins(false)
+      project.diagnostics
+      assert_equal [false, true], ran
+    end
+  end
+
   # `same` is typed after the rounds, where the joins are off again, and with
   # --narrow-values the check refuses the division there. The same goes for
   # a call that no overload takes for a whole union.
