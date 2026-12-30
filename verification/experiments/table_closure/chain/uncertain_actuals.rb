@@ -26,9 +26,11 @@ module Chain
       packet.with(sites:sites)
     end
 
+    def used_route? = @evidence.include?(:uncertain_actual)
+
     def collect(id)
       edges = super
-      throw :blocked,:unused unless @evidence.include?(:uncertain_actual)
+      throw :blocked,:unused unless used_route?
       edges
     end
   end

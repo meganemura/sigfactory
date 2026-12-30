@@ -12787,3 +12787,25 @@ arguments (free ceiling 596) against 118 fields (492). Use the former
 to test partitioning actuals by verified destination. Names alone do
 not establish a call. Keep unresolved callers and external coverage
 as obligations. Fields would require all writers.
+
+### 126. Partition parameter inputs by destination
+
+Replay zero-charge sources and preserve each concrete receiver proof as
+a dependency. A receiver bound with even one symbolic member cannot
+select a definition. For a finite set split between verified definitions,
+keep the actual on each matching arm, charge participation separately
+from coverage, and never treat an unknown block context as a match.
+
+220 parameters had name matches. 91 had at least one confirmed route,
+95 had a mixed route and 37 had a route elsewhere (overlapping).
+Neither new rule fired. First failures included 46 unknown sources, 36
+unverified producers, 22 without a confirmed route, 15 indirect calls
+and 14 unresolved destinations. No new finite receivers or adopted
+types. Identical 324 outputs at 393 charges, 272 below the 596 screen.
+
+Rounds 124–126 gained zero. Stop refining dispatch. Compare storage
+lifetimes (118 fields, free ceiling 492) with literal container shapes
+(94 returns, 468). The latter risks escaping mutable aliases and falls
+below 100 sites. Next track storage from initial nil through writes
+across method boundaries, retaining unverified external writers and
+rejecting assumptions that initialization always precedes reads.
