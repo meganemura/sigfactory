@@ -51,6 +51,8 @@ The shape is fixed: Reflect (inside the app) writes the facts, which lie in `.si
 
 ## Visibility
 
+When committing as meganemura, use `meganemura@users.noreply.github.com` for both author and committer. Before pushing, check `git log origin/main..HEAD --format='%ae %ce'`. Correct numbered addresses only on your own unpublished commits. Report any already pushed and leave published history intact.
+
 This repository is intended for public release.
 Write all committed text in English: code, comments, docs, commit messages.
 Japanese is for four places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash. `verification/metrics/page.ja.txt` holds the Japanese of the project page, and a change to an English sentence of the page changes it in the same commit; `verification/metrics/japanese_test.rb` names each sentence that has none. `docs/timeline/` holds the Japanese development timeline of the project page (`docs/timeline/README.md`).
