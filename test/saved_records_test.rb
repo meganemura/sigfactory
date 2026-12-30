@@ -80,6 +80,51 @@ class SavedRecordsTest < Minitest::Test
     end
   end
 
+  # A helper of a test that ends with a save hands the saved record on.
+  HANDED = <<~'RUBY'
+    require "test_helper"
+    class LabelsTest < ActiveSupport::TestCase
+      test "a saved order" do
+        Order.where(note: "a").find(paid("a").id)
+        Order.where(note: "a").find(maybe("a").id)
+        Order.where(note: "a").find(early("a").id)
+        Order.where(note: "a").find(twice("a").id)
+        Order.where(note: "a").find(paid("a").customer.id)
+        paid("a").id.nmae
+      end
+
+      private
+        def paid(note)
+          Order.create!(note: note)
+        end
+
+        def maybe(note)
+          Order.create(note: note)
+        end
+
+        def early(note)
+          return Order.new if note.empty?
+          Order.create!(note: note)
+        end
+
+        def twice(note)
+          Order.create!(note: note)
+        end
+    end
+  RUBY
+
+  def test_a_method_that_hands_on_the_record_it_saved
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\nSigfactory.check_tests = true\n", mode: "a")
+      Probe.write(dir, "test/models/labels_test.rb", HANDED)
+      Probe.write(dir, "test/models/other_test.rb", "require \"test_helper\"\nclass OtherTest < ActiveSupport::TestCase\n  private\n    def twice(note) = Order.new\nend\n")
+      out = Shop.sigfactory(dir, "check", "--no-baseline")[1]
+      assert_equal [5, 6, 7, 8, 9], out.scan(%r{^test/models/labels_test\.rb:(\d+):}).flatten.map(&:to_i).uniq, out
+    end
+  end
+
   def test_who_may_write_an_instance_variable
     writers = ->(*texts) { Sigfactory::SavedRecords.rewriting(texts).call(:@order)&.grep(/\w/)&.sort }
     assert_equal %i[@order anew through], writers.call("def anew = @order = 1\ndef through(a) = a.anew\ndef other = @orders = @order\n", "@order = 2\n")

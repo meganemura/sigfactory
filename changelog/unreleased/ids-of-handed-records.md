@@ -1,0 +1,1 @@
+- `sigfactory check` no longer asks about the nil of an id where a method of the same class hands on the record it saved, as `Order.find(paid("a").id)` does behind `def paid(note) = Order.create!(note: note)`. A method that some other text defines too, or that has another way out, keeps the finding.
