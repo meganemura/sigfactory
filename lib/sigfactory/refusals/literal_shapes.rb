@@ -148,9 +148,10 @@ module Sigfactory
       @program = Trees.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
+      own = saved.empty? ? Set.new : text.scan(/\bdef (\w+[?!]?)/).to_set { |found,| found.to_s.to_sym } #: Set[Symbol]
       calls.each do |call|
         name = call.name.to_sym
-        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || (!saved.empty? && SavedRecords.name?(name))
+        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || own.include?(name) || (!saved.empty? && SavedRecords.name?(name))
       end
       more += MatchValues.new(defines).edits(@program)
       more += method_names(@program) unless defines.call("__method__")

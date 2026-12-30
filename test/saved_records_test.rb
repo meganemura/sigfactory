@@ -125,6 +125,38 @@ class SavedRecordsTest < Minitest::Test
     end
   end
 
+  # On the class, `reorder` is the method of Rails, not the one below.
+  def test_a_method_of_the_name_that_another_object_answers
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "app/models/refund.rb", <<~'RUBY')
+        class Refund < ApplicationRecord
+          self.table_name = "orders"
+          def reorder(text) = Refund.create!(note: text)
+          def self.latest = reorder(placed_at: :desc).created_at
+          def again = reorder("a").created_at.to_date
+        end
+      RUBY
+      Probe.write(dir, "app/services/desk_pipes.rb", <<~'RUBY')
+        class DeskPipes
+          def fresh = Order.create!(note: "a")
+
+          def stopped
+            pipe = IO.popen(["cat"])
+            Process.kill("TERM", pipe.pid)
+          end
+
+          def row = { fresh: }
+          def day = fresh.created_at.to_date
+        end
+      RUBY
+      out = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/refund.rb", "app/services/desk_pipes.rb")[1]
+      assert_equal ["refund.rb:4"], out.scan(/((?:refund|desk_pipes)\.rb:\d+):/).flatten.uniq, out
+    end
+  end
+
   def test_who_may_write_an_instance_variable
     writers = ->(*texts) { Sigfactory::SavedRecords.rewriting(texts).call(:@order)&.grep(/\w/)&.sort }
     assert_equal %i[@order anew through], writers.call("def anew = @order = 1\ndef through(a) = a.anew\ndef other = @orders = @order\n", "@order = 2\n")

@@ -115,7 +115,8 @@ module Sigfactory
 
     # The calls on self of a method of the same class whose every way out is a
     # record that it just saved. once says whether the project defines the
-    # name in one place alone.
+    # name in one place alone, and reached whether the call runs that one: on
+    # the class, or in a scope, a method of Rails or of Ruby may have the name.
     # @rbs program: Prism::Node
     # @rbs models: Set[String]
     # @rbs once: ^(String) -> bool

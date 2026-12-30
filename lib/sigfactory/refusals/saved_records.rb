@@ -143,7 +143,8 @@ module Sigfactory
 
     # The calls on self of a method of the same class whose every way out is a
     # record that it just saved. once says whether the project defines the
-    # name in one place alone.
+    # name in one place alone, and reached whether the call runs that one: on
+    # the class, or in a scope, a method of Rails or of Ruby may have the name.
     # @rbs program: Prism::Node
     # @rbs models: Set[String]
     # @rbs once: ^(String) -> bool
@@ -152,23 +153,26 @@ module Sigfactory
     def self.handed(program, models, once, &reached)
       return [] if models.empty?
 
-      defs = [] #: Array[[Prism::Node, Symbol, String]]
-      calls = [] #: Array[[Prism::Node, Prism::CallNode]]
-      waiting = [[program, program]] #: Array[[Prism::Node, Prism::Node]]
+      defs = {} #: Hash[String, String]
+      calls = [] #: Array[Prism::CallNode]
+      waiting = [[program, ""]] #: Array[[Prism::Node, String?]]
       while (node, around = waiting.shift)
         case node
-        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then around = node
+        when Prism::ClassNode, Prism::ModuleNode then around = around && "#{around}::#{node.constant_path.slice.delete_prefix("::")}"
+        when Prism::SingletonClassNode then around = nil
+        # `{ order: }` has no place for another value.
+        when Prism::ImplicitNode then next
         when Prism::DefNode
-          record = saver(node, models, &reached) if node.receiver.nil?
-          defs << [around, node.name, record] if record
-        when Prism::CallNode then calls << [around, node] if node.receiver.nil? && node.block.nil?
+          record = saver(node, models, &reached) if around && node.receiver.nil? && once.call(node.name.to_s)
+          defs["#{around}##{node.name}"] = record if record
+        when Prism::CallNode then calls << node if node.receiver.nil? && node.block.nil?
         end
         node.compact_child_nodes.each { waiting << [_1, around] }
       end
-      defs.select! { |_, name, _| once.call(name.to_s) }
       found = [] #: Array[FilteredLists::place]
-      calls.each do |holder, call|
-        _, _, record = defs.find { |one, name, _| one.equal?(holder) && name == call.name }
+      calls.each do |call|
+        names = reached.call(call).uniq
+        record = defs[names.first.to_s] if names.one?
         found << FilteredLists.front(call.location, "(") << FilteredLists.behind(call.location, ";#{record}.first!)") if record
       end
       found
