@@ -35,8 +35,10 @@ module Sigfactory
     # ancestors. methods holds each instance method by name, with its
     # parameters. selves are the classes and modules whose own code may run
     # on an object of a holder: a holder, what inherits from it, and what
-    # each of those has among its ancestors. called are the names a library
-    # may call on a holder.
+    # each of those has among its ancestors. own are the classes whose every
+    # object holds the module, and records the models: an object of either
+    # stands for no view, as one that delegates may. called are the names a
+    # library may call on a holder.
     class Mixed < Data
       attr_reader name(): String
 
@@ -50,14 +52,18 @@ module Sigfactory
 
       attr_reader selves(): Set[String]
 
+      attr_reader own(): Set[String]
+
+      attr_reader records(): Set[String]
+
       attr_reader called(): Set[String]
 
-      def self.new: (String name, String view, Array[String] holders, Set[String] mixers, Hash[String, Array[Facts::Parameter]] methods, Set[String] selves, Set[String] called) -> instance
-                  | (name: String, view: String, holders: Array[String], mixers: Set[String], methods: Hash[String, Array[Facts::Parameter]], selves: Set[String], called: Set[String]) -> instance
+      def self.new: (String name, String view, Array[String] holders, Set[String] mixers, Hash[String, Array[Facts::Parameter]] methods, Set[String] selves, Set[String] own, Set[String] records, Set[String] called) -> instance
+                  | (name: String, view: String, holders: Array[String], mixers: Set[String], methods: Hash[String, Array[Facts::Parameter]], selves: Set[String], own: Set[String], records: Set[String], called: Set[String]) -> instance
 
-      def self.members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :called ]
+      def self.members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :own, :records, :called ]
 
-      def members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :called ]
+      def members: () -> [ :name, :view, :holders, :mixers, :methods, :selves, :own, :records, :called ]
     end
 
     # A note for the checker: at the end of a line of a def, the type of
@@ -165,37 +171,39 @@ module Sigfactory
 
     # The mentions of the texts, and which defs they reach.
     class Reach
-      @names: ComputedNames
-
-      @set: Set[String]
-
-      @ran: Set[String]
-
-      @open: bool
-
-      @mails: Set[Integer]
-
-      @viewed: Set[String]
-
-      @defs: Array[[ String, String, Prism::DefNode ]]
-
-      @added: Hash[String, Set[String]]
-
-      @handed: Set[String]
-
-      @computed: Array[Computed]
-
-      @within: Hash[[ String, String ], Set[String]]
-
-      @outside: Set[String]
-
-      @known: ^(String) -> bool
-
-      @views: Set[String]
+      @modules: Hash[String, Mixed]
 
       @texts: Texts
 
-      @modules: Hash[String, Mixed]
+      @views: Set[String]
+
+      @known: ^(String) -> bool
+
+      @outside: Set[String]
+
+      @within: Hash[[ String, String ], Set[String]]
+
+      @computed: Array[Computed]
+
+      @handed: Set[String]
+
+      @added: Hash[String, Set[String]]
+
+      @defs: Array[[ String, String, Prism::DefNode ]]
+
+      @viewed: Set[String]
+
+      @mails: Set[Integer]
+
+      @open: bool
+
+      @ran: Set[String]
+
+      @held: HeldConstants
+
+      @mailer: bool
+
+      @names: ComputedNames
 
       # @rbs modules: Array[Mixed]
       # @rbs texts: Texts
@@ -228,8 +236,8 @@ module Sigfactory
       def reach: (bool) -> Set[[ String, String ]]
 
       # Whether a request, or code that starts one by itself, may run any
-      # method of a holder as an action. Such code names the class; a constant
-      # that a text writes may hold it under another name.
+      # method of a holder as an action. Such code names the class, or a
+      # constant that a text writes, which may hold it.
       # : (Mixed) -> bool
       def every?: (Mixed) -> bool
 
@@ -246,9 +254,9 @@ module Sigfactory
       # : (String) -> void
       def both: (String) -> void
 
-      # A name that code of a class asks of its own object. Only a class that
-      # holds the module runs it on a holder; another may stand for a view, as
-      # a SimpleDelegator over one does.
+      # A name that code of a class asks of its own object. An object of a
+      # class that is no holder may stand for a view, as a SimpleDelegator
+      # over one does, and so may one that has a module of a holder.
       # : (String, String?) -> void
       def asked: (String, String?) -> void
 
@@ -288,6 +296,12 @@ module Sigfactory
       # @rbs place: Place
       # : (Prism::Node, Place) -> void
       def walk: (Prism::Node, Place) -> void
+
+      # A template that a text holds: a view runs what its words say.
+      # @rbs node: Prism::Node
+      # @rbs place: Place
+      # : (Prism::Node, Place) -> void
+      def template: (Prism::Node, Place) -> void
 
       # @rbs node: Prism::DefNode
       # @rbs place: Place

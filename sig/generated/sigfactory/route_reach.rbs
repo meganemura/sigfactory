@@ -44,7 +44,7 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.direct?: (Prism::Node) -> bool
 
-    # The last part of each constant that such a call is written on.
+    # Each constant that such a call is written on, as written.
     # : (Prism::Node) -> Array[String]
     def self.run_directly: (Prism::Node) -> Array[String]
 

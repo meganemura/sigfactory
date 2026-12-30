@@ -2622,8 +2622,9 @@ module Sigfactory
           called = namespace_of(name).defined_methods.reject(&:singleton).map(&:name).select do |method|
             @declared.method_named?(method) || above.any? { outside?(_1) && instance_method?(_1, method) }
           end
+          own = @facts.namespaces.select { _1.kind == "class" && (holders.include?(_1.name) || lineage([_1.name]).intersect?(holders)) }
           HelperSelf::Mixed.new(
-            name:, view: Skeleton.new(namespace_of(name), self).view_type, holders:, called: called.to_set, selves: (below.flat_map { lineage([_1]) } + above).to_set,
+            name:, own: own.to_set(&:name), records: @facts.models.to_set(&:name), view: Skeleton.new(namespace_of(name), self).view_type, holders:, called: called.to_set, selves: (below.flat_map { lineage([_1]) } + above).to_set,
             mixers: @facts.namespaces.map(&:name).select { lineage([_1]).include?(name) }.to_set,
             methods: namespace_of(name).defined_methods.reject(&:singleton).to_h { [_1.name, _1.parameters] }
           )

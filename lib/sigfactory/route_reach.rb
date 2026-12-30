@@ -62,7 +62,7 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def self.direct?(tree) = !run_directly(tree).empty?
 
-    # The last part of each constant that such a call is written on.
+    # Each constant that such a call is written on, as written.
     #: (Prism::Node) -> Array[String]
     def self.run_directly(tree)
       Trees.nodes(tree).filter_map do |node|
@@ -72,7 +72,7 @@ module Sigfactory
         if DIRECT_ON_NEW.include?(node.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :new then receiver = receiver.receiver
         elsif !DIRECT.include?(node.name) then next
         end
-        receiver.slice.split("::").last if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        receiver.slice if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
       end
     end
 

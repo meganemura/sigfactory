@@ -25,7 +25,7 @@ class HelperSelfTest < Minitest::Test
     mixed = Reading::Mixed.new(
       name: "PriceHelper", view: VIEW, holders:, mixers: Set["OrdersController", "PaidController"],
       methods: Prism.parse(helper).value.statements.body.first.body.body.grep(Prism::DefNode).to_h { [_1.name.to_s, parameters] },
-      selves: selves.to_set, called: called.to_set
+      selves: selves.to_set, own: Set["OrdersController", "PaidController"], records: Set["Order"], called: called.to_set
     )
     texts = Reading::Texts.new(checked: { "app/helpers/price_helper.rb" => helper, **ruby }, others:, views:, unread:)
     known = %w[OrdersController PaidController ApplicationController Order PriceHelper LineHelper Gem::Builder]
@@ -77,8 +77,18 @@ class HelperSelfTest < Minitest::Test
       assert_equal BOTH, selves(in_controller("def show = price_tag(1)"), helper:, views: { "app/views/a.html.erb" => line }).fetch("away"), line
     end
     # A class that is no holder may stand for a view, and a helper runs in one.
-    delegate = { "app/models/order.rb" => "class Order < SimpleDelegator\n  def show = price_tag(1)\nend\n" }
-    assert_equal BOTH, selves(delegate, helper:, views: none).fetch("price_tag")
+    called = in_controller("def show = price_tag(1)")
+    ["price_tag(1)", "public_send(name, 1)"].each do |line|
+      ["Row < SimpleDelegator", "ApplicationController"].each do |name|
+        assert_equal BOTH, selves({ **called, "app/models/row.rb" => "class #{name}\n  def show(name) = #{line}\nend\n" }, helper:, views: none).fetch("price_tag"), "#{name}: #{line}"
+      end
+      # A model delegates to no view.
+      assert_equal "::OrdersController", selves({ **called, "app/models/order.rb" => "class Order\n  def show(name) = #{line}\nend\n" }, helper:, views: none).fetch("price_tag"), line
+    end
+    # A template written in the code runs in a view.
+    ["render(inline: \"<%= price_tag(1) %>\")", "render(inline: \"= price_tag(1)\", type: :haml)", "PAGE = \"<%= \#{ONE}price_tag(1) %>\""].each do |line|
+      assert_equal BOTH, selves(in_controller("def show = price_tag(1)\n  #{line.start_with?("PAGE") ? line : "def note = #{line}"}"), helper:, views: none).fetch("price_tag"), line
+    end
     line = { "app/helpers/line_helper.rb" => "module LineHelper\n  def line = price_tag(1)\nend\n" }
     assert_equal BOTH, selves({ **in_controller("def show = price_tag(1)"), **line }, helper:, views: none).fetch("price_tag")
   end
@@ -86,7 +96,9 @@ class HelperSelfTest < Minitest::Test
   # Code that runs an action by itself names the controller's class.
   def test_code_that_runs_an_action_reaches_the_class_it_names
     run = ->(line) { selves(others: { "config/initializers/a.rb" => line }).fetch("price_tag") }
-    ["OrdersController.action(name)", "::OrdersController.new.process(name)", "PaidController.dispatch(name, request, response)", "Held = OrdersController\nHeld.action(name)"].each { |line| assert_equal BOTH, run.(line), line }
+    ["OrdersController.action(name)", "::OrdersController.new.process(name)", "PaidController.dispatch(name, request, response)", "Held = OrdersController\nHeld.action(name)", "Held ||= OrdersController\nHeld.action(name)",
+     "Front::HELD = OrdersController\nFront::HELD.action(name)", "HELD, B = OrdersController, 1\nHELD.action(name)", "Object.const_set(:HELD, OrdersController)\nHELD.action(name)",
+     "HELD = Class.new(OrdersController)\nHELD.action(name)"].each { |line| assert_equal BOTH, run.(line), line }
     ["Gem::Processor.new(controller, context).process", "Printer.dispatch(job)"].each { |line| assert_equal VIEW, run.(line), line }
   end
 
@@ -96,6 +108,9 @@ class HelperSelfTest < Minitest::Test
     assert_equal({ "price_tag" => VIEW }, selves(line))
     assert_equal({ "price_tag" => BOTH }, selves(line, selves: ["OrdersController", "ActionMailer::Base"]))
     assert_equal({ "price_tag" => BOTH }, selves(line.transform_values { _1.sub("devise_mailer.", "printer.") }))
+    ["def devise_mailer = Printer.new", "define_method(:devise_mailer) { Printer.new }"].each do |own|
+      assert_equal({ "price_tag" => BOTH }, selves(line.transform_values { _1.sub("  def", "  #{own}\n  def") }), own)
+    end
   end
 
   def test_a_name_from_outside_the_ruby_of_the_app_may_reach_the_class
