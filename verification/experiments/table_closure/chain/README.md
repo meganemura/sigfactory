@@ -10533,3 +10533,46 @@ and exits, pricing the test and checking the primitive implementation.
 Of 204 targets, four had a dominating test. One lacked a verified class
 constant and three lacked the incoming type needed to exclude overrides.
 No narrowing or new proof (279 on 393 payments, 123 below 402).
+
+### Round 31. Replay conditional types through the product
+
+Start with round 30 and run ReplayCoverage.scan on every app source
+under app/ before restrict. Constant.new was covered, but an implicit
+or self.new in a class method can supply another argument. One missed
+factory invalidated the coverage premise for a parameter and its field.
+Neither is a concrete seed now. Remeasuring gives 278, including 229
+symbolic answers, and revises the optimistic named ceiling from 471
+to 470 (421 targets). This correction is independent of replay.
+
+Use ReplayDelta.inputs on each app's local proof map. In separate
+disposable copies of the original pinned test workspace, move the old
+.sigfactory/results.json aside to original.json outside the project
+(otherwise settle can return immediately). Keep the facts and the same
+checker. Inside the isolated bundle run product_replay.rb INPUT SEEN
+with the product on the load path, once with an empty JSON object and
+once with the concrete map. Only the writer's inputs are overlaid.
+The seen file records attempted substitutions and differing spellings
+or duplicates across rounds, not semantic errors. Never install the
+result. ReplayDelta.audit expects triples of original project, control
+directory and intervention directory, each copy containing app/, input,
+original.json and seen. All four controls reproduced the frozen ledger.
+
+49 injected, 1182 unchanged untyped, one excluded partial type, one
+interface and two nominal/boolean candidates among the 1235. Of the 421
+named rows, 418 stayed untyped, one was partial and two changed.
+Intervention can also lose types: 127 interface slots became untyped
+in one app. Never merge entire ledgers. Repeat on a fresh copy with
+only the two corresponding formal inputs. This changed just the same
+two outputs on the fixed population and no other row. ReplayReturns
+requires a concrete argument proof without a purchased type, records
+its product dependencies and prices every send. ReplayDispatch uses
+the frozen table with the late-name veto and stable product declarations
+across original, broad and focused runs. Eleven of fourteen sends passed,
+three charged. Withdrawing each charge loses its result. This is still
+conditional on product inference and the existing coverage premises.
+
+279 -> 278 -> 279 (two gains, two losses vs round 30). 393 payments
+including four fixed-definition premises. 31 base, 248 further, 228
+symbolic, none unconditional. No confirmed erroneous new type. The
+optimistic gap of 191 is not a count of checker errors. Next test
+upstream markers, keeping expression counts separate from target slots.
