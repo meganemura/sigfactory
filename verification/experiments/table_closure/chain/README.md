@@ -11766,3 +11766,25 @@ call-result stops (free ceiling 522) with assignment order across 110
 local-binding, unknown-value and complex-store stops (421). Choose
 normal results. Never transfer an erased receiver class as a complete
 result, or omit overloads. Assignment ordering must exclude alias writes.
+
+### Product round 77 — generated result values
+
+GeneratedValues separates the complete return contract from receiver
+erasure. Match literal positional and keyword arguments, reject open
+signatures and keep the complete union, including nested collection
+arguments, as a product value dependency. A dispatch-only premise cannot
+on its own establish the value. Retain field coverage and existing fees.
+
+Of 213 call-result stops, 24 reached a result lookup, 22 found a
+declaration and 15 reached a pinned gem. Among these 15, eight encountered
+nonliteral arguments and eleven encountered only excluded overloads at
+a call (four encountered both obstacles across calls). Zero complete
+result signatures. Separately 22 targets used an intermediate signature,
+then stopped on storage 12, lookup six, pin two, definition one and
+generated implementation one. Ceiling 522, gap 227, identical 295
+replay. 951 tests and 66,776 assertions passed.
+
+Next compare matching nonliteral arguments to pinned contracts for
+complex and external calls (134 returns and fields, 441 if free) with
+assignment ordering (110, 421). Choose the former. A possible overload
+cannot be removed on partial evidence. Unknown aliases block reordering.
