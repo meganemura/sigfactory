@@ -101,7 +101,15 @@ class WideArgumentsTest < Minitest::Test
     "Order.where(id: [Customer.first!])" => "Order.id takes",
     "Order.where(id: [Order.first!, Customer.first!])" => "Order.id takes",
     "Order.where(id: [Order.first])" => nil,
-    "Order.where(id: Order.first!)" => "Order.id takes",
+    "Order.where(id: Order.first!)" => nil,
+    "Order.where.not(customer_id: Customer.first)" => nil,
+    "Order.find_by(id: Order.first, note: text)" => nil,
+    "Order.where(id: Order.first, totl: 5)" => "Order has no column totl.",
+    "Order.where(id: Customer.first)" => "Order.id takes",
+    "Order.where(note: Order.first!)" => "Order.note takes",
+    "Order.where(id: Order.new)" => "Order.id takes",
+    "Order.find_or_create_by(id: Order.first!)" => "Order.id takes",
+    "Order.new(customer_id: Customer.first!)" => "Order.customer_id takes",
     "Order.where(customer_id: [Order.first!])" => "Order.customer_id takes",
     "Order.where(note: [Order.first!])" => "Order.note takes",
     "Order.new(customer_id: [Customer.first!])" => "Order.customer_id takes"
@@ -135,6 +143,16 @@ class WideArgumentsTest < Minitest::Test
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
       assert_equal 4, out.lines.count { _1.start_with?("app/models/look.rb:") }, out + err
     end
+  end
+
+  def test_a_text_that_may_give_a_record_another_id
+    plain = ->(text, path = "app/models/a.rb") { Sigfactory::WideArguments.plain_ids?({ path => text }) }
+    assert plain.("class Order\n  def note = id\nend\n")
+    assert plain.("class Order\n  attribute :id, :order_id\nend\n")
+    assert plain.("create_table :orders, primary_key: \"code\"\n", "db/schema.rb")
+    ["class Order\n  def id = code\nend\n", "class Order\n  define_method(\"i\" + \"d\") { code }\nend\n", "class Order\n  define_method(name) { code }\nend\n",
+     "module Coded\n  attr_reader :id\nend\n", "class Order\n  alias id code\nend\n", "Order.primary_key = :code\n", "belongs_to :order, primary_key: :code\n",
+     "def order.respond_to?(name) = false\n"].each { |text| refute plain.(text), text }
   end
 
   def test_the_primary_key_can_change_after_boot

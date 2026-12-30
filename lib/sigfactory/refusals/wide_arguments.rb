@@ -4,6 +4,8 @@
 require "prism"
 require_relative "../diagnosis"
 require_relative "../facts"
+require_relative "../redefined"
+require_relative "../closed_world"
 require_relative "../registry"
 require_relative "shown_values"
 require_relative "../signatures"
@@ -15,8 +17,8 @@ module Sigfactory
   # as in `Customer.create!(attributes)`, whose type holds no names, a list
   # of them for a bulk create, a String or a Symbol for the names of an enum
   # or a direction, `order(column => :desc)`, and a list of records in the
-  # place of their ids, as in `Order.where(id: [first, second])`, which Rails
-  # asks for each one's id. The signatures name the
+  # place of their ids, as in `Order.where(id: [first, second])`, or one of them
+  # alone, `Order.where(id: Order.first)`, which Rails asks for the id. The signatures name the
   # keys and the values, and an overload that took any Hash with symbol keys
   # would take a misspelled keyword too, so the refusal is left out here.
   #
@@ -37,21 +39,47 @@ module Sigfactory
     LISTS = %w[create create!].freeze #: Array[String]
     RELATION_LISTS = %w[build new].freeze #: Array[String]
 
+    # The methods whose keywords go to Active Record's PredicateBuilder#build,
+    # which takes `value.id` of a value that has one. One that may write a row
+    # with the same keywords gives the column the record, which casts to nil.
+    ASKING = %w[where not rewhere find_by find_by! exists? destroy_by delete_by].freeze #: Array[String]
+
     # A value of Ruby's own that has no class below it.
     PLAIN = /\A(?:nil|bool|true|false|-?\d+|"[^"]*"|:\w+[?!]?|::(?:String|Symbol|Integer|Float))\z/ #: Regexp
 
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
+    # @rbs @ids: ^() -> bool
     # @rbs @programs: Hash[String, Prism::Node]
     # @rbs @writers: Hash[String, Array[String]]?
     # @rbs @listed: Hash[String, String]
 
-    # text gives the text of a file by its path from the root.
+    # Whether no text gives a record another `id` than the value of the key
+    # that the booted app showed: none may define the method, on any class,
+    # and none names a `primary_key`, but for the schema and the migrations,
+    # since a model or an association may take another one later. The boot ran
+    # an `attribute :id` in the body of a class, which types the key.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> bool
+    def self.plain_ids?(texts)
+      return false if texts.any? { |path, text| !path.start_with?("db/") && text.include?("primary_key") }
+
+      Redefined.definitions(texts).none? do |one|
+        next false if one.label == "attribute" && one.settled
+
+        %w[id respond_to?].any? { ClosedWorld.gives?(one, _1) } || (one.names.nil? && Redefined::NAMED_DEFINERS.include?(one.label.to_sym))
+      end
+    end
+
+    # text gives the text of a file by its path from the root, and ids says
+    # whether `id` of each record is the value of its key, as Rails makes it.
     # @rbs facts: Facts
+    # @rbs ids: ^() -> bool
     # @rbs &text: (String) -> String?
-    #: (Facts) { (String) -> String? } -> void
-    def initialize(facts, &text)
+    #: (Facts, ?ids: ^() -> bool) { (String) -> String? } -> void
+    def initialize(facts, ids: -> { false }, &text)
       @facts = facts
+      @ids = ids
       @text = text
       @programs = {}
       @listed = {}
@@ -285,7 +313,7 @@ module Sigfactory
       accepted = taken[key.unescaped.to_s]
       return unless argument && accepted
 
-      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
+      kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s, ASKING.include?(call.method)))
     end
 
     # The model whose id each column of the model holds.
@@ -303,19 +331,33 @@ module Sigfactory
     end
 
     # Whether the type is a list of records whose id the column holds, beside
-    # values that it takes. Rails reads the id of each record in a list, and
-    # of none that stands alone. One of another model has the id of another
-    # table.
+    # values that it takes, or one such record where the call only asks. One
+    # of another model has the id of another table.
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String
-    #: (String, String, String) -> bool
-    def records?(type, accepted, name)
-      model = @listed[name]
+    # @rbs asking: bool
+    #: (String, String, String, bool) -> bool
+    def records?(type, accepted, name, asking)
+      model = @listed[name] or return false
       held = type[/\A::Array\[(.+)\]\z/m, 1]
-      return false unless model && held
+      return alone?(type, accepted, model) if held.nil? && asking
+      return false unless held
 
       Diagnosis.members(Diagnosis.saved(held)).all? { |one| fit(one, accepted) == :sure || kin?(one.delete_prefix("::"), model) }
+    end
+
+    # Whether the type is one record of the model, or a value the column takes
+    # in its place. The row may be of a model below, so each must read its id
+    # as Rails makes it.
+    # @rbs type: String
+    # @rbs accepted: String
+    # @rbs model: String
+    #: (String, String, String) -> bool
+    def alone?(type, accepted, model)
+      return false unless Diagnosis.members(type).all? { |one| fit(one, accepted) == :sure || kin?(one.delete_prefix("::"), model) }
+
+      @facts.models.all? { |one| !kin?(one.name, model) || (one.primary_key == "id" && !Signatures.own_names(@facts, one).intersect?(%w[id respond_to?].to_set)) } && @ids.call
     end
 
     # `column => :desc`: a key that code computes may name a column. The call
