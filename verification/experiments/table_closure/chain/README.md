@@ -12125,3 +12125,20 @@ mixed sites and 27 have no sites. Investigate a separate paid dispatch
 confirmation for an independently supported candidate while retaining
 every possible contributor and the entry coverage fee. Never turn a
 missing call into a value or assume a positive answer without evidence.
+
+### Round 94 — verified block callers
+
+EntryWitnesses checks each block enclosing an implicit call against all
+receiver alternatives. A direct zero-argument yield in a located app body
+or a pinned Kernel identity yield preserves lexical self. Explicitly
+charge the enclosing sends, the confirmed site and caller coverage.
+No assumed positive call for an unrelated same-name site. A single
+unchanged block parameter may carry nil or the original receiver.
+
+Of the 204 parameters lacking a definite caller in round 86, 51 reached
+the lexical check. One recovered a definite destination. Its actual was
+a different local, not the yielded parameter, and remained unknown.
+Graph and witness unchanged (298, gap 268 to the free ceiling 566).
+For the next open experiment investigate local assignments inside
+blocks, keeping captures and later iterations distinct. Reject delayed
+execution and cross-iteration reads without a dominating fresh write.
