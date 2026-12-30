@@ -101,6 +101,7 @@ module Chain
     end
 
     def destinations(call)
+      throw :stop,:implicit unless call.receiver
       throw :stop,:shape if call.attribute_write? || call.block || call.safe_navigation? ||
         %i[method_missing send __send__ public_send initialize new].include?(call.name)
       candidates = @names.fetch(call.name.to_s,[]).select do |k|
@@ -137,7 +138,6 @@ module Chain
         case leaf
         when :nil then ["nil"]
         when Prism::CallNode
-          throw :stop,:implicit unless leaf.receiver
           destinations(leaf)
         when ExitSlice::Param then [parameter_id(@key,leaf.name)]
         when Prism::Node then [LITERALS[leaf.type] || throw(:stop,:other)]

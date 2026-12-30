@@ -13217,3 +13217,20 @@ depending on that unsafe hypothesis. Never export those as inferred types.
 Next screen: 165 returns with explicit sends and no application namesake
 (optimistic ceiling 530 including one review per return). Require pinned
 library evidence and reject unknown overrides and uncovered exits.
+
+### 149. Follow pinned library calls through receiver expressions
+
+The complementary 165 blocked returns have explicit sends but no application
+namesake on those sends. Check implicit hosts too, walking receiver calls
+through ordered assignments and charging each span. Require verified library
+origins and all matching overloads for every host. Generic container heads
+can drive a subsequent lookup only. Preserve all exits and prior gates.
+
+First stops: unknown receiver 42, no gem signature files 41, unverified
+origin 32, unsupported call shape 30, lookup 6, other expression 5, control
+flow 4, no matching signature 2, unknown path 2, spread 1. No complete row
+or new signature. The optimistic ceiling of 530 assumed one review solves
+each return. Actual outputs and provenance match round 148 byte for byte:
+336 for 390 charges. Next free experiment: check whether the very same
+send has a paid formal coverage check and a separate paid return dispatch.
+Only the identical destination and source occurrence could share a review.
