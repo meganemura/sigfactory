@@ -13,5 +13,7 @@ CASES = [
   ["a block of the same name", W.("def go = pick(1)\n\ndef pick(_a, &_a) = _a"), "Shelf.new.go", "Shelf#pick"],
   ["one in a list taken apart", W.("def go = pick(1, [2, \"x\"])\n\ndef pick(_a, (_a, b)) = _a"), "Shelf.new.go", "Shelf#pick"],
   ["a keyword of the same name", W.("def go = pick(1, _a: \"x\")\n\nprivate\n\ndef pick(_a, _a:) = _a"), "Shelf.new.go", "Shelf#pick"],
-  ["in a block", W.("def go = { 1 => \"x\" }.map { |_a, _a| _a }"), "Shelf.new.go", "Shelf#go"]
+  ["in a block", W.("def go = { 1 => \"x\" }.map { |_a, _a| _a }"), "Shelf.new.go", "Shelf#go"],
+  ["a block's own local", W.("def go = [\"x\"].map { |_a; _a| _a }"), "Shelf.new.go", "Shelf#go"],
+  ["read behind a colon", W.("def go = pick(1, 2)\n\ndef pick(_a, *_a) = { k:_a }[:k]"), "Shelf.new.go", "Shelf#pick"]
 ].freeze

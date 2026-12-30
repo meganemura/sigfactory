@@ -93,7 +93,8 @@ module Sigfactory
     # The refusals that the checker takes back once it reads that text. All of
     # a lambda stay where one does, since it runs on one object, and where the
     # checker now refuses something it could not see before, as the misspelled
-    # call in `label.upcse`.
+    # call in `label.upcse`. A value that may be nil there is not counted: the
+    # passes that ask what the code tested read the text as it is written.
     # @rbs after: Array[Diagnostic]
     # @rbs before: Array[Diagnostic] -- all of the file's as it is
     # : (Array[Diagnostic], ?Array[Diagnostic]) -> Array[Diagnostic]

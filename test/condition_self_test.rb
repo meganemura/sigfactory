@@ -19,14 +19,14 @@ class ConditionSelfTest < Minitest::Test
   end
 
   def test_the_condition_runs_on_a_controller
-    assert_equal "class Pages\n  keeps :a, if: -> {#{on("::Pages")}.instance_exec{ params[:a] }}\nend\n", condition("class Pages\n  keeps :a, if: -> { «params»[:a] }\nend\n").first.written
-    assert_equal "class Pages\n  def self.keeps(*) = super(*, unless: proc do#{on("::Pages")}.instance_exec{ params }end)\nend\n",
+    assert_equal "class Pages\n  keeps :a, if: -> { #{on("::Pages")}.instance_exec do  params[:a]  end }\nend\n", condition("class Pages\n  keeps :a, if: -> { «params»[:a] }\nend\n").first.written
+    assert_equal "class Pages\n  def self.keeps(*) = super(*, unless: proc do #{on("::Pages")}.instance_exec do  params  end end)\nend\n",
                  condition("class Pages\n  def self.keeps(*) = super(*, unless: proc do «params» end)\nend\n").first.written
   end
 
   def test_rails_runs_the_lambda_of_a_layout_and_of_a_rescue_on_the_controller
-    assert_equal "layout -> {#{on("::Pages")}.instance_exec{ request.xhr? }}\n", condition("layout -> { «request».xhr? }\n").first.written
-    assert_equal "rescue_from KeyError, with: ->(error) {#{on("::Pages")}.instance_exec{ head(error) }}\n", condition("rescue_from KeyError, with: ->(error) { «head»(error) }\n").first.written
+    assert_equal "layout -> { #{on("::Pages")}.instance_exec do  request.xhr?  end }\n", condition("layout -> { «request».xhr? }\n").first.written
+    assert_equal "rescue_from KeyError, with: ->(error) { #{on("::Pages")}.instance_exec do  head(error)  end }\n", condition("rescue_from KeyError, with: ->(error) { «head»(error) }\n").first.written
     assert_nil condition("rescue_from KeyError, with: proc { |error| «head»(error) }\n").first.written
   end
 
@@ -38,10 +38,10 @@ class ConditionSelfTest < Minitest::Test
     end
     written = ->(text, name) { Sigfactory::ConditionSelf.new(text, [row.(text, name)], extended: { "Tagged::ClassMethods" => "::Page" }).written }
     text = "module Tagged\n  class_methods do\n    def tag(name)\n      define_method(name) { |one| tags[one] }\n    end\n  end\nend\n"
-    assert_equal text.sub("| tags[one] }", "|#{on("::Page")}.instance_exec{ tags[one] }}"), written.(text, "tags")
+    assert_equal text.sub("| tags[one] }", "| #{on("::Page")}.instance_exec do  tags[one]  end }"), written.(text, "tags")
     plain = text.sub("|one| ", "").sub("[one]", "")
-    assert_equal plain.sub("{ tags }", "{#{on("::Page")}.instance_exec{ tags }}"), written.(plain, "tags")
-    assert_equal plain.sub("{ tags }", "{#{on("::Page")}.instance_exec{ tags }}").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
+    assert_equal plain.sub("{ tags }", "{ #{on("::Page")}.instance_exec do  tags  end }"), written.(plain, "tags")
+    assert_equal plain.sub("{ tags }", "{ #{on("::Page")}.instance_exec do  tags  end }").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
     assert_nil written.(plain.sub("class_methods do", "included do"), "tags")
     assert_nil written.(plain.sub("Tagged", "Other"), "tags")
     assert_nil written.(plain.sub("define_method(name)", "later(name)"), "tags")
@@ -57,7 +57,7 @@ class ConditionSelfTest < Minitest::Test
     end
     made = ->(text) { Sigfactory::ConditionSelf.new(text, rows.(text)) }
     text = "module Shop\n  class Tag\n    %w[a b].each do |name|\n      define_method(name) { label.upcase }\n    end\n  end\nend\n"
-    written = text.sub("{ label.upcase }", "{#{on("::Shop::Tag")}.instance_exec{ label.upcase }}")
+    written = text.sub("{ label.upcase }", "{ #{on("::Shop::Tag")}.instance_exec do  label.upcase  end }")
     assert_equal written, made.(text).written
     ["KINDS", "{ a: 1 }"].each { |list| assert_equal written.sub("%w[a b]", list), made.(text.sub("%w[a b]", list)).written }
     assert_equal written.sub("class Tag", "class ::Tag").sub("::Shop::Tag", "::Tag"), made.(text.sub("class Tag", "class ::Tag")).written
@@ -66,11 +66,15 @@ class ConditionSelfTest < Minitest::Test
     assert_nil made.(text.sub(".each do", ".each_other do")).written
     assert_nil made.(text.sub("define_method(name)", "other.define_method(name)")).written
 
+    rescued = text.sub("{ label.upcase }", "do\n        label.upcase\n      rescue ArgumentError\n        nil\n      end")
+    assert_includes made.(rescued).written, "rescue ArgumentError"
+
     one = made.(text)
     refused = rows.(text)
     assert_equal refused, one.gone([])
     assert_empty one.gone([refused.first.with(message: "Type `::String` does not have method `upcase`")]), "a misspelled call behind it"
     assert_equal refused, one.gone([refused.first.with(message: "Type `::String` does not have method `upcase`")], [refused.first.with(message: "Type `::String` does not have method `upcase`")])
+    assert_equal refused, one.gone([refused.first.with(message: "Type `(::String | nil)` does not have method `upcase`")]), "a later pass may know that there is no nil"
   end
 
   def test_the_check_reads_a_method_made_for_each_of_a_list
@@ -94,8 +98,8 @@ class ConditionSelfTest < Minitest::Test
   end
 
   def test_a_mailer_runs_the_lambdas_of_its_defaults
-    assert_equal "default from: -> {#{on("::Pages")}.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
-    assert_equal "default from: ->(mail) {#{on("::Pages")}.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n").first.written
+    assert_equal "default from: -> { #{on("::Pages")}.instance_exec do  sender  end }, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
+    assert_equal "default from: ->(mail) { #{on("::Pages")}.instance_exec do  sender  end }\n", condition("default from: ->(mail) { «sender» }\n").first.written
   end
 
   # The value of another key, a lambda with a parameter, a call outside the

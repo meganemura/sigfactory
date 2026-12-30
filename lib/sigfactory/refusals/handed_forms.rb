@@ -9,7 +9,7 @@ module Sigfactory
   # each with the same call in a form that the signature has:
   #
   #     Order.where(["note LIKE ?", term])           where( "note LIKE ?", term )
-  #     URI::HTTP.build({ host: "shop.example" })    build(({ host: "shop.example" };[]))
+  #     URI::HTTP.build({ host: "shop.example" })    build({ host: "shop.example", port: nil, ... })
   #
   # Active Record takes a condition in SQL with its values as one list too. The
   # signatures of `URI::HTTP.build` ask for every part, and Ruby for none. A
@@ -25,9 +25,13 @@ module Sigfactory
     CONDITIONS = %i[where not find_by find_by!].freeze #: Array[Symbol]
     WEB = %w[URI::HTTP URI::HTTPS ::URI::HTTP ::URI::HTTPS].freeze #: Array[String]
 
-    # The parts that Ruby reads out of the hash. It gives the scheme of the
-    # class whatever the hash says.
-    PARTS = %w[scheme userinfo host port path query fragment].freeze #: Array[String]
+    # The parts that Ruby reads out of the hash, and the one that it takes
+    # from the class whatever the hash says.
+    PARTS = %w[userinfo host port path query fragment].freeze #: Array[String]
+    SCHEME = "scheme" #: String
+
+    # What marks the place of a value in a condition.
+    MARKS = /[?%]|:\w/ #: Regexp
 
     # defines says whether a file of the project defines a method of a name.
     # @rbs call: Prism::CallNode
@@ -37,35 +41,58 @@ module Sigfactory
       given = call.arguments&.arguments || [] #: Array[Prism::Node]
       only = given.first
       return [] if given.size != 1 || only.nil?
-      return listed(only) if CONDITIONS.include?(call.name) && !defines.call(call.name.to_s)
-      return [] unless call.name == :build && WEB.include?(call.receiver&.slice) && parts?(only)
+      return listed(call, only) if CONDITIONS.include?(call.name) && !defines.call(call.name.to_s)
 
-      bare = only.is_a?(Prism::KeywordHashNode)
-      [FilteredLists.front(only.location, bare ? "({" : "("), FilteredLists.behind(only.location, bare ? "};[])" : ";[])")]
+      call.name == :build && WEB.include?(call.receiver&.slice) ? parts(only) : []
     end
 
     # The brackets of a list that starts with a text, or with a value that the
     # code does not show in front of others. A hash alone in a list is no
     # condition, while the signature takes one that stands by itself.
+    # @rbs call: Prism::CallNode
     # @rbs list: Prism::Node
-    #: (Prism::Node) -> Array[FilteredLists::place]
-    def self.listed(list)
+    #: (Prism::CallNode, Prism::Node) -> Array[FilteredLists::place]
+    def self.listed(call, list)
       return [] unless list.is_a?(Prism::ArrayNode) && (from = list.opening_loc) && (to = list.closing_loc) && from.slice == "["
 
       first = list.elements.first
       return [] unless first.is_a?(Prism::StringNode) || first.is_a?(Prism::InterpolatedStringNode) || (list.elements.size > 1 && !first.is_a?(Prism::SplatNode))
 
-      [from, to].map { FilteredLists.over(_1, " ") }
+      last = list.elements.last
+      return [] if last.nil? || (call.opening_loc.nil? && from.start_line != to.start_line)
+      # `where(["paid", "shipped"])` has no place for the second one.
+      return [] if first.is_a?(Prism::StringNode) && list.elements.size > 1 && !first.unescaped.match?(MARKS)
+
+      # Behind a comma at the end of the list the call may have its own.
+      behind = list.slice.byteslice((last.location.end_offset - list.location.start_offset)..).to_s.gsub(/#.*/, "").include?(",")
+      [FilteredLists.over(from, " "), FilteredLists.over(to, behind ? "nil" : " ")]
     end
     private_class_method :listed
 
+    # The parts that the hash leaves out, each written as nil, one of them in
+    # the place of the scheme, which the signature does not know.
     # @rbs hash: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.parts?(hash)
-      return false unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
+    #: (Prism::Node) -> Array[FilteredLists::place]
+    def self.parts(hash)
+      return [] unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
 
-      hash.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && PARTS.include?(key.unescaped) }
+      named = hash.elements.to_h do |pair|
+        key = pair.key if pair.is_a?(Prism::AssocNode)
+        [(key.unescaped if key.is_a?(Prism::SymbolNode)), pair]
+      end
+      left = PARTS - named.keys
+      last = hash.elements.last
+      return [] if last.nil? || named.size != hash.elements.size || !(named.keys - PARTS - [SCHEME]).empty?
+
+      found = [] #: Array[FilteredLists::place]
+      if (scheme = named[SCHEME])
+        return [] unless scheme.is_a?(Prism::AssocNode) && scheme.value.is_a?(Prism::StringNode) && (first = left.shift)
+
+        found << FilteredLists.over(scheme.location, "#{first}: nil")
+      end
+      found << FilteredLists.behind(last.location, left.map { ", #{_1}: nil" }.join) if left.any?
+      found
     end
-    private_class_method :parts?
+    private_class_method :parts
   end
 end

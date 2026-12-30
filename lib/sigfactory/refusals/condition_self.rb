@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "test_nils"
 require_relative "../trees"
 
 module Sigfactory
@@ -121,23 +122,27 @@ module Sigfactory
 
       bytes = @text.b
       @found.sort_by { |condition,| -condition.from }.each do |condition, owner, _|
-        bytes.insert(condition.to, "}")
-        bytes.insert(condition.from, "#{ConditionSelf.object(owner)}.instance_exec{")
+        # A body may have a `rescue` of its own, which braces do not take.
+        bytes.insert(condition.to, " end ")
+        bytes.insert(condition.from, " #{ConditionSelf.object(owner)}.instance_exec do ")
       end
-      bytes.force_encoding(@text.encoding)
+      text = bytes.force_encoding(@text.encoding)
+      # The checker refuses nothing in a text that is no Ruby.
+      text if Prism.parse_success?(text)
     end
 
     # The refusals that the checker takes back once it reads that text. All of
     # a lambda stay where one does, since it runs on one object, and where the
     # checker now refuses something it could not see before, as the misspelled
-    # call in `label.upcse`.
+    # call in `label.upcse`. A value that may be nil there is not counted: the
+    # passes that ask what the code tested read the text as it is written.
     # @rbs after: Array[Diagnostic]
     # @rbs before: Array[Diagnostic] -- all of the file's as it is
     #: (Array[Diagnostic], ?Array[Diagnostic]) -> Array[Diagnostic]
     def gone(after, before = [])
       left = after.to_set { [_1.line, name(_1)] }
       said = before.to_set { [_1.line, name(_1)] }
-      shown = after.select { _1.severity == "error" && !said.include?([_1.line, name(_1)]) }.map(&:line)
+      shown = after.select { _1.id == "Ruby::NoMethod" && !TestNils.nil?(_1) && !said.include?([_1.line, name(_1)]) }.map(&:line)
       @found.flat_map do |condition, _, rows|
         lines = line_of(condition.from)..line_of(condition.to)
         rows.any? { left.include?([_1.line, name(_1)]) } || shown.any? { lines.cover?(_1) } ? [] : rows

@@ -51,7 +51,8 @@ module Sigfactory
     #: (Prism::Node?, Prism::Node) -> Integer
     def self.whole(node, program)
       source = source_of(node, program, 0) or return 0
-      least("(#{source})", 1)
+      # What stands in front of `\K` is asked for and not matched.
+      source.include?("\\K") ? 0 : least("(#{source})", 1)
     end
 
     # The source of the pattern with those of the constants in it.

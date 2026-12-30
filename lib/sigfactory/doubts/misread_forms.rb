@@ -77,7 +77,7 @@ module Sigfactory
       taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
       left = written.match?(SAFE_EXIT) ? left_behind(Trees.parse(text).value) : Set.new #: Set[Integer]
       # Ruby lets parameters share only a name that starts with a `_`.
-      shared = written.scan(/(?<![\w@$.:])_\w*/).tally.any? { _2 > 2 }
+      shared = written.scan(/(?<![\w@$])_\w*/).tally.any? { _2 > 2 }
       return NextValues::NONE unless blocks || safe || shared || taken.any? || left.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
@@ -186,7 +186,7 @@ module Sigfactory
       names = nodes_of(parameters).filter_map do |one|
         case one
         when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
-             Prism::KeywordRestParameterNode, Prism::BlockParameterNode then one.name
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode then one.name
         end
       end
       shared = names.tally.select { _2 > 1 }.keys
