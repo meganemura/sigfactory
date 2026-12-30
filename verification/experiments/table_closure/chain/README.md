@@ -13013,3 +13013,18 @@ optimistic screen of 584 exceeds observed coverage by 248. All 336 proofs
 were unchanged at cost 392. The next screen combines 118 fields and 70
 returns reading instance state (573 optimistic), ahead of 91 container
 returns (475). An intervening write can invalidate a helper's stored value.
+
+### 137 — Adjacent helper stores
+
+Check the actual host and source location for a same-object helper ending
+in a direct field write. Use the literal or product return on immediate
+read only, keeping storage review for a second field. Early returns,
+intervening sends and late definitions cannot justify this transfer.
+Among 118 blocked fields and 70 blocked returns no evaluated read reached
+the adjacency check successfully. Earlier stops included opaque receivers
+(28), definition failures (26) and unknown inputs (24). Coverage stayed
+336 at cost 392, 237 below the 573 screen that grants every site.
+The next screen includes keyword hashes alongside array/hash syntax
+(169 returns, ceiling 555 vs 108 with blocks, 493). Mere presence in a
+body does not imply result dependence. Open splats and mutation can
+invalidate a proposed element or keyword bound.
