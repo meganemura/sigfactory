@@ -11960,3 +11960,28 @@ providers (158, 469) and storage (120, 429). Try separating missing
 incoming arguments from verified callers. Keep entry reviews, and never
 substitute a paid copy of the entire target for a derived parameter.
 Provider identity and mutations through aliases constrain the other two.
+
+### Round 86 — split incoming contributions
+
+SplitInputs keeps a reviewed caller set and at least one definite site with
+an independently represented actual. Every remaining unsupported site costs
+a separate call confirmation and a distinct bound per unresolved formal at
+that site. Sharing a call confirmation cannot share an argument type.
+These are conditional requirements, not observed values.
+
+Of 355 parameters, 204 had no definite site, 99 had no independently
+bounded actual, 19 were aggregates and 33 acquired conditional proofs.
+Minimum proof costs range from 4 to 428. Two exceed 389 available after A.
+For faster replay remove paths longer than budget minus reserved A from
+each model's requirements before selection. Full and pruned runs agree
+at 298 (33 plus 265, 245 symbolic). The free ceiling 675 ignores the missing
+anchors and fees. At 212 reviews, 60 external decisions, 117 slots and
+four A, one new parameter displaced one other result. Eight proofs use
+the split (A only plus paid evidence). All 53 single-fee withdrawals
+invalidate their respective proofs. No new concrete result.
+
+Next compare blocked call providers (158, ceiling 519), storage (120, 480)
+and parameter shapes (103, 463). Prioritize provider contracts across
+multiple callers, guarding against aliasing different bodies or mistaking
+a single observed return for a universal bound. Storage requires complete
+writer coverage and argument shapes must preserve forwarded inputs.
