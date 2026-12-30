@@ -11144,3 +11144,28 @@ scope (90, 393) and implicit block context (71, 373). Test whether
 all stores can be bounded together without conflating same-name
 fields. Missing owners or a rebound self can invalidate the latter
 two transfers.
+
+### 53. Partition stores by intersecting host families
+
+Compare StoreBounds with FamilyStores on 133 blocked fields. Index
+app and lib. An unknown splat at a direct standard writer declaration
+after an array constant assignment blocks the entire declaring family,
+regardless of the names. Do not extend that veto to disjoint families.
+Unscoped dynamic writes still block the app. Require active definitions,
+retain a storage coverage review, and include nil before the first write.
+Evaluate the RHS for every shared host, retaining failures even if a
+different store is resolved. A direct terminal store can instead use
+its enclosing normal return bound.
+
+42 fields encountered a disjoint same-name store. 22 had at least one
+bounded store. Five gained conditional rows, each requiring a method
+return decision and a storage review. None supplies a finite concrete
+set, so there is no new write-to-use evidence sufficient for Backbone.
+First failures include 27 unknown inputs, 24 definition checks and
+12 unscoped dynamic cases. Broad ceiling 438. Identical decisions and
+provenance at 294 on 392 charges.
+
+Next compare unresolved receiver paths in incoming arguments (140,
+ceiling 447), unindexed scope (90, 395) and block context (71, 375).
+Follow receiver producers without discarding unknown arms. Missing
+owners and rebinding remain risks for the other two alternatives.

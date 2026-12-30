@@ -37,7 +37,7 @@ module Chain
                 if Prism::SymbolNode === arg || Prism::StringNode === arg
                   @writers << "@#{arg.unescaped.delete_prefix("@")}"
                 else
-                  @dynamic = true
+                  unknown_writer(n,arg,result.value)
                 end
               end
             when :class_eval,:module_eval,:instance_eval,:eval
@@ -57,6 +57,10 @@ module Chain
         end
       end
       self
+    end
+
+    def unknown_writer(_node,_argument,_tree)
+      @dynamic = true
     end
 
     def bound(node,key,model)
