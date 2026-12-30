@@ -80,6 +80,9 @@ module Sigfactory
 
     NONE: Array[Symbol]
 
+    # What raises on a nil, by the constant, or nil for a call on self.
+    RAISES: Hash[String?, Array[Symbol]]
+
     COUNTS: Array[Symbol]
 
     # The tests of a value itself that hold for no nil, and that hold for one.
@@ -226,6 +229,24 @@ module Sigfactory
     # @rbs file: String
     # : (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether a statement in front of the value handed it to a method that
+    # raises on a nil, as `uri = URI.parse(res["location"])` does. A statement
+    # around a block that the value is in says nothing, since the block may run later.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def handed?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether the call raises where the value is nil. The checker names no
+    # method for a call whose argument it refused, and names the other one
+    # where the constant is a class of the app, as `Labels::URI` in Labels.
+    # @rbs call: Prism::CallNode
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Prism::CallNode, Prism::CallNode, String) -> bool
+    def raises?: (Prism::CallNode, Prism::CallNode, String) -> bool
 
     # Whether the value is an association of the record that a query hands the
     # block around it, behind a test of its key.

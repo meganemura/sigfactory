@@ -92,6 +92,10 @@ module Sigfactory
     # none.
     SOME = %i[any? exists? many? one? present?].freeze #: Array[Symbol]
     NONE = %i[blank? empty? none?].freeze #: Array[Symbol]
+    # What raises on a nil, by the constant, or nil for a call on self.
+    RAISES = {
+      nil => %i[Float Integer URI], "Date" => %i[parse], "DateTime" => %i[parse], "File" => %i[read], "JSON" => %i[parse], "Time" => %i[parse], "URI" => %i[parse]
+    }.freeze #: Hash[String?, Array[Symbol]]
     COUNTS = %i[count length size].freeze #: Array[Symbol]
 
     # The tests of a value itself that hold for no nil, and that hold for one.
@@ -321,7 +325,43 @@ module Sigfactory
     # @rbs file: String
     #: (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?(path, value, file)
-      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file) || drawn?(path, value, file) || literal?(path, value, file) || keyed?(path, value, file)
+      Conditions.holding(path).any? { |held| !held.outside && settles?(held, value, file) && !between(path, held.test, value).any? { changes?(_1, value, file) } } || found?(path, value, file) || chosen?(path, value, file) || drawn?(path, value, file) || literal?(path, value, file) || keyed?(path, value, file) || handed?(path, value, file)
+    end
+
+    # Whether a statement in front of the value handed it to a method that
+    # raises on a nil, as `uri = URI.parse(res["location"])` does. A statement
+    # around a block that the value is in says nothing, since the block may run later.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def handed?(path, value, file)
+      here = path.drop(path.rindex { Conditions::BLOCKS.include?(_1.class) } || 0)
+      here.each_cons(2).any? do |node, inner|
+        next false unless node.is_a?(Prism::StatementsNode)
+
+        node.body.take_while { !_1.equal?(inner) }.any? do |line|
+          line = line.value if line.is_a?(Prism::LocalVariableWriteNode) || line.is_a?(Prism::InstanceVariableWriteNode)
+          line.is_a?(Prism::CallNode) && raises?(line, value, file) && steady?(value, file) && between(path, line, value).none? { changes?(_1, value, file) }
+        end
+      end
+    end
+
+    # Whether the call raises where the value is nil. The checker names no
+    # method for a call whose argument it refused, and names the other one
+    # where the constant is a class of the app, as `Labels::URI` in Labels.
+    # @rbs call: Prism::CallNode
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    #: (Prism::CallNode, Prism::CallNode, String) -> bool
+    def raises?(call, value, file)
+      on = call.receiver
+      return false unless on.nil? || on.is_a?(Prism::ConstantReadNode) || (on.is_a?(Prism::ConstantPathNode) && on.parent.nil?)
+
+      given = call.arguments&.arguments || [] #: Array[Prism::Node]
+      owner = on && on.name.to_s
+      named = owner ? "::#{owner}.#{call.name}" : "::Kernel##{call.name}"
+      given.one? && same?(given.first, value) && !!RAISES[owner]&.include?(call.name) && reached(call, file).all?(named) && !@defines.call(call.name.to_s, owner)
     end
 
     # Whether the value is an association of the record that a query hands the
