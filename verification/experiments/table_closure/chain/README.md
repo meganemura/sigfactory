@@ -12497,3 +12497,20 @@ Next compare 232 blocked parameters without a no-visible-call stop
 (free ceiling 603) with 118 fields (487). Use lexical constant and
 construction evidence to distinguish actual callers, preserving unknown
 alternatives and coverage fees. Fields need exhaustive writer coverage.
+
+### Round 111 — constant and allocation identity at argument entry
+
+Screen 232 blocked parameters excluding no-visible-call stops. Resolve lexical
+constants and ordinary constructors directly or across all reaching local
+origins. Require exact initializer identity, keep uncertain alternatives and
+charge caller coverage. Across four snapshots 81 parameters encountered a
+constant attempt, 77 had at least one successful lookup and 15 saw ordinary
+allocation. These overlap and do not prove complete calls or actual values.
+Among the 77, 15 stopped on producers and 10 lacked an anchor. No new proof.
+The same 317 witnesses replay at 393 charges (35 base, 282 additional).
+The free screen of 603 exceeds this by 286, graph ceiling still 368.
+
+Rounds 109–111 gained four. Switch from caller identity to normal exits:
+144 blocked returns containing blocks or arrays (free ceiling 514, beware
+escaping control and mutation) versus 118 fields (487, incomplete writers).
+These screens grant whole rows, not guaranteed gains.
