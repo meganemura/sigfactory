@@ -179,7 +179,8 @@ module Sigfactory
     end
 
     # The model of the record that a def saves last, where nothing else can end
-    # it with a value.
+    # it with a value. The arguments have to be of one record: `create!(rows)`
+    # of a list gives a list, and the checker does not know which one it is.
     # @rbs node: Prism::DefNode
     # @rbs models: Set[String]
     # @rbs &reached: (Prism::CallNode) -> Array[String]
@@ -188,6 +189,7 @@ module Sigfactory
       body = node.body
       last = body.body.last if body.is_a?(Prism::StatementsNode)
       return unless last.is_a?(Prism::CallNode) && !last.block && !returns?(node)
+      return unless (last.arguments&.arguments || []).all? { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
 
       edits(last, models, &reached).last&.last.to_s[/\A;(::[\w:]+)\.first!\)\z/, 1]
     end

@@ -125,7 +125,8 @@ module Sigfactory
     def self.handed: (Prism::Node, Set[String], ^(String) -> bool) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
 
     # The model of the record that a def saves last, where nothing else can end
-    # it with a value.
+    # it with a value. The arguments have to be of one record: `create!(rows)`
+    # of a list gives a list, and the checker does not know which one it is.
     # @rbs node: Prism::DefNode
     # @rbs models: Set[String]
     # @rbs &reached: (Prism::CallNode) -> Array[String]

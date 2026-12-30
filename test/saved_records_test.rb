@@ -148,12 +148,15 @@ class SavedRecordsTest < Minitest::Test
             Process.kill("TERM", pipe.pid)
           end
 
+          def import(rows) = Order.create!(rows)
+          def imported = import([{ note: "a" }]).id
           def row = { fresh: }
           def day = fresh.created_at.to_date
         end
       RUBY
+      Probe.write(dir, "sig/desk_pipes.rbs", "class DeskPipes\n  def import: (untyped rows) -> Array[Order]\nend\n")
       out = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/refund.rb", "app/services/desk_pipes.rb")[1]
-      assert_equal ["refund.rb:4"], out.scan(/((?:refund|desk_pipes)\.rb:\d+):/).flatten.uniq, out
+      assert_equal %w[refund.rb:4 desk_pipes.rb:9 desk_pipes.rb:10], out.scan(/((?:refund|desk_pipes)\.rb:\d+):/).flatten.uniq, out
     end
   end
 
