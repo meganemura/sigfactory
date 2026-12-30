@@ -104,6 +104,18 @@ module Sigfactory
   # : () -> bool?
   def self.check_db: () -> bool?
 
+  # Where the check of the migrations starts: sigfactory check lists what it
+  # finds in the migrations after this version, and only counts what it finds
+  # in the ones up to it. sigfactory reads the number from the text of
+  # config/sigfactory.rb, not from this call, so the call only checks that it
+  # is one:
+  #
+  #   Sigfactory.check_migrations_after = 20250101000000
+  #
+  # @rbs version: untyped
+  # : (untyped) -> void
+  def self.check_migrations_after=: (untyped) -> void
+
   self.@check_scripts: bool
 
   # Whether the checker reads the app's other Ruby too: config/ (the routes

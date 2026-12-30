@@ -150,6 +150,20 @@ end
 #: () -> bool?
 def self.check_db = @check_db
 
+# Where the check of the migrations starts: sigfactory check lists what it
+# finds in the migrations after this version, and only counts what it finds
+# in the ones up to it. sigfactory reads the number from the text of
+# config/sigfactory.rb, not from this call, so the call only checks that it
+# is one:
+#
+#   Sigfactory.check_migrations_after = 20250101000000
+#
+# @rbs version: untyped
+#: (untyped) -> void
+def self.check_migrations_after=(version)
+  raise ArgumentError, "config/sigfactory.rb: check_migrations_after takes the version of a migration, not #{version.inspect}" unless version.is_a?(Integer)
+end
+
 # @rbs!
 #   self.@check_scripts: bool
 
