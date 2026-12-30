@@ -13028,3 +13028,22 @@ The next screen includes keyword hashes alongside array/hash syntax
 (169 returns, ceiling 555 vs 108 with blocks, 493). Mere presence in a
 body does not imply result dependence. Open splats and mutation can
 invalidate a proposed element or keyword bound.
+
+### 138 — Literal argument packets
+
+Normalize nested array and symbol-keyed hash spreads before binding.
+Read literal indices and keys only with verified native access, at
+creation or in a single-expression callee. Reject open spreads,
+duplicate keys, prior mutation and late overrides. Of 169 candidate
+returns, 31 packet calls were visited and no projected element reached
+a result. Definition (33), input (20), host (17) and storage (16)
+failures were common. The optimistic 555 screen was 219 above the
+unchanged 336 at cost 392. No new output to validate.
+
+Rounds 136–138 gained zero. Granting all dispatch reviews or all
+external bounds separately yields a ceiling of 392 each, only 56 above
+current coverage. Instead test path-sensitive elimination of infeasible
+exits using predicates already present in the source. The 222 blocked
+returns containing conditional syntax screen at 607. This is a loose
+upper bound. A repeated call may change value and a stale guard after
+reassignment cannot exclude a branch.
