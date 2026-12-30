@@ -10438,3 +10438,25 @@ across indirect entry routes (214 targets, 167 coverage fees, upper
 437) with retrying only the 244 call-result rows (upper 424).
 Registration may transform arguments. A call name by itself cannot
 prove coverage. Next test the former, retaining producer fees.
+
+### Indirect entry tuples (round 26)
+
+Run product_routes.rb with the product_consensus.rb arguments.
+Check literal send primitives on each receiver and normalize bound
+Method calls only at immediate invocation. Verify explicit super at
+the next definition across descendant chains. Bare super additionally
+requires unchanged positional parameters. Retain existing coverage
+and producer prices, and charge each forwarding step. Reject escaped
+methods, unsupported registrations and job argument transformations.
+
+The 437 ceiling covered 214 inputs, including 191 without an indirect
+lead. The 23 remaining leads comprised 16 mentions, three registrations,
+three job entries and one inherited call. A potential computed message
+blocked 20, job transformations two and a hash producer one. Treating
+all 23 as free would still allow only 317 reachable rows before budget
+constraints (298 in a separate one-review-per-input relaxation).
+The original estimate was too broad. Total 279 on 393 payments, gap
+158 to the original screen and at most 38 to the revision. No new
+type. Next compare reconstructing call chains from verified intermediate
+results (244 rows, ceiling 424) with direct sends (215, 408). A result
+from a different receiver or overload cannot replace the prefix.

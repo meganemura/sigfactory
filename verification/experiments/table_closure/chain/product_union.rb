@@ -47,10 +47,12 @@ module Chain
       throw :blocked,:no_anchor
     end
 
+    def has_call?(calls) = calls.any? { |kind,_| %i[name constructor job].include?(kind) }
+
     def replacement(id,edges,_index)
       key,params,param = @formal_index.fetch(id) { throw :blocked,:definition }
       calls = possible_calls(key,params)
-      throw :blocked,:absent unless calls.any? { |kind,_| %i[name constructor job].include?(kind) }
+      throw :blocked,:absent unless has_call?(calls)
       throw :blocked,:aggregate if [params.rest,params.keyword_rest,params.block].include?(param)
       needs = %i[all_calls reviewed_entry argument_binding fixed_definitions input_superset]
       out = (@original.rows.fetch(id,[]) + edges).select { |e| e.kind == :gate }.uniq
