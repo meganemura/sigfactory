@@ -10993,3 +10993,28 @@ Next compare chained sends (343, ceiling 654), blocks (121, 425) and
 field reads (75, 376). Recover intermediate receiver types only if
 all alternatives support dispatch. A missing union arm, an escaping
 block or a read before initialization can invalidate those transfers.
+
+### 47. Use intermediate return types for chained sends
+
+Compare ArgumentResults and ChainResults on the same blocked methods
+containing a call whose receiver is a call. Record a method once when
+at least one demanded intermediate call returns a nonempty set of
+nominal receiver terms. Count before looking up the next selector.
+Reject unknown arms and paid variables. Expand optional and union
+members, and use container heads only to find dispatch targets. Keep
+the product row as receiver evidence. For zero-argument native sends
+require the pinned contract and active definition. Keep the final
+type check separate from intermediate erasure.
+
+343 screened, 159 reached intermediate lookup. Receiver terms in 5
+control methods and 13 with the new mechanism (eight added, none lost).
+These are partial paths. Six stop at a definition check, two at generated
+methods, two at lookup and one each at constant, storage and native
+checks. No new complete exit. Backbone would still need every write
+through use, including paths from unobserved calls. 292 to 292, same
+393 payments and provenance. The optimistic 654 waived all other stops.
+
+Next compare implicit zero-argument sends (224, ceiling 530), block
+exits (121, 425) and field reads (75, 376). For implicit sends test
+whether generated readers can be verified across hosts. Reject changed
+owners, escaping blocks and uninitialized storage respectively.
