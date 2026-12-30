@@ -25,6 +25,10 @@ module Sigfactory
   # no def of it calls super, since a def below it could take the value away
   # first. A name that a text puts together from parts is not seen. No type stands on this.
   #
+  # The insert of a row has written its times (`created_at`), so a method that
+  # only callbacks behind an insert run reads them so too, unless a text may
+  # turn the times of the class off.
+  #
   # It is pure: the texts of the app and the names of the readers in, and for a
   # tree the places and what to write there out. It knows Prism and nothing of
   # Steep or files.
@@ -33,6 +37,11 @@ module Sigfactory
       validate before_validation after_validation before_save after_save before_create after_create before_update after_update before_destroy after_destroy
       after_commit after_save_commit after_create_commit after_update_commit after_destroy_commit after_rollback after_touch
     ].freeze #: Array[Symbol]
+    # What runs behind the insert of a row alone, and what the insert fills.
+    INSERTED = %i[after_create after_create_commit].freeze #: Array[Symbol]
+    TIMES = %w[created_at created_on updated_at updated_on].freeze #: Array[String]
+    # The superclasses that say of a class that it has no callback of another.
+    TOP = %w[ApplicationRecord ActiveRecord::Base].freeze #: Array[String]
     # The calls on self, beside the readers, that change no column.
     STILL = %i[errors id class logger new_record? persisted? changed? raise puts format].freeze #: Array[Symbol]
 
@@ -42,9 +51,10 @@ module Sigfactory
       strip squish lstrip rstrip downcase upcase capitalize titleize titlecase swapcase to_s truncate unicode_normalize
       beginning_of_minute beginning_of_hour beginning_of_day end_of_day
     ].freeze #: Array[Symbol]
-    CALLED = /\b(?:#{MACROS.join("|")})\b.*\bif:/ #: Regexp
+    CALLED = /\b(?:#{MACROS.join("|")})\b.*\bif:|\b(?:#{INSERTED.join("|")})\b/ #: Regexp
 
-    # @rbs @asked: Hash[Symbol, Array[String]]
+    # @rbs @asked: Hash[Symbol, Array[[String?, Array[String]]]]
+    # @rbs @untimed: Set[String]?
     # @rbs @readers: Set[String]
     # @rbs @columns: Set[String]
     # @rbs @defines: ^(String) -> bool
@@ -64,21 +74,27 @@ module Sigfactory
       @defines = defines
       # A normalizer may make a nil of what is written.
       @normalized = texts.any?(/\bnormalizes\b/)
-      given = {} #: Hash[Symbol, Array[Array[String]]]
-      texts.each { |text| callbacks(Trees.parse(text).value, given) if CALLED.match?(text) }
-      given.reject! { |_, asked| asked.any?(&:empty?) }
-      seen = given.keys.to_h { [_1, 0] } #: Hash[Symbol, Integer]
+      @untimed = untimed(texts)
+      some = {} #: Hash[Symbol, Array[[String?, Array[String]]]]
+      texts.each { |text| callbacks(Trees.parse(text).value, nil, some) if CALLED.match?(text) }
+      names = some.select { |_, rows| rows.any? { |_, asked| asked.any? } }.keys
+      word = names.empty? ? nil : /(?<!\w)(?:#{Regexp.union(names.map(&:to_s)).source})(?![\w?!=])/
+      texts = word ? texts.select { _1.match?(word) } : [] #: Array[String]
+      # Each callback that names one of them, those with no condition too.
+      given = {} #: Hash[Symbol, Array[[String?, Array[String]]]]
+      texts.each { |text| callbacks(Trees.parse(text).value, nil, given) }
+      given = given.slice(*names)
+      seen = names.to_h { [_1, 0] } #: Hash[Symbol, Integer]
       told = given.transform_values(&:size)
-      word = given.empty? ? nil : /(?<!\w)(?:#{Regexp.union(given.keys.map(&:to_s)).source})(?![\w?!=])/
       texts.each do |text|
-        next unless word && text.match?(word)
+        next unless word
 
         parsed = Trees.parse(text)
         text.scan(word) { |name| seen[name.to_s.to_sym] = seen.fetch(name.to_s.to_sym) + 1 }
         parsed.comments.each { |comment| comment.slice.scan(word) { |name| seen[name.to_s.to_sym] = seen.fetch(name.to_s.to_sym) - 1 } }
-        defs(parsed.value) { |one| told[one.name] = told.fetch(one.name) + (alone?(one) ? 1 : 0) if told.key?(one.name) }
+        defs(parsed.value) { |one, _| told[one.name] = told.fetch(one.name) + (alone?(one) ? 1 : 0) if told.key?(one.name) }
       end
-      @asked = given.select { |name, _| seen[name] == told[name] }.transform_values { |asked| asked.reduce(asked.first || []) { _1 & _2 } }.reject { |_, names| names.empty? }
+      @asked = given.select { |name, _| seen[name] == told[name] }
     end
 
     # Each place is as FilteredLists gives it.
@@ -88,8 +104,8 @@ module Sigfactory
       return [] if @asked.empty?
 
       found = [] #: Array[FilteredLists::place]
-      defs(program) do |one|
-        names = @asked[one.name] or next
+      defs(program) do |one, owner|
+        names = asked_of(one.name, owner)
         next unless one.receiver.nil? && one.parameters.nil?
 
         names.each do |name|
@@ -102,6 +118,32 @@ module Sigfactory
     end
 
     private
+
+    # The classes that a text turns the times off for, by the constant's last
+    # name, or nil where it may be any.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[String]?
+    def untimed(texts)
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        text.scan(/([\w:]*)(?:\.|&\.)?\s*\brecord_timestamps\b/) do |before,|
+          return nil unless before.to_s.match?(/\A(?:::)?[A-Z][\w:]*\z/) && before != "ActiveRecord::Base" && before != "ApplicationRecord"
+
+          found << before.to_s.split("::").last.to_s
+        end
+      end
+      found
+    end
+
+    # What every callback asks that may run the method of the class. A class
+    # right below the top one runs its own callbacks alone.
+    # @rbs name: Symbol
+    # @rbs owner: String?
+    #: (Symbol, String?) -> Array[String]
+    def asked_of(name, owner)
+      rows = @asked.fetch(name, []).select { |at, _| owner.nil? || at.nil? || at == owner }.map(&:last)
+      rows.reduce(rows.first || []) { _1 & _2 }
+    end
 
     # Each read, and whether it stands in a block, which code may keep and run
     # behind a change that the text has further on.
@@ -173,26 +215,56 @@ module Sigfactory
       !@normalized && KEEPING.include?(value.name) && !@defines.call(value.name.to_s) && kept?(value.receiver, name)
     end
 
-    # What each callback asks, by the method that it runs. One with no
-    # condition, or with another, asks for nothing.
+    # What each callback asks, by the method that it runs, with the class it is
+    # on where that takes no callback of another. One with no condition, or with
+    # another, asks for nothing.
     # @rbs program: Prism::Node
-    # @rbs given: Hash[Symbol, Array[Array[String]]]
-    #: (Prism::Node, Hash[Symbol, Array[Array[String]]]) -> void
-    def callbacks(program, given)
-      waiting = [program] #: Array[Prism::Node]
-      while (node = waiting.shift)
-        waiting.concat(node.compact_child_nodes)
+    # @rbs owner: String?
+    # @rbs given: Hash[Symbol, Array[[String?, Array[String]]]]
+    #: (Prism::Node, String?, Hash[Symbol, Array[[String?, Array[String]]]]) -> void
+    def callbacks(program, owner, given)
+      within(program, owner) do |node, at|
         next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && MACROS.include?(node.name)
 
         names = node.arguments&.arguments || []
         options = names.last
         asked = options.is_a?(Prism::KeywordHashNode) ? asked(options) : [] #: Array[String]
+        asked |= times(at) if INSERTED.include?(node.name)
         names.each do |name|
           next unless name.is_a?(Prism::SymbolNode)
 
           method = name.unescaped.to_sym
-          given.fetch(method) { given[method] = [] } << asked
+          given.fetch(method) { given[method] = [] } << [at, asked]
         end
+      end
+    end
+
+    # The times that the insert of a row of the class writes.
+    # @rbs owner: String?
+    #: (String?) -> Array[String]
+    def times(owner)
+      off = @untimed
+      return [] if owner.nil? || off.nil? || off.include?(owner.split("::").last)
+
+      TIMES.select { @readers.include?(_1) && !@defines.call(_1) }
+    end
+
+    # Each node, with the class around it.
+    # @rbs program: Prism::Node
+    # @rbs owner: String?
+    # @rbs &block: (Prism::Node, String?) -> void
+    #: (Prism::Node, ?String?) { (Prism::Node, String?) -> void } -> void
+    def within(program, owner = nil, &block)
+      waiting = [[program, owner, ""]] #: Array[[Prism::Node, String?, String]]
+      while (row = waiting.shift)
+        node, at, around = row
+        block.call(node, at)
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          around = "#{around}#{node.constant_path.slice}::"
+          at = node.is_a?(Prism::ClassNode) && TOP.include?(node.superclass&.slice&.delete_prefix("::")) ? around.delete_suffix("::") : nil
+        end
+        at = nil if node.is_a?(Prism::SingletonClassNode)
+        waiting.concat(node.compact_child_nodes.map { [_1, at, around] })
       end
     end
 
@@ -273,14 +345,10 @@ module Sigfactory
     end
 
     # @rbs program: Prism::Node
-    # @rbs &block: (Prism::DefNode) -> void
-    #: (Prism::Node) { (Prism::DefNode) -> void } -> void
-    def defs(program, &block)
-      waiting = [program] #: Array[Prism::Node]
-      while (node = waiting.shift)
-        waiting.concat(node.compact_child_nodes)
-        yield node if node.is_a?(Prism::DefNode)
-      end
+    # @rbs &block: (Prism::DefNode, String?) -> void
+    #: (Prism::Node) { (Prism::DefNode, String?) -> void } -> void
+    def defs(program)
+      within(program) { |node, at| yield node, at if node.is_a?(Prism::DefNode) }
     end
 
     # Whether the def hands nothing on to one above it.

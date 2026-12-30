@@ -19,7 +19,7 @@ class AskedCallbacksTest < Minitest::Test
   RUBY
 
   def written(text = PARCEL, others: [], defined: [])
-    asked = Sigfactory::AskedCallbacks.new([text, *others], Set["note", "sent_at", "gift", "coupon"], Set["note", "sent_at", "gift"]) { defined.include?(_1) }
+    asked = Sigfactory::AskedCallbacks.new([text, *others], Set["note", "sent_at", "gift", "coupon", "created_at"], Set["note", "sent_at", "gift"]) { defined.include?(_1) }
     Sigfactory::LiteralShapes.new(text, [], Sigfactory::FilteredReaders::NO_QUERIES, Set.new, asked.edits(Prism.parse(text).value)).written
   end
 
@@ -41,6 +41,21 @@ class AskedCallbacksTest < Minitest::Test
     assert_equal "log([note].compact.fetch(0), [sent_at].compact.fetch(0))", head("before_save :tidy, if: -> { note? && sent_at? }", "log(note, sent_at)")
     assert_equal "log([coupon].compact.fetch(0).code)", head("after_save :tidy, if: :coupon", "log(coupon.code)")
     assert_equal note, head("before_save :tidy, if: -> { note? && sent_at? }\n  after_create :tidy, if: :note?")
+  end
+
+  # The insert of the row writes its times ahead of what runs behind it. A
+  # callback of another class of its own runs none of this one's methods.
+  def test_the_times_that_an_insert_writes
+    log = "one = Crate.new; one.sent_at = created_at"
+    sure = "one = Crate.new; one.sent_at = [created_at].compact.fetch(0)"
+    other = "class Crate < ApplicationRecord\n  before_save :tidy\n  def tidy = nil\nend\n"
+    ["after_create :tidy", "after_create_commit :tidy", "after_create :tidy, if: :note?"].each { assert_equal sure, head(_1, log), _1 }
+    assert_equal sure, head("after_create :tidy", log, others: [other, "Crate.record_timestamps = false\n"])
+    ["after_save :tidy", "before_create :tidy", "after_update :tidy", "after_commit :tidy", "after_create :tidy\n  before_save :tidy", "after_create { tidy }"].each { assert_nil head(_1, log), _1 }
+    assert_nil head("after_create :tidy", "self.created_at = nil; #{log}")
+    ["Parcel.record_timestamps = false", "ActiveRecord::Base.record_timestamps = false", "kind.record_timestamps = false", "config.active_record.record_timestamps = false", "class Parcel\n  self.record_timestamps = false\nend",
+     "class Box < Parcel\n  before_save :tidy\nend", "module Tidies\n  included { before_save :tidy }\nend", "Parcel.before_save :tidy", "Parcel.first.send(:tidy)"].each { assert_nil head("after_create :tidy", log, others: [_1]), _1 }
+    assert_nil written(PARCEL.sub("before_save :tidy, if: :note?", "after_create :tidy").sub("self.note = note.squish", log).sub("ApplicationRecord", "Crate"))
   end
 
   # A read behind a call that may change the column is left as it is.
