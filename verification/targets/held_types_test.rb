@@ -1452,11 +1452,12 @@ class HeldTypesTest < Minitest::Test
   end
 
   # Each place with what the report says of it.
-  def places(app = APP, spoil: false)
+  def places(app = APP, spoil: false, plan: nil)
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
       app.each { |path, text| FileUtils.mkdir_p(File.dirname("#{root}/#{path}")) && File.write("#{root}/#{path}", text) }
       run!(spoil ? { "HELD_SPOIL" => "1" } : {}, "#{TOOLS}/plan.rb", root, "#{root}/plan.json", chdir: Dir.pwd)
+      plan&.call(root)
       run!({ "HELD_PLAN" => "#{root}/plan.json", "HELD_OUT" => "#{root}/tally" }, "-r#{TOOLS}/watch.rb", "test/order_test.rb", chdir: root)
       @totals = run!({}, "#{TOOLS}/report.rb", "#{root}/plan.json", "#{root}/tally", "--places", "#{root}/places.tsv", chdir: root)
       assert_match(/ trouble: 0$/, @totals)
@@ -1614,5 +1615,126 @@ class HeldTypesTest < Minitest::Test
       "association Order#buyer" => "assigned", "association Order#lines" => "broke", "association Order#line_ids" => "broke",
       "column Rush#note" => "broke"
     }, said)
+  end
+
+  # A template with the Ruby that its handler writes, which the checker reads
+  # behind a header. The stub compiles as Action View does: it asks the handler
+  # each time and makes a method of what it gives.
+  TEMPLATE = {
+    "app/order.rb" => <<~RUBY,
+      module ActionView
+        class Template
+          attr_reader :identifier
+          def initialize(identifier, handler) = (@identifier, @handler = identifier, handler)
+          def render(view, ...) = (compile(view); view.template(...))
+
+          private
+
+          def compile(view) = view.instance_eval("def self.template(rows)\\n\#{@handler.call(self, File.read(@identifier))}\\nend")
+        end
+      end
+      class View
+        def initialize(note) = @note = note
+        def tag(text) = "<\#{text}\#{yield if block_given?}>"
+        def size = 1
+      end
+    RUBY
+    "app/show.erb" => <<~'RUBY',
+      out = [@note, size]
+      rows.each { |row| out << tag(row) do row.upcase end }
+      out << "never #{size.succ}" if defined?(size) && @note.nil?
+      out << <<~TEXT
+        #{tag @note}
+      TEXT
+      out
+    RUBY
+    "app/other.erb" => "[size]\n",
+    "sig/sigfactory/view.rbs" => "class View\n  @note: ::String\nend\n",
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def test_all
+          handler = ->(template, source) { template.identifier.end_with?("show.erb") ? "tag 7; #{source}" : source }
+          root = File.expand_path("..", __dir__)
+          given = ActionView::Template.new("#{root}/app/show.erb", handler).render(View.new("n"), [+"a", +"b"])
+          assert_equal ["n", 1, "<aA>", "<bB>", "<n>\n"], given
+          assert_equal [1], ActionView::Template.new("#{root}/app/other.erb", handler).render(View.new("n"), [])
+        end
+      end
+    RUBY
+  }.freeze
+
+  # What the checker says of each value: its text, how many are in front of
+  # it, what it is, and its type.
+  VALUES = [
+    ["@note", 0, "instance_variable_read", "::String"], ["size", 0, "call", "::String"], ["rows", 0, "local_read", "::Array[::String]"],
+    ["tag(row)", 0, "call", "::String"], ["row", 2, "local_read", "::Integer"], ["@note", 1, "instance_variable_read", nil], ["row.upcase", 0, "call", "(::String | nil)"],
+    ["size.succ", 0, "call", "::Integer"], ["tag @note", 0, "call", "self"], ["tag 7", 0, "call", "::Integer"]
+  ].freeze
+
+  # Adds the templates to the plan, as template_places.rb does with what the checker says.
+  MARK = <<~'RUBY'
+    require "#{ARGV[0]}/template_places"
+    root, values = ARGV[1], JSON.parse(ARGV[2])
+    plan = JSON.parse(File.read("#{root}/plan.json"))
+    places = HeldTypes::TemplatePlaces.new(HeldTypes::Shapes.new(HeldTypes.environment(root)))
+    source = File.read("#{root}/app/show.erb")
+    # What the handler writes by itself is no place, though the checker types it.
+    code = "tag 7; #{source}"
+    text = "class View; def template(rows); #{code}\nend; end\n"
+    at = ->(offset) { front = text[0, offset]; { "line" => front.count("\n") + 1, "column" => front.length - (front.rindex("\n") || -1) - 1 } }
+    said = values.map do |part, skipped, kind, type|
+      from = text.index("def template(rows); ") + 20
+      (skipped + 1).times { |n| from = text.index(/(?<![\w@])#{Regexp.escape(part)}(?!\w)/, n.zero? ? from : from + 1) }
+      { "kind" => kind, "start" => at.(from), "end" => at.(from + part.length), "type" => type, "state" => type ? "typed" : "untyped" }
+    end
+    places.add("app/show.erb", source, text, code, said)
+    File.write("#{root}/plan.json", JSON.generate(plan.merge("values" => places.rows, "templates" => places.codes)))
+  RUBY
+
+  def test_a_place_is_found_again_in_what_the_handler_makes_for_another_format
+    require_relative "held_types/marks"
+    marks = HeldTypes::Marks
+    source = "é <%= a.b(c) do |d| %>\n    <%= d %>\n<% end %>"
+    code = "html(begin; @out.append= a.b(c) do |d| \n    @out.append=( d ); end; end)"
+    at = ->(text, part, from = 0) { text.b.index(part.b, from).then { [_1, _1 + part.bytesize] } }
+    places = [[*at.(code, code[/a\.b.*? end/m]), 1], [*at.(code, "a", 24), 2], [*at.(code, "c"), 3], [*at.(code, "d", code.index("=( d")), 4]]
+
+    assert_equal "html(begin; @out.append= $HELD_VALUES[1,self,($HELD_VALUES[2,self,(a)].b($HELD_VALUES[3,self,(c)]) do |d| \n    @out.append=( $HELD_VALUES[4,self,(d)] ); end)]; end)", marks.put(code, places)
+    text = code.gsub("append=", "safe_expr_append=").sub("html", "é = text").sub("    ", "")
+    assert_equal "é = text(begin; @out.safe_expr_append= $HELD_VALUES[1,self,($HELD_VALUES[2,self,(a)].b($HELD_VALUES[3,self,(c)]) do |d| \n@out.safe_expr_append=( $HELD_VALUES[4,self,(d)] ); end)]; end)",
+                 marks.put(text, marks.moved(code, places, text, source))
+    assert_nil marks.moved(code, places, code.sub("=( d )", "=( a.b(c) )"), source)
+  end
+
+  # As scarp gives the ends: a place whose end is another one is not found, and
+  # the plan then lacks it.
+  def test_a_call_ends_ahead_of_its_block_and_behind_what_an_operator_is_put_on
+    require_relative "held_types/marks"
+    ends = lambda do |code|
+      node = Prism.parse(code).value.statements.body.first
+      code.byteslice(0, HeldTypes::Marks.ending(node).end_offset)
+    end
+
+    assert_equal ["!a.b(1)", "not a", "-a", "a - b", "a.b(1)", "a.b 1", "a.b", "a[1]", "a.map(&:b)", "a.map &:b"],
+                 ["!a.b(1)", "not a", "-a", "a - b", "a.b(1) { c }", "a.b 1 do c end", "a.b { c }", "a[1]", "a.map(&:b)", "a.map &:b"].map(&ends)
+  end
+
+  def test_a_value_in_a_template_is_held_to_the_type_the_checker_reads_there
+    mark = ->(root) { run!({}, "-e", MARK, TOOLS, root, JSON.generate(VALUES), chdir: Dir.pwd) }
+    said = places(TEMPLATE, plan: mark).select { |_, (_, by, _)| by == "template" }.transform_values(&:first)
+
+    assert_equal({
+      "app/show.erb:1 @note" => "held", "app/show.erb:1 size" => "broke", "app/show.erb:2 rows" => "held",
+      "app/show.erb:2 tag(row)" => "held", "app/show.erb:2 row" => "broke", "app/show.erb:2 row.upcase" => "held",
+      # A branch that does not run says nothing.
+      "app/show.erb:3 @note" => "reached", "app/show.erb:3 size.succ" => "unreached", "app/show.erb:5 tag @note" => "broke"
+    }, said)
+    # The template that the plan did not read keeps its own code and is named.
+    assert_match(/calls of defs that are no place: 1 \(1 defs\)/, @totals)
+    assert_match(/^call typed +2 +0 +2 +0 +0 +1 +0 +5$/, @totals)
+    assert_match(/^instance_variable_read untyped +0 +0 +0 +0 +0 +0 +1 +1$/, @totals)
+    refute_match(/show/, @totals, "the totals name code")
   end
 end
