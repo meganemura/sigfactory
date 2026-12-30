@@ -13168,3 +13168,19 @@ for a 131-site entry screen (516). Trace superclass calls to the active
 ancestor body and preserve caller coverage. Forwarded defaults and
 intervening modules can invalidate a positional match. Local and unknown
 operands (69, 454) and control/expression (46, 430) remain below threshold.
+
+### 146 — Superclass entry binding
+
+For explicit super, bind actuals to the first matching definition after
+the current owner. For implicit super, forward unchanged required
+parameters only. Check instance and singleton ancestor lists, including
+extended modules, and preserve caller coverage. Reject optional implicit
+arguments, mutation, shadowed destinations and ambiguous ancestors.
+Of 131 targets, 20 same-name comparisons across method packets (8, 5,
+0, 7 by app) had no matching ancestor suffix. No new entry or output.
+All 336 proofs at cost 390 remained unchanged, 180 below the free screen.
+
+Next test alternate names for the 102 required positional targets
+(ceiling 486). Check original definition identity and call position,
+since aliases can retain a replaced body. Local/unknown operands (69,
+454) and expression/control flow (46, 430) remain below threshold.
