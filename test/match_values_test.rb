@@ -8,7 +8,11 @@ class MatchValuesTest < Minitest::Test
   def given?(text, defines: [])
     at = text.index("«") or raise "no place"
     program = Prism.parse(text.delete("«»")).value
-    Sigfactory::MatchValues.new(->(name) { defines.include?(name) }).edits(program).any? { |line, from, *, piece| piece == "(" && line == text[0...at].count("\n") + 1 && from == at - (text[0...at].rindex("\n") || -1) - 1 }
+    Sigfactory::MatchValues.new(->(name) { defines.include?(name) }).edits(program).any? do |place|
+      line, from = place
+      piece = Sigfactory::FilteredLists.replacement(place)
+      piece == "(" && line == text[0...at].count("\n") + 1 && from == at - (text[0...at].rindex("\n") || -1) - 1
+    end
   end
 
   def test_behind_a_match_its_variables_hold_strings
