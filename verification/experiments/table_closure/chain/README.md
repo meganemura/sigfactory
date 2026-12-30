@@ -12960,3 +12960,23 @@ Next compare 214 blocked returns with an implicit no-argument send
 (ceiling 599) with 118 fields (501). Follow verified reader and delegation
 chains to their shared source. Check owner and definition on every host,
 retain storage coverage, and reject dynamic forwarding or unknown cycles.
+
+### 134. Reader and delegation paths
+
+Follow single-expression readers and argument-free forwarding bodies on
+each concrete host, including a direct return. Keep field identity, all
+writes and initial nil. Stop recursive forwarding on a repeated host,
+method side and definition. Require a pinned active implementation for
+a delegated external decision and retain the shared-use filter.
+
+214 returns screened. 125 attempted lookup, eight reached generated
+readers and four reached explicit forwarding. The 12 paths stopped on
+four further lookups, two opaque receivers, two storage failures, one
+capture, one generated body, one unverified reader and one forwarding
+super. None reached a reusable paid endpoint. Identical 333 outputs and
+393 charges, gap 266 to the 599 screen. No new finite receiver.
+
+Next use the fifth-round experiment on 11 paid outer dispatch gates.
+Recheck original expression alignment, receiver provenance and all
+possible destinations. Preserve intermediate charges and reject stale
+indices or incomplete evidence.
