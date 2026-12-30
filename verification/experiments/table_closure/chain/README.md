@@ -11718,3 +11718,26 @@ Round 75 is exploratory. Reverse the direction for parameters carried
 inside fresh literal containers into product-typed sinks. Project an
 element bound only if every path delivers that input unchanged, without
 intervening exceptions, overwrites or escapes. Keep product provenance.
+
+### Product round 75 — projecting product container bounds
+
+ContainerConsumers tracks a formal through copies and fresh literal
+containers, splitting on simple predicates. At a typed return, field or
+formal it projects the element through every bound alternative. It keeps
+the sink as product evidence, separate from the projected type. Retain
+entry and call fees. Reject escaping prefixes, duplicate keys, splats,
+unsupported projections and paths that discard the argument.
+
+355 blocked parameters. 109 bodies contained an array or hash, not
+necessarily containing the parameter. None proved total delivery into a
+container sink. Across 355, 98 stopped on effects and 87 on predicates.
+The broad all-free ceiling for 109 was 414, gap 119. Replay unchanged
+at 295 including dependencies. 943 tests and 66,729 assertions passed.
+
+Rounds 73–75 gained zero. Stop varying control-flow or inverse consumer
+proofs. Compare a common forward dispatch pass using active generated
+product signatures at intermediate receivers (125 receiver stops, free
+ceiling 432) with reconstructing assignment order across slot boundaries
+(110 binding, unknown-value or complex-store stops, 421). Choose dispatch.
+Avoid hidden overrides and missing union arms. The second approach risks
+missing writes through aliases. Neither ceiling predicts eligible sites.
