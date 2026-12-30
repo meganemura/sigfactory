@@ -48,6 +48,37 @@ class AskedFirstTest < Minitest::Test
      "return unless respond_to?(:print)\ndef a = «print»\n"].each { refute answered?(_1), _1 }
   end
 
+  # The place of the diagnostic is written as «name».
+  def found?(text)
+    before = text[0...text.index("«")]
+    plain = text.delete("«»")
+    row = Sigfactory::Diagnostic.new(path: "a.rb", line: before.count("\n") + 1, column: before.lines.last.to_s.delete_suffix("\n").size, severity: "warning", id: "Ruby::UnknownConstant",
+                                     message: "Cannot find the declaration of constant: `#{text[/«(.*?)»/, 1]}`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    row = row.with(column: 0) if before.end_with?("\n") || before.empty?
+    Sigfactory::AskedFirst.new { plain }.found?(row)
+  end
+
+  def test_the_code_asked_whether_the_constant_is_there
+    ["def a\n  «Tracker».run if defined?(Tracker)\nend\n",
+     "def a\n  «Tracker».run if defined?(::Tracker)\nend\n",
+     "def a\n  ::«Tracker».run if defined?(::Tracker)\nend\n",
+     "def a\n  return unless defined?(Tracker)\n  [1].each { «Tracker».run }\nend\n",
+     "def a = defined?(Tracker) && «Tracker».run\n",
+     "def a = !defined?(Tracker) || «Tracker».run\n",
+     "def a = defined?(Tracker::Client) ? «Tracker».run : nil\n",
+     "def a = defined?(Tracker::Client) ? Tracker::«Client».run : nil\n",
+     "if defined?(Tracker)\n  class A\n    def a = «Tracker».run\n  end\nend\n"].each { assert found?(_1), _1 }
+    ["def a\n  «Tracker».run unless defined?(Tracker)\nend\n",
+     "def a\n  «Trackr».run if defined?(Tracker)\nend\n",
+     "def a\n  Tracker::«Client».run if defined?(Tracker)\nend\n",
+     "def a\n  Other::«Client».run if defined?(Client)\nend\n",
+     "def a\n  ::«Tracker».run if defined?(Tracker)\nend\n",
+     "def a\n  puts if defined?(Tracker)\n  «Tracker».run\nend\n",
+     "def a = defined?(TrackerTwo) && «Tracker».run\n",
+     "def a = defined?(@tracker) && «Tracker».run\n",
+     "def a = defined?(Tracker) || «Tracker».run\n"].each { refute found?(_1), _1 }
+  end
+
   def test_the_check_asks
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

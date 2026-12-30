@@ -2384,7 +2384,7 @@ module Sigfactory
       end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
-      found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
+      found = found.reject { |diagnostic,| asked.found?(diagnostic) || (asks && asked.answered?(diagnostic)) }
       found = without_ranged_rand(project, found, paths)
       found = without_given_paths(project, found)
       found = without_literal_shapes(project, facts, found)
