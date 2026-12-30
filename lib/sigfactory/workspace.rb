@@ -4969,7 +4969,7 @@ module Sigfactory
         owner = "::#{model.name}"
         model.attributes.each do |attribute|
           reads = attribute.reads or next
-          next if reads == "untyped"
+          next if attribute.untyped || reads == "untyped"
 
           found[[owner, attribute.name]] = Signatures.reads_nil?(attribute) ? Signatures.optional(reads) : Signatures.group(reads)
         end

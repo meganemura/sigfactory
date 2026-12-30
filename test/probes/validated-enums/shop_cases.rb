@@ -14,6 +14,13 @@ SHOP = {
         def pair = status_change
         def kept = note
       end
+    RUBY,
+    "app/models/state_row.rb" => <<~RUBY
+      class StateRow
+        delegate :status, to: :row
+        def row = ParcelState.first!.tap { |one| one.status = "lost" }
+        def shown = status
+      end
     RUBY
   }
 }.freeze
@@ -21,6 +28,8 @@ SHOP = {
 CASES = [
   ["a value it does not name", nil, '"lost"', "ParcelState#label"],
   ["a number it does not name", nil, "7", "ParcelState#number"],
+  ["a delegated reader", nil, '"lost"', "StateRow#status"],
+  ["a read of the delegated one", nil, '"lost"', "StateRow#shown"],
   ["the change to it", nil, '["pending", "lost"]', "ParcelState#pair"],
   ["one that raises", nil, '"short"', "ParcelState#kept"]
 ].freeze
