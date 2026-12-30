@@ -12712,3 +12712,19 @@ whole-row screen 604. Graph ceiling 372 to 373. Reviews 190, external
 four, all three three, other conditional 127, unconditional zero.
 Next compare hash and keyword flow (150 returns, ceiling 525; avoid
 key overwrite and coercion mistakes) with fields (118, 492; all writes).
+
+### Round 122 — ordered hash and keyword entries
+
+Resolve literal symbol/string keys in evaluation order, including
+nested literal spreads, native merge, and straight-line literal updates
+without escape. Rebind keyword packets after overwrites. For a fresh
+terminal hash require every surviving value to have a concrete type.
+Unknown coercion or a possible alias prevents projection.
+
+150 screened returns. 18 reached keyword handling, 15 reached a lookup
+and one fresh terminal hash had an unknown value. No observed overwrite
+proved a result. 26 definition failures and 14 missing concrete hosts.
+Same 324 witnesses at 393 charges; gap 201 to the free screen 525.
+Next compare singleton methods and owners without a confirmed class
+(142, ceiling 516; check both extension and instance hosts, leave missing
+definitions unknown) to field coverage (118, 492; all writes needed).
