@@ -394,6 +394,8 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       assert_equal [0, ""], [status, err]
       refund = JSON.parse(out).fetch("models").find { _1.fetch("name") == "Refund" }
       assert_equal %w[order first_order coupon], refund.fetch("associations").select { _1.fetch("held") }.map { _1.fetch("name") }
+      # Where the key can be NULL, a test of it says whether a record is there.
+      assert_equal %w[order first_order coupon approved_order], refund.fetch("associations").select { _1.fetch("keyed") }.map { _1.fetch("name") }
     end
   end
 

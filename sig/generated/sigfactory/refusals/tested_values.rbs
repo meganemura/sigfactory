@@ -25,6 +25,13 @@ module Sigfactory
   # relation holds, for `first`, `last`, and the like on it: a relation holds no
   # nil. A list may, so its type has to say that it does not.
   #
+  # A fourth holds for the record that a query hands its block: a test of the
+  # key of a `belongs_to`, `vote.comment.body if vote.comment_id`, where the
+  # database refuses a key that names no row. The block may do nothing with the
+  # record ahead of the read but read its columns and associations, and nothing
+  # at all that may take a row away: another record of the query may hold the
+  # same key.
+  #
   # What runs between the test and the call may change the answer. So the
   # text between may not write what the value is read from, hand it on, or
   # call anything on it that is not a question or a read; where the value is
@@ -87,12 +94,39 @@ module Sigfactory
     # What gives its block each element of a list, ahead of all else.
     EACH: Array[Symbol]
 
+    # What makes a new relation, whose records a new query loads, and what
+    # loads them anew by itself.
+    QUERIES: Array[Symbol]
+
+    BATCHES: Array[Symbol]
+
+    # What a block may call beside the columns, the associations, and the names
+    # above, and change no record: questions of plain values, and what puts one
+    # into a text or a page. Each stands for a method of Ruby's or of Rails.
+    PLAINLY: Array[Symbol]
+
+    # What says a value in words or reads a part of it, whichever class writes it.
+    WORDS: Array[String]
+
+    SENDS: Array[Symbol]
+
+    # What gives a record other columns than its table's.
+    CHOOSES: Array[Symbol]
+
+    LISTED: Array[Array[Symbol]]
+
     # The nodes whose body may run again after its end.
     AGAIN: Array[Class]
 
     @trees: Hash[String, Prism::Node]
 
     @text: ^(String) -> String?
+
+    @gives: Hash[String, String]
+
+    @acts: ^(String, String?) -> bool
+
+    @keyed: Hash[String, String]
 
     @defines: ^(String, String?) -> bool
 
@@ -105,14 +139,21 @@ module Sigfactory
     # column says whether a method, by the name the checker gives it, reads a
     # column or an association of a model; reader whether one gives the same value until its
     # object changes; and defines whether the app may define a method of a
-    # name itself, on a class where that is given.
+    # name itself, on a class where that is given. keyed has the reader of the
+    # key for each reader of an association that gives a record wherever the key
+    # of a record just loaded is there. acts says whether the app wrote a method
+    # of a name, on a class where that is given, which may change any record,
+    # and gives has the class of the record that a reader of an association gives.
     # @rbs calls: Array[Parameters::Call]
     # @rbs column: ^(String) -> bool
     # @rbs reader: ^(String) -> bool
     # @rbs defines: ^(String, String?) -> bool
+    # @rbs keyed: Hash[String, String]
+    # @rbs acts: ^(String, String?) -> bool
+    # @rbs gives: Hash[String, String]
     # @rbs &text: (String) -> String?
-    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool) { (String) -> String? } -> void
-    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool) { (String) -> String? } -> void
+    # : (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
+    def initialize: (Array[Parameters::Call], ^(String) -> bool, ^(String) -> bool, ^(String, String?) -> bool, ?keyed: Hash[String, String], ?acts: ^(String, String?) -> bool, ?gives: Hash[String, String]) { (String) -> String? } -> void
 
     # Whether the diagnostic refuses a call for a nil that a test in front of
     # it rules out.
@@ -185,6 +226,67 @@ module Sigfactory
     # @rbs file: String
     # : (Array[Prism::Node], Prism::CallNode, String) -> bool
     def settled?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether the value is an association of the record that a query hands the
+    # block around it, behind a test of its key.
+    # @rbs path: Array[Prism::Node]
+    # @rbs value: Prism::CallNode
+    # @rbs file: String
+    # : (Array[Prism::Node], Prism::CallNode, String) -> bool
+    def keyed?: (Array[Prism::Node], Prism::CallNode, String) -> bool
+
+    # Whether the test says that the key of the record is there.
+    # @rbs held: Conditions::Held
+    # @rbs record: Prism::LocalVariableReadNode
+    # @rbs key: String
+    # @rbs file: String
+    # : (Conditions::Held, Prism::LocalVariableReadNode, String, String) -> bool
+    def asks?: (Conditions::Held, Prism::LocalVariableReadNode, String, String) -> bool
+
+    # Whether the call hands its block records that a query loads for it, of
+    # the class or of a relation.
+    # @rbs call: Prism::CallNode
+    # @rbs owner: String
+    # @rbs file: String
+    # : (Prism::CallNode, String, String) -> bool
+    def loaded?: (Prism::CallNode, String, String) -> bool
+
+    # Whether code of the block may run a second time on one record.
+    # @rbs inside: Array[Prism::Node]
+    # @rbs block: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> bool
+    def again?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # Whether all that the block does with the local up to the offset is to
+    # read a column or an association of it.
+    # @rbs block: Prism::Node
+    # @rbs name: Symbol
+    # @rbs upto: Integer
+    # @rbs file: String
+    # : (Prism::Node, Symbol, Integer, String) -> bool
+    def only_read?: (Prism::Node, Symbol, Integer, String) -> bool
+
+    # Whether each call of the block is known to take no row away and to write
+    # no record. It lists what is harmless: any other call may run a method, a
+    # job, or a callable of the app's that does. Behind the nil the checker does
+    # not say what a call reaches, so there the app may write no method of the
+    # name.
+    # @rbs block: Prism::Node
+    # @rbs file: String
+    # : (Prism::Node, String) -> bool
+    def keeps_rows?: (Prism::Node, String) -> bool
+
+    # The class of the record that a chain of associations gives, nil where the
+    # node is none. The nil that the checker sees on the way does not count.
+    # @rbs node: Prism::Node?
+    # @rbs file: String
+    # : (Prism::Node?, String) -> String?
+    def record_of: (Prism::Node?, String) -> String?
+
+    # @rbs name: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> bool
+    def quiet?: (String, Array[String]) -> bool
 
     # Whether the value is picked from a list or a hash that is written out
     # with something in it, there or in the one line that gives the local, or

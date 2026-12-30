@@ -140,7 +140,7 @@ module Sigfactory
     def associations(upper, below)
       below.associations.flat_map do |association|
         same = upper.associations.find { _1.name == association.name }
-        if same && same.with(foreign_key: association.foreign_key, optional: association.optional, held: association.held) == association
+        if same && same.with(foreign_key: association.foreign_key, optional: association.optional, held: association.held, keyed: association.keyed) == association
           next same.held && !association.held ? [association.name] : []
         end
 

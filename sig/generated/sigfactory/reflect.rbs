@@ -3056,6 +3056,26 @@ module Sigfactory
     # : (untyped, untyped, String?, Array[[String, String, String]]) -> bool
     def self.held?: (untyped, untyped, String?, Array[[ String, String, String ]]) -> bool
 
+    # Whether a record that a query of the model just loaded reads a record
+    # through a belongs_to wherever its key is there: what held? asks but for
+    # the NULL, which the code tests itself. A callback that runs while the
+    # record loads may write the key, on the model or on a class below it.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs target: String?
+    # @rbs checked: Array[[String, String, String]]
+    # : (untyped, untyped, String?, Array[[String, String, String]]) -> bool
+    def self.keyed?: (untyped, untyped, String?, Array[[ String, String, String ]]) -> bool
+
+    # Whether a key of a belongs_to that is not NULL always names a row that
+    # the reader finds.
+    # @rbs klass: untyped
+    # @rbs reflection: untyped
+    # @rbs target: String?
+    # @rbs checked: Array[[String, String, String]]
+    # : (untyped, untyped, String?, Array[[String, String, String]]) -> bool
+    def self.checked_key?: (untyped, untyped, String?, Array[[ String, String, String ]]) -> bool
+
     # What Active Record's build_default_scope asks: a scope that a macro,
     # a concern, a parent class, or a gem added, or a default_scope class
     # method that is not Active Record's own.
