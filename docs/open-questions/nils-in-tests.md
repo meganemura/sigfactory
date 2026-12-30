@@ -22,6 +22,26 @@ A call on what `URI.parse` gives is read the same way: only a web address has a 
 What is left out stays visible: `sigfactory check` ends with one line that counts these calls, and `sigfactory assumed` lists each one with its place.
 The count changes neither the exit status nor the baseline.
 
+## A local that a block of the test writes
+
+```ruby
+order = nil
+assert_difference -> { Order.count } do
+  order = customer.orders.create!(total: 3)
+end
+order.reload
+```
+
+The checker keeps nil alone behind the block, so the last line is refused, and it is right.
+Three forms of a rule that reads the block's value there were tried and withdrawn, since each lost findings that are true:
+
+- A note on the local with the types of all its writes, for every block outside a def. It lost each misspelled call on a list that the test fills, as in `names << "second"; names.first.upcsae`, and the reads in front of the block.
+- The same for the reads behind the block alone. It took a def, a lambda, or a class of its own for a block, and a second `order = nil` for none.
+- One shape alone: `order = nil`, one block that writes it, and a read behind that block. The type of the block's value came from the text as it is, and there `Order.first.customer` has none, since `first` may give nil. So `customer.nmae` behind the block was let pass.
+
+What would settle it is a checker that joins what a block writes with the value in front of it.
+A rule here would have to take the type of the write from the text in which the nils in front of it are ruled out, and leave the local alone where that text gives none.
+
 ## What was not tried
 
 A row that the test makes and reads back with a query, as `customer.orders.first` after a create, or from the fixtures, could be shown to be there.

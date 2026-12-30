@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the values that a `super` hands to the initializer of a `Struct.new`, as in `class Image < Struct.new(:path, :width)` with `super "stickers/#{name}", width`. One value more than the struct has members keeps its finding.
