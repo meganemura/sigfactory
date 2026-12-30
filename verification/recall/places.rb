@@ -41,8 +41,10 @@ module Recall
     out.force_encoding(Encoding::UTF_8)
   end
 
+  # A layout yields at its top level, which only the method that Action View
+  # makes of it allows.
   def tree(text, erb:)
-    read = Prism.parse(erb ? ruby_of(text) : text)
+    read = erb ? Prism.parse(ruby_of(text), partial_script: true) : Prism.parse(text)
     read.success? ? read.value : nil
   end
 

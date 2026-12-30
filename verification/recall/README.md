@@ -52,6 +52,8 @@ Each planted mistake runs through the app's own tests, apart from `check`:
 | `same` | Nothing that the app does changes | Shown apart, never in the share |
 | `unsure` | Neither the tests nor a reader could tell | Shown apart |
 
+An answer such as 404 that Rails makes of an exception is an ordinary answer: it is `wrong` where the app gave another one before, and no `raises`. A changed line of the log is `wrong` too, at the level that production writes.
+
 Where a test fails, the tests decide between `raises` and `wrong`. Where all pass, someone reads the code and decides, without seeing what `check` said.
 
 The headline is

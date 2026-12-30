@@ -61,6 +61,11 @@ class RecallTest < Minitest::Test
     refute_includes ruby, "render"
   end
 
+  def test_a_layout_that_yields_is_read
+    assert Recall.tree("<body><%= yield :head %><%= yield if block_given? %></body>", erb: true)
+    refute Recall.tree("yield", erb: false)
+  end
+
   def test_one_seed_gives_one_plan_and_a_run_puts_each_file_back
     in_app do |app, dir|
       plan = Recall.plan(app, seed: 5, each: 2)
