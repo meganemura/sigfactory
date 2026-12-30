@@ -103,27 +103,20 @@ module Sigfactory
     end
 
     # A call by a name the text does not give: the class it is written in
-    # when it runs on self there, nil for any other receiver, how many
-    # arguments the method gets, nil when that is not plain, and whether it is
-    # Devise's line, which runs a method on a mailer.
+    # when it runs on self there, nil for any other receiver, and how many
+    # arguments the method gets, nil when that is not plain.
     class Computed < Data
       attr_reader owner(): String?
 
       attr_reader passes(): Integer?
 
-      attr_reader mail(): bool
+      def self.new: (String? owner, Integer? passes) -> instance
+                  | (owner: String?, passes: Integer?) -> instance
 
-      def self.new: (String? owner, Integer? passes, bool mail) -> instance
-                  | (owner: String?, passes: Integer?, mail: bool) -> instance
+      def self.members: () -> [ :owner, :passes ]
 
-      def self.members: () -> [ :owner, :passes, :mail ]
-
-      def members: () -> [ :owner, :passes, :mail ]
+      def members: () -> [ :owner, :passes ]
     end
-
-    # What stands above a mailer, by name, as a gem's own mailer may. A call on
-    # a mailer's class runs a method of an object of it.
-    MAILER: Regexp
 
     # The ways to name a method whose name a computed argument may hold.
     # ComputedNames knows the others, such as a block value and a fold.
@@ -159,39 +152,29 @@ module Sigfactory
 
     # The mentions of the texts, and which defs they reach.
     class Reach
-      @modules: Hash[String, Mixed]
+      @names: ComputedNames
 
-      @texts: Texts
-
-      @views: Set[String]
-
-      @known: ^(String) -> bool
-
-      @outside: Set[String]
-
-      @within: Hash[[ String, String ], Set[String]]
-
-      @computed: Array[Computed]
-
-      @handed: Set[String]
-
-      @added: Hash[String, Set[String]]
+      @every: bool
 
       @defs: Array[[ String, String, Prism::DefNode ]]
 
-      @open: bool
+      @added: Hash[String, Set[String]]
 
-      @ran: Array[String]
+      @handed: Set[String]
 
-      @held: HeldConstants
+      @computed: Array[Computed]
 
-      @own: Hash[String, Array[String]]
+      @within: Hash[[ String, String ], Set[String]]
 
-      @mails: Set[Integer]
+      @outside: Set[String]
 
-      @mailer: bool
+      @known: ^(String) -> bool
 
-      @names: ComputedNames
+      @views: Set[String]
+
+      @texts: Texts
+
+      @modules: Hash[String, Mixed]
 
       # @rbs modules: Array[Mixed]
       # @rbs texts: Texts
@@ -211,30 +194,15 @@ module Sigfactory
 
       # @rbs tree: Prism::Node
       # @rbs path: String
-      # @rbs text: String
       # @rbs kind: Symbol
       # @rbs checked: bool
-      # : (Prism::Node, String, String, Symbol, ?checked: bool) -> void
-      def start: (Prism::Node, String, String, Symbol, ?checked: bool) -> void
+      # : (Prism::Node, String, Symbol, ?checked: bool) -> void
+      def start: (Prism::Node, String, Symbol, ?checked: bool) -> void
 
       # The defs a call on an object of a holder may reach, by module and
       # name. A def that is reached reaches what it calls with no receiver.
       # : () -> Set[[String, String]]
       def reach: () -> Set[[ String, String ]]
-
-      # The classes that a text opens, by the last part of their names.
-      # @rbs node: Prism::Node
-      # @rbs around: String?
-      # : (Prism::Node, String?) -> void
-      def classes: (Prism::Node, String?) -> void
-
-      # Whether a request, or code that starts one by itself, may run any
-      # method of a holder as an action. Such code names the class, or a
-      # constant that a text writes, which may hold it. A class of the texts
-      # that the booted app does not hold may inherit from a holder. Any other
-      # name is a library's own.
-      # : (Mixed) -> bool
-      def every?: (Mixed) -> bool
 
       # Whether a call by a computed name may run the method on an object
       # of a holder.

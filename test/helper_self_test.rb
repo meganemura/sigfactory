@@ -20,12 +20,12 @@ class HelperSelfTest < Minitest::Test
   TEMPLATE = "@output_buffer.safe_append='<b class=\"price_tag\">';@output_buffer.append=( price_tag(3) );@output_buffer"
 
   # The type of self in each def of the helper, by name.
-  def selves(ruby = {}, helper: HELPER, views: { "app/views/a.html.erb" => TEMPLATE }, others: {}, unread: [], routes: [], called: [], holders: ["OrdersController"], arity: ["req"], selves: ["OrdersController", "PaidController", "ApplicationController"])
+  def selves(ruby = {}, helper: HELPER, views: { "app/views/a.html.erb" => TEMPLATE }, others: {}, unread: [], routes: [], called: [], holders: ["OrdersController"], arity: ["req"])
     parameters = arity.map { Sigfactory::Facts::Parameter.new(kind: _1, name: "cents") }
     mixed = Reading::Mixed.new(
       name: "PriceHelper", view: VIEW, holders:, mixers: Set["OrdersController", "PaidController"],
       methods: Prism.parse(helper).value.statements.body.first.body.body.grep(Prism::DefNode).to_h { [_1.name.to_s, parameters] },
-      selves: selves.to_set, called: called.to_set
+      selves: Set["OrdersController", "PaidController", "ApplicationController"], called: called.to_set
     )
     texts = Reading::Texts.new(checked: { "app/helpers/price_helper.rb" => helper, **ruby }, others:, views:, unread:)
     known = %w[OrdersController PaidController ApplicationController Order PriceHelper LineHelper Gem::Builder]
@@ -58,28 +58,6 @@ class HelperSelfTest < Minitest::Test
       "class_eval \"def show = price_tag(1)\"", "def show = binding.eval(\"price_tag(1)\")", "def show = ERB.new(\"<%= price_tag(1) %>\").result(binding)", "def show = ERB.new(text).result(binding)",
       "alias run send\n  def show = run(name, 1)", "alias_method :run, :send\n  def show = run(name, 1)", "def show = to_enum(name, 1).to_a", "def show = [self].map(&name.to_proc)", "delegate(*NAMES, to: :self)"
     ].each { |line| assert_equal({ "price_tag" => BOTH }, selves(in_controller(line)), line) }
-  end
-
-  # Code that runs an action by itself names the controller's class.
-  def test_code_that_runs_an_action_reaches_the_class_it_names
-    run = ->(line) { selves(others: { "config/initializers/a.rb" => line }).fetch("price_tag") }
-    ["OrdersController.action(name)", "::OrdersController.new.process(name)", "PaidController.dispatch(name, request, response)", "Held = OrdersController\nHeld.action(name)", "Held ||= OrdersController\nHeld.action(name)",
-     "Front::HELD = OrdersController\nFront::HELD.action(name)", "HELD, B = OrdersController, 1\nHELD.action(name)", "Object.const_set(:HELD, OrdersController)\nHELD.action(name)",
-     "HELD = Class.new(OrdersController)\nHELD.action(name)",
-     "class Probe < OrdersController\nend\nProbe.action(name)"].each { |line| assert_equal BOTH, run.(line), line }
-    ["Gem::Processor.new(controller, context).process", "Printer.dispatch(job)", "class Order\nend\nOrder.new.process"].each { |line| assert_equal VIEW, run.(line), line }
-  end
-
-  # Devise's line runs a method on a mailer, whatever the name.
-  def test_a_record_that_sends_its_mail_reaches_mailers_alone
-    line = { "app/models/order.rb" => "# A note.\nclass Order\n  def send_mail(name, *args) = devise_mailer.send(name, self, *args)\nend\n" }
-    assert_equal({ "price_tag" => VIEW }, selves(line))
-    assert_equal({ "price_tag" => BOTH }, selves(line, selves: ["OrdersController", "ActionMailer::Base"]))
-    assert_equal({ "price_tag" => BOTH }, selves(line, selves: ["OrdersController", "Gem::Mailer"]))
-    assert_equal({ "price_tag" => BOTH }, selves(line.transform_values { _1.sub("devise_mailer.", "printer.") }))
-    ["def devise_mailer = Printer.new", "define_method(:devise_mailer) { Printer.new }"].each do |own|
-      assert_equal({ "price_tag" => BOTH }, selves(line.transform_values { _1.sub("  def", "  #{own}\n  def") }), own)
-    end
   end
 
   def test_a_name_from_outside_the_ruby_of_the_app_may_reach_the_class
@@ -242,44 +220,6 @@ class HelperSelfTest < Minitest::Test
       write(dir, "app/mailers/spelled_mailer.rb", "class SpelledMailer < ReceiptMailer\n  def spelled(name = \"in_a\") = instance_eval(\"\#{name}_string(1)\")\nend\n")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/money_helper.rb")
       assert_includes out, "app/helpers/money_helper.rb:27:4: [error] Type `(::ReceiptMailer | "
-    end
-  end
-
-  # A presenter includes the helper for one def, and the others run in views.
-  # The def that the presenter calls stays refused where it fails there.
-  def test_a_check_leaves_the_defs_that_a_presenter_never_calls_to_the_view
-    Shop.require!(self)
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      write(dir, "app/helpers/orders_helper.rb", <<~RUBY)
-        module OrdersHelper
-          def label(order)
-            "Order " + order.to_s
-          end
-
-          def linked_order(order)
-            link_to(label(order), order_url(order))
-          end
-
-          def exported(order)
-            link_to(label(order), order_url(order))
-          end
-
-          def misspelled(order)
-            link_too(label(order))
-          end
-        end
-      RUBY
-      write(dir, "app/models/order_export.rb", "class OrderExport\n  include OrdersHelper\n\n  def rows(order)\n    [label(order), exported(order)]\n  end\nend\n")
-      write(dir, "app/models/mailing.rb", "module Mailing\n  def send_mail(name, *args)\n    devise_mailer.send(name, self, *args)\n  end\nend\n")
-      write(dir, "app/controllers/visits_controller.rb", "class VisitsController < ActionController::Base\n  def show\n  end\nend\n")
-      write(dir, "app/views/visits/show.html.erb", "<%= linked_order(1) %><%= exported(1) %><%= misspelled(1) %>\n")
-      write(dir, "config/initializers/visits.rb", "VISITED = ->(controller) { Visits::Processor.new(controller).process }\n")
-      assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
-      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/helpers/orders_helper.rb")
-      assert_equal [
-        "orders_helper.rb:11: link_to", "orders_helper.rb:11: order_url", "orders_helper.rb:15: link_too"
-      ], out.lines.filter_map { |line| "#{$1}: #{$2}" if line =~ %r{app/helpers/(\S+?:\d+):.*method `(\w+)`} }.sort, out
     end
   end
 

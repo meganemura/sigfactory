@@ -1,1 +1,0 @@
-- `sigfactory check` no longer refuses `link_to` in a view helper because a presenter includes the module for another method, where some code calls `process` on an object of a library's class, or a record sends its own Devise mail by a computed name. A method that the presenter calls is still refused where it fails there.

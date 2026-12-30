@@ -5,13 +5,11 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "names/computed_names"
-require_relative "names/held_constants"
 require_relative "facts"
 require_relative "assigned"
 require_relative "checker/implements"
 require_relative "parameters"
 require_relative "route_reach"
-require_relative "rails/record_mails"
 require_relative "trees"
 
 module Sigfactory
@@ -82,18 +80,12 @@ module Sigfactory
     )
 
     # A call by a name the text does not give: the class it is written in
-    # when it runs on self there, nil for any other receiver, how many
-    # arguments the method gets, nil when that is not plain, and whether it is
-    # Devise's line, which runs a method on a mailer.
+    # when it runs on self there, nil for any other receiver, and how many
+    # arguments the method gets, nil when that is not plain.
     Computed = Data.define(
       :owner, #: String?
-      :passes, #: Integer?
-      :mail #: bool
+      :passes #: Integer?
     )
-
-    # What stands above a mailer, by name, as a gem's own mailer may. A call on
-    # a mailer's class runs a method of an object of it.
-    MAILER = /\AActionMailer::Base\z|Mailer\z/ #: Regexp
 
     # The ways to name a method whose name a computed argument may hold.
     # ComputedNames knows the others, such as a block value and a fold.
@@ -143,12 +135,7 @@ module Sigfactory
       # @rbs @handed: Set[String]
       # @rbs @added: Hash[String, Set[String]]
       # @rbs @defs: Array[[String, String, Prism::DefNode]]
-      # @rbs @open: bool
-      # @rbs @ran: Array[String]
-      # @rbs @held: HeldConstants
-      # @rbs @own: Hash[String, Array[String]]
-      # @rbs @mails: Set[Integer]
-      # @rbs @mailer: bool
+      # @rbs @every: bool
       # @rbs @names: ComputedNames
 
       # @rbs modules: Array[Mixed]
@@ -171,14 +158,7 @@ module Sigfactory
         named = [*texts.checked.values, *texts.others.values].flat_map { Assigned::Code.defined_names(Trees.parse(_1).value) }.to_set
         @names = ComputedNames.new(Set.new, named)
         code = (texts.checked.to_a + texts.others.to_a).reject { |path, _| HelperSelf.test?(path) }.to_h
-        @open = routes.any? { OPEN_ROUTES.include?(_1.reason) }
-        trees = code.each_value.map { Trees.parse(_1).value }
-        @ran = trees.flat_map { RouteReach.run_directly(_1) }.uniq
-        @held = HeldConstants.new(trees)
-        @own = Hash.new { |all, last| all[last] = [] }
-        trees.each { classes(_1, nil) }
-        @mails = Set.new
-        @mailer = true
+        @every = routes.any? { OPEN_ROUTES.include?(_1.reason) } || RouteReach.runs_actions?(code)
       end
 
       #: () -> Array[Note]
@@ -202,32 +182,28 @@ module Sigfactory
 
       #: () -> void
       def read
-        @texts.checked.each { |path, text| start(Trees.parse(text).value, path, text, HelperSelf.test?(path) ? :test : :code, checked: true) }
+        @texts.checked.each { |path, text| start(Trees.parse(text).value, path, HelperSelf.test?(path) ? :test : :code, checked: true) }
         @texts.others.each do |path, text|
           tree = Trees.parse(text)
           # A template or a configuration file whose Ruby nothing gives.
           next words(text) if path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") || !tree.success?
 
-          start(tree.value, path, text, HelperSelf.test?(path) ? :test : :code)
+          start(tree.value, path, HelperSelf.test?(path) ? :test : :code)
         end
-        @texts.views.each { |path, text| start(Trees.parse(text).value, path, text, :view) }
+        @texts.views.each { |path, text| start(Trees.parse(text).value, path, :view) }
         @texts.unread.each { words(_1) }
       end
 
       # @rbs tree: Prism::Node
       # @rbs path: String
-      # @rbs text: String
       # @rbs kind: Symbol
       # @rbs checked: bool
-      #: (Prism::Node, String, String, Symbol, ?checked: bool) -> void
-      def start(tree, path, text, kind, checked: false)
-        outer = @mails
-        @mails = RecordMails.sends(text).to_set(&:offset)
+      #: (Prism::Node, String, Symbol, ?checked: bool) -> void
+      def start(tree, path, kind, checked: false)
         # A name computed another way than by a send may be any, on any
         # object. A test calls nothing on a class of the app.
         @names.places(tree).each { any } unless kind == :test
         walk(tree, Place.new(path:, kind:, checked:, nesting: [], method: nil, rebound: kind == :run))
-        @mails = outer
       end
 
       # The defs a call on an object of a holder may reach, by module and
@@ -235,7 +211,7 @@ module Sigfactory
       #: () -> Set[[String, String]]
       def reach
         all = @modules.values.flat_map { |mixed| mixed.methods.keys.map { [mixed, _1] } } #: Array[[Mixed, String]]
-        reached = all.select { |mixed, name| every?(mixed) || mixed.called.include?(name) || computed?(mixed, name) }.to_set { |mixed, name| [mixed.name, name] } #: Set[[String, String]]
+        reached = all.select { |mixed, name| @every || mixed.called.include?(name) || computed?(mixed, name) }.to_set { |mixed, name| [mixed.name, name] } #: Set[[String, String]]
         keys = all.map { |mixed, name| [mixed.name, name] } #: Array[[String, String]]
         names = @outside.dup
         reached.each { names.merge(@within[_1]) }
@@ -247,40 +223,12 @@ module Sigfactory
         end
       end
 
-      # The classes that a text opens, by the last part of their names.
-      # @rbs node: Prism::Node
-      # @rbs around: String?
-      #: (Prism::Node, String?) -> void
-      def classes(node, around)
-        if node.is_a?(Prism::ClassNode)
-          around = [around, node.constant_path.slice.delete_prefix("::")].compact.join("::")
-          @own[around.split("::").last.to_s] << around
-        elsif node.is_a?(Prism::ModuleNode) then around = [around, node.constant_path.slice.delete_prefix("::")].compact.join("::")
-        end
-        node.compact_child_nodes.each { classes(_1, around) }
-      end
-
-      # Whether a request, or code that starts one by itself, may run any
-      # method of a holder as an action. Such code names the class, or a
-      # constant that a text writes, which may hold it. A class of the texts
-      # that the booted app does not hold may inherit from a holder. Any other
-      # name is a library's own.
-      #: (Mixed) -> bool
-      def every?(mixed)
-        @open || @ran.any? do |written|
-          last = written.split("::").last.to_s
-          @held.held?(written) || @held.writes.key?(last) || @own.fetch(last, []).any? { !@known.(_1) } || mixed.selves.any? { _1.split("::").last == last }
-        end
-      end
-
       # Whether a call by a computed name may run the method on an object
       # of a holder.
       #: (Mixed, String) -> bool
       def computed?(mixed, name)
         method = Parameters::Method.new(owner: mixed.name, name:, parameters: mixed.methods.fetch(name), callers: [mixed.name], open: nil, forwarders: [mixed.name], above: [], unfollowed: {}, unasked: nil, stops: nil, mixed: false)
         @computed.any? do |call|
-          next false if call.mail && @mailer && mixed.selves.none?(MAILER)
-
           owner = call.owner
           next false if owner && @known.(owner) && !mixed.selves.include?(owner)
 
@@ -337,7 +285,6 @@ module Sigfactory
           return if place.kind == :test
 
           @outside << node.unescaped
-          @mailer = false if node.unescaped == "devise_mailer"
           hand(node.unescaped)
           any if ELSEWHERE.include?(node.unescaped)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
@@ -359,8 +306,6 @@ module Sigfactory
       def define(node, place)
         name = node.name.to_s
         owner = place.owner
-        # The app's own method may give an object of any class.
-        @mailer = false if name == "devise_mailer"
         if owner && @modules.key?(owner) && node.receiver.nil? && place.method.nil?
           @defs << [place.path, owner, node] if place.checked
         elsif place.kind != :test
@@ -436,7 +381,7 @@ module Sigfactory
 
         plain = (ClosedWorld::SENDS + ClosedWorld::TRIES).include?(node.name) && !named.is_a?(Prism::SymbolNode) && !named.is_a?(Prism::StringNode) &&
                 given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-        @computed << Computed.new(owner: own && !place.rebound ? place.owner : nil, passes: plain ? given.size - 1 : nil, mail: @mails.include?(node.location.start_offset))
+        @computed << Computed.new(owner: own && !place.rebound ? place.owner : nil, passes: plain ? given.size - 1 : nil)
       end
 
       # A string that runs as Ruby: the code it spells, on a self the text
@@ -446,17 +391,16 @@ module Sigfactory
       # @rbs place: Place
       #: (Prism::Node?, Place) -> void
       def run(node, place)
-        text = node.unescaped if node.is_a?(Prism::StringNode)
-        code = Trees.parse(text) if text
-        return any unless text && code&.success?
+        code = Trees.parse(node.unescaped) if node.is_a?(Prism::StringNode)
+        return any unless code&.success?
 
-        start(code.value, place.path, text, :run)
+        start(code.value, place.path, :run)
       end
 
       # Counts a call by any name on any object.
       #: () -> void
       def any
-        @computed << Computed.new(owner: nil, passes: nil, mail: false)
+        @computed << Computed.new(owner: nil, passes: nil)
       end
 
       # Whether the node spells a method's name, and not that of another
