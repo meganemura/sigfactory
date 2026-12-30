@@ -1,0 +1,150 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "../trees"
+
+module Sigfactory
+  # Says whether the app's own texts may give an object or a class a method,
+  # while the app runs, under a name that no text spells. The booted process
+  # says what its classes answer, and it ran the body of each class, so only
+  # what runs later can add to that:
+  #
+  # - a module that is not the app's own is mixed in, since its methods are in
+  #   no text of the app
+  # - a method is defined by a name that comes from data
+  # - a computed text runs as code
+  #
+  # It lists what is known to add nothing unseen. It is pure: texts in, yes or
+  # no out. It knows Prism and nothing of Rails, the checker, or files.
+  class LateMethods
+    TEXTS = /\b(?:include|extend|prepend|extending|define_\w*method|attr_\w+|alias_method|\w+_eval|\w+_exec|eval)\b/ #: Regexp
+    MIXERS = %i[include extend prepend extending].freeze #: Array[Symbol]
+    DEFINERS = %i[define_method define_singleton_method attr_accessor attr_reader attr_writer attr alias_method].freeze #: Array[Symbol]
+    EVALS = %i[class_eval module_eval instance_eval class_exec module_exec instance_exec eval].freeze #: Array[Symbol]
+    SENDS = %i[send __send__ public_send].freeze #: Array[Symbol]
+    # A class or a module that the code makes on the spot is nobody else's.
+    MADE = /\A(?:::)?(?:Class|Module)\.new\b/ #: Regexp
+    CONCERN = /\A(?:::)?ActiveSupport::Concern\z/ #: Regexp
+
+    # @rbs @texts: Array[String]
+    # The modules a text opens, each with the constants its body mixes in.
+    # @rbs @modules: Hash[String, Array[Prism::Node]]
+
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> void
+    def initialize(texts)
+      @texts = texts
+      @modules = {}
+      texts.each { |text| collect(Trees.of(text).value, "") if text.match?(/\bmodule\b/) }
+    end
+
+    #: () -> bool
+    def any? = @texts.any? { |text| text.match?(TEXTS) && late?(Trees.of(text).value, false) }
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs around: String
+    #: (Prism::Node, String) -> void
+    def collect(node, around)
+      case node
+      when Prism::ClassNode then around = "#{around}::#{node.constant_path.slice}"
+      when Prism::ModuleNode
+        around = "#{around}::#{node.constant_path.slice}"
+        (@modules[around] ||= []).concat(brings(node.body))
+      end
+      node.compact_child_nodes.each { collect(_1, around) }
+    end
+
+    # What a module hands on to what includes it. One it extends stays its own.
+    # @rbs body: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def brings(body)
+      nodes = body ? Trees.nodes(body) : [] #: Array[Prism::Node]
+      nodes.flat_map do |node|
+        none = [] #: Array[Prism::Node]
+        next none unless node.is_a?(Prism::CallNode) && MIXERS.include?(node.name)
+
+        (node.arguments&.arguments || []).reject { _1.slice.match?(CONCERN) }
+      end
+    end
+
+    # late says whether the node is in a method. The boot ran the body of each
+    # class.
+    # @rbs node: Prism::Node
+    # @rbs late: bool
+    #: (Prism::Node, bool) -> bool
+    def late?(node, late)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode then late = false
+      when Prism::SingletonClassNode then late ||= !node.expression.is_a?(Prism::SelfNode)
+      when Prism::DefNode then late = true
+      when Prism::CallNode
+        late = false if node.block && node.slice.match?(MADE)
+        return true if (late || !node.receiver.nil?) && !node.receiver&.slice.to_s.match?(MADE) && adds?(node)
+      end
+      node.compact_child_nodes.any? { late?(_1, late) }
+    end
+
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def adds?(node)
+      name = node.name
+      given = node.arguments&.arguments || []
+      if SENDS.include?(name)
+        first = given.first
+        return false unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+        name = first.unescaped.to_sym
+        given = given.drop(1)
+      end
+      if MIXERS.include?(name) then given.any? { |one| unseen?(one, name, node.receiver) }
+      # A name written out, or made of parts that a text writes, is found by
+      # its spelling.
+      elsif DEFINERS.include?(name) then !given.first.is_a?(Prism::SymbolNode) && !written?(given.first)
+      elsif EVALS.include?(name) then !given.empty? && node.block.nil? && !written?(given.first)
+      else false
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def written?(node)
+      case node
+      when Prism::StringNode then true
+      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode then node.parts.any? { _1.is_a?(Prism::StringNode) && _1.unescaped.match?(/\w/) }
+      else false
+      end
+    end
+
+    # Whether the argument of a mixer may be a module whose methods no text of
+    # the app shows.
+    # @rbs one: Prism::Node
+    # @rbs mixer: Symbol
+    # @rbs receiver: Prism::Node?
+    #: (Prism::Node, Symbol, Prism::Node?) -> bool
+    def unseen?(one, mixer, receiver)
+      case one
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then !own?(one.slice, [])
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::KeywordHashNode then false
+      # A list and a string answer include and prepend too.
+      else %i[extend extending].include?(mixer) || receiver.nil? || receiver.slice.match?(/(?:\A|::)[A-Z]\w*[a-z]\w*\z|\Aself\z|class\z/)
+      end
+    end
+
+    # Whether every module that the name may stand for is written in the texts,
+    # with all it brings.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    #: (String, Array[String]) -> bool
+    def own?(name, seen)
+      written = "::#{name.delete_prefix("::")}"
+      return true if seen.include?(written)
+
+      found = @modules.select { |full, _| full.end_with?(written) }
+      !found.empty? && found.each_value.all? { |brought| brought.all? { |one| (one.is_a?(Prism::ConstantReadNode) || one.is_a?(Prism::ConstantPathNode)) && own?(one.slice, seen + [written]) } }
+    end
+  end
+end

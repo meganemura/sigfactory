@@ -25,6 +25,7 @@ This code is right as long as nobody deletes the customer in between, and nothin
 
 `Confirmed#nothing_found?` confirms the finding in `greet`.
 It does so only where the value is read for the first time, no condition or block stands around it, everything ahead of it in the method is on a short list of calls that do nothing, and the file neither names the class nor calls the method anywhere else.
+It leaves the lookups of controllers, mailers, jobs, and channels alone, since a callback of a class above may have checked.
 
 ## Size
 

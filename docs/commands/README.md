@@ -232,6 +232,9 @@ A finding is confirmed where one of these holds:
 | `not_checked` | The checker did not read this code |
 | `text` | The project is a gem or another plain project, so there is no booted app to ask. Its findings are not set apart |
 
+Where a method of your app mixes a library's module into an object, or defines a method by a name that comes from data, any object may answer any name. `no_method` then confirms nothing in that app.
+The same holds for `no_method`, `no_constant`, and `no_action` where the bundle on this computer leaves out a gem of the `Gemfile`, such as one of the group `production`: install every group before you run `check`.
+
 Findings in `test/` and `spec/` are never confirmed, but for `signature`, `syntax`, and `not_checked`: the booted app does not hold what a test library adds. The same goes for a request for a type, such as the one for an empty `[]`.
 
 - `--strict` fails the run on any finding it prints, confirmed or not, as `check` did before it told them apart.

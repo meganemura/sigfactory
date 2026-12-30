@@ -50,7 +50,7 @@ class BadPlacesShopTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.binwrite(File.join(dir, path), text)
       end
-      { "rbs" => 0, "check" => 1, "untyped" => 0, "assumed" => 0 }.each do |command, wanted|
+      { "rbs" => 0, "check" => 0, "untyped" => 0, "assumed" => 0 }.each do |command, wanted|
         status, _out, err = Shop.sigfactory(dir, command)
         assert_equal wanted, status, "#{command}: #{err}"
       end

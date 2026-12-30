@@ -2,13 +2,15 @@
 
 require "test_helper"
 require "sigfactory/confirmed"
+require "sigfactory/reflect"
+require "sigfactory/booted/denials"
 
 # Which findings check calls certain. The process that the names are asked of
 # is written here, but for the last tests, which ask the booted shop.
 class ConfirmedTest < Minitest::Test
   DENIALS = Sigfactory::Facts::Denials.new(
     methods: [%w[customer note number save], %w[find_by where], %w[label], %w[add_column create_table execute]],
-    types: { "Order" => [[0], [1]], "OrdersController" => [[2], [1]], "Anything" => [nil, [1]], "ActiveRecord::Migration" => [[3], [1]] },
+    types: { "Order" => [[0], [1]], "OrdersController" => [[2], [1]], "OAuthController" => [[2], [1]], "Anything" => [nil, [1]], "ActiveRecord::Migration" => [[3], [1]] },
     constants: %w[Ordr Later]
   )
 
@@ -28,9 +30,12 @@ class ConfirmedTest < Minitest::Test
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": "def Order.badge = 1\none = Order.new\ndef one.badge = 1\n")
     assert_nil missing("Order", "badge", text, "app/models/badges.rb": "one.define_singleton_method(:badge) { 1 }\n")
     # A module of a library spells its methods in no text of the app.
-    ["def go = extend(MonitorMixin)\n", "class Shelf\n  def go = self.class.include(Comparable)\nend\n", "Order.include(kind)\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
+    ["def go = extend(MonitorMixin)\n", "class Shelf\n  def go = self.class.include(Comparable)\nend\n", "Order.include(kind)\n", "def go(names) = names.each { |name| define_singleton_method(name) { 1 } }\n", "def go(name) = self.class.send(:attr_reader, name)\n",
+     "def go(name) = singleton_class.attr_accessor(name)\n", "def go(code) = Order.class_eval(code)\n", "module Words\n  include Comparable\nend\ndef go(one) = one.extend(Words)\n",
+     "module NumberHelper\nend\ndef go = extend(ActionView::Helpers::NumberHelper)\n", "def go = send(:extend, Comparable)\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
     ["class Shelf\n  include Comparable\n  extend Forwardable\nend\n", "module Helps\n  def self.included(base) = base.extend(ClassMethods)\n  module ClassMethods\n  end\nend\n", "module Own\nend\ndef go = extend(Own)\n",
-     "def go = Module.new { extend ActiveSupport::Concern }\n", "list.prepend(\"a\")\n"].each { |code| assert_equal "no_method", missing("Order", "badge", text, "lib/later.rb": code), code }
+     "def go = Module.new { extend ActiveSupport::Concern }\n", "module Words\n  extend ActiveSupport::Concern\n  include More\nend\nmodule More\nend\ndef go = extend(Words)\n",
+     "def go = define_method(:other) { 1 }\n", "%w[a b].each { |name| define_method(name) { 1 } }\n", "list.prepend(\"a\")\n"].each { |code| assert_equal "no_method", missing("Order", "badge", text, "lib/later.rb": code), code }
     # A file that runs later may open the class, a class below it, or an object.
     ["class Later\n  def badge = 1\nend\n", "class << desk\n  def badge = 1\nend\n", "define_method(:badge) { 1 }\n", "refine(Order) { def badge = 1 }\n", "Order.class_eval(\"def badge = 1\")\n",
      "%w[bad].each { |one| define_method(\"\#{one}ge\") { 1 } }\n", "attr_accessor :badge\n"].each { |code| assert_nil missing("Order", "badge", text, "lib/later.rb": code), code }
@@ -76,6 +81,8 @@ class ConfirmedTest < Minitest::Test
     assert_nil of.("app/views/orders/edit.html.erb")
     assert_nil of.("app/views/application/edit.html.erb"), "a controller above it has the template"
     assert_equal "no_action", of.("app/views/customers/edit.html.erb")
+    oauth = Shop.facts.with(denials: DENIALS, templates: [Data.define(:path).new(path: "app/views/oauth/edit.html.erb")], namespaces: [one.with(name: "OAuthController", superclass: "ActionController::Base")])
+    assert_nil rules(oauth, { "config/routes.rb" => routes }).by(diagnostic("config/routes.rb", 2, 2, "Ruby::NoMethod", "Type `::OAuthController` does not have method `edit`")), "an acronym names the folder"
     assert_equal "no_action", of.("app/views/orders/edited.html.erb")
     assert_nil of.("app/views/customers/edit.html.erb", { "app/a.rb" => "def self.local_prefixes = [\"customers\"]\n" }), "code names another folder"
     assert_nil of.("app/views/customers/edit.html.erb", { "app/a.rb" => "class OrdersController\n  append_view_path \"themes\"\nend\n" }), "code adds a folder"
@@ -104,6 +111,22 @@ class ConfirmedTest < Minitest::Test
     assert_nil unknown.("require \"ordr\"\n#{text}")
     assert_nil unknown.(text, "lib/tasks/a.rake": "Ordr = Struct.new(:a)\n")
     assert_nil unknown.(text.gsub("Ordr", "Known"), name: "Known"), "some module or gem has the name"
+    assert_nil unknown.("LEFT, Ordr = 1, 2\n#{text}")
+    assert_nil unknown.(text, Gemfile: "gem \"ordr_kit\", group: :production\n"), "a gem that is not installed here may hold it"
+    assert_nil unknown.(text, Gemfile: "gem \"rails\"\nif ENV[\"HOSTED\"]\n  gem \"reports\"\nend\n"), "a gem that is not always there"
+    assert_nil unknown.(text, Gemfile: "gem \"reports\" if ENV[\"HOSTED\"]\n")
+    assert_nil unknown.(text, "config/a.rb": "TRACED = defined?(Ordr)\n")
+  end
+
+  # A gem of the group production is in the Gemfile and not in the process.
+  def test_a_bundle_that_leaves_a_gem_out
+    refute Sigfactory::Reflect::Denials.gem_left_out?
+    held = Gem.loaded_specs.delete("minitest")
+    assert Sigfactory::Reflect::Denials.gem_left_out?
+    assert_empty Sigfactory::Reflect::Denials.absent(["Ordr"], [])
+    assert_equal({ methods: [], types: {} }, Sigfactory::Reflect::Denials.answered(["String"]))
+  ensure
+    Gem.loaded_specs["minitest"] = held if held
   end
 
   def test_what_a_query_may_not_find
@@ -141,6 +164,9 @@ class ConfirmedTest < Minitest::Test
     assert_nil nils("Order.find_by(number: 1).note", "  before_action :check, only: :go\n"), "something names the method"
     assert_nil nils("`rake orders`\nOrder.find_by(number: 1).note"), "a command may write the row"
     assert_equal "nothing_found", nils("puts params[:number]\norder = Order.find_by(number: params[:number])\norder.note"), "these write nothing"
+    assert_nil nils("Order.find_by(id: item.order_id).note"), "a key of another record"
+    inside = "class Desk\n  def go = Order.find_by(number: 1).note\nend\n"
+    assert_nil by("app/controllers/desk.rb", *at(inside, "note"), "Ruby::NoMethod", "Type `(::Order | nil)` does not have method `note`", "app/controllers/desk.rb" => inside), "a callback may have checked"
     assert_nil nils("Order.find_by(number: 1).note", "  def self.find_by(**) = Order.new\n"), "a method of the app's own"
   end
 
@@ -152,11 +178,14 @@ class ConfirmedTest < Minitest::Test
     assert_equal "signature", by("sig/desk.rbs", 1, 0, "Sigfactory::FalseSignature", "Desk#go takes no argument")
   end
 
-  # What the types alone say.
+  # What the types alone say. An argument too many stands on a signature that
+  # may be behind the def.
   def test_what_nothing_confirms
     text = "class Desk\n  def go(order) = order.customer.name\nend\n"
     assert_nil by("app/models/desk.rb", *at(text, "name"), "Ruby::NoMethod", "Type `(::Customer | nil)` does not have method `name`", "app/models/desk.rb" => text)
     assert_nil by("app/models/desk.rb", *at(text, "order.customer"), "Ruby::ArgumentTypeMismatch", "Cannot pass a value of type `::Order` as an argument of type `::Integer`", "app/models/desk.rb" => text)
+    many = "class Desk\n  def go(label) = label.one(1, 2)\nend\n"
+    assert_nil by("app/models/desk.rb", *at(many, "2"), "Ruby::UnexpectedPositionalArgument", "Unexpected positional argument", "app/models/desk.rb" => many, "app/models/label.rb" => "class Label\n  def one(a, b = 1) = a + b\nend\n")
   end
 
   def test_a_column_the_model_lacks
@@ -178,6 +207,10 @@ class ConfirmedTest < Minitest::Test
     twice = "class Desk\n  def go = Order.joins(customer: :orders).where(orders_customers: { note: 1 })\nend\n"
     diagnostic = diagnostic("app/models/desk.rb", *at(twice, "orders_customers"), "Ruby::UnresolvedOverloading", "Order has no column orders_customers.").with(model: "Order", kind: "missing_column", name: "orders_customers")
     assert_nil rules(Shop.facts.with(models: [model], denials: DENIALS), { "app/models/desk.rb" => twice }).by(diagnostic), "the alias of a table"
+    buyers = "class Desk\n  def go = Order.with_buyers.where(buyers: 1)\nend\n"
+    diagnostic = diagnostic("app/models/desk.rb", *at(buyers, "buyers: 1"), "Ruby::UnresolvedOverloading", "Order has no column buyers.").with(model: "Order", kind: "missing_column", name: "buyers")
+    scope = "class Order\n  scope :with_buyers, -> { joins(\"INNER JOIN customers buyers ON buyers.id = orders.customer_id\") }\nend\n"
+    assert_nil rules(Shop.facts.with(models: [model], denials: DENIALS), { "app/models/desk.rb" => buyers, "app/models/order.rb" => scope }).by(diagnostic), "SQL of a scope names it"
   end
 
   def test_the_booted_shop

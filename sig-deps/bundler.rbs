@@ -4,6 +4,9 @@
 module Bundler
   class BundlerError < StandardError
   end
+  class Dependency
+    def should_include?: () -> bool
+  end
   class LazySpecification
     def full_name: () -> String
   end

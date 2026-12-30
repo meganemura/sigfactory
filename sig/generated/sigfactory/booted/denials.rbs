@@ -30,18 +30,25 @@ module Sigfactory
       # `methods` holds the names of each owner once, since most classes
       # share theirs, and `types` the owners of each class by their index:
       # those of its objects, then its own. nil stands where a
-      # method_missing may answer any name.
+      # method_missing may answer any name. No class has a row where a gem of
+      # the app is not in this process, since it may add methods to any.
       # @rbs own: Array[String]
       # : (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [Array[Integer]?, Array[Integer]?]] }
       def self.answered: (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [ Array[Integer]?, Array[Integer]? ]] }
 
       # The names that no module of the process holds as a constant and no
       # file of the bundle or of Ruby writes one of: a gem can wait to be
-      # required.
+      # required. None where a gem of the app is not in this process, since no
+      # text here shows what it holds.
       # @rbs names: Array[String]
       # @rbs files: Array[String]
       # : (Array[String], Array[String]) -> Array[String]
       def self.absent: (Array[String], Array[String]) -> Array[String]
+
+      # Whether the Gemfile names a gem for this platform that the bundle here
+      # was set up without, as it often is without the group production.
+      # : () -> bool
+      def self.gem_left_out?: () -> bool
 
       # @rbs name: String
       # : (String) -> untyped

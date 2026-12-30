@@ -1,0 +1,85 @@
+# Generated from lib/sigfactory/names/late_methods.rb with RBS::Inline
+
+module Sigfactory
+  # Says whether the app's own texts may give an object or a class a method,
+  # while the app runs, under a name that no text spells. The booted process
+  # says what its classes answer, and it ran the body of each class, so only
+  # what runs later can add to that:
+  #
+  # - a module that is not the app's own is mixed in, since its methods are in
+  #   no text of the app
+  # - a method is defined by a name that comes from data
+  # - a computed text runs as code
+  #
+  # It lists what is known to add nothing unseen. It is pure: texts in, yes or
+  # no out. It knows Prism and nothing of Rails, the checker, or files.
+  class LateMethods
+    TEXTS: Regexp
+
+    MIXERS: Array[Symbol]
+
+    DEFINERS: Array[Symbol]
+
+    EVALS: Array[Symbol]
+
+    SENDS: Array[Symbol]
+
+    # A class or a module that the code makes on the spot is nobody else's.
+    MADE: Regexp
+
+    CONCERN: Regexp
+
+    @modules: Hash[String, Array[Prism::Node]]
+
+    @texts: Array[String]
+
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> void
+    def initialize: (Array[String]) -> void
+
+    # : () -> bool
+    def any?: () -> bool
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs around: String
+    # : (Prism::Node, String) -> void
+    def collect: (Prism::Node, String) -> void
+
+    # What a module hands on to what includes it. One it extends stays its own.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def brings: (Prism::Node?) -> Array[Prism::Node]
+
+    # late says whether the node is in a method. The boot ran the body of each
+    # class.
+    # @rbs node: Prism::Node
+    # @rbs late: bool
+    # : (Prism::Node, bool) -> bool
+    def late?: (Prism::Node, bool) -> bool
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def adds?: (Prism::CallNode) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def written?: (Prism::Node?) -> bool
+
+    # Whether the argument of a mixer may be a module whose methods no text of
+    # the app shows.
+    # @rbs one: Prism::Node
+    # @rbs mixer: Symbol
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node, Symbol, Prism::Node?) -> bool
+    def unseen?: (Prism::Node, Symbol, Prism::Node?) -> bool
+
+    # Whether every module that the name may stand for is written in the texts,
+    # with all it brings.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, Array[String]) -> bool
+    def own?: (String, Array[String]) -> bool
+  end
+end

@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "diagnosis"
 require_relative "facts"
+require_relative "names/late_methods"
 require_relative "trees"
 
 module Sigfactory
@@ -56,9 +57,9 @@ module Sigfactory
     DEFINES = /\bdefine_(?:singleton_)?method\b|_eval\b|_exec\b/ #: Regexp
     CODE = /\bdef\b|\battr_|\balias|\bdefine_/ #: Regexp
     VIEWS = /\b(?:append|prepend)_view_paths?\b|\bview_paths?\b|\blookup_context\.prefixes\b|\bpaths\[["']app\/views/ #: Regexp
-    LOADS = /^\s*(?:require|load|autoload|using)\b/ #: Regexp
-    MIXES = /\b(?:include|extend|prepend|extending)\b/ #: Regexp
-    MADE = /\A(?:::)?(?:Class|Module)\.new\b/ #: Regexp
+    CALLED_BACK = %r{\A(?:app/(?:controllers|mailers|jobs|channels)/)} #: Regexp
+    CONDITIONAL_GEMS = /^\s*(?:if|unless|case|install_if|eval_gemfile|eval|instance_eval)\b|^\s*gem\b[^#\n]*\s(?:if|unless|\?)\s/ #: Regexp
+    LOADS = /^\s*(?:require\w*|load|autoload|using)\b/ #: Regexp
     # Calls that write no row, leave no method, and check nothing, whoever
     # defines them.
     QUIET = %i[find where find_by first last take order limit includes joins params [] == to_s to_i puts print p gets].freeze #: Array[Symbol]
@@ -69,7 +70,7 @@ module Sigfactory
     # @rbs @all: Hash[String, String]?
     # @rbs @made_of: Array[[String, String]]?
     # @rbs @own: Array[String]?
-    # @rbs @mixes_late: bool?
+    # @rbs @late: bool?
 
     # texts gives every text of the app, and is asked for only where a
     # finding needs it.
@@ -84,7 +85,7 @@ module Sigfactory
       @all = nil
       @made_of = nil
       @own = nil
-      @mixes_late = nil
+      @late = nil
     end
 
     # What confirms the finding, nil where nothing does.
@@ -127,7 +128,7 @@ module Sigfactory
       singleton = !match[1].nil?
       return ("no_action" if type.end_with?("Controller") && denied?(type, singleton, name) && !rendered?(type, name)) if ROUTES.match?(diagnostic.path)
       return unless denied?(type, singleton, name) || migration?(diagnostic.path, type, singleton, name)
-      return if spelled?(name) || selected?(name) || mixes_late?
+      return if spelled?(name) || selected?(name) || late?
 
       text = @text.call(diagnostic.path) or return
       # What a file loads as it runs may bring any method.
@@ -170,8 +171,8 @@ module Sigfactory
       # library, and then a template of any folder may be the one.
       known = %w[ActionController::Base ActionController::API].include?(above.last) &&
               all.each_value.none? { _1.match?(/(?:\bdef\s+(?:self\.)?|:)(?:local_prefixes|_prefixes|controller_path)\b/) }
-      folders = above.map { |one| one.delete_suffix("Controller").gsub("::", "/").gsub(/([a-z\d])([A-Z])|([A-Z]+)([A-Z][a-z])/) { "#{$1 || $3}_#{$2 || $4}" }.downcase }
-      @facts.templates.any? { |one| File.basename(one.path).start_with?("#{name}.") && (!known || folders.any? { File.dirname(one.path).end_with?("/#{_1}") }) }
+      folders = above.map { |one| one.delete_suffix("Controller").gsub("::", "/").delete("_").downcase }
+      @facts.templates.any? { |one| File.basename(one.path).start_with?("#{name}.") && (!known || folders.any? { File.dirname(one.path).delete("_").end_with?("/#{_1}") }) }
     end
 
     # Whether a line with the name, or a condition of the text, asks the
@@ -245,49 +246,13 @@ module Sigfactory
     #: (String) -> bool
     def computed?(name) = made_of.any? { |front, back| (!front.empty? && name.start_with?(front)) || (!back.empty? && name.end_with?(back)) }
 
-    # Whether code mixes a module that is not the app's own into something
-    # while it runs, since no text of the app spells what that module brings.
+    # Whether code may give an object a method that no text spells.
     #: () -> bool
-    def mixes_late?
-      held = @mixes_late
+    def late?
+      held = @late
       return held unless held.nil?
 
-      names = own.flat_map { |text| text.scan(/^\s*module\s+(?:\w+::)*(\w+)/).flatten }.to_set
-      @mixes_late = own.any? { |text| text.match?(MIXES) && late?(Trees.of(text).value, false, names) }
-    end
-
-    # late says whether the node is in a method. The boot ran the body of each
-    # class.
-    # @rbs node: Prism::Node
-    # @rbs late: bool
-    # @rbs names: Set[String]
-    #: (Prism::Node, bool, Set[String]) -> bool
-    def late?(node, late, names)
-      case node
-      when Prism::ClassNode, Prism::ModuleNode then late = false
-      when Prism::DefNode then late = true
-      when Prism::CallNode
-        # A class or a module that the call makes is nobody else's.
-        late = false if node.block && node.slice.match?(MADE)
-        mixed = %i[include extend prepend extending].include?(node.name) && (late || !node.receiver.nil?) && !node.receiver&.slice.to_s.match?(MADE)
-        return true if mixed && (node.arguments&.arguments || []).any? { |one| late_module?(one, node, names) }
-      end
-      node.compact_child_nodes.any? { late?(_1, late, names) }
-    end
-
-    # Whether the argument may be a module of a library: a constant that is
-    # none of the app's, or a value that no constant shows.
-    # @rbs one: Prism::Node
-    # @rbs call: Prism::CallNode
-    # @rbs names: Set[String]
-    #: (Prism::Node, Prism::CallNode, Set[String]) -> bool
-    def late_module?(one, call, names)
-      case one
-      when Prism::ConstantReadNode, Prism::ConstantPathNode then !names.include?(one.slice.split("::").last)
-      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::KeywordHashNode then false
-      # A list and a string answer include and prepend too.
-      else call.name == :extend || call.name == :extending || call.receiver.nil? || call.receiver&.slice.to_s.match?(/(?:\A|::)[A-Z]\w*[a-z]\w*\z|\Aself\z|class\z/) || false
-      end
+      @late = LateMethods.new(own).any?
     end
 
     # @rbs node: Prism::Node
@@ -370,7 +335,8 @@ module Sigfactory
       return false unless @facts.denials&.constants&.include?(name)
       return false if template?(diagnostic.path) || (@text.call(diagnostic.path) || "").match?(LOADS)
 
-      # A gem of another environment may hold it.
+      # A gem that the Gemfile names under a condition may hold it.
+      return false if (@text.call("Gemfile") || "").match?(CONDITIONAL_GEMS)
       return false if (@text.call(diagnostic.path) || "").match?(PRESENCE)
 
       return false if all.each_value.any? { _1.match?(/\bconst_set\b|\bconst_missing\b|\bstub_const\b/) }
@@ -378,7 +344,14 @@ module Sigfactory
       # Another file that names it may bring it in, or ask whether it is
       # there, as an initializer or the Gemfile does.
       file = name.gsub(/([a-z\d])([A-Z])/, '\1[-_]?\2')
-      all.none? { |path, one| one.match?(path == diagnostic.path ? /\b(?:class|module)\s+(?:\w+::)*#{name}\b|\b#{name}\s*(?:\|\|)?=(?![=~>])/ : /\b#{file}\b/i) }
+      return false if all.any? { |path, one| path != diagnostic.path && one.match?(/(?<![a-z])#{file}/i) }
+
+      Trees.nodes(Trees.of(@text.call(diagnostic.path) || "").value).none? do |node|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then node.constant_path.slice.include?(name)
+        else node.class.name.to_s.match?(/Constant\w*(?:Write|Target)Node\z/) && node.slice.include?(name)
+        end
+      end
     end
 
     # @rbs diagnostic: Diagnostic
@@ -415,6 +388,9 @@ module Sigfactory
         lookup = bare(write.value)
       end
       return false unless lookup.is_a?(Prism::CallNode) && finds?(lookup) && !asked?(scope, value.slice)
+      # A callback may have checked, and a key of another record names a row
+      # that is there.
+      return false if !lookup.receiver.nil? && (diagnostic.path.match?(CALLED_BACK) || lookup.slice.match?(/\bid:\s*[^,)]*id\b/))
 
       return !(@text.call(diagnostic.path) || "").match?(/\beof|\bARGF\b/) if lookup.receiver.nil?
 

@@ -65,17 +65,17 @@ module Sigfactory
 
     VIEWS: Regexp
 
+    CALLED_BACK: Regexp
+
+    CONDITIONAL_GEMS: Regexp
+
     LOADS: Regexp
-
-    MIXES: Regexp
-
-    MADE: Regexp
 
     # Calls that write no row, leave no method, and check nothing, whoever
     # defines them.
     QUIET: Array[Symbol]
 
-    @mixes_late: bool?
+    @late: bool?
 
     @own: Array[String]?
 
@@ -166,26 +166,9 @@ module Sigfactory
     # : (String) -> bool
     def computed?: (String) -> bool
 
-    # Whether code mixes a module that is not the app's own into something
-    # while it runs, since no text of the app spells what that module brings.
+    # Whether code may give an object a method that no text spells.
     # : () -> bool
-    def mixes_late?: () -> bool
-
-    # late says whether the node is in a method. The boot ran the body of each
-    # class.
-    # @rbs node: Prism::Node
-    # @rbs late: bool
-    # @rbs names: Set[String]
-    # : (Prism::Node, bool, Set[String]) -> bool
-    def late?: (Prism::Node, bool, Set[String]) -> bool
-
-    # Whether the argument may be a module of a library: a constant that is
-    # none of the app's, or a value that no constant shows.
-    # @rbs one: Prism::Node
-    # @rbs call: Prism::CallNode
-    # @rbs names: Set[String]
-    # : (Prism::Node, Prism::CallNode, Set[String]) -> bool
-    def late_module?: (Prism::Node, Prism::CallNode, Set[String]) -> bool
+    def late?: () -> bool
 
     # @rbs node: Prism::Node
     # @rbs name: String

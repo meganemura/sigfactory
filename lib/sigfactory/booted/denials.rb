@@ -29,10 +29,13 @@ module Sigfactory
       # `methods` holds the names of each owner once, since most classes
       # share theirs, and `types` the owners of each class by their index:
       # those of its objects, then its own. nil stands where a
-      # method_missing may answer any name.
+      # method_missing may answer any name. No class has a row where a gem of
+      # the app is not in this process, since it may add methods to any.
       # @rbs own: Array[String]
       #: (Array[String]) -> { methods: Array[Array[String]], types: Hash[String, [Array[Integer]?, Array[Integer]?]] }
       def self.answered(own)
+        return { methods: [], types: {} } if gem_left_out?
+
         table = Owners.new
         asked = own.filter_map { |name| (mod = resolve(name)) && [mod, name] }.to_h.compare_by_identity #: Hash[untyped, String]
         asked[resolve(MIGRATION)] = MIGRATION if resolve(MIGRATION)
@@ -72,13 +75,15 @@ module Sigfactory
 
       # The names that no module of the process holds as a constant and no
       # file of the bundle or of Ruby writes one of: a gem can wait to be
-      # required.
+      # required. None where a gem of the app is not in this process, since no
+      # text here shows what it holds.
       # @rbs names: Array[String]
       # @rbs files: Array[String]
       #: (Array[String], Array[String]) -> Array[String]
       def self.absent(names, files)
         left = names.grep(/\A[A-Z]\w*\z/).uniq
         return left if left.empty?
+        return [] if gem_left_out?
 
         held = Reflect.modules.flat_map { Reflect.ask(_1, :constants, false) }.to_set(&:to_s)
         left = left.reject { held.include?(_1) }
@@ -94,6 +99,15 @@ module Sigfactory
           next
         end
         left.sort
+      end
+
+      # Whether the Gemfile names a gem for this platform that the bundle here
+      # was set up without, as it often is without the group production.
+      #: () -> bool
+      def self.gem_left_out?
+        return true unless defined?(Bundler)
+
+        Bundler.definition.dependencies.any? { |gem| gem.should_include? && !Gem.loaded_specs.key?(gem.name) }
       end
 
       # @rbs name: String
