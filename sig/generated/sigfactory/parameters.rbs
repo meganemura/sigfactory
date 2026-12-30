@@ -819,6 +819,12 @@ module Sigfactory
     # : (Prism::Node) -> String?
     def self.literal: (Prism::Node) -> String?
 
+    # The names that more than one parameter has, as Ruby allows for `_` and
+    # for a name that starts with one.
+    # @rbs parameters: Array[Facts::Parameter]
+    # : (Array[Facts::Parameter]) -> Array[String]
+    def self.twins: (Array[Facts::Parameter]) -> Array[String]
+
     # For each typed parameter, the union of what the calls pass, or nil
     # and the first reason it cannot be. A loose call may reach the method or
     # not: it has to pass what the others pass.

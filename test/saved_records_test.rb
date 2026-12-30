@@ -21,6 +21,8 @@ class SavedRecordsTest < Minitest::Test
     (order = Order.new(note: "a"); raise "no" if !order.save; order.created_at.to_date)
     (@order = Order.new(note: "a"); order = 1; if @order.save then puts(@order, order); @order.created_at.to_date end)
     (@order = Order.new(note: "a"); return unless @order.save; format("a"); @order.created_at.to_date)
+    (@order = Order.new(note: "a"); if @order.save then Order.create(note: @order.remark); @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then @order.update(note: "b"); @order.created_at.to_date end)
   RUBY
 
   REFUSED = <<~'RUBY'
@@ -47,13 +49,18 @@ class SavedRecordsTest < Minitest::Test
     (@order = Order.new(note: "a"); if @order.save then self.order, _ = Order.new, 1; @order.created_at.to_date end)
     (@order = Order.new(note: "a"); if @order.save then self.order &&= Order.new; @order.created_at.to_date end)
     (@order = Order.new(note: "a"); if @order.save then @order[:created_at] = nil; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then Order.create(note: self); @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then Order.create { |one| one.note = self }; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then Order.first!.touch; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then Labels.create; @order.created_at.to_date end)
+    (@order = Order.new(note: "a"); if @order.save then tap(&:anew); @order.created_at.to_date end)
     (order = Order.new(note: "a"); order.save!; order[:created_at] = nil; order.created_at.to_date)
     (order = Order.new(note: "a"); order.save!; order.write_attribute(:created_at, nil); order.created_at.to_date)
     (order = Order.new(note: "a"); order.save!; order.assign_attributes(created_at: nil); order.created_at.to_date)
     (order = Order.new(note: "a"); order.save!; order.attributes = { created_at: nil }; order.created_at.to_date)
   RUBY
 
-  BESIDE = "  def anew = @order = Order.new\n  def through = anew\n  attr_accessor :order\n"
+  BESIDE = "  def anew = @order = Order.new\n  def through = anew\n  def create = anew\n  def touch = anew\n  def update = anew\n  attr_accessor :order\n"
 
   def test_the_columns_of_a_saved_record
     Shop.require!(self)

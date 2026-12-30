@@ -28,6 +28,10 @@ module Sigfactory
 
     @checked_key: String?
 
+    @extended: bool
+
+    @extensions: Array[String]?
+
     @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool, bool ]?
 
     @with_hints: bool
@@ -115,6 +119,20 @@ module Sigfactory
     # goes without those types where it does not.
     # : () -> bool
     def self.untyped_answers_supported?: () -> bool
+
+    # The flags of scarp that go beyond Steep, and that sigfactory passes only
+    # where SIGFACTORY_SCARP_FLAGS asks for them: `all` for each one of these
+    # that the installed scarp knows, or a list with commas. The measurements
+    # set `all`, so they show what the flags are worth before a user gets
+    # one. A flag that scarp does not know is an error, since the run would be
+    # counted as one with the flag. Only what `sigfactory check` reports
+    # reads them (#extended): the rounds, and all else that decides a type,
+    # take no answer for true that stands on one of these flags.
+    EXTENSIONS: Array[String]
+
+    # @rbs value: String?
+    # : (?String?) -> Array[String]
+    def self.extensions: (?String?) -> Array[String]
 
     # Whether the installed scarp binary can leave out the check of the
     # signature files, as Steep's `--validate=skip` does.
@@ -378,6 +396,10 @@ module Sigfactory
     # file is left without an answer as one that Steep raised on is.
     # : () -> Hash[String, String]
     def failed: () -> Hash[String, String]
+
+    # From here on scarp runs with the flags of SIGFACTORY_SCARP_FLAGS.
+    # : () -> void
+    def extended: () -> void
 
     # The command reads the whole folder on each run.
     # @rbs _paths: Array[String]

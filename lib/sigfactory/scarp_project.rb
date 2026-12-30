@@ -46,6 +46,8 @@ module Sigfactory
     # @rbs @with_signatures: bool
     # @rbs @with_hints: bool
     # @rbs @last_run: [Hash[String, Hash[String, untyped]], Hash[String, [untyped, Hash[untyped, untyped]]], String?, bool, bool, bool]?
+    # @rbs @extensions: Array[String]?
+    # @rbs @extended: bool
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
     # @rbs @overloads_key: String?
@@ -157,6 +159,32 @@ module Sigfactory
       return @untyped_answers_supported if defined?(@untyped_answers_supported)
 
       @untyped_answers_supported = flags.include?(UNTYPED_ANSWERS)
+    end
+
+    # The flags of scarp that go beyond Steep, and that sigfactory passes only
+    # where SIGFACTORY_SCARP_FLAGS asks for them: `all` for each one of these
+    # that the installed scarp knows, or a list with commas. The measurements
+    # set `all`, so they show what the flags are worth before a user gets
+    # one. A flag that scarp does not know is an error, since the run would be
+    # counted as one with the flag. Only what `sigfactory check` reports
+    # reads them (#extended): the rounds, and all else that decides a type,
+    # take no answer for true that stands on one of these flags.
+    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values].freeze #: Array[String]
+
+    # @rbs value: String?
+    #: (?String?) -> Array[String]
+    def self.extensions(value = ENV["SIGFACTORY_SCARP_FLAGS"])
+      asked = value.to_s.split(",")
+      return [] if asked.empty?
+
+      usage = flags
+      known = EXTENSIONS.select { usage.include?(_1) }
+      return known if asked == ["all"]
+
+      unknown = asked - known
+      raise ArgumentError, "SIGFACTORY_SCARP_FLAGS names #{unknown.join(", ")}, which this scarp does not know; it knows #{known.empty? ? "none" : known.join(", ")}" unless unknown.empty?
+
+      asked
     end
 
     # Whether the installed scarp binary can leave out the check of the
@@ -965,6 +993,15 @@ module Sigfactory
     #: () -> Hash[String, String]
     def failed = {}
 
+    # From here on scarp runs with the flags of SIGFACTORY_SCARP_FLAGS.
+    #: () -> void
+    def extended
+      return if @extended
+
+      @extended = true
+      reread
+    end
+
     # The command reads the whole folder on each run.
     # @rbs _paths: Array[String]
     #: (Array[String]) -> void
@@ -1299,6 +1336,7 @@ module Sigfactory
       args << "--validate=skip" unless signatures
       args << "--severity-level=hint" if hints
       args << "--with-fixes" if self.class.with_fixes_supported?
+      args.concat(@extensions ||= self.class.extensions) if @extended && !@exact_joins
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
       # The rounds for handwritten types can ask the same question again.
@@ -1390,6 +1428,7 @@ module Sigfactory
     def checked_inputs
       digest = Digest::SHA256.new
       digest << "exact joins\0" if @exact_joins
+      digest << "extended\0" if @extended
       digest << "answers\0" << @untyped_answers.to_a.join("\0") << "\0"
       changed = {} #: Hash[String, String]
       files = Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root)

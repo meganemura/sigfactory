@@ -27,8 +27,8 @@ module Sigfactory
   # since Rails does not read that one back (`computed?`).
   #
   # An instance variable is followed too, as `if @order.save` in an action.
-  # Another method may write it, so nothing is said of it once self is asked
-  # for a method that may (`rewriting`), or a block that the text does not
+  # Another method may write it, so nothing is said of it once a method
+  # that may is called on what may be self (`rewriting`), or a block that the text does not
   # show runs.
   #
   # It is pure: a node and what its calls reach in, the places of the text
@@ -69,6 +69,8 @@ module Sigfactory
     # What saves its receiver or raises, and what says whether it did.
     SAVES = %i[save! update!].freeze #: Array[Symbol]
     SAYS = %i[save update].freeze #: Array[Symbol]
+    # The calls of Active Record that an action of a controller has the name of.
+    ACTIONS = %i[new create update destroy].freeze #: Array[Symbol]
 
     CALLED = /\b(?:save|update|\w*create\w*!)/ #: Regexp
 
@@ -117,13 +119,13 @@ module Sigfactory
         found = [] #: Array[FilteredLists::place]
         node.body.each_with_index do |line, index|
           name, record = written(line, SAVES, model) || left(line, model)
-          found.concat(read(name, node.body[(index + 1)..] || [], rewriting) { [FilteredLists.behind(line.location, ";#{local(name)}=#{record}.first!")] }) if name && record
+          found.concat(read(name, node.body[(index + 1)..] || [], rewriting, models) { [FilteredLists.behind(line.location, ";#{local(name)}=#{record}.first!")] }) if name && record
         end
         found
       when Prism::IfNode
         body = node.statements or return []
         held(node.predicate, model).flat_map do |name, record|
-          read(name, body.body, rewriting) { [FilteredLists.front(body.location, "(#{local(name)}=#{record}.first!;"), FilteredLists.behind(body.location, ")")] }
+          read(name, body.body, rewriting, models) { [FilteredLists.front(body.location, "(#{local(name)}=#{record}.first!;"), FilteredLists.behind(body.location, ")")] }
         end
       else []
       end
@@ -199,19 +201,51 @@ module Sigfactory
     private_class_method :named
 
     # Whether a node may run code that writes the instance variable: a call of
-    # a method that may, on any receiver, since that may be self, a call of a
-    # name that the text does not give, and `super` or `yield`.
+    # a method that may, on any receiver that may be self, a call of a name that
+    # the text does not give, `super`, `yield`, and a block that is handed on.
     # @rbs node: Prism::Node
     # @rbs methods: Set[Symbol]
-    #: (Prism::Node, Set[Symbol]) -> bool
-    def self.rewrites?(node, methods)
+    # @rbs name: Symbol
+    # @rbs models: Set[String]
+    #: (Prism::Node, Set[Symbol], Symbol, Set[String]) -> bool
+    def self.rewrites?(node, methods, name, models)
       case node
       when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode then true
-      when Prism::CallNode then SENDS.include?(node.name) || methods.include?(node.name)
+      # `tap(&:anew)` calls by the name, and `&block` runs code from elsewhere.
+      when Prism::BlockArgumentNode then !(given = node.expression).is_a?(Prism::SymbolNode) || methods.include?(named(given))
+      when Prism::CallNode then SENDS.include?(node.name) || (methods.include?(node.name) && !elsewhere?(node, name, models))
       else CALLED_WRITES.include?(node.class) && methods.include?(writer(node))
       end
     end
     private_class_method :rewrites?
+
+    # Whether the call is one of Active Record's own that an action has the
+    # name of, on a model or on the saved record, and is not handed self:
+    # `Receipt.create(order: @order)` in an action `create` does not run the
+    # action again. Any other class may be self, or lead back to it.
+    # @rbs call: Prism::CallNode
+    # @rbs name: Symbol
+    # @rbs models: Set[String]
+    #: (Prism::CallNode, Symbol, Set[String]) -> bool
+    def self.elsewhere?(call, name, models)
+      on = call.receiver
+      return false unless ACTIONS.include?(call.name) && (model?(on, models) || (on.is_a?(Prism::InstanceVariableReadNode) && on.name == name))
+
+      call.block.nil? && !holds_self?(call.arguments)
+    end
+    private_class_method :elsewhere?
+
+    # @rbs node: Prism::Node?
+    # @rbs models: Set[String]
+    #: (Prism::Node?, Set[String]) -> bool
+    def self.model?(node, models) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && models.any? { _1.end_with?("::#{node.slice.delete_prefix("::")}") }
+    private_class_method :model?
+
+    # Whether self may be in what is handed over, or in code that is.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.holds_self?(node) = [Prism::SelfNode, Prism::LambdaNode, Prism::BlockNode].include?(node.class) || (node.is_a?(Prism::CallNode) && node.name == :itself) || !!node&.compact_child_nodes&.any? { holds_self?(_1) }
+    private_class_method :holds_self?
 
     # The writer that one of CALLED_WRITES calls.
     # @rbs node: untyped
@@ -281,16 +315,17 @@ module Sigfactory
     # @rbs name: Symbol
     # @rbs nodes: Array[Prism::Node]
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
+    # @rbs models: Set[String]
     # @rbs &block: () -> Array[FilteredLists::place]
-    #: (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
-    def self.read(name, nodes, rewriting, &block)
+    #: (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?, Set[String]) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+    def self.read(name, nodes, rewriting, models, &block)
       found = [] #: Array[FilteredLists::place]
       if name.start_with?("@")
         methods = rewriting.call(name) or return []
       end
       waiting = nodes.dup
       while (node = waiting.shift)
-        return [] if methods && rewrites?(node, methods)
+        return [] if methods && rewrites?(node, methods, name, models)
 
         return [] if WRITES.include?(node.class) && (_ = node).name == name
         return [] if writes_column?(node, name)

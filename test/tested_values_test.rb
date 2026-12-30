@@ -101,6 +101,38 @@ class TestedValuesTest < Minitest::Test
         order.placed_at.to_date # wrong
       end
 
+      # A method that raises on a nil came back.
+      def handed
+        uri = ::URI.parse(ENV["A"]) # wrong
+        puts ENV["A"].size, uri
+        Integer(ENV["B"])
+        puts ENV["B"].size if uri
+        day = Date.parse(ENV["C"]) rescue nil # wrong
+        puts ENV["C"].size, day # wrong
+        Integer(ENV["D"], exception: false)
+        puts ENV["D"].size # wrong
+        Integer(ENV["E"]) if uri
+        puts ENV["E"].size # wrong
+        Integer(ENV["F"])
+        ENV.delete("F")
+        puts ENV["F"].size # wrong
+        URI.parse(ENV["G"])
+        puts ENV["G"].size # wrong
+        Integer(ENV["B"])
+        puts ENV["B"].szie # wrong
+        size = DateTime.parse(ENV["H"]) # wrong
+        puts ENV["H"].size, size
+        order = Order.first!
+        order = Order.find(Integer(order.note))
+        puts order.note.size # wrong
+
+      end
+
+      
+      class URI
+        def self.parse(text) = text
+      end
+      
       def calls
         ENV["A"].size if ENV["A"]
         ENV["A"].split(",") if ENV.key?("A")

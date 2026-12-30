@@ -1,0 +1,1 @@
+- `sigfactory check` reports no nil for a value that a line above handed to a method of Ruby's that raises on a nil, as `response["location"].size` behind `uri = URI.parse(response["location"])`. The call that is handed the nil is still reported.

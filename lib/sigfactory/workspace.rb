@@ -9513,6 +9513,7 @@ module Sigfactory
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_STATIC_HYPOTHESIS
       SIGFACTORY_SPELLED_CALLERS
+      SIGFACTORY_SCARP_FLAGS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

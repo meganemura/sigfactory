@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a route helper in a test below `ActionController::TestCase` where another class of the app has a method of its name, as a parser with a `root_path` of its own. The helper is untyped there.
