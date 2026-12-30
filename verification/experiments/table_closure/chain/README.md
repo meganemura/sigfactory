@@ -10803,3 +10803,30 @@ call), five displaced, 284 to 291. Each of twelve individual withdrawals
 removed its result. 392 charges including A. The resulting graph has a
 297 ceiling, 326 even if every review gate were free. These ceilings
 are for the current equations and do not bound other methods of inference.
+
+### Demand for individual components (round 40)
+
+Use ComponentResults with the round 39 models and NormalResults inputs.
+The free research trial follows literal arrays and hashes through an
+unescaped local heap, nested reads and direct destructuring. References
+share updates. Stop on an unknown write key, an escape or eager default
+with effects. Verify primitive lookup and keep ordinary key semantics
+explicit. Also inspect a literal returned by a matched producer, or
+passed to a matched single-expression reader. Specialization at one
+call cannot type the reader globally. No cell is itself a type.
+
+The initial syntax survey found 156 bodies with read calls. The final
+screen also covers destructuring and literal arguments, with 246 distinct
+targets (33, 101, 23, 89). There were 67 read attempts across the proofs
+and zero selected components. First barriers include 27 unsupported
+producer receivers and 17 producers without a literal tail. The synthetic
+successes do not generalize to these apps. A free replacement of each
+screened target gives 554. Actual replay is identical at 291 of 937.
+
+For the next comparison replace all rows in each first-stop category
+for free, before charging any actual dependencies. Shared result
+contracts on calls including external constructors cover 286 candidates
+(591 ceiling), recovering formal entry shapes 207 (512), and resolving
+receivers and complex sends 193 (498). An apparent shared result may
+vary with a block, overload or subclass. A formal may have an unseen
+caller. Receiver resolution must retain each unknown alternative.
