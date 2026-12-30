@@ -2,7 +2,7 @@
 # gives back what a caller assigned, also behind a save that failed.
 SHOP = {
   "write" => {
-    "app/models/parcel_state.rb" => <<~RUBY
+    "app/models/parcel_state.rb" => <<~RUBY,
       class ParcelState < ApplicationRecord
         self.table_name = "orders"
         enum :total, { ready: 0, sent: 1 }, validate: true
@@ -14,7 +14,7 @@ SHOP = {
         def pair = status_change
         def kept = note
       end
-    RUBY,
+    RUBY
     "app/models/state_row.rb" => <<~RUBY
       class StateRow
         delegate :status, to: :row
