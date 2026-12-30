@@ -165,11 +165,13 @@ module Sigfactory
     # Whether the installed scarp binary knows `--every-overload`, which
     # leaves out what OtherOverloads leaves out, by typing the code around a
     # refusal again with each other overload. A check then runs no Steep.
+    # 0.4.10 knows the flag too, but loses what is refused inside a splat, so
+    # Steep answers there.
     #: () -> bool
     def self.every_overload_supported?
       return @every_overload_supported if defined?(@every_overload_supported)
 
-      @every_overload_supported = flags.include?("--every-overload")
+      @every_overload_supported = flags.include?("--every-overload") && Gem::Version.new(Scarp::VERSION) >= Gem::Version.new("0.4.11")
     end
 
     # The flags of scarp that give more types than Steep would, and that
