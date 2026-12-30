@@ -498,9 +498,9 @@ class OutlineTest < Minitest::Test
       end
     RUBY
     record = Sigfactory::Facts::Record
-    assert_equal record.new(kind: "struct", fields: %w[width height], keyword_init: true), found.fetch("Shop::Dimensions").record
-    assert_equal record.new(kind: "data", fields: %w[weight], keyword_init: nil), found.fetch("Shop::Parcel").record
-    assert_equal record.new(kind: "struct", fields: %w[size], keyword_init: nil), found.fetch("Shop::Box").record
+    assert_equal record.new(kind: "struct", fields: %w[width height], keyword_init: true, plain_super: false), found.fetch("Shop::Dimensions").record
+    assert_equal record.new(kind: "data", fields: %w[weight], keyword_init: nil, plain_super: false), found.fetch("Shop::Parcel").record
+    assert_equal record.new(kind: "struct", fields: %w[size], keyword_init: nil, plain_super: false), found.fetch("Shop::Box").record
     assert_equal ["Struct", ["Shop"]], found.fetch("Shop::Dimensions").superclass.deconstruct
     # The block's constants are the ones around the call, not the class's.
     assert_equal [Sigfactory::Outline::Reference.new(path: "Measured", nesting: ["Shop"])], found.fetch("Shop::Parcel").includes

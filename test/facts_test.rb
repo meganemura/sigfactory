@@ -200,8 +200,8 @@ class FactsTest < Minitest::Test
   def test_a_data_or_struct_class_keeps_its_members
     assert_equal ["Data", "data", %w[weight zone], nil],
                  Shop.facts.namespace("Parcel")&.then { [_1.superclass, _1.record&.kind, _1.record&.fields, _1.record&.keyword_init] }
-    assert_equal ["Struct", "struct", %w[width height], nil],
-                 Shop.facts.namespace("Dimensions")&.then { [_1.superclass, _1.record&.kind, _1.record&.fields, _1.record&.keyword_init] }
+    assert_equal ["Struct", "struct", %w[width height], nil, true],
+                 Shop.facts.namespace("Dimensions")&.then { [_1.superclass, _1.record&.kind, _1.record&.fields, _1.record&.keyword_init, _1.record&.plain_super] }
   end
 
   # Only the methods the record does not answer itself reach method_missing.
@@ -290,7 +290,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 147", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 148", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[42].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][42]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),
