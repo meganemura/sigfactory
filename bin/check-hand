@@ -2117,6 +2117,158 @@ module CheckHand
     end
   end
 
+  # A newly typed collection can reach a helper before the rounds know
+  # the other instance variables. The old signature can hide that flow.
+  def collection_arguments(hand, sources, results)
+    lists = {}
+    hand.each do |file, text|
+      declarations(file, text, draft: true) do |key, at, member|
+        next unless key[1] == :ivar && member.respond_to?(:type)
+        next unless member.type.to_s.match?(/\b(Array|Hash|Set)\[/)
+
+        lists[key] = [member.type.to_s, "#{file}:#{at.start_line}"]
+      end
+    end
+    groups = Hash.new { |h, k| h[k] = [] }
+    owners = lists.keys.to_set(&:first)
+    results.reject(&:singleton).select { owners.include?(_1.owner) }.group_by(&:path).each do |path, rows|
+      next unless sources[path]
+
+      defs = rows.group_by { [_1.line, _1.name] }
+      Sigfactory::Trees.nodes(Sigfactory::Trees.of(sources[path]).value).grep(Prism::DefNode).each do |node|
+        found = defs[[node.location.start_line, node.name.to_s]]
+        next unless found&.one? && !node.receiver && node.body
+
+        owner = found.first.owner
+        Sigfactory::Trees.nodes(node.body).grep(Prism::CallNode).each do |call|
+          next if call.receiver || !call.arguments
+
+          call.arguments.arguments.each_with_index do |arg, index|
+            break if arg.is_a?(Prism::SplatNode)
+            next unless arg.is_a?(Prism::InstanceVariableReadNode)
+
+            list = lists[[owner, :ivar, arg.name]]
+            groups[[owner, call.name, index]] << [*list, path] if list
+          end
+        end
+      end
+    end
+    groups
+  end
+
+  # Probe only a generated overloaded helper's open leading argument.
+  # Remove the other overloads for this probe, since they can make an
+  # incompatible argument look checked. Never edit the saved signature.
+  def collection_projection(file, text, owner, name, index, types, widened)
+    variables = []
+    changes = []
+    declarations(file, text) do |key, at, member|
+      next unless key.first == owner
+
+      if key[1] == :ivar && widened.type(member.type.to_s).nil?
+        variables << key.last
+        changes << [at, ""]
+      elsif key == [owner, :instance, name] && member.overloads.size > 1
+        first = member.overloads.first.method_type
+        next unless first.type.is_a?(RBS::Types::Function)
+
+        slot = first.type.required_positionals[index]
+        next unless slot && slot.type.to_s == "untyped"
+
+        replacement = at.source[0...(first.location.end_pos - at.start_pos)]
+        place = slot.type.location
+        replacement[(place.start_pos - at.start_pos)...(place.end_pos - at.start_pos)] = types.uniq.join(" | ")
+        changes << [at, replacement]
+      end
+    end
+    return if variables.empty? || changes.size == variables.size
+
+    copy = text.dup
+    changes.sort_by { |at, _| -at.start_pos }.each { |at, value| copy[at.start_pos...at.end_pos] = value }
+    [copy, variables]
+  end
+
+  def projected_flow(project, sources, facts, paths, calls, assignments, locals)
+    models = facts.models.to_set { "::#{_1.name}" }.add("::ActiveRecord::Relation")
+    modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
+    replace = ->(all, subset) { all.reject { paths.include?(_1.path) } + subset }
+    types = Sigfactory::CollectionFlow.typed(
+      replace.call(locals, project.local_writes(paths)), replace.call(assignments, project.assignments(paths)),
+      replace.call(calls, project.calls(paths)), ->(name) { modules.include?(name.delete_prefix("::")) },
+      ->(name) { models.include?(name) }
+    ) { false }
+    code = Sigfactory::Assigned::Code.new(sources, facts.templates)
+    flow = Sigfactory::CollectionFlow
+    exposed = { flow::ANY_OWNER => flow.reflected(sources.values) }
+    flow.new(code, exposed, {}, flow.named(sources.values), flow.held_hashes(sources.values).last, texts: sources, typed: types)
+  end
+
+  def affected_collection_types(flow, widened, owner, variables, paths, sources, results, assignments, generated)
+    affected = results.filter_map do |row|
+      next unless row.owner == owner && !row.singleton && flow.doubtful.key?([row.path, row.line])
+      next unless widened.type(row.body.to_s).nil?
+
+      [owner, :instance, row.name.to_sym]
+    end
+    variables.each do |name|
+      next unless assignments.any? do |write|
+        write.owner == owner && !write.singleton && write.name == name.to_s &&
+          flow.lines.include?([write.path, write.line]) && widened.type(write.type.to_s).nil?
+      end
+
+      affected << [owner, :ivar, name]
+      # Even an unresolved receiver may take this argument. Estimate
+      # one more result only when there is a single candidate body.
+      paths.each do |path|
+        Sigfactory::Trees.nodes(Sigfactory::Trees.of(sources[path]).value).grep(Prism::CallNode).each do |call|
+          next unless call.arguments&.arguments&.any? { _1.is_a?(Prism::InstanceVariableReadNode) && _1.name == name }
+
+          targets = results.select { !_1.singleton && _1.name == call.name.to_s }
+          affected << [targets.first.owner, :instance, call.name] if targets.one?
+        end
+      end
+    end
+    affected.uniq.filter_map do |key|
+      type = generated[key] or next
+      "#{key.first.delete_prefix("::")}#{key[1] == :ivar ? " " : "#"}#{key.last} (#{type})"
+    end
+  end
+
+  def collection_argument_risks(dir, project, hand, sources, draft_sig, calls, assignments, results, facts)
+    return [] unless facts&.infer_types
+
+    widened = Sigfactory::Widened.new
+    generated = locals = nil
+    risks = {}
+    collection_arguments(hand, sources, results).each do |(owner, name, index), rows|
+      file = "sigfactory/#{Sigfactory::Signatures.path_of(owner.delete_prefix("::"))}"
+      text = draft_sig[file] or next
+      change, variables = collection_projection(file, text, owner, name, index, rows.map(&:first), widened)
+      next unless change
+
+      paths = rows.map(&:last).uniq
+      generated ||= generated_types(draft_sig, results.to_set(&:owner))
+      locals ||= project.local_writes(sources.keys)
+      relative = "sig/#{file}"
+      target = File.join(dir, relative)
+      begin
+        File.write(target, change)
+        project.reread_signatures([relative])
+        flow = projected_flow(project, sources, facts, paths, calls, assignments, locals)
+        affected_collection_types(flow, widened, owner, variables, paths, sources, results, assignments, generated).each do |subject|
+          risks[subject] ||= Set.new
+          rows.each { |_, place, _| risks[subject] << place }
+        end
+      ensure
+        File.write(target, text)
+        project.reread_signatures([relative])
+      end
+    end
+    risks.map do |subject, places|
+      "At risk: #{subject}. Check collection arguments from #{places.to_a.sort.join(", ")} before regeneration."
+    end
+  end
+
   # A draft can supply the first known type for a constructor argument.
   # Probe one direct store at a time in the disposable signature mirror.
   # A negative probe says nothing about indirect stores or other callers.
@@ -2776,6 +2928,11 @@ module CheckHand
       reviews += test_callers(root, project, draft, err)
       reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))
       reviews.concat(positional_reviews(dir, project, sources, draft_sig, calls, results, claims)) if saved
+      if saved
+        projected = collection_argument_risks(dir, project, hand, sources, draft_sig, calls, assignments, results, snapshot)
+        projected.each { out.puts _1 }
+        risks.concat(projected)
+      end
       reviews.each { out.puts _1 }
       err.puts "#{reviews.size} possible return values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size

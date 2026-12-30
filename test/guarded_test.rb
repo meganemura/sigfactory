@@ -803,4 +803,58 @@ end
      "#{stop}\n    begin\n      @box.size\n      @box = nil\n      load\n    rescue KeyError\n      retry\n    end", "begin\n      @box.size\n    end while @box",
      "while (break if full?; #{stop}; false) do 1 end\n    @box.size", "until (break if full?; #{stop}; true) do 1 end\n    @box.size", "begin\n      break if full?\n    end while (#{stop}; false)\n    @box.size"].each { refute noted.(_1), _1 }
   end
+
+  # The lines of the reads that find a value beside a read that may not.
+  def singles(body, before: "", files: {}, variables: [["::Shelf", "@box", "::Box | nil"]])
+    text = "class Shelf\n#{before}  def pack\n    #{body}\n  end\nend\n"
+    single = {} #: Hash[[String, String], Set[Integer]]
+    Sigfactory::Guarded.notes({ "shop.rb" => text }.merge(files), [], variables, single:)
+    single.flat_map { |(path, _), offsets| offsets.map { |at| [path, { "shop.rb" => text }.merge(files).fetch(path).byteslice(0, at).count("\n") + 1] } }.sort
+  end
+
+  def test_a_read_that_a_test_covers_stands_apart_from_one_that_nothing_does
+    assert_equal [["shop.rb", 5]], singles("weigh(@box)\n    if @box\n      @box.size\n    end")
+    assert_equal [["shop.rb", 5]], singles("list(@box)\n    return unless @box\n    @box.size\n    drop", before: "").map { |path, line| [path, line] }
+    assert_equal [["shop.rb", 5]], singles("weigh(@box)\n    respond_to do |format|\n      format.html { @box.size if @box }\n    end")
+    # Every read is guarded, so the def takes a note.
+    assert_empty singles("@box.size if @box")
+    ["weigh(@box)\n    if @box\n      drop\n      @box.size\n    end", "weigh(@box)\n    @box.size if @box.nil?", "weigh(@box)\n    @box.size if ready? || @box",
+     "weigh(@box)\n    return unless @box\n    later = -> { @box.size }\n    @box = nil\n    later.call", "weigh(@box)\n    return unless @box\n    later = proc { @box.size }\n    @box = nil\n    later.call",
+     "weigh(@box)\n    return unless @box\n    keep { @box.size }\n    @box = nil",
+     "weigh(@box)\n    return unless @box\n    names.each { @box.size; @box = nil }"].each do |body|
+      assert_empty singles(body, before: "  def drop = @box = nil\n"), body
+    end
+    assert_empty singles("weigh(@box)\n    @box.size if @box", variables: [["::Shelf", "@box", "::Box | false | nil"]])
+  end
+
+  # No class of the texts says what a module's def finds when it starts, and
+  # each may answer the def's calls on self in its own way.
+  def test_a_def_of_a_module_is_read_from_its_own_tests
+    both = [["::Shelf", "@box", "::Box | nil"], ["::Packing", "@box", "::Box | nil"]]
+    found = ->(line, before = "", more = {}) do
+      singles("weigh(@box)", before:, variables: both, files: { "packing.rb" => "module Packing\n  def seal\n    #{line}\n  end\n\n  def tidy = 1\nend\n" }.merge(more)).select { _1.first == "packing.rb" }.map(&:last)
+    end
+    assert_equal [3], found.("@box.size if @box")
+    assert_equal [5], found.("tidy\n    if @box\n      @box.size\n    end")
+    assert_empty found.("@box.size")
+    assert_equal [5], found.("if @box\n      tidy\n      @box.size\n    end")
+    assert_empty found.("if @box\n      tidy\n      @box.size\n    end", "  def tidy = @box = nil\n")
+    assert_empty found.("if @box\n      tidy\n      @box.size\n    end", "", "other.rb" => "class Crate\n  def tidy = @box = nil\nend\n")
+    # What `finish` does hangs on the class, two calls behind the def.
+    finished = ->(line) { found.("if @box\n      close\n      @box.size\n    end\n  end\n\n  def close\n    finish", "  def finish = nil\n", "other.rb" => "class Crate\n  def finish\n    #{line}\n  end\nend\n") }
+    assert_equal [5], finished.("1")
+    assert_empty finished.("@box = nil")
+    assert_empty found.("if @box\n      later = -> { @box.size }\n      @box = nil\n      later.call\n    end")
+  end
+
+  # Active Record runs the lambda of a scope on a relation.
+  def test_a_scope_of_a_model_runs_no_action
+    controller = Sigfactory::Facts::Controller.new(name: "::ParcelsController", actions: %w[all], callbacks: [], defined: {})
+    calls = ->(text, controllers: [controller]) { Sigfactory::Guarded.unwalked({ "a.rb" => text }, controllers:).include?(:all) }
+    ["scope :sent, -> { all }", "scope :sent, ->(who) { who ? where(id: who.id) : all }", "validates :code, uniqueness: { scope: :shop_id }\nscope :sent, -> { all }"].each { refute calls.("class Parcel < ApplicationRecord\n#{_1}\nend"), _1 }
+    ["scope(:sent) { all }", "scope :sent, -> { tap { all } }", "scope name, -> { all }", "with :sent, -> { all }", "scope :sent, -> { send(:all) }", "def self.scope(*) = 1\nscope :sent, -> { all }",
+     "make(:scope)\nscope :sent, -> { all }", "define_all(scope: ->(*) { 1 })\nscope :sent, -> { all }", "define_all(scope => 1, \"scope\" => 2)\nscope :sent, -> { all }"].each { assert calls.("class Parcel < ApplicationRecord\n#{_1}\nend"), _1 }
+    assert calls.("class ParcelsController < Base\nscope :sent, -> { all }\nend")
+    assert calls.("class Parcel\nscope :sent, -> { all }\nend")
+  end
 end

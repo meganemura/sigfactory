@@ -1,0 +1,3 @@
+- `sigfactory check` no longer refuses `@user.name` behind `if @user` where another line of the same method reads `@user` with no test, or where the method stands in a module.
+- An action named as a query of a scope, such as `all`, is known to run behind its `before_action` again.
+- A view that reads `@order` no longer takes away what `if @order.save` says of the lines behind it.
