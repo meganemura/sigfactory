@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a read in the default of a parameter for a nil that only callers which pass that parameter hand on, as in `def fetch(url, ip: resolve(url.host))` where `fetch(url, ip: nil)` is the one with no URL.

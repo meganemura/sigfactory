@@ -62,6 +62,7 @@ require_relative "refusals/ranged_rand"
 require_relative "set_up"
 require_relative "refusals/nil_given"
 require_relative "refusals/loaded_methods"
+require_relative "refusals/rescued_calls"
 require_relative "refusals/settled_locals"
 require_relative "refusals/factory_names"
 require_relative "refusals/test_blocks"
@@ -125,6 +126,7 @@ module Sigfactory
     # @rbs @left_in_migrations: Array[Diagnostic]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @at_callers: bool
     # @rbs @page_texts: Hash[String, String]
     # @rbs @read_as: Hash[String, String]
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
@@ -160,6 +162,7 @@ module Sigfactory
       @said_anew = {}
       @page_texts = {}
       @read_as = {}
+      @at_callers = false
       @project = nil
       @publics = nil
     end
@@ -2588,7 +2591,7 @@ module Sigfactory
       asked = waiting.filter_map { |one| (found = callers.asked(one, calls)) && [one, *found] } #: Array[[HandedNils::Taken, Hash[String, Array[FilteredLists::place]], Array[HandedNils::Probe]]]
       # No nil at any caller, though the type holds one: it comes from
       # elsewhere, unless an earlier round took it away.
-      asked = asked.reject { |_, _, probes| probes.empty? } if settled.empty?
+      asked = asked.reject { |one, _, probes| probes.empty? && one.beside.nil? } if settled.empty?
       return [] if asked.empty?
 
       places = asked.flat_map { |_, found, _| found.to_a }.group_by(&:first).transform_values { |rows| rows.flat_map(&:last) }
@@ -2597,6 +2600,7 @@ module Sigfactory
       after = [] #: Array[Diagnostic]
       unless texts.empty?
         @read_as = base.merge(texts)
+        @at_callers = true
         after = checked_alone(project, facts, texts.keys, untyped: false).map(&:first)
         before = @said.map(&:first)
         @read_as = {}
@@ -2608,6 +2612,7 @@ module Sigfactory
       end
     ensure
       @read_as = {}
+      @at_callers = false
     end
 
     # The text with the places written in it, nil where that is no Ruby. Two
@@ -2858,10 +2863,11 @@ module Sigfactory
       # `email?` of an enum with that value asks nothing of the column.
       taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
       asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
+      once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], defines:, rewriting:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], defines:, rewriting:, once:)]
       end
     end
 
@@ -3117,7 +3123,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, TestedValues). The checker reads the files
+    # LibraryGaps, TestedValues) or answer it (RescuedCalls). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.
@@ -3128,21 +3134,25 @@ module Sigfactory
     def without_ruled_nils(project, facts, checked)
       settled = settled_locals(facts)
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
+      rescued = rescued_calls { text_of(_1) }
       built = built_values(project, facts)
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
-      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
+      # What only a rescue answers is of a newer kind too (TestNils.newer?).
+      newer = ->(row) { TestNils.may?(row) ? TestNils.newer?(row) : !shown.call(row) } #: ^(Diagnostic) -> bool
+      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) || rescued.answered?(_1) }.group_by(&:path)
       return checked if refused.empty?
 
-      older = refused.select { |_, found| found.any? { TestNils.newer?(_1) } }.transform_values { |found| found.reject { TestNils.newer?(_1) } }
+      older = refused.select { |_, found| found.any?(&newer) }.transform_values { |found| found.reject(&newer) }
       gone = (nils_gone(project, facts, checked, refused) + nils_gone(project, facts, checked, older, newer: false)).to_set
       @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
     end
 
     # The refused calls that go once the checker reads them with no nil. A nil
-    # that shows behind the first one is of a newer kind only where asked.
+    # that shows behind the first one, left to a test or answered by a rescue,
+    # is of a newer kind only where asked.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -3161,10 +3171,22 @@ module Sigfactory
         texts, again = read_again(project, texts, checked)
         again = behind_nils(project, facts, texts, again, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
-        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) && (newer || !TestNils.newer?(_1)) }).written) && [path, more] }.to_h
+        texts = texts.filter_map do |path, text|
+          rescued = rescued_calls { text }
+          found = after.fetch(path).select { newer ? TestNils.may?(_1) || rescued.answered?(_1) : TestNils.may?(_1) && !TestNils.newer?(_1) }
+          (more = TestNils.new(text, found).written) && [path, more]
+        end.to_h
       end
       after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }
     end
+
+    # What says which nils a rescue on their line answers. None is answered
+    # while HandedNils asks the callers of a method: the call that it writes
+    # there stands for one in the body, which may be in a thread or a lambda
+    # that runs once the rescued line is done.
+    # @rbs &text: (String) -> String?
+    #: () { (String) -> String? } -> RescuedCalls
+    def rescued_calls(&text) = @at_callers ? RescuedCalls.new { nil } : RescuedCalls.new(&text)
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project

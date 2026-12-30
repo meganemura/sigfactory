@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a call for a nil that the same line answers, as in `lookup(link.host) rescue nil`. A misspelled call there is still refused.
