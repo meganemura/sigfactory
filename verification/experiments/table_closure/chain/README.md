@@ -10749,3 +10749,31 @@ definitions and 51 unresolved constants. Granting all 121 outcomes for
 free yields a ceiling of 416. Compare framework entry contracts on the
 remaining 357 parameters (482 under one review per input). A framework
 caller alone cannot establish complete coverage.
+
+### Framework input bounds (round 38)
+
+FrameworkInputs indexes app, lib and config Ruby sources. For each
+host search active methods in the definition table. Verify source
+against the lock and git pins before matching implicit and explicit
+self sends to the target. Only literals, simple defaults and the
+validated host itself can supply a bound. Direct application sends or
+a reference by name veto a framework-only bound. A separate coverage
+review must rule out other callers, including registration, dynamically
+generated entries and external sites. An unreadable active source
+cannot supply evidence. This search is incomplete for proxy dispatch.
+
+For constructors, check Class#new and the active factory declaration.
+A block may rebind self. An unresolved indirect constructor with compatible
+arity vetoes the whole bound, including a keyword splat when the receiving
+method may take a positional hash. This invalidated the only tentative
+gain. Of 357 inputs, 271 lacked a matched framework site, 37 lacked a
+host, 19 had aggregate bindings, 16 hit indirect constructors, 7 had
+ambiguous constants, 3 lacked a constructor site, one lacked scope and
+three remaining candidates had unknown actuals. Across the four apps
+194, 229, 233 and 212 pinned source files were parsed respectively.
+Final replay matched all 284 prior results (482 optimistic).
+
+Next compare the 121 blocked returns with unusable inputs from round
+37 (free ceiling 416), 159 blocked call results (382 at one review)
+and 107 parameter shapes (355 at one review). Projecting away unknown
+union members or erasing element types could invalidate the first.
