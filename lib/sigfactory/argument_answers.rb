@@ -112,6 +112,8 @@ module Sigfactory
 
       name = call.name
       return nil unless [*parameters.requireds, *parameters.keywords].any? { |each| (each.is_a?(Prism::RequiredParameterNode) || each.is_a?(Prism::RequiredKeywordParameterNode)) && each.name == name }
+      # `def tidy(_, _) = _.strip`: the name says no place.
+      return nil if parameters.signature.count { |_, each| each == name } > 1
       # The chain reads it once; a block or a default of another may too.
       return nil if reads(node).count(name) != 1
 

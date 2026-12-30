@@ -3512,7 +3512,7 @@ module Sigfactory
       #: (String, Facts::Method) -> Hash[String, String]
       def parameter_types(owner, method)
         none = {} #: Hash[String, String]
-        decided = @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        decided = @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none).except(*Parameters.twins(method.parameters))
         return decided if method.singleton || method.name != "resolve"
 
         decided.merge(graphql_types.fetch([owner.delete_prefix("::"), "resolve"], none))
