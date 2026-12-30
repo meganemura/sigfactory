@@ -1048,6 +1048,16 @@ module Sigfactory
     # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
     def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
 
+    # The reader of the key for each reader of a belongs_to that gives a
+    # record of a query wherever the key is there. One that the model or a
+    # class below it answers another way, and a key that a query may fill with
+    # something else (`select("0 AS coupon_id")`), say nothing. A method that
+    # code makes under a computed name counts here no more than for the type of
+    # the column, which such code takes away by itself (LateChanges).
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def keyed_readers: (Facts) -> Hash[String, String]
+
     # The declarations of the `placed_at?` that Rails gives each column, where
     # the app defines none of its own.
     # @rbs facts: Facts

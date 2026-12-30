@@ -3107,7 +3107,38 @@ module Sigfactory
         # A def in a class of the app is none of another class.
         owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
       end #: ^(String, String?) -> bool
-      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, &text)
+      TestedValues.new(calls, ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines, keyed: keyed_readers(facts), &text)
+    end
+
+    # The reader of the key for each reader of a belongs_to that gives a
+    # record of a query wherever the key is there. One that the model or a
+    # class below it answers another way, and a key that a query may fill with
+    # something else (`select("0 AS coupon_id")`), say nothing. A method that
+    # code makes under a computed name counts here no more than for the type of
+    # the column, which such code takes away by itself (LateChanges).
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def keyed_readers(facts)
+      return {} if facts.models.none? { |model| model.associations.any?(&:keyed) }
+
+      texts = @workspace.other_texts([])
+      defs = Redefined.definitions(texts).select { _1.label == "def" }
+      asked = (TestedValues::QUERIES + TestedValues::BATCHES + TestedValues::EACH).map(&:to_s)
+      facts.models.flat_map do |model|
+        next [] if model.queries.keys.any? { asked.include?(_1.delete_prefix("self.")) }
+
+        below = [model] #: Array[Facts::Model]
+        below.each { |upper| below.concat(facts.models.select { _1.superclass.delete_prefix("::") == upper.name }) }
+        names = below.map(&:name) + %w[Object Kernel BasicObject]
+        model.associations.filter_map do |one|
+          key = one.foreign_key
+          next unless one.keyed && one.model && key.is_a?(String)
+          next if [one.name, key].any? { |name| below.any? { _1.replaced.key?(name) } || defs.any? { ClosedWorld.gives?(_1, name) && ((owners = _1.owners || []).empty? || owners.intersect?(names)) } }
+          next if texts.each_value.any? { _1.match?(/\bas\s+\W{0,2}#{Regexp.escape(key)}\b/i) }
+
+          ["::#{model.name}##{one.name}", "::#{model.name}##{key}"]
+        end
+      end.to_h
     end
 
     # The declarations of the `placed_at?` that Rails gives each column, where

@@ -172,6 +172,98 @@ class TestedValuesTest < Minitest::Test
     end
   end
 
+  # A key that the database checks names a row wherever a query gives it. One
+  # that code wrote may name none, and a record that code holds may have such
+  # a key.
+  KEYS = <<~'RUBY'
+    class Tray
+      def fresh
+        Receipt.limit(3).each { |one| puts one.order.status if one.order_id }
+        Receipt.where(paid: true).map { |one| one.order_id.present? ? one.order.status : "" }
+        Receipt.find_each do |one|
+          puts one.paid
+          next if one.order_id.nil?
+
+          puts one.order.status
+          puts one.order.placed_on # wrong
+        end
+        Receipt.order(:id).each do |one|
+          next unless one.order_id
+
+          puts format("%s", one.order.status)
+          Integer(one.order.status)
+          one.order_id = nil
+          puts one.order.status # wrong
+        end
+      end
+
+      def unsure(kept)
+        Receipt.limit(3).each { |one| puts one.order.status } # wrong
+        Receipt.limit(3).each { |one| puts one.order.status if one.coupon_id } # wrong
+        Receipt.limit(3).each { |one| puts one.coupon.code if one.coupon_id } # wrong
+        Receipt.limit(3).each { |one| puts one.order.status unless one.order_id } # wrong
+        Receipt.limit(3).each { |one| puts one.order&.coupon.code if one.order_id } # wrong
+        kept.each { |one| puts one.order.status if one.order_id }
+        Receipt.select(:id).limit(3).each { |one| puts one.order.status if one.order_id } # wrong
+        Receipt.limit(3).each { |one| puts one.order.status if one.order_id && renumber(one) } # wrong
+        list = Receipt.limit(3)
+        list.each { |one| puts one.order.status if one.order_id } # wrong
+        Receipt.limit(3).each do |one|
+          one.order_id = 7
+          puts one.order.status if one.order_id # wrong
+        end
+        Receipt.limit(3).each do |one|
+          renumber(one)
+          puts one.order.status if one.order_id # wrong
+        end
+        Receipt.limit(3).each do |one|
+          2.times do
+            puts one.order.status if one.order_id # wrong
+            one.order_id = 9
+          end
+        end
+        Receipt.limit(3).each do |one|
+          one = Receipt.new(order_id: 9)
+          puts one.order.status if one.order_id # wrong
+        end
+        Receipt.new(order_id: 9).then { |one| puts one.order.status if one.order_id } # wrong
+        Receipt.find_or_initialize_by(order_id: 9).tap { |one| puts one.order.status if one.order_id } # wrong
+      end
+
+      private
+
+      def renumber(one)
+        one.order_id = 9
+      end
+    end
+  RUBY
+
+  def test_a_key_that_the_database_checks_settles_its_association
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      schema = File.join(dir, "db/schema.rb")
+      File.write(schema, File.read(schema).sub(/^end\n\z/, <<~RUBY))
+          create_table "receipts", force: :cascade do |t|
+            t.integer "order_id"
+            t.integer "coupon_id"
+            t.boolean "paid", null: false, default: false
+          end
+
+          add_foreign_key "receipts", "orders"
+        end
+      RUBY
+      File.write(File.join(dir, "app/models/receipt.rb"), "class Receipt < ApplicationRecord\n  belongs_to :order, optional: true\n  belongs_to :coupon, optional: true\nend\n")
+      File.write(File.join(dir, "app/models/tray.rb"), KEYS)
+      output, status = Open3.capture2e(Shop::UNBUNDLED, RbConfig.ruby, "bin/rails", "db:schema:load", chdir: dir, unsetenv_others: true)
+      assert status.success?, output
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/tray.rb")
+      lines = KEYS.lines
+      assert_equal lines.each_index.select { lines[_1].include?("# wrong") }.map { [_1 + 1, lines[_1].strip] },
+                   out.scan(/tray\.rb:(\d+):\d+: \[error\]/).map { [Integer(_1[0]), lines[Integer(_1[0]) - 1].strip] }.uniq, out + err
+    end
+  end
+
   # The app's Steepfile may leave the nil of `Array#first` out, so this asks
   # the rule itself.
   def test_a_pick_of_a_list_whose_type_holds_no_nil
