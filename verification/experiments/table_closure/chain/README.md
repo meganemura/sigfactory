@@ -13258,3 +13258,26 @@ from a method with a usable result premise. Reject intervening control,
 hidden writes and circular justification. Include initial nil. Parameter
 binding would have to cover all default and keyword paths. Entry contracts
 would have to exclude unaccounted callers.
+
+### 151. Carry a successful store through the enclosing return
+
+Round 35 already covers direct terminal assignments. Follow the continuation
+after each write through local copies, branch exits and explicit returns.
+A method result bounds a write only when that write necessarily returns
+the assigned value. Exclude captured variables, intervening calls, field
+rereads, tuple returns and handlers that may replace a return. Keep initial
+nil, storage coverage, all overlapping hosts and the original result costs.
+A result depending on the field cannot justify itself without a paid seed.
+
+Of 118 fields, 79 passed inventory. Six had a return witness for at least
+one store. Two still lacked scope, one had a hidden writer, one an unknown
+input and one a failed lookup. One complete new path uses a product result,
+two paid results and one storage review. Each individual withdrawal broke
+the path. Its target already cost one decision. No change to the selected
+336 or their provenance (390 charges), 152 below the optimistic 488.
+
+Next examine the converse at entry. Across 321 blocked formals (103 shape,
+89 no visible caller and 129 other), the broad one-review screen is 650.
+Require a total identity path from the incoming argument to a usable result
+on every invocation. A normal return alone cannot cover an argument if
+execution can raise, rebind the argument or exit with a different value.
