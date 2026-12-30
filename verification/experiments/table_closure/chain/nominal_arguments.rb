@@ -287,6 +287,11 @@ module Chain
       end
     end
 
+    def implicit_receivers(id)
+      throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
+      Set[@key[1] ? "singleton(#{@key.first})" : @key.first]
+    end
+
     def actual_values(value) = evaluate(value)
     def receiver_only_argument?(id,values) = false
 
@@ -334,8 +339,7 @@ module Chain
               origin = Prism::LocalVariableReadNode === recv ? @locals[recv.name]&.value : recv
               (@argument_origins ||= {})[id] = [origin.location.start_offset,origin.location.end_offset] if Prism::CallNode === origin
               types = if !recv || Prism::SelfNode === recv
-                        throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
-                        Set[@key[1] ? "singleton(#{@key.first})" : @key.first]
+                        implicit_receivers(id)
                       elsif Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
                         Set[seed(recv,@key,receiver: true) || throw(:unknown)]
                       else

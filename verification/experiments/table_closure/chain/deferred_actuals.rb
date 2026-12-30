@@ -7,6 +7,40 @@ module Chain
     Slot = Data.define(:source)
     attr_reader :deferred, :installed
 
+    attr_reader :module_checks
+
+    # Do not seed module self. Transport only concrete receivers of
+    # verified incoming calls under the existing all-calls premise.
+    def implicit_receivers(id)
+      owner,side,message = @key
+      return super if @modules.dig(owner.delete_prefix("::"),"class")
+      checks = (@module_checks ||= {})
+      checks[id] = :definition
+      throw :unknown unless !side && @modules.dig(owner.delete_prefix("::"),"class") == false &&
+        defs.fetch(@key,[]).one? && message != "initialize"
+      checks[id] = :absent
+      calls = @sites.fetch(message.to_sym,[])
+      throw :unknown if calls.empty? || !@parent_sites.fetch(@key,[]).empty?
+      types = Set.new
+      calls.each do |site|
+        checks[id] = :caller
+        context = @contexts[site]
+        throw :unknown unless context && !@reflectors.key?(site) && !site.block &&
+          !site.safe_navigation? && !site.attribute_write?
+        recv = site.receiver
+        throw :unknown unless Prism::CallNode === recv && recv.name == :new
+        type = seed(recv,context.first)
+        throw :unknown unless type
+        checks[id] = :route
+        dest, = indexed_target(type,site,@locations)
+        throw :unknown unless dest == @key
+        types << type
+      end
+      checks[id] = :verified
+      @needs.merge(%i[all_calls fixed_definitions body_identity])
+      types
+    end
+
     attr_reader :extra_contexts
 
     # Defaults and method-level rescue/ensure keep lexical self, but

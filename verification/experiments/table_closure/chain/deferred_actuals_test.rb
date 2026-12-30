@@ -164,4 +164,27 @@ class DeferredActualsTest < Minitest::Test
     assert_nil run.call("nil")
     assert_nil run.call('"abc"',Set[["String","size"]])
   end
+
+  def test_verified_module_callers
+    run = lambda do |body,late = Set.new|
+      table = {"constants"=>%w[Shop Sales],"modules"=>{
+        "Shop"=>{"class"=>true,"objects"=>["Shop","Sales"],"itself"=>["<Shop>","Class"],"own"=>{},
+          "methods"=>{"take"=>["/runbox/app/shop.rb",5,"take"]}},
+        "Sales"=>{"class"=>false,"methods"=>{"submit"=>["/runbox/app/shop.rb",2,"submit"]}},
+        "Class"=>{"methods"=>{"new"=>0}}}}
+      tree = Prism.parse("module Sales\n def submit; take(1); end\nend\nclass Shop\n def take(x); x; end\n def run; #{body}; end\nend")
+      assert tree.success?
+      graph = Chain::Graph.new
+      id = "p:::Shop#take(x)"
+      graph.add(id,:pass,stop: :parameter_shape)
+      scan = Chain::DeferredActuals.new(table,late)
+      scan.apply([graph],tree.value,[[8,"/shop.rb",0]],nil)
+      assert_equal Set["::Integer"],scan.facts[id] if scan.module_checks&.[](id) == :verified
+      scan.module_checks&.[](id)
+    end
+    assert_equal :verified,run.call("Shop.new.submit")
+    assert_equal :absent,run.call("nil")
+    assert_equal :caller,run.call("Shop.new.submit; unknown.submit")
+    assert_equal :route,run.call("Shop.new.submit",Set[["Sales","submit"]])
+  end
 end

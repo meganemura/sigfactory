@@ -9826,3 +9826,39 @@ body checks, 11 at unsigned gem bodies and nine at lookup. All four
 graphs, decisions and labels were unchanged (1,358 with A, 14 signatures).
 Defer these small subgroups. Next address the 52 implicit receivers
 without assuming that a module determines self.
+
+### Product-seeded experiment
+
+Run `ruby product_run.rb` with four groups of six paths. Each group supplies
+the frozen source root, structural lookup project, test definition snapshot
+(directory containing out/table.json and out/load.json), frozen gem tree,
+fresh product project and previous product project. Keep the target IDs and
+structural lookup unchanged across versions. The product inventory is read
+after dropping DB-only owners. The two controls use identical targets and
+decision prices. One withholds all product seeds. An accepted product type
+is an opaque conditional premise, including the product's own assumptions.
+Interface-only, void, missing and excluded rows are separate. None are seeds.
+
+Zero uses the pre-definition graph. At 393, four decisions buy fixed
+definitions after eager load, one for each app. An unchanged reload is
+assumed equivalent. Other costs are one per chosen untyped slot, external
+result contract, explicit review token or outstanding dispatch edge. A memo
+review already pays for its dispatch. The solver maximizes additional
+locations, excluding chosen ones. Replay records symbolic type variables
+for paid inputs, never proposed Ruby types. A paid review has no type.
+The result describes conditional reachability, not validated annotations.
+
+The four idealizations apply only to the frozen graph. Receiver assumes
+the best case of unique successful lookup under fixed definitions with
+a usable result at every receiver hole. The lookup-only control removes
+confirmation costs without supplying these results. Caller completes
+missing calls with usable inputs. Context completes formal and actual
+binding shapes. Result supplies unresolved call expressions, external
+return contracts and nonliteral untyped method results used as sources.
+Client reviews remain payable unless the receiver ideal discharges them.
+A product seed takes precedence. Missing storage, unrelated stops and cycles
+without a root remain blocked. Direct oracle locations are removed **before**
+optimization, even when multiple holes feed one location. They may still
+supply downstream locations. Gross is a diagnostic for the same selection,
+not the score. Excluding directly supplied locations changes the eligible
+set, so downstream counts need not be monotone in the idealizations.
