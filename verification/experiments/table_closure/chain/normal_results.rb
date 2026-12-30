@@ -82,6 +82,11 @@ module Chain
 
     def receiver_terms(node,ctx) = value(node,ctx)
 
+    def check_block(block)
+      throw :stop,:block unless Prism::BlockNode===block
+      throw :stop,:escape if ResponseRoute.nodes(block).any? { |n| %i[break_node return_node retry_node redo_node].include?(n.type) }
+    end
+
     def send_result(node,ctx)
       key,host,eigen,depth = ctx
       if node.attribute_write?
@@ -89,10 +94,7 @@ module Chain
         throw :stop,:writer unless rhs && !node.safe_navigation?
         return value(rhs,ctx)
       end
-      if node.block
-        throw :stop,:block unless Prism::BlockNode===node.block
-        throw :stop,:escape if ResponseRoute.nodes(node.block).any? { |n| %i[break_node return_node retry_node redo_node].include?(n.type) }
-      end
+      check_block(node.block) if node.block
       recv = node.receiver
       return invoke(host,eigen,node,depth) if !recv || Prism::SelfNode===recv
       if Prism::ConstantReadNode===recv || Prism::ConstantPathNode===recv

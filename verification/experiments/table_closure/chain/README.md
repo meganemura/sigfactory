@@ -11043,3 +11043,28 @@ transfer. Compare blocks and yield (121, ceiling 425), array/hash
 construction (96, 396) and field reads (75, 376). Block escapes can
 replace normal results, aggregate writes can alias and reads can
 precede initialization. Start with block exits.
+
+### 49. Route block exits to the correct continuation
+
+Compare ChainResults and BlockResults on the same 121 blocked returns
+with a block or yield. Keep a lexical return in the enclosing method
+summary even inside a second block. A break belongs to the block call,
+a next to the yielding expression. Reject unsupported jump values,
+ambiguous control flow and changed bindings. Verify the active Kernel
+implementation before using tap or then. No runtime return samples.
+
+66 reached a literal block send. The broad ceiling 425 waived all
+other checks. First stops include 22 definitions, 14 unknown inputs
+and 12 unsupported block forms. Intermediate receiver terms on at
+least one path rose from two to three. No complete account of input
+origins and all writes through uses for Backbone.
+
+292 to 293, 392 charges (214 reviews, 51 external, 123 slots and four
+A). The newly derived return had been paid. A nested early nil and
+normal String result cover its exits under A and two pinned signatures.
+Its caller keeps the existing review but loses the slot decision.
+55 concrete and 238 symbolic, 33 base and 260 subsequent. A plus RBS
+without product rises from two to four, other conditional from 209
+to 208. No new unconditional results. Next use the fifth-round
+experiment to combine normal exits with verified non-returning calls
+across guard and rescue paths.
