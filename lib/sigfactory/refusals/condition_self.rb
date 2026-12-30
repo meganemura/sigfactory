@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "test_nils"
 require_relative "../trees"
 
 module Sigfactory
@@ -32,7 +33,9 @@ module Sigfactory
   # A block that the class methods of a concern hand to `define_method` is one
   # more: the class that extends itself with them makes the method, so the
   # block runs on an object of that class, and the checker reads it on the
-  # module.
+  # module. So is one in the body of a class, in the block of an iterator on a
+  # list that stands there, as in `%w[red blue].each { |name| ... }`, where
+  # the checker reads the class itself for self.
   #
   # And the block of `ActiveSupport.on_load(:active_record) { prepend Audited }`
   # runs on the class or module that loads under that name, which the booted
@@ -53,6 +56,9 @@ module Sigfactory
     # The macro that takes a lambda under any key.
     DEFAULTS = :default #: Symbol
 
+    # The iterators of a list that run their block as it is written.
+    ITERATORS = %i[each each_key each_pair each_value each_with_index].freeze #: Array[Symbol]
+
     # A lambda: where its body starts and ends.
     Condition = Data.define(
       :from, #: Integer
@@ -61,6 +67,7 @@ module Sigfactory
 
     # @rbs @text: String
     # @rbs @found: Array[[Condition, String, Array[Diagnostic]]] -- a body, what Ruby runs it on, and what is refused in it
+    # @rbs @listed: Set[Condition]
 
     # @rbs diagnostic: Diagnostic
     # @rbs controllers: Set[String] -- each with `::` in front
@@ -71,6 +78,12 @@ module Sigfactory
       owner = REFUSED.match(diagnostic.message)&.[](1) or return false
       controllers.include?(owner)
     end
+
+    # A value that the checker knows as an object of the class. A call of
+    # `new` with no arguments would be refused where the class asks for some.
+    # @rbs owner: String
+    #: (String) -> String
+    def self.object(owner) = "(#{owner} === (sigfactory_self = (_ = nil)) ? sigfactory_self : ::Kernel.raise)"
 
     # refused holds the diagnostics that may stand on it, all of this text, and
     # extended a class that extends itself with each module, by its name, and
@@ -96,18 +109,26 @@ module Sigfactory
       @found = conditions.filter_map do |condition|
         rows = within.call(condition)
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
-        [condition, "#{owners.fetch(0)}.new", rows] if owners.one?
+        [condition, ConditionSelf.object(owners.fetch(0)), rows] if owners.one?
       end
       hooked(Trees.parse(text).value, loaded) do |condition, base|
         rows = within.call(condition).select { _1.message.match?(ON_MAIN) }
         @found << [condition, base, rows] if rows.any?
+      end
+      @listed = Set.new
+      each_defined(Trees.parse(text).value, "") do |condition, owner|
+        rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
+        next if rows.empty?
+
+        @found << [condition, ConditionSelf.object(owner), rows]
+        @listed << condition
       end
       return if extended.empty?
 
       defining(Trees.parse(text).value, "", nil) do |condition, holder|
         owner = extended[holder] or next
         rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
-        @found << [condition, "#{owner}.new", rows] if rows.any?
+        @found << [condition, ConditionSelf.object(owner), rows] if rows.any?
       end
     end
 
@@ -117,25 +138,90 @@ module Sigfactory
       return if @found.empty?
 
       bytes = @text.b
-      @found.sort_by { |condition,| -condition.from }.each do |condition, owner, _|
-        bytes.insert(condition.to, "}")
-        bytes.insert(condition.from, "#{owner}.instance_exec{")
+      @found.sort_by { |condition,| -condition.from }.each do |condition, target, _|
+        # A body may have a `rescue` of its own, which braces do not take.
+        bytes.insert(condition.to, " end ")
+        bytes.insert(condition.from, " #{target}.instance_exec do ")
       end
-      bytes.force_encoding(@text.encoding)
+      text = bytes.force_encoding(@text.encoding)
+      # The checker refuses nothing in a text that is no Ruby.
+      text if Prism.parse_success?(text)
     end
 
     # The refusals that the checker takes back once it reads that text. All of
-    # a lambda stay where one does, since it runs on one object.
+    # a lambda stay where one does, since it runs on one object, and where the
+    # checker now refuses something it could not see before, as the misspelled
+    # call in `label.upcse`. A value that may be nil in a lambda of a macro is
+    # not counted, since a lambda there is mostly a test of it. In a method that
+    # `define_method` makes from a list, anything the checker says keeps the
+    # refusals: no later pass sees what stands behind them.
     # @rbs after: Array[Diagnostic]
-    #: (Array[Diagnostic]) -> Array[Diagnostic]
-    def gone(after)
+    # @rbs before: Array[Diagnostic] -- all of the file's as it is
+    #: (Array[Diagnostic], ?Array[Diagnostic]) -> Array[Diagnostic]
+    def gone(after, before = [])
       left = after.to_set { [_1.line, name(_1)] }
-      @found.flat_map do |_, _, rows|
-        rows.any? { left.include?([_1.line, name(_1)]) } ? [] : rows
+      said = before.to_set { [_1.line, name(_1)] }
+      anew = after.reject { said.include?([_1.line, name(_1)]) }
+      calls = anew.select { _1.id == "Ruby::NoMethod" && !TestNils.nil?(_1) }
+      @found.flat_map do |condition, _, rows|
+        lines = line_of(condition.from)..line_of(condition.to)
+        shown = @listed.include?(condition) ? anew : calls
+        rows.any? { left.include?([_1.line, name(_1)]) } || shown.any? { lines.cover?(_1.line) } ? [] : rows
       end
     end
 
     private
+
+    # @rbs offset: Integer
+    #: (Integer) -> Integer
+    def line_of(offset) = @text.byteslice(0, offset).to_s.count("\n") + 1
+
+    # The blocks of `define_method` in the block of such an iterator in the
+    # body of a class, each with the class.
+    # @rbs node: Prism::Node
+    # @rbs nesting: String
+    # @rbs &block: (Condition, String) -> void
+    #: (Prism::Node, String) { (Condition, String) -> void } -> void
+    def each_defined(node, nesting, &block)
+      case node
+      when Prism::ModuleNode, Prism::ClassNode
+        path = node.constant_path.slice
+        nesting = path.start_with?("::") ? path : "#{nesting}::#{path}"
+        if node.is_a?(Prism::ClassNode) && (body = node.body).is_a?(Prism::StatementsNode)
+          body.body.each { |statement| listed(statement) { yield(_1, nesting) } }
+        end
+      when Prism::DefNode, Prism::SingletonClassNode, Prism::BlockNode, Prism::LambdaNode then return
+      end
+      node.compact_child_nodes.each { each_defined(_1, nesting, &block) }
+    end
+
+    # The blocks of `define_method` right in the block that the statement
+    # hands to an iterator of a list it writes out, or of a constant that is
+    # written as one of a list is.
+    # @rbs statement: Prism::Node
+    # @rbs &block: (Condition) -> void
+    #: (Prism::Node) { (Condition) -> void } -> void
+    def listed(statement, &)
+      return unless statement.is_a?(Prism::CallNode) && ITERATORS.include?(statement.name)
+
+      list = statement.receiver
+      return unless list.is_a?(Prism::ArrayNode) || list.is_a?(Prism::HashNode) || (list.is_a?(Prism::ConstantReadNode) && list.name.match?(/\A[A-Z][A-Z0-9_]*\z/))
+
+      block = statement.block
+      inner = block.body if block.is_a?(Prism::BlockNode)
+      return unless inner.is_a?(Prism::StatementsNode)
+
+      inner.body.each do |call|
+        listed(call, &)
+        body = call.block if call.is_a?(Prism::CallNode) && call.name == :define_method && call.receiver.nil?
+        yield Condition.new(from: opened(body), to: body.closing_loc.start_offset) if body.is_a?(Prism::BlockNode)
+      end
+    end
+
+    # Where the body of the block starts, behind its parameters.
+    # @rbs body: Prism::BlockNode
+    #: (Prism::BlockNode) -> Integer
+    def opened(body) = (body.parameters&.location || body.opening_loc).end_offset
 
     # The blocks of ActiveSupport.on_load whose hook one class or module runs.
     # A def in one is for Implements, and a class or module is a self of its own.
@@ -176,7 +262,7 @@ module Sigfactory
         if body.is_a?(Prism::BlockNode) && node.receiver.nil?
           holder = "#{nesting}::ClassMethods" if node.name == :class_methods
           # A block in this one runs on the same object.
-          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset), holder) if node.name == :define_method && holder
+          return yield(Condition.new(from: opened(body), to: body.closing_loc.start_offset), holder) if node.name == :define_method && holder
         end
       end
       node.compact_child_nodes.each { defining(_1, nesting, holder, &block) }

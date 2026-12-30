@@ -1,0 +1,1 @@
+- `sigfactory check` reads the block of a `define_method` in `%w[red blue].each { |name| ... }` of a class body on an object of the class, so it no longer refuses the methods of the class there. A misspelled one stays refused.

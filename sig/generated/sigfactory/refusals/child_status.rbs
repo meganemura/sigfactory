@@ -21,6 +21,9 @@ module Sigfactory
   class ChildStatus
     CALLED: Regexp
 
+    # The variable, and its name of the library `English`.
+    NAMES: Array[Symbol]
+
     # What runs a process to its end, or raises.
     RUNS: Array[Symbol]
 

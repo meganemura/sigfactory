@@ -14,7 +14,7 @@ module Sigfactory
   # Pure: texts in, texts out. It knows nothing of the checker or files.
   module KeptInMemory
     # What the check takes for granted of such an association.
-    PREMISE = "the check reads it as a query loaded it; code of the app may also put a record with no row, or nil, there in memory, as its written type says" #: String
+    PREMISE = "the check reads it as a query loaded it; code of the app may also put another value there in memory, such as nil, a record with no row, or one that an enum does not name, as its written type says" #: String
 
     # Where Signatures writes a model's readers beside the model itself: on
     # the interface that a module of the app takes as self, and in the modules

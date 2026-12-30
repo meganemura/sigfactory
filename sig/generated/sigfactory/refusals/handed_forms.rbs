@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/refusals/handed_forms.rb with RBS::Inline
+
+module Sigfactory
+  # Arguments in a form that the library takes and its signature leaves out,
+  # each with the same call in a form that the signature has:
+  #
+  #     Order.where(["note LIKE ?", term])           where( "note LIKE ?", term )
+  #     URI::HTTP.build({ host: "shop.example" })    build({ host: "shop.example", port: nil, ... })
+  #
+  # Active Record takes a condition in SQL with its values as one list too. The
+  # signatures of `URI::HTTP.build` ask for every part, and Ruby for none. A
+  # part that no such URI has, as `hots:`, is left out by Ruby without a word,
+  # so a hash that names one stays as it is.
+  #
+  # The checker reads the values in both, and says what is left of its
+  # refusals (LiteralShapes).
+  #
+  # It is pure: a call in, the places of its text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
+  module HandedForms
+    CONDITIONS: Array[Symbol]
+
+    WEB: Array[String]
+
+    # The parts that Ruby reads out of the hash, and the one that it takes
+    # from the class whatever the hash says.
+    PARTS: Array[String]
+
+    SCHEME: String
+
+    # The comma behind a value, with the comments in front of it.
+    COMMA: Regexp
+
+    # What marks the place of a value in a condition.
+    MARKS: Regexp
+
+    # defines says whether a file of the project defines a method of a name.
+    # @rbs call: Prism::CallNode
+    # @rbs defines: ^(String) -> bool
+    # : (Prism::CallNode, ^(String) -> bool) -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, ^(String) -> bool) -> Array[FilteredLists::place]
+
+    # The brackets of a list that starts with a text, or with a value that the
+    # code does not show in front of others. A hash alone in a list is no
+    # condition, while the signature takes one that stands by itself.
+    # @rbs call: Prism::CallNode
+    # @rbs list: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> Array[FilteredLists::place]
+    def self.listed: (Prism::CallNode, Prism::Node) -> Array[FilteredLists::place]
+
+    # The parts that the hash leaves out, each written as nil, one of them in
+    # the place of the scheme, which the signature does not know.
+    # @rbs hash: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def self.parts: (Prism::Node) -> Array[FilteredLists::place]
+  end
+end

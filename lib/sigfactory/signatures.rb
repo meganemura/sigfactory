@@ -422,6 +422,30 @@ module Sigfactory
       written.keys.filter_map { |key| [ASSOCIATION_WRITE, ASSOCIATION_TARGET, ASSOCIATION_KEY, KEPT_RECORDS].find { key.start_with?(_1) }&.then { key.delete_prefix(_1) } }.uniq
     end
 
+    # The columns whose readers may give more than the column holds, with the
+    # reason in `untyped`: an enum with `validate:`.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Array[Facts::Attribute]
+    def self.loose_attributes(model) = (model.attributes + model.virtual_attributes).select { _1.untyped && _1.reads }
+
+    # What the methods that read a column give, for the names in
+    # ATTRIBUTE_METHODS. Only the old side of a change can carry the
+    # database's default.
+    # @rbs attribute: Facts::Attribute
+    # @rbs reads: String
+    # @rbs empty: bool -- whether the reader may give nil
+    #: (Facts::Attribute, String, bool) -> { reads: String, was: String, change: String }
+    def self.read_types(attribute, reads, empty)
+      original = attribute.original
+      previous = original ? "#{reads} | #{original}" : reads
+      previous = "untyped" if reads == "untyped" || original == "untyped"
+      {
+        reads: empty ? optional(reads) : group(reads),
+        was: optional(previous),
+        change: reads == "untyped" ? "untyped" : "[#{optional(previous)}, #{optional(reads)}]?"
+      }
+    end
+
     # What the reader of each such association or column gives of a loaded
     # record.
     # @rbs facts: Facts
@@ -434,7 +458,14 @@ module Sigfactory
           reads = one.reads
           ["#{model.name}##{one.name}", group(reads)] if reads && !reads_nil?(one) && members.include?("#{model.name}##{one.name}")
         end
-        columns + model.associations.filter_map do |one|
+        loose = loose_attributes(model).flat_map do |one|
+          types = read_types(one, one.reads.to_s, reads_nil?(one))
+          ATTRIBUTE_METHODS.filter_map do |pattern, type|
+            given = type[/\A\(\) -> %\{(\w+)\}\z/, 1]&.to_sym
+            ["#{model.name}##{format(pattern, one.name)}", types.fetch(given)] if given && types.key?(given)
+          end
+        end
+        columns + loose + model.associations.filter_map do |one|
           next unless members.include?("#{model.name}##{one.name}")
           next ["#{model.name}##{one.name}", one.held ? "::#{one.model}" : "::#{one.model}?"] unless one.collection
 
@@ -3528,6 +3559,9 @@ module Sigfactory
       #: (String, Facts::Method, String) -> Array[String]
       def overloads(owner, method, block)
         none = [] #: Array[Interfaces::Overload]
+        # The overloads speak of a parameter by its name.
+        return [] if Parameters.twins(method.parameters).any?
+
         all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
         asked = all.flat_map { |each| each.types.reject { |_, type| Interfaces::FLAGS.value?(type) }.keys }.uniq
         all.map do |overload|
@@ -9698,23 +9732,17 @@ module Sigfactory
         columns = @model.attributes.to_set(&:name)
         unsaved = Signatures.unsaved_readers(@model)
         (@model.attributes + @model.virtual_attributes).flat_map do |attribute|
-          reads = attribute.reads || "untyped"
+          reads = (attribute.reads unless attribute.untyped) || "untyped"
           # A projected row may lack its id even after persistence.
           # A variable of a superclass holds its subclasses' records too.
           projected_id = attribute.name == "id" && partial_family?
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           emptied = @skeleton.emptied_key?(@model.name, attribute.name)
-          # Only the old side of a change can carry the database default.
-          original = attribute.original
-          previous = original ? "#{reads} | #{original}" : reads
-          previous = "untyped" if reads == "untyped" || original == "untyped"
           types = {
-            reads: (projected_id || emptied || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
+            **Signatures.read_types(attribute, reads, projected_id || emptied || Signatures.reads_nil?(attribute)),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
-            compared: Signatures.optional(writes),
-            was: Signatures.optional(previous),
-            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(previous)}, #{Signatures.optional(reads)}]?"
+            compared: Signatures.optional(writes)
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
             written = define(format(pattern, attribute.name), [format(type, **types)])
@@ -9726,7 +9754,7 @@ module Sigfactory
             # The self of a module that several models include is any of them,
             # and a checker keeps a test of such a value only where each reader
             # is pure, that of a column with no nil too.
-            reads != "untyped" && @skeleton.nil_somewhere?(attribute) ? Signatures.pure(written) : written
+            attribute.reads && @skeleton.nil_somewhere?(attribute) ? Signatures.pure(written) : written
           end
         end
       end

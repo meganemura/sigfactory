@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a constant that the code reads only where `defined?` found it, as `Tracker.run if defined?(Tracker)`.

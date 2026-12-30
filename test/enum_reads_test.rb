@@ -29,4 +29,28 @@ class EnumReadsTest < Minitest::Test
       assert_equal ["reader: nil", "pluck: [nil]"], output.lines.map(&:chomp).grep(/\A(reader|pluck):/)
     end
   end
+
+  # Such an enum raises for no value, so its reader may give any. The check
+  # reads the names there, so that a misspelled call stays refused.
+  def test_the_reader_of_a_validated_enum_is_untyped_and_checked_as_loaded
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/parcel_state.rb"), <<~RUBY)
+        class ParcelState < ApplicationRecord
+          self.table_name = "orders"
+          enum :status, { pending: "pending", paid: "paid" }, validate: true
+          def wrong = ParcelState.first!.status&.upcse
+          def right = ParcelState.first!.status&.upcase
+          def before = status_was&.upcse
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[4 6], out.lines.filter_map { _1[/parcel_state\.rb:(\d+):/, 1] }, out + err
+      text = File.read(File.join(dir, "sig/sigfactory/parcel_state.rbs"))
+      assert_includes text, "def status: () -> untyped"
+      assert_includes text, "def status_change: () -> untyped"
+      assert_includes text, 'def status=: (("pending" | "paid" | :pending | :paid))'
+    end
+  end
 end
