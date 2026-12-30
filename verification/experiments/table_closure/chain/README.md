@@ -10059,3 +10059,25 @@ or per method for an entry-based approach. The mandatory-payment
 bounds are 461 across 476 candidate rows and 434 across 218 rows,
 respectively. These are ceilings, with no credit for hypothetical
 answers. A matching method name alone cannot establish dispatch.
+
+### Reverse dispatch lookup (round 10)
+
+Run product_reverse.rb with the four product_paths.rb tuples.
+Index loaded definitions by the final message and require proof of
+the receiver before using any candidate. Check known subclasses,
+including inherited singleton dispatch. Match app body location and
+argument shape or a pinned return contract. Preserve intermediate
+path fees and require a review per new direct occurrence. Reject
+escaping blocks and unresolved alternatives. A review alone never
+supplies the return type.
+
+Seven of 476 candidates gained links. Each requires a charged app
+return variable and a dispatch review. Removing either loses the
+proof. All seven fall outside the earlier 898 receiver cohort.
+The new selection displaced one target, reaching 272 on 390 decisions
+with 224 symbolic results. The gap to the optimistic 461 is 189.
+Of 469 remaining candidates, 383 lacked receiver evidence and 37
+lacked a usable contract. The next untried direction is checking
+inherited entry contracts with full caller coverage (218 rows,
+170 method charges, ceiling 438). An override need not accept
+exactly the same inputs as its parent.
