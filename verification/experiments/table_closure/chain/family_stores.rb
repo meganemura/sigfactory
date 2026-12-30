@@ -50,6 +50,8 @@ module Chain
       super
     end
 
+    def terminal_source?(key) = @index.usable?(@model,method_id(key))
+
     def assignment(node,key,host)
       throw :stop,:complex unless Prism::InstanceVariableWriteNode===node || Prism::InstanceVariableOrWriteNode===node
       body = @index.defs.fetch(key).first
@@ -62,7 +64,7 @@ module Chain
       matches = ResponseRoute.nodes(d).select { |n| n.type==node.type && n.location.start_offset==node.location.start_offset }
       throw :stop,:identity unless matches.one?
       if key.last!="initialize" && Prism::StatementsNode===d.body && d.body.body.last.equal?(matches.first) &&
-          @index.usable?(@model,method_id(key))
+          terminal_source?(key)
         @needs << :terminal_assignment
         return product(method_id(key))
       end

@@ -11331,3 +11331,37 @@ to 206, still conditional on other premises. No unconditional result.
 Use round 60's open experiment for grounded recursive value transfers.
 Try simultaneous propagation through cycles with an independent value
 source. A cycle of receiver checks alone cannot supply a value.
+
+### Round 60. Grounded recursion and simultaneous stores
+
+GroundedCycles partitions all graph dependencies into strongly connected
+components. For a homogeneous group of transfers, induct on earlier calls
+for passed arguments or finite normal subtrees for returns. Summarize all
+external values together, retaining reviews, receiver evidence and internal
+requirements. An ungrounded component, a missing arm or a back edge through
+lookup is insufficient. This replaces the group's rows and need not preserve
+every possible paid cut for a multi-member group. The only homogeneous
+group rewritten on the panel was a singleton.
+
+A method ending in a field assignment and the assignment itself describe
+one event. Initial nil does not bound the RHS. Revisit every overlapping
+write with the terminal shortcut disabled and retain the storage review.
+Of 18 components (34 nodes), six were reverse aliases, one had an out-of-
+panel input and one was a recursive return. Ten store cycles: four failed
+definition identity, two failed lookup, two lacked receiver evidence,
+one encountered a block and one had an independent RHS. The fully relaxed
+panel ceiling was 318. The resulting graph ceiling is 303.
+
+294 to 295 on 391 payments. The new field transfers a paid return or nil,
+conditional on a product receiver and A. Withdrawing either local fee
+removes the result. The related method also acquired product dependence.
+No new concrete type or RBS use. The recursive return alone did not enter
+the witness. One more partial receiver was resolved, with no new complete
+write-to-use account for ambiguous candidates.
+
+Rounds 58–60 gained one. Switch from recovering incoming values to
+constructing element and key/value types. Collection expressions and
+builders screen 128 blocked returns (optimistic ceiling 434). Exceptional
+control flow screens 46 (350). These are broad method screens. Mutation
+after construction or a changed block result can break the first approach.
+A rescue path or replacement exit in ensure can invalidate the second.
