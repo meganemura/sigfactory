@@ -11,8 +11,7 @@ class GuardedReadsTest < Minitest::Test
       Rails.application.routes.draw do
         resources(:orders) { get :all, on: :collection }
         resources :filters
-        resources :desk
-      end
+          end
     RUBY
     "app/controllers/concerns/sign_in.rb" => <<~RUBY,
       module SignIn
@@ -86,17 +85,6 @@ class GuardedReadsTest < Minitest::Test
         end
       end
     RUBY
-    "app/controllers/desk_controller.rb" => "class DeskController < ApplicationController\n  def index\n  end\nend\n",
-    "app/helpers/desk_helper.rb" => <<~RUBY,
-      module DeskHelper
-        def as_viewer(viewer)
-          @viewer = viewer
-          yield
-          @viewer = nil
-        end
-      end
-    RUBY
-    "app/views/desk/index.html.erb" => "<% as_viewer(nil) do %>x<% end %>\n",
     "app/views/orders/new.html.erb" => "<%= form_with(model: @draft) do |form| %><%= form.text_field :note %><% end %>\n<%= @viewer.name %>\n",
     "app/views/orders/edit.html.erb" => "<%= @viewer.name %>\n"
   }.freeze

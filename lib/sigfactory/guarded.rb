@@ -194,7 +194,10 @@ module Sigfactory
           walk = walks[name]
           next if walk.nil? || rows.any? { |_, _, type| Results.arms(type).intersect?(%w[bool false untyped]) }
 
-          shared_defs(files, name).each { |path, node| (single[[path, name]] ||= Set.new).merge(walk.shared(path, node)) }
+          defs = shared_defs(files, name)
+          next if defs.size * code.classes.size > WALKS
+
+          defs.each { |path, node| (single[[path, name]] ||= Set.new).merge(walk.shared(path, node)) }
         end
       end
       single&.each { |key, places| places.subtract(open.fetch(key, [])) }
@@ -501,6 +504,11 @@ module Sigfactory
       end
       found
     end
+
+    # How many walks the defs of the modules may take for one variable, each
+    # one for every class: about four seconds. No two classes are taken as
+    # one, since what a call on self reaches may differ far behind the def.
+    WALKS = 40_000 #: Integer
 
     # The defs in the body of a module that read the variable, each with its
     # path. A module with a method of its own that names the variable may be
@@ -1294,38 +1302,10 @@ module Sigfactory
       #: (String, Prism::DefNode) -> Set[Integer]
       def shared(path, node)
         entries
-        classes = apart(node)
+        classes = @code.classes.keys
         walks = classes.map { |klass| Path.new(self, klass, @name, path, halts: false).tap { _1.run(node.body, false) } }
         found = walks.map(&:safe).inject(Set.new, :|) - walks.flat_map { |walk| walk.bare.map(&:start_offset) }
         found.empty? ? found : found - classes.map { later(_1, node) }.inject(Set.new, :|)
-      end
-
-      # One of the classes in which no def has a name that the def spells,
-      # since a walk is the same in each of them, and every other class.
-      # @rbs node: Prism::DefNode
-      #: (Prism::DefNode) -> Array[String]
-      def apart(node)
-        names = Set.new #: Set[Symbol]
-        pending = [node] #: Array[Prism::Node]
-        while (child = pending.pop)
-          case child
-          when Prism::CallNode, Prism::CallTargetNode then names << child.name
-          when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then names.merge([child.read_name, child.write_name])
-          when Prism::IndexTargetNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then names.merge(%i[[] []=])
-          when Prism::SymbolNode, Prism::StringNode then names << Literal.symbol(child.unescaped)
-          end
-          pending.concat(child.compact_child_nodes)
-        end
-        # Which blocks a local may hold hangs on the class too.
-        return @code.classes.keys if names.include?(:call)
-
-        kin = @kin
-        holders = @code.classes.keys.select { |klass| names.any? { @code.classes.fetch(klass).defs.key?(_1) } }
-        above = holders.flat_map { @code.chain(_1) }.to_set
-        others, plain = @code.classes.keys.partition do |klass|
-          above.include?(klass) || @code.chain(klass).intersect?(holders) || (kin && names.any? { kin.answering(klass, _1).any? })
-        end
-        others + plain.first(1)
       end
 
       # The offsets of the reads in the lambdas of a def that may write the

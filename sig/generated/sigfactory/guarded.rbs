@@ -268,6 +268,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[Symbol, Array[[String, Prism::DefNode]]]
     def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[[ String, Prism::DefNode ]]]
 
+    # How many walks the defs of the modules may take for one variable, each
+    # one for every class: about four seconds. No two classes are taken as
+    # one, since what a call on self reaches may differ far behind the def.
+    WALKS: Integer
+
     # The defs in the body of a module that read the variable, each with its
     # path. A module with a method of its own that names the variable may be
     # an object itself, so it is left out.
@@ -626,12 +631,6 @@ module Sigfactory
       # def starts. Each class may answer the calls on self in its own way.
       # : (String, Prism::DefNode) -> Set[Integer]
       def shared: (String, Prism::DefNode) -> Set[Integer]
-
-      # One of the classes in which no def has a name that the def spells,
-      # since a walk is the same in each of them, and every other class.
-      # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Array[String]
-      def apart: (Prism::DefNode) -> Array[String]
 
       # The offsets of the reads in the lambdas of a def that may write the
       # variable, and in its blocks that are not known to run at once, since

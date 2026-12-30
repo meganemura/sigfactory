@@ -840,6 +840,10 @@ end
     assert_equal [5], found.("if @box\n      tidy\n      @box.size\n    end")
     assert_empty found.("if @box\n      tidy\n      @box.size\n    end", "  def tidy = @box = nil\n")
     assert_empty found.("if @box\n      tidy\n      @box.size\n    end", "", "other.rb" => "class Crate\n  def tidy = @box = nil\nend\n")
+    # What `finish` does hangs on the class, two calls behind the def.
+    finished = ->(line) { found.("if @box\n      close\n      @box.size\n    end\n  end\n\n  def close\n    finish", "  def finish = nil\n", "other.rb" => "class Crate\n  def finish\n    #{line}\n  end\nend\n") }
+    assert_equal [5], finished.("1")
+    assert_empty finished.("@box = nil")
     assert_empty found.("if @box\n      later = -> { @box.size }\n      @box = nil\n      later.call\n    end")
   end
 
