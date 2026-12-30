@@ -104,6 +104,18 @@ module Sigfactory
   # : () -> bool?
   def self.check_db: () -> bool?
 
+  # Where the check of the migrations starts: sigfactory check lists what it
+  # finds in the migrations after this version, and only counts what it finds
+  # in the ones up to it. sigfactory reads the number from the text of
+  # config/sigfactory.rb, not from this call, so the call only checks that it
+  # is one:
+  #
+  #   Sigfactory.check_migrations_after = 20250101000000
+  #
+  # @rbs version: untyped
+  # : (untyped) -> void
+  def self.check_migrations_after=: (untyped) -> void
+
   self.@check_scripts: bool
 
   # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -3220,6 +3232,19 @@ module Sigfactory
       # there has none.
       # : () -> Array[String]
       def values: () -> Array[String]
+
+      # The constants at the top, among the first names of the paths given,
+      # that a gem of the app gave a value that is not a class or module, as
+      # a gem that reads settings from files does with
+      # `Object.const_set(name, settings)` while the app boots. No text says
+      # the name, so only the booted app can. A constant that Ruby, or the
+      # file that started this process, set is left out: APP_PATH is there
+      # under bin/rails alone. So is one that is not loaded yet, since asking
+      # for it would run its file, and the old name of a constant with a new
+      # one, which untyped_constants holds.
+      # @rbs paths: Array[String]
+      # : (Array[String]) -> Array[String]
+      def library_values: (Array[String]) -> Array[String]
 
       # The classes whose value a literal, or a call on one, writes.
       PLAIN: Array[Class]

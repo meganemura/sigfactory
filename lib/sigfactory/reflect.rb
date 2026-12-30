@@ -150,6 +150,20 @@ end
 #: () -> bool?
 def self.check_db = @check_db
 
+# Where the check of the migrations starts: sigfactory check lists what it
+# finds in the migrations after this version, and only counts what it finds
+# in the ones up to it. sigfactory reads the number from the text of
+# config/sigfactory.rb, not from this call, so the call only checks that it
+# is one:
+#
+#   Sigfactory.check_migrations_after = 20250101000000
+#
+# @rbs version: untyped
+#: (untyped) -> void
+def self.check_migrations_after=(version)
+  raise ArgumentError, "config/sigfactory.rb: check_migrations_after takes the version of a migration, not #{version.inspect}" unless version.is_a?(Integer)
+end
+
 # @rbs!
 #   self.@check_scripts: bool
 
@@ -399,7 +413,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 148,
+        sigfactory: 149,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -410,7 +424,7 @@ def self.check_scripts = @check_scripts
         route_extensions: reader.route_extensions.sort,
         routes: routes(root),
         namespaces: namespaces,
-        constants: reader.values,
+        constants: (reader.values | reader.library_values((all_references || []).map { _1.fetch("path") } + named_in_templates)).sort,
         held_constants: held,
         beside_constants: reader.beside_constants,
         held_elements: (elements = reader.held_elements),
@@ -7884,6 +7898,32 @@ def self.check_scripts = @check_scripts
           name unless Reflect.module?(Object.const_get(name))
         rescue StandardError, ScriptError
           nil
+        end
+      end
+
+      # The constants at the top, among the first names of the paths given,
+      # that a gem of the app gave a value that is not a class or module, as
+      # a gem that reads settings from files does with
+      # `Object.const_set(name, settings)` while the app boots. No text says
+      # the name, so only the booted app can. A constant that Ruby, or the
+      # file that started this process, set is left out: APP_PATH is there
+      # under bin/rails alone. So is one that is not loaded yet, since asking
+      # for it would run its file, and the old name of a constant with a new
+      # one, which untyped_constants holds.
+      # @rbs paths: Array[String]
+      #: (Array[String]) -> Array[String]
+      def library_values(paths)
+        gems = Gem.loaded_specs.each_value.filter_map { real(_1.full_gem_path) }.reject { "#{@root}/".start_with?("#{_1}/") }
+        paths.filter_map { _1.delete_prefix("::").split("::").first }.uniq.select do |name|
+          next false if Object.autoload?(name) || !Object.const_defined?(name, false)
+
+          file = real(Object.const_source_location(name, false)&.first.to_s) or next false
+          next false unless gems.any? { file.start_with?("#{_1}/") }
+
+          value = Object.const_get(name, false)
+          !Reflect.module?(value) && !Reflect.stands_in?(value)
+        rescue StandardError, ScriptError
+          false
         end
       end
 

@@ -35,6 +35,10 @@ timer=()
 if [[ -n ${SIGFACTORY_SAMPLE_DIR:-} ]]; then
   timer=(/usr/bin/time -f '%e %M' -o "$SIGFACTORY_SAMPLE_DIR/init.time")
 fi
+# init would write a config that leaves the findings in the app's old
+# migrations out. The measures count every finding, so the copy has a config
+# of its own, which init keeps.
+[[ -e config/sigfactory.rb ]] || printf '# frozen_string_literal: true\n' > config/sigfactory.rb
 "${timer[@]}" bundle exec sigfactory init > /dev/null
 # own_results.rb and renamable.rb run the scarp binary itself, which needs
 # the rbs gem it was built with. <new folder>.env puts both where they look.

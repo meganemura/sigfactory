@@ -38,6 +38,8 @@ module Sigfactory
 
     @left_to_tests: Array[Diagnostic]
 
+    @left_in_migrations: Array[Diagnostic]
+
     @said: Array[[ Diagnostic, (Call | Read)? ]]
 
     @said_anew: Hash[String, String]
@@ -282,6 +284,24 @@ module Sigfactory
     # what those signatures explain, so sigfactory refuses to write it.
     # : () -> Integer
     def baseline: () -> Integer
+
+    # The findings without those of the migrations up to the version that
+    # config/sigfactory.rb names (OldMigrations), which it keeps for the
+    # count. They leave before the shelf does its part, so the shelf neither
+    # holds nor hides one.
+    # @rbs found: Array[Diagnostic]
+    # @rbs paths: Array[String]
+    # : (Array[Diagnostic], ?Array[String]) -> Array[Diagnostic]
+    def without_old_migrations: (Array[Diagnostic], ?Array[String]) -> Array[Diagnostic]
+
+    # Says how many findings without_old_migrations left out, with JSON
+    # output too: a list that is short for this reason has to say so. Where
+    # the app names no version and findings in migrations are printed, says
+    # how to name one. It does not call the newest migration the one to name:
+    # that may be the one the author is writing now.
+    # @rbs printed: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> void
+    def say_migrations: (Array[Diagnostic]) -> void
 
     # Writes the shelf of a whole check, and says whether it wrote.
     # @rbs project: Project

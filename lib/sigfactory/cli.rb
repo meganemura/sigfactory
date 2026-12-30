@@ -34,6 +34,7 @@ require_relative "test_helper_self"
 require_relative "init"
 require_relative "init_progress"
 require_relative "refusals/joined_tables"
+require_relative "refusals/old_migrations"
 require_relative "class_checks"
 require_relative "literal_constants"
 require_relative "refusals/unsolved_values"
@@ -120,6 +121,7 @@ module Sigfactory
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
+    # @rbs @left_in_migrations: Array[Diagnostic]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @at_callers: bool
@@ -153,6 +155,7 @@ module Sigfactory
       # The files a project that answered for another one raised on.
       @unanswered = {}
       @left_to_tests = []
+      @left_in_migrations = []
       @said = []
       @said_anew = {}
       @page_texts = {}
@@ -863,9 +866,11 @@ module Sigfactory
       silent = wanted.empty? ? project.only_read : Set.new #: Set[String]
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
       reads = NilReads.new(explained(project, checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
-      found = reads.firsts
+      found = without_old_migrations(reads.firsts, paths)
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
+      # A run on named files, as an editor makes one, asks about those alone.
+      say_migrations(json || !paths.empty? ? [] : result.printed)
       unless json
         taken = taken_as_saved(project, facts, unsaved, wanted, checked.map(&:first)).size
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
@@ -894,8 +899,44 @@ module Sigfactory
       wrote, result = shelve(project, facts, denied, unsaved)
       @err.puts "sigfactory: #{wrote ? "wrote #{Workspace::BASELINE}" : "#{Workspace::BASELINE} is up to date"}"
       report(result, json: false, shelf: true)
+      say_migrations(result.printed)
       say_types(project, facts)
       0
+    end
+
+    # The findings without those of the migrations up to the version that
+    # config/sigfactory.rb names (OldMigrations), which it keeps for the
+    # count. They leave before the shelf does its part, so the shelf neither
+    # holds nor hides one.
+    # @rbs found: Array[Diagnostic]
+    # @rbs paths: Array[String]
+    #: (Array[Diagnostic], ?Array[String]) -> Array[Diagnostic]
+    def without_old_migrations(found, paths = [])
+      kept, @left_in_migrations = OldMigrations.apart(found, after: @workspace.migrations_after, beside: ->(path) { @workspace.names_beside(path) }, named: paths.map { @workspace.relative(_1) }) { text_of(_1) }
+      kept
+    end
+
+    # Says how many findings without_old_migrations left out, with JSON
+    # output too: a list that is short for this reason has to say so. Where
+    # the app names no version and findings in migrations are printed, says
+    # how to name one. It does not call the newest migration the one to name:
+    # that may be the one the author is writing now.
+    # @rbs printed: Array[Diagnostic]
+    #: (Array[Diagnostic]) -> void
+    def say_migrations(printed)
+      after = @workspace.migrations_after
+      if after
+        left = @left_in_migrations.size
+        @err.puts "sigfactory: left out #{count(left, "diagnostic")} in migrations up to #{after} (Sigfactory.check_migrations_after); name a migration to see its own" if left.positive?
+        return
+      end
+
+      versions = printed.filter_map { |diagnostic| OldMigrations.version(diagnostic.path) { text_of(_1) } }
+      return if versions.empty?
+
+      newest = [*versions, *@workspace.newest_migration].max
+      @err.puts "sigfactory: #{versions.size} of these #{versions.size == 1 ? "is in a migration" : "are in migrations"}; to list only the ones still to run, add Sigfactory.check_migrations_after = VERSION to #{Init::CONFIG}, " \
+                "with the version of the last one that ran everywhere (the newest here is #{newest})"
     end
 
     # Writes the shelf of a whole check, and says whether it wrote.
@@ -905,7 +946,7 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [bool, Baseline::Result]
     def shelve(project, facts, denied, unsaved)
-      found = NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts
+      found = without_old_migrations(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts)
       shelf = Baseline.of(found)
       [@workspace.write_baseline(shelf), shelf.apply(found)]
     end
@@ -983,7 +1024,7 @@ module Sigfactory
       # The config is an input of the facts, and so are the standard
       # libraries they were read with. The facts are read again below, once
       # both are settled, so a first init boots the app twice and no more.
-      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types, plain: facts.read_from == "text") } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
+      @out.puts(write_once(Init::CONFIG) { Init.config(facts.unknown_attribute_types, plain: facts.read_from == "text", migration: @workspace.newest_migration&.then { _1 if _1 >= OldMigrations::TIME }) } ? "wrote #{Init::CONFIG}" : "#{Init::CONFIG} is already there")
       # Which standard libraries the app can call, and which it leans on
       # beyond what its collection locks, is known once the app is read. A
       # Steepfile sigfactory wrote just now is sigfactory's to finish, so
@@ -1041,12 +1082,15 @@ module Sigfactory
         @out.puts "skipped #{Workspace::BASELINE}: #{blocked}; once that is fixed, run sigfactory baseline"
       elsif (shelf = @workspace.baseline)
         @out.puts "#{Workspace::BASELINE} is already there"
-        report(shelf.apply(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts), json: false, shelf: true)
+        result = shelf.apply(without_old_migrations(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts))
+        report(result, json: false, shelf: true)
+        say_migrations(result.printed)
         say_types(project, facts)
       else
         _, result = shelve(project, facts, denied, unsaved)
         @out.puts "wrote #{Workspace::BASELINE}"
         report(result, json: false, shelf: true)
+        say_migrations(result.printed)
         say_types(project, facts)
       end
 
