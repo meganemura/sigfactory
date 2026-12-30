@@ -3069,18 +3069,21 @@ module Sigfactory
       built = built_values(project, facts)
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
-      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row) || rescued.answered?(row)) } #: ^(Diagnostic) -> bool
-      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
+      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
+      # What only a rescue answers is of a newer kind too (TestNils.newer?).
+      newer = ->(row) { TestNils.may?(row) ? TestNils.newer?(row) : !shown.call(row) } #: ^(Diagnostic) -> bool
+      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) || rescued.answered?(_1) }.group_by(&:path)
       return checked if refused.empty?
 
-      older = refused.select { |_, found| found.any? { TestNils.newer?(_1) } }.transform_values { |found| found.reject { TestNils.newer?(_1) } }
+      older = refused.select { |_, found| found.any?(&newer) }.transform_values { |found| found.reject(&newer) }
       gone = (nils_gone(project, facts, checked, refused) + nils_gone(project, facts, checked, older, newer: false)).to_set
       @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
     end
 
     # The refused calls that go once the checker reads them with no nil. A nil
-    # that shows behind the first one is of a newer kind only where asked.
+    # that shows behind the first one, left to a test or answered by a rescue,
+    # is of a newer kind only where asked.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -3099,7 +3102,11 @@ module Sigfactory
         texts, again = read_again(project, texts, checked)
         again = behind_nils(project, facts, texts, again, checked)
         texts.each_key { |path| after[path] = again.select { _1.path == path } }
-        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) && (newer || !TestNils.newer?(_1)) }).written) && [path, more] }.to_h
+        texts = texts.filter_map do |path, text|
+          rescued = RescuedCalls.new { text }
+          found = after.fetch(path).select { newer ? TestNils.may?(_1) || rescued.answered?(_1) : TestNils.may?(_1) && !TestNils.newer?(_1) }
+          (more = TestNils.new(text, found).written) && [path, more]
+        end.to_h
       end
       after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }
     end

@@ -1046,7 +1046,8 @@ module Sigfactory
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The refused calls that go once the checker reads them with no nil. A nil
-    # that shows behind the first one is of a newer kind only where asked.
+    # that shows behind the first one, left to a test or answered by a rescue,
+    # is of a newer kind only where asked.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
