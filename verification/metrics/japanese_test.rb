@@ -32,8 +32,8 @@ class JapaneseTest < Minitest::Test
   def runs
     [made(10, { "codetriage" => row(kpi(40)), "lobsters" => row(kpi(30)) }),
      made(12, { "codetriage" => row(kpi(50)), "lobsters" => row(kpi(35)).merge("patch" => "1" * 12) }),
-     made(13, { "codetriage" => row(kpi(60)), "lobsters" => row(nil, status: 1) }, pending: 1),
-     made(14, { "codetriage" => row(kpi(60).merge("shop_rbs" => shop("failed"))), "lobsters" => row({}) }, pending: 2)]
+     made(13, { "codetriage" => row(kpi(60)).merge("scarp" => { "flags" => %w[--split-arguments] }), "lobsters" => row(nil, status: 1) }, pending: 1),
+     made(14, { "codetriage" => row(kpi(60).merge("shop_rbs" => shop("failed"))), "lobsters" => row({}).merge("scarp" => { "flags" => [] }) }, pending: 2)]
   end
 
   def counts(typed, **more)
@@ -43,7 +43,7 @@ class JapaneseTest < Minitest::Test
 
   def samples
     whole = { "at" => "2026-12-14T01:00:00Z", "sha" => "b" * 40, "pin" => "c" * 40, "default" => counts(5), "body" => counts(9), "forms" => counts(12),
-              "versions" => { "ruby" => "3.4.10", "rails" => "8.1.4", "rbs" => "4.3.0" }, "init_cost" => { "seconds" => 30.2, "peak_kib" => 500_000 } }
+              "versions" => { "ruby" => "3.4.10", "rails" => "8.1.4", "rbs" => "4.3.0" }, "scarp_flags" => %w[--split-arguments], "init_cost" => { "seconds" => 30.2, "peak_kib" => 500_000 } }
     { "lobsters" => whole.merge("patch" => "1" * 12), "codetriage" => whole, "campfire" => whole.merge("body" => nil), "writebook" => whole.merge("default" => counts(5, partial: true)) }
   end
 

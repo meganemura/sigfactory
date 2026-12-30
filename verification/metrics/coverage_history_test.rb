@@ -156,6 +156,14 @@ class CoverageHistoryTest < Minitest::Test
     assert_equal({ "seconds" => 30.2, "peak_kib" => 5 }, row["init_cost"])
   end
 
+  def test_the_flags_of_scarp_are_kept_and_only_as_such
+    given = sample("a", "2026-12-20T01:00:00Z")
+    row = JSON.parse(history({ "lobsters" => given.merge("scarp_flags" => ["--split-arguments", "app/zebra.rb", "--Zebra"]) }))
+    assert_equal %w[--split-arguments], row["scarp_flags"]
+    assert_equal [], JSON.parse(history({ "lobsters" => given.merge("scarp_flags" => []) }))["scarp_flags"]
+    refute JSON.parse(history({ "lobsters" => given })).key?("scarp_flags")
+  end
+
   # Lobsters was cut off twice on 2026-12-24, and the sum of the four apps
   # went off the page with it.
   def test_each_app_shows_its_last_whole_sample_with_its_commit

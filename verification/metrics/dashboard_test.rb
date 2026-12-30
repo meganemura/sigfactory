@@ -231,6 +231,17 @@ class DashboardTest < Minitest::Test
     end
   end
 
+  def test_a_change_of_scarps_flags_is_marked_and_a_run_that_says_none_is_not
+    run = ->(day, scarp) { line("2026-12-#{day}T0100Z-aaaaaaa", "p" => { "status" => 0, "kpi" => kpi(5), **(scarp ? { "scarp" => { "version" => "0.4.9", "flags" => scarp } } : {}) }) }
+    lines = [run.(10, nil), run.(11, []), run.(12, %w[--split-arguments]), run.(13, nil), run.(14, %w[--split-arguments])]
+    runs = Dashboard.runs(lines.join("\n"))
+
+    assert_equal [12], Dashboard.reflagged(runs).map { _1.at.day }
+    page = Dashboard.page(runs)
+    assert_includes page, "From 12-12 01:00 UTC, at the vertical line, scarp runs with <code>--split-arguments</code>, off for a user by default."
+    assert_includes page, 'class="recount"'
+  end
+
   def test_no_run_yet_is_a_page_that_says_so
     assert_includes Dashboard.page([]), "No run has written KPIs yet."
   end

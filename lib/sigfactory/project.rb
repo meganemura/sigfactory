@@ -1934,6 +1934,11 @@ module Sigfactory
       reread
     end
 
+    # What comes next only reports, and no type is written from it. Steep has
+    # no flag for that; ScarpProject turns on the ones that were asked for.
+    #: () -> void
+    def extended = nil
+
     # Body inference joins types as SteepJoins says, so a type it reads
     # leaves no untyped arm out. A check joins them as Steep does.
     #: (bool) -> void

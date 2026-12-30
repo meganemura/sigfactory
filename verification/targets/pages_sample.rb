@@ -10,7 +10,8 @@ require_relative "../metrics/test_call_counts"
 module PagesSample
   # Every finished form of a type that is off unless a switch turns it on:
   # what is untyped here has no form yet. A new form joins with its switch.
-  FORMS = %w[BOT_RESULTS TUPLE_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.freeze
+  # The flags of scarp that sigfactory leaves off are among them.
+  FORMS = %w[BOT_RESULTS TUPLE_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.merge("SIGFACTORY_SCARP_FLAGS" => "all").freeze
 
   def self.read(app, *args, statuses: [0], switches: {})
     timer = []
@@ -82,6 +83,9 @@ module PagesSample
     end
     report = { at: Time.now.utc.iso8601, pin:, sha:, files: files.size, versions: }
     report[:patch] = patch unless patch.empty?
+    # What `all` of FORMS stands for with the scarp of this run, so a later
+    # number with more flags is not read beside this one as the same count.
+    report[:scarp_flags] = Sigfactory::ScarpProject.extensions(FORMS.fetch("SIGFACTORY_SCARP_FLAGS"))
     if (dir = ENV["SIGFACTORY_SAMPLE_DIR"])
       report[:init_cost] = resources(File.join(dir, "init.time"))
     end

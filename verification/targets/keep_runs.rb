@@ -85,7 +85,7 @@ def self.line(run, documents)
     kpi = document["kpi"] || Kpi.of(document, renamable: nil, target_dir: nil, trust: nil, finished: ran_at(run))
     # The page marks where a target's patch came or changed.
     patch = document["target_patch"]
-    [document.fetch("target"), { "status" => document["status"], **(patch ? { "patch" => patch } : {}), "kpi" => short(kpi) }]
+    [document.fetch("target"), { "status" => document["status"], **(patch ? { "patch" => patch } : {}), **document.slice("scarp"), "kpi" => short(kpi) }]
   end
   { "run" => run, "sigfactory" => documents.first&.fetch("sigfactory", nil), "targets" => targets }
 end
