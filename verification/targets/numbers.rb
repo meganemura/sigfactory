@@ -63,6 +63,7 @@ require_relative "ledger"
 require_relative "check_counts"
 require_relative "target_patch"
 require_relative "public_counts"
+require_relative "scarp_flags"
 
 module Numbers
   # How many lines of a failed run's log the document keeps.
@@ -170,6 +171,7 @@ module Numbers
     document = { "target" => target, "sigfactory" => sigfactory, "target_commit" => target_commit(target),
                  "started" => started, "status" => status,
                  "stages" => stages(output), "conformances_reused" => reused(output) }
+    document.merge!(ScarpFlags.row)
     patch = TargetPatch.digest(File.join(__dir__, target))
     document["target_patch"] = patch if patch
     return document.merge("log" => log_tail(output)) unless status.zero?

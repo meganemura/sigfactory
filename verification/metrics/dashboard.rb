@@ -364,7 +364,7 @@ module Dashboard
     body = if last.nil?
              "<p>No run has written KPIs yet.</p>"
            else
-             [summary(last, targets), repatched_note(runs, targets), legend(targets), hero(runs, targets),
+             [summary(last, targets), repatched_note(runs, targets), reflagged_note(runs), legend(targets), hero(runs, targets),
               SECTIONS.map { section(runs, targets, *_1) }.join, kept(runs, targets), health(runs, targets)].join
            end
     <<~HTML
@@ -515,11 +515,33 @@ module Dashboard
     end.join
   end
 
+  # The runs from which scarp ran with other flags than sigfactory's own.
+  # Such a flag gives types that a user does not have yet, so the numbers
+  # step there with no change of sigfactory.
+  def self.reflagged(runs)
+    # A run from before the document named scarp had no such flag. A later
+    # one that does not name it stopped too early to say.
+    first = runs.index { named?(_1) } or return []
+    [*runs.first(first), *runs.drop(first).select { named?(_1) }].each_cons(2).filter_map { |a, b| b if flags(a) != flags(b) }
+  end
+
+  def self.named?(run) = run.targets.any? { |_, row| row["scarp"] }
+
+  def self.flags(run) = run.targets.values.flat_map { _1.dig("scarp", "flags") || [] }.uniq.sort
+
+  def self.reflagged_note(runs)
+    reflagged(runs).map do |run|
+      flags = flags(run)
+      what = flags.empty? ? "with no flag that is off for a user" : "with <code>#{h(flags.join(' '))}</code>, off for a user by default"
+      "<p class=\"note\">From #{h(day(run.at))}, at the vertical line, scarp runs #{what}. Compare the numbers on one side of the line.</p>"
+    end.join
+  end
+
   def self.figure(runs, targets, chart)
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines, marks: repatched(runs, targets).map(&:last))}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
+      "#{svg(runs, targets, chart, lines, marks: (repatched(runs, targets).map(&:last) + reflagged(runs)).uniq)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480

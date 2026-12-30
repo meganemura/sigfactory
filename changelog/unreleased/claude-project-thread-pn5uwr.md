@@ -1,0 +1,1 @@
+- With a scarp that knows `--every-overload`, `sigfactory check` no longer runs Steep to ask whether a refused call stands on another overload. The findings are the same. The first check of an app no longer waits 3 to 14 seconds for Steep.

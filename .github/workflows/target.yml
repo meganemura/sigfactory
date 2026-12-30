@@ -119,6 +119,9 @@ jobs:
       # numbers comes from sigfactory or the target, not from tydy.
       TYDY_COMMIT: f05345e45583b8b10859f0106ad22fae28f9315d
       SIGFACTORY_ALLOW_BOOT: "1"
+      # The targets show what sigfactory gives with every flag of scarp on,
+      # also the ones that are off for a user. numbers.rb writes which.
+      SIGFACTORY_SCARP_FLAGS: all
       SIGFACTORY_TARGET_WORK: /home/runner/sigfactory-targets
       SIGFACTORY_POSTGRES_URL: postgres://postgres:password@localhost:5432/postgres
       CONFORMANCE_RESULTS: /home/runner/sigfactory-conformances/${{ inputs.target }}

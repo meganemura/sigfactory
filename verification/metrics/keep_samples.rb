@@ -25,6 +25,7 @@ module KeepSamples
   APPS = %w[lobsters codetriage campfire writebook].freeze
   COUNTS = %w[results parameters ivars total calls].freeze
   VERSIONS = %w[ruby rails rbs scarp steep].freeze
+  FLAG = /\A--[a-z]+(-[a-z]+)*\z/
   SETTINGS = { "off" => "default", "on" => "body", "interfaces" => "interfaces", "forms" => "forms" }.freeze
 
   # A retry can download artifacts from an earlier attempt. Only the first
@@ -58,6 +59,9 @@ module KeepSamples
     row["patch"] = patch(sample["patch"]) if sample["patch"]
     versions = sample.fetch("versions", {}).slice(*VERSIONS).select { |_, version| version.to_s.match?(/\A[0-9][0-9A-Za-z.]*\z/) }
     row["versions"] = versions unless versions.empty?
+    # The flags of scarp that "forms" ran with, on top of what sigfactory
+    # passes to every user. An empty list says that there were none.
+    row["scarp_flags"] = sample["scarp_flags"].grep(FLAG).sort if sample["scarp_flags"]
     row["init_cost"] = cost(sample["init_cost"]) if sample["init_cost"]
     row["test_calls"] = TestCallCounts.extract(sample["test_calls"]) if sample["test_calls"]
     SETTINGS.each do |setting, key|

@@ -59,7 +59,7 @@ The smoke plan ends with [`pipeline/call_verdicts.rb`](pipeline/call_verdicts.rb
 A verdict the pipeline does not give yet is a known hole in [`pipeline/call_holes.txt`](pipeline/call_holes.txt), and that list may only shrink: the run fails when a held verdict is lost, when a hole closes and stays on the list, or when the number of holes changes. Remove a hole from the list when a change closes it.
 
 The scripts type check through `Sigfactory::Project.open`, so they use scarp where its gem and binary are installed, as in the cloud environment.
-scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the same diagnostics.
+Without a flag scarp reports what Steep reports; on the shop smoke plan the two give the same diagnostics. Its flags go further (`SIGFACTORY_SCARP_FLAGS`, `ScarpProject::EXTENSIONS`).
 `SIGFACTORY_CHECKER=steep` runs Steep instead: keep that for a scheduled run that confirms the two still agree.
 
 ## Measure a change on the targets
