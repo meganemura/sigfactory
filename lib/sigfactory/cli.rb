@@ -3044,7 +3044,11 @@ module Sigfactory
     #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_template_defs(project, checked)
       refused = checked.map(&:first).select { TemplateDefs.may?(_1) }.map(&:path).uniq
-      read = project.page_texts.slice(*refused).transform_values { TemplateDefs.new(_1) }
+      return checked if refused.empty?
+
+      texts = project.page_texts
+      pages = TemplateDefs.pages(texts.values)
+      read = texts.slice(*refused).transform_values { TemplateDefs.new(_1, pages) }
       checked.reject { |row, _| read[row.path]&.answers?(row) }
     end
 

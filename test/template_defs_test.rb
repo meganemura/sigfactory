@@ -7,8 +7,9 @@ class TemplateDefsTest < Minitest::Test
   VIEW = "::Sigfactory::AnyView"
 
   # Whether each call of the name, by its line, loses its refusal.
-  def gone(name, code)
-    read = Sigfactory::TemplateDefs.new("class #{VIEW}; def template(); #{code}\nend; end\n")
+  def gone(name, code, *others)
+    texts = [code, *others].map { "class #{VIEW}; def template(); #{_1}\nend; end\n" }
+    read = Sigfactory::TemplateDefs.new(texts.first, Sigfactory::TemplateDefs.pages(texts))
     lines = code.lines.each_index.map { _1 + 1 }
     lines.select do |line|
       read.answers?(Sigfactory::Diagnostic.new(path: "app/views/a.html.erb", line:, column: 0, severity: "error", id: "Ruby::NoMethod", message: "Type `#{VIEW}` does not have method `#{name}`",
@@ -59,11 +60,39 @@ class TemplateDefsTest < Minitest::Test
     assert_empty gone("tall", "def area = tall * 2\nsend(\"area\")\ndef tall = 4\n")
   end
 
+  # A partial of the page may call a def of it, and a line may in a form that
+  # is no plain call.
+  def test_a_def_that_code_in_between_may_call
+    assert_empty gone("tall", "def area = tall\nrender \"row\"\ndef tall = 4\n")
+    assert_empty gone("tall", "def area = tall\nself.area ||= 1\ndef tall = 4\n")
+    assert_equal [2], gone("tall", "size = local_assigns[:size]; if false; @output_buffer.safe_append='x'.freeze; end\ndef area = tall\n@output_buffer.safe_append='y'.freeze\ndef tall = 4\nrender \"row\"\n")
+  end
+
+  # All templates give their methods to one class.
+  def test_a_def_of_another_template
+    code = "def tall(one) = one\nrender \"row\"\ntall(1)\n"
+    assert_equal [3], gone("tall", code, "def tall(one, two = 2) = one\n")
+    assert_equal [3], gone("tall", code, "render \"row\", tall: 1\n")
+    assert_empty gone("tall", code, "def tall(one, two) = one\n")
+    assert_empty gone("tall", code, "if note\ndef tall = 4\nend\n")
+    assert_empty gone("tall", code, "undef tall\n")
+    assert_empty gone("tall", code, "self.class.define_method(:tall) { 4 }\n")
+  end
+
+  # A block may run on another object, which has no such method.
+  def test_a_call_in_a_block
+    assert_equal [2, 3], gone("tall", "def tall = 4\nrows.each { |row| tall }\nlink_to(\"/\") { tall }\n")
+    ["rows.instance_eval { tall }", "with_options(class: 1) { tall }", "row.link_to { tall }", "-> { tall }", "rows.each { row.instance_exec { tall } }"].each do |line|
+      assert_empty gone("tall", "def tall = 4\n#{line}\n"), line
+    end
+    assert_equal [2], gone("tall", "def tall = 4\nrows.instance_eval(tall) { size }\n")
+  end
+
   # What Ruby itself does with each program, on a class whose method is the
   # template: a call that loses its refusal never raises for its name or its
   # arguments.
   def test_a_call_that_goes_runs
-    parts = ["def tall = 4", "def tall(one) = one", "def area = tall", "def area = tall(1)", "tall", "tall(1)", "area", "[1].each { tall }", "if false then def tall = 4 end"]
+    parts = ["def tall = 4", "def tall(one) = one", "def area = tall", "def area = tall(1)", "tall", "tall(1)", "area", "[1].each { tall }", "3.instance_eval { tall }", "self.area ||= 1", "if false then def tall = 4 end"]
     parts.repeated_permutation(3).each do |lines|
       cleared = gone("tall", "#{lines.join("\n")}\n")
       next if cleared.empty?
