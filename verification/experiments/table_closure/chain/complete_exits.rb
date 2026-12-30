@@ -23,6 +23,22 @@ module Chain
       end
     end
 
+    def transfer_leaves(expr,writes,body)
+      if Prism::LocalVariableReadNode === expr && writes.key?(expr.name)
+        sites = writes.fetch(expr.name)
+        write = sites.first
+        throw :unknown unless sites.one? && Prism::LocalVariableWriteNode === write &&
+          body.body.include?(write) && expr.depth.zero? && write.depth.zero? &&
+          write.location.end_offset <= expr.location.start_offset
+        expr = write.value
+      elsif Prism::LocalVariableWriteNode === expr
+        expr = expr.value
+      else
+        return [expr]
+      end
+      alternatives(expr).flat_map { |arm| transfer_leaves(arm,writes,body) }
+    end
+
     def branch_inputs(d,key,graph)
       return unless Prism::StatementsNode === d.body
       nodes = ResponseRoute.nodes(d)
@@ -34,12 +50,23 @@ module Chain
       id = method_id(key)
       catch(:unknown) do
         leaves = (nodes.grep(Prism::ReturnNode) + [d.body]).flat_map { |n| alternatives(n) }.uniq
-        throw :unknown unless leaves.size > 1
+        writes = nodes.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
+        leaves = leaves.flat_map { |expr| transfer_leaves(expr,writes,d.body) }
+        throw :unknown unless leaves.size > 1 || leaves.any? { |e| Prism::CallNode === e }
+        @branch_checks[id] = :inputs
         @needs = Set[:fixed_definitions,:body_identity,:ordinary_control,:exit_coverage]
         @signatures = []
         leaves.map do |expr|
           literal = expr ? LITERALS[expr.type] : "nil"
           next [nil,literal] if literal
+          if Prism::LocalVariableReadNode === expr && expr.depth.zero? && !writes.key?(expr.name)
+            formal = d.parameters&.compact_child_nodes&.find { |p| p.respond_to?(:name) && p.name == expr.name }
+            throw :unknown unless formal && %i[required_parameter_node optional_parameter_node
+              required_keyword_parameter_node optional_keyword_parameter_node].include?(formal.type)
+            source = parameter_id(key,expr.name)
+            throw :unknown unless graph.rows.key?(source)
+            next [source,nil]
+          end
           throw :unknown unless Prism::CallNode === expr && @contexts.key?(expr)
           throw :unknown if expr.block || expr.attribute_write? || expr.safe_navigation? ||
             %i[initialize method_missing send public_send __send__ eval].include?(expr.name)
@@ -64,7 +91,7 @@ module Chain
         id = method_id(key)
         gates,paths = graph.rows.fetch(id,[]).partition { |e| e.kind == :gate }
         next unless paths.any? { |e| e.stop == :receiver } && paths.all? { |e| e.kind == :return }
-        next unless gates.any? && gates.all? { |e| e.source.start_with?("review:[") && JSON.parse(e.source.delete_prefix("review:")).first == id }
+        next unless gates.all? { |e| e.source.start_with?("review:[") && JSON.parse(e.source.delete_prefix("review:")).first == id }
         @branch_checks[id] = :unknown
         @rbs = rbs
         inputs = branch_inputs(ds.first,key,graph)

@@ -4,8 +4,8 @@ require "minitest/autorun"
 require_relative "complete_exits"
 
 class CompleteExitsTest < Minitest::Test
-  def edges(body,late = Set.new)
-    tree = Prism.parse("class Shop\n def price; external; end\n def cost; external; end\n def run; #{body}; end\nend")
+  def edges(body,late = Set.new,formal: false)
+    tree = Prism.parse("class Shop\n def price; external; end\n def cost; external; end\n def run#{"(arg)" if formal}; #{body}; end\nend")
     assert tree.success?
     methods = %w[price cost].each_with_index.to_h { |name,i| [name,["/runbox/app/shop.rb",i+2,name]] }
     mods = {"Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>methods}}
@@ -13,6 +13,7 @@ class CompleteExitsTest < Minitest::Test
     graph = Chain::Graph.new
     id = "m:::Shop#run"
     graph.add(id,:return,stop: :receiver)
+    graph.add("p:::Shop#run(arg)",:pass,stop: :no_visible_call) if formal
     graph.add(id,:gate,source: "review:" + JSON.generate([id,0,0]))
     methods.each_key { |name| graph.add("m:::Shop##{name}",:return,stop: :outside) }
     scan.apply([graph],tree.value,[[6,"/shop.rb",0]],nil).first.rows[id]
@@ -28,5 +29,13 @@ class CompleteExitsTest < Minitest::Test
     assert_equal :receiver,edges("return unknown if flag; price").first.stop
     assert_equal :receiver,edges("flag ? price : cost",Set[["Shop","cost"]]).first.stop
     assert_equal :receiver,edges("return price, cost if flag; price").first.stop
+  end
+
+  def test_transfer_inputs
+    paths = edges("v = flag ? price : arg; v",formal: true)
+    assert_equal ["m:::Shop#price","p:::Shop#run(arg)"],paths.map(&:source)
+    assert_equal :receiver,edges("v = price if flag; v",formal: true).first.stop
+    assert_equal :receiver,edges("arg = external; flag ? price : arg",formal: true).first.stop
+    assert_equal :receiver,edges("v = price; v = cost; v").first.stop
   end
 end

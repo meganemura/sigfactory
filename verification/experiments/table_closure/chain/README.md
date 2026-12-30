@@ -9698,3 +9698,15 @@ stored value nor the RHS had adequate evidence. Next revisit structural
 app dependencies from 561, asking whether unresolved receiver inputs can
 be carried as explicit slot dependencies instead of requiring concrete
 values up front.
+
+### 573 — Preserve unresolved formal and return dependencies
+
+For receiver-stopped returns, expand direct assignments and dominating
+single local writes before joining all branches. Retain unwritten formal
+slots and verified callee returns as dependencies. Include rows without
+review gates while continuing to reject unrelated gates. A missing slot
+or unresolved call blocks the entire substitution. Of 209 return rows,
+138 reached input checks, 71 stopped earlier and none linked. The four
+graphs, selections and labels stayed unchanged (1,356 with A, 14
+signatures). Next carry complete actual-to-formal dependencies into
+parameter rows, where multiple callers can share one unresolved source.
