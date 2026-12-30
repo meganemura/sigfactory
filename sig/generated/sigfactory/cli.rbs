@@ -780,6 +780,15 @@ module Sigfactory
     # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the requests for the type of an empty list or
+    # hash (EmptyLiterals). It comes last: the words it puts on a row name a
+    # nil, and the passes before it would take that for one a test rules out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_empty_literals: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # A setup lookup can tell the checker what an instance variable
     # holds in an example without declaring it on the whole test class.
     # Read both the dispatch and the result before narrowing any read.

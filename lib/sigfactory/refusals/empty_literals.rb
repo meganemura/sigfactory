@@ -21,40 +21,46 @@ module Sigfactory
   #
   # One use is a mistake: to ask the literal for an element and call a method
   # on the nil that it gives, as `[].max + 1` does. The checker says no more
-  # than its request there, so that one stays, in words that name the nil.
+  # than its request there, so that one stays, in words that name the nil
+  # where the caller knows what nil answers.
   #
-  # It is pure: a text and a diagnostic in, what is left of it out. It knows
-  # Prism and nothing of Steep or files.
+  # It is pure: a text, a diagnostic, and what nil answers in, what is left of
+  # the diagnostic out. It knows Prism and nothing of Steep or files.
   module EmptyLiterals
     ID = "Ruby::UnannotatedEmptyCollection" #: String
 
-    # What gives nil on an empty list or hash, by how many arguments it is
-    # given: `first(2)` and `[][0, 1]` give a list.
-    NOTHING = {
-      Prism::ArrayNode => { first: 0, last: 0, max: 0, min: 0, sample: 0, pop: 0, shift: 0, max_by: 0, min_by: 0, find: 0, detect: 0, at: 1 },
-      Prism::HashNode => { first: 0, max: 0, min: 0, shift: 0, max_by: 0, min_by: 0, find: 0, detect: 0, key: 1 }
-    }.freeze #: Hash[Class, Hash[Symbol, Integer]]
+    # What gives nil on an empty list or hash when it is given nothing.
+    # `first(2)` gives a list.
+    BARE = { Prism::ArrayNode => %i[first last max min sample pop shift], Prism::HashNode => %i[first max min shift] }.freeze #: Hash[Class, Array[Symbol]]
+    # What gives nil with a block, whatever the block does, since it never
+    # runs. With no block these give an enumerator or raise.
+    BLOCKS = %i[max min max_by min_by find detect reduce inject].freeze #: Array[Symbol]
+    # What gives nil for a place. A list takes a number alone.
+    PLACES = { Prism::ArrayNode => %i[[] at slice dig], Prism::HashNode => %i[[] key dig] }.freeze #: Hash[Class, Array[Symbol]]
+    KEYS = { Prism::ArrayNode => [Prism::IntegerNode], Prism::HashNode => [Prism::IntegerNode, Prism::SymbolNode, Prism::StringNode] }.freeze #: Hash[Class, Array[Class]]
 
-    # The ones that give an enumerator with no block. With one they give nil,
-    # whatever the block does, since it never runs.
-    BLOCKS = %i[max_by min_by find detect].freeze #: Array[Symbol]
+    # The methods that nil has in Ruby itself.
+    RUBY = NilClass.instance_methods.to_set.freeze #: Set[Symbol]
 
-    # The methods that nil answers, by Ruby's own code or Active Support's.
-    # An app without Active Support gets no finding for the last ones, which
-    # says less than it could and nothing wrong.
-    ANSWERED = (NilClass.instance_methods + %i[acts_like? as_json blank? deep_dup duplicable? html_safe? in? instance_values presence present? to_json to_param to_query try try! with with_options]).to_set.freeze #: Set[Symbol]
-
-    # The diagnostic, or nil for a request that names no mistake.
+    # The diagnostic, or nil for a request that names no mistake. The names
+    # that nil answers are the booted app's, or nil where nothing booted: a
+    # library may give nil more methods then, so the request stays as it is.
     # @rbs diagnostic: Diagnostic
+    # @rbs answers: Set[Symbol]?
+    # @rbs defines: ^(String) -> bool -- whether a text may define the name
     # @rbs &text: (String) -> String?
-    #: (Diagnostic) { (String) -> String? } -> Diagnostic?
-    def self.left(diagnostic)
+    #: (Diagnostic, answers: Set[Symbol]?, defines: ^(String) -> bool) { (String) -> String? } -> Diagnostic?
+    def self.left(diagnostic, answers:, defines:)
       return diagnostic unless diagnostic.id == ID
 
       # A template's text is no Ruby, so no literal is found in it.
       literal, read, call = uses(Trees.of(yield(diagnostic.path) || "").value, diagnostic)
       return unless literal && read.is_a?(Prism::CallNode) && call.is_a?(Prism::CallNode)
-      return unless receives?(read, literal) && receives?(call, read) && gives_nil?(literal, read) && !ANSWERED.include?(call.name)
+      return unless receives?(read, literal) && receives?(call, read) && gives_nil?(literal, read)
+
+      known = answers || RUBY
+      return if known.include?(:method_missing) || known.include?(call.name) || [read.name, call.name, :method_missing].any? { defines.call(_1.to_s) }
+      return diagnostic unless answers
 
       kind = literal.is_a?(Prism::ArrayNode) ? "array" : "hash"
       diagnostic.with(message: "This #{kind} is empty, so `#{read.name}` gives nil. nil has no method `#{call.name}`.")
@@ -70,7 +76,7 @@ module Sigfactory
       node = tree
       loop do
         location = node.location
-        return [node, *above.last(2).reverse] if NOTHING.key?(node.class) && location.start_line == diagnostic.line && location.start_character_column == diagnostic.column &&
+        return [node, *above.last(2).reverse] if BARE.key?(node.class) && location.start_line == diagnostic.line && location.start_character_column == diagnostic.column &&
           node.compact_child_nodes.empty?
 
         above << node
@@ -91,10 +97,9 @@ module Sigfactory
     #: (Prism::Node, Prism::CallNode) -> bool
     def self.gives_nil?(literal, read)
       given = read.arguments&.arguments || []
-      return false if BLOCKS.include?(read.name) && read.block.nil?
-      return false unless given.all? { |argument| argument.is_a?(Prism::IntegerNode) || argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode) }
+      return BARE.fetch(literal.class).include?(read.name) || (!read.block.nil? && BLOCKS.include?(read.name)) if given.empty?
 
-      read.name == :[] ? given.size == 1 : NOTHING.fetch(literal.class)[read.name] == given.size
+      given.size == 1 && PLACES.fetch(literal.class).include?(read.name) && KEYS.fetch(literal.class).include?(given.fetch(0).class)
     end
     private_class_method :gives_nil?
 
