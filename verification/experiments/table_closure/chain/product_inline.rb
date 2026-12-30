@@ -104,7 +104,7 @@ module Chain
         end
       end
       if Prism::CallNode === leaf
-        pos = [leaf.location.start_offset,leaf.location.end_offset]
+        pos = dispatch_position(leaf,key)
         @fees << pos unless @path_positions.include?(pos)
         return send_values(leaf,key,host,flow,last)
       end

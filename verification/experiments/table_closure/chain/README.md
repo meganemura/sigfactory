@@ -10329,3 +10329,27 @@ missing contracts. No proofs changed (278 on 392 decisions, 145 below
 with local receivers (204 targets, ceiling 401). Require the exact
 implementation for the former and exclude ambiguous writes for the
 latter. Neither screen supplies evidence for a type.
+
+### Pinned Ruby implementations (round 21)
+
+Run product_gem_bodies.rb with the product_inline.rb arguments. Prefer
+the existing contract. For an unhandled send require a pinned file and
+a unique lexical declaration at the runtime line with matching owner,
+side and name. Bind the actuals and evaluate all normal exits. Separate
+nested review positions by method. Reject unresolved constants and
+fields in gem scope. This reads source without loading it.
+
+Of 447 potential matches, 115 reached the pin check and 48 matched a
+declaration. Their last barriers were expression 37, dynamic 3, gem
+scope 3, method scope 2, contract 2 and lookup 1. No proof changed.
+The 465 screen overstates the result by 187. In rounds 19 through
+21 the total rose from 275 to 278, with 50 non-symbolic results
+throughout. Stop expanding dispatched bodies.
+
+Compare recovering parameter bounds from typed consumers (355 blocked
+inputs, optimistic 484) and output bounds from typed storage or return
+destinations (559 blocked outputs, 467). These broad screens replace
+each blocked row by an ideal result with one review. They do not
+establish that any such destination exists. A consumer cannot bound
+a source if a path can discard, replace or narrow it first. Storage
+also requires identity of the object and coverage of every write.

@@ -150,10 +150,14 @@ module Chain
       end
     end
 
+    def dispatch_position(call,_key)
+      [call.location.start_offset,call.location.end_offset]
+    end
+
     def send_values(call,key,host,flow,last)
       throw :stop,:dynamic if call.block || call.attribute_write? || @excluded.include?(call) ||
         %i[method_missing send __send__ public_send eval initialize].include?(call.name)
-      pos = [call.location.start_offset,call.location.end_offset]
+      pos = dispatch_position(call,key)
       @fees << pos unless last || @path_positions.include?(pos)
       recv = call.receiver
       targets = if !recv || Prism::SelfNode === recv
