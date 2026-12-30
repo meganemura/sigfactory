@@ -12728,3 +12728,25 @@ Same 324 witnesses at 393 charges; gap 201 to the free screen 525.
 Next compare singleton methods and owners without a confirmed class
 (142, ceiling 516; check both extension and instance hosts, leave missing
 definitions unknown) to field coverage (118, 492; all writes needed).
+
+### Round 123 — instance and singleton hosts
+
+Enumerate concrete instance ancestry and singleton ancestry separately.
+For a singleton definition require its owner's singleton marker, including
+inherited hosts. For a module instance definition check both inclusion
+and extension. Require active body identity on every host and join all
+normal exits. A shadowed body might execute via super and cannot be
+silently omitted.
+
+Of 142 returns, 54 passed instance checks and 61 singleton checks, none
+both. 26 lacked hosts, one failed owner lookup. Two provisional nil-only
+results were wrong: Array#one? counted truthy leaves, hiding the tail
+beside a bare return. Require size == 1 and test both a known tail and
+an unknown tail. Both false positives now stop. Identical 324 witnesses
+at 393 charges, gap 192 to the 516 screen. No new finite receivers.
+
+Rounds 121–123 gained one. Pivot from host and exit classification to
+composing argument producers with consumers. Nested calls in arguments
+screen 213 returns (590): reject incomplete binding and unverified
+dispatch and never dispatch on a symbolic result. Field coverage screens
+118 (492) but needs every write, including external writers.
