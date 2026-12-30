@@ -1,1 +1,1 @@
-- `sigfactory check` names `$?.success?` again behind `Process.wait(out.pid)` and `out.close` for a pipe of `IO.popen`. Ruby puts nil back into `$?` where it closes a pipe whose process something else waited for.
+- `sigfactory check` names `$?.success?` again behind `Process.wait(out.pid)` and `out.close` for one and the same pipe of `IO.popen`. Ruby puts nil back into `$?` where it closes a pipe whose process something waited for before.
