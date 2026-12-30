@@ -9991,3 +9991,22 @@ corresponding proof. The score is 266 of 1235 on 393 decisions,
 including 219 symbolic results. The relaxed ceiling was 431.
 The next two relaxed bounds are 386 for argument binding and 368
 for parameters lacking visible callers. Both require input coverage.
+
+### Product argument binding (round 7)
+
+Run product_binding.rb with the same input tuples as product_external.rb.
+Reconstruct positional, trailing and keyword arguments, expanding
+literal array and hash splats. Evaluate supplied arguments at the
+call site and omitted defaults in the callee. Require a stable
+destination and a charged coverage review for all inputs. Never use
+a default alone in the absence of callers. An aggregate rest, keyword
+rest or block parameter cannot inherit an element type.
+
+The 118 rows split by first barrier into 66 unverified destinations,
+19 aggregate parameters, 17 without callers, 10 indirect routes and
+six unknown values. Excluding calls to other verified class methods
+left three rows with no caller. No proof was complete. The score
+stayed at 266, 120 below the relaxed ceiling. The next candidate
+is framework-supplied inputs for the separate 100 no-visible-call
+rows (ceiling 368). A registered callback can also have ordinary
+callers, and a registration alone cannot rule out replacement.

@@ -167,6 +167,10 @@ module Chain
       end
     end
 
+    def entry_stop?(edge) = edge.stop == :no_visible_call
+
+    def formals(params) = params.requireds.grep(Prism::RequiredParameterNode)
+
     def apply(row,inventory)
       g,ids,extra,fees,*rest = row
       copy = Graph.new
@@ -178,12 +182,11 @@ module Chain
       end.to_h
       @outcomes = {}
       g.rows.each do |id,edges|
-        outcomes[id] = :unindexed if inventory[id]&.first == :untyped && edges.any? { |e| e.stop == :no_visible_call }
+        outcomes[id] = :unindexed if inventory[id]&.first == :untyped && edges.any? { |e| entry_stop?(e) }
       end
       defs.each do |key,ds|
         next unless ds.one? && (params = ds.first.parameters)
-        params.requireds.each do |param|
-          next unless Prism::RequiredParameterNode === param
+        formals(params).each do |param|
           id = parameter_id(key,param.name)
           next unless outcomes.key?(id)
           products = Set.new
@@ -194,7 +197,7 @@ module Chain
           end
           outcomes[id] = :conditional
 
-          copy.rows[id] = g.rows.fetch(id).reject { |e| e.stop == :no_visible_call }
+          copy.rows[id] = g.rows.fetch(id).reject { |e| entry_stop?(e) }
           gates = [[:coverage,method_id(key)]]
           products.each do |source|
             needs = %i[fixed_definitions receiver_ancestry]

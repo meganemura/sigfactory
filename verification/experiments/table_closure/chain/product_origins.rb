@@ -117,7 +117,7 @@ module Chain
         result = scan.apply_origins(sliced,row.first,sites,expressions)
         p batches: scan.growth, readers: scan.reader_checks.size,
           stops: scan.barriers.slice(*result.targets).values.tally
-        yield i,scan,sliced,result,sites,row.first,expressions if block_given?
+        yield i,scan,sliced,result,sites,row.first,expressions,table,audit.named,lines,pins if block_given?
         result
       end
       raise "population drift" unless models.sum { |m| m.slots.size } == 3934
