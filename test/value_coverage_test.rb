@@ -25,6 +25,24 @@ class ValueCoverageTest < Minitest::Test
     assert_equal [1, 6], report["without_constants"].values_at("typed", "total")
   end
 
+  def test_an_interface_of_any_name_is_no_type
+    ["::_Reads", "::_Reads?", "::Array[::Desk::_Reads]", "(::Integer | ::_ToInt)", "::Sigfactory::_Answers_Desk_tidy[Answer]", "_ToS", "(::Object & ::_Reads)", "(::Array[::_Reads] & ::_ToS)", "(::Order | (::Object & ::_Reads))", "::_Reads(1)"].each do |type|
+      assert_equal 0, Coverage.measure({ "a.rb" => [place("call", "typed", type)] })["typed"], type
+    end
+    [":_Reads", "\"_Reads\"", "{ _Reads: ::Integer }", "::Snake_Case", "::Order::Line_Item", "::_order", "(::Order & ::Order::_Unsaved)", "(::Order & ::_Reads)?"].each do |type|
+      assert_equal 1, Coverage.measure({ "a.rb" => [place("call", "typed", type)] })["typed"], type
+    end
+  end
+
+  def test_a_literal_is_what_its_text_says
+    assert_equal 1, Coverage.measure({ "a.rb" => [place("literal", "typed", "(::Integer | ::_ToInt)")] }).dig("apart", "literal", "typed")
+  end
+
+  def test_the_share_is_rounded_down
+    places = Array.new(19_999) { place("call") } << place("call", "untyped", "untyped")
+    assert_equal 99.99, Coverage.measure({ "a.rb" => places })["percentage"]
+  end
+
   def test_what_is_left_out_is_said
     report = Coverage.measure({ "app/b.rb" => nil, "app/a.rb" => [place("call")] }, templates: 1)
     assert_equal ["app/b.rb"], report["unread"]

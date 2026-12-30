@@ -53,11 +53,26 @@ module Sigfactory
     # : (Place) -> String
     def self.kind: (Place) -> String
 
-    # An interface that says which methods a body asks for names no class.
+    # An interface names methods and no class, whoever wrote it, so a type that
+    # holds one, as `Integer | _ToInt`, is not counted as typed. A literal is
+    # what its text says, also where its place asks for an interface.
     # @rbs place: Place
     # : (Place) -> String
     def self.state: (Place) -> String
 
+    # A text that RBS does not read, as a checker may print a type variable,
+    # is judged by the name alone.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.interface?: (String) -> bool
+
+    # `Order & _Unsaved` is an Order, so the interface takes nothing away
+    # there. `Object & _Reads` still names no class to speak of.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.holds_interface?: (untyped) -> bool
+
+    # Rounded down, so 100 means every place.
     # @rbs rows: Array[Hash[String, Integer]]
     # : (Array[Hash[String, Integer]]) -> Hash[String, untyped]
     def self.share: (Array[Hash[String, Integer]]) -> Hash[String, untyped]

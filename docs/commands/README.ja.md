@@ -419,9 +419,11 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   [中心となる 3 つの数字](../metrics.md#the-three-central-numbers) の 1 つ目です。
   数える箇所は [scarp](https://github.com/meganemura/scarp/blob/main/docs/coverage.md) がコードの文面だけから決めるので、型検査器が読み飛ばしたコードも数に入ります。
   - 割合に入るのは `typed` だけです。
-    `interface` はメソッドだけが分かっていてクラスが分からない型、`partial` は `Array[untyped]` のように中に `untyped` を含む型、`unchecked` は型検査器が型を持たない箇所です。
+    `interface` は `_ToStr` や `Array[_Reads]` のようにインターフェースの名前を含み、メソッドだけが分かっていてクラスが分からない型（`Order & _Reads` は `Order` と分かるので `typed`）、`partial` は `Array[untyped]` のように中に `untyped` を含む型、`unchecked` は型検査器が型を持たない箇所です。
     間違った型も `typed` に数えます。
-  - リテラルとクラス名は、文面だけで何か分かるので、割合に入れず別に表示します。
+    型引数と型エイリアスは名前のまま `typed` に数え、エイリアスの中身が `untyped` でも変わりません。
+    割合は切り捨てで表示します。
+  - リテラルと、型検査器が知っているクラスの名前は、文面だけで何か分かるので、割合に入れず別に表示します。
     内訳の下の行に、クラス名を入れた割合と、定数をすべて除いた割合を表示します。
   - 対象のファイルは「型の内訳」と同じです。
     読めなかったファイルは名前を表示します。

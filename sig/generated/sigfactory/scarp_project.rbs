@@ -388,7 +388,9 @@ module Sigfactory
     # Every place of the files that gives a value, with its type. An untyped
     # branch counts here as it does in the rounds (`--exact-joins`), so this
     # is a run of its own. The flags that go beyond Steep stay out: a number
-    # that hung on them would say something else on another machine.
+    # that hung on them would say something else on another machine. scarp
+    # reads the texts that a check reads, in which `[count, 0].max` stands as
+    # an index (PickedValues), so such a line has one literal more.
     # @rbs paths: Array[String]
     # : (Array[String]) -> Hash[String, Array[ValueCoverage::Place]?]?
     def values: (Array[String]) -> Hash[String, Array[ValueCoverage::Place]?]?

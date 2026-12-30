@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "rbs"
 require_relative "interface_only"
 require_relative "stats"
 
@@ -86,22 +87,54 @@ module Sigfactory
     def self.kind(place) = place.kind == "constant" && place.type.to_s.start_with?("singleton(") ? CLASS_NAME : place.kind
     private_class_method :kind
 
-    # An interface that says which methods a body asks for names no class.
+    # An interface names methods and no class, whoever wrote it, so a type that
+    # holds one, as `Integer | _ToInt`, is not counted as typed. A literal is
+    # what its text says, also where its place asks for an interface.
     # @rbs place: Place
     #: (Place) -> String
     def self.state(place)
-      return "interface" if place.state == "typed" && InterfaceOnly.in?(place.type)
+      return "interface" if place.state == "typed" && place.kind != "literal" && interface?(place.type.to_s)
 
       STATES.include?(place.state) ? place.state : "unchecked"
     end
     private_class_method :state
 
+    # A text that RBS does not read, as a checker may print a type variable,
+    # is judged by the name alone.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.interface?(text)
+      return false unless InterfaceOnly.any?(text)
+
+      type = RBS::Parser.parse_type(text)
+      type.nil? || holds_interface?(type)
+    rescue RBS::ParsingError
+      true
+    end
+    private_class_method :interface?
+
+    # `Order & _Unsaved` is an Order, so the interface takes nothing away
+    # there. `Object & _Reads` still names no class to speak of.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def self.holds_interface?(type)
+      return true if type.is_a?(RBS::Types::Interface)
+      if type.is_a?(RBS::Types::Intersection)
+        named = type.types.select { _1.is_a?(RBS::Types::ClassInstance) && !%w[Object BasicObject Kernel].include?(_1.name.name.to_s) }
+        return named.all? { holds_interface?(_1) } unless named.empty?
+      end
+
+      type.each_type.any? { holds_interface?(_1) }
+    end
+    private_class_method :holds_interface?
+
+    # Rounded down, so 100 means every place.
     # @rbs rows: Array[Hash[String, Integer]]
     #: (Array[Hash[String, Integer]]) -> Hash[String, untyped]
     def self.share(rows)
       typed = rows.sum { _1.fetch("typed") }
       total = rows.sum { _1.values.sum }
-      { "typed" => typed, "total" => total, "percentage" => total.zero? ? nil : Stats.percent(typed, total) }
+      { "typed" => typed, "total" => total, "percentage" => total.zero? ? nil : typed * 10_000 / total / 100.0 }
     end
     private_class_method :share
 
