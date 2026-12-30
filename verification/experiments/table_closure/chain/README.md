@@ -9970,3 +9970,24 @@ that proof. The score moved from 263 to 264 (217 symbolic) on 390
 decisions including four definition assumptions. Strictly finite
 receivers stayed at 22 of 898. The remaining gap to the relaxed 472
 is 208. Next compare external inputs (431 ceiling) with binding (384).
+
+### External calls (round 6)
+
+Run product_external.rb with the same four tuples as product_origins.rb.
+Keep original edges for all other exits and gate obligations. Resolve
+direct calls by expression position, and retry external roots through
+the complete chain. Require stable dispatch before accepting a pinned
+library method. A paid terminal return variable is transferable but
+does not permit dispatch. A proposed generated reader bound must be
+paid through its external leaf and must cover every return, including
+nil where applicable. No scored proof used that proposed bound.
+
+Of 166 rows, 123 chains stopped at the root (118) or first send (5).
+Of 43 direct rows, 40 lacked a verified call result and one lacked
+a reachable expression. Two gained conditional proofs. One requires
+a slot and dispatch review plus a signature, the other an external
+return decision. Withdrawing any of those payments breaks the
+corresponding proof. The score is 266 of 1235 on 393 decisions,
+including 219 symbolic results. The relaxed ceiling was 431.
+The next two relaxed bounds are 386 for argument binding and 368
+for parameters lacking visible callers. Both require input coverage.

@@ -10,7 +10,7 @@ module Chain
       result = super
       @locations_by_edge ||= {}.compare_by_identity
       graph.rows.fetch(target,[]).drop(first).each do |e|
-        next unless expr && ProductOpportunities::GROUPS[:expression_flow].include?(e.stop)
+        next unless expr && (ProductOpportunities::GROUPS[:expression_flow] + %i[external_call external_constructor]).include?(e.stop)
         @locations_by_edge[e] ||= [key,expr.type,expr.location.start_offset,expr.location.end_offset]
       end
       result
