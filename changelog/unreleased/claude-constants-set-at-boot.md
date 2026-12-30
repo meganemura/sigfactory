@@ -1,0 +1,1 @@
+- `sigfactory check` no longer reports a constant that a gem sets while the app boots, as one that reads settings from files does with `Object.const_set("Settings", settings)`. The booted app holds it, so it is written with the type `untyped`. A constant the app does not hold is reported as before.

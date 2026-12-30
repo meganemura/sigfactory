@@ -3201,6 +3201,19 @@ module Sigfactory
       # : () -> Array[String]
       def values: () -> Array[String]
 
+      # The constants at the top, among the first names of the paths given,
+      # that a gem of the app gave a value that is not a class or module, as
+      # a gem that reads settings from files does with
+      # `Object.const_set(name, settings)` while the app boots. No text says
+      # the name, so only the booted app can. A constant that Ruby, or the
+      # file that started this process, set is left out: APP_PATH is there
+      # under bin/rails alone. So is one that is not loaded yet, since asking
+      # for it would run its file, and the old name of a constant with a new
+      # one, which untyped_constants holds.
+      # @rbs paths: Array[String]
+      # : (Array[String]) -> Array[String]
+      def library_values: (Array[String]) -> Array[String]
+
       # The classes whose value a literal, or a call on one, writes.
       PLAIN: Array[Class]
 

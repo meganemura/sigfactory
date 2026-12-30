@@ -7047,12 +7047,14 @@ module Sigfactory
         "::#{name}: untyped\n"
       end
 
-      # The constants the app's code sets at the top to a value that is not
-      # a class or a module. Running the code gives the value, so each is
-      # untyped, as a constant in one of the app's classes is.
+      # The constants the app's code, or a gem while the app boots, sets at
+      # the top to a value that is not a class or a module. Running the code
+      # gives the value, so each is untyped, as a constant in one of the app's
+      # classes is. A file that the boot does not load may write a class of
+      # the name, and RBS takes one declaration alone.
       #: () -> String?
       def top_constants
-        names = @facts.constants.select { _1.match?(CONSTANT_PATH) && !_1.include?("::") && !@declared.member?("Object", :constant, _1) }
+        names = @facts.constants.select { _1.match?(CONSTANT_PATH) && !_1.include?("::") && !known?(_1) && !@declared.member?("Object", :constant, _1) }
         names.empty? ? nil : names.map { "::#{_1}: untyped\n" }.join
       end
 
