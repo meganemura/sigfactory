@@ -567,7 +567,8 @@ class InterfacesShopTest < Minitest::Test
                     "app/models/greeting_start.rb:4:40: [error] Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name`",
                     "app/models/greeting_start.rb:18:18: [error] `Greeting#shown` takes no such call: `person` has to be a value that answers `name`, and `shoe_size` too when `full` is true",
                     "app/models/greeting_start.rb:24:39: [error] Cannot pass `Order` as `person`: `Greeting#guess` needs a value that answers `name`"], lines(after)
-      assert_equal before.lines.sort, (after.lines - lines(after).map { "#{_1}\n" }).sort
+      counted = ->(printed) { printed.reject { _1.start_with?("Needs review") }.sort }
+      assert_equal counted.(before.lines), counted.(after.lines - lines(after).map { "#{_1}\n" })
 
       # The checker by itself reads what is written in the same way.
       itself = Sigfactory::Project.open(dir)

@@ -21,7 +21,7 @@ The examples are from the invented shop.
 ## The three levels of a finding
 
 A person decides whether a finding is real or false. A level is what sigfactory can say before that: how far to trust the finding.
-`check` does not print the levels yet.
+`check` prints the last two ([likely and needs review](../commands/README.md#likely-and-needs-review)). It does not print a finding as confirmed yet.
 
 | Term | Japanese | Meaning |
 | --- | --- | --- |

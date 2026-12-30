@@ -79,18 +79,21 @@ module Sigfactory
       "#{row} (#{later.size} later #{later.size == 1 ? "read" : "reads"} at #{later.map(&:line).join(", ")})"
     end
 
+    # The rows of the printed findings, each with the kind that the block
+    # gives, nil for none. A later read of a value has the kind of its first.
     # @rbs printed: Array[Diagnostic]
-    #: (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
+    #: (Array[Diagnostic]) { (Diagnostic) -> String? } -> Array[Hash[Symbol, untyped]]
     def entries(printed)
       visible = printed.map(&:object_id).to_set
       @rows.filter_map do |row|
         reads = group(row)
         first = reads.fetch(0)
         next unless visible.include?(first.object_id)
-        next row.to_h if reads.one?
+        likely = { likely: yield(first) } #: Hash[Symbol, untyped]
+        next row.to_h.merge(likely) if reads.one?
 
         id = "#{first.path}:#{first.line}:#{first.column}"
-        row.to_h.merge(first.equal?(row) ? { finding_id: id } : { folded_into: id })
+        row.to_h.merge(likely, first.equal?(row) ? { finding_id: id } : { folded_into: id })
       end
     end
   end

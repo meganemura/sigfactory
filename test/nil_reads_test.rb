@@ -25,7 +25,7 @@ class NilReadsTest < Minitest::Test
       args = ["check", "--no-baseline", path]
       status, out, err = Shop.sigfactory(dir, *args)
       assert_equal 1, status, err
-      assert_equal 1, out.lines.size, err + out
+      assert_equal 2, out.lines.size, err + out
       assert_match(/1 later read at 5/, out)
       _, json, = Shop.sigfactory(dir, *args, "--format", "json")
       first, later = json.lines.map { JSON.parse(_1) }
@@ -77,9 +77,9 @@ class NilReadsTest < Minitest::Test
     assert_equal [3, 4, 5, 8, 14, 15], reads.firsts.map(&:line)
     assert_equal 6, Sigfactory::Baseline.of(reads.firsts).size
     assert_match(/1 later read at 6/, reads.line(rows.first))
-    json = reads.entries(reads.firsts)
+    json = reads.entries(reads.firsts) { |_| nil }
     assert_equal rows.map(&:line), json.map { _1.fetch(:line) }
     assert_equal json.first.fetch(:finding_id), json[3].fetch(:folded_into)
-    assert_empty reads.entries([])
+    assert_empty reads.entries([]) { |_| nil }
   end
 end

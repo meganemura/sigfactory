@@ -46,11 +46,11 @@ class CollectedShopTest < Minitest::Test
   def test_check_names_each_planted_mistake_as_it_does_with_no_collection
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
-      assert_equal [1, STEEP, "2 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [1, Shop.review(STEEP), "2 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), ShopDiagnostics::PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), ShopDiagnostics::PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "7 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, Shop.review(<<~TEXT), "7 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ShopDiagnostics::ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -87,7 +87,7 @@ class CollectedShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
       [*Shop::Collection::FILES, ".gem_rbs_collection"].each { FileUtils.rm_f(File.join(dir, _1)) }
-      assert_equal [1, ShopDiagnostics::STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, Shop.review(ShopDiagnostics::STEEP), "1 diagnostic\n"], Shop.sigfactory(dir, "check")
       signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
       assert_equal signatures.call(Shop::DIR), signatures.call(dir)
       assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))

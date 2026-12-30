@@ -141,10 +141,10 @@ class CLITest < Minitest::Test
       public_initialize = File.read(signature).sub("  def initialize:", "  public def initialize:")
       denied = "sig/checkout.rbs:4:2: [error] The signature declares Checkout#initialize public, but the app's Checkout#initialize is private\n"
       File.write(signature, public_initialize.sub("-> Order\n", "-> Nope\n"))
-      assert_equal [1, "#{denied}sig/checkout.rbs:5:60: [error] Cannot find type `Nope`\n", "2 diagnostics\n"],
+      assert_equal [1, Shop.review("#{denied}sig/checkout.rbs:5:60: [error] Cannot find type `Nope`\n"), "2 diagnostics\n"],
                    Shop.sigfactory(dir, "check", "--no-baseline", "sig/checkout.rbs")
       File.write(signature, public_initialize.sub("  @customer: Customer\n", "  def largest: () -> Nope\n").sub("  def largest: () -> Money?\n", ""))
-      assert_equal [1, "sig/checkout.rbs:2:21: [error] Cannot find type `Nope`\n#{denied}", "2 diagnostics\n"],
+      assert_equal [1, Shop.review("sig/checkout.rbs:2:21: [error] Cannot find type `Nope`\n#{denied}"), "2 diagnostics\n"],
                    Shop.sigfactory(dir, "check", "--no-baseline", "sig/checkout.rbs")
     end
   end

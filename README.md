@@ -90,9 +90,11 @@ end
 The generated signature is `%a{pure} def last_order: () -> ::Order?`. The `?` allows `nil`. Here is the finding for this line from `bundle exec sigfactory check`.
 
 ```
-app/services/receipt.rb:4:24: [error]
-Type `(::Order | nil)` does not have method `total`
+Needs review (1): findings of these kinds can be wrong.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
 ```
+
+It stands under [Needs review](docs/commands/README.md#likely-and-needs-review) because every customer in your data may have an order, which no code shows.
 
 If a missing order should give you no amount, write `customer.last_order&.total`. This clears the finding. Calls on `untyped` values go unchecked. [The last line](docs/commands/README.md#what-the-last-line-says) tells you how much type information is available.
 

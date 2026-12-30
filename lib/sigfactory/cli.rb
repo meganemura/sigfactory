@@ -34,6 +34,7 @@ require_relative "test_helper_self"
 require_relative "init"
 require_relative "init_progress"
 require_relative "refusals/joined_tables"
+require_relative "refusals/likely"
 require_relative "refusals/old_migrations"
 require_relative "class_checks"
 require_relative "literal_constants"
@@ -869,7 +870,7 @@ module Sigfactory
       reads = NilReads.new(explained(project, checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = without_old_migrations(reads.firsts, paths)
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
-      report(result, json: json, shelf: !shelf.nil?, reads: reads)
+      report(result, json: json, shelf: !shelf.nil?, facts: facts, reads: reads)
       # A run on named files, as an editor makes one, asks about those alone.
       say_migrations(json || !paths.empty? ? [] : result.printed)
       unless json
@@ -899,7 +900,7 @@ module Sigfactory
       end
       wrote, result = shelve(project, facts, denied, unsaved)
       @err.puts "sigfactory: #{wrote ? "wrote #{Workspace::BASELINE}" : "#{Workspace::BASELINE} is up to date"}"
-      report(result, json: false, shelf: true)
+      report(result, json: false, shelf: true, facts: facts)
       say_migrations(result.printed)
       say_types(project, facts)
       0
@@ -953,17 +954,24 @@ module Sigfactory
     end
 
     # Prints a check's diagnostics, then on stderr a stale shelf and the
-    # count.
+    # count. The ones of a kind that no graded app had a wrong finding of come
+    # first, under the count that says so (Likely). All of them fail the run:
+    # a misspelled column is among the others. A plain project is not split,
+    # since the grades are of Rails apps.
     # @rbs result: Baseline::Result
     # @rbs json: bool
     # @rbs shelf: bool
+    # @rbs facts: Facts
     # @rbs reads: NilReads?
-    #: (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
-    def report(result, json:, shelf:, reads: nil)
+    #: (Baseline::Result, json: bool, shelf: bool, facts: Facts, ?reads: NilReads?) -> void
+    def report(result, json:, shelf:, facts:, reads: nil)
+      kind = ->(row) { Likely.kind(row, facts) } #: ^(Diagnostic) -> Likely::Kind?
       if json && reads
-        reads.entries(result.printed).each { @out.puts JSON.generate(_1) }
+        reads.entries(result.printed) { |row| kind.call(row)&.name }.each { @out.puts JSON.generate(_1) }
       else
-        result.printed.each { @out.puts(reads ? reads.line(_1) : _1.to_s) }
+        line = ->(row) { reads ? reads.line(row) : row.to_s } #: ^(Diagnostic) -> String
+        rows = facts.read_from == "text" ? result.printed.map(&line) : Likely.lines(result.printed, kind, &line)
+        rows.each { @out.puts _1 }
       end
       # Written out first, so where both go to one place the count follows
       # the diagnostics it counts.
@@ -1084,13 +1092,13 @@ module Sigfactory
       elsif (shelf = @workspace.baseline)
         @out.puts "#{Workspace::BASELINE} is already there"
         result = shelf.apply(without_old_migrations(NilReads.new(diagnose(project, facts, denied, unsaved, [], untyped: true)).firsts))
-        report(result, json: false, shelf: true)
+        report(result, json: false, shelf: true, facts: facts)
         say_migrations(result.printed)
         say_types(project, facts)
       else
         _, result = shelve(project, facts, denied, unsaved)
         @out.puts "wrote #{Workspace::BASELINE}"
-        report(result, json: false, shelf: true)
+        report(result, json: false, shelf: true, facts: facts)
         say_migrations(result.printed)
         say_types(project, facts)
       end

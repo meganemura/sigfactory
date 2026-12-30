@@ -2136,6 +2136,34 @@ module Sigfactory
     # : (String, String, String) -> bool
     def self.external_action?: (String, String, String) -> bool
 
+    # What of a controller stands between a route and Rails' own answer to it,
+    # where the app writes the method itself.
+    ANSWERING: Array[Symbol]
+
+    MAKING: Array[Symbol]
+
+    # Whether a file of the app defines one of the methods anywhere among the
+    # ancestors of the class.
+    # @rbs klass: Class
+    # @rbs names: Array[Symbol]
+    # @rbs root: String
+    # : (Class, Array[Symbol], String) -> bool
+    def self.writes?: (Class, Array[Symbol], String) -> bool
+
+    # What Rails itself runs for an action. An action may be a template alone,
+    # so a missing method is no fault by itself. The asked object never ran
+    # initialize, so the app's set-up does not run here, and nil says that it
+    # may matter: the app writes a method on the way, also one that another
+    # body calls with super, or the controller has a folder of templates that
+    # is no gem's and that the inputs do not watch, so the answer could change
+    # with no new read. The inputs do not look behind a link, and Action View
+    # does, so a folder that is a link or holds one counts as unwatched.
+    # @rbs root: String
+    # @rbs owner: String
+    # @rbs action: String
+    # : (String, String, String) -> String?
+    def self.route_answer: (String, String, String) -> String?
+
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String
@@ -2389,6 +2417,11 @@ module Sigfactory
     # @rbs root: String
     # : (String) -> Array[Hash[Symbol, untyped]]
     def self.controllers: (String) -> Array[Hash[Symbol, untyped]]
+
+    # The folders that hold the installed gems. A file there changes only with
+    # the lock.
+    # : () -> Array[String]
+    def self.gem_roots: () -> Array[String]
 
     # The directories, relative to the root, that Action View finds the
     # app's templates in, there or not yet: the view paths of controllers and mailers that

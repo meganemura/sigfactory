@@ -413,7 +413,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 149,
+        sigfactory: 150,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -5367,6 +5367,63 @@ def self.check_scripts = @check_scripts
       !!file && !place([file, 1], root)
     end
 
+    # What of a controller stands between a route and Rails' own answer to it,
+    # where the app writes the method itself.
+    ANSWERING = %i[initialize dispatch process _find_action_name method_for_action _prefixes lookup_context details_for_lookup].freeze #: Array[Symbol]
+    MAKING = %i[new dispatch].freeze #: Array[Symbol]
+
+    # Whether a file of the app defines one of the methods anywhere among the
+    # ancestors of the class.
+    # @rbs klass: Class
+    # @rbs names: Array[Symbol]
+    # @rbs root: String
+    #: (Class, Array[Symbol], String) -> bool
+    def self.writes?(klass, names, root)
+      Reflect.ask(klass, :ancestors).any? do |above|
+        names.any? do |name|
+          next unless Reflect.ask(above, :method_defined?, name, false) || Reflect.ask(above, :private_method_defined?, name, false)
+
+          place(Reflect.ask(above, :instance_method, name).source_location, root)
+        end
+      end
+    end
+
+    # What Rails itself runs for an action. An action may be a template alone,
+    # so a missing method is no fault by itself. The asked object never ran
+    # initialize, so the app's set-up does not run here, and nil says that it
+    # may matter: the app writes a method on the way, also one that another
+    # body calls with super, or the controller has a folder of templates that
+    # is no gem's and that the inputs do not watch, so the answer could change
+    # with no new read. The inputs do not look behind a link, and Action View
+    # does, so a folder that is a link or holds one counts as unwatched.
+    # @rbs root: String
+    # @rbs owner: String
+    # @rbs action: String
+    #: (String, String, String) -> String?
+    def self.route_answer(root, owner, action)
+      name = owner #: untyped
+      klass = name.safe_constantize #: untyped
+      return unless defined?(ActionController::Metal) && klass.is_a?(Class) && klass < ActionController::Metal
+      return if writes?(klass, ANSWERING, root) || writes?(klass.singleton_class, MAKING, root)
+
+      watched = view_roots(root).map { File.join(root, _1) }
+      gems = gem_roots
+      asked = klass #: untyped
+      folders = asked.respond_to?(:view_paths) ? asked.view_paths.map(&:to_s) : [] #: Array[String]
+      return unless folders.all? do |folder|
+        real = real(folder) || folder
+        gems.any? { real.start_with?("#{_1}/") } || (watched.include?(folder) && Dir.glob("**/*", base: folder).none? { File.symlink?(File.join(folder, _1)) })
+      end
+
+      case klass.allocate.send(:method_for_action, action)
+      when nil then "none"
+      when action then "method"
+      when "default_render" then "template"
+      end
+    rescue StandardError, ScriptError
+      nil
+    end
+
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String
@@ -5407,7 +5464,7 @@ def self.check_scripts = @check_scripts
                    "a library supplies the controller and action"
                  end
         lines = location ? File.foreach(File.join(root, location.fetch(:path))).count : 0
-        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason: }
+        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason:, answer: (route_answer(root, owner, action) unless reason) }
       end
       found
     end
@@ -5542,7 +5599,7 @@ def self.check_scripts = @check_scripts
     # @rbs patterns: Array[String]
     #: (String, Array[String]) -> Array[String]
     def self.required(root, patterns)
-      gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+      gems = gem_roots
       $LOADED_FEATURES.filter_map do |feature|
         path = real(feature)
         next unless path&.start_with?("#{root}/") && gems.none? { path.start_with?("#{_1}/") }
@@ -5562,7 +5619,7 @@ def self.check_scripts = @check_scripts
     # @rbs root: String
     #: (String) -> Array[String]
     def self.autoload_roots(root)
-      gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+      gems = gem_roots
       dirs = Rails.autoloaders.flat_map(&:dirs).filter_map { real(_1) } #: Array[String]
       dirs.filter_map do |dir|
         next unless dir.start_with?("#{root}/")
@@ -6002,6 +6059,11 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # The folders that hold the installed gems. A file there changes only with
+    # the lock.
+    #: () -> Array[String]
+    def self.gem_roots = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+
     # The directories, relative to the root, that Action View finds the
     # app's templates in, there or not yet: the view paths of controllers and mailers that
     # are inside the root and not a gem's.
@@ -6013,7 +6075,7 @@ def self.check_scripts = @check_scripts
       # load it, and loading runs load hooks that the facts record. A path
       # with no folder yet is among them, so the first template there reads
       # the app again.
-      gems = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler))].compact.filter_map { real(_1) }
+      gems = gem_roots
       dirs = Rails.application.config.paths["app/views"].expanded.map { real(_1) || File.expand_path(_1) } #: Array[String]
       dirs.filter_map do |dir|
         next unless dir.start_with?("#{root}/")

@@ -119,9 +119,12 @@ end
 生成された型は `%a{pure} def last_order: () -> ::Order?` です。`?` は `nil` も返るという意味です。`bundle exec sigfactory check` の出力から、この行の指摘を抜き出しました。
 
 ```
-app/services/receipt.rb:4:24: [error]
-Type `(::Order | nil)` does not have method `total`
+Needs review (1): findings of these kinds can be wrong.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
 ```
+
+この指摘は[要確認](docs/commands/README.ja.md#ほぼ確実と要確認)に入ります。
+どのお客さんにも注文があるアプリかもしれず、コードからは分からないためです。
 
 注文がないときに金額も `nil` でよければ、`customer.last_order&.total` と書きます。これでこの指摘は消えます。`untyped` の値への呼び出しは検査されません。[出力の最後の行](docs/commands/README.ja.md#最後の行の読み方)で型が分かった範囲を確認できます。
 

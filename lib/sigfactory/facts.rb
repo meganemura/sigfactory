@@ -104,16 +104,22 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 149 #: Integer
+    FORMAT = 150 #: Integer
+
+    # What Rails runs for the action of a route: a method of the controller, a
+    # template with no method, or neither.
+    ANSWERS = %w[method template none].freeze #: Array[String]
 
     # A route either names a call at its source line or says why it cannot.
+    # answer is one of ANSWERS, or nil where the booted app could not say.
     Route = Data.define(
       :lines, #: Integer
       :path, #: String?
       :line, #: Integer?
       :controller, #: String
       :action, #: String
-      :reason #: String?
+      :reason, #: String?
+      :answer #: String?
     )
 
     # How the facts were read: by booting the app, or from the text alone.
@@ -1810,7 +1816,10 @@ end
         unless reason || (path && line && line.between?(1, lines) && controller.match?(/\A(?:::[A-Z]\w*)+\z/) && action.match?(/\A[a-zA-Z_]\w*[!?]?\z/))
           raise Invalid, "#{@at}: a route needs a call at a source line or a reason"
         end
-        Route.new(lines:, path:, line:, controller:, action:, reason:)
+        answer = optional("answer", String)
+        raise Invalid, "#{@at}: a route's answer is one of #{ANSWERS.join(", ")}" unless answer.nil? || ANSWERS.include?(answer)
+
+        Route.new(lines:, path:, line:, controller:, action:, reason:, answer:)
       end
 
       #: () -> Controller

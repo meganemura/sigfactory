@@ -61,7 +61,7 @@ class HelperSelfTest < Minitest::Test
   end
 
   def test_a_name_from_outside_the_ruby_of_the_app_may_reach_the_class
-    route = Sigfactory::Facts::Route.new(lines: 1, path: "config/routes.rb", line: 1, controller: "::OrdersController", action: "price_tag", reason: nil)
+    route = Sigfactory::Facts::Route.new(lines: 1, path: "config/routes.rb", line: 1, controller: "::OrdersController", action: "price_tag", reason: nil, answer: "method")
     assert_equal({ "price_tag" => BOTH }, selves(routes: [route]))
     assert_equal({ "price_tag" => BOTH }, selves(routes: [route.with(action: "show", reason: "the action is not fixed")]))
     assert_equal({ "price_tag" => VIEW }, selves(routes: [route.with(action: "show")]))

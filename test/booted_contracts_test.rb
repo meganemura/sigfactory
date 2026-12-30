@@ -1060,7 +1060,7 @@ end
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/pickup_times.rb")
       assert_equal 1, status
-      assert_equal <<~TEXT, out
+      assert_equal Shop.review(<<~TEXT), out
         app/services/pickup_times.rb:10:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `no_such_thing`
         app/services/pickup_times.rb:11:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `mnday?`
         app/services/pickup_times.rb:12:4: [error] Type `::ActiveSupport::TimeWithZone` does not have method `beginning_of_dy`

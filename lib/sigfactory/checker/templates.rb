@@ -99,11 +99,12 @@ module Sigfactory
     # file under app and keep the source path for the folder and reports.
     ROUTES = "app/__sigfactory_routes__/" #: String
 
-    # Several verbs or actions may come from the same resources line.
+    # Several verbs or actions may come from the same resources line. An action
+    # that is a template alone calls no method.
     # @rbs facts: Facts
     #: (Facts) -> Array[Read]
     def self.routes(facts)
-      facts.routes.reject(&:reason).group_by(&:path).filter_map do |path, routes|
+      facts.routes.reject { _1.reason || _1.answer == "template" }.group_by(&:path).filter_map do |path, routes|
         next unless path
 
         lines = Array.new(routes.fetch(0).lines) { [] } #: Array[Array[String]]

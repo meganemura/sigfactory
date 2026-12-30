@@ -535,7 +535,7 @@ class SignaturesPropertyTest < Minitest::Test
       lines = tc.draw(integers(min_value: 1, max_value: 10))
       slots = tc.draw(arrays(integers(min_value: 1, max_value: lines), min_size: 1, max_size: 15))
       routes = slots.map do |line|
-        Sigfactory::Facts::Route.new(path: "config/routes.rb", controller: "::OrdersController", action: "show", line:, lines:, reason: nil)
+        Sigfactory::Facts::Route.new(path: "config/routes.rb", controller: "::OrdersController", action: "show", line:, lines:, reason: nil, answer: "method")
       end
       read = Sigfactory::Templates.routes(Shop.facts.with(routes:)).fetch(0)
       assert_equal lines, read.text.lines.size

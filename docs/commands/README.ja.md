@@ -150,6 +150,53 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
 指摘が 0 件なら終了コード 0、1 件以上なら 1 で終了します。
 `PATH` を指定すると、そのファイルだけを検査します。
 
+### ほぼ確実と要確認
+
+型チェッカーは、型だけでは否定できないことをすべて報告します。
+その中には正しいコードも含まれます。
+たとえば、型の上では `nil` かもしれないのに、その行が動くときには必ず値がある場合です。
+そこで `check` は、ほぼ確実な指摘を種類ごとに先に表示し、残りを別の見出しの下に並べます。
+
+```
+Likely (1): a route to an action that its controller does not have. 329 graded in 6 real apps, none wrong.
+config/routes.rb:2:0: [error] Type `::OrdersController` does not have method `edit`
+
+Needs review (2): findings of these kinds can be wrong.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
+app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
+```
+
+「ほぼ確実」の根拠は件数で、証明ではありません。
+8 つの Rails アプリで `check` を動かし、テスト以外の指摘を 1 件ずつ、周りのコードと一緒に読みました。
+そのうち 4 つは、規則を作るときに使っていないアプリです。
+どちらの 4 つでも誤報が 1 件もなかった種類だけを、ほぼ確実とします。
+どこかのアプリで誤報が見つかれば、その種類は外します。
+見つけたら報告してください。
+
+| `likely` | 種類 | 判定した件数 | アプリ | 誤報 |
+| --- | --- | --- | --- | --- |
+| `missing_action` | ルートの行き先のアクションに、コントローラーのメソッドもテンプレートも `action_missing` もない。そのアドレスはエラーか 404 を返す。要らないアクションは `only:` か `except:` で外せる | 329 | 6 | 0 |
+| `deprecated_method` | シグネチャが非推奨とするメソッドを呼んでいる | 4 | 3 | 0 |
+
+329 件のうち 282 件は 1 つのアプリのものです。
+4 件は少ないので、出力にも `(a small number)` と付きます。
+コントローラーが `initialize` や `process` を自分で書いている場合や、アプリの設定にないフォルダのテンプレートを使う場合、そのルートは要確認に入ります。
+Rails がそのまま応答することもあるからです。
+非推奨の定数は要確認に入ります。
+Ruby のシグネチャは `DateTime` を非推奨としますが、Rails の `DateTime.current` は正しいコードだからです。
+
+要確認の指摘も読んでください。
+カラム名の間違いなど、正当な指摘が多く含まれます。
+
+- 終了コードは 2 つを区別しません。
+  表示した指摘が 1 件でもあれば 1 です。
+- `--json` では、各指摘に `likely` が付きます。
+  値は表の語か `null` です。
+  並びはファイルの順のままです。
+- `test/` と `spec/` の指摘は数えていないので、いつも要確認に入ります。
+- gem などの Rails アプリでないプロジェクトでは、これまでどおり 1 つの一覧で表示します。
+  数えたのが Rails アプリの指摘だからです。
+
 ### ベースラインの扱い
 
 `.sigfactory/baseline.json` がある場合、ベースラインに含まれる指摘を非表示にし、非表示にした件数を併記します（例: `3 diagnostics (84 in the baseline)`）。
@@ -266,7 +313,7 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
   ただし、`untyped` なレシーバへの呼び出しは導入直後のアプリに何百件もあるため除外します。
 - `--json`
   テキスト出力と同じ指摘を 1 件ずつ JSON オブジェクトで出力します。
-  `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた指摘には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
+  `path`、`line`、`column`、`severity`、`id`、`message`、[`likely`](#ほぼ確実と要確認) を含み、sigfactory が書き換えた指摘には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
   CI 向けのオプションです。
