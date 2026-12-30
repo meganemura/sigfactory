@@ -1,0 +1,37 @@
+# Do the written types hold when the app runs?
+
+This counts, over every place that `sigfactory stats` counts, whether the values of a run are of the type written there.
+A place is one method result, one parameter, or one instance variable of the app's own code.
+It checks the types and never makes one: a value that was seen says nothing of the ones that were not.
+
+| Count | Meaning |
+|---|---|
+| held | values came, and each was of the type |
+| partly | each was, as far as it could be asked: `untyped` inside, an empty list, a class that only RBS has |
+| broke | a real value was not of the type |
+| fake | only objects that the tests make for themselves (mocks, classes defined under `test/`) were not |
+| open | what came settles nothing: a nil that may be the parameter's default, a call left by a raise |
+| unreached | no value came, so nothing is known |
+
+An unreached place is never counted as right.
+Types that sigfactory derived and types written by hand, under `sig/hand`, are counted apart, and so are classes, interfaces, `void`, and `untyped`.
+For an interface, a value has to answer each of its methods.
+The rows named `beside` are defs that `stats` does not count, such as the ones in a concern's `class_methods` block.
+The last line counts unions with a member that no value was of. Such a type may be too wide, or the tests may not try that case, so it is no error.
+
+What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range; the values a block is given; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
+A method that a caller leaves by `throw`, or by `break` in the caller's block, looks as if it gave nil, so read such a finding by hand.
+
+Run an approved app only, on a copy, in the isolation that [the approved apps](../APPROVED_APPS.md) ask for.
+In the copy, after `sigfactory rbs`:
+
+```console
+$ bundle exec ruby verification/targets/held_types/plan.rb APP plan.json
+$ HELD_PLAN=plan.json HELD_OUT=/tmp/tally bundle exec ruby -r./verification/targets/held_types/watch.rb bin/rails test
+$ ruby verification/targets/held_types/report.rb plan.json /tmp/tally --places places.tsv
+```
+
+`report.rb` prints totals alone. `places.tsv` names code, so for a real app it stays private.
+
+To see that the watcher finds wrong types, write the plan with `HELD_SPOIL=1`, which puts a wrong type at every place, and run the tests again: each place that a value settles has to count as `broke`.
+`held_types_test.rb` does the same with single wrong types in an invented class.

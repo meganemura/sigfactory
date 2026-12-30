@@ -1,0 +1,372 @@
+# frozen_string_literal: true
+
+# Loaded with -r into the run of an app's tests. It holds each value that
+# reaches a place of the plan (plan.rb) to the type written there and counts,
+# place by place, what kept the type and what broke it. It only reads: it
+# calls no method of the app but `respond_to?`, for a type that is an interface,
+# and never raises into the run.
+#
+# One trace of all calls, filtered by path, and not one trace a method: a
+# method that is defined late or again needs no second look that way.
+# The app's own bundle first, so that no other json is loaded ahead of it.
+require "bundler/setup" if ENV["BUNDLE_GEMFILE"]
+require "json"
+
+module HeldTypes
+  PLAN = JSON.parse(File.read(ENV.fetch("HELD_PLAN")))
+  OUT = ENV.fetch("HELD_OUT")
+  ROOT = File.join(PLAN.fetch("root"), "")
+  INTERFACES = PLAN.fetch("interfaces").transform_values { _1&.map(&:to_sym) }
+  ABOVE = PLAN.fetch("above")
+  ROWS = PLAN.fetch("places").to_h { [_1.fetch("id"), _1] }
+  # How many elements of a collection are looked at.
+  LOOK = 50
+
+  CLASS = Kernel.instance_method(:class)
+  NAME = Module.instance_method(:name)
+  IS = Module.instance_method(:===)
+  RESPOND = Kernel.instance_method(:respond_to?)
+  IVAR = Kernel.instance_method(:instance_variable_get)
+  HAS = Kernel.instance_method(:instance_variable_defined?)
+  SIZE = Array.instance_method(:size)
+  AT = Array.instance_method(:[])
+
+  # Whether a value is of a type: :yes, :no, or :part where what could be
+  # asked holds and something was left open (`untyped` inside, an empty list,
+  # a class that only RBS has).
+  module Judge
+    WORST = { yes: 0, part: 1, no: 2 }.freeze
+    @consts = {}
+
+    class << self
+      def ask(value, type, me)
+        case type[0]
+        when "top" then :yes
+        when "any" then :part
+        when "bot" then :no
+        when "nil" then yes(nil.equal?(value))
+        when "bool" then yes(true.equal?(value) || false.equal?(value))
+        when "self" then yes(IS.bind_call(CLASS.bind_call(me), value) || (Module === me && Module === value && value <= me ? true : false))
+        when "or" then type[1].map { ask(value, _1, me) }.min_by { WORST[_1] }
+        when "and" then all(type[1].map { ask(value, _1, me) })
+        when "literal" then yes(CLASS.bind_call(value).name == type[1] && value.to_s == type[2])
+        when "proc" then IS.bind_call(Proc, value) ? :part : :no
+        when "tuple" then IS.bind_call(Array, value) && SIZE.bind_call(value) == type[1].size ? all(type[1].each_with_index.map { |t, i| ask(AT.bind_call(value, i), t, me) }) : :no
+        when "record" then record(value, type[1], me)
+        when "interface" then interface(value, type[1])
+        when "singleton" then singleton(value, type[1])
+        when "class" then instance(value, type[1], type[2], me)
+        end
+      end
+
+      # The class a name stands for now; :late for one that is not loaded, so
+      # that no value is of it, and nil for one that is in RBS alone.
+      def const(name)
+        found = @consts[name]
+        return found if found
+
+        scope = Object
+        name.delete_prefix("::").split("::").each do |part|
+          return nil unless Module === scope && scope.const_defined?(part, scope.equal?(Object))
+          return :late if scope.autoload?(part, false)
+
+          scope = scope.const_get(part, scope.equal?(Object))
+        end
+        Module === scope ? @consts[name] = scope : nil
+      rescue NameError
+        nil
+      end
+
+      private
+
+      def yes(held) = held ? :yes : :no
+      def all(parts) = parts.max_by { WORST[_1] } || :yes
+
+      def record(value, fields, me)
+        return :no unless IS.bind_call(Hash, value)
+
+        all(fields.map do |kind, name, type, required|
+          key = kind == "Symbol" ? name.to_sym : (kind == "Integer" ? name.to_i : name)
+          next required ? :no : :yes unless value.key?(key)
+
+          ask(value.fetch(key), type, me)
+        end)
+      end
+
+      def interface(value, name)
+        names = INTERFACES[name] or return :part
+        return :part if IS.bind_call(BasicObject, value) && !IS.bind_call(Kernel, value)
+
+        yes(names.all? { value.respond_to?(_1) })
+      end
+
+      def singleton(value, name)
+        return :no unless Module === value
+
+        klass = const(name)
+        klass.nil? ? :part : yes(klass != :late && value <= klass)
+      end
+
+      def instance(value, name, args, me)
+        klass = const(name)
+        return :no if klass == :late
+        if klass.nil?
+          above = ABOVE.fetch(name, []).filter_map { const(_1) }.first
+          return above.nil? || above == :late || IS.bind_call(above, value) ? :part : :no
+        end
+        return :no unless IS.bind_call(klass, value)
+        return :yes if args.empty?
+
+        elements(value, klass, args, me)
+      end
+
+      # What a list, a set, a hash or a range holds. Any other generic object
+      # is not asked: an enumerator would run its block.
+      def elements(value, klass, args, me)
+        if klass.equal?(Array) || (defined?(Set) && klass.equal?(Set))
+          list = klass.equal?(Array) ? value : value.to_a
+          size = SIZE.bind_call(list)
+          return :part if size.zero?
+
+          step = size > LOOK ? size.fdiv(LOOK) : 1
+          all(Array.new([size, LOOK].min) { ask(AT.bind_call(list, (_1 * step).floor), args[0], me) })
+        elsif klass.equal?(Hash)
+          pairs = []
+          value.each_pair { |key, held| pairs << ask(key, args[0], me) << ask(held, args[1], me); break if pairs.size >= LOOK * 2 }
+          pairs.empty? ? :part : all(pairs)
+        elsif klass.equal?(Range)
+          all([value.begin, value.end].map { ask(_1, args[0], me) })
+        else
+          :part
+        end
+      end
+    end
+  end
+
+  # What one process saw. A place's row: calls that kept the type in full
+  # and in part, the ones that broke it by the shape of the value, and
+  # which members of its union some value was of.
+  module Tally
+    @pid = nil
+    class << self
+      attr_accessor :test
+
+      def rows
+        return @rows if @pid == Process.pid
+
+        # A forked worker starts with none of what its parent counted.
+        @pid = Process.pid
+        @tests = 0
+        @missing = Hash.new(0)
+        @trouble = Hash.new(0)
+        at_exit { write }
+        @rows = {}
+      end
+
+      def row(id) = rows[id] ||= { "yes" => 0, "part" => 0, "left" => 0, "tests" => {}, "members" => {}, "no" => {} }
+      def tests! = (rows; @tests += 1)
+      def missing(what) = (rows; @missing[what] += 1)
+      def trouble(error) = (rows; @trouble["#{error.class}: #{error.message[0, 120]} #{error.backtrace&.first}"] += 1)
+
+      def write
+        rows
+        File.write("#{OUT}.#{Process.pid}.json", JSON.generate("tests" => @tests, "rows" => @rows, "missing" => @missing, "trouble" => @trouble))
+      end
+
+      def put(id, value, types, me, optional: false)
+        row = row(id)
+        verdict = types.map { Judge.ask(value, _1, me) }.min_by { Judge::WORST[_1] } or return
+        # A nil in a parameter that has a default may be that default.
+        return row["left"] += 1 if verdict == :no && optional && nil.equal?(value)
+
+        row["tests"][test.to_s] ||= true if row["tests"].size < 40
+        members(row, value, types, me)
+        return row[verdict.to_s] += 1 unless verdict == :no
+
+        shape = shape(value)
+        seen = row["no"][shape] ||= { "count" => 0, "fake" => fake?(value), "at" => [] }
+        seen["count"] += 1
+        seen["at"] << [test.to_s, *lines] if seen["at"].size < 6
+      end
+
+      private
+
+      # Enough looks settle which members came; a place called often need not go on.
+      def members(row, value, types, me)
+        return unless types.size == 1 && types[0][0] == "or" && row["yes"] + row["part"] < 5000
+
+        types[0][1].each_with_index { |type, at| row["members"][at] ||= true if !row["members"][at] && Judge.ask(value, type, me) != :no }
+      end
+
+      def lines = caller_locations(4, 80).filter_map { |at| (path = at.absolute_path.to_s).start_with?(ROOT) && "#{path.delete_prefix(ROOT)}:#{at.lineno}" }.first(7)
+
+      def shape(value, depth = 0)
+        klass = CLASS.bind_call(value)
+        return "singleton(#{NAME.bind_call(value)})" if Module === value
+        return NAME.bind_call(klass) || "anonymous < #{klass.superclass}" unless depth < 2 && (klass.equal?(Array) || klass.equal?(Hash))
+
+        inside = (klass.equal?(Array) ? value.first(20) : value.first(20).flatten(1)).map { shape(_1, depth + 1) }.uniq.sort.join(" | ")
+        "#{klass}[#{inside}]"
+      end
+
+      # An object that only the tests have: of a mocking library, of a class
+      # with no name, or of one that a file under test/ or spec/ defines.
+      def fake?(value)
+        return value.first(20).any? { fake?(_1) } if CLASS.bind_call(value).equal?(Array)
+
+        klass = Module === value ? value : CLASS.bind_call(value)
+        name = NAME.bind_call(klass) or return true
+        name.match?(/\A(Mocha|Minitest::Mock|RSpec::Mocks)/) || File.expand_path(Object.const_source_location(name)&.first.to_s).match?(%r{\A#{Regexp.escape(ROOT)}(test|spec)/})
+      rescue StandardError
+        false
+      end
+    end
+  end
+
+  module Trace
+    @files = {}
+    @owners = {}.compare_by_identity
+    @variables = {}.compare_by_identity
+    @readers = Hash.new { |all, name| all[name] = [] }
+    ROWS.each_key { |id| kind, owner, name = id.split(" ", 3); @readers[owner] << [name.to_sym, id] if kind == "variable" && ROWS[id]["shape"] }
+    # A reader that Ruby made shows no call to a trace: its variable answers for it.
+    ROWS.each { |id, row| next unless id.start_with?("result ") && id =~ /\Aresult (.+)#(\w+)\z/ && row["overloads"].any?; (@made ||= {})[[$1, $2.to_sym]] = id }
+
+    class << self
+      def own?(path)
+        held = @files[path]
+        held.nil? ? @files[path] = path.start_with?(ROOT) && path.delete_prefix(ROOT).match?(%r{\A(app|lib)/.*\.rb\z}) : held
+      end
+
+      def owner(klass)
+        @owners[klass] ||= if klass.singleton_class?
+          object = klass.attached_object
+          Module === object ? "#{NAME.bind_call(object)}." : "#{NAME.bind_call(CLASS.bind_call(object))}#"
+        else
+          "#{NAME.bind_call(klass)}#"
+        end
+      end
+
+      def called(tp)
+        raises = Thread.current[:held_raises].to_i
+        frames = (Thread.current[:held_frames] ||= [])
+        key = "#{owner(tp.defined_class)}#{tp.method_id}"
+        row = ROWS["result #{key}"]
+        frames.push([tp.method_id, raises, nil])
+        return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
+
+        fits = row["overloads"]
+        parameters = tp.parameters
+        return if parameters.empty? || fits.empty? || fits[0]["slots"].empty?
+
+        values = arguments(parameters, tp.binding)
+        fits[0]["slots"].each_key do |slot|
+          kind, value = values[slot]
+          next unless kind
+
+          types = fits.map { _1["slots"].fetch(slot) }
+          id = "parameter #{key} #{slot}"
+          if kind == :rest then value.first(LOOK).each { Tally.put(id, _1, types, tp.self) }
+          elsif kind == :keyrest then value.first(LOOK).each { |_, held| Tally.put(id, held, types, tp.self) }
+          else Tally.put(id, value, types, tp.self, optional: kind == :opt || kind == :key)
+          end
+        end
+        # Which overloads the arguments fit says which results may come.
+        frames.last[2] = fits.select { |fit| fit["slots"].all? { |slot, type| !values[slot] || %i[rest keyrest].include?(values[slot][0]) || Judge.ask(values[slot][1], type, tp.self) != :no } } if fits.size > 1
+      end
+
+      # The slots of a call by the names TypeBreakdown gives them.
+      def arguments(parameters, frame)
+        counts = Hash.new(0)
+        trailing = false
+        parameters.each_with_object({}) do |(kind, name), found|
+          next if %i[block nokey noblock].include?(kind)
+
+          trailing = true if %i[opt rest].include?(kind)
+          slot = if %i[key keyreq].include?(kind) then "key:#{name}"
+                 else
+                   place = kind == :req && trailing ? "post" : (%i[req opt].include?(kind) ? "place" : kind.to_s)
+                   "#{place}:#{(counts[place] += 1) - 1}"
+                 end
+          found[slot] = [kind, frame.local_variable_get(name)] if name && name.match?(/\A[a-z_]/i)
+        end
+      end
+
+      def returned(tp)
+        frames = Thread.current[:held_frames] || []
+        frame = frames.pop
+        frame = frames.pop while frame && frame[0] != tp.method_id
+        me = tp.self
+        variables(me)
+        value = tp.return_value
+        row = ROWS["result #{owner(tp.defined_class)}#{tp.method_id}"] or return
+        # Ruby gives nil for a def that a raise left, which is no result.
+        # For `bot` that is just what the type says.
+        if nil.equal?(value) && (frame.nil? || Thread.current[:held_raises].to_i > frame[1])
+          never = row["overloads"].any? { _1["result"][0] == "bot" }
+          return Tally.row(row["id"])[never ? "yes" : "left"] += 1
+        end
+
+        fits = frame && frame[2] && !frame[2].empty? ? frame[2] : row["overloads"]
+        Tally.put(row["id"], value, fits.map { _1["result"] }, me) unless fits.empty?
+      end
+
+      def variables(me)
+        return if Module === me
+
+        klass = CLASS.bind_call(me)
+        held = @variables[klass] ||= klass.ancestors.flat_map { |above| (name = NAME.bind_call(above)) && @readers.key?(name) ? @readers[name].map { |variable, id| [variable, id, [ROWS[id]["shape"]], reader(above, name, variable)] } : [] }
+        held.each do |variable, id, types, reader|
+          next unless HAS.bind_call(me, variable)
+
+          value = IVAR.bind_call(me, variable)
+          Tally.put(id, value, types, me)
+          Tally.put(reader[0], value, reader[1], me) if reader
+        end
+      end
+
+      def reader(klass, owner, variable)
+        name = variable.to_s.delete_prefix("@").to_sym
+        id = @made[[owner, name]] or return
+        return unless klass.method_defined?(name) || klass.private_method_defined?(name)
+
+        [id, ROWS[id]["overloads"].map { _1["result"] }] if RubyVM::InstructionSequence.of(klass.instance_method(name)).nil?
+      end
+
+      def start
+        TracePoint.new(:call, :return, :raise, :rescue) do |tp|
+          case tp.event
+          when :raise then Thread.current[:held_raises] = Thread.current[:held_raises].to_i + 1
+          when :rescue then Thread.current[:held_raises] = 0
+          else
+            next unless own?(tp.path) && tp.defined_class
+
+            tp.event == :call ? called(tp) : returned(tp)
+          end
+        rescue StandardError => e
+          Tally.trouble(e)
+        end.enable
+      end
+    end
+  end
+
+  # The test that runs now, by its file and name.
+  module Runs
+    def run(...)
+      file = method(name).source_location&.first.to_s
+      Tally.tests!
+      Tally.test = "#{file.delete_prefix(ROOT)} #{name}"
+      super
+    end
+  end
+end
+
+HeldTypes::Tally.test = "boot"
+HeldTypes::Trace.start
+hook = TracePoint.new(:end) do
+  if defined?(Minitest::Test) && Minitest::Test.method_defined?(:before_setup)
+    hook.disable
+    Minitest::Test.prepend(HeldTypes::Runs)
+  end
+end
+hook.enable
