@@ -11693,3 +11693,28 @@ shape or missing-call stops, 510 if free) with recovering nominal
 receiver identities (125 sites, 432). Choose entry contracts. A callback
 name alone cannot prove registration, signature or caller coverage.
 Receiver identities would require preserving every unknown arm.
+
+### Product round 74 — registered inputs
+
+RegisteredInputs distinguishes direct callback symbols on the lexical
+owner from action filters, unrelated symbols and computed names. Check
+the active macro against a pinned Rails source and implementation owner,
+the application signature and other calls. Zero-argument callbacks can
+supply literal defaults. A rescue handler needs a direct exception class
+with standard matching. Retain a paid entry coverage check. Also search
+active inherited pinned callers. Do not infer job values from enqueuing.
+
+199 parameters screened. 30 had matching text or symbols but none had
+the supported direct registration on the owner. Nine job parameters
+had wrapped execution and no verified transport (one visible enqueue).
+Of the rest, 163 entered inherited caller analysis: 82 no site, 62
+other calls, ten host failures, six aggregate parameters, three unknown
+values. 27 outside the supported registration forms. No new proof,
+same decisions and dependencies, 295 vs all-free ceiling 510 (gap 215).
+941 tests passed. This does not rule out registrations through concerns
+or runtime metaprogramming.
+
+Round 75 is exploratory. Reverse the direction for parameters carried
+inside fresh literal containers into product-typed sinks. Project an
+element bound only if every path delivers that input unchanged, without
+intervening exceptions, overwrites or escapes. Keep product provenance.
