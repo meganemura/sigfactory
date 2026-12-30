@@ -1082,6 +1082,88 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # A class whose block runs before it has a name, a stubbed Process.pid, and a trap.
+  RARE = {
+    "app/order.rb" => <<~'RUBY',
+      Money = Data.define(:cents) do
+        def self.zero = new(cents: 0)
+        def self.label(money) = money.cents
+        const_set(:ZERO, zero)
+      end
+      class Lock
+        def owner = "lock.#{Process.pid}"
+      end
+      class Order
+        def total(text) = text ? "x" : 1
+      end
+      class Slow < StandardError; end
+      class Poll
+        def tick = 1
+        def turns(most)
+          n = 0
+          n += tick while n < most
+          n
+        end
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Money < ::Data
+        def self.zero: () -> ::String
+        def self.label: (::Money money) -> ::String
+      end
+      class Lock
+        def owner: () -> ::String
+      end
+      class Order
+        def total: (bool text) -> ::Integer
+      end
+      class Slow < ::StandardError
+      end
+      class Poll
+        def tick: () -> ::Integer
+        def turns: (::Integer most) -> ::Integer
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../app/order"
+      class MoneyTest < Minitest::Test
+        def test_all
+          assert_equal 0, Money.zero.cents
+          assert_equal 1, Money.label(Money.new(cents: 1))
+        end
+      end
+      class LockTest < Minitest::Test
+        i_suck_and_my_tests_are_order_dependent! if respond_to?(:i_suck_and_my_tests_are_order_dependent!)
+        def self.runnable_methods = %w[test_a_total test_b_lock test_c_total]
+        def test_a_total = assert_equal("x", Order.new.total(true))
+        def test_b_lock
+          real = Process.method(:pid)
+          Process.define_singleton_method(:pid) { 42 }
+          assert_equal "lock.42", Lock.new.owner
+        ensure
+          Process.define_singleton_method(:pid, real)
+        end
+        def test_c_total = assert_equal(1, Order.new.total(false))
+      end
+      class PollTest < Minitest::Test
+        MOST = 200_000
+        def test_wait
+          trap("USR1") { raise Slow }
+          ended = Array.new(3) do
+            Thread.new { sleep 0.2; Process.kill("USR1", Process.pid) }
+            begin
+              Poll.new.turns(MOST); :came_back
+            rescue Slow
+              :slow
+            end
+          end
+          assert_equal [:slow] * 3, ended
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -1184,6 +1266,13 @@ class HeldTypesTest < Minitest::Test
     assert_equal %w[held broke held], said.values_at("result Desk#rate", "result Shelf#give", "result Payment#label")
     assert_includes %w[held partly], said["result Poll#tick"]
     assert_equal %w[open open], said.values_at("result Poll#turns", "result Poll#wait")
+  end
+
+  def test_rare_runs_are_told_too
+    said = places(RARE).transform_values(&:first)
+
+    assert_match(/^tests run: 5; /, @totals)
+    assert_equal %w[broke broke broke open], said.values_at("result Money.zero", "result Money.label", "result Order#total", "result Poll#turns")
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks

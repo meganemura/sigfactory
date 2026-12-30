@@ -23,6 +23,8 @@ module HeldTypes
   # and what a sample does not break is held in part only.
   LOOK = 500
 
+  # A test may stub Process.pid.
+  PID = Process.method(:pid)
   CLASS = Kernel.instance_method(:class)
   KIND = Kernel.instance_method(:is_a?)
   NAME = Module.instance_method(:name)
@@ -90,6 +92,9 @@ module HeldTypes
       # The class a name stands for now, asked each time since code may be loaded again; :late for one that is not loaded, so
       # that no value is of it, and nil for one that is in RBS alone.
       def const(name)
+        # Ruby warns of a deprecated constant each time it is asked for.
+        warns = Warning[:deprecated]
+        Warning[:deprecated] = false if warns
         scope = Object
         name.delete_prefix("::").split("::").each do |part|
           return nil unless Module === scope && DEFINED.bind_call(scope, part, Object.equal?(scope))
@@ -100,6 +105,8 @@ module HeldTypes
         Module === scope ? scope : nil
       rescue NameError
         nil
+      ensure
+        Warning[:deprecated] = true if warns
       end
 
       private
@@ -129,21 +136,23 @@ module HeldTypes
         return :part if IS.bind_call(BasicObject, value) && !IS.bind_call(Kernel, value)
 
         yes(names.all? { value.respond_to?(_1) })
+      rescue StandardError
+        :part
       end
 
       def singleton(value, name)
         return :no unless Module === value
 
         klass = const(name)
-        klass.nil? ? :part : yes(klass != :late && BELOW.bind_call(value, klass))
+        klass.nil? ? :part : yes(!:late.equal?(klass) && BELOW.bind_call(value, klass))
       end
 
       def instance(value, name, args, me)
         klass = const(name)
-        return :no if klass == :late
+        return :no if :late.equal?(klass)
         if klass.nil?
           above = ABOVE.fetch(name, []).filter_map { const(_1) }.first
-          return above.nil? || above == :late || IS.bind_call(above, value) ? :part : :no
+          return above.nil? || :late.equal?(above) || IS.bind_call(above, value) ? :part : :no
         end
         return :no unless IS.bind_call(klass, value)
         return :yes if args.empty?
@@ -184,10 +193,10 @@ module HeldTypes
       attr_accessor :test
 
       def rows
-        return @rows if @pid == Process.pid
+        return @rows if @pid == PID.call
 
         # A forked worker starts with none of what its parent counted.
-        @pid = Process.pid
+        @pid = PID.call
         @tests = 0
         @missing = Hash.new(0)
         @trouble = Hash.new(0)
@@ -203,7 +212,7 @@ module HeldTypes
 
       def write
         rows
-        File.write("#{OUT}.#{Process.pid}.json", JSON.generate("tests" => @tests, "rows" => @rows, "missing" => @missing, "trouble" => @trouble))
+        File.write("#{OUT}.#{PID.call}.json", JSON.generate("tests" => @tests, "rows" => @rows, "missing" => @missing, "trouble" => @trouble))
         File.delete("#{OUT}.#{@pid}.open") if File.exist?("#{OUT}.#{@pid}.open")
       end
 
@@ -222,9 +231,20 @@ module HeldTypes
         return row[verdict.to_s] += 1 unless verdict == :no
 
         fake = types.any? { fake?(value, _1, me) }
-        seen = row["no"]["#{shape(value)}#{" (fake)" if fake}"] ||= { "count" => 0, "fake" => fake, "at" => [] }
+        said = "#{shape(value)}#{" (fake)" if fake}"
+        seen = row["no"][said] ||= { "count" => 0, "fake" => fake, "at" => [] }
         seen["count"] += 1
         seen["at"] << [test.to_s, *lines] if seen["at"].size < 6
+        [id, said]
+      end
+
+      # Takes back a break that turned out to be no result.
+      def unput(id, said)
+        row = row(id)
+        seen = row["no"][said] or return
+        seen["at"].pop
+        row["no"].delete(said) if (seen["count"] -= 1).zero?
+        row["left"] += 1
       end
 
       # Whether only an object of the tests' own keeps a value from the type.
@@ -316,16 +336,21 @@ module HeldTypes
       end
 
       def owner(klass)
-        @owners[klass] ||= if SINGLETON.bind_call(klass)
+        kept = @owners[klass] and return kept
+
+        name = if SINGLETON.bind_call(klass)
           object = ATTACHED.bind_call(klass)
           Module === object ? "#{NAME.bind_call(object)}." : "#{NAME.bind_call(CLASS.bind_call(object))}#"
         else
           "#{NAME.bind_call(klass)}#"
         end
+        # A class that `new` makes runs its block before a constant names it.
+        name.length > 1 ? @owners[klass] = name : name
       end
 
       def called(tp)
         frames = (Thread.current[:held_frames] ||= [])
+        nils.clear
         flying.clear if frames.empty?
         key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
@@ -384,6 +409,8 @@ module HeldTypes
       # The raises that nothing rescued yet: when each came, how deep the def
       # is that it leaves now, and the places it left, each with whether it is typed `bot`.
       Flight = Struct.new(:number, :depth, :past)
+      # The breaks by a nil of the defs that came back with no call since.
+      def nils = Thread.current[:held_nils] ||= []
       def flying = Thread.current[:held_flying] ||= {}.compare_by_identity
       def depth = Thread.current[:held_frames]&.size.to_i
 
@@ -396,7 +423,11 @@ module HeldTypes
       # of each def it left: an ensure or a throw may drop one on the way, and
       # the def then gives a nil that looks the same.
       def rescued(error)
-        flight = flying.delete(error) or return
+        flight = flying.delete(error)
+        # A raise that came in the last instant of this trace was not told to
+        # it, so the defs that it left just now looked as if they gave nil.
+        return nils.each { Tally.unput(*_1) }.clear unless flight
+
         flight.past.each { |id, never| (row = Tally.row(id))["left"] -= 1; row[never ? "yes" : "raised"] += 1 }
       end
 
@@ -440,6 +471,7 @@ module HeldTypes
         # An object that its own initialize goes on to fill is not looked at yet.
         unset(me) unless frames.any? { _1[0] == :initialize && SAME.bind_call(_1[3], me) }
         value = tp.return_value
+        nils.clear unless nil.equal?(value)
         row = ROWS["result #{owner(tp.defined_class)}#{tp.callee_id}"] or return
         # Ruby gives nil for a def that a raise left, which is no result.
         # For `bot` that is just what the type says, once the raise is rescued outside.
@@ -456,7 +488,8 @@ module HeldTypes
         # No overload took the arguments, so none says what comes back.
         return Tally.row(row["id"])["left"] += 1 if fits.empty? && !row["overloads"].empty?
 
-        Tally.put(row["id"], value, fits.map { _1["result"] }, me, result: true) unless fits.empty?
+        broke = Tally.put(row["id"], value, fits.map { _1["result"] }, me, result: true) unless fits.empty?
+        nils << broke if Array === broke && nil.equal?(value)
       end
 
       def variables(me)
@@ -490,7 +523,8 @@ module HeldTypes
       def held_of(me)
         klass = CLASS.bind_call(me)
         above = @above[klass] ||= ANCESTORS.bind_call(klass).to_h { [_1, true] }.compare_by_identity
-        kept = @variables[klass] ||= above.keys.flat_map { variables_in(_1) }
+        kept = @variables[klass] || above.keys.flat_map { variables_in(_1) }
+        @variables[klass] ||= kept if NAME.bind_call(klass)
         late = @modules.keys.select { !above.key?(_1) && KIND.bind_call(me, _1) }
         late.empty? ? kept : kept + late.flat_map { @variables[_1] ||= variables_in(_1) }
       end
@@ -518,7 +552,7 @@ module HeldTypes
         TracePoint.new(:call, :return, :raise, :rescue, :class) do |tp|
           Thread.handle_interrupt(LATER) { seen(tp) }
         rescue Exception => e # rubocop:disable Lint/RescueException
-          # Only what another thread sent, as a timeout does, comes out of there.
+          # Only what another thread or a trap sent, as a timeout does, comes out of there.
           # Ruby traces no raise in here, so it is told where it goes on.
           raised(e)
           raise
@@ -536,15 +570,25 @@ module HeldTypes
           tp.event == :call ? called(tp) : returned(tp)
         end
       rescue StandardError => e
+        # What a signal's trap raised in here is the app's own.
+        raise unless e.backtrace&.first.to_s.start_with?(__FILE__)
+
         Tally.trouble(e)
       end
     end
   end
 
+  # A test that a method_missing answers has no file.
+  def self.file(test, name)
+    METHOD.bind_call(test, name).source_location&.first.to_s
+  rescue NameError
+    ""
+  end
+
   # The test that runs now, by its file and name.
   module Runs
     def run(...)
-      file = METHOD.bind_call(self, name).source_location&.first.to_s
+      file = HeldTypes.file(self, name)
       Tally.tests!
       Tally.test = "#{file.delete_prefix(ROOT)} #{name}"
       super

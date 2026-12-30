@@ -27,12 +27,15 @@ A collection of more than 500 elements is sampled, so it is `partly` at the best
 A nil from a def that a raise left is `open`, and `bot` is held only where the raise was rescued outside the def.
 Such a nil that no rescue explains, or one that may be the default of a parameter, makes the place `partly` at the best.
 Where a call may have taken one of several overloads, because of its block, the number of its arguments, or values that fit more than one, a result has to be of each of them, else it is `partly` too.
-A Ractor is not watched. A method that ends with its thread, or that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand.
+A Ractor is not watched. A method that ends with its thread, or that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand. So does, now and then, one that a timeout ends: Ruby traces no raise that comes in the last instant of the watcher's own work, and what it left counts as `open` only where a `rescue` takes it before the next call.
+A worker process that is killed leaves no tally, and the report says how many did, so run a suite that forks workers in one process.
 
-Read every `broke` row by hand before calling a type wrong. Two kinds are not errors:
+Read every `broke` row by hand before calling a type wrong. Four kinds are not errors:
 
 - A test handed the code an object of a library's class, such as an OpenStruct, in place of the real one. The watcher takes it for a real value.
 - A variable held the value only between two statements, as the nil in `@order = Order.first` ahead of `@order ||= Order.new(given)`. sigfactory leaves that nil out only where no code reads it there: with a read in `given`, or in a `rescue_from` for what it raises, the type keeps the nil.
+- A test stubbed a method that the def calls last, and the stub gave another value, as the nil that Mocha's `expects` gives in place of a job.
+- An object answers a method of an interface through `method_missing` and does not say so to `respond_to?`, as an attachment proxy of Active Storage with nothing attached.
 
 Run an approved app only, on a copy, in the isolation that [the approved apps](../APPROVED_APPS.md) ask for.
 In the copy, after `sigfactory rbs`:
