@@ -10658,3 +10658,22 @@ relaxed ceiling of 465. Reconstructing storage invariants for 140 fields
 has 368. A checker may discard an unknown branch, and a field can be
 written outside the indexed paths. Choose the former and keep the ledger
 fixed. Agreement on incomplete inputs is not a proof.
+
+### Independent exit reconstruction (round 34)
+
+Run steep_exits.rb with an output prefix in each disposable frozen project
+with the Steep backend selected and boot disabled. Keep both documents
+private. CheckedExits#index also needs the original Scarp call document,
+generated declarations and model facts. Apply to the round 33 models with
+the exact and ordinary documents in that order. Neither document supplies
+a seed. A non-null generated reader still relies on its product declaration
+even when both checkers agree. Definition identity relies on A and numeric
+comparison relies on the pinned core contract.
+
+Of 431 blocked returns, 15 had a usable exact answer and 18 an ordinary one.
+14 agreed. Six lacked receiver evidence, five used unsupported blocks and
+two lacked a complete exit slice. One survived, including independent checks
+of the argument class against the signature. Granting all 14 free rows for
+capacity only gives 296 (314 possible less 18 mandatory omissions), versus
+the earlier 465 estimate for all 431 with a review each. Replay reaches 281
+with 390 charges, 53 concrete and 228 conditional on symbolic types.
