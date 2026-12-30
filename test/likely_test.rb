@@ -97,6 +97,18 @@ class LikelyTest < Minitest::Test
       TEXT
       _, json, = Shop.sigfactory(dir, "check", "--json")
       assert_equal ["missing_action", *[nil] * 8], json.lines.map { JSON.parse(_1).fetch("likely") }
+
+      # The inputs do not see a template that comes or goes behind a link.
+      FileUtils.mkdir_p(File.join(dir, "shared/orders"))
+      FileUtils.mv(File.join(dir, "app/views/orders/show.html.erb"), File.join(dir, "shared/orders/show.html.erb"))
+      FileUtils.rmdir(File.join(dir, "app/views/orders"))
+      File.symlink("../../shared/orders", File.join(dir, "app/views/orders"))
+      2.times do
+        _, json, = Shop.sigfactory(dir, "check", "--json")
+        orders = json.lines.map { JSON.parse(_1) }.select { _1.fetch("message").include?("::OrdersController") }
+        assert_equal [["edit", nil], ["show", nil]], orders.map { |row| [row.fetch("message")[/`(\w+)`$/, 1], row.fetch("likely")] }.sort_by(&:first)
+        FileUtils.rm_f(File.join(dir, "shared/orders/show.html.erb"))
+      end
     end
   end
 end

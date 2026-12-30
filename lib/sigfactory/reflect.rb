@@ -5394,7 +5394,8 @@ def self.check_scripts = @check_scripts
     # may matter: the app writes a method on the way, also one that another
     # body calls with super, or the controller has a folder of templates that
     # is no gem's and that the inputs do not watch, so the answer could change
-    # with no new read.
+    # with no new read. The inputs do not look behind a link, and Action View
+    # does, so a folder that is a link or holds one counts as unwatched.
     # @rbs root: String
     # @rbs owner: String
     # @rbs action: String
@@ -5411,7 +5412,7 @@ def self.check_scripts = @check_scripts
       folders = asked.respond_to?(:view_paths) ? asked.view_paths.map(&:to_s) : [] #: Array[String]
       return unless folders.all? do |folder|
         real = real(folder) || folder
-        watched.include?(real) || gems.any? { real.start_with?("#{_1}/") }
+        gems.any? { real.start_with?("#{_1}/") } || (watched.include?(folder) && Dir.glob("**/*", base: folder).none? { File.symlink?(File.join(folder, _1)) })
       end
 
       case klass.allocate.send(:method_for_action, action)
