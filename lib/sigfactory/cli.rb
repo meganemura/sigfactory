@@ -2813,7 +2813,7 @@ module Sigfactory
     #: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
     def behind_nils(project, facts, texts, after, checked)
       said = checked.to_set { |row,| told_as(row) }
-      came = after.select { LiteralShapes.may?(_1) && !TestNils.nil?(_1) && !said.include?(told_as(_1)) }.group_by(&:path)
+      came = after.select { LiteralShapes.may?(_1) && !said.include?(told_as(_1)) }.group_by(&:path)
       files = texts.slice(*came.keys)
       return after if files.empty?
 

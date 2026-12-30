@@ -192,6 +192,7 @@ class TestedValuesTest < Minitest::Test
 
           puts format("%s", one.order.status)
           Integer(one.order.status)
+          puts one.order.summary.split[0..10].join(" ")
           one.order_id = nil
           puts one.order.status # wrong
         end
