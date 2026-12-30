@@ -11671,3 +11671,25 @@ framework entry signatures (199 parameters, 510). Try the first.
 These are broad screening ceilings. Preserve rescue and ensure paths,
 reject unresolved dispatch, and never award a type to a bottom-only
 exit. Framework contracts would require verified callback registration.
+
+### Product round 73 — non-returning callees
+
+AbruptCallees looks up an exact app definition under fixed definitions
+and walks normal exits recursively for self sends. For explicit receivers
+it can also remove a verified individual runtime host at dispatch.
+A rescue result, ensure override, recursion without independent proof,
+unverified definition or missing arm cannot establish non-return.
+Only a complete empty set of both explicit and fallthrough exits is
+evidence. No award for an empty method result or an empty field RHS.
+
+Of 158 returns and 55 fields blocked on call results, 26 and nine
+respectively reached at least one indexed callee candidate. None proved
+non-return. First stops included definition identity (47 returns and
+18 fields) and unknown input (28 and nine). Ceiling 522 assumed all
+213 free. Gap 227, unchanged 295 with identical charges and proofs.
+
+Next compare verified framework entry contracts (199 parameters with
+shape or missing-call stops, 510 if free) with recovering nominal
+receiver identities (125 sites, 432). Choose entry contracts. A callback
+name alone cannot prove registration, signature or caller coverage.
+Receiver identities would require preserving every unknown arm.
