@@ -117,7 +117,7 @@ module Sigfactory
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
     # @rbs @defines: ^(String) -> bool
-    # @rbs @newer: Array[Edit]
+    # @rbs @newer: Array[Array[Edit]]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
     # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
@@ -129,18 +129,18 @@ module Sigfactory
 
     # The text of a file, and the calls the checker found in it, with the
     # queries of the models and the models that SavedRecords may follow,
-    # and what else is to be written in it, the places of the newer kinds
-    # apart (`older`). defines says whether a file of the
+    # and what else is to be written in it, the places of each newer kind
+    # apart (`others`). defines says whether a file of the
     # project defines a method of a name.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # @rbs queries: FilteredReaders::Queries
     # @rbs saved: Set[String]
     # @rbs more: Array[FilteredLists::place]
-    # @rbs newer: Array[FilteredLists::place]
+    # @rbs newer: Array[Array[FilteredLists::place]]
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
     def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
       @text = text
       @defines = defines
@@ -160,23 +160,23 @@ module Sigfactory
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
-      @edits = edits(reached, more + newer)
-      @newer = newer.map { placed(_1) }
+      @newer = [*newer, handed].map { |kind| kind.map { placed(_1) } }.reject(&:empty?)
+      @edits = edits(reached, more) + @newer.flatten
     end
 
-    # The same without the places of the newer kinds, and nil where the text
-    # has none. A place may bring a refusal of its own into a def, as the pid
-    # does in `row = { pid: out.pid }` ahead of `row[:note] = nil`, and that
-    # keeps every other refusal there. So the caller reads both texts and
-    # leaves out what is gone in either: a newer kind then never costs what
-    # the others settle.
-    #: () -> LiteralShapes?
-    def older
-      return if @newer.empty?
-
-      other = dup
-      other.instance_variable_set(:@edits, @edits - @newer)
-      other
+    # The same without the places of one or more of the newer kinds, none
+    # where the text has no such place. A place may bring a refusal of its own
+    # into a def, as the pid does in `row = { pid: out.pid }` ahead of
+    # `row[:note] = nil`, and that keeps every other refusal there. So the
+    # caller reads each of the texts and leaves out what is gone in any: a
+    # newer kind then never costs what the others settle.
+    #: () -> Array[LiteralShapes]
+    def others
+      (1..@newer.size).flat_map { |size| @newer.combination(size).to_a }.map do |kinds|
+        other = dup
+        other.instance_variable_set(:@edits, @edits - kinds.flatten)
+        other
+      end
     end
 
     # The text the checker is to read, or nil where it holds no such call.
@@ -260,7 +260,7 @@ module Sigfactory
         waiting.concat(node.compact_child_nodes)
         SavedRecords.edits(node, @saved, @rewriting) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
-        HandedForms.edits(node, @defines).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
+
         AskedNils.edits(node, @program).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LeadingSlices.edits(node, scope_of(@program, node.location.start_line), @program) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LiteralRows.edits(node, scope_of(@program, node.location.start_line)) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
@@ -284,6 +284,19 @@ module Sigfactory
       # A read that comes after two saves is named by both.
       over, between = found.partition { _1.from < _1.to }
       between + over.uniq
+    end
+
+    # The arguments in a form that a library takes. The call has a type then,
+    # so a nil behind it on a later line is a refusal of its own.
+    #: () -> Array[FilteredLists::place]
+    def handed
+      found = [] #: Array[FilteredLists::place]
+      waiting = [@program] #: Array[Prism::Node]
+      waiting.each do |node|
+        waiting.concat(node.compact_child_nodes)
+        found.concat(HandedForms.edits(node, @defines)) if node.is_a?(Prism::CallNode)
+      end
+      found
     end
 
     # @rbs place: FilteredLists::place

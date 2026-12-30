@@ -2797,9 +2797,9 @@ module Sigfactory
     end
 
     # The refusals among the rows that are gone once the checker reads the
-    # texts of these, with the places of the newer kinds or without them
-    # (LiteralShapes#older). Every pass asks here, so none leaves out the
-    # second reading.
+    # texts of these, with the places of every newer kind or without some
+    # (LiteralShapes#others). Every pass asks here, so none leaves out the
+    # other readings.
     # @rbs project: Project
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs rows: Array[Diagnostic]
@@ -2807,8 +2807,9 @@ module Sigfactory
     #: (Project, Array[[Diagnostic, (Call | Read)?]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
     def shapes_gone(project, checked, rows, read)
       rows = rows.group_by(&:path)
-      older = read.filter_map { |path, one| (other = one.older) && [path, other] }.to_h #: Hash[String, LiteralShapes]
-      [read, older].flat_map do |shapes|
+      others = read.transform_values(&:others).reject { |_, all| all.empty? }
+      readings = Array.new(others.each_value.map(&:size).max || 0) { |at| others.filter_map { |path, all| (one = all[at]) && [path, one] }.to_h } #: Array[Hash[String, LiteralShapes]]
+      [read, *readings].flat_map do |shapes|
         texts = shapes.filter_map { |path, one| (text = one.written) && [path, text] }.to_h #: Hash[String, String]
         next [] if texts.empty?
 
@@ -2842,7 +2843,7 @@ module Sigfactory
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], defines:, rewriting:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:)]
       end
     end
 

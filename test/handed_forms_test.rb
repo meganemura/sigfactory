@@ -21,6 +21,50 @@ class HandedFormsTest < Minitest::Test
     assert_nil written("Order.where([\"note = ?\", note])\n", defines: ->(name) { name == "where" })
   end
 
+  # The call has a type once its argument is in the form of the signature, and
+  # the nil behind it is then a refusal on another line of the def. The other
+  # findings of the def go all the same.
+  def test_a_nil_behind_such_a_call_costs_nothing_beside_it
+    text = <<~'RUBY'
+      class Chains
+        def pairs(term)
+          pairs = "ab".scan(/(a)(b)/).map { |a, b| a.upcase + b.upcase }
+          note = Order
+            .where(["note = ?", term])
+            .first
+            .note # wrong
+          [pairs, note]
+        end
+
+        def pipe(term)
+          IO.popen(["cat"]) { |out| Process.kill(:KILL, out.pid) }
+          Order
+            .where(["note = ?", term])
+            .first
+            .note # wrong
+        end
+
+        def address
+          pairs = "ab".scan(/(a)(b)/).map { |a, b| a.upcase + b.upcase }
+          uri = URI::HTTPS.build({ host: "shop.example", scheme: "https" })
+          uri.query.upcase # wrong
+          pairs
+        end
+      end
+    RUBY
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/services/chains.rb").tap { FileUtils.mkdir_p(File.dirname(_1)) }, text)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      found = out.lines.grep(%r{\Aapp/services/chains\.rb:}).map { _1[/:(\d+):/, 1].to_i }
+      allowed = text.lines.each_with_index.filter_map { |line, at| at + 1 if line.match?(/# wrong| Order$|URI::HTTPS/) }
+      assert_empty found - allowed, out + err
+      refute_empty found
+    end
+    shapes = Sigfactory::LiteralShapes.new(text, [], newer: [[[1, 0, 0, 0, 0, "a"]], []])
+    assert_equal 3, shapes.others.size, "without the one kind, the other, and both"
+  end
+
   def test_the_parts_of_an_address
     assert_equal "URI::HTTP.build({ host: name, userinfo: nil, port: nil, path: nil, query: nil, fragment: nil })\n", written("URI::HTTP.build({ host: name })\n")
     assert_equal "::URI::HTTPS.build(host: name,\n  path: \"/\", userinfo: nil, port: nil, query: nil, fragment: nil)\n", written("::URI::HTTPS.build(host: name,\n  path: \"/\")\n")
