@@ -34,25 +34,60 @@ class ScarpFlagsTest < Minitest::Test
     with_usage(*Project::EXTENSIONS) { assert_equal %w[--narrow-ivars --split-arguments], Project.extensions("--narrow-ivars,--split-arguments") }
   end
 
-  # What a run of scarp was given, with the rounds' joins or without.
-  def given(exact_joins)
+  # What the runs of scarp are given, one run for each thing asked.
+  def test_only_what_is_reported_reads_a_flag
+    skip "scarp is not installed" unless Project.available?
+
     Dir.mktmpdir do |dir|
       { "Steepfile" => "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n", "app/one.rb" => "class One\nend\n", "sig/one.rbs" => "class One\nend\n" }.each { |path, text| Probe.write(dir, path, text) }
       project = Project.new(dir)
-      project.exact_joins(exact_joins)
-      project.instance_variable_set(:@extensions, Project::EXTENSIONS)
-      ran = [] #: Array[String]
-      project.define_singleton_method(:check_text) { |_changed, args| ran.concat(args) && throw(:ran) }
-      catch(:ran) { project.diagnostics([]) }
-      ran & Project::EXTENSIONS
+      project.instance_variable_set(:@extensions, ["--split-arguments"])
+      ran = [] #: Array[Array[String]]
+      own = project.method(:check_text)
+      project.define_singleton_method(:check_text) { |changed, args| ran << (args & Project::EXTENSIONS) && own.call(changed, args) }
+      project.exact_joins(true)
+      project.results
+      # The rounds decide the last types with the joins off again.
+      project.exact_joins(false)
+      project.diagnostics
+      assert_equal [[], []], ran
+      project.extended
+      project.diagnostics
+      assert_equal [[], [], ["--split-arguments"]], ran
     end
   end
 
-  def test_the_rounds_run_without_a_flag_that_only_reports
+  # `same` is typed after the rounds, where the joins are off again, and with
+  # --narrow-values the check refuses the division there. The same goes for
+  # a call that no overload takes for a whole union.
+  def test_no_flag_moves_a_written_type
     skip "scarp is not installed" unless Project.available?
 
-    assert_equal Project::EXTENSIONS, given(false)
-    assert_equal Project::EXTENSIONS - Project::CHECK_ONLY, given(true)
+    source = <<~RUBY
+      class Desk
+        def same(x) = x
+        def divide
+          n = same(3)
+          n / 0
+        end
+        def pick(c, y) = rand(c ? (y..y) : 3)
+      end
+    RUBY
+    written = ["", "all"].map do |value|
+      before = ENV.fetch("SIGFACTORY_SCARP_FLAGS", nil)
+      ENV["SIGFACTORY_SCARP_FLAGS"] = value
+      Dir.mktmpdir do |dir|
+        { "desk.gemspec" => "Gem::Specification.new { |s| s.name = %(desk) }\n", "lib/desk.rb" => source,
+          "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n", "config/sigfactory.rb" => "Sigfactory.infer_types = true\n" }.each { |path, text| Probe.write(dir, path, text) }
+        status, _, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        Dir.glob("sig/sigfactory/**/*.rbs", base: dir).sort.map { File.read(File.join(dir, _1)) }.join
+      end
+    ensure
+      ENV["SIGFACTORY_SCARP_FLAGS"] = before
+    end
+    assert_includes written.first, "def same: [Value] (Value x)"
+    assert_equal(*written)
   end
 
   def test_a_flag_that_scarp_does_not_know_stops

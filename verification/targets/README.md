@@ -105,7 +105,7 @@ ruby verification/targets/groups.rb /tmp/runs/lobsters-2
 ## The scheduled runs
 
 `.github/workflows/targets.yml` runs `run.sh` on CodeTriage, Lobsters, and Writebook three times a day, and by hand, on the commit of main it starts on.
-The job sets `SIGFACTORY_SCARP_FLAGS=all`, so scarp runs with each of its flags that gives more types, also the ones that sigfactory leaves off for a user (`ScarpProject::EXTENSIONS`).
+The job sets `SIGFACTORY_SCARP_FLAGS=all`, so `sigfactory check` runs scarp with each flag of `ScarpProject::EXTENSIONS`, which sigfactory leaves off for a user. The types are written without them.
 Each document says so under `scarp`: the version and those flags. The page marks the run where the flags change, since the numbers step there with no change of sigfactory.
 `numbers.rb` writes one JSON document per target: the commits, `run.sh`'s exit status, the errors of the last stage by id, the untyped calls, and every error with its path, line, column, id, and message.
 When `run.sh` passes, the job also runs the gem itself on a copy of the target that `gem_app.sh` makes, as an app runs it after `sigfactory init`, and `own_results.rb` on that copy.

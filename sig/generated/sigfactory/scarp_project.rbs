@@ -28,6 +28,8 @@ module Sigfactory
 
     @checked_key: String?
 
+    @extended: bool
+
     @extensions: Array[String]?
 
     @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool, bool ]?
@@ -118,18 +120,15 @@ module Sigfactory
     # : () -> bool
     def self.untyped_answers_supported?: () -> bool
 
-    # The flags of scarp that give more types than Steep would, and that
-    # sigfactory passes only where SIGFACTORY_SCARP_FLAGS asks for them:
-    # `all` for each one the installed scarp knows, or a list with commas.
-    # The measurements set `all`, so they show what the flags are worth
-    # before a user gets one. A flag that scarp does not know is an error,
-    # since the run would be counted as one with the flag.
+    # The flags of scarp that go beyond Steep, and that sigfactory passes only
+    # where SIGFACTORY_SCARP_FLAGS asks for them: `all` for each one of these
+    # that the installed scarp knows, or a list with commas. The measurements
+    # set `all`, so they show what the flags are worth before a user gets
+    # one. A flag that scarp does not know is an error, since the run would be
+    # counted as one with the flag. Only what `sigfactory check` reports
+    # reads them (#extended): the rounds, and all else that decides a type,
+    # take no answer for true that stands on one of these flags.
     EXTENSIONS: Array[String]
-
-    # Of these, the ones that only change what a check reports. The rounds
-    # that write types run without them, so no written type can
-    # move with a flag that only a check is meant to have.
-    CHECK_ONLY: Array[String]
 
     # @rbs value: String?
     # : (?String?) -> Array[String]
@@ -397,6 +396,10 @@ module Sigfactory
     # file is left without an answer as one that Steep raised on is.
     # : () -> Hash[String, String]
     def failed: () -> Hash[String, String]
+
+    # From here on scarp runs with the flags of SIGFACTORY_SCARP_FLAGS.
+    # : () -> void
+    def extended: () -> void
 
     # The command reads the whole folder on each run.
     # @rbs _paths: Array[String]

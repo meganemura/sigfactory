@@ -850,6 +850,8 @@ module Sigfactory
       shelf = (@workspace.baseline if baseline)
       prepared = prepare(frozen: frozen) or return 2
       project, facts, denied, unsaved = prepared
+      # The signatures are written, and the rest only reports.
+      project.extended
       unless project.reads?(SIGNATURE)
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
