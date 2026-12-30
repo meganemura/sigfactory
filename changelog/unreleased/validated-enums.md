@@ -1,1 +1,1 @@
-- The reader of an enum with `validate:` is untyped now. Rails raises for no value there, so after `order.status = "lost"` the reader gives `"lost"`, which the written type left out.
+- The reader of an enum with `validate:` is untyped in the signatures now. Rails raises for no value there, so after `order.status = "lost"` the reader gives `"lost"`, which the written type left out. `sigfactory check` still reads the names of the enum there, as a query loads them, so a misspelled call on the value stays refused.

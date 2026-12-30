@@ -1212,7 +1212,8 @@ module Sigfactory
         # Where the project may run code of its own that no text shows.
         @workspace.computed_files(project, facts).each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: ClosedWorld::OUTSIDE }) : "#{path}:#{line}: #{ClosedWorld::OUTSIDE}") }
       end
-      Signatures.memory_associations(written).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
+      loose = facts.models.flat_map { |model| Signatures.loose_attributes(model).map { "#{model.name}##{_1.name}" } }
+      (Signatures.memory_associations(written) | loose).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       read_from_bodies(project, decisions, json:) if facts.infer_types && !decisions.read.empty?
       callers = @workspace.typed_by_callers(facts, decisions)

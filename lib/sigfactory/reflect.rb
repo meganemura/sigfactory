@@ -7329,9 +7329,9 @@ def self.check_scripts = @check_scripts
         if type.instance_variable_defined?(:@_raise_on_invalid_values) && !type.instance_variable_get(:@_raise_on_invalid_values)
           row[:untyped] = "its enum has `validate:`, so it keeps any value that a caller assigns"
           untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: nil }
-        else
-          row[:reads] = labels.map(&:inspect).join(" | ")
         end
+        # What the column of a row reads as, whatever a caller assigns.
+        row[:reads] = labels.map(&:inspect).join(" | ")
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
       elsif (declared = DECLARED.fetch(type_name, nil))
         spelled = declared.call(type)
