@@ -32,6 +32,10 @@ class FilteredReadersTest < Minitest::Test
     Order.where(placed_at: Time.current.all_day).pluck(:placed_at).map(&:to_date)
     Order.where(placed_at: Order.first!.created_at.beginning_of_day..).map { |order| order.placed_at.to_date }
     Order.lately.map { |order| order.placed_at.to_date }
+    Order.where("note like '%gift%'").find_each { |order| puts order.note.upcase }
+    ::Order.where("note LIKE ?", "%gift%").order(:id).map { |order| order.note.upcase }
+    Order.where("placed_at > ?", 1.week.ago).limit(3).map { |order| order.placed_at.to_date }
+    Order.where("note <> ''").map(&:note).map(&:upcase)
   RUBY
 
   REFUSED = <<~'RUBY'
@@ -71,6 +75,16 @@ class FilteredReadersTest < Minitest::Test
     Order.where(placed_at: 1.week.ago..).unscope(:where).map { |order| order.placed_at.to_date }
     Order.where(placed_at: 1.week.ago..).map { |order| order.placed_at.to_dat }
     Order.where(placed_at: 1.week.ago..).or(Order.where(note: "a")).map { |order| order.placed_at.to_date }
+    Order.where("note like '%gift%'").map { |order| order.note.upcaes }
+    Order.where("note like '%gift%' or total > 3").map { |order| order.note.upcase }
+    Order.where("note is null").map { |order| order.note.upcase }
+    Order.where("coalesce(note, '') = ''").map { |order| order.note.upcase }
+    Order.where("total > 3").map { |order| order.note.upcase }
+    Order.where("note like '%gift%'").or(Order.where(total: 3)).map { |order| order.note.upcase }
+    Order.where("note like '%gift%'").unscope(:where).map { |order| order.note.upcase }
+    Order.joins(:customer).where("note like '%gift%'").map { |order| order.note.upcase }
+    Order.where("note = 'a' -- ?", 1).map { |order| order.note.upcase }
+    Customer.where("note like '%gift%'").flat_map(&:orders).map { |order| order.note.upcase }
   RUBY
 
   # The scopes of the lines above. A method of the project has the name of
