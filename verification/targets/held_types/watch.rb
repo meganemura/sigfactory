@@ -319,6 +319,8 @@ module HeldTypes
   module Trace
     # What another thread sends waits until the watcher is done, so that no rescue here takes it.
     LATER = { Exception => :never }.freeze
+    # A name that a constant gave; one that Ruby makes up, or a temporary one, goes.
+    LASTS = /\A[[:upper:]][[:word:]:]*[.#]?\z/
     @files = {}
     @owners = {}.compare_by_identity
     @variables = {}.compare_by_identity
@@ -345,13 +347,13 @@ module HeldTypes
           "#{NAME.bind_call(klass)}#"
         end
         # A class that `new` makes runs its block before a constant names it.
-        name.length > 1 ? @owners[klass] = name : name
+        LASTS.match?(name) ? @owners[klass] = name : name
       end
 
       def called(tp)
         frames = (Thread.current[:held_frames] ||= [])
         nils.clear
-        flying.clear if frames.empty?
+        forget { true } if frames.empty?
         key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
         # The method may replace a value that was read before it ran.
@@ -411,6 +413,9 @@ module HeldTypes
       Flight = Struct.new(:number, :depth, :past)
       # The breaks by a nil of the defs that came back with no call since.
       def nils = Thread.current[:held_nils] ||= []
+      # The raises that no longer fly and were not rescued yet, held weakly.
+      def told = Thread.current[:held_told] ||= ObjectSpace::WeakMap.new
+      def forget = flying.delete_if { |error, flight| yield(flight) && (told[error] = true) }
       def flying = Thread.current[:held_flying] ||= {}.compare_by_identity
       def depth = Thread.current[:held_frames]&.size.to_i
 
@@ -424,9 +429,14 @@ module HeldTypes
       # the def then gives a nil that looks the same.
       def rescued(error)
         flight = flying.delete(error)
-        # A raise that came in the last instant of this trace was not told to
-        # it, so the defs that it left just now looked as if they gave nil.
-        return nils.each { Tally.unput(*_1) }.clear unless flight
+        unless flight
+          # A raise that came in the last instant of this trace was not told to
+          # it, so the defs that it left just now looked as if they gave nil.
+          # Ruby tells no raise of a stack that ran out either, but a def of
+          # the app that came back before it is no part of that.
+          nils.each { Tally.unput(*_1) }.clear unless told.key?(error) || SystemStackError === error
+          return
+        end
 
         flight.past.each { |id, never| (row = Tally.row(id))["left"] -= 1; row[never ? "yes" : "raised"] += 1 }
       end
@@ -436,7 +446,7 @@ module HeldTypes
       def left(before)
         newest = flying.each_value.max_by(&:number)
         newest.depth = depth if newest && newest.depth >= before
-        flying.delete_if { |_, flight| flight.depth > depth }
+        forget { |flight| flight.depth > depth }
       end
 
       # The slots of a call by the names TypeBreakdown gives them.
@@ -524,7 +534,7 @@ module HeldTypes
         klass = CLASS.bind_call(me)
         above = @above[klass] ||= ANCESTORS.bind_call(klass).to_h { [_1, true] }.compare_by_identity
         kept = @variables[klass] || above.keys.flat_map { variables_in(_1) }
-        @variables[klass] ||= kept if NAME.bind_call(klass)
+        @variables[klass] ||= kept if LASTS.match?(NAME.bind_call(klass).to_s)
         late = @modules.keys.select { !above.key?(_1) && KIND.bind_call(me, _1) }
         late.empty? ? kept : kept + late.flat_map { @variables[_1] ||= variables_in(_1) }
       end

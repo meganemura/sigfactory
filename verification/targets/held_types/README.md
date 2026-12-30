@@ -27,7 +27,7 @@ A collection of more than 500 elements is sampled, so it is `partly` at the best
 A nil from a def that a raise left is `open`, and `bot` is held only where the raise was rescued outside the def.
 Such a nil that no rescue explains, or one that may be the default of a parameter, makes the place `partly` at the best.
 Where a call may have taken one of several overloads, because of its block, the number of its arguments, or values that fit more than one, a result has to be of each of them, else it is `partly` too.
-A Ractor is not watched. A method that ends with its thread, or that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand. So does, now and then, one that a timeout ends: Ruby traces no raise that comes in the last instant of the watcher's own work, and what it left counts as `open` only where a `rescue` takes it before the next call.
+A Ractor is not watched. What a signal's trap raises while a value is asked `respond_to?` is lost. A method that ends with its thread, or that a caller leaves by `throw`, or by `break` or `return` in the caller's block, looks as if it gave nil, so read such a finding by hand. So does, now and then, one that a timeout ends: Ruby traces no raise that comes in the last instant of the watcher's own work, and what it left counts as `open` only where a `rescue` takes it before the next call.
 A worker process that is killed leaves no tally, and the report says how many did, so run a suite that forks workers in one process.
 
 Read every `broke` row by hand before calling a type wrong. Four kinds are not errors:

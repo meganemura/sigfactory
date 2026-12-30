@@ -1164,6 +1164,74 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # Wrong nils ahead of a raise that is rescued later, and a class in a block that has no name yet.
+  AHEAD = {
+    "vendor/store.rb" => <<~'RUBY',
+      class Store
+        def self.transaction(record)
+          done = false
+          yield
+          done = true
+        ensure
+          record.rolled_back unless done
+        end
+      end
+    RUBY
+    "app/order.rb" => <<~'RUBY',
+      class Full < StandardError; end
+      class Order
+        def rolled_back = @note = nil
+      end
+      class OrderApart
+        def rolled_back = @note = nil
+      end
+      class Tree
+        def root(x) = nil
+        def root_apart(x) = nil
+        def depth(node) = depth(node) + 1
+      end
+      Money = Data.define(:cents) do
+        set_temporary_name("money of now")
+        def self.label(money) = 1
+        const_set(:ZERO, new(cents: label(nil)))
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Full < ::StandardError
+      end
+      class Order
+        def rolled_back: () -> ::String
+      end
+      class OrderApart
+        def rolled_back: () -> ::String
+      end
+      class Tree
+        def root: (untyped x) -> ::Integer
+        def root_apart: (untyped x) -> ::Integer
+        def depth: (untyped node) -> ::Integer
+      end
+      class Money < ::Data
+        def self.label: (untyped money) -> ::String
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      require_relative "../vendor/store"
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        def test_rolls_back
+          assert_raises(Full) { Store.transaction(Order.new) { raise Full } }
+        end
+        def test_lambda
+          Tree.new.root(1)
+          deep = -> { deep.() }
+          assert_raises(SystemStackError) { deep.() }
+        end
+        def test_block = assert_equal(1, Money.label(Money::ZERO))
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -1298,6 +1366,12 @@ class HeldTypesTest < Minitest::Test
     assert_match(/^tests run: 1; /, @totals)
     assert_equal "broke", said["result Order#total"][0]
     assert_match(%r{String x1 spec/order_spec.rb:3 }, @broke)
+  end
+
+  def test_a_wrong_nil_ahead_of_a_raise_stays
+    said = places(AHEAD).transform_values(&:first)
+
+    assert_equal %w[broke broke broke], said.values_at("result Order#rolled_back", "result Tree#root", "result Money.label")
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks
