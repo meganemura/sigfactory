@@ -11788,3 +11788,26 @@ Next compare matching nonliteral arguments to pinned contracts for
 complex and external calls (134 returns and fields, 441 if free) with
 assignment ordering (110, 421). Choose the former. A possible overload
 cannot be removed on partial evidence. Unknown aliases block reordering.
+
+### Product round 78 — nonliteral operands
+
+OperandContracts evaluates actuals in the caller frame before selecting
+a fixed or generated signature. Keep seed evidence and all compatible
+overloads for every positional and keyword combination. Stop on an
+unsupported alternative, unresolved slot or more than 128 combinations.
+Only exact scalar results can flow through this rule.
+
+Primary screen 134, free ceiling 441, gap 146. 12 reached nonliteral
+operands, two assembled all arguments and neither matched completely.
+Separate replay of the previous 213: 18 reached operands and three
+assembled them, zero matches. Among the previous 15 pinned result
+targets, eight reached nonliteral operands and one assembled them.
+Combined replay preserved all primary outcomes (one extra writer cache
+reuse event), all charges and all 295 proofs. 954 tests passed.
+
+Rounds 76–78 gained zero. Signature lookup resolved intermediate calls
+but did not complete outputs. Change direction. Compare aligning source
+definitions with loaded owners across the 146 definition/host stops in
+rounds 70 and 72 (453 if free) with restoring assignment order (110,
+421). Choose identity recovery. Do not equate aliases or reopened
+methods on spelling alone. Assignment ordering must exclude alias writes.
