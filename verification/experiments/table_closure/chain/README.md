@@ -9710,3 +9710,15 @@ or unresolved call blocks the entire substitution. Of 209 return rows,
 graphs, selections and labels stayed unchanged (1,356 with A, 14
 signatures). Next carry complete actual-to-formal dependencies into
 parameter rows, where multiple callers can share one unresolved source.
+
+### 574 — Deferred actuals with a common source
+
+Reuse the all-calls, binding and dispatch checks. Keep a source slot
+outside the type fixed point when every matching argument resolves to
+the same unwritten formal or verified app return. Reject missing slots,
+conflicting inputs and unrelated prior sources. In four apps 49 formals
+had one deferred source. 47 already had exactly that dependency and two
+had other unstopped paths, which were preserved. Zero edges installed.
+Repeat measurement was byte-identical. Graphs, decisions, labels and
+14 contracts remained unchanged (1,356 with A). Next handle complete
+sets of distinct sources rather than requiring a single shared slot.
