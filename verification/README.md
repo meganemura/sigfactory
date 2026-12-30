@@ -37,6 +37,7 @@ Shared code here calls `lib/` through the entries that [metrics/lib_entries.rb](
 | [interface_stored/](interface_stored/README.md) | The paper behind the same for a parameter that an instance variable keeps |
 | [promises/](promises/README.md) | When a type that a person or an agent wrote is true: the places where it can leak, with a Lean proof that the list is complete in its model |
 | [leaks/](leaks/run.rb) | A hundred executable counterexamples for the handwritten promises reported by `assumed --leaks` |
+| [recall/](recall/README.md) | The share of planted mistakes that `sigfactory check` finds in an app, and the kinds of mistakes, fixed before anything is measured |
 
 The folders below hold research that no stage of the pipeline loads. What one of them found and the gem uses is in `lib/` or in a contract. `check.sh` still runs their tests, so a new experiment that has a test may go here, and one that a run needs may not.
 
@@ -59,7 +60,7 @@ The smoke plan ends with [`pipeline/call_verdicts.rb`](pipeline/call_verdicts.rb
 A verdict the pipeline does not give yet is a known hole in [`pipeline/call_holes.txt`](pipeline/call_holes.txt), and that list may only shrink: the run fails when a held verdict is lost, when a hole closes and stays on the list, or when the number of holes changes. Remove a hole from the list when a change closes it.
 
 The scripts type check through `Sigfactory::Project.open`, so they use scarp where its gem and binary are installed, as in the cloud environment.
-scarp reports what Steep 2.1.0 reports; on the shop smoke plan the two give the same diagnostics.
+Without a flag scarp reports what Steep reports; on the shop smoke plan the two give the same diagnostics. Its flags go further (`SIGFACTORY_SCARP_FLAGS`, `ScarpProject::EXTENSIONS`).
 `SIGFACTORY_CHECKER=steep` runs Steep instead: keep that for a scheduled run that confirms the two still agree.
 
 ## Measure a change on the targets

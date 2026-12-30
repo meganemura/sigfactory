@@ -299,6 +299,12 @@ From {1}, at the vertical line, {2} is measured with one line changed, which mov
 From {1}, at the vertical line, {2} is measured with no line changed, which moves its numbers by itself. Compare them on one side of the line.
 縦線の {1} から、{2} は書き換えずに計っています。数字はこの違いだけでも動くので、線の同じ側どうしで比べてください。
 
+From {1}, at the vertical line, scarp runs with <code>{2!}</code>, off for a user by default. Compare the numbers on one side of the line.
+縦線の {1} から、scarp を <code>{2!}</code> 付きで動かしています。使う人の既定ではオフのフラグです。数字は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, scarp runs with no flag that is off for a user. Compare the numbers on one side of the line.
+縦線の {1} から、使う人の既定でオフのフラグを付けずに scarp を動かしています。数字は、線の同じ側どうしで比べてください。
+
 one line patched
 1 行のパッチあり
 

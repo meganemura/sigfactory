@@ -18,7 +18,7 @@ a type that is wrong raises the first and lowers the second, and a check that re
 
 | Number | What it asks | State |
 | --- | --- | --- |
-| [Coverage](#coverage) | Of all the values in the code, how many have a type? | 50.0% of 34,617 places over the four targets, by hand on 2026-12-30 with types from bodies |
+| [Coverage](#coverage) | Of all the values in the code, how many have a type? | 45.2% of 31,538 places over the four targets, by hand on 2026-12-30 with types from bodies |
 | [Truth](#truth) | Of the types written, how many hold when the application runs? | Defined; first runs by hand |
 | [Recall](#recall) | Of the real faults in the code, how many does `sigfactory check` report? | Defined; first measurement running |
 
@@ -28,8 +28,8 @@ Every place in the application's own code that makes, reads, or binds a value is
 `scarp` lists the places from the text alone, before it looks at a type, so code that the checker skips is still counted ([its rules](https://github.com/meganemura/scarp/blob/main/docs/coverage.md)).
 
 - A place is `typed` where its type holds no `untyped`, `partial` where it says something and holds one (`Array[untyped]`), an `interface` where it names methods and no class, and `untyped` otherwise. Only `typed` counts in the share.
-- Literals are shown apart and never in the share, since their class is written in the text.
-- The name of a class always has a type, so the share without class names, and the one without any constant, stand beside the share (45.2% and 44.8% in the same run).
+- Literals and the names of classes are shown apart and never in the share, since the text alone says what each one is.
+- Two shares stand beside it: with class names counted (50.1% in the same run), and without any constant (44.8%).
 - Templates are counted apart, and so is each file that could not be read, with its reason.
 - A type can be wrong and still count here. That is what the second number is for.
 
@@ -311,6 +311,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 
 Above them, "How much of my app gets typed?" shows the samples that [the samples workflow](../.github/workflows/samples.yml) takes on main when the code changes, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the places with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
+The off and on lines run scarp as a user does. "Every finished form on" also turns on, for what `check` reports, the flags of scarp that sigfactory leaves off, and `scarp_flags` of the line names them.
 The lines are named by the setting and not "default", so a change of the default moves no line. The page's tables and shares take each app's last whole sample from this file and name its commit, which can be older than the page.
 A measurement takes over an hour. One that has started always ends, and of the pushes meanwhile only the newest is measured after it. In the charts over time, a commit where the app was not measured is a gap, and a vertical line marks where the app's revision, its patch, or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
 Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. A sample counts `void` results among `typed` and also under `void`.

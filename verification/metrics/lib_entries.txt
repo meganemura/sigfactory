@@ -7,6 +7,7 @@ CoreObservations semantics/measure_derived.rb
 FormatArms lean/format_output.rb
 FormatArms metrics/format_obligations.rb
 HandLines inference/review_evidence.rb
+InterfaceOnly targets/held_types/plan.rb
 InterfaceOnly targets/slots.rb
 InterfaceOnly targets/typing_receivers.rb
 Leaks inference/review_evidence.rb
@@ -26,9 +27,11 @@ Redefined metrics/prepend_selectors.rb
 SchemaFile readers/schema_file/compare.rb
 Stats inference/memo_compare.rb
 Stats inference/memo_trace.rb
+Stats targets/held_types/plan.rb
 Stats targets/test_calls.rb
 Stats targets/typing_receivers.rb
 TreeDigest contracts/shipped.rb
 TreeDigest dependencies/tree_digest.rb
 TypeBreakdown targets/declaration_coverage.rb
+TypeBreakdown targets/held_types/plan.rb
 TypeBreakdown targets/pages_sample.rb

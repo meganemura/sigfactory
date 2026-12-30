@@ -71,10 +71,15 @@ module Sigfactory
     # know, so the app fills in two classes and uncomments it.
     # A project with no Rails app has no models: its config holds the
     # switches alone, which sigfactory reads from the text and never runs.
+    # migration is the version of the newest migration the app has. The
+    # config names it, so the check starts with the ones written from now on.
+    # The caller gives none where that version is no time: a count says
+    # nothing of the files of another folder.
     # @rbs types: Array[String]
     # @rbs plain: bool
-    #: (Array[String], ?plain: bool) -> String
-    def self.config(types, plain: false)
+    # @rbs migration: Integer?
+    #: (Array[String], ?plain: bool, ?migration: Integer?) -> String
+    def self.config(types, plain: false, migration: nil)
       return PLAIN_CONFIG if plain
 
       lines =
@@ -84,13 +89,22 @@ module Sigfactory
           ["# sigfactory does not know these: fill in the classes and uncomment each line."] +
             types.map { "# Sigfactory.attribute_type #{_1.inspect}, reads: <class a read returns>, writes: [<classes an assignment accepts>]" }
         end
-      <<~RUBY
+      text = <<~RUBY
         # frozen_string_literal: true
 
         # sigfactory loads this file when it boots the app to read its models.
         # An attribute type of the app's own reads and takes Ruby types that
         # sigfactory cannot know, so this file declares them.
         #{lines.join("\n")}
+      RUBY
+      return text unless migration
+
+      text + <<~RUBY
+
+        # The newest migration when sigfactory init wrote this file. sigfactory
+        # check lists what it finds in the migrations after it, and only counts
+        # what it finds in the ones up to it.
+        Sigfactory.check_migrations_after = #{migration}
       RUBY
     end
   end

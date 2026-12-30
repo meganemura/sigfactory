@@ -256,6 +256,9 @@ module Dashboard
       next unless versions
 
       names = %w[ruby rails rbs scarp steep].filter_map { |name| "#{name} #{h(versions[name])}" if versions[name] }
+      # The off and on tables run as a user does. Only "forms" has these.
+      flags = samples.dig(app, "scarp_flags") || []
+      names << "every form on: scarp #{h(flags.join(' '))}" unless flags.empty?
       { "init" => ["init_cost"], "frozen stats" => ["default", "stats_cost"],
         "frozen stats with bodies" => ["body", "stats_cost"] }.each do |label, path|
         cost = samples.dig(app, *path)

@@ -3681,9 +3681,11 @@ module Sigfactory
       # : (String) -> String?
       def untyped_constant: (String) -> String?
 
-      # The constants the app's code sets at the top to a value that is not
-      # a class or a module. Running the code gives the value, so each is
-      # untyped, as a constant in one of the app's classes is.
+      # The constants the app's code, or a gem while the app boots, sets at
+      # the top to a value that is not a class or a module. Running the code
+      # gives the value, so each is untyped, as a constant in one of the app's
+      # classes is. A file that the boot does not load may write a class of
+      # the name, and RBS takes one declaration alone.
       # : () -> String?
       def top_constants: () -> String?
 

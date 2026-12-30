@@ -38,6 +38,8 @@ module Sigfactory
 
     @left_to_tests: Array[Diagnostic]
 
+    @left_in_migrations: Array[Diagnostic]
+
     @said: Array[[ Diagnostic, (Call | Read)? ]]
 
     @said_anew: Hash[String, String]
@@ -280,6 +282,24 @@ module Sigfactory
     # what those signatures explain, so sigfactory refuses to write it.
     # : () -> Integer
     def baseline: () -> Integer
+
+    # The findings without those of the migrations up to the version that
+    # config/sigfactory.rb names (OldMigrations), which it keeps for the
+    # count. They leave before the shelf does its part, so the shelf neither
+    # holds nor hides one.
+    # @rbs found: Array[Diagnostic]
+    # @rbs paths: Array[String]
+    # : (Array[Diagnostic], ?Array[String]) -> Array[Diagnostic]
+    def without_old_migrations: (Array[Diagnostic], ?Array[String]) -> Array[Diagnostic]
+
+    # Says how many findings without_old_migrations left out, with JSON
+    # output too: a list that is short for this reason has to say so. Where
+    # the app names no version and findings in migrations are printed, says
+    # how to name one. It does not call the newest migration the one to name:
+    # that may be the one the author is writing now.
+    # @rbs printed: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> void
+    def say_migrations: (Array[Diagnostic]) -> void
 
     # Writes the shelf of a whole check, and says whether it wrote.
     # @rbs project: Project
@@ -910,6 +930,17 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The refusals among the rows that are gone once the checker reads the
+    # texts of these, with the places of the newer kinds or without them
+    # (LiteralShapes#older). Every pass asks here, so none leaves out the
+    # second reading.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs rows: Array[Diagnostic]
+    # @rbs read: Hash[String, LiteralShapes]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
+    def shapes_gone: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[Diagnostic], Hash[String, LiteralShapes]) -> Array[Diagnostic]
+
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs files: Hash[String, String]
@@ -1033,6 +1064,16 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The refused calls that go once the checker reads them with no nil. A nil
+    # that shows behind the first one is of a newer kind only where asked.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs refused: Hash[String, Array[Diagnostic]]
+    # @rbs newer: bool
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
+    def nils_gone: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]], Hash[String, Array[Diagnostic]], ?newer: bool) -> Array[Diagnostic]
 
     # What says which reads are of a value that initialize wrote.
     # @rbs project: Project

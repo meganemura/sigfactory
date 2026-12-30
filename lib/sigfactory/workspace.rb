@@ -112,6 +112,7 @@ require_relative "rails/form_writes"
 require_relative "rails/graphql_uses"
 require_relative "rails/conversions"
 require_relative "required_constants"
+require_relative "refusals/compact_names"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "doubts/listed_records"
@@ -159,6 +160,7 @@ require_relative "doubts/unsure_callbacks"
 require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
+require_relative "refusals/old_migrations"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -308,6 +310,8 @@ module Sigfactory
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
+      # A version it cannot read stops the run here, with the premises.
+      migrations_after
       withdrawn = Plain.withdrawn(Inputs.text(config))
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
@@ -367,6 +371,30 @@ module Sigfactory
     def baseline
       path = File.join(@root, BASELINE)
       File.file?(path) ? Baseline.parse(File.read(path, encoding: "UTF-8")) : nil
+    end
+
+    # The version up to which the app has put its migrations behind it
+    # (OldMigrations), where config/sigfactory.rb names one. Read at each
+    # call, since init writes that file.
+    #: () -> Integer?
+    def migrations_after
+      config = File.join(@root, Init::CONFIG)
+      Plain.migrations_after(Inputs.text(config)) if File.file?(config)
+    end
+
+    # The names of the files in the folder of a path from the root.
+    # @rbs path: String
+    #: (String) -> Array[String]
+    def names_beside(path)
+      folder = File.dirname(File.expand_path(path, @root))
+      File.directory?(folder) ? Dir.children(folder) : []
+    end
+
+    # The version of the newest migration under db/, or nil where there is
+    # none.
+    #: () -> Integer?
+    def newest_migration
+      Dir.glob("db/**/*.rb", base: @root).filter_map { |path| OldMigrations.version(path) { Inputs.text(File.join(@root, _1)) } }.max
     end
 
     # Writes the shelf unless the file already holds it, and says whether it
@@ -1393,11 +1421,12 @@ module Sigfactory
     end
 
     # The files the checked Ruby files require at their top, by the name
-    # `require` takes.
+    # `require` takes, and the names that only the booted app can place
+    # (CompactNames).
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def own_requires(checked)
-      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(Inputs.text(File.join(@root, _1))).keys }.uniq.sort
+      checked.select { Project.ruby?(_1) }.flat_map { |path| (text = Inputs.text(File.join(@root, path))) && [*RequiredConstants.requires(text).keys, *CompactNames.asked(text)] }.uniq.sort
     end
 
     # The class methods and the private methods of the app's files that call
@@ -9508,6 +9537,7 @@ module Sigfactory
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_STATIC_HYPOTHESIS
       SIGFACTORY_SPELLED_CALLERS
+      SIGFACTORY_SCARP_FLAGS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
