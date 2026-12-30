@@ -28,7 +28,7 @@ require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
-require_relative "refusals/empty_schemas"
+require_relative "refusals/empty_literals"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -2379,7 +2379,10 @@ module Sigfactory
         hints.concat(hinted)
       end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
-      found = found.reject { |diagnostic,| EmptySchemas.asks?(diagnostic) { text_of(_1) } }
+      found = found.filter_map do |diagnostic, at|
+        left = EmptyLiterals.left(diagnostic) { text_of(_1) }
+        [left, at] if left #: [Diagnostic, (Call | Read)?]?
+      end
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)

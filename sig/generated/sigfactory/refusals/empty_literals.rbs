@@ -1,0 +1,68 @@
+# Generated from lib/sigfactory/refusals/empty_literals.rb with RBS::Inline
+
+module Sigfactory
+  # The checker asks for the type of each empty list or hash, since it does
+  # not know what goes into it:
+  #
+  #     notes = []
+  #     row.fetch("tags", []).map { |tag| tag.strip }
+  #     stub.returns([])
+  #
+  # Ruby runs each of them, and the value is known: it holds nothing until
+  # some line adds to it. So the request names no mistake, and `check` leaves
+  # it out. The elements stay untyped as before, and `sigfactory untyped`
+  # lists what has no type for it. A misspelled method on the list itself is
+  # a refusal of its own.
+  #
+  # One use is a mistake: to ask the literal for an element and call a method
+  # on the nil that it gives, as `[].max + 1` does. The checker says no more
+  # than its request there, so that one stays, in words that name the nil.
+  #
+  # It is pure: a text and a diagnostic in, what is left of it out. It knows
+  # Prism and nothing of Steep or files.
+  module EmptyLiterals
+    ID: String
+
+    # What gives nil on an empty list or hash, by how many arguments it is
+    # given: `first(2)` and `[][0, 1]` give a list.
+    NOTHING: Hash[Class, Hash[Symbol, Integer]]
+
+    # The ones that give an enumerator with no block. With one they give nil,
+    # whatever the block does, since it never runs.
+    BLOCKS: Array[Symbol]
+
+    # The methods that nil answers, by Ruby's own code or Active Support's.
+    # An app without Active Support gets no finding for the last ones, which
+    # says less than it could and nothing wrong.
+    ANSWERED: Set[Symbol]
+
+    # The diagnostic, or nil for a request that names no mistake.
+    # @rbs diagnostic: Diagnostic
+    # @rbs &text: (String) -> String?
+    # : (Diagnostic) { (String) -> String? } -> Diagnostic?
+    def self.left: (Diagnostic) { (String) -> String? } -> Diagnostic?
+
+    # The empty literal at the place of the diagnostic, and the two nodes
+    # around it.
+    # @rbs tree: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> Array[Prism::Node]
+    def self.uses: (Prism::Node, Diagnostic) -> Array[Prism::Node]
+
+    # Whether the call is one on the node, and not `&.`, which asks for the nil.
+    # @rbs call: Prism::CallNode
+    # @rbs node: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> bool
+    def self.receives?: (Prism::CallNode, Prism::Node) -> bool
+
+    # @rbs literal: Prism::Node
+    # @rbs read: Prism::CallNode
+    # : (Prism::Node, Prism::CallNode) -> bool
+    def self.gives_nil?: (Prism::Node, Prism::CallNode) -> bool
+
+    # @rbs location: Prism::Location
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Location, Diagnostic) -> bool
+    def self.holds?: (Prism::Location, Diagnostic) -> bool
+  end
+end
