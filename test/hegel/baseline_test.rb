@@ -35,8 +35,8 @@ class BaselinePropertyTest < Minitest::Test
         row.with(line: index + 1, kind: nil, id: "Ruby::NoMethod", nil_read: tc.draw(optional(sampled_from(%w[a b]))))
       end
       reads = Sigfactory::NilReads.new(rows)
-      entries = reads.entries(reads.firsts)
-      assert_equal rows.map(&:to_h), entries.map { _1.except(:finding_id, :folded_into) }
+      entries = reads.entries(reads.firsts) { |_| nil }
+      assert_equal rows.map(&:to_h), entries.map { _1.except(:finding_id, :folded_into, :likely) }
       expected = rows.uniq { _1.nil_read ? [_1.path, _1.nil_read] : _1.line }
       assert_equal expected, reads.firsts
       assert_equal expected.size, Sigfactory::Baseline.of(reads.firsts).size

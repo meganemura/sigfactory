@@ -31,8 +31,10 @@ module Sigfactory
     # : (Diagnostic) -> String
     def line: (Diagnostic) -> String
 
+    # The rows of the printed findings, each with the kind that the block
+    # gives, nil for none. A later read of a value has the kind of its first.
     # @rbs printed: Array[Diagnostic]
-    # : (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
-    def entries: (Array[Diagnostic]) -> Array[Hash[Symbol, untyped]]
+    # : (Array[Diagnostic]) { (Diagnostic) -> String? } -> Array[Hash[Symbol, untyped]]
+    def entries: (Array[Diagnostic]) { (Diagnostic) -> String? } -> Array[Hash[Symbol, untyped]]
   end
 end

@@ -77,9 +77,9 @@ class NilReadsTest < Minitest::Test
     assert_equal [3, 4, 5, 8, 14, 15], reads.firsts.map(&:line)
     assert_equal 6, Sigfactory::Baseline.of(reads.firsts).size
     assert_match(/1 later read at 6/, reads.line(rows.first))
-    json = reads.entries(reads.firsts)
+    json = reads.entries(reads.firsts) { |_| nil }
     assert_equal rows.map(&:line), json.map { _1.fetch(:line) }
     assert_equal json.first.fetch(:finding_id), json[3].fetch(:folded_into)
-    assert_empty reads.entries([])
+    assert_empty reads.entries([]) { |_| nil }
   end
 end

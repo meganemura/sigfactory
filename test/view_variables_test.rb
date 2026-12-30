@@ -90,7 +90,7 @@ class ViewVariablesTest < Minitest::Test
     text = PARCELS.sub("render :edit", "render :label")
     path = "app/views/parcels/label.html.erb"
     pages = lambda do |action = nil, owner: "::ParcelsController", reason: nil, dispatches: false|
-      routes = action ? [Sigfactory::Facts::Route.new(lines: 1, path: nil, line: nil, controller: owner, action:, reason:)] : []
+      routes = action ? [Sigfactory::Facts::Route.new(lines: 1, path: nil, line: nil, controller: owner, action:, reason:, answer: nil)] : []
       decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text }, facts([controller(text, %w[show index edit update])]).with(routes:), [template(path, "@parcel.weight\n")])
       decision.pages(VIEW, "@parcel", dispatches:).fetch(path)&.map { [_1.action, _1.ends] }
     end

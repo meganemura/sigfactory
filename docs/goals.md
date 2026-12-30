@@ -192,6 +192,7 @@ What a tool could not read is a leak. A list that passes something over without 
 
 The Targets workflow checks each application with everything on, its templates and tests included, and `verification/targets/ledger.rb` grades each place of a finding. A real fault is `real`, a wrong report is `false`, and a request for a type is `asks`. A reviewer who cannot decide marks the place `unsure`, and a place without a matching verdict is `ungraded`. Keep both groups visible until someone can decide.
 A finding against a promise is graded the same way: where the promise is wrong, the finding is real.
+`check` prints the kinds of finding with no `false` among the graded ones apart, with the count ([likely and needs review](commands/README.md#likely-and-needs-review)). A first `false` in such a kind takes it off the list, and the others are still counted and repaired.
 
 ### Safe renames
 

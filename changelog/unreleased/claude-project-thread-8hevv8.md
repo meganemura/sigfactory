@@ -1,0 +1,3 @@
+- `sigfactory check` prints the likely faults apart from the findings that need review. A kind is likely where none of its findings was wrong when we read them in real Rails apps, and the count stands beside it: a route to an action that its controller does not have (329 in 6 apps) and a call of a deprecated method (4 in 3 apps). The exit code stays as it was: any printed finding gives 1.
+- `sigfactory check --json` gives each finding `likely`: its kind, or `null`.
+- `sigfactory check` no longer reports a route whose action is a template with no method in the controller, which Rails renders.

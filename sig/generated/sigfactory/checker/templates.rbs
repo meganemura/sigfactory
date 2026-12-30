@@ -87,7 +87,8 @@ module Sigfactory
     # file under app and keep the source path for the folder and reports.
     ROUTES: String
 
-    # Several verbs or actions may come from the same resources line.
+    # Several verbs or actions may come from the same resources line. An action
+    # that is a template alone calls no method.
     # @rbs facts: Facts
     # : (Facts) -> Array[Read]
     def self.routes: (Facts) -> Array[Read]

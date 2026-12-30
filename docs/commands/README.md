@@ -205,6 +205,36 @@ sigfactory caches what library signatures declare in `.sigfactory/cache/`, keyed
 
 Brings the facts and signatures up to date, then type checks the app with its `Steepfile`, in process. It prints each error and warning as `path:line:column: [severity] message`, then the count on stderr. It exits 0 when it printed none and 1 otherwise. Passing one or more `PATH` arguments limits the check to those files.
 
+### Likely and needs review
+
+A type checker reports what the types do not rule out, and some of that is right code: a value that may be `nil` by its type and never is where the line runs. So `check` prints the findings that are likely faults first, by kind, and the others under a line of their own:
+
+```
+Likely (1): a route to an action that its controller does not have. 329 graded in 6 real apps, none wrong.
+config/routes.rb:2:0: [error] Type `::OrdersController` does not have method `edit`
+
+Needs review (2): findings of these kinds can be wrong.
+app/services/receipt.rb:4:24: [error] Type `(::Order | nil)` does not have method `total`
+app/services/reminder.rb:4:51: [error] Type `(::Customer | nil)` does not have method `name`
+```
+
+A kind is likely because of a count, and the count is no proof. We ran `check` on eight Rails apps, four of which had no part in making the rules, and read each finding outside the tests with the code around it. A kind is on the list only where none of its findings was wrong, in either group of apps. When an app shows a wrong one, the kind leaves the list, so please report it.
+
+| `likely` | Kind | Graded | Apps | Wrong |
+| --- | --- | --- | --- | --- |
+| `missing_action` | A route leads to an action, and the controller has no method, no template, and no `action_missing` for it. The address answers with an error or a 404. Leave such an action out with `only:` or `except:` | 329 | 6 | 0 |
+| `deprecated_method` | A call of a method that its signature marks as deprecated | 4 | 3 | 0 |
+
+282 of the 329 come from one app, and four findings are a small number, so the second line says `(a small number)` too.
+A deprecated constant needs review: Ruby's signatures mark `DateTime`, and `DateTime.current` of Rails is right code.
+
+Read the ones that need review too: many are real faults, such as a misspelled column.
+
+- The exit code does not tell the two apart. Any finding that is printed gives 1.
+- With `--json`, each finding has `likely`: a word of the table, or `null`. The order stays that of the files.
+- Findings in `test/` and `spec/` always need review, since they were not counted.
+- A gem or another plain project gets one list as before, since the count is of Rails apps.
+
 ### Baseline handling
 
 When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the baseline and prints how many were hidden: `3 diagnostics (84 in the baseline)`.
@@ -269,7 +299,7 @@ A method of a model that Rails does not run before the row is written is checked
 ### Flags
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
-- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
+- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, `message`, and [`likely`](#likely-and-needs-review). Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
 - `--frozen` is for CI. The job sets [`SIGFACTORY_ALLOW_BOOT=1`](#sigfactory-allow-and-sigfactory-disallow). It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`

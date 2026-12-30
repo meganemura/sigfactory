@@ -412,7 +412,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 149,
+        sigfactory: 150,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -5348,6 +5348,28 @@ def self.check_scripts = @check_scripts
       !!file && !place([file, 1], root)
     end
 
+    # What Rails itself runs for an action, nil where it cannot say. An
+    # action may be a template alone, so a missing method is no fault by
+    # itself. An object that never ran initialize is enough to ask, and runs
+    # none of the app's set-up.
+    # @rbs owner: String
+    # @rbs action: String
+    #: (String, String) -> String?
+    def self.route_answer(owner, action)
+      name = owner #: untyped
+      klass = name.safe_constantize #: untyped
+      return unless defined?(ActionController::Metal) && klass.is_a?(Class) && klass < ActionController::Metal
+
+      found = klass.allocate.send(:method_for_action, action)
+      case found
+      when nil then "none"
+      when action then "method"
+      when "default_render" then "template"
+      end
+    rescue StandardError
+      nil
+    end
+
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String
@@ -5388,7 +5410,7 @@ def self.check_scripts = @check_scripts
                    "a library supplies the controller and action"
                  end
         lines = location ? File.foreach(File.join(root, location.fetch(:path))).count : 0
-        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason: }
+        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason:, answer: (route_answer(owner, action) unless reason) }
       end
       found
     end

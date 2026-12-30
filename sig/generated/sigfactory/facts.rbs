@@ -169,7 +169,12 @@ module Sigfactory
     # The facts format. A change that an older sigfactory cannot read raises it.
     FORMAT: Integer
 
+    # What Rails runs for the action of a route: a method of the controller, a
+    # template with no method, or neither.
+    ANSWERS: Array[String]
+
     # A route either names a call at its source line or says why it cannot.
+    # answer is one of ANSWERS, or nil where the booted app could not say.
     class Route < Data
       attr_reader lines(): Integer
 
@@ -183,12 +188,14 @@ module Sigfactory
 
       attr_reader reason(): String?
 
-      def self.new: (Integer lines, String? path, Integer? line, String controller, String action, String? reason) -> instance
-                  | (lines: Integer, path: String?, line: Integer?, controller: String, action: String, reason: String?) -> instance
+      attr_reader answer(): String?
 
-      def self.members: () -> [ :lines, :path, :line, :controller, :action, :reason ]
+      def self.new: (Integer lines, String? path, Integer? line, String controller, String action, String? reason, String? answer) -> instance
+                  | (lines: Integer, path: String?, line: Integer?, controller: String, action: String, reason: String?, answer: String?) -> instance
 
-      def members: () -> [ :lines, :path, :line, :controller, :action, :reason ]
+      def self.members: () -> [ :lines, :path, :line, :controller, :action, :reason, :answer ]
+
+      def members: () -> [ :lines, :path, :line, :controller, :action, :reason, :answer ]
     end
 
     # How the facts were read: by booting the app, or from the text alone.

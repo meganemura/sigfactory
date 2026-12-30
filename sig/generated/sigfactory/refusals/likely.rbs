@@ -1,0 +1,66 @@
+# Generated from lib/sigfactory/refusals/likely.rb with RBS::Inline
+
+module Sigfactory
+  # Says which findings of a check are of a kind that people found no wrong
+  # one of, when they read the findings of real Rails apps one by one. It is a
+  # count of the past and no proof: a new app may have the first wrong one,
+  # and the kind then leaves the list. So `check` prints the counts beside
+  # the findings.
+  #
+  # A kind belongs here only where the checker or Rails itself gives it a
+  # name of its own. A slice cut out of a mixed kind until no wrong one is
+  # left has no wrong one by its making, and says nothing about the next app.
+  #
+  # It is pure: a diagnostic and the facts in, a kind out. It knows nothing
+  # of the checker, files, or the shelf.
+  module Likely
+    # name is what JSON calls the kind. graded counts the findings that were
+    # read, all of them right, and apps the apps they came from.
+    class Kind < Data
+      attr_reader name(): String
+
+      attr_reader words(): String
+
+      attr_reader graded(): Integer
+
+      attr_reader apps(): Integer
+
+      def self.new: (String name, String words, Integer graded, Integer apps) -> instance
+                  | (name: String, words: String, graded: Integer, apps: Integer) -> instance
+
+      def self.members: () -> [ :name, :words, :graded, :apps ]
+
+      def members: () -> [ :name, :words, :graded, :apps ]
+    end
+
+    # Findings of the four apps the rules were made on, and of four that no
+    # rule had seen, each place counted once, code outside the tests.
+    ACTION: Kind
+
+    # A deprecated constant is left out: `DateTime.current` is marked so in
+    # Ruby's signatures, and Rails goes on using it.
+    DEPRECATED: Kind
+
+    KINDS: Array[Kind]
+
+    # Below this, a kind says that its count is small.
+    FEW: Integer
+
+    MISSING: Regexp
+
+    # The tests were not graded with the rest.
+    TESTS: Regexp
+
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    # : (Diagnostic, Facts) -> Kind?
+    def self.kind: (Diagnostic, Facts) -> Kind?
+
+    # The lines of the printed findings: each kind under its words and its
+    # count, then the others under a line that says why they stand apart.
+    # @rbs printed: Array[Diagnostic]
+    # @rbs kind: ^(Diagnostic) -> Kind?
+    # : (Array[Diagnostic], ^(Diagnostic) -> Kind?) { (Diagnostic) -> String } -> Array[String]
+    def self.lines: (Array[Diagnostic], ^(Diagnostic) -> Kind?) { (Diagnostic) -> String } -> Array[String]
+  end
+end

@@ -310,13 +310,17 @@ module Sigfactory
     def shelve: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note]) -> [ bool, Baseline::Result ]
 
     # Prints a check's diagnostics, then on stderr a stale shelf and the
-    # count.
+    # count. The ones of a kind that no graded app had a wrong finding of come
+    # first, under the count that says so (Likely). All of them fail the run:
+    # a misspelled column is among the others. A plain project is not split,
+    # since the grades are of Rails apps.
     # @rbs result: Baseline::Result
     # @rbs json: bool
     # @rbs shelf: bool
+    # @rbs facts: Facts
     # @rbs reads: NilReads?
-    # : (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
-    def report: (Baseline::Result, json: bool, shelf: bool, ?reads: NilReads?) -> void
+    # : (Baseline::Result, json: bool, shelf: bool, facts: Facts, ?reads: NilReads?) -> void
+    def report: (Baseline::Result, json: bool, shelf: bool, facts: Facts, ?reads: NilReads?) -> void
 
     # Takes an app from nothing to its first check. Each step looks at what
     # is there and does only what is missing, so a second run writes
