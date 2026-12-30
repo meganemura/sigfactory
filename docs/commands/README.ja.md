@@ -32,7 +32,7 @@
      コレクションを使わないターゲットでは、素の Steep に必要な `library` 行を表示します。
      後からアプリが別の標準ライブラリを使うようになった場合も、再実行するとその行を表示します。
 5. **ベースラインの作成**
-   `.sigfactory/baseline.json` がなければ、`sigfactory baseline` と同様にベースラインを作成し、sigfactory が書き換えた診断と件数を表示します。
+   `.sigfactory/baseline.json` がなければ、`sigfactory baseline` と同様にベースラインを作成し、sigfactory が書き換えた指摘と件数を表示します。
    すでにある場合は、`sigfactory check` と同じ結果を表示します。
    RBS コレクションが未インストールの場合や、`Steepfile` が `sig/sigfactory` を読み込んでいない場合は、ベースラインを作成せず理由を表示します。
 
@@ -147,19 +147,19 @@ scarp を使う `sigfactory check` は、一部の呼び出しについて Steep
 
 facts と RBS を最新の状態に更新してから、`Steepfile` を使って同一プロセス内で型検査を実行します。
 エラーと警告を `path:line:column: [severity] message` 形式で出力し、最後に件数を標準エラー出力に表示します。
-診断が 0 件なら終了コード 0、1 件以上なら 1 で終了します。
+指摘が 0 件なら終了コード 0、1 件以上なら 1 で終了します。
 `PATH` を指定すると、そのファイルだけを検査します。
 
 ### ベースラインの扱い
 
-`.sigfactory/baseline.json` がある場合、ベースラインに含まれる診断を非表示にし、非表示にした件数を併記します（例: `3 diagnostics (84 in the baseline)`）。
+`.sigfactory/baseline.json` がある場合、ベースラインに含まれる指摘を非表示にし、非表示にした件数を併記します（例: `3 diagnostics (84 in the baseline)`）。
 
-- sigfactory が書き換えた診断は、ベースラインに含まれず常に表示されます。
+- sigfactory が書き換えた指摘は、ベースラインに含まれず常に表示されます。
   ただし、レコードを保存する前の読み取り（kind は `unsaved_read`）はベースラインに入ります。
 - 検査できなかったコード（後述）も常に表示されます。
-  そのため `baseline` の直後でも `check` が診断を出すことがあり、ベースラインに入れられない件数を併記します（例: `2 diagnostics (84 in the baseline; 2 cannot go in it)`）。
-- 同じ診断がベースラインの件数より多く発生した場合は、ファイル内で後ろに出現した分から表示します。
-- ベースラインにある診断が発生しなくなった、または件数が減った場合は、その件数と `run sigfactory baseline` を標準エラー出力に案内します（終了コードは失敗にしません）。
+  そのため `baseline` の直後でも `check` が指摘を出すことがあり、ベースラインに入れられない件数を併記します（例: `2 diagnostics (84 in the baseline; 2 cannot go in it)`）。
+- 同じ指摘がベースラインの件数より多く発生した場合は、ファイル内で後ろに出現した分から表示します。
+- ベースラインにある指摘が発生しなくなった、または件数が減った場合は、その件数と `run sigfactory baseline` を標準エラー出力に案内します（終了コードは失敗にしません）。
 - `PATH` を指定した場合は、指定されたファイルの分だけをベースラインと比較します。
 
 ### 追加の検査項目
@@ -179,24 +179,24 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
 - **アプリ自身の RBS の誤り（`Sigfactory::FalseSignature`）**
   アプリ自身の RBS ファイルの宣言が起動したアプリの実態と食い違っている場合、RBS の該当箇所にエラーを出力します。
   検査内容の詳細は [アプリ自身の RBS の誤り](../diagnostics/README.ja.md#アプリ自身の-rbs-の誤り) を参照してください。
-  kind を持たないため、書き換え対象外の診断と同様にベースラインに記録でき、RBS を修正するとベースラインが古いと分かります。
+  kind を持たないため、書き換え対象外の指摘と同様にベースラインに記録でき、RBS を修正するとベースラインが古いと分かります。
   RBS ファイルのパスを指定すると、そのファイルの分だけを出力します。
 
 ### 実行済みのマイグレーション
 
 `config/sigfactory.rb` に `Sigfactory.check_migrations_after = 20250101000000` と書くと、マイグレーションを番号で分けます。
-`check` は、その番号より後のマイグレーションの診断を一覧に出します。
+`check` は、その番号より後のマイグレーションの指摘を一覧に出します。
 その番号以前のものは、件数だけを標準エラー出力に表示します。
 
 ```
 sigfactory: left out 15 diagnostics in migrations up to 20250101000000 (Sigfactory.check_migrations_after); name a migration to see its own
 ```
 
-- 一覧から外した診断は終了コードに影響しません。
+- 一覧から外した指摘は終了コードに影響しません。
   `--json` でも、この行は標準エラー出力に表示します。
-- `sigfactory check db/migrate/20240101000000_add_notes.rb` のようにファイルを指定すると、番号に関係なくそのファイルの診断を表示します。
+- `sigfactory check db/migrate/20240101000000_add_notes.rb` のようにファイルを指定すると、番号に関係なくそのファイルの指摘を表示します。
   `PATH` にディレクトリを指定した場合は、番号で分けたままです。
-- 一覧から外した診断はベースラインに入りません。
+- 一覧から外した指摘はベースラインに入りません。
   この行を追加したり番号を変えたりしたら、`sigfactory baseline` を実行してください。
   実行しないと、なくなった項目のために `--frozen` が終了コード 2 で終わります。
 - sigfactory は番号を設定ファイルのテキストから読み取るため、ファイルのトップレベルに数値で書く必要があります。
@@ -204,14 +204,14 @@ sigfactory: left out 15 diagnostics in migrations up to 20250101000000 (Sigfacto
   別のブランチから小さい番号のマイグレーションが後で入ると、古いものとして数えます。
   その場合は、新しい番号を付け直すか、ファイルを指定して検査してください。
 - `002_add_jobs.rb` のような連番は、20250101000000 のような日時の番号とは比べません。
-  同じディレクトリに日時の番号のマイグレーションもある場合を除き、診断を一覧に出します。
+  同じディレクトリに日時の番号のマイグレーションもある場合を除き、指摘を一覧に出します。
   設定した番号自体が連番の場合は、すべてのディレクトリに適用します。
 - マイグレーションとみなすのは、名前に番号が付いていて、ファイル名と同じ名前のクラスが `ActiveRecord::Migration` を継承するファイルです。
   `db/schema.rb` やシードなど、`db/` のほかのファイルは常に検査します。
   マイグレーションのテストと、アプリ独自の基底クラスを継承するマイグレーションも常に検査します。
 - 型検査器は古いマイグレーションも読み込むため、sigfactory が書く型は番号によって変わりません。
 
-番号を設定していないアプリでマイグレーションの診断を表示したときは、設定方法を案内します。
+番号を設定していないアプリでマイグレーションの指摘を表示したときは、設定方法を案内します。
 
 ### 最後の行の読み方
 
@@ -244,13 +244,13 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
 `PATH` を指定すると、そのファイルだけを数えます。
 この行は終了コードを変えません。
 `sigfactory rbs`、`baseline`、`init` も同じ行を表示し、`sigfactory stats` は戻り値・引数・インスタンス変数ごとの内訳を表示します。
-`check --json` が出力するのは診断だけなので、プログラムからは `sigfactory stats --json` の `types` を読んでください。
+`check --json` が出力するのは指摘だけなので、プログラムからは `sigfactory stats --json` の `types` を読んでください。
 
 ### check が置いている前提
 
 レコードが保存される前に Rails が実行しないモデルのメソッドは、保存済みレコードのコードとして検査します（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
 ただし、アプリがそのメソッドを `new` したレコードで呼ばないことは保証できません。
-そこで `check` は、この前提のもとで通した読み取りの件数を、診断件数のあとに標準エラー出力へ表示します。
+そこで `check` は、この前提のもとで通した読み取りの件数を、指摘の件数のあとに標準エラー出力へ表示します。
 例: `sigfactory: took 36 reads as reads of a saved record; sigfactory assumed lists them`
 
 - この行は終了コードを変えません。
@@ -262,18 +262,18 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
 ### オプション
 
 - `--no-baseline`
-  すべての診断を表示します。
+  すべての指摘を表示します。
   ただし、`untyped` なレシーバへの呼び出しは導入直後のアプリに何百件もあるため除外します。
 - `--json`
-  テキスト出力と同じ診断を 1 件ずつ JSON オブジェクトで出力します。
-  `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
+  テキスト出力と同じ指摘を 1 件ずつ JSON オブジェクトで出力します。
+  `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた指摘には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
   CI 向けのオプションです。
   ジョブには [`SIGFACTORY_ALLOW_BOOT=1`](#sigfactory-allow-と-sigfactory-disallow) を設定してください。
   コミット済みの `sig/sigfactory/` を `sigfactory rbs` が書くはずのものと比べ、シグネチャのファイルは書き換えません。
   違うファイルがあれば、最初の 1 つと、実行した Ruby と `RAILS_ENV` を表示して終了コード 2 で終了します（例: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`）。
-  さらに、ベースラインにすでに解消された診断が残っている場合も終了コード 2 で終了するため、ベースラインが減る方向にしか進まないことを保証できます。
+  さらに、ベースラインにすでに解消された指摘が残っている場合も終了コード 2 で終了するため、ベースラインが減る方向にしか進まないことを保証できます。
   facts がないか古いときはアプリを読み直すので、CI にはアプリの起動に要るものが必要です。
   CI の Ruby のマイナーバージョンと `RAILS_ENV` は、`sigfactory rbs` を実行する環境と同じにしてください。
   `RAILS_ENV=test` ではルートや gem が変わり、シグネチャも変わるからです。
@@ -282,10 +282,10 @@ sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 unt
 ## `sigfactory baseline`
 
 型検査を実行し、`.sigfactory/baseline.json` を書き出します。
-書き換え対象外の診断、レコードを保存する前の読み取り、`untyped` な呼び出しを、パス・ID・メッセージ・出現回数で記録します。
-行番号は記録しないため、診断箇所より上を編集してもベースラインから外れません。
+書き換え対象外の指摘、レコードを保存する前の読み取り、`untyped` な呼び出しを、パス・ID・メッセージ・出現回数で記録します。
+行番号は記録しないため、指摘の箇所より上を編集してもベースラインから外れません。
 
-ベースラインに入らない診断（sigfactory が書き換えたそのほかの診断）と件数は、次回の `sigfactory check` と同様に表示されます。
+ベースラインに入らない指摘（sigfactory が書き換えたそのほかの指摘）と件数は、次回の `sigfactory check` と同様に表示されます。
 変更がなければ 2 回目の実行では何も書き込みません。
 旧バージョンの sigfactory が書いたベースライン（`untyped` 呼び出しを含まない形式 1）は読み込めないため、`sigfactory baseline` を再実行してください。
 `Steepfile` が `sig/sigfactory` を読み込んでいない場合は、何も書き込まず終了コード 2 で終了します。
@@ -372,7 +372,7 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 
 - 型検査を 2 回実行します。
   1 回目は `check` と同じ条件で、2 回目は対象メソッドをすべて保存前に実行されるコードとして検査します。
-  2 回目だけに出る診断のうち、対象メソッド内にあるものを表示します。
+  2 回目だけに出る指摘のうち、対象メソッド内にあるものを表示します。
 - カラムや関連を読んだ値への呼び出しがエラーになる場合は、上のようにモデルの用語で表示します。
   その値を引数に渡した場合などは、Steep の出力をそのまま表示します。
 - 対象となるメソッドは、`check` が保存前のコードとして扱えるものと同じです。
@@ -383,7 +383,7 @@ app/models/story.rb:88:11: Story#score can be nil if gone? runs before the recor
 標準エラー出力に件数（例: `54 assumptions of the types sigfactory ships` と `36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
 `--json` を付けると 1 件につき 1 オブジェクトを出力します。
 型の前提のオブジェクトは `method` と `assumed` を持ちます。
-読み取りのフィールドは `check` の診断と同じで、モデルの用語で表示するものの kind は `unsaved_read` です。
+読み取りのフィールドは `check` の指摘と同じで、モデルの用語で表示するものの kind は `unsaved_read` です。
 
 モデルのメソッドを保存前のレコードから呼ぶコードを書く前や、検査がこの前提にどれだけ依存しているかを知りたいときに確認してください。
 安全にするには、その箇所で `nil` チェックを入れます。

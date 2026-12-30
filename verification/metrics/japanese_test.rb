@@ -77,7 +77,7 @@ class JapaneseTest < Minitest::Test
     refute_match(/\(a (?:conditional )?theorem\)/, english)
     refute_match(/\((?:条件つきの)?定理\)/, japanese)
     assert_includes english, %(<h3 id="derived">Derived is not proved</h3>)
-    assert_includes japanese, "「導出済み」は「証明済み」ではない"
+    assert_includes japanese, "「導出した」は「証明した」ではない"
   end
 
   def test_the_numbers_and_the_places_are_the_same

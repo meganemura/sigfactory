@@ -26,6 +26,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 - [Generated signatures and Rails features](docs/signatures/README.md) — skeletons, Rails features, tests, and block self types
 - [Diagnose calls and fix application RBS](docs/diagnostics/README.md) — rewritten query errors and false signature checks
 - [Type rules and limitations](docs/rules/README.md) — read/write types, custom types, and what stays untyped
+- [Terms](docs/terms/README.md) — the words these documents use, in English and Japanese
 
 ## Requirements
 
