@@ -270,6 +270,151 @@ class HeldTypesTest < Minitest::Test
     RUBY
   }.freeze
 
+  # Calls that a trace shows in the same way as harmless ones.
+  LOOKALIKES = {
+    "app/order.rb" => <<~'RUBY',
+      class Order
+        def lines(count = 5) = true
+        def lines_key(count: 5) = true
+        def required(count) = true
+        def unused(_, _) = true
+        def named(_a, _b) = true
+        def mixed(a, b) = "x"
+        def halted
+          catch(:done) do
+            raise "no"
+          ensure
+            throw :done
+          end
+          nil
+        end
+        def by_library
+          Quiet.call
+          nil
+        end
+        def rescued
+          raise "no" rescue nil
+          nil
+        end
+        def never
+          raise "no"
+        ensure
+          return nil
+        end
+        alias old_never never
+        def stop(flag) = raise("no")
+        def stop_one = raise("no")
+        def hot(n) = n > 5000 ? nil : 1
+        def cold(n) = n > 4999 ? nil : 1
+        def each_item(&block) = 1
+        def set(s) = true
+        def rec(s) = true
+        def arr(s) = true
+      end
+      class Reader
+        attr_reader :size
+        def initialize(size = nil)
+          @size = size if size
+        end
+        def ready? = true
+      end
+      class Reader2
+        attr_reader :size
+        def initialize(size = nil)
+          @size = size if size
+        end
+        def ready? = true
+      end
+      class Shop
+        attr_reader :seen
+        def initialize
+          reader = Reader.new
+          reader.ready?
+          @seen = reader.size
+        end
+      end
+      class Shop2
+        def open
+          reader = Reader2.new
+          reader.ready?
+          reader.size
+        end
+      end
+    RUBY
+    "sig/sigfactory/order.rbs" => <<~'RBS',
+      class Order
+        def lines: (?::Integer count) -> bool
+        def lines_key: (?count: ::Integer) -> bool
+        def required: (::Integer count) -> bool
+        def unused: (::Integer _, ::String _) -> bool
+        def named: (::Integer _a, ::String _b) -> bool
+        def mixed: (::Order a, ::String b) -> ::String | (::String a, ::Integer b) -> ::String
+        def halted: () -> bot
+        def by_library: () -> bot
+        def rescued: () -> bot
+        def never: () -> bot
+        def old_never: () -> bot
+        def stop: (true flag) -> bot | (false flag) -> ::Integer
+        def stop_one: () -> ::Integer
+        def hot: (::Integer n) -> ::Integer?
+        def cold: (::Integer n) -> ::Integer?
+        def each_item: () { (::Integer) -> void } -> ::Integer | () -> ::String
+        def set: (::Set[::Order] s) -> bool
+        def rec: ({ a: ::Order } s) -> bool
+        def arr: (::Array[::Order] s) -> bool
+      end
+      class Reader
+        @size: ::Integer
+        def size: () -> ::Integer
+        def ready?: () -> bool
+      end
+      class Reader2
+        @size: ::Integer
+        def size: () -> ::Integer
+        def ready?: () -> bool
+      end
+      class Shop
+        def seen: () -> untyped
+      end
+      class Shop2
+        def open: () -> untyped
+      end
+    RBS
+    "test/order_test.rb" => <<~'RUBY'
+      require "minitest/autorun"
+      module Quiet
+        def self.call
+          raise "no"
+        ensure
+          return nil
+        end
+      end
+      require_relative "../app/order"
+      class OrderTest < Minitest::Test
+        class FakeOrder; end
+        def test_all
+          o = Order.new
+          o.lines(1); o.lines(nil)
+          o.lines_key(count: 1); o.lines_key(count: nil)
+          o.required(1); o.required(nil)
+          o.unused(1, "x"); o.named(1, "x")
+          f = FakeOrder.new
+          o.mixed(f, "x")
+          assert_nil o.halted; assert_nil o.by_library; assert_nil o.rescued; assert_nil o.never; assert_nil o.old_never
+          assert_raises(RuntimeError) { o.stop(false) }
+          assert_raises(RuntimeError) { o.stop_one }
+          5001.times { |n| o.hot(n + 1) }
+          5000.times { |n| o.cold(n + 1) }
+          assert_equal 1, o.each_item
+          o.set(Set[f]); o.rec({ a: f }); o.arr([f])
+          Reader.new(1).ready?; Reader2.new(1).ready?
+          assert_nil Shop.new.seen
+          assert_nil Shop2.new.open
+        end
+      end
+    RUBY
+  }.freeze
+
   def run!(env, *command, chdir:)
     out, status = Open3.capture2e(env, RbConfig.ruby, *command, chdir: chdir)
     assert status.success?, out
@@ -313,11 +458,24 @@ class HeldTypesTest < Minitest::Test
 
     assert_equal ["Early#bad", "Fakes#anon", "Fakes#named", "Lefts#go", "Lefts#outer", "Lefts#quiet", "Lists#few", "Lists#many", "Order#bad", "Order.other",
                   "parameter Fakes#mixed place:0", "parameter Lists#rest rest:0", "parameter Pair#join place:0", "parameter Pair#join place:1"], verdicts["broke"]
-    assert_equal ["Lefts#same", "Lefts#same_bot", "Lefts#through", "Pair#join", "Raises#never", "Raises#pay", "Raises#plain"], verdicts["open"]
+    assert_equal ["Lefts#deep", "Lefts#same", "Lefts#same_bot", "Lefts#through", "Pair#join", "Raises#never", "Raises#pay", "Raises#plain"], verdicts["open"]
     assert_equal ["Reader#size"], verdicts["partly"]
     assert_equal %w[broke held open partly], verdicts.keys.sort
     assert_equal "::Integer nil", said.fetch("result Members#nested").last
     assert_match(/^tests run: 2; .* trouble: 0$/, @totals)
+  end
+
+  def test_a_call_that_looks_harmless_is_not_held
+    said = places(LOOKALIKES)
+    verdicts = said.group_by { |_, (verdict, *)| verdict }.transform_values { |rows| rows.map { _1[0].sub("result ", "") }.sort }
+
+    assert_equal ["Order#rescued", "parameter Order#lines place:0", "parameter Order#lines_key key:count", "parameter Order#required place:0"], verdicts["broke"]
+    assert_equal ["parameter Order#arr place:0", "parameter Order#mixed place:0", "parameter Order#mixed place:1", "parameter Order#rec place:0",
+                  "parameter Order#set place:0"], verdicts["fake"]
+    assert_equal ["Order#by_library", "Order#halted", "Order#mixed", "Order#never", "Order#old_never", "Order#stop", "Order#stop_one"], verdicts["open"]
+    assert_equal ["Reader#size", "Reader2#size", "Shop2#open"], verdicts["partly"]
+    assert_equal ["unreached", ""], said.fetch("parameter Order#unused place:0").values_at(0, 2)
+    assert_equal ["", ""], [said.fetch("result Order#hot"), said.fetch("result Order#cold")].map(&:last)
   end
 
   def test_with_every_type_wrong_each_place_a_value_settles_breaks

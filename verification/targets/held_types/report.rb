@@ -33,11 +33,12 @@ end
 # open: a value came that settles nothing (a nil that may be a default, a call left by a raise).
 # unreached: no value came, so nothing is known.
 VERDICTS = %w[held partly broke fake open unreached].freeze
-verdict = lambda do |row|
+verdict = lambda do |row, place|
   next "unreached" unless row
   next row["no"].values.all? { _1["fake"] } ? "fake" : "broke" unless row["no"].empty?
   next "partly" if row["part"].positive?
-  next "held" if row["yes"].positive?
+  # A nil that may be the default leaves a parameter open beside what held.
+  next(place.start_with?("parameter ") && row["left"].positive? ? "partly" : "held") if row["yes"].positive?
 
   row["left"].positive? ? "open" : "unreached"
 end
@@ -46,7 +47,7 @@ counts = Hash.new { |all, key| all[key] = Hash.new(0) }
 wide = Hash.new(0)
 lines = plan["places"].filter_map do |place|
   row = seen[place["id"]]
-  said = verdict.(row)
+  said = verdict.(row, place["id"])
   if place["beside"]
     next if said == "unreached"
 

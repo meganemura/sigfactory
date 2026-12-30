@@ -10,7 +10,7 @@ It checks the types and never makes one: a value that was seen says nothing of t
 | partly | each was, as far as it could be asked: `untyped` inside, an empty list, a class that only RBS has |
 | broke | a real value was not of the type |
 | fake | only objects that the tests make for themselves (mocks, classes defined under `test/`) were not |
-| open | what came settles nothing: a nil that may be the parameter's default, a call left by a raise |
+| open | nothing came but what settles nothing: a nil that may be the parameter's default, a call left by a raise |
 | unreached | no value came, so nothing is known |
 
 An unreached place is never counted as right.
@@ -19,10 +19,11 @@ For an interface, a value has to answer each of its methods.
 The rows named `beside` are defs that `stats` does not count, such as the ones in a concern's `class_methods` block.
 The last line counts unions with a member that no value was of. Such a type may be too wide, or the tests may not try that case, so it is no error.
 
-What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range; the values a block is given; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
+What it does not see: the elements of a generic object other than an Array, a Hash, a Set, or a Range; the values a block is given, and which overload a block chooses; the second of two parameters with one name; the argument of a writer that Ruby makes; the readers of columns and associations; and the instance variables of a class itself.
 Ruby shows no trace a call of a reader it made, so the variable answers for it, at each call of a method of the object. An object seen with the variable unset makes such a reader `partly` at the best; one that nobody calls but by the reader is not seen.
 A collection of more than 500 elements is sampled, so it is `partly` at the best.
-A nil from a def that a raise left, and one behind an `ensure` that may have dropped the raise, is `open`.
+A nil from a def that a raise left is `open`, and `bot` is held only where the raise was rescued outside the def.
+A nil that may be the default of a parameter makes the parameter `partly` at the best.
 A method that a caller leaves by `throw`, or by `break` in the caller's block, looks as if it gave nil, so read such a finding by hand.
 
 Read every `broke` row by hand before calling a type wrong. Two kinds are not errors:

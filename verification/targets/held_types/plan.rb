@@ -86,7 +86,7 @@ module HeldTypes
         collect(source.declarations, "", *written.fetch(by))
       end
       names = names_in(files)
-      @drops = files.values.flat_map { dropping(Prism.parse(_1).value) }.to_set
+      @solid = files.each_value.with_object({}) { |text, found| solid(Prism.parse(text).value, nil, found) }
       rows = @methods.flat_map { |key, forms| method_rows(key, forms, written, returns, needing, names, shapes) }
       rows += @variables.map { |owner, name| variable_row(owner, name, written, shapes) }
       # What the signatures say of a def that TypeBreakdown does not count, as one
@@ -101,6 +101,8 @@ module HeldTypes
     end
 
     private
+
+    LITERALS = [Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::TrueNode, Prism::FalseNode, Prism::ArrayNode, Prism::HashNode].freeze
 
     def empty = [Hash.new { |hash, key| hash[key] = [] }, {}]
 
@@ -117,13 +119,16 @@ module HeldTypes
       end
     end
 
-    # The names of the defs that leave an ensure by a jump, which drops a raise.
-    def dropping(node, name = nil, inside = false)
-      return [name] if inside && name && [Prism::ReturnNode, Prism::BreakNode, Prism::NextNode].any? { _1 === node }
-
-      name, inside = node.name.to_s, false if node.is_a?(Prism::DefNode)
-      inside ||= node.is_a?(Prism::EnsureNode)
-      node.compact_child_nodes.flat_map { dropping(_1, name, inside) }
+    # By the names of a def and of its parameter, whether each default written
+    # there is a literal: a nil that comes to such a parameter was passed.
+    def solid(node, name = nil, found = {})
+      name = node.name.to_s if node.is_a?(Prism::DefNode)
+      if node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::OptionalKeywordParameterNode)
+        key = [name, node.name.to_s]
+        found[key] = found.fetch(key, true) && LITERALS.any? { _1 === node.value }
+      end
+      node.compact_child_nodes.each { solid(_1, name, found) }
+      found
     end
 
     def method_rows(key, forms, written, returns, needing, names, shapes)
@@ -139,7 +144,7 @@ module HeldTypes
         { "result" => shapes.of(results[at]), "slots" => fit ? slots.map { [_1.join(":"), shapes.of(mapping.fetch(_1))] }.to_h : {} }
       end
       [{ "id" => "result #{key}", "kind" => kind, "by" => by, "type" => results.map(&:to_s).uniq.join(" || "), "overloads" => overloads,
-         "drops" => @drops.include?(key[/[^#.]+\z/]),
+         "solid" => slots.select { @solid[[key[/[^#.]+\z/], names.dig(key, _1).to_s]] }.map { _1.join(":") },
          "names" => slots.to_h { [_1.join(":"), names.dig(key, _1)] } }] +
         slots.map do |slot|
           types = fit ? mappings.map { _1.fetch(slot) } : []

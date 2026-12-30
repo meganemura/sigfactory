@@ -29,6 +29,7 @@ module HeldTypes
   RESPOND = Kernel.instance_method(:respond_to?)
   IVAR = Kernel.instance_method(:instance_variable_get)
   HAS = Kernel.instance_method(:instance_variable_defined?)
+  SAME = BasicObject.instance_method(:equal?)
   SIZE = Array.instance_method(:size)
   AT = Array.instance_method(:[])
 
@@ -198,17 +199,35 @@ module HeldTypes
         seen["at"] << [test.to_s, *lines] if seen["at"].size < 6
       end
 
-      def unfit(id)
-        seen = row(id)["no"]["fits no overload"] ||= { "count" => 0, "fake" => false, "at" => [] }
+      # Whether only an object of the tests' own keeps a value from the type.
+      # In a collection, each element that breaks the type has to be one.
+      def fake?(value, type, me)
+        return type[1].any? { fake?(value, _1, me) } if type[0] == "or"
+
+        inside = case CLASS.bind_call(value).name
+                 when "Array" then type[0] == "tuple" ? (value.zip(type[1]) if value.size == type[1].size) : (value.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
+                 when "Set" then value.map { [_1, type[2][0]] } if type[1] == "::Set" && type[2][0]
+                 when "Hash"
+                   if type[0] == "record" then type[1].filter_map { |kind, name, of, _| key = kind == "Symbol" ? name.to_sym : name; [value[key], of] if value.key?(key) }
+                   elsif type[1] == "::Hash" && type[2].size == 2 then value.flat_map { |key, held| [[key, type[2][0]], [held, type[2][1]]] }
+                   end
+                 end
+        return double?(value) unless inside
+
+        broke = inside.select { |held, of| Judge.ask(held, of, me) == :no }
+        !broke.empty? && broke.all? { |held, of| fake?(held, of, me) }
+      end
+
+      def unfit(id, fake)
+        seen = row(id)["no"]["fits no overload#{" (fake)" if fake}"] ||= { "count" => 0, "fake" => fake, "at" => [] }
         seen["count"] += 1
         seen["at"] << [test.to_s, *lines] if seen["at"].size < 6
       end
 
       private
 
-      # Enough looks settle which members came; a place called often need not go on.
       def members(row, value, types, me)
-        return unless types.size == 1 && types[0][0] == "or" && row["yes"] + row["part"] < 5000
+        return unless types.size == 1 && types[0][0] == "or"
 
         types[0][1].each_with_index { |type, at| row["members"][at] ||= true if !row["members"][at] && Judge.ask(value, type, me) != :no }
       end
@@ -222,21 +241,6 @@ module HeldTypes
 
         inside = (klass.equal?(Array) ? value.first(20) : value.first(20).flatten(1)).map { shape(_1, depth + 1) }.uniq.sort.join(" | ")
         "#{klass}[#{inside}]"
-      end
-
-      # Whether only an object of the tests' own keeps a value from the type.
-      # In a collection, each element that breaks the type has to be one.
-      def fake?(value, type, me)
-        return type[1].any? { fake?(value, _1, me) } if type[0] == "or"
-
-        inside = case CLASS.bind_call(value).name
-                 when "Array" then type[0] == "tuple" ? (value.zip(type[1]) if value.size == type[1].size) : (value.map { [_1, type[2][0]] } if type[1] == "::Array" && type[2][0])
-                 when "Hash" then value.flat_map { |key, held| [[key, type[2][0]], [held, type[2][1]]] } if type[1] == "::Hash" && type[2].size == 2
-                 end
-        return double?(value) unless inside
-
-        broke = inside.select { |held, of| Judge.ask(held, of, me) == :no }
-        !broke.empty? && broke.all? { |held, of| fake?(held, of, me) }
       end
 
       # An object that only the tests have: of a mocking library, or of a class
@@ -284,7 +288,7 @@ module HeldTypes
         flying.clear if frames.empty?
         key = "#{owner(tp.defined_class)}#{tp.callee_id}"
         row = ROWS["result #{key}"]
-        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil])
+        frames.push([tp.method_id, Thread.current[:held_raises].to_i, nil, tp.self])
         return Tally.missing("#{key} #{tp.path.delete_prefix(ROOT)}:#{tp.lineno}") unless row
 
         fits = row["overloads"]
@@ -301,7 +305,7 @@ module HeldTypes
           id = "parameter #{key} #{slot}"
           if kind == :rest then value.each { Tally.put(id, _1, types, tp.self) }
           elsif kind == :keyrest then value.each { |_, held| Tally.put(id, held, types, tp.self) }
-          else Tally.put(id, value, types, tp.self, optional: kind == :opt || kind == :key)
+          else Tally.put(id, value, types, tp.self, optional: (kind == :opt || kind == :key) && !row["solid"].include?(slot))
           end
         end
         # Which overloads the arguments fit says which results may come.
@@ -311,8 +315,9 @@ module HeldTypes
         frames.last[2] = fit
         return unless fit.empty?
 
+        fake = fits.any? { |each| each["slots"].all? { |slot, type| !values[slot] || fits?(values[slot], type, tp.self) || Tally.fake?(values[slot][1], type, tp.self) } }
         # Each value may be of some overload while no overload takes them together.
-        fits[0]["slots"].each_key { |slot| Tally.unfit("parameter #{key} #{slot}") if fits.map { _1["slots"][slot] }.uniq.size > 1 }
+        fits[0]["slots"].each_key { |slot| Tally.unfit("parameter #{key} #{slot}", fake) if fits.map { _1["slots"][slot] }.uniq.size > 1 }
       end
 
       def fits?(given, type, me)
@@ -320,28 +325,29 @@ module HeldTypes
         case kind
         when :rest then value.all? { Judge.ask(_1, type, me) != :no }
         when :keyrest then value.each_value.all? { Judge.ask(_1, type, me) != :no }
-        # A nil there may be the default.
+        # A nil there may be the default. Its own place says so when it cannot be.
         when :opt, :key then nil.equal?(value) || Judge.ask(value, type, me) != :no
         else Judge.ask(value, type, me) != :no
         end
       end
 
       # The raises that nothing rescued yet: when each came, how deep the def
-      # is that it leaves now, and whether it surely still runs.
-      Flight = Struct.new(:number, :depth, :sure)
+      # is that it leaves now, and the places typed `bot` that it left.
+      Flight = Struct.new(:number, :depth, :never)
       def flying = Thread.current[:held_flying] ||= {}.compare_by_identity
       def depth = Thread.current[:held_frames]&.size.to_i
 
       def raised(error)
         number = Thread.current[:held_raises] = Thread.current[:held_raises].to_i + 1
-        flying[error] = Flight.new(number, depth, true)
+        flying[error] = Flight.new(number, depth, [])
       end
 
-      # A rescue ends the raise it caught. One that was on its way before goes on
-      # behind an ensure of the same def, or this one took its place: no trace tells.
+      # A rescue ends the raise it caught, and shows that the raise did come out
+      # of each def it left: an ensure or a throw may drop one on the way, and
+      # the def then gives a nil that looks the same.
       def rescued(error)
-        flying.delete(error)
-        flying.each_value { _1.sure = false if _1.depth == depth }
+        flight = flying.delete(error) or return
+        flight.never.each { |id| (row = Tally.row(id))["left"] -= 1; row["yes"] += 1 }
       end
 
       # A def was left: the newest raise goes on into its caller, and an older
@@ -356,6 +362,8 @@ module HeldTypes
       def arguments(parameters, frame)
         counts = Hash.new(0)
         trailing = false
+        # Of two parameters with one name, Ruby gives the first alone.
+        twice = parameters.map(&:last).tally.select { _2 > 1 }
         parameters.each_with_object({}) do |(kind, name), found|
           next if %i[block nokey noblock].include?(kind)
 
@@ -365,14 +373,14 @@ module HeldTypes
                    place = kind == :req && trailing ? "post" : (%i[req opt].include?(kind) ? "place" : kind.to_s)
                    "#{place}:#{(counts[place] += 1) - 1}"
                  end
-          found[slot] = [kind, frame.local_variable_get(name)] if name && name.match?(/\A[[:alpha:]_]/)
+          found[slot] = [kind, frame.local_variable_get(name)] if name && !twice.key?(name) && name.match?(/\A[[:alpha:]_]/)
         end
       end
 
       def returned(tp)
         frames = Thread.current[:held_frames] || []
         before = frames.size
-        flights = flying.values.select { _1.depth >= before }.map(&:dup)
+        flights = flying.values.select { _1.depth >= before }
         frame = frames.pop
         frame = frames.pop while frame && frame[0] != tp.method_id
         left(before)
@@ -380,14 +388,14 @@ module HeldTypes
         variables(me)
         value = tp.return_value
         row = ROWS["result #{owner(tp.defined_class)}#{tp.callee_id}"] or return
-        flying.each_value { _1.sure = false } if row["drops"]
         # Ruby gives nil for a def that a raise left, which is no result.
-        # For `bot` that is just what the type says.
+        # For `bot` that is just what the type says, once the raise is rescued outside.
         flown = frame ? flights.select { _1.number > frame[1] } : []
         if nil.equal?(value) && (frame.nil? || flown.any?)
-          # A `return` in an ensure drops the raise and comes back, and no trace tells the two apart.
-          never = !row["drops"] && flown.any?(&:sure) && row["overloads"].any? { _1["result"][0] == "bot" }
-          return Tally.row(row["id"])[never ? "yes" : "left"] += 1
+          Tally.row(row["id"])["left"] += 1
+          said = frame && frame[2] || row["overloads"]
+          flown.max_by(&:number).never << row["id"] if flown.any? && !said.empty? && said.all? { _1["result"][0] == "bot" }
+          return
         end
 
         fits = frame && frame[2] || row["overloads"]
@@ -413,7 +421,7 @@ module HeldTypes
       # A reader that Ruby made gives nil for an object whose variable is not
       # set yet, and no trace shows whether one was called: held in part only.
       def unset(me)
-        return if Module === me || Thread.current[:held_frames].any? { _1[0] == :initialize }
+        return if Module === me || Thread.current[:held_frames].any? { _1[0] == :initialize && SAME.bind_call(_1[3], me) }
 
         held_of(CLASS.bind_call(me)).each do |variable, _, _, reader|
           next if reader.nil? || HAS.bind_call(me, variable)
