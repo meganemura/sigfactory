@@ -758,8 +758,9 @@ module Sigfactory
     def several_values?: (Hash[String, untyped], untyped) -> bool
 
     # @rbs entry: Hash[String, untyped]
-    # : (Hash[String, untyped]) -> bool
-    def fixed_return?: (Hash[String, untyped]) -> bool
+    # @rbs parent: untyped
+    # : (Hash[String, untyped], untyped) -> bool
+    def choice_cannot_help?: (Hash[String, untyped], untyped) -> bool
 
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped

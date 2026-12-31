@@ -152,6 +152,30 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_an_absent_method_needs_no_second_checker_until_a_signature_supplies_it
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))
+      project = Sigfactory::Project.open(dir, refusals: File.join(dir, REFUSALS))
+      assert_equal ["Ruby::NoMethod"], project.diagnostics.map { |row, _| row.id }
+      refute File.exist?(File.join(dir, REFUSALS))
+
+      Probe.write(dir, "sig/box.rbs", BOX + "class String\n  alias upcsae upcase\nend\n")
+      assert_empty project.diagnostics
+      assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
+      Probe.write(dir, "sig/box.rbs", BOX)
+      assert_equal ["Ruby::NoMethod"], project.diagnostics.map { |row, _| row.id }
+    end
+  end
+
+  def test_an_untyped_result_can_answer_an_absent_method
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> untyped"))
+      assert_empty check(dir)
+      assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
+    end
+  end
+
   def test_a_file_that_cannot_be_read_is_written_again
     app do |dir|
       ["{", "[]", '{"app/probe.rb":1}'].each do |text|

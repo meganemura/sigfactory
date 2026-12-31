@@ -113,6 +113,27 @@ module Sigfactory
       @overloads[name] = overloads(name)
     end
 
+    # A different overload cannot supply a method absent from every
+    # signature if all of them return class instances. A return of untyped
+    # would accept any name, so do not infer absence through type variables,
+    # aliases or unresolved declarations. Attribute writers have an implicit
+    # equals sign and constructors can be implicit too.
+    # @rbs name: String
+    # @rbs missing: String
+    #: (String, String) -> bool
+    def absent_on_results?(name, missing)
+      return false unless missing.match?(/\A[a-z_][a-zA-Z0-9_]*[!?]?\z/) && missing != "new"
+
+      definitions = members(name)
+      return false unless definitions && definitions.size == 1
+
+      member = definitions.first
+      return false unless member.is_a?(::RBS::AST::Members::MethodDefinition) && !member.overloading?
+      return false unless member.overloads.all? { _1.method_type.type.return_type.is_a?(::RBS::Types::ClassInstance) }
+
+      @texts.each_value.none? { _1.include?(missing) }
+    end
+
     private
 
     # @rbs name: String

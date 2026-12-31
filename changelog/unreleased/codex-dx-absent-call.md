@@ -1,0 +1,1 @@
+- With scarp, `sigfactory check` skips a second check for a missing method such as `box.at(value).upcsae` when all overloads return class instances and no signature mentions the name.

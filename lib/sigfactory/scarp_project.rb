@@ -1981,8 +1981,9 @@ module Sigfactory
     end
 
     # @rbs entry: Hash[String, untyped]
-    #: (Hash[String, untyped]) -> bool
-    def fixed_return?(entry)
+    # @rbs parent: untyped
+    #: (Hash[String, untyped], untyped) -> bool
+    def choice_cannot_help?(entry, parent)
       names = entry["method_decls"] || []
       return false unless entry["kind"] == "typed" && names.size == 1
 
@@ -1990,7 +1991,10 @@ module Sigfactory
       return false unless overloads && !overloads.empty?
 
       type = overloads.fetch(0).returns
-      !type.start_with?(Overloads::GENERIC) && overloads.all? { _1.returns == type }
+      return true if !type.start_with?(Overloads::GENERIC) && overloads.all? { _1.returns == type }
+      return false unless parent && %i[send csend].include?(parent.type)
+
+      declared_overloads.absent_on_results?(names.first, parent.children[1].to_s)
     end
 
     # @rbs file: Hash[String, untyped]
@@ -2009,9 +2013,9 @@ module Sigfactory
         # does not say that a hash in braces holds an untyped value.
         if types.any? { _1.nil? || _1 == "untyped" } || node.children.drop(2).any? { _1.type == :hash }
           # For a missing method on the result, choosing another overload
-          # cannot help if every declaration gives the same type. A choice
-          # inside the receiver or arguments still counts below.
-          return true unless result && fixed_return?(entry)
+          # cannot help if the result is fixed or no result can answer.
+          # A choice inside the receiver or arguments still counts below.
+          return true unless result && choice_cannot_help?(entry, parents[node])
         end
       end
       return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { made_by_choice?(file, _1.children[1], parents, seen) }

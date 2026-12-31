@@ -73,6 +73,16 @@ module Sigfactory
     # : (String) -> Array[Overloads::Overload]?
     def of: (String) -> Array[Overloads::Overload]?
 
+    # A different overload cannot supply a method absent from every
+    # signature if all of them return class instances. A return of untyped
+    # would accept any name, so do not infer absence through type variables,
+    # aliases or unresolved declarations. Attribute writers have an implicit
+    # equals sign and constructors can be implicit too.
+    # @rbs name: String
+    # @rbs missing: String
+    # : (String, String) -> bool
+    def absent_on_results?: (String, String) -> bool
+
     private
 
     # @rbs name: String
