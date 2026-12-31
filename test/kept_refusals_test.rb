@@ -177,6 +177,16 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_local_with_competing_writes_still_asks_the_second_checker
+    app do |dir|
+      body = "value = box.at(given)\n    value = box.at(given) if given\n    value.upcase"
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal ["app/probe.rb:5 Ruby::NoMethod"], check(dir)
+      assert kept(dir).key?("app/probe.rb")
+    end
+  end
+
   def test_each_arm_of_a_conditional_has_to_rule_out_another_return
     app do |dir|
       body = "value = given ? box.at(given) : 1\n    value.upcase"
@@ -198,16 +208,6 @@ class KeptRefusalsTest < Minitest::Test
       Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
       assert_equal ["app/probe.rb:4 Ruby::NoMethod"], check(dir)
       assert File.exist?(File.join(dir, REFUSALS))
-    end
-  end
-
-  def test_a_local_with_competing_writes_still_asks_the_second_checker
-    app do |dir|
-      body = "value = box.at(given)\n    value = box.at(given) if given\n    value.upcase"
-      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
-      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
-      assert_equal ["app/probe.rb:5 Ruby::NoMethod"], check(dir)
-      assert kept(dir).key?("app/probe.rb")
     end
   end
 
