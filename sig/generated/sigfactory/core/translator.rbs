@@ -357,7 +357,8 @@ module Sigfactory
 
       def self.unhandled_node_classes: () -> untyped
 
-      def translate: (untyped source) -> untyped
+      # : (String) -> Program
+      def translate: (String) -> Program
 
       # Parse in file scope. Keep the virtual line numbers used by site
       # hypotheses, without sharing local variables or __END__ markers.
@@ -400,9 +401,11 @@ module Sigfactory
 
       # Why a call outside the program is the app's own metaprogramming
       # rather than a library call a hypothesis covers, or nil.
-      def core_meta_reason: (untyped node) -> untyped
+      # : (Prism::CallNode) -> String?
+      def core_meta_reason: (Prism::CallNode) -> String?
 
-      def meta_name?: (untyped name) -> untyped
+      # : (Symbol) -> bool
+      def meta_name?: (Symbol) -> bool
 
       def contains_ivar_write?: (untyped expr) -> untyped
     end
