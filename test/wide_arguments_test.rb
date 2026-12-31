@@ -174,7 +174,8 @@ class WideArgumentsTest < Minitest::Test
       [theme.with(parameters: [value, value.with(kind: "keyreq", name: "other")]), "theme"]
     ].each do |method, expected|
       key_name = method ? method.name.delete_suffix("=") : "_code"
-      input = facts.with(models: [customer.with(generated_methods: [method].compact, accessors: [key_name])])
+      accessors = method&.singleton ? [] : [key_name]
+      input = facts.with(models: [customer.with(generated_methods: [method].compact, accessors:)])
       text = %(customer.update("#{key_name}": "dark", nme: "Ada"))
       args = [key_name, "nme"].map do |key|
         column = text.index(key)
@@ -185,6 +186,21 @@ class WideArgumentsTest < Minitest::Test
       kept = Sigfactory::WideArguments.new(input) { text }.settle(row, call)
       refute_nil kept, method.inspect
       assert_equal expected, Sigfactory::Diagnosis.rewrite(*kept, input).name, method.inspect
+    end
+  end
+
+  def test_only_reachable_instance_writers_can_explain_a_store_key
+    facts = Shop.facts
+    customer = facts.model("Customer")
+    theme = customer.generated_methods.find { _1.name == "theme=" }
+    store = customer.with(generated_methods: [], accessors: ["_flag"])
+    owner = facts.namespace("Customer").with(defined_methods: [theme.with(name: "_flag=", singleton: true)])
+    other = owner.with(name: "Receipt", superclass: nil, defined_methods: [theme.with(name: "été=")])
+    [owner, owner.with(includes: ["Receipt"]), owner.with(prepends: ["Receipt"])].each do |receiver|
+      input = facts.with(models: [store], namespaces: [receiver, other])
+      keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, store)
+      assert_includes keys, "_flag"
+      assert_equal !receiver.equal?(owner), keys.include?("été")
     end
   end
 

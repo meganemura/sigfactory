@@ -85,8 +85,8 @@ module Sigfactory
 
     # Each name that a writer may take on a record of the model: Rails hands
     # a key to the writer of its name. A writer of another model is none of
-    # this one's, unless one descends from the other. Which model a module's
-    # writer reaches is not asked.
+    # this one's, unless one descends from the other. A module contributes
+    # instance methods only through inclusion or prepending.
     # @rbs model: Facts::Model
     # : (Facts::Model) -> Array[String]
     def writers: (Facts::Model) -> Array[String]

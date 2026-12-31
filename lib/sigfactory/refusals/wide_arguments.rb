@@ -128,13 +128,24 @@ module Sigfactory
 
     # Each name that a writer may take on a record of the model: Rails hands
     # a key to the writer of its name. A writer of another model is none of
-    # this one's, unless one descends from the other. Which model a module's
-    # writer reaches is not asked.
+    # this one's, unless one descends from the other. A module contributes
+    # instance methods only through inclusion or prepending.
     # @rbs model: Facts::Model
     #: (Facts::Model) -> Array[String]
     def writers(model)
       written = @writers ||= owners
-      written.filter_map { |name, owners| name if owners.any? { @facts.model(_1).nil? || kin?(_1, model.name) || kin?(model.name, _1) } }
+      related = @facts.models.filter_map { _1.name if kin?(_1.name, model.name) }
+      reachable = Set.new #: Set[String]
+      waiting = [model.name, *related]
+      while (name = waiting.pop)
+        next unless reachable.add?(name)
+
+        one = @facts.namespace(name) or next
+        waiting.concat(one.includes).concat(one.prepends)
+        parent = one.superclass
+        waiting << parent if parent
+      end
+      written.filter_map { |key, owners| key if owners.any? { reachable.include?(_1) } }
     end
 
     # The classes and modules of the app that have a writer of each name.
@@ -155,7 +166,7 @@ module Sigfactory
         # A declaration without reflection (for example, _code=) can
         # still explain a wide hash. Never override a recorded setter.
         methods = model.generated_methods + declared.fetch(model.name, [])
-        recorded = methods.map(&:name).to_set
+        recorded = methods.reject(&:singleton).to_set(&:name)
         model.generated_methods.filter_map { Diagnosis.assignment_writer(_1) }.each { found[_1] << model.name }
         model.accessors.each { found[_1] << model.name unless recorded.include?("#{_1}=") }
       end
