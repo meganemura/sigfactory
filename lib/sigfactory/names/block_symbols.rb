@@ -65,7 +65,7 @@ module Sigfactory
     # @rbs @sent: Array[[String, String]] -- how each name that is not written whole starts and ends, where a send of it passes a value
     # @rbs @spelled: Set[String]
     # @rbs @supers: Set[Symbol]
-    # @rbs @overrides: Set[[String?, String]]
+    # @rbs @overrides: Set[Prism::Node]
     # @rbs @open: Set[Symbol]
     # @rbs @members: DataMembers?
     # @rbs @scopes: Hash[Prism::Node, Hash[Prism::Node, Prism::Node]]
@@ -73,7 +73,7 @@ module Sigfactory
 
     # Runs says of a name whether the method of it defines methods or runs
     # another by name.
-    #: (Array[[String, Prism::Node]], ?overrides: Set[[String?, String]]) { (String) -> bool } -> void
+    #: (Array[[String, Prism::Node]], ?overrides: Set[Prism::Node]) { (String) -> bool } -> void
     def initialize(trees, overrides: Set.new, &runs)
       @overrides = overrides
       @trees = trees
@@ -339,9 +339,7 @@ module Sigfactory
       if CALLABLES.include?(node.name) then node.receiver.nil?
       elsif OBJECTS.include?(node.name)
         # A replacement can give a symbol instead of a method object.
-        receiver = node.receiver
-        owner = receiver.slice.delete_prefix("::") if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
-        !arguments.empty? && !@overrides.include?([nil, node.name.to_s]) && !@overrides.include?([owner, node.name.to_s])
+        !arguments.empty? && !@overrides.include?(node)
       elsif node.name == :to_proc then !node.receiver.nil? && settled?(node.receiver, within, seen)
       elsif node.name == :new then node.receiver&.slice&.delete_prefix("::") == "Proc"
       else own && arguments.empty? && node.block.nil? && @readers.include?(node.name) && held?(:"@#{node.name}", seen, unwritten: true)

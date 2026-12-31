@@ -593,9 +593,35 @@ module Sigfactory
         end
       end
       unless overrides.empty?
-        named.concat(unnamed_procs(trees, templates, overrides: overrides) - unnamed)
+        calls = Set.new.compare_by_identity #: Set[Prism::Node]
+        trees.each { |_, tree| replaced_lookups(tree, [], hierarchy, overrides, calls) }
+        named.concat(unnamed_procs(trees, templates, overrides: calls) - unnamed) unless calls.empty?
       end
       [named, aliases, wild]
+    end
+
+    # A constant read can name a class in an enclosing module before it
+    # names the one at the top. Only class and module bodies add a scope.
+    #: (Prism::Node, Array[String], Hierarchy, Set[[String?, String]], Set[Prism::Node]) -> void
+    def self.replaced_lookups(node, nesting, hierarchy, overrides, calls)
+      if node.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(node.name)
+        written = Outline.written(node.receiver)
+        owner = written&.delete_prefix("::")
+        if written && !written.start_with?("::")
+          head = written.split("::").first.to_s
+          known = hierarchy.ending(head)
+          space = nesting.find { known.include?("#{_1}::#{head}") }
+          owner = "#{space}::#{written}" if space
+        end
+        calls << node if overrides.include?([nil, node.name.to_s]) || overrides.include?([owner, node.name.to_s])
+      end
+      node.compact_child_nodes.each do |child|
+        inner = nesting
+        if (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && child.equal?(node.body)
+          inner = [nested_name(node, nesting.first), *nesting]
+        end
+        replaced_lookups(child, inner, hierarchy, overrides, calls)
+      end
     end
 
     # Whether a definition stands for a block or a module that the code is
@@ -958,7 +984,7 @@ module Sigfactory
     # the name may be one of the runners.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[[String?, String]]) -> Array[Definition]
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[Prism::Node]) -> Array[Definition]
     def self.unnamed_procs(trees, templates, overrides: Set.new)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
       BlockSymbols.new(trees, overrides: overrides) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|

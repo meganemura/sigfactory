@@ -382,6 +382,11 @@ module Sigfactory
     # : (Hash[String, String], ?loose: Set[String]?) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String], ?loose: Set[String]?) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
+    # A constant read can name a class in an enclosing module before it
+    # names the one at the top. Only class and module bodies add a scope.
+    # : (Prism::Node, Array[String], Hierarchy, Set[[String?, String]], Set[Prism::Node]) -> void
+    def self.replaced_lookups: (Prism::Node, Array[String], Hierarchy, Set[[ String?, String ]], Set[Prism::Node]) -> void
+
     # Whether a definition stands for a block or a module that the code is
     # handed. Each block and each module of the texts counts by itself, a
     # block as one that may run on any object, and what the texts do not
@@ -549,8 +554,8 @@ module Sigfactory
     # the name may be one of the runners.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[[String?, String]]) -> Array[Definition]
-    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?overrides: Set[[ String?, String ]]) -> Array[Definition]
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[Prism::Node]) -> Array[Definition]
+    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?overrides: Set[Prism::Node]) -> Array[Definition]
 
     # Whether a load with the arguments gives the defs at the top of the file
     # to Object or to a module that nothing else holds. `load path, Late`

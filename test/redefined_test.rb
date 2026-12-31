@@ -4,12 +4,14 @@ require "test_helper"
 require "hegel"
 require "sigfactory/outline"
 require "sigfactory/redefined"
+require_relative "probes/method-lookups/diagnostics"
 
 # Redefined names the defs another definition of the same name on the same
 # owner may replace. Ruby itself is the judge: a def it does not name must
 # be the method a call reaches once the text is loaded.
 class RedefinedTest < Minitest::Test
   include Hegel::Syntax::Methods
+  include MethodLookups
 
   PATH = "lib/box.rb"
 
