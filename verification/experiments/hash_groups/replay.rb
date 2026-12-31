@@ -69,3 +69,13 @@ puts "tuple_cases=#{tuple_cases}"
 identity = {}.compare_by_identity
 2.times { (identity[[:item, 1]] ||= []) << "pear" }
 raise unless identity.size == 2
+
+# A skipped row creates no group. A short tuple can instead emit nil.
+def by_section(rows)
+  table = {}
+  rows.each { |section, fruit| (table[section] ||= []) << fruit if section }
+  table
+end
+
+raise unless by_section([[nil, "pear"], [0, "apple"], [0, "pear"]]) == { 0 => ["apple", "pear"] }
+raise unless by_section([[:item]]) == { item: [nil] }

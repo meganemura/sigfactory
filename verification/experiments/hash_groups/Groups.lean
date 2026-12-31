@@ -67,6 +67,22 @@ theorem group_type (entries : List (K × List V)) (key : K → Prop)
       exact same ▸ (valid e he).2 x inside
     · simp at inside
 
+-- Each input row is skipped by a guard or contributes one projected pair.
+theorem projected {R : Type} (rows : List R) (emit : R → Option (K × V))
+    (input : R → Prop) (key : K → Prop) (value : K → V → Prop)
+    (typed : ∀ r ∈ rows, input r)
+    (project : ∀ r, input r → ∀ pair, emit r = some pair → key pair.1 ∧ value pair.1 pair.2)
+    (k : K) (xs : List V)
+    (found : ((rows.filterMap emit).map (fun p => (p.1, [p.2]))).foldl put
+      (fun _ => none) k = some xs) :
+    key k ∧ ∀ x ∈ xs, value k x := by
+  apply group_type _ key value _ k xs found
+  intro e he
+  obtain ⟨pair, hp, rfl⟩ := List.mem_map.mp he
+  obtain ⟨r, hr, eq⟩ := List.mem_filterMap.mp hp
+  obtain ⟨hk, hv⟩ := project r (typed r hr) pair eq
+  exact ⟨hk, by simpa using hv⟩
+
 example : put (fun _ => none) (0, ([] : List Nat)) 0 = some [] := rfl
 
 end HashGroups

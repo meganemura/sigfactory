@@ -31,6 +31,11 @@ they compare equal with ==. One group accepts strings and the other
 accepts integers. An identity hash provides a negative control for
 combining distinct arrays with equal contents.
 
+The theorem `projected` starts from typed input rows. A guard may skip
+a row or emit a key and one element. The caller must show that the
+projection respects both predicates on accepted rows. Ruby block argument
+binding and the types of any field readers are separate obligations.
+
 ## Candidate scan
 
 On ddc4bde0d, Prism finds 299 indexed conditional writes after a
