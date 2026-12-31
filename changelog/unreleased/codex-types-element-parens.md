@@ -1,0 +1,1 @@
+- Keep optional element types when parentheses surround nil or a known class in an array or hash constant.

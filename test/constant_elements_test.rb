@@ -101,6 +101,17 @@ class ConstantElementsTest < Minitest::Test
     Sigfactory::LiteralConstants.types(texts, answered:, readable: %w[Shop::KINDS], elements: { "Shop::KINDS" => held })["Shop::KINDS"]
   end
 
+  def test_parentheses_around_one_element
+    held = %w[singleton(Shop::Crate)]
+    assert_equal "::Array[::String?]", type(value: '["a", ((nil))]')
+    assert_equal "::Hash[untyped, singleton(::Shop::Crate)?]", of("{a: ((Crate)), b: (nil)}", held)
+    assert_equal PLAIN, of("[(Crate)]", [])
+    assert_equal PLAIN, of("[(Crate)]", [*held, "singleton(Old::Crate)"])
+    assert_equal PLAIN, of("[(Crate)]", held, "Shop::KINDS << 1\n")
+    assert_equal PLAIN, type(value: '["a", (work; nil)]')
+    assert_equal PLAIN, type(value: '["a", ()]')
+  end
+
   def test_a_list_of_classes_and_one_of_objects
     crate = "singleton(::Shop::Crate)"
     both = %w[singleton(Shop::Crate) singleton(Shop::Note)]
