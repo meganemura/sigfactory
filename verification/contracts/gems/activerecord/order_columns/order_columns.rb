@@ -42,6 +42,12 @@ module Contracts
       "lib/arel/nodes/sql_literal.rb" => ["class SqlLiteral < String"],
       part: :finders
     at_run_time "sql_string", :argument
+    # A literal passes through even with binds. A plain string makes a
+    # literal without binds and a bound literal with them.
+    gives "Arel::<<self#sql",
+      "(untyped sql_string, *untyped positional_binds, ?retryable: untyped, **untyped named_binds) ?{ (?) -> untyped } -> (::Arel::Nodes::SqlLiteral | ::Arel::Nodes::BoundSqlLiteral)",
+      by: ["Arel.sql"], core: ["Arel::Nodes::SqlLiteral::<<self#==="],
+      makes: ["Arel::Nodes::SqlLiteral", "Arel::Nodes::BoundSqlLiteral"]
     at_run_time "loaded? || has_limit_or_offset?",
       assumed: "last gives the last record or nil, and last(n) the last n records, on either branch: the conformance runs it on a loaded relation, a limited one, and a plain one"
     at_run_time "find_from_target?",

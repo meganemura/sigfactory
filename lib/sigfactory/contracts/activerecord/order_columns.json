@@ -1,0 +1,72 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/order_columns: Arel::<<self#sql",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/arel.rb",
+          "key": "Arel.sql@0",
+          "bodies": [
+            "39469b41adca0611a333ff912646cecc87d056a83f447d5dd38d4a43cc58b6c6",
+            "fcf41dd10bdd1176c23f7c557086fbdf67615bf57b12d6f1fdfd70955b838fe2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Arel::<<self",
+          "name": "sql",
+          "gem": "activerecord",
+          "path": "lib/arel.rb",
+          "shape": "(untyped sql_string, *untyped positional_binds, ?retryable: untyped, **untyped named_binds)",
+          "type": "(untyped sql_string, *untyped positional_binds, ?retryable: untyped, **untyped named_binds) ?{ (?) -> untyped } -> (::Arel::Nodes::SqlLiteral | ::Arel::Nodes::BoundSqlLiteral)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Arel.sql"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "Arel::Nodes::SqlLiteral",
+            "Arel::Nodes::BoundSqlLiteral"
+          ],
+          "core": [
+            "Arel::Nodes::SqlLiteral::<<self#==="
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "last gives the last record or nil, and last(n) the last n records, on either branch: the conformance runs it on a loaded relation, a limited one, and a plain one",
+        "a collection's last gives what a relation's gives, whether it reads its loaded records or the table: the conformance runs it on a collection whose scope orders it",
+        "Ordinary Active Record ordering and last, with no custom order or last on the relation",
+        "A model that defines order or last on its class keeps its own",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
