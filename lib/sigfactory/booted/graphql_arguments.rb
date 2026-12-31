@@ -571,7 +571,7 @@ module Sigfactory
 
       # @rbs type: untyped
       #: (untyped) -> bool
-      def input?(type) = type.is_a?(Class) && type < ::GraphQL::Schema::InputObject
+      def input?(type) = type.is_a?(Class) && !!(type < ::GraphQL::Schema::InputObject)
     end
   end
 end
