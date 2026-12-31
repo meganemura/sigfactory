@@ -175,6 +175,11 @@ class WorkspaceTest < Minitest::Test
         workspace.written_variables(["helper.rb", "use.rb"], Shop.facts).key?("ActionDispatch::Response#headers")
       end
       assert replaced.call("::ActionDispatch::Response.install(42, :headers)")
+      assert replaced.call("ActionDispatch::Response.method(:install).call(42, :headers)")
+      assert replaced.call("class ActionDispatch::Response; self.public_method(:install).to_proc[42, :headers]; end")
+      refute replaced.call("Other.method(:install).call(42, :headers)")
+      refute replaced.call("ActionDispatch::Response.method(:other).call(42, :headers)")
+      refute replaced.call("ActionDispatch::Response.method(:install).call(:headers, :other)")
       assert replaced.call("class ActionDispatch::Response; send(*[:install, 42, :headers]); end")
       refute replaced.call("class Other; install(42, :headers); end")
       refute replaced.call("module Other; class ActionDispatch::Response; install(42, :headers); end; end")

@@ -90,10 +90,17 @@ module Sigfactory
     # : (Hash[String, String], String) -> bool
     def self.may_replace?: (Hash[String, String], String) -> bool
 
+    # : (Prism::Node?) -> Prism::CallNode?
+    def self.reader_method: (Prism::Node?) -> Prism::CallNode?
+
     # A method captured from a different class can share the helper name.
     # Keep unknown receivers in play, since a local may refer to self.
     # : (Prism::Node?, Symbol, Array[String]) -> bool
     def self.reader_capture?: (Prism::Node?, Symbol, Array[String]) -> bool
+
+    # In Box.method(:install).call(...), Box supplies the helper.
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.reader_target: (Prism::CallNode) -> Prism::Node?
 
     # At top level a constant path can name the helper's class across files.
     # A nested class of the same short name need not be a reopening.

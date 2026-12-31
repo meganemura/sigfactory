@@ -97,16 +97,30 @@ module Sigfactory
       Redefined.definitions(texts).any? { _1.names.nil? ? !_1.label.start_with?("prepend", "load of a computed path") : gives?(_1, name) }
     end
 
+    #: (Prism::Node?) -> Prism::CallNode?
+    def self.reader_method(node)
+      return unless node.is_a?(Prism::CallNode)
+      return reader_method(node.receiver) if node.name == :to_proc
+
+      node if METHOD_OBJECTS.include?(node.name)
+    end
+
     # A method captured from a different class can share the helper name.
     # Keep unknown receivers in play, since a local may refer to self.
     #: (Prism::Node?, Symbol, Array[String]) -> bool
     def self.reader_capture?(node, name, nested)
-      return false unless node.is_a?(Prism::CallNode)
-      return reader_capture?(node.receiver, name, nested) if node.name == :to_proc
-      return false unless METHOD_OBJECTS.include?(node.name) && Outline.spelled(node.arguments&.arguments&.first) == name.to_s
+      capture = reader_method(node)
+      return false unless capture && Outline.spelled(capture.arguments&.arguments&.first) == name.to_s
 
-      target = node.receiver
+      target = capture.receiver
       !target.is_a?(Prism::ConstantReadNode) || !nested.include?(target.name.to_s)
+    end
+
+    # In Box.method(:install).call(...), Box supplies the helper.
+    #: (Prism::CallNode) -> Prism::Node?
+    def self.reader_target(call)
+      capture = reader_method(call.receiver) if %i[call []].include?(call.name)
+      capture && %i[method public_method singleton_method].include?(capture.name) ? capture.receiver : call.receiver
     end
 
     # At top level a constant path can name the helper's class across files.
@@ -121,14 +135,16 @@ module Sigfactory
 
         root.statements.body.each do |node|
           if node.is_a?(Prism::CallNode)
-            calls << node if Outline.written(node.receiver)&.delete_prefix("::") == owner
+            calls << node if Outline.written(reader_target(node))&.delete_prefix("::") == owner
           elsif node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
             next unless Outline.written(node.constant_path)&.delete_prefix("::") == owner
             body = node.body
             next unless body.is_a?(Prism::StatementsNode)
 
             body.body.each do |call|
-              calls << call if call.is_a?(Prism::CallNode) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+              next unless call.is_a?(Prism::CallNode)
+              target = reader_target(call)
+              calls << call if target.nil? || target.is_a?(Prism::SelfNode)
             end
           end
         end
@@ -168,12 +184,12 @@ module Sigfactory
             readers = [] #: Array[String]
             owner = Outline.written(node.constant_path)&.delete_prefix("::") if root.is_a?(Prism::ProgramNode) && root.statements.body.include?(node)
             extra = owner ? (calls[owner] ||= reader_calls(texts, owner)) : [] #: Array[Prism::CallNode]
-            extra = extra.select { _1.name == helper.name || SENDS.include?(_1.name) }
+            extra = extra.select { _1.name == helper.name || SENDS.include?(_1.name) || %i[call []].include?(_1.name) }
             (body.body | extra).each do |call|
               next unless call.is_a?(Prism::CallNode)
               receiver = call.receiver
               block = call.block
-              local = receiver.nil? || receiver.is_a?(Prism::SelfNode) || extra.include?(call)
+              local = receiver.nil? || receiver.is_a?(Prism::SelfNode) || (!receiver.is_a?(Prism::CallNode) && extra.include?(call))
               args = (call.arguments&.arguments || []).flat_map do |arg|
                 arg.is_a?(Prism::SplatNode) && (list = arg.expression).is_a?(Prism::ArrayNode) ? list.elements : [arg]
               end
