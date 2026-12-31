@@ -1939,8 +1939,14 @@ module Sigfactory
       return [] if reported.empty?
 
       root, parents = tree(file.fetch("path"))
+      blocks = nil #: Hash[[Integer, Integer], untyped]?
       reported.select do |one|
-        node = one["code"] == OtherOverloads::BODY ? block_at(one, root, parents) : node_of(one, root, parents)
+        node = if one["code"] == OtherOverloads::BODY
+                 locations = (blocks ||= blocks_by_start(root, parents))
+                 locations[[one.dig("start", "line"), one.dig("start", "column")]]
+               else
+                 node_of(one, root, parents)
+               end
         # A method the receiver does not answer is refused for the receiver
         # alone: Steep looks at no argument of the call, and a call on self
         # has no receiver that a choice could have made.
@@ -1990,19 +1996,24 @@ module Sigfactory
       end.map { _1.dig("start", "line") }.uniq
     end
 
-    # The block whose body a diagnostic refuses, which Steep reports from its
-    # brace or `do` on.
-    # @rbs reported: Hash[String, untyped]
+    # Steep reports a block body from its brace or do. Look up all such
+    # diagnostics in one pass over this tree, keeping the first match.
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
-    def block_at(reported, root, parents)
-      place = range_in(reported).take(2)
-      if root && OtherOverloads::BLOCKS.include?(root.type) && root.location.begin.then { [_1.line, _1.column] } == place
-        return root if direct_choice?(root.children[2], parents)
+    #: (untyped, Hash[untyped, untyped]) -> Hash[[Integer, Integer], untyped]
+    def blocks_by_start(root, parents)
+      blocks = {} #: Hash[[Integer, Integer], untyped]
+      if root && OtherOverloads::BLOCKS.include?(root.type) && direct_choice?(root.children[2], parents)
+        at = root.location.begin
+        blocks[[at.line, at.column]] = root
       end
+      parents.each_key do |node|
+        next unless OtherOverloads::BLOCKS.include?(node.type)
 
-      parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
+        at = node.location.begin
+        blocks[[at.line, at.column]] ||= node
+      end
+      blocks
     end
 
     # At the root only follow a direct call such as Basket.cost(Basket.input).
