@@ -27,6 +27,14 @@ class UnsavedTest < Minitest::Test
     files = { path => text }
     notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
     assert_equal [5], notes.map(&:line)
+
+    %w[itself.run_check self.itself.run_check record.run_check record&.run_check].each do |send_text|
+      changed = text.sub("relay = run_check", "relay = #{send_text}").sub(/^end$/, "  def record = self\nend")
+      indirect = data.with(defined: methods.merge("record" => place(path, 8)))
+      files = { path => changed }
+      notes, = Unsaved.notes(files, Unsaved.reached(files, [model(indirect).with(name: "Fruit")]))
+      assert_equal [5], notes.map(&:line)
+    end
   end
 
   def test_a_method_installed_by_the_first_block_can_run_that_block

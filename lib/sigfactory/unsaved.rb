@@ -336,7 +336,10 @@ module Sigfactory
 
             name = send_node.name.to_s
             expression = send_node.receiver
-            if (expression.nil? || expression.is_a?(Prism::SelfNode)) && (place = defined[name])
+            if (place = defined[name])
+              # A receiver such as itself can still be this record.
+              return false unless expression.nil? || expression.is_a?(Prism::SelfNode)
+
               helper = def_at(place.path, place.line, name) or return false
               pending << helper
             end
