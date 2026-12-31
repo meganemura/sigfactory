@@ -938,6 +938,14 @@ class RedefinedTest < Minitest::Test
   # The names of the macros whose every call the texts show.
   def macros(text) = Sigfactory::Redefined.macro_calls([["a.rb", Prism.parse(text).value]]).keys
 
+  def test_a_forwarded_send_can_supply_the_name_or_follow_the_last_argument
+    ["send(...)", "send(op, 1, :pear, ...)"].each do |call|
+      source = "def self.label(i, name); end; def self.dispatch(op, ...); #{call}; end"
+      refute_includes macros(source), :label, call
+    end
+    assert_includes macros("def self.label(i, name); end; def self.dispatch(op); send(op, 1); end"), :label
+  end
+
   def test_a_macro_that_may_be_called_with_no_call_in_sight_is_none
     mk = "class Pic\n  def self.mk(name) = class_eval(name)\n  mk :other\nend\n"
     assert_equal [:mk], macros(mk)

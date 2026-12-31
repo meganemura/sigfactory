@@ -1701,12 +1701,12 @@ module Sigfactory
     end
 
     # The counts of positional arguments a call may pass, or nil where a
-    # splat, a keyword splat, or a block argument may pass any.
+    # splat, forwarding, a keyword splat, or a block argument may pass any.
     # @rbs arguments: Array[Prism::Node]
     # @rbs block: Prism::Node?
     #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.counts(arguments, block)
-      return nil if arguments.any? { _1.is_a?(Prism::SplatNode) } || block.is_a?(Prism::BlockArgumentNode)
+      return nil if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) } || block.is_a?(Prism::BlockArgumentNode)
 
       last = arguments.last
       hash = last.is_a?(Prism::KeywordHashNode)
@@ -1726,6 +1726,7 @@ module Sigfactory
     #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.sent_counts(given, block)
       name, following = given
+      return nil if name.is_a?(Prism::ForwardingArgumentsNode)
       return counts([], block) if name.nil? || following.nil?
       return nil unless nameless?(following) || Elsewhere.ends(name)
 

@@ -829,7 +829,7 @@ module Sigfactory
     def self.arity: (Prism::DefNode) -> [ Integer, Integer? ]
 
     # The counts of positional arguments a call may pass, or nil where a
-    # splat, a keyword splat, or a block argument may pass any.
+    # splat, forwarding, a keyword splat, or a block argument may pass any.
     # @rbs arguments: Array[Prism::Node]
     # @rbs block: Prism::Node?
     # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
