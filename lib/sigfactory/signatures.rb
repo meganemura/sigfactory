@@ -8831,7 +8831,6 @@ module Sigfactory
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever
     # body answers there was read for the answer, a library's as the app's.
-    # Only the rounds read it, as they do for a value with no type.
     # @rbs text: String
     # @rbs answers: Hash[String, String]
     #: (String, Hash[String, String]) -> String
@@ -8840,6 +8839,17 @@ module Sigfactory
 
       names = Regexp.union(answers.keys).source
       text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: .*[)}] -> )untyped$/) { "#{$1}#{answers.fetch($2.to_s)}" }
+    end
+
+    # Applies `answering` to every generated file except `_needs.rbs`,
+    # whose interface methods stay `untyped` as claims on callers alone.
+    # @rbs files: Hash[String, String]
+    # @rbs answers: Hash[String, String]
+    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.answering_files(files, answers)
+      return files if answers.empty?
+
+      files.to_h { |path, text| [path, path == NEEDS_PATH ? text : answering(text, answers)] }
     end
 
     # The model and the name of each reader that has_rich_text made.

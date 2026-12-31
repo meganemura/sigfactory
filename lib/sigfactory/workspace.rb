@@ -5054,7 +5054,8 @@ module Sigfactory
     # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
     def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil, project: nil)
-      write_wanted(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, declared, outlines, decisions, written, project))
+      files = Signatures.answering_files(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), decisions.untyped_answers)
+      write_wanted(needed(files, facts, declared, outlines, decisions, written, project))
     end
 
     # The classes and modules of the app that no text hands to a library
@@ -7455,7 +7456,7 @@ module Sigfactory
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
       # Compare the same final decisions on cold runs and cache hits.
       observe_core(decisions.variables, decisions.methods, texts) { [facts, seen ? seen.fetch(2) : []] }
-      marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
+      marked = write_wanted(needed(Signatures.answering_files(writer.files_for(decisions, hypotheses: @hypotheses), decisions.untyped_answers), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
