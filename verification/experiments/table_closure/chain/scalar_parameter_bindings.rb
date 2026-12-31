@@ -96,14 +96,14 @@ module Chain
       terms.uniq
     end
 
-    def apply(model)
+    def apply(model,stops:%i[parameter_shape])
       @audit = {}
       graph = Graph.new
       graph.rows.merge!(model.graph.rows)
       prices = model.prices.dup
       model.targets.grep(/^p:/).each do |id|
         next if model.missing.include?(id) || !model.requirements.fetch(id).empty?
-        next unless model.graph.rows[id]&.first&.stop==:parameter_shape
+        next unless stops.include?(model.graph.rows[id]&.first&.stop)
         result = audit[id] = classify(id,model)
         next unless Array===result
         gate = "review:scalar_param:"+id

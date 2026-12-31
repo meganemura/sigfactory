@@ -4,7 +4,7 @@ require "minitest/autorun"
 require_relative "scalar_parameter_bindings"
 
 class ScalarParameterBindingsTest < Minitest::Test
-  def trial(params,call_expr,extra:"",late:false)
+  def trial(params,call_expr,extra:"",late:false,stop: :parameter_shape)
     source = <<~RUBY
       class Shop
         def take(#{params})
@@ -28,9 +28,9 @@ class ScalarParameterBindingsTest < Minitest::Test
     scan.prepare(tree.value,[[source.lines.size+1,"/shop.rb",0]])
     id = "p:::Shop#take(x)"
     g = Chain::Graph.new
-    g.add(id,:pass,stop: :parameter_shape)
+    g.add(id,:pass,stop: stop)
     inv = {id=>[:untyped,nil],"m:::Shop#run"=>[:typed,"::String"]}
-    model = scan.apply(Chain::ProductBaseline.new([g,inv.keys,[],[],[]],inv))
+    model = scan.apply(Chain::ProductBaseline.new([g,inv.keys,[],[],[]],inv),stops:[stop])
     fees = model.prices.select { |_,v| v==:review }.keys
     assert_nil model.replay([])[id]
     model.replay(fees)[id]
@@ -42,6 +42,7 @@ class ScalarParameterBindingsTest < Minitest::Test
     assert_equal Set["::Integer"],trial("x: 1", "take").types
     assert_equal Set["::String","::Integer"],trial("x: 1", "take(x: \"a\"); take").types
     assert_equal Set["::Shop"],trial("x, &blk", "take(self)").types
+    assert_equal Set["::String"],trial("x", "other.take(\"ok\")",stop: :no_visible_call).types
     assert_nil trial("x:", "take(x: \"ok\")",extra:"before_action :take")
     assert_nil trial("x:", "take(x: \"ok\")",late:true)
     assert_nil trial("*x", "take(1, 2)")
