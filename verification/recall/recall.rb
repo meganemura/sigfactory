@@ -81,9 +81,9 @@ module Recall
   def failed(text)
     minitest = text.scan(/^(Error|Failure):\n(\S[^\n]*):\n(.*?)(?=^(?:Error|Failure):$|^bin\/rails |\z)/m).to_h do |kind, name, detail|
       # Only failures append a location. An error can end in a similar test label.
-      if kind == "Failure"
-        test, _, location = name.rpartition(" [")
-        name = test if !test.empty? && location.match?(/:\d+\]\z/)
+      if kind == "Failure" && name.match?(/:\d+\]\z/)
+        # Match the outer pair even when the path contains bracketed directories.
+        name = name.sub(/ (?<location>\[(?:[^\[\]]++|\g<location>)*\])\z/, "")
       end
       [name, detail]
     end

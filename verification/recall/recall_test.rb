@@ -136,7 +136,7 @@ class RecallTest < Minitest::Test
   end
 
   def test_baseline_filter_keeps_new_failures_with_spaces_in_the_name
-    old = "Failure:\nCartTest#test_: total [retail] [test/[legacy]/cart_test.rb:8]:\nExpected 1\n"
+    old = "Failure:\nCartTest#test_: total [retail] [test/cart [legacy]/cart_test.rb:8]:\nExpected 1\n"
     new_failure = "Failure:\nCartTest#test_: total [trade] [test/cart_test.rb:9]:\nExpected 2\n"
     new_error = "Error:\nCartTest#test_: total after tax :\nNoMethodError: undefined method\n    app/cart.rb:4:in 'total'\n"
     usual = Recall.failed(old).keys
