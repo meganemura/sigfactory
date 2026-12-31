@@ -231,7 +231,11 @@ class WideArgumentsTest < Minitest::Test
     %w[opacity density stamp(1s) stamp(1i)_part tick(1i)].each { |key| assert_includes keys, key }
     assert_includes keys, "stamp(1i)"
     assert_includes keys, "created_at(2i)"
-    refute_includes keys, "typo(3i)"
+    assert_includes keys, "typo(3i)"
+    plain = customer.with(generated_methods: customer.generated_methods.drop(1))
+    refute_includes Sigfactory::WideArguments.new(input.with(models: [plain])) { "" }.send(:writers, plain), "typo(3i)"
+    hook = plain.with(generated_methods: plain.generated_methods + [method.with(name: "attribute_writer_missing")])
+    assert_includes Sigfactory::WideArguments.new(input.with(models: [hook])) { "" }.send(:writers, hook), "opacity"
     refute_includes keys, "opactiy"
   end
 

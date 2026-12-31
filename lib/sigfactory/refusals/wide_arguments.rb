@@ -151,7 +151,7 @@ module Sigfactory
           one = @facts.namespace(name)
           record = @facts.model(name)
           methods = (one&.defined_methods || []) + (record&.generated_methods || []) + (one&.generated_methods || [])
-          dynamic = true if methods.any? { !_1.singleton && _1.name == "method_missing" }
+          dynamic = true if methods.any? { !_1.singleton && %w[method_missing attribute_writer_missing].include?(_1.name) }
           methods.each do |method|
             next if method.singleton || !method.name.end_with?("=")
 
@@ -166,17 +166,19 @@ module Sigfactory
           # Reflection omits some store methods such as _code=.
           record&.accessors&.each { |key| answered[key] = true unless key.include?("(") || answered.key?(key) }
         end
-        # A missing method can delegate to a non-record object. Keep
-        # the previous allowance for its possible public writers.
+        # A missing writer hook can forward even to private or class
+        # methods. Preserve prior candidates for these receivers.
         if dynamic
           @facts.namespaces.each do |target|
-            next if @facts.model(target.name)
+            next if @facts.model(target.name) && !owners.include?(target.name)
 
             (target.defined_methods + target.generated_methods).each do |method|
-              # Delegation may target a class and can intercept even
-              # an inaccessible instance method on the delegator.
-              next unless method.visibility == "public"
-
+              key = method.name[/\A(\w+)=\z/, 1]
+              answered[key] = true if key
+            end
+          end
+          owners.each do |name|
+            @facts.model(name)&.generated_methods&.each do |method|
               key = method.name[/\A(\w+)=\z/, 1]
               answered[key] = true if key
             end
@@ -191,7 +193,7 @@ module Sigfactory
             next unless key.include?("(")
 
             stem = key.partition("(").first
-            answered[key] = true if columns.key?(stem) || answered.key?(stem)
+            answered[key] = true if dynamic || columns.key?(stem) || answered.key?(stem)
           end
         end
         answered.filter_map { |key, valid| key if valid }
