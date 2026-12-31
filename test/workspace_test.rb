@@ -5,30 +5,6 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
-  def test_response_and_controller_headers_depend_on_the_rack_constructor
-    Dir.mktmpdir do |dir|
-      workspace = Sigfactory::Workspace.new(dir)
-      files = %w[action_controller/metal.rbs action_dispatch/response.rbs]
-      headers = lambda do |source|
-        File.write(File.join(dir, "case.rb"), source)
-        written = workspace.written_variables(["case.rb"], Shop.facts)
-        signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
-        files.map { |file| signatures.fetch(file).lines.find { _1.include?("def headers:") }.strip }
-      end
-      ["", "get root_path, headers: {}", "class Other < Hash; def self.new(*) = 42; end"].each do |source|
-        assert_equal ["def headers: () -> ::Rack::Headers"] * 2, headers.call(source), source
-      end
-      [
-        "class Rack::Headers; def self.new(*) = {}; end",
-        "class ActionDispatch::Response::Headers; def self.new(*) = {}; end",
-        "class ActionDispatch::Response; Headers = Hash; end",
-        "ActionDispatch::Response::Headers = Hash"
-      ].each do |source|
-        headers.call(source).each { |signature| assert_match(/-> untyped\z/, signature, source) }
-      end
-    end
-  end
-
   def test_body_signatures_reuse_only_parses_and_resolve_names_again_in_each_round
     Dir.mktmpdir do |dir|
       root = Pathname(dir)
@@ -217,6 +193,30 @@ class WorkspaceTest < Minitest::Test
       assert_includes workspace.write_signatures(facts, Shop.declarations), "sig/sigfactory/order.rbs"
       assert_equal [], workspace.write_signatures(facts, Shop.declarations)
       assert_nil workspace.stale_signature(facts, Shop.declarations)
+    end
+  end
+
+  def test_response_and_controller_headers_depend_on_the_rack_constructor
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      files = %w[action_controller/metal.rbs action_dispatch/response.rbs]
+      headers = lambda do |source|
+        File.write(File.join(dir, "case.rb"), source)
+        written = workspace.written_variables(["case.rb"], Shop.facts)
+        signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
+        files.map { |file| signatures.fetch(file).lines.find { _1.include?("def headers:") }.strip }
+      end
+      ["", "get root_path, headers: {}", "class Other < Hash; def self.new(*) = 42; end"].each do |source|
+        assert_equal ["def headers: () -> ::Rack::Headers"] * 2, headers.call(source), source
+      end
+      [
+        "class Rack::Headers; def self.new(*) = {}; end",
+        "class ActionDispatch::Response::Headers; def self.new(*) = {}; end",
+        "class ActionDispatch::Response; Headers = Hash; end",
+        "ActionDispatch::Response::Headers = Hash"
+      ].each do |source|
+        headers.call(source).each { |signature| assert_match(/-> untyped\z/, signature, source) }
+      end
     end
   end
 
