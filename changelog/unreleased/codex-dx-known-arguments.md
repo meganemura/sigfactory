@@ -1,0 +1,1 @@
+- Skip parsing a file again for scarp's call arguments when their types are known and no loop or keyword splat needs inspection.
