@@ -1922,11 +1922,14 @@ module Sigfactory
                (block && made_by_choice?(file, block.children[0], parents, Set.new.compare_by_identity))
         end
 
-        # OtherOverloads#block_taken? leaves an empty tuple to WrappedLists.
+        # OtherOverloads#block_taken? leaves empty lists to WrappedLists.
         # Keep the diagnostic for that check without asking Steep first.
         if one["code"] == "Ruby::BlockTypeMismatch" && node&.type == :block_pass
           call = parents[node]
-          next false if call && %i[send csend].include?(call.type) && entry_of(file, call)&.[]("receiver_type") == "[]"
+          if call && %i[send csend].include?(call.type)
+            receiver = entry_of(file, call)&.[]("receiver_type")
+            next false if receiver == "[]" || receiver == "::Array[bot]"
+          end
         end
 
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)

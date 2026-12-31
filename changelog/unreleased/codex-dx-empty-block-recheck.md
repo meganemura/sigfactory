@@ -1,1 +1,1 @@
-- With scarp, `sigfactory check` skips a redundant Steep check for a block passed to a call on an empty tuple, such as `Array(value).map(&:to_i)` for an untyped value.
+- With scarp, `sigfactory check` skips a redundant Steep check for a block passed to a call on an empty list, such as `Array(value).compact.map(&:to_i)` for an untyped value.

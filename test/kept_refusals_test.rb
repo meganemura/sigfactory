@@ -76,11 +76,13 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
-  def test_a_block_pass_on_an_empty_tuple_is_left_to_the_wrapped_list_check
-    app do |dir|
-      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "Array(given).map(&:to_i)"))
-      assert_equal ["app/probe.rb:3 Ruby::BlockTypeMismatch"], check(dir)
-      refute File.exist?(File.join(dir, REFUSALS))
+  def test_a_block_pass_on_an_empty_list_is_left_to_the_wrapped_list_check
+    %w[Array(given) Array(given).compact].each do |list|
+      app do |dir|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "#{list}.map(&:to_i)"))
+        assert_equal ["app/probe.rb:3 Ruby::BlockTypeMismatch"], check(dir), list
+        refute File.exist?(File.join(dir, REFUSALS)), list
+      end
     end
   end
 
