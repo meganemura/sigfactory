@@ -89,6 +89,14 @@ class HandedFormsTest < Minitest::Test
       shadow = call.with(receiver_type: "singleton(::Local::URI::#{kind})")
       assert_nil Sigfactory::LiteralShapes.new(read, [shadow]).written
       assert_nil Sigfactory::LiteralShapes.new(read, [call, shadow]).written
+      split = read.sub(".build", "\n  .build") + " || ::URI::#{kind}.build({})"
+      changed = Sigfactory::LiteralShapes.new(split, [shadow, call.with(line: 2)]).written
+      assert_includes changed || split, "scheme: request.scheme"
+      ["::URI::HTTP.build(host: request.host)", "::URI::HTTPS.build(scheme: request.scheme, host: request.host)", '::URI::HTTP.build("shop.example")'].each do |other|
+        mixed = "[" + read.sub(".build", ".\n  build") + ", " + other + "]"
+        result = Sigfactory::LiteralShapes.new(mixed, [shadow, call.with(line: 2)]).written
+        assert_includes (result || mixed).split(", ::URI").first, "scheme: request.scheme"
+      end
       check = ->(text) { Sigfactory::LiteralShapes.new(text, [call]).written }
       result = check.call(read)
       assert_includes result, "request.scheme; nil)"

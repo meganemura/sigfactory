@@ -306,7 +306,9 @@ module Sigfactory
         # A local URI constant can have a different contract, even if
         # method_missing supplies build. Overload errors still carry the
         # receiver type. Every builder on the line must agree.
-        rows = builders[(node.message_loc || node.location).start_line]
+        # A selector on a later line may share that line with an
+        # unrelated builder. Never borrow that call's receiver.
+        rows = builders[node.location.start_line] if node.name == :build && node.message_loc&.start_line == node.location.start_line
         web = rows && !rows.empty? && rows.all? { %w[singleton(::URI::HTTP) singleton(::URI::HTTPS)].include?(_1.receiver_type.to_s) }
         found.concat(HandedForms.edits(node, @defines, web: !!web))
       end
