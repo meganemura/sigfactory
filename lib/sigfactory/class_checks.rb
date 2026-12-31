@@ -210,7 +210,7 @@ module Sigfactory
       end
 
       # A parameter that the def writes may hold another one's value.
-      #: (String, Prism::DefNode) -> untyped
+      #: (String, Prism::DefNode) -> Row
       def row(path, definition)
         inside = ClassChecks.below(definition)
         calls = inside.filter_map { _1 if _1.is_a?(Prism::CallNode) } #: Array[Prism::CallNode]

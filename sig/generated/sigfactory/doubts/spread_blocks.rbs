@@ -81,8 +81,8 @@ module Sigfactory
     # : (untyped) -> untyped
     def self.element_of: (untyped) -> untyped
 
-    # : (untyped) -> untyped
-    def self.list_of: (untyped) -> untyped
+    # : (untyped) -> ::RBS::Types::ClassInstance
+    def self.list_of: (untyped) -> ::RBS::Types::ClassInstance
 
     # Whether one value of the type is read right over the parameters: one
     # `(a, b)` alone takes the value itself.
