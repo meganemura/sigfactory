@@ -24,6 +24,7 @@ require "json"
 require "open3"
 require "optparse"
 require "prism"
+require "tmpdir"
 require_relative "../metrics/call_gap"
 require_relative "refusals"
 require_relative "scarp_flags"
@@ -215,13 +216,24 @@ module Renamable
     FileUtils.mkdir_p("#{output}/refs")
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)
-      # A resumed run can have different switches. Record the ones that
-      # produced the calls, even when the summary is written separately.
+      unless Dir.glob(["refs/*.jsonl", "workers/*/refs/*.jsonl"], base: output).empty?
+        abort "saved answers in #{output} have no calls.json: use a fresh output folder"
+      end
+
+      # A resumed run can have different switches. Publish calls.json last,
+      # after the checker finishes and its switches are on disk.
       flags = ["--exact-joins", *ScarpFlags.for_calls]
-      File.write(File.join(output, "scarp_flags.json"), JSON.generate(flags))
-      # scarp exits 1 when it finds a diagnostic, so only a missing file is a failure.
-      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", *flags, "--output=#{calls}", chdir: root)
-      abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
+      Dir.mktmpdir("scarp-", File.dirname(calls)) do |dir|
+        pending = File.join(dir, "calls.json")
+        out, status = Open3.capture2e("scarp", "check", "--format=json", "--calls", *flags, "--output=#{pending}", chdir: root)
+        # Exit 1 means the check found diagnostics. An interrupted write
+        # can leave a file too, but no later run should use those calls.
+        unless [0, 1].include?(status.exitstatus) && File.size?(pending)
+          abort "scarp check failed in #{root} (#{status}):\n#{out.lines.last(10).join}"
+        end
+        File.write(File.join(output, "scarp_flags.json"), JSON.generate(flags))
+        File.rename(pending, calls)
+      end
     end
     templates = compiled_templates(run_folder)
     methods = defs(root)

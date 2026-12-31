@@ -36,6 +36,65 @@ class RenamableTest < Minitest::Test
     end
   end
 
+  def test_only_a_completed_check_leaves_calls_for_a_retry
+    path = ENV.fetch("PATH")
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/checked")
+      output = "#{dir}/results"
+      ENV["PATH"] = "#{dir}#{File::PATH_SEPARATOR}#{path}"
+      File.write("#{dir}/scarp", <<~'SH')
+        #!/bin/sh
+        for arg do
+          case "$arg" in --output=*) file=${arg#--output=} ;; esac
+        done
+        if test -f empty; then
+          : > "$file"
+          exit 0
+        fi
+        if test -f retry; then
+          echo '{"files":[]}' > "$file"
+          exit 1
+        fi
+        echo '{"files":' > "$file"
+        echo 'write failed' >&2
+        exit 2
+      SH
+      File.chmod(0o755, "#{dir}/scarp")
+      _, err = capture_io { assert_raises(SystemExit) { Renamable.run(dir, output, tydy: dir) } }
+      assert_includes err, "write failed"
+      refute File.exist?("#{output}/calls.json")
+      refute File.exist?("#{output}/scarp_flags.json")
+
+      FileUtils.touch("#{dir}/checked/empty")
+      capture_io { assert_raises(SystemExit) { Renamable.run(dir, output, tydy: dir) } }
+      refute File.exist?("#{output}/calls.json")
+      File.rename("#{dir}/checked/empty", "#{dir}/checked/retry")
+      Renamable.run(dir, output, tydy: dir)
+      assert_equal [], JSON.parse(File.read("#{output}/calls.json")).fetch("files")
+      assert_includes JSON.parse(File.read("#{output}/scarp_flags.json")), "--exact-joins"
+    end
+  ensure
+    ENV["PATH"] = path
+  end
+
+  def test_answers_without_their_calls_cannot_be_reused
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/checked")
+      output = "#{dir}/results"
+      FileUtils.mkdir_p("#{output}/refs")
+      saved = Renamable.refs_file(output, 0)
+      File.write(saved, "kept")
+      _, err = capture_io { assert_raises(SystemExit) { Renamable.run(dir, output, tydy: dir) } }
+      assert_includes err, "fresh output folder"
+      assert_equal "kept", File.read(saved)
+
+      FileUtils.mkdir_p("#{output}/workers/0")
+      File.rename("#{output}/refs", "#{output}/workers/0/refs")
+      _, err = capture_io { assert_raises(SystemExit) { Renamable.run(dir, output, tydy: dir) } }
+      assert_includes err, "fresh output folder"
+    end
+  end
+
   def test_rename_collects_calls_with_all_flags_and_no_saved_answers
     previous = ENV["SIGFACTORY_SCARP_FLAGS"]
     ENV["SIGFACTORY_SCARP_FLAGS"] = "all"
