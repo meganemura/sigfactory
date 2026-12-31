@@ -160,6 +160,28 @@ class WorkspaceTest < Minitest::Test
     ].each { |extra| refute_empty changed.(empty, extra), extra }
   end
 
+  def test_a_reader_helper_can_be_called_from_another_file
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      File.write(File.join(dir, "helper.rb"), <<~RUBY)
+        class ActionDispatch::Response
+          def self.install(label, name)
+            define_method(name) { label }
+          end
+        end
+      RUBY
+      replaced = lambda do |source|
+        File.write(File.join(dir, "use.rb"), source)
+        workspace.written_variables(["helper.rb", "use.rb"], Shop.facts).key?("ActionDispatch::Response#headers")
+      end
+      assert replaced.call("::ActionDispatch::Response.install(42, :headers)")
+      assert replaced.call("class ActionDispatch::Response; send(*[:install, 42, :headers]); end")
+      refute replaced.call("class Other; install(42, :headers); end")
+      refute replaced.call("module Other; class ActionDispatch::Response; install(42, :headers); end; end")
+      refute replaced.call("ActionDispatch::Response.install(:headers, :other)")
+    end
+  end
+
   def test_an_instance_method_named_by_a_helper_can_replace_a_library_reader
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

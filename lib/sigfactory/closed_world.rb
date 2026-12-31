@@ -109,11 +109,39 @@ module Sigfactory
       !target.is_a?(Prism::ConstantReadNode) || !nested.include?(target.name.to_s)
     end
 
+    # At top level a constant path can name the helper's class across files.
+    # A nested class of the same short name need not be a reopening.
+    #: (Hash[String, String], String) -> Array[Prism::CallNode]
+    def self.reader_calls(texts, owner)
+      calls = [] #: Array[Prism::CallNode]
+      last = owner.split("::").last.to_s
+      texts.each_value do |text|
+        next unless text.include?(last)
+        root = Trees.of(text).value
+
+        root.statements.body.each do |node|
+          if node.is_a?(Prism::CallNode)
+            calls << node if Outline.written(node.receiver)&.delete_prefix("::") == owner
+          elsif node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+            next unless Outline.written(node.constant_path)&.delete_prefix("::") == owner
+            body = node.body
+            next unless body.is_a?(Prism::StatementsNode)
+
+            body.body.each do |call|
+              calls << call if call.is_a?(Prism::CallNode) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+            end
+          end
+        end
+      end
+      calls
+    end
+
     # A class can install a reader through a helper it defines on itself.
     # Match a direct parameter of define_method to the literal in a call
-    # in the same body. Other literals in the file need not name readers.
-    #: (Prism::Node, Array[String]) -> Hash[Integer, Array[String]]
-    def self.installed_readers(root, names)
+    # in the same body or a top-level call on the same class.
+    #: (Prism::Node, Array[String], ?Hash[String, String]) -> Hash[Integer, Array[String]]
+    def self.installed_readers(root, names, texts = {})
+      calls = {} #: Hash[String, Array[Prism::CallNode]]
       found = {} #: Hash[Integer, Array[String]]
       nodes = [root] #: Array[Prism::Node]
       nodes.each do |node|
@@ -138,11 +166,14 @@ module Sigfactory
             next unless index
 
             readers = [] #: Array[String]
-            body.body.each do |call|
+            owner = Outline.written(node.constant_path)&.delete_prefix("::") if root.is_a?(Prism::ProgramNode) && root.statements.body.include?(node)
+            extra = owner ? (calls[owner] ||= reader_calls(texts, owner)) : [] #: Array[Prism::CallNode]
+            extra = extra.select { _1.name == helper.name || SENDS.include?(_1.name) }
+            (body.body | extra).each do |call|
               next unless call.is_a?(Prism::CallNode)
               receiver = call.receiver
               block = call.block
-              local = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+              local = receiver.nil? || receiver.is_a?(Prism::SelfNode) || extra.include?(call)
               args = (call.arguments&.arguments || []).flat_map do |arg|
                 arg.is_a?(Prism::SplatNode) && (list = arg.expression).is_a?(Prism::ArrayNode) ? list.elements : [arg]
               end
