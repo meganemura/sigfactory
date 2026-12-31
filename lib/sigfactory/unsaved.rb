@@ -210,7 +210,10 @@ module Sigfactory
           node = trees.def_at(place.path, place.line, name) or next
           [node, place.path, root(:callback, callback), [name]] #: [node, String, Root, Array[String]]
         elsif (path = callback.path) && (line = callback.line)
-          block = trees.block_at(path, line, callback.end_column, defined) or next
+          # The condition can establish what is safe inside the body.
+          # Keep the old walk when both occupy the same line.
+          guarded = callbacks.any? { _1.condition && _1.path == path && _1.line == line }
+          block = trees.block_at(path, line, (callback.end_column unless guarded), defined) or next
           [block, path, root(:block, callback), []] #: [node, String, Root, Array[String]]
         end
       end

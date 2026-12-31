@@ -9,6 +9,27 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_a_condition_can_make_the_second_body_safe
+    path = "fruit.rb"
+    { "code" => "if", "code.present?" => "if", "code.nil?" => "unless" }.each do |test, side|
+      text = <<~RUBY
+        class Fruit
+          before_save(#{side}: -> { #{test} }) { normalize_code }
+          def normalize_code
+            code.upcase
+          end
+        end
+      RUBY
+      line = text.lines.fetch(1).chomp
+      row = callback("save", path:, line: 2).with(end_column: line.bytesize)
+      guard = row.with(condition: side, end_column: line.index("}") + 1)
+      data = Facts::Unsaved.new(callbacks: [row, guard], defined: { "normalize_code" => place(path, 3) })
+      files = { path => text }
+      notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
+      assert_empty notes
+    end
+  end
+
   def test_a_class_method_can_hide_the_instance_method_at_the_same_location
     path = "fruit.rb"
     text = <<~RUBY
