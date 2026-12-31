@@ -81,6 +81,9 @@ module Compare
     lines.concat(flag_lines("check", before.dig("scarp", "flags"), after.dig("scarp", "flags")))
     lines.concat(gem_lines(before["gem"], after["gem"]))
     lines.concat(renamable_lines(before["renamable"], after["renamable"]))
+    if before["renamable_tests"] || after["renamable_tests"]
+      lines.concat(renamable_lines(before["renamable_tests"], after["renamable_tests"], suffix: " with tests"))
+    end
     lines << "  pipeline errors #{before.fetch('errors')} -> #{after.fetch('errors')}, untyped calls #{before['untyped_calls']} -> #{after['untyped_calls']}"
     lines.concat(differences(before, after, "errors_by_id", "pipeline errors"))
   end
@@ -109,15 +112,15 @@ module Compare
      *differences(before, after, "check_lines_by_id", "check lines")]
   end
 
-  def self.renamable_lines(before, after)
-    return ["  renamable: #{part_state(before)} -> #{part_state(after)}"] unless ok?(before) && ok?(after)
+  def self.renamable_lines(before, after, suffix: "")
+    return ["  renamable#{suffix}: #{part_state(before)} -> #{part_state(after)}"] unless ok?(before) && ok?(after)
 
-    lines = flag_lines("renamable", before["scarp_flags"], after["scarp_flags"])
-    lines << "  renamable #{share(before)} -> #{share(after)}"
-    lines << "  free names #{free_share(before)} -> #{free_share(after)}" if before.key?("fixed_names") && after.key?("fixed_names")
+    lines = flag_lines("renamable#{suffix}", before["scarp_flags"], after["scarp_flags"])
+    lines << "  renamable#{suffix} #{share(before)} -> #{share(after)}"
+    lines << "  free names#{suffix} #{free_share(before)} -> #{free_share(after)}" if before.key?("fixed_names") && after.key?("fixed_names")
     reasons = (before.fetch("groups", {}).keys | after.fetch("groups", {}).keys).sort
     unless reasons.empty?
-      lines << "  refusals #{before.fetch('refused')} -> #{after.fetch('refused')}: " +
+      lines << "  refusals#{suffix} #{before.fetch('refused')} -> #{after.fetch('refused')}: " +
                reasons.map { "#{_1} #{before.dig('groups', _1) || 0} -> #{after.dig('groups', _1) || 0}" }.join(", ")
     end
     lines

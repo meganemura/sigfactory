@@ -84,6 +84,26 @@ class CompareTest < Minitest::Test
     end
   end
 
+  def test_rename_with_tests_has_its_own_counts_and_flags
+    first = document
+    second = document
+    first["renamable_tests"] = document(groups: { "no_type" => 48, "fixed" => 20 }).fetch("renamable").merge("scarp_flags" => [])
+    second["renamable_tests"] = document(renamable: 31, groups: { "no_type" => 47, "fixed" => 20 }).fetch("renamable").merge("scarp_flags" => ["--past-nil"])
+    lines = Compare.documents_lines(first, second)
+    assert_includes lines, "  renamable 32/100 -> 32/100"
+    assert_includes lines, "  renamable with tests scarp flags: none -> --past-nil"
+    assert_includes lines, "  renamable with tests 32/100 -> 33/100"
+    assert_includes lines, "  free names with tests 30/80 -> 31/80"
+    assert_includes lines, "  refusals with tests 68 -> 67: fixed 20 -> 20, no_type 48 -> 47"
+    assert_includes Compare.documents_lines(document, second), "  renamable with tests: none -> ok"
+    assert_includes Compare.documents_lines(first, document), "  renamable with tests: ok -> none"
+
+    second["renamable_tests"] = { "status" => 1 }
+    failed = Compare.documents_lines(first, second)
+    assert failed.any? { _1.include?("renamable_tests incomplete") }
+    refute failed.any? { _1.include?("32/100") }
+  end
+
   def test_changes_to_scarp_in_kept_documents
     first = document.merge("scarp" => { "version" => "0.4.11", "flags" => [] })
     second = document.merge("scarp" => { "version" => "0.4.13", "flags" => ["--past-nil"] })
