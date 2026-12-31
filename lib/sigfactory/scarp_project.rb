@@ -36,6 +36,7 @@ module Sigfactory
     #   self.@with_fixes_supported: bool
     #   self.@untyped_answers_supported: bool
 
+    # @rbs @scope_writes: Hash[untyped, Hash[Symbol, Array[untyped]]]
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # The project of Steep that says what other overloads give. It keeps the
     # signatures it read, since most of them stay the same between two checks.
@@ -1938,6 +1939,9 @@ module Sigfactory
       reported = file.fetch("diagnostics").select { SEVERITIES.value?(_1["severity"]) && OtherOverloads::IDS.include?(_1["code"]) }
       return [] if reported.empty?
 
+      # Structurally equal scopes can have different source locations.
+      @scope_writes = {}
+      @scope_writes.compare_by_identity
       root, parents = tree(file.fetch("path"))
       blocks = nil #: Hash[[Integer, Integer], untyped]?
       reported.select do |one|
@@ -2086,7 +2090,7 @@ module Sigfactory
           return true unless result && fixed_return?(entry)
         end
       end
-      if node.type == :lvar && (written = OtherOverloads.writes_of(node, parents))
+      if node.type == :lvar && (written = OtherOverloads.writes_of(node, parents, @scope_writes))
         writes, parameters = written
         # A local with one assignment carries the result of that expression.
         # Leave competing writes and parameter values to the second checker.
