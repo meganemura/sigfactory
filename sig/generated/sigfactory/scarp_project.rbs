@@ -583,6 +583,10 @@ module Sigfactory
     # : (String, String, Hash[String, String], Set[String]) -> void
     def mirror: (String, String, Hash[String, String], Set[String]) -> void
 
+    # @rbs path: String
+    # : (String) -> String
+    def tree_text: (String) -> String
+
     # The parser's tree of a file and each node's parent, read once a check,
     # and again only where the text is another than the last one: most files
     # keep theirs through all the rounds.

@@ -307,6 +307,25 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_known_argument_needs_no_tree_unless_a_loop_can_change_it
+    app do |dir|
+      path = "app/probe.rb"
+      Probe.write(dir, path, RUBY.sub("box.at(given).upcase", "box.at(1)"))
+      project = Sigfactory::ScarpProject.new(dir)
+      parsed = []
+      project.define_singleton_method(:tree) do |file|
+        parsed << file
+        super(file)
+      end
+      assert_equal ["at"], project.calls([path]).map(&:name)
+      assert_empty parsed
+
+      Probe.write(dir, path, RUBY.sub("box.at(given).upcase", "box.at(1) while given"))
+      assert_equal ["at"], project.calls([path]).map(&:name)
+      assert_includes parsed, path
+    end
+  end
+
   def test_a_clean_file_needs_no_tree_until_its_untyped_calls_are_requested
     app do |dir|
       path = "app/probe.rb"

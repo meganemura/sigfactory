@@ -903,19 +903,26 @@ module Sigfactory
       # since they can share a line and a name with a call in the source.
       return calls if (file["calls"] || []).all? { (_1["arguments"] || []).empty? && (_1["keywords"] || {}).empty? }
 
-      root, parents = tree(path)
-      return calls unless root
-
       # A typed result selected with an unknown input cannot certify
       # another argument. The document lacks the overloads, so the
       # signatures say whether the call can reach two that differ.
-      choices = Set.new #: Set[[Integer, String]]
-      (file["calls"] || []).each do |entry|
-        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+      uncertain = (file["calls"] || []).select do |entry|
+        next false unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
         # The type of a hash literal leaves an untyped element out.
         given = (entry["arguments"] || []).map { _1["node"] == "hash" ? "untyped" : _1["type"] || "untyped" }
         given.concat((entry["keywords"] || {}).values.map { _1.nil? || _1.start_with?("{", "::Hash[") ? "untyped" : _1 })
-        next unless given.any? { _1.include?("untyped") }
+        given.any? { _1.include?("untyped") }
+      end
+      # Without a possible choice, only a loop, break or keyword splat
+      # can make hold_loop_arguments change a call. Check the parser's
+      # input so a match in a comment merely costs a parse.
+      return calls if uncertain.empty? && !tree_text(path).match?(/while|until|for|break|\*\*/)
+
+      root, parents = tree(path)
+      return calls unless root
+
+      choices = Set.new #: Set[[Integer, String]]
+      uncertain.each do |entry|
         next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
 
         choices << [entry.dig("start", "line"), entry.fetch("method_name")]
@@ -1568,6 +1575,10 @@ module Sigfactory
       end
     end
 
+    # @rbs path: String
+    #: (String) -> String
+    def tree_text(path) = @templates.key?(path) ? own_text(path) : with_picks(own_text(path))
+
     # The parser's tree of a file and each node's parent, read once a check,
     # and again only where the text is another than the last one: most files
     # keep theirs through all the rounds.
@@ -1576,7 +1587,7 @@ module Sigfactory
     def tree(path)
       @trees[path] ||= begin
         # The calls of scarp's document have the names of the text it read.
-        text = @templates.key?(path) ? own_text(path) : with_picks(own_text(path))
+        text = tree_text(path)
         read = @parsed[path]
         unless read && read.first == text
           buffer = ::Parser::Source::Buffer.new(path, 1, source: text)
