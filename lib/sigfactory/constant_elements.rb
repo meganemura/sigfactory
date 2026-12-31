@@ -56,9 +56,12 @@ module Sigfactory
       read = Set.new #: Set[String]
       trees.each do |tree|
         writes = Set.new.compare_by_identity #: Set[Prism::Node]
+        bodies = Set.new.compare_by_identity #: Set[Prism::Node]
         each_with_parent(tree) do |node, parent|
-          if node.is_a?(Prism::CallNode)
-            write = parent.is_a?(Prism::StatementsNode) && WRITES.include?(node.name)
+          if node.is_a?(Prism::StatementsNode) && (parent.is_a?(Prism::ProgramNode) || parent.is_a?(Prism::DefNode))
+            bodies << node
+          elsif node.is_a?(Prism::CallNode)
+            write = parent && bodies.include?(parent) && WRITES.include?(node.name)
             if node.block.nil? && (write || (writes.include?(node) && copy?(node)))
               node.receiver&.then { writes << _1 }
             end

@@ -161,6 +161,10 @@ class ConstantElementsTest < Minitest::Test
     assert_equal PLAIN, type("Shop::KINDS[0..1] << 1")
     assert_equal KEPT, type("Shop::KINDS.select { _1.upcsae }.push(1)")
     assert_equal KEPT, type("Shop::KINDS.reverse.push(1).fetch(0).upcsae")
+    assert_equal KEPT, type('(Shop::KINDS.reverse << "c").fetch(0).upcsae')
+    assert_equal KEPT, type('list = begin Shop::KINDS.reverse << "c" end')
+    assert_equal KEPT, type('once { Shop::KINDS.reverse << "c" }')
+    assert_equal PLAIN, type("def get = Shop::KINDS.reverse << 1")
     assert_equal KEPT, type("Shop::KINDS.first.upcase")
     assert_equal KEPT, type("Shop::KINDS.reverse.first.upcase")
   end
