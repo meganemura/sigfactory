@@ -388,6 +388,7 @@ module Sigfactory
       case node
       when Prism::CallNode
         return false unless node.receiver && %i[unpack1 upcase first].include?(node.name) && !node.block
+        return false if @defines.call(node.name.to_s)
       when Prism::ArgumentsNode, Prism::StringNode, Prism::AssocNode
       else
         return false unless NON_STRINGS.include?(node.class)
@@ -410,10 +411,16 @@ module Sigfactory
       until node.equal?(call)
         child = case node
                 when Prism::ProgramNode then node.statements
-                when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::ParenthesesNode then node.body
+                when Prism::DefNode
+                  node.body unless node.parameters || node.receiver
+                when Prism::ClassNode, Prism::ModuleNode, Prism::ParenthesesNode then node.body
                 when Prism::StatementsNode
                   if node.location.start_offset <= scope.location.start_offset && scope.location.end_offset <= node.location.end_offset
-                    node.body.find { _1.location.start_offset <= call.location.start_offset && call.location.end_offset <= _1.location.end_offset }
+                    # An earlier executable statement may skip the definition.
+                    prior = node.body.take_while { _1.location.end_offset <= call.location.start_offset }
+                    return true unless prior.all? { _1.is_a?(Prism::DefNode) && !_1.receiver }
+
+                    node.body[prior.size]
                   elsif node.body.one?
                     node.body.first
                   end

@@ -94,8 +94,15 @@ class LiteralShapesTest < Minitest::Test
       { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
         "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
         "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\nrequire \"securerandom\"\n" }.each { |path, text| Probe.write(root, path, text) }
+      Probe.write(root, "lib/native.rb", <<~'SOURCE')
+        return unless [65].respond_to?(:unpack1)
+        class Native
+          def decode = ["A".unpack1("H*"), [65].unpack1("H*")]
+        end
+      SOURCE
       Probe.write(root, "lib/tag.rb", <<~'SOURCE')
         class Tag < String
+          def optional(flag = ([65].respond_to?(:unpack1) or throw :fallback, "41")) = ["A".unpack1("H*"), [65].unpack1("H*")]
           def fallback(value)
             throw :fallback, value unless [65].respond_to?(:unpack1)
             value
@@ -116,6 +123,7 @@ class LiteralShapesTest < Minitest::Test
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      assert_empty out.lines.grep(%r{\Alib/native\.rb}).grep(/unpack1/), out
       assert_empty out.lines.grep(%r{\Alib/tag\.rb}).reject { _1.include?("Method `::Tag#decode` is not declared") }, out
       refused = out.lines.grep(%r{\Alib/labels\.rb}).map { _1[/:(\d+):/, 1].to_i - 2 }.uniq
       assert_equal (RUNS.lines.size...lines.size).to_a, refused, out
