@@ -389,12 +389,20 @@ module Sigfactory
       return true if @defines.call("unpack1") || @defines.call("method_missing")
       # Follow only eager array elements and receivers. Arguments,
       # blocks and fallback branches need not evaluate the call.
-      node = scope_of(@program, call.location.start_line)
+      scope = scope_of(@program, call.location.start_line)
+      # A conditional definition can itself be the feature guard.
+      # Walk from the program, including the enclosing definitions.
+      node = @program
       until node.equal?(call)
         child = case node
                 when Prism::ProgramNode then node.statements
                 when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::ParenthesesNode then node.body
-                when Prism::StatementsNode then node.body.first if node.body.one?
+                when Prism::StatementsNode
+                  if node.location.start_offset <= scope.location.start_offset && scope.location.end_offset <= node.location.end_offset
+                    node.body.find { _1.location.start_offset <= call.location.start_offset && call.location.end_offset <= _1.location.end_offset }
+                  elsif node.body.one?
+                    node.body.first
+                  end
                 when Prism::ArrayNode then node.elements.find { _1.location.start_offset <= call.location.start_offset && call.location.end_offset <= _1.location.end_offset }
                 when Prism::CallNode then node.receiver
                 end
@@ -402,6 +410,9 @@ module Sigfactory
 
         node = child
       end
+
+      # An earlier element or the receiver itself can leave the method.
+      return true if nodes(scope).any? { _1.is_a?(Prism::ReturnNode) && _1.location.start_offset < call.location.end_offset }
 
       nodes(@program).any? do |node|
         next false unless node.is_a?(Prism::CallNode) && node.location.start_offset < call.location.start_offset
