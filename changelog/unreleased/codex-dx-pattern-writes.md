@@ -1,1 +1,1 @@
-- With a compatible scarp, `SIGFACTORY_SCARP_FLAGS=--pattern-writes` lets `sigfactory check` follow a literal assigned to a local with `=>` in straight-line code.
+- With a compatible scarp, `SIGFACTORY_SCARP_FLAGS=--pattern-writes` lets `sigfactory check` use the literal type when a method or file ends with `literal => name; name.method`.

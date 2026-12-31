@@ -96,9 +96,19 @@ class ScarpFlagsTest < Minitest::Test
             1 => value
             value.upcase
           end
+          def indirect
+            value = "text"
+            1 => value
+            send(:eval, "value = 'text'")
+            value.upcase
+          end
+          def first
+            1 => value
+            ["text", value].first.upcase
+          end
         end
       RUBY
-      Probe.write(dir, "sig/desk.rbs", "class Desk\n  def text: () -> untyped\n  def number: () -> untyped\nend\n")
+      Probe.write(dir, "sig/desk.rbs", "class Desk\n  def text: () -> untyped\n  def number: () -> untyped\n  def indirect: () -> untyped\n  def first: () -> untyped\nend\n")
       project = Project.new(dir)
       project.instance_variable_set(:@extensions, Project.extensions(flag))
       assert_equal [[5, "Ruby::NoMethod"]], project.diagnostics.map { |row, _| [row.line, row.id] }
