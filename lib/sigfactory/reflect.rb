@@ -7887,6 +7887,31 @@ def self.check_scripts = @check_scripts
       !klass.belongs_to_required_by_default
     end
 
+    # The generated predicate sends the database reader and returns the
+    # comparison itself. Either call can give an application object.
+    #: (untyped, String, untyped) -> String?
+    def self.enum_storage(klass, name, mapping)
+      type = klass.attribute_types[name]
+      return unless type.class.name == ENUM_TYPE && type.respond_to?(:subtype)
+
+      storage = type.subtype.class.name
+      expected = case storage
+                 when "ActiveModel::Type::String" then String
+                 when "ActiveModel::Type::Integer" then Integer
+                 else return
+                 end
+      return unless mapping.values.all? { |value| value.instance_of?(expected) && value.method(:==).owner == expected }
+      return unless records_own?(type.method(:serialize)) && records_own?(type.subtype.method(:serialize))
+
+      [klass, *klass.descendants].each do |model|
+        return unless Reflect.ask(model, :instance_method, :public_send).owner == Kernel
+        return unless records_own?(Reflect.ask(model, :instance_method, :attribute_for_database))
+      end
+      storage
+    rescue NameError
+      nil
+    end
+
     # @rbs klass: untyped
     # @rbs untyped: Array[Hash[Symbol, untyped]]
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
@@ -7897,11 +7922,9 @@ def self.check_scripts = @check_scripts
           untyped << { subject: "enum #{name}", reason: "sigfactory did not see a call of Rails' own `enum` for it, so it does not know the options", fix: nil }
           next
         end
-        type = klass.attribute_types[name]
-        storage = type.subtype.class.name if type.class.name == ENUM_TYPE && type.respond_to?(:subtype)
         {
           attribute: name,
-          storage: storage,
+          storage: enum_storage(klass, name, mapping),
           plural: name.pluralize,
           values: mapping.keys,
           prefix: affix(options[:prefix], name),

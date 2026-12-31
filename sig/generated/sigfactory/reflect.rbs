@@ -3206,6 +3206,11 @@ module Sigfactory
     # : (untyped, untyped) -> bool
     def self.optional?: (untyped, untyped) -> bool
 
+    # The generated predicate sends the database reader and returns the
+    # comparison itself. Either call can give an application object.
+    # : (untyped, String, untyped) -> String?
+    def self.enum_storage: (untyped, String, untyped) -> String?
+
     # @rbs klass: untyped
     # @rbs untyped: Array[Hash[Symbol, untyped]]
     # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]

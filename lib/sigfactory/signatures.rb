@@ -9553,7 +9553,7 @@ module Sigfactory
 
           reader = "#{enum.attribute}_for_database"
           next unless @written.include?([@model.name, false, reader])
-          next if answered_otherwise?(reader) || @skeleton.defines?(false, "public_send")
+          next if answered_otherwise?(reader)
 
           enum.values.each do |value|
             name = "#{Signatures.enum_method(enum, value)}?"
