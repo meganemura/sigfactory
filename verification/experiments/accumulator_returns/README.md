@@ -24,6 +24,21 @@ contract. The oracle considers only executed actions after the last clear.
 Separate checks exercise fresh defaults and reflective reassignment of
 the binding without a syntactic local write.
 
+## Writes through another name
+
+For resolved array identities, `Aliases.lean` proves that a Boolean for
+the validity of all elements suffices for append and clear. The theorem
+`resolve` also handles a secondary variable, initially a copy in the Ruby
+replay. It can share the basket, take a fresh shallow copy, or mutate the
+array it names. One additional Boolean records sharing. A private copy
+cannot be assigned back to the basket. Elements have fixed validity and
+the method can stop early. This excludes mutations inside shared elements.
+
+All 32,768 length-five Ruby plans agree with this two-Boolean prediction.
+Ignoring indirect writes predicts valid contents incorrectly in 1,260
+plans and rejects valid contents in 472. These are synthetic comparisons
+with a deliberately restricted baseline.
+
 ## How often does the shape appear?
 
 The Prism scan on ddc4bde0d starts from 8,815 definitions. In 33 the last
@@ -35,7 +50,9 @@ comments only after selection. All 15 have an adjacent signature comment.
 
 Among these candidates, 11 use an optional result parameter, 12 contain a
 call with the method's own name and 13 contain a possible mutator call on
-the same receiver name. These overlapping groups are syntactic hints.
+the same receiver name. In 13, the name occurs directly as an argument
+to a call, including one candidate with a differently named callee.
+These overlapping groups are syntactic hints.
 A name match cannot establish dispatch, binding stability, heap effects
 or a gain in inferred signatures.
 
@@ -44,5 +61,7 @@ Run from the repository root.
 ```sh
 (cd verification/lean && lean -E hasSorry ../experiments/accumulator_returns/Accumulator.lean)
 ruby verification/experiments/accumulator_returns/replay.rb
+(cd verification/lean && lean -E hasSorry ../experiments/accumulator_returns/Aliases.lean)
+ruby verification/experiments/accumulator_returns/aliases.rb
 bundle exec ruby verification/experiments/accumulator_returns/measure.rb
 ```

@@ -41,6 +41,11 @@ Dir["lib/**/*.rb"].sort.each do |path|
 
     calls = parts.grep(Prism::CallNode)
     counts[:same_read] += 1
+    passed = calls.select do |call|
+      call.arguments&.arguments&.any? { |arg| arg.is_a?(Prism::LocalVariableReadNode) && arg.name == name }
+    end
+    counts[:passed] += 1 unless passed.empty?
+    counts[:passed_other_name] += 1 if passed.any? { |call| call.name != method.name }
     index = method.location.start_line - 2
     counts[:inline] += 1 if index >= 0 && lines[index].strip.start_with?("#:")
     counts[:optional] += 1 if param.is_a?(Prism::OptionalParameterNode)
