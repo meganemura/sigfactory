@@ -989,6 +989,11 @@ module Sigfactory
       # : (Prism::Node?, state) -> state
       def maybe: (Prism::Node?, state) -> state
 
+      # Parentheses around a single expression do not change its value.
+      # Keep a sequence intact because another statement may restore the guard.
+      # : (Prism::Node?) -> Prism::Node?
+      def ungroup: (Prism::Node?) -> Prism::Node?
+
       # In a diagnostic walk, a possible write alone would also discard a
       # guard for a replacement value. A lone assignment of nil has no
       # later statement or handler that can restore the value.

@@ -2096,6 +2096,19 @@ module Sigfactory
         wrote ? false : state
       end
 
+      # Parentheses around a single expression do not change its value.
+      # Keep a sequence intact because another statement may restore the guard.
+      #: (Prism::Node?) -> Prism::Node?
+      def ungroup(node)
+        while node.is_a?(Prism::ParenthesesNode)
+          child = inner(node)
+          break if child.equal?(node)
+
+          node = child
+        end
+        node
+      end
+
       # In a diagnostic walk, a possible write alone would also discard a
       # guard for a replacement value. A lone assignment of nil has no
       # later statement or handler that can restore the value.
@@ -2112,14 +2125,14 @@ module Sigfactory
         call = cleanup.body.first
         return false unless call.is_a?(Prism::CallNode) && ours?(call.receiver) && !call.safe_navigation? && !call.arguments && !call.block
 
-        last = statements.body.first
+        last = ungroup(statements.body.first)
         if last.is_a?(Prism::ReturnNode)
           values = last.arguments
           return false unless values && values.arguments.size == 1
 
-          last = values.arguments.first
+          last = ungroup(values.arguments.first)
         end
-        last.is_a?(Prism::InstanceVariableWriteNode) && last.name == @name && last.value.is_a?(Prism::NilNode)
+        last.is_a?(Prism::InstanceVariableWriteNode) && last.name == @name && ungroup(last.value).is_a?(Prism::NilNode)
       end
 
       # The state after a call with a block. A block that runs again comes

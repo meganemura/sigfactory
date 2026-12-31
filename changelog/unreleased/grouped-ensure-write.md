@@ -1,0 +1,1 @@
+- `check` now catches unsafe calls in `ensure` when parentheses surround the assignment or the `nil` value that clears a guarded instance variable.
