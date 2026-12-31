@@ -58,6 +58,19 @@ class AskedDefsTest < Minitest::Test
     assert_equal text, Sigfactory::AskedDefs.only(text, [4])
   end
 
+  def test_a_cut_must_not_separate_a_heredoc_from_its_body
+    header = "def probe(name = <<~A)\nitem = 1\nA\n  name\nend\n"
+    assert_equal header, Sigfactory::AskedDefs.only(header, [])
+
+    ["<<~TXT", "<<~'TXT'", "<<~`TXT`"].product(["price = input", 'price = #{input}'], ["\n", "\r\n"]).each do |opening, body, newline|
+      text = ["def off; #{opening}; end", body, "TXT", "cost(price)", "def unrelated; INSIDE; end", ""].join(newline)
+      assert Prism.parse_success?(text)
+      cut = Sigfactory::AskedDefs.only(text, [4])
+      assert_equal text.lines.take(4), cut.lines.take(4)
+      refute_includes cut, "INSIDE"
+    end
+  end
+
   # A heredoc opened before the def has its text inside it, and a text with
   # such a comment says what counts for other lines.
   def test_a_text_it_is_not_sure_of_stays_whole

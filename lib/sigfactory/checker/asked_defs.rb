@@ -35,6 +35,23 @@ module Sigfactory
 
       bytes = text.b
       ranges = unasked(result.value, lines)
+      # A heredoc can end after the def that opened it, or start in
+      # its parameter list. Cutting just one end can turn string content
+      # into valid Ruby that introduces locals outside the def.
+      if !ranges.empty? && text.include?("<<")
+        Trees.nodes(result.value).each do |node|
+          case node
+          when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode
+            next unless node.heredoc? && (opening = node.opening_loc) && (closing = node.closing_loc)
+
+            first = opening.start_offset
+            last = closing.end_offset
+            ranges.reject! do |range|
+              (first < range.begin && range.begin < last) || (first < range.end && range.end < last)
+            end
+          end
+        end
+      end
       # From the last one back, since a character of several bytes becomes
       # one space.
       ranges.sort_by { -_1.begin }.each do |range|

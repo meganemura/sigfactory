@@ -270,7 +270,25 @@ class OtherOverloadsTest < Minitest::Test
     # one call holds the others.
     files = bodies.each_with_index.to_h { |body, i| ["app/one#{i}.rb", "class Probe\n  def use(box, given, flag)\n    #{body}\n  end\nend\n"] }
     files["app/all.rb"] = "class Probe\n#{bodies.map { "  def use(box, given, flag)\n    #{_1}\n  end\n  def quiet; 1.nope; end\n" }.join}end\n"
+    # Removing the opening of the heredoc makes price look like a local
+    # assigned an untyped value. It is a method returning Integer.
+    files["app/cart.rb"] = <<~'SOURCE'
+      class Cart
+        def self.note; <<~TEXT; end
+          price = Cart.input
+        TEXT
+        Cart.add { Cart.cost(Cart.input); Cart.cost(price) }
+      end
+    SOURCE
     rbs = <<~RBS
+      class Cart
+        def self.note: () -> String
+        def self.input: () -> untyped
+        def self.price: () -> Integer
+        def self.add: () { () -> Integer } -> Integer
+        def self.cost: (Integer) -> String
+                     | (String) -> Integer
+      end
       class Box
         def at: (Integer) -> Integer | (String) -> String
         def []: (Integer) -> Integer | (String) -> String
@@ -294,6 +312,7 @@ class OtherOverloadsTest < Minitest::Test
       whole = Sigfactory::Project.new(dir)
       reported = whole.diagnostics.map { |found, _| row.(found.path, [found.line, found.column, found.id]) }
       dropped = Sigfactory::Project.new(dir).refused_by_choice(files).flat_map { |path, rows| rows.map { row.(path, _1) } }
+      assert_includes reported, "app/cart.rb:5:11 Ruby::BlockBodyTypeMismatch"
       assert_operator dropped.size, :>, 20
       # Steep's own project drops them as it reports.
       assert_empty reported & dropped
