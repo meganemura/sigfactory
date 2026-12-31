@@ -7,8 +7,8 @@
 
    So while only Active Record writes them, every question gives true or
    false after any sequence of steps (`library_keeps_them_bools`,
-   `every_question_gives_a_bool`). `persisted?` is a negation and gives a
-   bool whatever the variables hold (`persisted_gives_a_bool`). A write of
+   `every_question_gives_a_bool`). `persisted?` needs both flags to
+   hold booleans (`persisted_gives_a_bool`). A write of
    another value from outside breaks the others
    (`an_outside_write_breaks_it`). Ruby decodes the observations of one
    run. -/
@@ -85,8 +85,15 @@ theorem library_keeps_them_bools (steps : List Step) (s : State) (h : Good s) (k
   exact List.foldlRecOn (motive := Good) steps after h
     (fun t before step member => after_keeps_good t step before (k step member))
 
-/-- `persisted?`: `!(@new_record || @destroyed)`. -/
-def persisted (s : State) : Value := .bool (!(s.newRecord.truthy || s.destroyed.truthy))
+/-- A boolean has Ruby's usual negation. Outside the invariant, model the
+    counterexample where a foreign object's ! returns a truthy non-boolean. -/
+def negateFlag : Value → Value
+  | .bool b => .bool (!b)
+  | .other _ => .other true
+
+/-- Ruby sends ! to the value selected by ||. -/
+def persisted (s : State) : Value :=
+  negateFlag (if s.newRecord.truthy then s.newRecord else s.destroyed)
 
 /-- `previously_persisted?`: `!new_record? && destroyed?`. -/
 def previouslyPersisted (s : State) : Value := if s.newRecord.truthy then .bool false else s.destroyed
@@ -95,7 +102,17 @@ def previouslyPersisted (s : State) : Value := if s.newRecord.truthy then .bool 
 def answers (s : State) : List Value :=
   [s.newRecord, s.destroyed, s.previouslyNew, s.readonly, s.marked, persisted s, previouslyPersisted s]
 
-theorem persisted_gives_a_bool (s : State) : (persisted s).isBool = true := rfl
+theorem persisted_gives_a_bool (s : State) (hn : s.newRecord.isBool = true)
+    (hd : s.destroyed.isBool = true) : (persisted s).isBool = true := by
+  have neg (v : Value) (h : v.isBool = true) : (negateFlag v).isBool = true := by
+    cases v <;> simp_all [Value.isBool, negateFlag]
+  unfold persisted
+  split
+  · exact neg _ hn
+  · exact neg _ hd
+
+theorem foreign_negation_breaks_persisted (s : State) :
+    (persisted { s with newRecord := .other true }).isBool = false := rfl
 
 /-- Every question gives true or false while each variable holds one. -/
 theorem every_question_gives_a_bool (s : State) (h : Good s) : ∀ value ∈ answers s, value.isBool = true := by
@@ -108,7 +125,7 @@ theorem every_question_gives_a_bool (s : State) (h : Good s) : ∀ value ∈ ans
   · exact hp
   · exact hr
   · exact hm
-  · rfl
+  · exact persisted_gives_a_bool s hn hd
   · unfold previouslyPersisted
     split
     · rfl

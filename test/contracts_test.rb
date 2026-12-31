@@ -385,6 +385,7 @@ class ContractsTest < Minitest::Test
       activerecord/record_states: ActiveRecord::Core#readonly?
       activerecord/record_states: ActiveRecord::Persistence#destroyed?
       activerecord/record_states: ActiveRecord::Persistence#new_record?
+      activerecord/record_states: ActiveRecord::Persistence#persisted?
       activerecord/record_states: ActiveRecord::Persistence#previously_new_record?
       activerecord/record_states: ActiveRecord::Persistence#previously_persisted?
       activerecord/signed_tokens: ActiveRecord::SignedId#signed_id

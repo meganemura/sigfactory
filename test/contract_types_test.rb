@@ -381,6 +381,19 @@ class ContractTypesTest < Minitest::Test
 
   # A body that reads a value from the object's own variables (variables:)
   # stands where no file of the app writes one.
+  def test_persisted_needs_both_flags_to_have_the_usual_negation
+    # Ruby dispatches ! on the first truthy flag or the second flag.
+    # Either can be replaced with an object whose ! returns an integer.
+    result = lambda do |written|
+      files = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written:)
+      files.fetch("active_record/persistence.rbs").lines.find { _1.include?("def persisted?:") }
+    end
+    assert_equal "  def persisted?: () -> bool\n", result.call({})
+    %w[@new_record @destroyed].each do |flag|
+      assert_match(/ -> untyped$/, result.call({ flag => "app/models/order.rb" }), flag)
+    end
+  end
+
   def test_a_method_that_reads_the_objects_variables_is_untyped_where_the_app_writes_one
     reading = PATHS.with(typed: [MEMBER.with(variables: %w[@name @path])])
     app = ->(*names) { Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [reading], written: names.to_h { [_1, "app/models/order.rb"] }).fetch(FILE) }
@@ -612,6 +625,7 @@ class ContractTypesTest < Minitest::Test
       ::ActiveRecord::Core#readonly?
       ::ActiveRecord::Persistence#destroyed?
       ::ActiveRecord::Persistence#new_record?
+      ::ActiveRecord::Persistence#persisted?
       ::ActiveRecord::Persistence#previously_new_record?
       ::ActiveRecord::Persistence#previously_persisted?
       ::ActiveRecord::SignedId#signed_id
