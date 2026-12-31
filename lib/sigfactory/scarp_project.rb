@@ -895,9 +895,14 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     #: (String, Hash[String, untyped]) -> Array[Parameters::Call]
     def calls_in(path, file)
-      root, parents = tree(path)
       mark_nil_refused(file)
       calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
+      # Neither overload choices nor loop sources can change an argument
+      # when the document has none. Include calls built by the checker,
+      # since they can share a line and a name with a call in the source.
+      return calls if (file["calls"] || []).all? { (_1["arguments"] || []).empty? && (_1["keywords"] || {}).empty? }
+
+      root, parents = tree(path)
       return calls unless root
 
       # A typed result selected with an unknown input cannot certify
@@ -1625,6 +1630,7 @@ module Sigfactory
     def source_diagnostics(file, untyped:, hints: false)
       path = Pathname(file.fetch("path"))
       return [[not_checked_file(path, file.fetch("unchecked")), nil]] unless file["status"] == "typed"
+      return [] if !untyped && file.fetch("diagnostics").empty? && file.fetch("unchecked").empty?
 
       root, parents = tree(file.fetch("path"))
       stopped = file.fetch("unchecked").select { _1["reason"] == "unexpected_error" && _1["start"] }
