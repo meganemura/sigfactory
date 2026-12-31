@@ -112,6 +112,12 @@ app "an enum with a nil", false, before: "class Shade < GraphQL::Schema::Enum\n 
 app "own enum_values", false, before: "class Shade < GraphQL::Schema::Enum\n value \"RED\", value: 1\n def self.enum_values(*) = super + [enum_value_class.new(\"BLUE\", value: \"blue\", owner: self)]\nend\n",
                               type: "Shade", queries: ["ShopSchema.execute('mutation { change(v: BLUE) { ok } }')"]
 app "a default of the input object", false, line: ", default_value: { v: \"3\" }"
+app "a default when the subclass comparison returns an object with its own !", false, line: ", default_value: { v: 12.5 }", input: <<~RUBY
+  class Answer
+    def ! = true
+  end
+  def self.<(other) = other.equal?(GraphQL::Schema::InputObject) ? Answer.new : super
+RUBY
 app "two definitions of the argument, whose classes join", true, before: <<~RUBY, mutation: "argument_class Versioned\nargument :v, String, version: 2", type: "Integer, version: 1", schema: "use GraphQL::Schema::Visibility",
   class Versioned < GraphQL::Schema::Argument
     def initialize(*args, version: nil, **rest, &)
@@ -267,5 +273,19 @@ bad = CASES.reject do |one|
   puts "#{said == "ok" ? "ok  " : "FAIL"} #{one.name}#{": #{said}" unless said == "ok"}"
   said == "ok"
 end
+# The query checks observe truthiness. Check the reader's boolean answers
+# directly as well, after the isolated schemas have run.
+class ShadeList < GraphQL::Schema::Enum
+  value "RED"
+  def self.all_enum_value_definitions = super.dup.tap { |list| list.define_singleton_method(:all?) { 42 } }
+end
+reading = Sigfactory::GraphqlArguments::Reading.new
+[GraphQL::Types::Int, ShadeList].each do |type|
+  argument = GraphQL::Schema::Argument.new(:v, type, owner: type)
+  abort "non-boolean input check for #{type}" unless reading.send(:input?, type).equal?(false)
+  expected = type.equal?(ShadeList)
+  abort "unexpected visibility result for #{type}" unless reading.send(:hidden?, argument).equal?(expected)
+end
+
 puts "graphql #{GraphQL::VERSION}: #{CASES.size} apps, #{bad.size} wrong"
 exit(bad.empty? && CASES.any? ? 0 : 1)
