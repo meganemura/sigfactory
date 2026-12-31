@@ -2073,9 +2073,15 @@ module Sigfactory
       return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
       return false if LOCAL_SCOPES.include?(node.type)
 
-      # Parentheses and begin/end around one expression give its result.
-      if result && %i[begin kwbegin].include?(node.type) && node.children.size == 1
-        return made_by_choice?(file, node.children.first, parents, seen, result: true)
+      # A group gives its last expression. Keep looking for choices in
+      # earlier statements, and follow only a direct final call when
+      # several statements can share locals.
+      if result && %i[begin kwbegin].include?(node.type)
+        return node.children.each_with_index.any? do |child, index|
+          last = index == node.children.size - 1
+          direct = last && (node.children.size == 1 || %i[send csend].include?(child&.type))
+          made_by_choice?(file, child, parents, seen, result: direct)
+        end
       end
 
       if %i[send csend].include?(node.type) && node.children.size > 2
