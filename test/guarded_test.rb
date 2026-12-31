@@ -841,6 +841,13 @@ end
     ensured = lambda do |work, read = "@box.size"|
       lines.(body.("if @box\n begin\n #{work}\n ensure\n #{read}\n end\n end"))
     end
+    assert_equal ensured.("@box = nil", "@box&.size"), ensured.("@box = nil", "(@box&.size)")
+    ["((@box.size))", "(@box).size", "(((@box)).size)"].each do |read|
+      assert_empty ensured.("@box = nil", read), read
+    end
+    ["(restore; @box.size)", "(restore; @box).size", "(@box.size if @box)"].each do |read|
+      refute_empty ensured.("@box = nil", read), read
+    end
     ["@box = nil", "return @box = nil", "(@box = nil)", "@box = ((nil))", "return ((@box = (nil)))"].each do |work|
       assert_empty ensured.(work), work
       assert_equal ["@box.size"], ensured.(work, "@box.size if @box"), work
