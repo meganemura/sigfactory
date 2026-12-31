@@ -28,6 +28,28 @@ class ConditionalLocalsTest < Minitest::Test
           found.upcase
         end
       end
+      def in_block
+        found = 42
+        1.times do
+          @block ||= (found = "a")
+        end
+        found
+      end
+      def rescued
+        found = 42
+        begin
+          @rescued ||= (found = "a")
+        rescue
+          found = :error
+        end
+        found
+      end
+      def first
+        in_block.upcase
+      end
+      def second
+        rescued.upcase
+      end
       def direct
         found = "pear"
         found.upcase
@@ -43,6 +65,10 @@ class ConditionalLocalsTest < Minitest::Test
     assert_equal ["pear", 7], [basket.kept, basket.kept]
     assert_equal "PEAR", basket.bad
     assert_raises(NoMethodError) { basket.bad }
+    assert_equal "A", basket.first
+    assert_raises(NoMethodError) { basket.first }
+    assert_equal "A", basket.second
+    assert_raises(NoMethodError) { basket.second }
 
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
@@ -59,7 +85,8 @@ class ConditionalLocalsTest < Minitest::Test
       refute_match(/%a\{pure\} def twice:/, signatures)
       %w[inside direct].each { |name| assert_match(/def #{name}: .* -> ::String$/, signatures) }
       _, output, err = Shop.sigfactory(root, "check", "--no-baseline")
-      assert_equal ["17"], output.scan(/^lib\/basket\.rb:(\d+):/).flatten, output + err
+      errors = output.scan(/^lib\/basket\.rb:(\d+):/).flatten.map { SOURCE.lines.fetch(_1.to_i - 1).strip }
+      assert_equal %w[found.upcase in_block.upcase rescued.upcase], errors, output + err
       assert_includes output, "upcase"
       assert_equal SOURCE, File.read(File.join(root, "lib/basket.rb"))
     end
@@ -68,7 +95,8 @@ class ConditionalLocalsTest < Minitest::Test
   def test_expression_contexts_stay_intact
     line = '@x ||= (item = "pear")'
     ["defined?(\n#{line}\n)", "false && #{line}", "#{line}; item", "#{line} if yes", "@x ||= (item = 1; item)"].each do |text|
-      assert_equal text, Sigfactory::Project.conditional_locals(text)
+      method = "def read\n#{text}\nend"
+      assert_equal method, Sigfactory::Project.conditional_locals(method)
     end
   end
 end

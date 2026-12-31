@@ -1007,15 +1007,15 @@ module Sigfactory
       return text unless tree.success?
 
       copy = nil #: String?
-      # A defined? expression observes the original syntax. Work only
-      # on complete statements so that following columns do not move.
-      queue = [tree.value] #: Array[Prism::Node]
+      # Reassigned handles writes in blocks and rescue clauses separately.
+      # Expand only complete statements directly in the method body so
+      # neither expression contexts nor following columns change.
       statements = [] #: Array[Prism::Node]
-      queue.each do |part|
-        next if part.is_a?(Prism::DefinedNode)
+      Trees.nodes(tree.value).each do |part|
+        next unless part.is_a?(Prism::DefNode)
 
-        queue.concat(part.compact_child_nodes)
-        statements.concat(part.body) if part.is_a?(Prism::StatementsNode)
+        sequence = part.body
+        statements.concat(sequence.body) if sequence.is_a?(Prism::StatementsNode)
       end
       statements.sort_by { _1.location.start_offset }.reverse_each do |node|
         next unless node.is_a?(Prism::InstanceVariableOrWriteNode) || node.is_a?(Prism::InstanceVariableAndWriteNode)
