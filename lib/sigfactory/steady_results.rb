@@ -108,10 +108,11 @@ module Sigfactory
 
       count(node.body, path)
       body = node.body
-      if body.is_a?(Prism::StatementsNode) && body.body.one? && (memo = body.body.first).is_a?(Prism::InstanceVariableOrWriteNode)
+      memo = single(body)
+      if memo.is_a?(Prism::InstanceVariableOrWriteNode)
         # A false or nil value runs the right side again. It must be
         # repeatable without consulting the slot just written.
-        return @memo[name] = independent?(memo.value, memo.name) && reads?(memo.value, path)
+        return @memo[name] = independent?(memo.value, memo.name, path) && reads?(memo.value, path)
       end
       @memo[name] = reads?(body, path)
     end
@@ -133,13 +134,32 @@ module Sigfactory
       node.compact_child_nodes.each { count(_1, path) }
     end
 
-    # A call on self can read the slot through another method.
-    #: (Prism::Node, Symbol) -> bool
-    def independent?(node, name)
-      return false if node.is_a?(Prism::InstanceVariableReadNode) && node.name == name
-      return false if node.is_a?(Prism::SelfNode) || (node.is_a?(Prism::CallNode) && !node.receiver)
+    # Parentheses do not add another expression.
+    #: (Prism::Node?) -> Prism::Node?
+    def single(node)
+      case node
+      when Prism::StatementsNode then single(node.body.first) if node.body.one?
+      when Prism::ParenthesesNode then single(node.body)
+      else node
+      end
+    end
 
-      node.compact_child_nodes.all? { independent?(_1, name) }
+    # A reader on self can supply the value if it reads another slot.
+    #: (Prism::Node, Symbol, String) -> bool
+    def independent?(node, name, path)
+      return false if node.is_a?(Prism::InstanceVariableReadNode) && node.name == name
+      return false if node.is_a?(Prism::SelfNode)
+
+      if node.is_a?(Prism::CallNode) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode))
+        return false if node.arguments || node.block
+
+        calls = @calls.fetch([path, node.location.start_line, node.name.to_s], [])
+        return !calls.empty? && calls.flat_map(&:reached).all? do |method|
+          value = single(@defs[method]&.last&.body)
+          value.is_a?(Prism::InstanceVariableReadNode) && value.name != name
+        end
+      end
+      node.compact_child_nodes.all? { independent?(_1, name, path) }
     end
 
     # Whether the node only reads, and gives the same value again.

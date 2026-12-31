@@ -25,6 +25,33 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  def test_a_copy_can_read_another_slot_through_a_reader
+    text = <<~'APP'
+      class Crate
+        def initialize
+          @fruit = ["lime", nil].first
+        end
+        def source = @fruit
+        def direct = @a ||= @fruit
+        def grouped = (@b ||= @fruit)
+        def implicit = @c ||= source
+        def explicit = @d ||= self.source
+        def bad = direct.upcase
+        def use_source = source ? source.upcase : ""
+        def use_direct = direct ? direct.upcase : ""
+        def use_grouped = grouped ? grouped.upcase : ""
+        def use_implicit = implicit ? implicit.upcase : ""
+        def use_explicit = explicit ? explicit.upcase : ""
+      end
+    APP
+    [text, text.sub('["lime", nil]', '[nil, "lime"]')].each do |source|
+      run_on(source) do |marked, refused, output|
+        assert_equal %w[direct explicit grouped implicit source], marked
+        assert_equal ["bad"], refused, output
+      end
+    end
+  end
+
   def test_a_memo_can_retry_after_nil_or_return_a_value_from_before_the_write
     text = <<~'APP'
       class Desk
