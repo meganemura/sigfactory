@@ -721,6 +721,12 @@ module Sigfactory
     # : () -> Array[String]
     def steeps_gems: () -> Array[String]
 
+    # OtherOverloads#block_taken? leaves empty lists to WrappedLists.
+    # @rbs file: Hash[String, untyped]
+    # @rbs call: untyped
+    # : (Hash[String, untyped], untyped) -> bool
+    def empty_list_receiver?: (Hash[String, untyped], untyped) -> bool
+
     # The lines of the file's diagnostics that may come only from the
     # overload the checker took for an untyped argument: a call with an
     # untyped argument is part of what it refused, or of a value of a local
