@@ -108,6 +108,21 @@ class LiteralConstantsTest < Minitest::Test
     "{ a: 1 }.merge({ b: 2 }).keys" => "::Array[untyped]", "Rails.root.join(\"a\", \"b\")" => "::Pathname", "Rails.public_path.join(\"a\").freeze" => "::Pathname"
   }.freeze
 
+  def test_a_block_argument_can_be_nil_after_boot
+    callback = "class Shop\n  def self.callback = ENV['EMPTY'] ? nil : :to_s\nend"
+    block = "(&callback&.method(:==))"
+    ["[1].map", "{}.map", "(1..2).map"].each do |call|
+      assert_nil held(call + block, "Array", callback), call
+      assert_equal "::Array[untyped]", held(call + "(&:to_s)", "Array"), call
+    end
+    ["[1].index_with", "{}.transform_keys"].each do |call|
+      assert_nil held(call + block, "Hash", callback), call
+      assert_nil held(call + "(*args, &callback&.method(:==))", "Hash", callback), call
+      assert_equal "::Hash[untyped, untyped]", held(call + "({}, &callback&.method(:==))", "Hash", callback), call
+    end
+    assert_equal "::Array[::Integer]", held("[1].sort" + block, "Array", callback)
+  end
+
   def test_a_splat_can_leave_a_call_without_the_argument_that_made_it_a_hash_at_boot
     ["[1].index_with", "{}.transform_keys"].each do |call|
       ["", "(*args)", "(**options)", "(**{})", "(**{**options})", "(*[*args])", "(*[{}].take(rand(2)))"].each do |args|

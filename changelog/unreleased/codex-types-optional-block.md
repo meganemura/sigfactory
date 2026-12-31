@@ -1,0 +1,1 @@
+- Avoid inferring a collection type for constants when a block argument can be nil and the call can return an Enumerator.
