@@ -202,6 +202,12 @@ module Sigfactory
       # : (String, Integer, Integer?) -> node?
       def block_at: (String, Integer, Integer?) -> node?
 
+      # A callback can pass a sibling proc to instance_exec or call it
+      # through a captured local. The walk only follows sends on self.
+      # Use the column to switch bodies only for a direct, bare call.
+      # : (Prism::BlockNode | Prism::LambdaNode) -> bool
+      def direct_callback?: (Prism::BlockNode | Prism::LambdaNode) -> bool
+
       # The def, block, or lambda that starts and ends on these lines.
       # : (String, Integer, Integer) -> node?
       def spanning: (String, Integer, Integer) -> node?

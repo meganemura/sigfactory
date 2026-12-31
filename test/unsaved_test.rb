@@ -9,6 +9,27 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_forwarding_a_sibling_keeps_the_call_it_makes
+    path = "fruit.rb"
+    %w[instance_exec(&guard) instance_eval(&guard) guard.call].each do |call|
+      text = <<~RUBY
+        class Fruit
+          def pick
+            1
+          end
+          def handler
+            guard = proc { pick }; proc { #{call} }
+          end
+        end
+      RUBY
+      row = callback("save", path:, line: 6).with(end_column: text.lines.fetch(5).chomp.bytesize)
+      data = Facts::Unsaved.new(callbacks: [row], defined: { "pick" => place(path, 2) })
+      files = { path => text }
+      notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
+      assert_equal [2], notes.map(&:line)
+    end
+  end
+
   def test_the_callback_reaches_only_the_selected_body_on_a_shared_line
     require "sigfactory/reflect"
     Dir.mktmpdir do |dir|

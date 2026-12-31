@@ -281,9 +281,22 @@ module Sigfactory
         blocks = index(path)[:blocks].fetch(line, [])
         if end_column
           match = blocks.find { _1.location.end_line == line && _1.location.end_column == end_column }
-          return match if match
+          return match if match && direct_callback?(match)
         end
         blocks.first
+      end
+
+      # A callback can pass a sibling proc to instance_exec or call it
+      # through a captured local. The walk only follows sends on self.
+      # Use the column to switch bodies only for a direct, bare call.
+      #: (Prism::BlockNode | Prism::LambdaNode) -> bool
+      def direct_callback?(block)
+        body = block.body
+        return false unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+        call = body.body.first
+        call.is_a?(Prism::CallNode) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) &&
+          call.arguments.nil? && call.block.nil?
       end
 
       # The def, block, or lambda that starts and ends on these lines.
