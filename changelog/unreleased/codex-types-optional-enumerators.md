@@ -1,0 +1,1 @@
+- Avoid reporting a Hash for constants set with `index_with` or `transform_keys` when the arguments can expand to an empty list and the call can return an Enumerator.

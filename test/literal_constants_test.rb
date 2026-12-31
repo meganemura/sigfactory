@@ -108,6 +108,17 @@ class LiteralConstantsTest < Minitest::Test
     "{ a: 1 }.merge({ b: 2 }).keys" => "::Array[untyped]", "Rails.root.join(\"a\", \"b\")" => "::Pathname", "Rails.public_path.join(\"a\").freeze" => "::Pathname"
   }.freeze
 
+  def test_a_splat_can_leave_a_call_without_the_argument_that_made_it_a_hash_at_boot
+    ["[1].index_with", "{}.transform_keys"].each do |call|
+      ["", "(*args)", "(**options)", "(*[*args])", "(*[{}].take(rand(2)))"].each do |args|
+        assert_nil held(call + args, "Hash"), call + args
+      end
+      ["({})", "(a: 1)", "(*[{}])", " { 1 }"].each do |args|
+        assert_equal "::Hash[untyped, untyped]", held(call + args, "Hash"), call + args
+      end
+    end
+  end
+
   # The booted app holds a value of the class under the name (Workspace).
   def test_calls_on_a_literal
     CALLS.each { |value, type| assert_equal({ "Shop::NAME" => type }, types("class Shop\n  NAME = #{value}\nend\n"), value) }
