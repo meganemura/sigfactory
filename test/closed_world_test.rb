@@ -98,6 +98,31 @@ class ClosedWorldTest < Minitest::Test
     end
   end
 
+  def test_reader_helper_names_come_from_the_parameter_passed_to_define_method
+    names = lambda do |source|
+      text = <<~RUBY
+        class Box
+          def self.install(label, name)
+            define_method(name) { label }
+          end
+          #{source}
+        end
+      RUBY
+      root = Sigfactory::Trees.of(text).value
+      Sigfactory::ClosedWorld.installed_readers(root, ["headers"]).fetch(text.index("define_method"))
+    end
+    ["install(1, :headers)", 'self.install(1, "head" "ers")', "send(:install, 1, :headers)",
+     "install(*[1, :headers])", "send(*[:install, 1, :headers])", "method(:install).call(*[], 1, *[:headers])",
+     "method(:install).to_proc.call(1, :headers)", "self.method(:install).call(1, :headers)",
+     "method(:install).call(1, :headers)"].each { |source| assert_includes names.call(source), "headers", source }
+    ["send(:install, :headers, :other)", "method(:install).call(:headers, :other)", "[:headers, :install].freeze",
+     "install(*%i[headers other])", "send(*[:install, :headers], :other)",
+     "class Spare; def self.install(*) = nil; end; Spare.method(:install).call(1, :headers)",
+     "class Spare; def self.install(*) = nil; end; [[1, :headers]].each(&Spare.method(:install))",
+     "install(:headers, :other)", "install(1, :other); :headers", "Other.install(1, :headers)",
+     "install(1, :other); get '/', headers: {}"].each { |source| refute_includes names.call(source), "headers", source }
+  end
+
   def test_both_the_module_and_method_name_can_come_from_locals
     defs = "module Quoted; def quote = total; end; module Plain; def title = 1; end"
     [":quote", "'quote'", "(:quote)", "name()", "true ? :quote : :other"].product(

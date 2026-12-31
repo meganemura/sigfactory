@@ -2780,11 +2780,18 @@ module Sigfactory
       parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       wanted = asked.map(&:first).uniq
       spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Trees.of(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
+      installed = Hash.new { |memo, path| memo[path] = ClosedWorld.installed_readers(Trees.of(texts.fetch(path)).value, wanted, texts) } #: Hash[String, Hash[Integer, Array[String]]]
+      dynamic = definitions.select { _1.names.nil? && _1.label == "define_method" && _1.owners }
       asked.uniq.group_by(&:first).each do |name, rows|
         giving = any | definitions.select { ClosedWorld.gives?(_1, name) }
+        readers = dynamic.select do |definition|
+          rows.any? { |row| definition.owners&.include?(row[1]) } && installed[definition.path][definition.offset]&.include?(name)
+        end
+        giving |= readers unless readers.empty?
         next if giving.empty?
 
         shown = giving.select { |definition| ClosedWorld.gives_in_sight?(definition, name) { spelled[definition.path] } }
+        shown |= readers unless readers.empty?
 
         # Many members call one method of one class.
         replacing = {} #: Hash[[String, bool], [Redefined::Definition?]]

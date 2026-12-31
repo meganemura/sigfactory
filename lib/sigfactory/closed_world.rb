@@ -97,6 +97,125 @@ module Sigfactory
       Redefined.definitions(texts).any? { _1.names.nil? ? !_1.label.start_with?("prepend", "load of a computed path") : gives?(_1, name) }
     end
 
+    #: (Prism::Node?) -> Prism::CallNode?
+    def self.reader_method(node)
+      return unless node.is_a?(Prism::CallNode)
+      return reader_method(node.receiver) if node.name == :to_proc
+
+      node if METHOD_OBJECTS.include?(node.name)
+    end
+
+    # A method captured from a different class can share the helper name.
+    # Keep unknown receivers in play, since a local may refer to self.
+    #: (Prism::Node?, Symbol, Array[String]) -> bool
+    def self.reader_capture?(node, name, nested)
+      capture = reader_method(node)
+      return false unless capture && Outline.spelled(capture.arguments&.arguments&.first) == name.to_s
+
+      target = capture.receiver
+      !target.is_a?(Prism::ConstantReadNode) || !nested.include?(target.name.to_s)
+    end
+
+    # In Box.method(:install).call(...), Box supplies the helper.
+    #: (Prism::CallNode) -> Prism::Node?
+    def self.reader_target(call)
+      capture = reader_method(call.receiver) if %i[call []].include?(call.name)
+      capture && %i[method public_method singleton_method].include?(capture.name) ? capture.receiver : call.receiver
+    end
+
+    # At top level a constant path can name the helper's class across files.
+    # A nested class of the same short name need not be a reopening.
+    #: (Hash[String, String], String) -> Array[Prism::CallNode]
+    def self.reader_calls(texts, owner)
+      calls = [] #: Array[Prism::CallNode]
+      last = owner.split("::").last.to_s
+      texts.each_value do |text|
+        next unless text.include?(last)
+        root = Trees.of(text).value
+
+        root.statements.body.each do |node|
+          if node.is_a?(Prism::CallNode)
+            calls << node if Outline.written(reader_target(node))&.delete_prefix("::") == owner
+          elsif node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+            next unless Outline.written(node.constant_path)&.delete_prefix("::") == owner
+            body = node.body
+            next unless body.is_a?(Prism::StatementsNode)
+
+            body.body.each do |call|
+              next unless call.is_a?(Prism::CallNode)
+              target = reader_target(call)
+              calls << call if target.nil? || target.is_a?(Prism::SelfNode)
+            end
+          end
+        end
+      end
+      calls
+    end
+
+    # A class can install a reader through a helper it defines on itself.
+    # Match a direct parameter of define_method to the literal in a call
+    # in the same body or a top-level call on the same class.
+    #: (Prism::Node, Array[String], ?Hash[String, String]) -> Hash[Integer, Array[String]]
+    def self.installed_readers(root, names, texts = {})
+      calls = {} #: Hash[String, Array[Prism::CallNode]]
+      found = {} #: Hash[Integer, Array[String]]
+      nodes = [root] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+        body = node.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        nested = body.body.filter_map { _1.constant_path.slice if _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }
+        body.body.each do |helper|
+          next unless helper.is_a?(Prism::DefNode) && helper.receiver.is_a?(Prism::SelfNode)
+          statements = helper.body
+          next unless statements.is_a?(Prism::StatementsNode)
+
+          statements.body.each do |writer|
+            next unless writer.is_a?(Prism::CallNode) && writer.name == :define_method
+            next unless writer.receiver.nil? || writer.receiver.is_a?(Prism::SelfNode)
+            key = writer.arguments&.arguments&.first
+            next unless key.is_a?(Prism::LocalVariableReadNode)
+            index = helper.parameters&.requireds&.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == key.name }
+            next unless index
+
+            readers = [] #: Array[String]
+            owner = Outline.written(node.constant_path)&.delete_prefix("::") if root.is_a?(Prism::ProgramNode) && root.statements.body.include?(node)
+            extra = owner ? (calls[owner] ||= reader_calls(texts, owner)) : [] #: Array[Prism::CallNode]
+            extra = extra.select { _1.name == helper.name || SENDS.include?(_1.name) || %i[call []].include?(_1.name) }
+            (body.body | extra).each do |call|
+              next unless call.is_a?(Prism::CallNode)
+              receiver = call.receiver
+              block = call.block
+              local = receiver.nil? || receiver.is_a?(Prism::SelfNode) || (!receiver.is_a?(Prism::CallNode) && extra.include?(call))
+              args = (call.arguments&.arguments || []).flat_map do |arg|
+                arg.is_a?(Prism::SplatNode) && (list = arg.expression).is_a?(Prism::ArrayNode) ? list.elements : [arg]
+              end
+              argument = if local && call.name == helper.name
+                           args[index]
+                         elsif local && SENDS.include?(call.name) && Outline.spelled(args.first) == helper.name.to_s
+                           args[index + 1]
+                         elsif %i[call []].include?(call.name) && reader_capture?(receiver, helper.name, nested)
+                           args[index]
+                         elsif block.is_a?(Prism::BlockArgumentNode) && reader_capture?(block.expression, helper.name, nested)
+                           # An iterator can pass a name to a captured Method.
+                           receiver
+                         end
+              if (literal = Outline.spelled(argument))
+                readers << literal
+              elsif argument
+                readers.concat(Outline.spelled_names(argument, names))
+              end
+            end
+            found[writer.location.start_offset] = readers
+          end
+        end
+      end
+      found
+    end
+
     # Whether the definition's text gives the name: as one it defines, or
     # as one that an interpolated name it defines may be.
     # @rbs definition: Redefined::Definition

@@ -181,6 +181,54 @@ class WorkspaceTest < Minitest::Test
     ].each { |extra| refute_empty changed.(empty, extra), extra }
   end
 
+  def test_a_reader_helper_can_be_called_from_another_file
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      File.write(File.join(dir, "helper.rb"), <<~RUBY)
+        class ActionDispatch::Response
+          def self.install(label, name)
+            define_method(name) { label }
+          end
+        end
+      RUBY
+      replaced = lambda do |source|
+        File.write(File.join(dir, "use.rb"), source)
+        workspace.written_variables(["helper.rb", "use.rb"], Shop.facts).key?("ActionDispatch::Response#headers")
+      end
+      assert replaced.call("::ActionDispatch::Response.install(42, :headers)")
+      assert replaced.call("ActionDispatch::Response.method(:install).call(42, :headers)")
+      assert replaced.call("class ActionDispatch::Response; self.public_method(:install).to_proc[42, :headers]; end")
+      refute replaced.call("Other.method(:install).call(42, :headers)")
+      refute replaced.call("ActionDispatch::Response.method(:other).call(42, :headers)")
+      refute replaced.call("ActionDispatch::Response.method(:install).call(:headers, :other)")
+      assert replaced.call("class ActionDispatch::Response; send(*[:install, 42, :headers]); end")
+      refute replaced.call("class Other; install(42, :headers); end")
+      refute replaced.call("module Other; class ActionDispatch::Response; install(42, :headers); end; end")
+      refute replaced.call("ActionDispatch::Response.install(:headers, :other)")
+    end
+  end
+
+  def test_an_instance_method_named_by_a_helper_can_replace_a_library_reader
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      check = lambda do |owner, name|
+        File.write(File.join(dir, "case.rb"), <<~RUBY)
+          class #{owner}
+            def self.install_reader(name)
+              define_method(name) { 42 }
+            end
+            install_reader(:#{name})
+            def request_options = { headers: {} }
+          end
+        RUBY
+        workspace.written_variables(["case.rb"], Shop.facts).key?("ActionDispatch::Response#headers")
+      end
+      assert check.call("ActionDispatch::Response", "headers")
+      refute check.call("Other", "headers")
+      refute check.call("ActionDispatch::Response", "other")
+    end
+  end
+
   def test_an_empty_extension_does_not_override_a_library_method
     workspace = Sigfactory::Workspace.new(Dir.tmpdir)
     extensions = lambda do |text, other = ""|
