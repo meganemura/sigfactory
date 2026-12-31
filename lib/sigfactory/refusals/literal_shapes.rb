@@ -115,6 +115,7 @@ module Sigfactory
     )
 
     # @rbs @text: String
+    # @rbs @unpack_sites: Set[[Integer, Integer]]
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
     # @rbs @defines: ^(String) -> bool
@@ -153,6 +154,7 @@ module Sigfactory
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
       own = saved.empty? ? Set.new : text.scan(/\bdef (\w+[?!]?)/).to_set { |found,| found.to_s.to_sym } #: Set[Symbol]
+      @unpack_sites = Set.new #: Set[[Integer, Integer]]
       calls.each do |call|
         name = call.name.to_sym
         (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || own.include?(name) || (!saved.empty? && SavedRecords.name?(name))
@@ -215,6 +217,11 @@ module Sigfactory
       behind = lines & gone.map(&:line)
       scopes = (lines - behind).map { scope_of(@program, _1) }
       gone.reject do |row|
+        # Replacing unpack1 can explain a refusal of its result, never a
+        # missing unpack1 itself. Call facts share a line, diagnostics
+        # identify which selector on it was actually missing.
+        next true if row.id == "Ruby::NoMethod" && @unpack_sites.include?([row.line, row.column])
+
         scope = scope_of(@program, row.line)
         behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
@@ -285,6 +292,7 @@ module Sigfactory
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
+        @unpack_sites << [selector.start_line, selector.start_character_column] if node.name == :unpack1
         found << Edit.new(width: 0, line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
       end
       # A read that comes after two saves is named by both.
