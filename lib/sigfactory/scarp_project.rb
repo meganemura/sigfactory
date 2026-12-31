@@ -456,6 +456,9 @@ module Sigfactory
       # choice (`chosen_by_untyped`), so sigfactory does not report a column
       # mismatch on them.
       files = check(results: self.class.results_supported?, signatures: !@exact_joins || paths.empty? || paths.any? { _1.end_with?(".rbs") })
+      # Temporary readings only tell us which refusals remain. They never
+      # ask Steep, so do not prepare a second check for them.
+      ask = !every && @told_at.empty? && @in_place.empty?
       asked = {} #: Hash[String, String]
       silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
@@ -466,14 +469,14 @@ module Sigfactory
         if file["kind"] == "signature"
           found.concat(signature_diagnostics(file))
         else
-          lines = lines_of_choice(file) unless every
-          asked[path] = AskedDefs.only(source(path), lines) unless lines.nil? || lines.empty?
+          if ask
+            lines = lines_of_choice(file)
+            asked[path] = AskedDefs.only(source(path), lines) unless lines.empty?
+          end
           found.concat(source_diagnostics(file, untyped: untyped, hints: hints))
         end
       end
-      # A file told of its tests is asked only which refusals are left, and
-      # one more there keeps a refusal that the app's own text has.
-      unless asked.empty? || @told_at.any? || @in_place.any?
+      unless asked.empty?
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
