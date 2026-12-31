@@ -67,7 +67,11 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "makes": [
+            "Rack::Headers",
+            "ActionDispatch::Response::Headers"
+          ]
         }
       ],
       "guards": [],
@@ -421,7 +425,11 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "makes": [
+            "Rack::Headers",
+            "ActionDispatch::Response::Headers"
+          ]
         }
       ],
       "guards": [],

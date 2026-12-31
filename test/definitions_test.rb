@@ -166,6 +166,32 @@ class DefinitionsTest < Minitest::Test
     refute override.call('RSpec.shared_context("extra") { def title = 42 }')
   end
 
+  def test_the_response_header_alias_must_still_name_the_rack_class
+    source = <<~RUBY
+      module Rack
+        class Headers < Hash; end
+      end
+      module ActionDispatch
+        class Response
+          Headers = Rack::Headers
+          def initialize
+            @headers = Headers.new
+          end
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    check = -> { definitions.running("ActionDispatch::Response#initialize@0", @file, source, @dir) }
+    assert_equal ["active", nil], check.call
+    response = scope.const_get("ActionDispatch::Response")
+    response.send(:remove_const, :Headers)
+    response.const_set(:Headers, Hash)
+    assert_equal "displaced", check.call.first
+  end
+
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
     source = <<~RUBY
       module RSpec
@@ -699,6 +725,14 @@ class DefinitionsTest < Minitest::Test
     assert_equal [], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
     label.define_singleton_method(:new) { |*| super() }
     assert_equal [{ name: "DefinitionsProbe::Label", kind: "singleton" }], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
+  end
+
+  def test_the_new_of_a_subclass_of_hash_is_rubys_own
+    map = DefinitionsProbe.const_set(:HeaderMap, Class.new(Hash))
+    asked = [{ "owner" => "DefinitionsProbe::HeaderMap::<<self", "name" => "new", "answered_by" => "Class" }]
+    assert_equal [], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
+    map.define_singleton_method(:new) { |*| super() }
+    assert_equal [{ name: "DefinitionsProbe::HeaderMap", kind: "singleton" }], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
   end
 
   # The singleton of a class or module is named by it, so the signatures

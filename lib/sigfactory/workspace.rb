@@ -3506,7 +3506,11 @@ module Sigfactory
     #: (Redefined::Definition, String, Hash[String, Set[String]?]) -> bool
     def makes?(definition, owner, chains)
       owners = (definition.owners || []).map { _1.delete_prefix("::") }
-      chain = chains[owner.delete_suffix(Signatures::SINGLETON)]
+      # The response contract checks that the two constants name one class.
+      # Only its canonical name has an ancestry in the booted app.
+      base = owner.delete_suffix(Signatures::SINGLETON)
+      base = "Rack::Headers" if base == "ActionDispatch::Response::Headers"
+      chain = chains[base]
       owners.intersect?(FACTORIES) || (definition.singleton != false && (chain.nil? || chain.intersect?(owners)))
     end
 
@@ -3841,7 +3845,7 @@ module Sigfactory
 
     # The methods whose name is a word of many an option, as `env: "test"`,
     # so spelling it says nothing. replaced_readers asks who takes the name.
-    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page"].freeze #: Array[String]
+    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page", "ActionDispatch::Response#headers", "ActionController::Metal#headers"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
