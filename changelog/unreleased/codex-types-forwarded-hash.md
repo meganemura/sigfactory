@@ -1,0 +1,1 @@
+- Avoid narrowing hash values when `to_h` can receive no block and expose the original constant for mutation.

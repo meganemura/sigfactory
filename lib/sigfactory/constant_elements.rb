@@ -86,6 +86,12 @@ module Sigfactory
     def self.read?(node, parent, answered)
       return true if parent.is_a?(Prism::SplatNode)
       return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+      # Hash#to_h gives the original hash when a forwarded block is absent.
+      block = parent.block
+      if parent.name == :to_h && block.is_a?(Prism::BlockArgumentNode)
+        value = block.expression
+        return false unless value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::InterpolatedSymbolNode) || value.is_a?(Prism::LambdaNode)
+      end
       # RBS lets a fold with no value to start from give an element alone, so
       # one that gives another value is refused where the elements have a type.
       return false if %i[inject reduce].include?(parent.name) && parent.block && parent.arguments.nil?
