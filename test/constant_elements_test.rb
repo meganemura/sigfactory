@@ -22,6 +22,15 @@ class ConstantElementsTest < Minitest::Test
     READS.each { assert_equal KEPT, type(_1), _1 }
   end
 
+  def test_to_h_can_return_the_original_hash_when_no_block_arrives
+    change = "class Shop\n  def self.edit(&) = KINDS.to_h(&)[:extra] = :other\n  edit\nend"
+    assert_equal "::Hash[untyped, untyped]", type(change, value: "{a: 1}")
+    assert_equal "::Hash[untyped, untyped]", type("Shop::KINDS.to_h(&callback&.method(:pair))[:extra] = :other", value: "{a: 1}")
+    [" { |k, v| [k, v] }", "(&->(k, v) { [k, v] })"].each do |block|
+      assert_equal "::Hash[untyped, ::Integer]", type("Shop::KINDS.to_h#{block}[:extra] = :other", value: "{a: 1}")
+    end
+  end
+
   MOVED = ["Shop::KINDS << 1", "Shop::KINDS[0] = 1", "Shop::KINDS[0] ||= 1", "Shop::KINDS[0], b = 1, 2", "Shop::KINDS.push(1)", "Shop::KINDS.map!(&:to_sym)",
            "kinds = Shop::KINDS\nkinds << 1", "[Shop::KINDS].each { _1 << 1 }", "add(Shop::KINDS)", "def kinds = Shop::KINDS\nkinds << 1", "Shop::KINDS.each { _1 }.push(1)",
            "Shop::KINDS.each_with_index { _1 }.push(1)", "Shop::KINDS.to_a << 1", "Shop::KINDS.dup << 1", "Shop::KINDS.tap { _1 << 1 }", "Shop::KINDS.then { _1 << 1 }", "Shop::KINDS.itself << 1",
