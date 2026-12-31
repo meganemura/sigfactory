@@ -20,9 +20,9 @@
 # Boundary: this file reads the checker's calls and the app's text. It
 # types nothing and changes no file.
 require "json"
-require "open3"
 require "optparse"
 require "prism"
+require_relative "saved_calls"
 
 module UntypedRoots
   UNTYPED = "untyped"
@@ -377,14 +377,10 @@ module UntypedRoots
   end
 
   def self.calls_of(run)
-    saved = File.join(run, "calls.json")
-    return JSON.parse(File.read(saved)) if File.exist?(saved)
-
-    checked = File.join(run, "checked")
-    require "scarp"
-    _, status = Open3.capture2e(Scarp.command_env, Scarp.executable, "check", "--format=json", "--calls", "--output=#{saved}", chdir: checked)
-    abort "scarp check failed in #{checked}" unless File.exist?(saved) && [0, 1].include?(status.exitstatus)
-    JSON.parse(File.read(saved))
+    SavedCalls.read(File.join(run, "checked"), run) do
+      require "scarp"
+      [Scarp.command_env, Scarp.executable]
+    end
   end
 
   # What the script prints, as a Hash.

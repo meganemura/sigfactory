@@ -131,6 +131,22 @@ class ParameterCallersTest < Minitest::Test
     end
   end
 
+  def test_relative_outputs_stay_outside_the_checked_folder
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        FileUtils.mkdir_p("run/checked/app")
+        File.write("run/checked/Steepfile", "target :app do\n  check 'app'\nend\n")
+        File.write("run/checked/app/hello.rb", %("hello".upcase\n))
+        calls = ParameterCallers.calls_of("run/checked", "out")
+        assert_equal ["upcase"], calls.fetch("files").first.fetch("calls").map { _1.fetch("method_name") }
+        assert_equal calls, JSON.parse(File.read("out/calls.json"))
+        assert_equal calls, UntypedRoots.calls_of("run")
+        assert_equal calls, JSON.parse(File.read("run/calls.json"))
+        assert_empty Dir.glob("run/checked/**/calls.json")
+      end
+    end
+  end
+
   def group(target) = result[:rows].fetch(target).values_at(:group, :kind)
 
   def test_each_method_goes_to_the_first_group_that_fits
