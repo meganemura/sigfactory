@@ -8,6 +8,7 @@ require "securerandom"
 # REFUSED raises there or stands for a mistake.
 class LiteralShapesTest < Minitest::Test
   RUNS = <<~'RUBY'
+    ["x".unpack1("m"), (true ? "a" : 2).unpack1("m")]
     ["x".unpack1("m"), "x"[0].unpack1("m")]
     ["x"[0].unpack1("m"), "x".unpack1("m")]
     ["x".unpack1("m"), ("a" if true).unpack1("m")]
@@ -82,9 +83,18 @@ class LiteralShapesTest < Minitest::Test
       { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
         "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
         "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\nrequire \"securerandom\"\n" }.each { |path, text| Probe.write(root, path, text) }
+      Probe.write(root, "lib/tag.rb", <<~'SOURCE')
+        class Tag < String; end
+        def tagged
+          # @type var text: Object
+          text = "x"
+          ["x".unpack1("m"), text.unpack1("m"), (Tag.new("a") if true).unpack1("m")]
+        end
+      SOURCE
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      assert_empty out.lines.grep(%r{\Alib/tag\.rb}), out
       refused = out.lines.grep(%r{\Alib/labels\.rb}).map { _1[/:(\d+):/, 1].to_i - 2 }.uniq
       assert_equal (RUNS.lines.size...lines.size).to_a, refused, out
       REFUSED.lines.each_with_index do |line, at|

@@ -65,6 +65,9 @@ module Sigfactory
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS: Regexp
 
+    # A union, Object or an application class may still hold a String.
+    MISSING_UNPACK: Regexp
+
     # What it reads a number by, with how many bytes that takes, and what gives
     # as many bytes as it is asked for.
     NUMBERS: Hash[String, Integer]

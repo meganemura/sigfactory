@@ -15,7 +15,6 @@ require_relative "match_values"
 require_relative "../parameters"
 require_relative "../passed_blocks"
 require_relative "rescued_locals"
-require_relative "../results"
 require_relative "saved_records"
 require_relative "string_streams"
 require_relative "pipe_pids"
@@ -89,6 +88,9 @@ module Sigfactory
 
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
+
+    # A union, Object or an application class may still hold a String.
+    MISSING_UNPACK = /\AType `(?:bool|::(?:Integer|Float|Symbol|TrueClass|FalseClass))` does not have method `unpack1`\z/ #: Regexp
 
     # What it reads a number by, with how many bytes that takes, and what gives
     # as many bytes as it is asked for.
@@ -219,8 +221,8 @@ module Sigfactory
         # Calls on one line share targets, but the diagnostic names
         # its own receiver. A String next to an Integer cannot justify
         # replacing the latter's missing unpack1 with to_s.
-        if row.id == "Ruby::NoMethod" && (type = row.message[/\AType `([^`]+)` does not have method `unpack1`\z/, 1])
-          next true if !Results.arms(type).include?("::String") && @edits.any? { _1.line == row.line && _1.from == row.column && _1.text == "to_s" }
+        if row.id == "Ruby::NoMethod" && MISSING_UNPACK.match?(row.message)
+          next true if @edits.any? { _1.line == row.line && _1.from == row.column && _1.text == "to_s" }
         end
 
         scope = scope_of(@program, row.line)
