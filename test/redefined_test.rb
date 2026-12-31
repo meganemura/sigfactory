@@ -15,17 +15,17 @@ class RedefinedTest < Minitest::Test
 
   PATH = "lib/box.rb"
 
-  def unknown_lookups(text)
-    Sigfactory::Redefined.definitions({ PATH => text }).count { _1.label == "a proc of a name the text does not give" }
+  def lookup_installations(text)
+    Sigfactory::Redefined.definitions({ PATH => text }).count { _1.label == "a proc from a replaced method lookup" || _1.label == "a proc of a name the text does not give" }
   end
 
   def test_a_replaced_method_lookup_can_return_a_symbol
     %w[method public_method singleton_method].each do |name|
-      use = "Handler.#{name}(:log).to_proc"
-      assert_equal 0, unknown_lookups(use)
-      assert_equal 0, unknown_lookups("class Other; class << self; alias #{name} choose; end; end\n#{use}")
-      assert_equal 0, unknown_lookups("module Other; class Handler; class << self; alias #{name} choose; end; end; end\n#{use}")
-      assert_equal 0, unknown_lookups("Handler.define_singleton_method(:other) { :define_method }\n#{use}")
+      use = "Handler.#{name}(:log).to_proc.call(Basket, :fruit_pear, proc { 1 })"
+      assert_equal 0, lookup_installations(use)
+      assert_equal 0, lookup_installations("class Other; class << self; alias #{name} choose; end; end\n#{use}")
+      assert_equal 0, lookup_installations("module Other; class Handler; class << self; alias #{name} choose; end; end; end\n#{use}")
+      assert_equal 0, lookup_installations("Handler.define_singleton_method(:other) { :define_method }\n#{use}")
       ["define_singleton_method(:#{name}) { |key| :define_method }",
        "class << self; alias #{name} choose; end",
        "class << self; alias_method '#{name}', :choose; end",
@@ -38,25 +38,26 @@ class RedefinedTest < Minitest::Test
           end
           #{use}
         RUBY
-        action = Module.new.module_eval(source)
+        space = Module.new
         target = Class.new
-        action.call(target, :fruit_pear, proc { 1 })
+        space.const_set(:Basket, target)
+        space.module_eval(source)
         assert_equal 1, target.new.fruit_pear
-        assert_equal 1, unknown_lookups(source), override
+        assert_equal 1, lookup_installations(source), override
       end
     end
   end
 
-  def test_an_installed_lookup_in_another_file_can_supply_a_block
+  def test_an_installed_lookup_in_another_file_can_change_one_method
     ["target = :method; define_singleton_method(target) { |key| :define_method }",
      'class_eval("def self.method(key); :define_method; end")',
      "class << self; undef method; def method_missing(name, *args) = :define_method; end"].each do |code|
       text = "class Handler; #{code}; end"
-      use = "apply(&Handler.method(:log))"
+      use = "action = Handler.method(:log).to_proc; action.call(Basket, :fruit_pear, proc { 1 })"
       files = { "handler.rb" => text, "apply.rb" => use }
       [files, files.to_a.reverse.to_h].each do |input|
         definitions = Sigfactory::Redefined.definitions(input)
-        assert definitions.any? { _1.path == "apply.rb" && _1.names.nil? }, code
+        assert definitions.any? { _1.path == "apply.rb" && _1.names == ["fruit_pear"] && _1.owners == ["Basket"] }, code
       end
     end
   end

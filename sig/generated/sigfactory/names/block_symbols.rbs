@@ -68,8 +68,6 @@ module Sigfactory
 
     @supers: Set[Symbol]
 
-    @overrides: Set[Prism::Node]
-
     @open: Set[Symbol]
 
     @members: DataMembers?
@@ -80,8 +78,8 @@ module Sigfactory
 
     # Runs says of a name whether the method of it defines methods or runs
     # another by name.
-    # : (Array[[String, Prism::Node]], ?overrides: Set[Prism::Node]) { (String) -> bool } -> void
-    def initialize: (Array[[ String, Prism::Node ]], ?overrides: Set[Prism::Node]) { (String) -> bool } -> void
+    # : (Array[[String, Prism::Node]]) { (String) -> bool } -> void
+    def initialize: (Array[[ String, Prism::Node ]]) { (String) -> bool } -> void
 
     # Each place, with its path.
     # : () -> Array[[String, Prism::Node]]

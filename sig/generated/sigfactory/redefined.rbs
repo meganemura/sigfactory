@@ -382,11 +382,11 @@ module Sigfactory
     # : (Hash[String, String], ?loose: Set[String]?) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String], ?loose: Set[String]?) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
-    # Only match an explicit constant. In a nested body, a relative path
-    # may start in an enclosing module or an ancestor. With competing
-    # names even the order of execution can change which one Ruby reads.
-    # : (Prism::Node, Array[String], Hierarchy, Set[[String, String]], Set[Prism::Node]) -> void
-    def self.replaced_lookups: (Prism::Node, Array[String], Hierarchy, Set[[ String, String ]], Set[Prism::Node]) -> void
+    # A symbol's proc can install a method with call(Box, :name, body).
+    # Keep the target and name from that call. The lookup alone says
+    # nothing about unrelated methods or a block that only maps a list.
+    # : (String, Prism::CallNode, Prism::Node?, Hierarchy, Set[[String, String]]) -> Definition?
+    def self.lookup_installation: (String, Prism::CallNode, Prism::Node?, Hierarchy, Set[[ String, String ]]) -> Definition?
 
     # Whether a definition stands for a block or a module that the code is
     # handed. Each block and each module of the texts counts by itself, a
@@ -555,8 +555,8 @@ module Sigfactory
     # the name may be one of the runners.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[Prism::Node]) -> Array[Definition]
-    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?overrides: Set[Prism::Node]) -> Array[Definition]
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
 
     # Whether a load with the arguments gives the defs at the top of the file
     # to Object or to a module that nothing else holds. `load path, Late`

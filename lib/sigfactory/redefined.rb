@@ -590,36 +590,54 @@ module Sigfactory
         end
       end
       unless overrides.empty?
-        calls = Set.new.compare_by_identity #: Set[Prism::Node]
-        trees.each { |_, tree| replaced_lookups(tree, [], hierarchy, overrides, calls) }
-        named.concat(unnamed_procs(trees, templates, overrides: calls) - unnamed) unless calls.empty?
+        trees.each do |path, tree|
+          Trees.nodes(tree).each do |node|
+            next unless node.is_a?(Prism::StatementsNode)
+
+            node.body.each_with_index do |call, index|
+              next unless call.is_a?(Prism::CallNode) && call.name == :call
+
+              previous = node.body[index - 1] if index.positive?
+              replacement = lookup_installation(path, call, previous, hierarchy, overrides)
+              named << replacement if replacement
+            end
+          end
+        end
       end
       [named, aliases, wild]
     end
 
-    # Only match an explicit constant. In a nested body, a relative path
-    # may start in an enclosing module or an ancestor. With competing
-    # names even the order of execution can change which one Ruby reads.
-    #: (Prism::Node, Array[String], Hierarchy, Set[[String, String]], Set[Prism::Node]) -> void
-    def self.replaced_lookups(node, nesting, hierarchy, overrides, calls)
-      if node.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(node.name) && (written = Outline.written(node.receiver))
-        owner = written.delete_prefix("::")
-        if nesting.any? && !written.start_with?("::")
-          head = written.split("::").first.to_s
-          known = hierarchy.ending(head)
-          space = nesting.find { known.include?("#{_1}::#{head}") }
-          owner = "#{space}::#{written}" if space
-          owner = nil if hierarchy.assigned?(head) || known.any? { _1 != (space ? "#{space}::#{head}" : head) }
-        end
-        calls << node if owner && overrides.include?([owner, node.name.to_s])
+    # A symbol's proc can install a method with call(Box, :name, body).
+    # Keep the target and name from that call. The lookup alone says
+    # nothing about unrelated methods or a block that only maps a list.
+    #: (String, Prism::CallNode, Prism::Node?, Hierarchy, Set[[String, String]]) -> Definition?
+    def self.lookup_installation(path, call, previous, hierarchy, overrides)
+      arguments = call.arguments&.arguments
+      return unless arguments && arguments.size == 3
+
+      target = Outline.written(arguments.first) or return
+      name = literal_name(arguments[1]) or return
+      conversion = call.receiver
+      if conversion.is_a?(Prism::LocalVariableReadNode) && previous.is_a?(Prism::LocalVariableWriteNode) && previous.name == conversion.name
+        conversion = previous.value
       end
-      node.compact_child_nodes.each do |child|
-        inner = nesting
-        if (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && child.equal?(node.body)
-          inner = [nested_name(node, nesting.first), *nesting]
-        end
-        replaced_lookups(child, inner, hierarchy, overrides, calls)
+      return unless conversion.is_a?(Prism::CallNode) && conversion.name == :to_proc
+
+      lookup = conversion.receiver
+      return unless lookup.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(lookup.name)
+
+      receiver = Outline.written(lookup.receiver) or return
+      return unless overrides.include?([receiver.delete_prefix("::"), lookup.name.to_s])
+
+      [receiver, target].each do |written|
+        next if written.start_with?("::")
+
+        head = written.split("::").first.to_s
+        return if hierarchy.assigned?(head) || hierarchy.ending(head).any? { _1 != head }
       end
+      Definition.new(path:, offset: call.location.start_offset, line: call.location.start_line,
+                     owners: [target.delete_prefix("::")], singleton: nil, names: [name.to_s],
+                     label: "a proc from a replaced method lookup", settled: false, def: false)
     end
 
     # Whether a definition stands for a block or a module that the code is
@@ -982,10 +1000,10 @@ module Sigfactory
     # the name may be one of the runners.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[Prism::Node]) -> Array[Definition]
-    def self.unnamed_procs(trees, templates, overrides: Set.new)
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    def self.unnamed_procs(trees, templates)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      BlockSymbols.new(trees, overrides: overrides) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
+      BlockSymbols.new(trees) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
         Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
                        names: nil, label: "a proc of a name the text does not give", settled: false, def: false)
       end
