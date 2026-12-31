@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "optparse"
 require "tempfile"
+require_relative "usage"
 require_relative "premise_roots"
 require_relative "refusals/answering_classes"
 require_relative "refusals/asked_callbacks"
@@ -88,23 +89,7 @@ module Sigfactory
   # The sigfactory command, run from the app root. It prints to the given IOs
   # and returns the exit status.
   class CLI
-    USAGE = <<~TEXT #: String
-      usage: sigfactory init
-             sigfactory allow
-             sigfactory disallow
-             sigfactory facts [--json]
-             sigfactory rbs [--since REF | --preview]
-             sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
-             sigfactory baseline
-             sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
-             sigfactory assumed [--roots | --leaks [--preview]] [--json] [PATH ...]
-             sigfactory assumed --derived [--line-premises] [--json]
-             sigfactory assumed --roots --json --with-inputs
-             sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
-             sigfactory templates DIR
-             sigfactory checked [--frozen] DIR
-    TEXT
+    USAGE = Usage::COMMAND_LIST #: String
 
     COMMANDS = %w[init allow disallow facts rbs check baseline unchecked untyped assumed stats templates checked].freeze #: Array[String]
 
@@ -170,6 +155,9 @@ module Sigfactory
     # @rbs argv: Array[String]
     #: (Array[String]) -> Integer
     def run(argv)
+      status = Usage.show(argv, @out, @err)
+      return status if status
+
       command, *args = argv
       options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
       evidence = nil #: String?

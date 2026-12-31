@@ -1,0 +1,1 @@
+- `sigfactory --help` and `sigfactory -h` print the command list to standard output and exit successfully. These commands and a bare `sigfactory` now show usage without loading the checker.
