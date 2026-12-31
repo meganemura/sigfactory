@@ -89,8 +89,6 @@ module Sigfactory
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
 
-    SAFE_UNPACK = "then { |value| value." #: String
-
     # What it reads a number by, with how many bytes that takes, and what gives
     # as many bytes as it is asked for.
     NUMBERS = {
@@ -212,17 +210,6 @@ module Sigfactory
     def gone(before, after)
       known = before.to_set { [_1.line, moved(_1.line, _1.column), _1.id] }
       left = after.to_set { [_1.line, _1.column, _1.id] }
-      # The safe call may fail on the original selector or inside the
-      # temporary block. Both locations refer to the same missing method.
-      @edits.each do |edit|
-        next unless edit.text.start_with?(SAFE_UNPACK)
-
-        at = moved(edit.line, edit.from)
-        original = [edit.line, at, "Ruby::NoMethod"] #: [Integer, Integer, String]
-        nested = [edit.line, at + SAFE_UNPACK.size, "Ruby::NoMethod"] #: [Integer, Integer, String]
-        known << nested if known.include?(original)
-        left << original if left.include?(nested)
-      end
       lines = after.reject { WHOLE.include?(_1.id) || known.include?([_1.line, _1.column, _1.id]) }.map(&:line)
       gone = before.select { |row| !left.include?([row.line, moved(row.line, row.column), row.id]) && LiteralShapes.may?(row) }
       behind = lines & gone.map(&:line)
@@ -361,14 +348,16 @@ module Sigfactory
     # @rbs format: String
     #: (Prism::CallNode, String) -> String?
     def unpacked(call, format)
-      return if call.safe_navigation? && call.receiver.is_a?(Prism::NilNode)
-      return if call.block
-
       # A second receiver on this line may not have unpack1 at all.
       # Keep the call so the checker can still verify the receiver, and
       # narrow only the result for a format that always returns a string.
       if TEXTS.match?(format)
-        return "#{SAFE_UNPACK}unpack1(#{format.dump}).to_s }" if call.safe_navigation?
+        # A literal already proves the receiver. Keep any existing
+        # block on the substitute, where the checker can still flag it.
+        return "to_s" if call.receiver.is_a?(Prism::StringNode)
+        return if call.block
+
+        return "unpack1(#{format.dump})&.to_s" if call.safe_navigation?
 
         return "unpack1(#{format.dump}).to_s"
       end
