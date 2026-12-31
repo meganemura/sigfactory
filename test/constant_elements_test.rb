@@ -22,6 +22,17 @@ class ConstantElementsTest < Minitest::Test
     READS.each { assert_equal KEPT, type(_1), _1 }
   end
 
+  def test_array_addition_keeps_the_elements_of_both_operands
+    assert_equal KEPT, type(value: '["a"] + ["b"]')
+    assert_equal "::Array[::Integer?]", type(value: "([] + [1] + [nil]).freeze")
+    assert_equal "::Array[(::Integer | ::String)]", type(value: '[1].+(["a"])')
+    assert_equal PLAIN, type(value: '[unknown] + ["a"]')
+    assert_equal PLAIN, type(value: '["a"] + [unknown]')
+    assert_equal PLAIN, type("Shop::KINDS << 1", value: '["a"] + ["b"]')
+    assert_equal PLAIN, type("class Array; def +(other) = nil; end", value: '["a"] + ["b"]')
+    MOVED.each { refute_equal KEPT, type(_1, value: '["a"] + ["b"]'), _1 }
+  end
+
   def test_to_h_can_return_the_original_hash_when_no_block_arrives
     change = "class Shop\n  def self.edit(&) = KINDS.to_h(&)[:extra] = :other\n  edit\nend"
     assert_equal "::Hash[untyped, untyped]", type(change, value: "{a: 1}")

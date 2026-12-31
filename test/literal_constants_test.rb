@@ -116,7 +116,7 @@ class LiteralConstantsTest < Minitest::Test
   CALLS = {
     "60.5 * 2" => "::Float", "5.minutes" => DURATION, "(-1).day" => DURATION, "1.5.hours.freeze" => DURATION, "2.months" => DURATION, "1.day + 5.minutes" => DURATION,
     "60 * 5.minutes" => DURATION, "5.minutes * 2.0" => DURATION, "5 - 1.minute" => DURATION, "5.minutes.to_i" => "::Integer", "10.megabytes" => "::Integer",
-    "1.5.megabytes" => "::Float", "[1] + [2]" => "::Array[untyped]", "%w[a].to_set.freeze" => "::Set[untyped]", "{ a: 1 }.merge(b: 2)" => "::Hash[untyped, ::Integer]",
+    "1.5.megabytes" => "::Float", "[1] + [2]" => "::Array[::Integer]", "%w[a].to_set.freeze" => "::Set[untyped]", "{ a: 1 }.merge(b: 2)" => "::Hash[untyped, ::Integer]",
     "{ a: 1 }.merge({ b: 2 }).keys" => "::Array[untyped]", "Rails.root.join(\"a\", \"b\")" => "::Pathname", "Rails.public_path.join(\"a\").freeze" => "::Pathname"
   }.freeze
 
