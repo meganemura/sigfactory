@@ -23,6 +23,7 @@ def annotated_input(receiver, parents, lines)
 end
 
 counts = Hash.new(0)
+%i[write_before index_write mutator].each { |key| counts[key] = 0 }
 Dir["lib/**/*.rb"].sort.each do |path|
   lines = File.readlines(path)
   tree = Prism.parse_file(path)
@@ -74,6 +75,28 @@ Dir["lib/**/*.rb"].sort.each do |path|
       next unless tuple.is_a?(RBS::Types::Tuple)
 
       counts[:tuple_input] += 1
+      method = parents[receiver]
+      method = parents[method] until method.is_a?(Prism::DefNode)
+      parts = [method.parameters, method.body]
+      parts.each { |part| parts.concat(part.compact_child_nodes) }
+      reads = parts.grep(Prism::LocalVariableReadNode).select { |r| r.name == receiver.name }
+      writes = parts.select do |part|
+        part.type.to_s.match?(/local_variable_.*(write|target)_node/) && part.name == receiver.name
+      end
+      counts[:local_write] += 1 unless writes.empty?
+      counts[:sole_read] += 1 if reads.one? && writes.empty?
+      counts[:write_before] += 1 if writes.any? { |w| w.location.end_offset <= receiver.location.start_offset }
+      counts[:passed] += 1 if parts.grep(Prism::ArgumentsNode).any? do |args|
+        args.arguments.any? { |arg| reads.include?(arg) }
+      end
+      counts[:index_write] += 1 if parts.any? do |part|
+        %i[index_or_write_node index_and_write_node index_operator_write_node index_target_node].include?(part.type) &&
+          reads.include?(part.receiver)
+      end
+      counts[:mutator] += 1 if parts.grep(Prism::CallNode).any? do |call|
+        reads.include?(call.receiver) && (%i[<< []= push append unshift prepend replace insert concat fill].include?(call.name) ||
+          call.name.to_s.end_with?("!"))
+      end
       counts[:tuple_exact] += 1 if tuple.types.size == width
     end
   end

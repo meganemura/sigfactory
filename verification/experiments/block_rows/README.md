@@ -35,6 +35,15 @@ is used to select a match. This does not establish the receiver's type at
 the call, rule out reassignment or overrides, expand type aliases, or
 prove a gain in inferred types.
 
+Among the 57 tuple sites, 18 have a single same-name local read and no
+same-name local write in the method body and parameter list. At 17 sites
+a same-name read also appears as a direct argument. One site has a local
+write, with the iterator on its right side. No same-name write ends
+before the receiver read. No direct call or indexed update in the scan's
+mutation list matched. These are overlapping, method-wide syntax checks.
+The replay shows why even a stable outer binding is insufficient when a
+shallow copy still shares its inner rows.
+
 Run from the repository root.
 
 ```sh

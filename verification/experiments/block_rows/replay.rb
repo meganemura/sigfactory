@@ -31,3 +31,12 @@ class Item
 end
 
 raise unless [Item.new].map { |a, b| [a, b] } == [row]
+
+# A stable outer binding does not ensure the width of each nested row.
+rows = [["fruit", "pear"]]
+rows.dup.first.dup.pop
+raise unless rows.map { |_, value| value } == ["pear"]
+
+rows.dup.first.pop
+raise unless rows.map { |_, value| value } == [nil]
+raise unless rows.map { |_, value = :missing| value } == [:missing]
