@@ -588,8 +588,8 @@ module Sigfactory
     # @rbs guarded: Array[Guards::Note]
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
-    def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
+    # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String]) -> void
+    def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String]) -> void
 
     # The lines that hold another note.
     # @rbs unsaved: Array[Unsaved::Note]
@@ -611,8 +611,8 @@ module Sigfactory
     # @rbs typing: bool -- whether types will stand on the notes
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
-    def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
+    # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
 
     # How often the writes that stand under a note are asked for again.
     NOTE_PASSES: Integer
@@ -682,8 +682,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs unsaved: Array[Unsaved::Note]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
-    def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal], ?files: Hash[String, String]?) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal], ?files: Hash[String, String]?) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
 
     # The notes of the library's guards and what does not guard, with nothing
     # told to the project.
@@ -692,8 +692,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs unsaved: Array[Unsaved::Note]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
-    def guard_notes: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal], ?files: Hash[String, String]?) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guard_notes: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal], ?files: Hash[String, String]?) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
 
     # The defs of a view helper that a class includes too, as a controller
     # that includes ApplicationHelper. The project gets a note there: self
@@ -703,8 +703,8 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
-    def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], checked: Hash[String, String]) -> Array[HelperSelf::Note]
+    def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace], checked: Hash[String, String]) -> Array[HelperSelf::Note]
 
     # The defs of a module that the tests define and mix into their classes,
     # each with what the classes of its callers have in common.
@@ -728,8 +728,8 @@ module Sigfactory
     # as all of it was before, and is not among the answer.
     # @rbs project: Project
     # @rbs facts: Facts
-    # : (Project, Facts) -> Array[Unsaved::Note]
-    def unsaved_code: (Project, Facts) -> Array[Unsaved::Note]
+    # : (Project, Facts, files: Hash[String, String]) -> Array[Unsaved::Note]
+    def unsaved_code: (Project, Facts, files: Hash[String, String]) -> Array[Unsaved::Note]
 
     # The diagnostics that a check gives only when every method of a model
     # that can take a note is read as code before the write, and not just

@@ -552,7 +552,7 @@ module Sigfactory
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
-      unsaved = unsaved_code(project, facts)
+      unsaved = unsaved_code(project, facts, files: ruby_texts(project))
       texts = ruby_texts(project, every: true)
       sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
       variables = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:, openings: early&.openings)
@@ -1067,7 +1067,7 @@ module Sigfactory
       project.implementing(known, self_of, instance_of)
       # The baseline holds what the next check finds, in the templates too.
       read_templates(project, facts)
-      unsaved = unsaved_code(project, facts)
+      unsaved = unsaved_code(project, facts, files: ruby_texts(project))
       denied = denied_claims(declared, facts, sources)
       written = touched.count { File.file?(File.join(root, _1)) }
       removed = touched.size - written
@@ -1878,10 +1878,12 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
     def note_code(project, facts, declared, sources, decisions)
-      unsaved = unsaved_code(project, facts)
-      guarded, = guarded_code(project, facts, declared, sources, unsaved)
-      mixed_code(project, facts, declared, sources)
-      held_code(project, facts, decisions, unsaved, guarded, declared, sources)
+      # All notes describe the same texts. Read them again for the next pass.
+      files = ruby_texts(project)
+      unsaved = unsaved_code(project, facts, files:)
+      guarded, = guarded_code(project, facts, declared, sources, unsaved, files:)
+      mixed_code(project, facts, declared, sources, checked: files)
+      held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:)
       project.view_locals(ViewVariables.nilable(decisions.variables), @held || {}, @loaded || {})
       unsaved
     end
@@ -1895,13 +1897,12 @@ module Sigfactory
     # @rbs guarded: Array[Guards::Note]
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
-    def held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      held, made, noted = held_lines(project, facts, decisions, taken_lines(unsaved, guarded), declared, sources)
+    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String]) -> void
+    def held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:)
+      held, made, noted = held_lines(project, facts, decisions, taken_lines(unsaved, guarded), declared, sources, files:)
       return if noted.nil?
 
       variables = typed_variables(decisions)
-      files = ruby_texts(project)
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
       @held = held
       @built = made
@@ -1944,13 +1945,13 @@ module Sigfactory
     # @rbs typing: bool -- whether types will stand on the notes
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
-    def held_lines(project, facts, decisions, taken, declared, sources, typing: false)
+    #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines(project, facts, decisions, taken, declared, sources, typing: false, files: nil)
       variables = typed_variables(decisions)
       variables += declared.optional_variables unless typing
       return [{}, Set.new, nil] if variables.empty?
 
-      files = ruby_texts(project)
+      files ||= ruby_texts(project)
       seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
       made = built(facts, files, variables, written)
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
@@ -2110,9 +2111,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs unsaved: Array[Unsaved::Note]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
-    def guarded_code(project, facts, declared, sources, unsaved, reads: [])
-      notes, refusals = guard_notes(project, facts, declared, sources, unsaved, reads:)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal], ?files: Hash[String, String]?) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guarded_code(project, facts, declared, sources, unsaved, reads: [], files: nil)
+      notes, refusals = guard_notes(project, facts, declared, sources, unsaved, reads:, files:)
       project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
       [notes, refusals]
     end
@@ -2124,14 +2125,14 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs unsaved: Array[Unsaved::Note]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
-    def guard_notes(project, facts, declared, sources, unsaved, reads: [])
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal], ?files: Hash[String, String]?) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guard_notes(project, facts, declared, sources, unsaved, reads: [], files: nil)
       guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       @guards = guards
       return [[], []] if guards.empty?
 
       taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
-      files = ruby_texts(project)
+      files ||= ruby_texts(project)
       Guards.notes(files, facts.controllers, guards, taken:, reads:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
                                                                      replaced: @workspace.replaced_halts(files, facts))
     end
@@ -2144,18 +2145,17 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
-    def mixed_code(project, facts, declared, sources)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], checked: Hash[String, String]) -> Array[HelperSelf::Note]
+    def mixed_code(project, facts, declared, sources, checked:)
       # A group of a spec that only the rounds read holds the helper it tests,
       # and no signature that a check reads names that class.
       silent = project.only_read
       sources = @workspace.outlines(facts, project.checked_files.reject { silent.include?(_1) }) unless silent.empty?
       types = Signatures.module_selves(facts, declared, sources, @workspace.contracts)
-      mixed = ruby_texts(project).each_value.flat_map { Outline.mixed_at_top(_1, %w[include extend prepend]) }
+      mixed = checked.each_value.flat_map { Outline.mixed_at_top(_1, %w[include extend prepend]) }
       types = Signatures.mixed_selves(facts, declared, sources, @workspace.contracts, mixed).merge(types)
-      project.modules_at(ruby_texts(project).transform_values { ModuleSelf.notes(_1, types) }.reject { |_, notes| notes.empty? })
+      project.modules_at(checked.transform_values { ModuleSelf.notes(_1, types) }.reject { |_, notes| notes.empty? })
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
-      checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }
       if modules.empty?
         project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)))
@@ -2201,9 +2201,8 @@ module Sigfactory
     # as all of it was before, and is not among the answer.
     # @rbs project: Project
     # @rbs facts: Facts
-    #: (Project, Facts) -> Array[Unsaved::Note]
-    def unsaved_code(project, facts)
-      files = ruby_texts(project)
+    #: (Project, Facts, files: Hash[String, String]) -> Array[Unsaved::Note]
+    def unsaved_code(project, facts, files:)
       notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
       project.unsaved_at(noted(notes))
       notes

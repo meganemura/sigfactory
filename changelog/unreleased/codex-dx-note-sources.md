@@ -1,0 +1,1 @@
+- `sigfactory check` reads the checked Ruby sources once per annotation pass, avoiding repeated directory scans for guards, helper types and instance variables.
