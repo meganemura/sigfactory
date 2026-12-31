@@ -71,8 +71,11 @@ class ClosedWorldTest < Minitest::Test
       Sigfactory::ClosedWorld.installed_readers(root, ["headers"]).fetch(text.index("define_method"))
     end
     ["install(1, :headers)", 'self.install(1, "head" "ers")', "send(:install, 1, :headers)",
+     "method(:install).to_proc.call(1, :headers)", "self.method(:install).call(1, :headers)",
      "method(:install).call(1, :headers)"].each { |source| assert_includes names.call(source), "headers", source }
     ["send(:install, :headers, :other)", "method(:install).call(:headers, :other)", "[:headers, :install].freeze",
+     "class Spare; def self.install(*) = nil; end; Spare.method(:install).call(1, :headers)",
+     "class Spare; def self.install(*) = nil; end; [[1, :headers]].each(&Spare.method(:install))",
      "install(:headers, :other)", "install(1, :other); :headers", "Other.install(1, :headers)",
      "install(1, :other); get '/', headers: {}"].each { |source| refute_includes names.call(source), "headers", source }
   end

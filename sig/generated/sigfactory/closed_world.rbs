@@ -90,6 +90,11 @@ module Sigfactory
     # : (Hash[String, String], String) -> bool
     def self.may_replace?: (Hash[String, String], String) -> bool
 
+    # A method captured from a different class can share the helper name.
+    # Keep unknown receivers in play, since a local may refer to self.
+    # : (Prism::Node?, Symbol, Array[String]) -> bool
+    def self.reader_capture?: (Prism::Node?, Symbol, Array[String]) -> bool
+
     # A class can install a reader through a helper it defines on itself.
     # Match a direct parameter of define_method to the literal in a call
     # in the same body. Other literals in the file need not name readers.

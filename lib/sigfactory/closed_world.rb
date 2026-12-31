@@ -97,6 +97,18 @@ module Sigfactory
       Redefined.definitions(texts).any? { _1.names.nil? ? !_1.label.start_with?("prepend", "load of a computed path") : gives?(_1, name) }
     end
 
+    # A method captured from a different class can share the helper name.
+    # Keep unknown receivers in play, since a local may refer to self.
+    #: (Prism::Node?, Symbol, Array[String]) -> bool
+    def self.reader_capture?(node, name, nested)
+      return false unless node.is_a?(Prism::CallNode)
+      return reader_capture?(node.receiver, name, nested) if node.name == :to_proc
+      return false unless METHOD_OBJECTS.include?(node.name) && Outline.spelled(node.arguments&.arguments&.first) == name.to_s
+
+      target = node.receiver
+      !target.is_a?(Prism::ConstantReadNode) || !nested.include?(target.name.to_s)
+    end
+
     # A class can install a reader through a helper it defines on itself.
     # Match a direct parameter of define_method to the literal in a call
     # in the same body. Other literals in the file need not name readers.
@@ -111,6 +123,7 @@ module Sigfactory
         body = node.body
         next unless body.is_a?(Prism::StatementsNode)
 
+        nested = body.body.filter_map { _1.constant_path.slice if _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }
         body.body.each do |helper|
           next unless helper.is_a?(Prism::DefNode) && helper.receiver.is_a?(Prism::SelfNode)
           statements = helper.body
@@ -128,16 +141,16 @@ module Sigfactory
             body.body.each do |call|
               next unless call.is_a?(Prism::CallNode)
               receiver = call.receiver
+              block = call.block
               local = receiver.nil? || receiver.is_a?(Prism::SelfNode)
               args = call.arguments&.arguments || []
               argument = if local && call.name == helper.name
                            args[index]
                          elsif local && SENDS.include?(call.name) && Outline.spelled(args.first) == helper.name.to_s
                            args[index + 1]
-                         elsif receiver.is_a?(Prism::CallNode) && METHOD_OBJECTS.include?(receiver.name) &&
-                               %i[call []].include?(call.name) && Outline.spelled(receiver.arguments&.arguments&.first) == helper.name.to_s
+                         elsif %i[call []].include?(call.name) && reader_capture?(receiver, helper.name, nested)
                            args[index]
-                         elsif call.block.is_a?(Prism::BlockArgumentNode) && Outline.spelled_names(call, [helper.name.to_s]).any?
+                         elsif block.is_a?(Prism::BlockArgumentNode) && reader_capture?(block.expression, helper.name, nested)
                            # An iterator can pass a name to a captured Method.
                            receiver
                          end
