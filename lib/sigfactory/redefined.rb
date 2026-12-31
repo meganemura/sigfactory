@@ -649,8 +649,9 @@ module Sigfactory
         next unless bodies.key?(key)
 
         side = bodies.fetch(key)
+        # The target can also extend a module with its own installer.
         installer = side ? "define_singleton_method" : "define_method"
-        next if named.any? { _1.singleton && _1.names == [installer] }
+        next if named.any? { _1.names == [installer] }
 
         [entry, side]
       end
@@ -681,9 +682,10 @@ module Sigfactory
       return unless lookup.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(lookup.name)
 
       receiver = Outline.written(lookup.receiver) or return
+      # The order of the texts does not tell us their load order.
       install = overrides.find do |entry, _|
         entry.names == [lookup.name.to_s] && entry.owners == [receiver.delete_prefix("::")] &&
-          (entry.path != path || entry.offset < lookup.location.start_offset)
+          entry.path == path && entry.offset < lookup.location.start_offset
       end
       return unless install
 

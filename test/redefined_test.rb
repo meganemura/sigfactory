@@ -48,15 +48,16 @@ class RedefinedTest < Minitest::Test
     end
   end
 
-  def test_an_installed_lookup_in_another_file_can_change_one_method
+  def test_an_installed_lookup_in_another_file_has_no_known_load_order
     ["define_singleton_method(:method) { |key| :define_method }",
      "class << self; define_method(:method) { |key| :define_method }; end"].each do |code|
       text = "class Handler; #{code}; end"
       use = "action = Handler.method(:log).to_proc; action.call(Basket, :fruit_pear, proc { 1 })"
+      assert_equal 1, lookup_installations(text + "\n" + use)
       files = { "handler.rb" => text, "apply.rb" => use }
       [files, files.to_a.reverse.to_h].each do |input|
         definitions = Sigfactory::Redefined.definitions(input)
-        assert definitions.any? { _1.path == "apply.rb" && _1.names == ["fruit_pear"] && _1.owners == ["Basket"] }, code
+        refute definitions.any? { _1.path == "apply.rb" && _1.names == ["fruit_pear"] && _1.owners == ["Basket"] }, code
       end
     end
   end

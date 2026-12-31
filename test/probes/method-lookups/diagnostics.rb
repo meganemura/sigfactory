@@ -167,4 +167,39 @@ module MethodLookups
     end
     assert_equal 0, lookup_installations(text)
   end
+
+  def test_a_registration_can_precede_the_plugin_or_use_an_extended_installer
+    setup = <<~RUBY
+      class Order
+        def total = 1
+      end
+      class Registry
+        @events = []
+        def self.register(*args) = @events << args
+      end
+    RUBY
+    use = <<~RUBY
+      callback = Registry.method(:register).to_proc
+      callback.call(Order, :total, proc { "pear" })
+    RUBY
+    calls = "Order.new.total.upcase\n1.upcase\n"
+    fields = <<~RUBY
+      module Fields
+        def define_method(name, body) = (@fields ||= {})[name] = body
+      end
+      class Order; extend Fields; end
+    RUBY
+    ["class Registry; define_singleton_method(:method) { |key| :define_method }; end\n",
+     "class Registry; def self.pick(key) = :define_method; class << self; alias method pick; end; end\n"].each do |install|
+      files = { "lib/orders.rb" => setup + use, "lib/plugin.rb" => install + calls }
+      scope = Module.new
+      assert_equal :upcase, assert_raises(NoMethodError) { files.each_value { scope.module_eval(_1) } }.name
+      assert_equal 1, scope.const_get(:Order).new.total
+      refute Sigfactory::Redefined.definitions(files).any? { _1.label == "a proc from a replaced method lookup" }
+      combined = setup + install + fields + use + calls
+      assert_equal :upcase, assert_raises(NoMethodError) { Module.new.module_eval(combined) }.name
+      assert_equal 0, lookup_installations(combined)
+      assert_equal 1, lookup_installations(setup + install + use + calls)
+    end
+  end
 end
