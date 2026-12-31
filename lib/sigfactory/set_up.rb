@@ -660,6 +660,8 @@ module Sigfactory
     def tests(name, body, known)
       # A module ahead of the class may have a `setup` of its own.
       return [] if body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
+      # A later def replaces an earlier one, as SetUp.lookups assumes.
+      return [] if body.filter_map { definition(_1) }.count { _1.name == :setup && _1.receiver.nil? } > 1
 
       wrote = body.flat_map { first_writes(_1) }
       written = wrote.map(&:first).uniq

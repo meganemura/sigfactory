@@ -40,6 +40,14 @@ class SetUpTest < Minitest::Test
     assert_empty setup.gone([read, other], [other, other])
   end
 
+  def test_a_replaced_setup_def_gives_no_writes
+    read = "  def test_order\n    @order.total\n  end\n"
+    ["  def setup\n  end\n", "  private def setup\n  end\n", "  def setup(x)\n  end\n"].each do |later|
+      assert_nil written(WRITE + later + read), later
+    end
+    assert written("  setup { @order = Order.new }\n  setup { @other = 1 }\n" + read)
+  end
+
   def test_a_shared_setup_can_replace_the_constructor_or_the_helper
     stubbed = ->(text, rspec = false) { Sigfactory::SetUp.helper_stubbed?([text], "meter", "Parcel::Meter", rspec:) }
     assert stubbed.call("setup { Meter.stubs(:new) }")
