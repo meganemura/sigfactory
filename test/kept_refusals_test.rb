@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/unresolved-result/diagnostics"
 
 # What Steep said of a refused call is kept under .sigfactory/cache/, and
 # stands only while nothing it was said about has changed. Each test plants
@@ -168,11 +169,13 @@ class KeptRefusalsTest < Minitest::Test
   end
 
   def test_an_unresolved_class_can_be_read_as_untyped
-    app do |dir|
-      Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))
-      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Fog"))
-      assert_equal ["sig/box.rbs:3 RBS::UnknownTypeName"], check(dir)
-      assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
+    UnresolvedResult::NAMES.each do |name|
+      app do |dir|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", UnresolvedResult::CALL))
+        Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> #{name}"))
+        assert_equal ["sig/box.rbs:3 RBS::UnknownTypeName"], check(dir), name
+        assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?, name
+      end
     end
   end
 
