@@ -117,6 +117,20 @@ class PublicCountsTest < Minitest::Test
     assert_equal({ "status" => 1, "stopped" => expected }, PublicCounts.of("status" => 1, "log" => log))
   end
 
+  # The other forms of a stop, and the notes that hid them.
+  def test_a_log_gives_each_form_of_a_stop_and_no_note
+    fold = "paper lib/paper/fold.rb Paper::Fold#crease@0"
+    log = ["conformance cache: not kept: /home/verification/contracts/paper_conformance.rb:28 loads a file\n",
+           "premise stopped: contracts/gems/paper/folds/folds.rb: #{fold}: nobody read the body c87a80662581, and folds_conformance did not run it\n",
+           "premise stopped: folds_conformance: #{fold}: ran with a body that is not on the list\n",
+           "premise stopped: #{fold} is not the active definition: Zebra is prepended\n",
+           "premise stopped: folds_conformance: #{fold}: defined again at app/zebra.rb:3\n",
+           "the step conformance folds failed\n", "the step Zebra::Jar failed\n"]
+    assert_equal ["premise stopped: contracts/gems/paper/folds/folds.rb: #{fold}: nobody read the body c87a80662581",
+                  "premise stopped: folds_conformance: #{fold}: ran with a body that is not on the list",
+                  "premise stopped: #{fold}", "premise stopped: folds_conformance: #{fold}", "the step conformance folds failed"], PublicCounts.log(log)
+  end
+
   # Whatever a later tool adds stays out until someone lists it.
   def test_a_part_that_no_one_listed_stays_out
     document = { "target" => "parcels", "status" => 0, "herds" => { "Zebra" => 1 }, "title" => "Zebra", "gem" => { "status" => 0, "rows" => [["Zebra", 1]] },

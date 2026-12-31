@@ -71,9 +71,16 @@ module PublicCounts
     WORD => COUNT
   }.freeze
 
-  # A premise that stopped names a script of this repository, a gem, and a
-  # method of the gem. What follows the method can name a class of the app.
-  STOPPED = %r{\Apremise stopped: \w+: [\w.-]+ lib/[\w./-]+\.rb [A-Z]\w*(::\w+)*[#.][^\s:]+(?=:|\z)}
+  # A premise that stopped names a conformance or a contract's file of this
+  # repository, or neither, then a gem and a method of the gem. The fixed
+  # words of evidence_check.rb behind it say what to read; any other reason
+  # stays out, since it can name a class of the app.
+  STOPPED = %r{\Apremise[ ]stopped:[ ](?:(?:\w+|[\w./-]+\.rb):[ ])?[\w.-]+[ ](?:lib|app)/[\w./-]+\.rb[ ][A-Z]\w*(?:::\w+)*[\#.][^\s:]+(?=[:\ ]|\z)
+               (?::[ ](?:nobody[ ]read[ ]the[ ]body[ ]\h+|ran[ ]with[ ]a[ ]body[ ]that[ ]is[ ]not[ ]on[ ]the[ ]list))?}x
+  # The step of pipeline/run.sh that failed, by its fixed name.
+  STEP = /\Athe step [a-z][a-z0-9_ ]* failed\z/
+  # A note of conformance_cache.rb, which stops nothing.
+  NOTE = "conformance cache: "
   EXIT = /\Aexit \d+: sigfactory \h+, [\w-]+ \h+( with patch \h+)?\z/
   # A frame of this repository's own code, so a run that broke says where.
   FRAME = %r{(?<![\w-])(verification/(?!targets/[\w-]+/)|lib/sigfactory/)[\w./-]+\.rb:\d+}
@@ -89,7 +96,11 @@ module PublicCounts
 
   def self.log(lines) = lines.filter_map { log_line(_1.chomp) }.uniq
 
-  def self.log_line(line) = line[STOPPED] || line[EXIT] || line[FRAME]
+  def self.log_line(line)
+    return if line.start_with?(NOTE)
+
+    line[STOPPED] || line[STEP] || line[EXIT] || line[FRAME]
+  end
 
   # The part of a value that the form lists, or NOTHING.
   NOTHING = Object.new.freeze
