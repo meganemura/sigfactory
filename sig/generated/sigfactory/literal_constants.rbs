@@ -266,7 +266,7 @@ module Sigfactory
 
       @own: Set[String]?
 
-      @asked: Set[String]
+      @handed: Hash[Prism::Node, Array[String]]
 
       @def: Prism::DefNode?
 
@@ -285,6 +285,10 @@ module Sigfactory
       @spelled: Set[String]
 
       @known: Set[Prism::Node]
+
+      @copied: Set[String]
+
+      @asked: Set[String]
 
       @kept: Set[String]
 
@@ -315,8 +319,6 @@ module Sigfactory
       @listed: Set[Prism::Node]
 
       @mails: Set[Prism::Node]
-
-      @handed: Hash[Prism::Node, Array[String]]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give

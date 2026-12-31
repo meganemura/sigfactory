@@ -15,6 +15,20 @@ class ConstantElementsTest < Minitest::Test
     Sigfactory::LiteralConstants.types(texts, templates, others, answered:, readable:)["Shop::KINDS"]
   end
 
+  def test_key_arrays_require_reads_that_do_not_copy_the_array
+    keys = '{"a" => 1}.keys.freeze'
+    %w[reverse first(1) last(1) take(1) sort uniq slice(0,1) [0..1]].each do |copy|
+      call = copy.start_with?("[") ? copy : ".#{copy}"
+      assert_equal PLAIN, type("Shop::KINDS#{call} << :other", value: keys), copy
+    end
+    assert_equal PLAIN, type("list = Shop::KINDS.reverse\nlist << :other", value: keys)
+    assert_equal PLAIN, type("Shop::KINDS.reverse << :other", value: '{"a" => 1}.keys.sort')
+    assert_equal KEPT, type("Shop::KINDS.fetch(0).upcase", value: keys)
+    assert_equal KEPT, type("Shop::KINDS[0]", value: keys)
+    assert_equal KEPT, type("Shop::KINDS.first", value: keys)
+    assert_equal KEPT, type("Shop::KINDS.reverse")
+  end
+
   def test_keys_of_a_hash_literal
     assert_equal "::Array[::Symbol]", type(value: "({a: unknown, b: 2}).keys")
     assert_equal KEPT, type(value: '{"a" => 1}.keys.freeze')

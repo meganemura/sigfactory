@@ -40,8 +40,12 @@ module Sigfactory
     # @rbs texts: Array[String]
     # @rbs frozen: ^(String) -> bool
     # @rbs answered: ^(String) -> bool
-    # : (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) -> Array[String]
-    def self.kept: (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) -> Array[String]
+    # : (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) ?{ (String) -> void } -> Array[String]
+    def self.kept: (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) ?{ (String) -> void } -> Array[String]
+
+    # A counted first or a range subscript can return another typed array.
+    # : (Prism::Node?) -> bool
+    def self.direct?: (Prism::Node?) -> bool
 
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?

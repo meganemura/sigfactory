@@ -41,7 +41,7 @@ module Sigfactory
     # @rbs texts: Array[String]
     # @rbs frozen: ^(String) -> bool
     # @rbs answered: ^(String) -> bool
-    #: (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) -> Array[String]
+    #: (Array[String], Array[Prism::Node], Array[String], frozen: ^(String) -> bool, answered: ^(String) -> bool) ?{ (String) -> void } -> Array[String]
     def self.kept(names, trees, texts, frozen:, answered:)
       wanted = names.to_set
       return names if wanted.empty?
@@ -54,6 +54,7 @@ module Sigfactory
           when Prism::ConstantReadNode, Prism::ConstantPathNode
             name = node.name.to_s
             moved << name if wanted.include?(name) && !read?(node, parent, answered)
+            yield name if block_given? && wanted.include?(name) && !direct?(parent)
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode
             # `OTHER = KINDS = [...]` gives the one list a second name.
             moved << node.name.to_s unless parent.nil? || parent.is_a?(Prism::StatementsNode)
@@ -69,6 +70,21 @@ module Sigfactory
       end
       names.reject { |name| moved.include?(name) || (reached && !frozen.call(name)) || texts.any? { _1.scrub.match?(/\b#{name}\b/) } }
     end
+
+    # A counted first or a range subscript can return another typed array.
+    #: (Prism::Node?) -> bool
+    def self.direct?(parent)
+      return false unless parent.is_a?(Prism::CallNode) && parent.block.nil?
+
+      args = parent.arguments&.arguments || []
+      case parent.name
+      when :first, :last, :sample, :size, :length, :empty? then args.empty?
+      when :[] then args.size == 1 && args.first.is_a?(Prism::IntegerNode)
+      when :fetch then args.size == 1
+      else false
+      end
+    end
+    private_class_method :direct?
 
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?

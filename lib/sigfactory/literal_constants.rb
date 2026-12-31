@@ -305,6 +305,8 @@ module Sigfactory
       # elements are asked for.
       # @rbs @kept: Set[String]
       # @rbs @asked: Set[String]
+      # Names whose reads may carry their element type to a mutable copy.
+      # @rbs @copied: Set[String]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -346,6 +348,7 @@ module Sigfactory
         @around = nil
         @kept = Set.new
         @asked = Set.new
+        @copied = Set.new
         @spelled = Set.new(RUBYS)
         @defined = Set.new
         @writes = []
@@ -415,8 +418,9 @@ module Sigfactory
         shown = readable.to_set
         @readable = @named.select { |_, writes| writes.all? { shown.include?(_1.path.to_s) } }.keys.to_set
         gathered = @named.keys.select { [LIST, TABLE].include?(settled(_1)) }
+        @copied.clear
         @kept = ConstantElements.kept(gathered, [*@trees.values, *@unplaced], unparsed, frozen: ->(name) { @named.fetch(name).all? { frozen?(_1.value) } },
-                                                                                       answered: ->(name) { answered.call(name, [*LISTS, *TABLES].uniq, false) }).to_set
+                                                                                       answered: ->(name) { answered.call(name, [*LISTS, *TABLES].uniq, false) }) { |name| @copied << name }.to_set
         @named.each_with_object(none) do |(name, writes), found|
           type = settled(name) or next
           type = holding(name, type)
@@ -1102,7 +1106,7 @@ module Sigfactory
           when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? element(_1.value) : nil }
           when Prism::ConstantReadNode then elements_under(node.name.to_s) if @readable.include?(node.name.to_s)
           when Prism::CallNode
-            return literal_keys(node) if node.name == :keys
+            return literal_keys(node) if node.name == :keys && !@asked.intersect?(@copied)
             return elements(node.receiver)&.reject { _1 == "nil" } if node.name == :compact && type(node)
             return elements(node.receiver) if HANDING.fetch(type(node.receiver).to_s, []).include?(node.name) && type(node)
             return unless %i[freeze merge].include?(node.name) && node.block.nil?
