@@ -306,12 +306,29 @@ module Sigfactory
         end
       end
 
+      # Whitespace around :: is not part of the owner name. Inside another
+      # namespace the first component of a relative path needs Ruby lookup.
+      #: (Prism::Node, Array[String]) -> String?
+      def declaration_path(path, nesting)
+        return path.name.to_s if path.is_a?(Prism::ConstantReadNode)
+        return unless path.is_a?(Prism::ConstantPathNode)
+
+        name = path.full_name
+        name if nesting.empty? || name.start_with?("::")
+      rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
+        nil
+      end
+
       def collect_defined_methods(node, nesting)
         return if node.nil?
 
         case node
         when Prism::ClassNode, Prism::ModuleNode
-          raw_path = node.constant_path.slice
+          raw_path = declaration_path(node.constant_path, nesting)
+          unless raw_path
+            record_havoc("unresolved_owner", node.constant_path)
+            raw_path = node.constant_path.slice
+          end
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
           node.compact_child_nodes.each { |child| collect_defined_methods(child, inner) }
           return
@@ -621,7 +638,7 @@ module Sigfactory
 
       #: (Prism::ClassNode, Array[String]) -> Lit
       def translate_class(node, nesting)
-        raw_path = node.constant_path.slice
+        raw_path = declaration_path(node.constant_path, nesting) || node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         parent = node.superclass
@@ -660,7 +677,7 @@ module Sigfactory
 
       #: (Prism::ModuleNode, Array[String]) -> Lit
       def translate_module(node, nesting)
-        raw_path = node.constant_path.slice
+        raw_path = declaration_path(node.constant_path, nesting) || node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         methods = [] #: Array[MethodDef]

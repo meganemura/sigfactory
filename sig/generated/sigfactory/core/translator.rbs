@@ -369,6 +369,11 @@ module Sigfactory
 
       def attach_foreign_attr_writes!: () -> untyped
 
+      # Whitespace around :: is not part of the owner name. Inside another
+      # namespace the first component of a relative path needs Ruby lookup.
+      # : (Prism::Node, Array[String]) -> String?
+      def declaration_path: (Prism::Node, Array[String]) -> String?
+
       def collect_defined_methods: (untyped node, untyped nesting) -> untyped
 
       def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped

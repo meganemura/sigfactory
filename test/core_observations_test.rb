@@ -7,6 +7,45 @@ class CoreObservationsTest < Minitest::Test
   Item = Data.define(:owner, :name, :type, :singleton)
   CART = "class Cart; def add; @count = 1; end; def price; 7; end; end"
 
+  def test_a_reopened_owner_cannot_hide_an_override_behind_whitespace
+    item = Item.new("Cart", "price", "::Integer", false)
+    [":: Basket", "Shop:: Basket", "Shop::\nBasket", "::Shop:: Basket", "(Shop)::Basket"].each do |path|
+      child = path.include?("Shop") ? "Shop::Basket" : "Basket"
+      sources = { "base.rb" => "#{CART}; module Shop; end; class #{child} < Cart; end",
+                  "more.rb" => "class #{path}; def price; :free; end; end" }
+      [false, true].each do |lines|
+        row = Sigfactory::CoreObservations.collect([], [item], sources, line_premises: lines).fetch(0)
+        assert_nil row.derived, path
+        assert_equal "::Integer", row.existing
+      end
+    end
+  end
+
+  def test_reopening_a_module_keeps_its_nested_class_under_the_same_name
+    item = Item.new("Cart", "price", "::Integer", false)
+    base = "#{CART}; module Shop; class Basket < Cart; end; end"
+    ["module :: Shop; class Basket", "module Other; class Shop::Basket"].each do |opening|
+      sources = { "base.rb" => base, "more.rb" => "#{opening}; def price; :free; end; end; end" }
+      [false, true].each do |lines|
+        row = Sigfactory::CoreObservations.collect([], [item], sources, line_premises: lines).fetch(0)
+        assert_nil row.derived, opening
+      end
+    end
+  end
+
+  def test_literal_owner_spacing_preserves_an_unrelated_result
+    item = Item.new("Cart", "price", "::Integer", false)
+    ["class :: Basket", "class Shop:: Basket", "module Other; class ::Shop:: Basket"].each do |opening|
+      source = "#{CART}; module Shop; end; #{opening}; def price; :free; end; end"
+      source += "; end" if opening.start_with?("module")
+      [false, true].each do |lines|
+        row = Sigfactory::CoreObservations.collect([], [item], { "shop.rb" => source }, line_premises: lines).fetch(0)
+        assert_equal "::Integer", row.derived, opening
+        assert_empty row.hypotheses
+      end
+    end
+  end
+
   def test_initial_nil_is_not_discarded_and_outputs_are_untouched
     variable = Item.new("::Cart", "@count", "::Integer", false)
     method = Item.new("::Cart", "price", "::Integer", false)

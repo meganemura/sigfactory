@@ -1,0 +1,1 @@
+- Keep a subclass override in the derived result comparison when a reopened class or module has spaces around `::`.

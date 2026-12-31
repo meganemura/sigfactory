@@ -41,7 +41,7 @@ module Sigfactory
 
       #: (Integer, String) -> String?
       def premise(line, reason)
-        return nil if line <= 0 || %w[parse_error unresolved_superclass].include?(reason)
+        return nil if line <= 0 || %w[parse_error unresolved_superclass unresolved_owner].include?(reason)
 
         file = @ends.bsearch { |last, _, _| last >= line }
         return nil unless file
