@@ -351,7 +351,11 @@ module Sigfactory
       # A second receiver on this line may not have unpack1 at all.
       # Keep the call so the checker can still verify the receiver, and
       # narrow only the result for a format that always returns a string.
-      return "unpack1(#{format.dump}).to_s" if TEXTS.match?(format)
+      if TEXTS.match?(format)
+        return "then { |value| value.unpack1(#{format.dump}).to_s }" if call.safe_navigation?
+
+        return "unpack1(#{format.dump}).to_s"
+      end
 
       bytes = call.receiver
       if bytes.is_a?(Prism::LocalVariableReadNode)

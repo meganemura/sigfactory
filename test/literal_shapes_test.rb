@@ -8,6 +8,8 @@ require "securerandom"
 # REFUSED raises there or stands for a mistake.
 class LiteralShapesTest < Minitest::Test
   RUNS = <<~'RUBY'
+    ENV["MISSING_SHELLS"]&.unpack1("H*")&.upcase
+    "YQ=="&.unpack1("m").upcase
     "YQ==".unpack1("m").unpack1("H*").upcase
     (s = "YQ==".unpack1("m")) && s.unpack1("H*").upcase
     "YQ==".unpack1("m").then { |s| s.unpack1("H*").upcase }
@@ -37,6 +39,8 @@ class LiteralShapesTest < Minitest::Test
   RUBY
 
   REFUSED = <<~'RUBY'
+    ENV["MISSING_SHELLS"]&.unpack1("H*").upcase
+    ["YQ==".unpack1("m"), 1&.unpack1("m")]
     ["YQ==".unpack1("m"), 1.unpack1("m")]
     [1.unpack1("m"), "YQ==".unpack1("m")]
     ["雪".unpack1("H*").upcase, 1.unpack1("m")]
