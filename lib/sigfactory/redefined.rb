@@ -1697,7 +1697,9 @@ module Sigfactory
       return [0, 0] if parameters.nil?
 
       least = parameters.requireds.size + parameters.posts.size
-      [least, parameters.rest ? nil : least + parameters.optionals.size]
+      # Prism stores ... in keyword_rest, but it forwards positionals too.
+      unbounded = parameters.rest || parameters.keyword_rest.is_a?(Prism::ForwardingParameterNode)
+      [least, unbounded ? nil : least + parameters.optionals.size]
     end
 
     # The counts of positional arguments a call may pass, or nil where a
