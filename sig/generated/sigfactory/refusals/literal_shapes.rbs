@@ -216,6 +216,12 @@ module Sigfactory
     # : (Prism::CallNode, String) -> String?
     def unpacked: (Prism::CallNode, String) -> String?
 
+    # A refinement can supply unpack1 even when its name is computed.
+    # A method_missing hook can also dispatch the call.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def custom_unpack?: (Prism::CallNode) -> bool
+
     # Whether the call may leave the text of the local a shorter one.
     # @rbs node: Prism::Node
     # @rbs name: Symbol

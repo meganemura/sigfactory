@@ -355,9 +355,7 @@ module Sigfactory
     def unpacked(call, format)
       if TEXTS.match?(format)
         receiver = call.receiver
-        if receiver && NON_STRINGS.include?(receiver.class) && !@defines.call("unpack1")
-          return unless nodes(@program).any? { _1.is_a?(Prism::CallNode) && _1.name == :using && _1.location.start_offset < call.location.start_offset }
-        end
+        return if receiver && NON_STRINGS.include?(receiver.class) && !custom_unpack?(call)
 
         return "to_s"
       end
@@ -377,6 +375,27 @@ module Sigfactory
       count = asked.first
       size = NUMBERS[format]
       "bytesize" if size && asked.one? && count.is_a?(Prism::IntegerNode) && count.value >= size
+    end
+
+    # A refinement can supply unpack1 even when its name is computed.
+    # A method_missing hook can also dispatch the call.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def custom_unpack?(call)
+      return true if @defines.call("unpack1") || @defines.call("method_missing")
+
+      nodes(@program).any? do |node|
+        next false unless node.is_a?(Prism::CallNode) && node.location.start_offset < call.location.start_offset
+
+        next true if %i[using refine define_method].include?(node.name)
+        next false unless %i[send __send__ public_send].include?(node.name)
+
+        target = node.arguments&.arguments&.first
+        case target
+        when Prism::SymbolNode, Prism::StringNode then %w[using refine define_method].include?(target.unescaped)
+        else true
+        end
+      end
     end
 
     # Whether the call may leave the text of the local a shorter one.

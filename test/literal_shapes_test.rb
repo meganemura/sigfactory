@@ -115,6 +115,31 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_unpacked_text_when_dispatch_is_custom
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      Probe.write(root, "labels.gemspec", "Gem::Specification.new { |s| s.name = %(labels) }")
+      Probe.write(root, "Steepfile", "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      Probe.write(root, "lib/labels.rb", <<~'SOURCE')
+        class Array
+          def method_missing(name, *args)
+            return pack("C*").public_send(name, *args) if name == :unpack1
+            super
+          end
+        end
+        class Labels
+          def labels = ["x".unpack1("H*"), [65].unpack1("H*")]
+          def control = 1.unpack1("m")
+        end
+      SOURCE
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      refute_match(%r{^lib/labels\.rb:8:}, out)
+      assert_match(%r{^lib/labels\.rb:9:}, out)
+    end
+  end
+
   def test_each_line_that_is_let_through_runs
     # CSV is no part of a plain Ruby 4.0.
     RUNS.lines.grep_v(/CSV/).each { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
