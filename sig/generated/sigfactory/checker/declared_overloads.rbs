@@ -27,6 +27,8 @@ module Sigfactory
 
     @absent: Hash[String, bool]
 
+    @aliased: Hash[Symbol, bool]
+
     @overloads: Hash[String, Array[Overloads::Overload]?]
 
     @read: Hash[String, [ String, Hash[String, Array[untyped]] ]]
@@ -86,6 +88,11 @@ module Sigfactory
     def absent_on_results?: (String, String) -> bool
 
     private
+
+    # Even String can mean a nested alias whose target is unknown.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def aliased?: (Symbol) -> bool
 
     # @rbs name: String
     # @rbs seen: Array[String]

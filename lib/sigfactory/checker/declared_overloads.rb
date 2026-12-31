@@ -36,6 +36,7 @@ module Sigfactory
     # @rbs @files: Hash[String, Array[String]]
     # @rbs @read: Hash[String, [String, Hash[String, Array[untyped]]]]
     # @rbs @overloads: Hash[String, Array[Overloads::Overload]?]
+    # @rbs @aliased: Hash[Symbol, bool]
     # @rbs @absent: Hash[String, bool]
 
     #: () -> void
@@ -45,6 +46,7 @@ module Sigfactory
       @files = {}
       @read = {}
       @overloads = {}
+      @aliased = {}
       @absent = {}
     end
 
@@ -61,6 +63,7 @@ module Sigfactory
       @files = {}
       @named.each { |name, (_text, found)| found.each { (@files[_1] ||= []) << name } }
       @overloads = {}
+      @aliased = {}
       @absent = {}
       self
     end
@@ -136,7 +139,8 @@ module Sigfactory
       # but can become untyped when the checker reads the declaration.
       known = member.overloads.all? do |overload|
         type = overload.method_type.type.return_type
-        type.is_a?(::RBS::Types::ClassInstance) && type.to_s.match?(/\A(?:::)?(?:Integer|Float|String|Symbol)\z/)
+        type.is_a?(::RBS::Types::ClassInstance) && type.to_s.match?(/\A(?:::)?(?:Integer|Float|String|Symbol)\z/) &&
+          !aliased?(type.name.name)
       end
       return false unless known
 
@@ -144,6 +148,26 @@ module Sigfactory
     end
 
     private
+
+    # Even String can mean a nested alias whose target is unknown.
+    # @rbs name: Symbol
+    #: (Symbol) -> bool
+    def aliased?(name)
+      return @aliased.fetch(name) if @aliased.key?(name)
+
+      @aliased[name] = @files.fetch(name.to_s, []).any? do |file|
+        pending = Declarations.kept(file, @texts.fetch(file))
+        pending.any? do |decl|
+          case decl
+          when ::RBS::AST::Declarations::ClassAlias, ::RBS::AST::Declarations::ModuleAlias
+            decl.new_name.name == name
+          when ::RBS::AST::Declarations::Class, ::RBS::AST::Declarations::Module
+            decl.each_decl { pending << _1 }
+            false
+          end
+        end
+      end
+    end
 
     # @rbs name: String
     # @rbs seen: Array[String]

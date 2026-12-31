@@ -4,5 +4,6 @@
 # untyped, so a missing declaration for zestify does not rule it out.
 module UnresolvedResult
   NAMES = %w[Fog ::Fog Peel::Fog].freeze
+  SHADOWED = %w[String Float Symbol].freeze
   CALL = "box.at(given).zestify"
 end

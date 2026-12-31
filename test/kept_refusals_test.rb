@@ -179,6 +179,17 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_an_unresolved_nested_alias_can_shadow_a_core_type
+    UnresolvedResult::SHADOWED.each do |name|
+      app do |dir|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", UnresolvedResult::CALL))
+        signature = BOX.sub("(String) -> String", "(::String) -> #{name}")
+        Probe.write(dir, "sig/box.rbs", signature + "class Box::#{name} = Fog\n")
+        assert_equal ["sig/box.rbs:3 RBS::UnknownTypeName", "sig/box.rbs:5 RBS::UnknownTypeName"], check(dir), name
+      end
+    end
+  end
+
   def test_an_untyped_result_can_answer_an_absent_method
     app do |dir|
       Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))
