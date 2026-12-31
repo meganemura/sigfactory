@@ -20,6 +20,7 @@ The goal of renaming 90% of the free names does not count these renames (`renama
 
 On 2026-12-23, the actions that stand on it: 25 methods of Lobsters, 5 of Writebook, 3 of CodeTriage.
 On 2026-12-24, of 24 methods of controllers in the three apps whose rename only such calls block, 19 stand on it.
+On 2026-12-31, a scan of 6,124 Ruby files of installed gems found `controller_instance` in 5 files and `action_controller.instance` in 1 file, all inside Rails itself (0 in non-Rails gems).
 
 ## What would settle it
 

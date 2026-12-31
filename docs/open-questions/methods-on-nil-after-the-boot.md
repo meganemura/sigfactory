@@ -14,7 +14,7 @@ A plain project has no boot to ask, so the rule is off there and such a call sta
 
 ## Size
 
-Not measured: no file of the target applications' bundles was read for such a definition.
+On 2026-12-31, a Prism scan of 6,124 Ruby files of installed gems found 38 files (0.62%) that open `BasicObject`, `Kernel`, `NilClass`, or `Object` and define instance methods: `BasicObject` 8 defs (8 names), `Kernel` 19 defs (15 names), `NilClass` 11 defs (9 names), and `Object` 33 defs (30 names).
 On the four target applications, 15 method results, one instance variable, and one parameter's interface stand on the rule.
 
 ## What would settle it
