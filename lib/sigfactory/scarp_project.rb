@@ -2098,9 +2098,9 @@ module Sigfactory
         return writes.any? { made_by_choice?(file, _1.children[1], parents, seen, result: single) }
       end
 
-      # A call in either arm can supply the result. Keep the full search
-      # in the condition and through locals shared between the arms.
-      if result && node.type == :if
+      # A branch or the right operand of && or || can supply the result.
+      # Keep the full search in the condition and through shared locals.
+      if result && %i[if and or].include?(node.type)
         return node.children.each_with_index.any? do |child, index|
           direct = index > 0 && %i[send csend].include?(child&.type)
           made_by_choice?(file, child, parents, seen, result: direct)
