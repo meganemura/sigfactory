@@ -56,7 +56,8 @@ module PublicCounts
   DOCUMENT = {
     "target" => /\A[a-z0-9_-]+\z/, "sigfactory" => COMMIT, "target_commit" => COMMIT, "target_patch" => COMMIT,
     "started" => /\A[\dTZ:-]+\z/, "ref" => %r{\A[\w./-]+\z}, "stage" => WORD, "lines_digest" => COMMIT,
-    "scarp" => { "version" => /\A\d[\w.]*\z/, "flags" => [/\A--[a-z]+(-[a-z]+)*\z/] },
+    "scarp" => { "executable_override" => ->(value) { value == true },
+                 "version" => /\A\d[\w.]*\z/, "flags" => [/\A--[a-z]+(-[a-z]+)*\z/] },
     # A step names a script of this repository, never a file of the app.
     "stages" => [[->(value) { value.is_a?(Numeric) || (value.is_a?(String) && value.match?(/\A[\w :.-]+\z/)) }]],
     "stopped" => [->(value) { value == log_line(value) }],

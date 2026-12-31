@@ -47,6 +47,14 @@ class CompareTest < Minitest::Test
                        "refused" => 100 - renamable - 2, "groups" => groups, "fixed_names" => 20, "free_renamable" => renamable } }.compact
   end
 
+  def test_an_executable_override_can_change_the_checker_even_with_the_same_gem
+    gem = { "version" => "0.4.11", "flags" => [] }
+    first = document(ref: "trial").merge("scarp" => gem.merge("executable_override" => true))
+    second = document.merge("scarp" => gem)
+    assert_equal ["  trial aaaaaaa used SCARP_EXECUTABLE: the recorded version identifies the gem only"],
+                 Compare.documents_lines(first, second).grep(/SCARP_EXECUTABLE/)
+  end
+
   # A branch run read against a main run, from the documents the workflow
   # keeps: each check line one side alone has, and the counts of each.
   def test_two_kept_documents
