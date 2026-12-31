@@ -736,13 +736,12 @@ module Sigfactory
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
 
-    # The block whose body a diagnostic refuses, which Steep reports from its
-    # brace or `do` on.
-    # @rbs reported: Hash[String, untyped]
+    # Steep reports a block body from its brace or do. Look up all such
+    # diagnostics in one pass over this tree, keeping the first match.
     # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
-    def block_at: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
+    # : (untyped, Hash[untyped, untyped]) -> Hash[[Integer, Integer], untyped]
+    def blocks_by_start: (untyped, Hash[untyped, untyped]) -> Hash[[ Integer, Integer ], untyped]
 
     # At the root only follow a direct call such as Basket.cost(Basket.input).
     # A guard inside a receiver or an argument can rule out the alternative

@@ -1,0 +1,1 @@
+- With scarp, checking many block body mismatches in one file now looks up their source locations in one pass.
