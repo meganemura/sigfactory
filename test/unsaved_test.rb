@@ -9,6 +9,25 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_a_class_method_can_hide_the_instance_method_at_the_same_location
+    path = "fruit.rb"
+    text = <<~RUBY
+      class Fruit
+        CHECK = proc { pick }; before_save { relay }
+        def self.relay = 1; def relay = instance_exec(&CHECK)
+        def pick
+          1
+        end
+      end
+    RUBY
+    row = callback("save", path:, line: 2).with(end_column: text.lines.fetch(1).chomp.bytesize)
+    methods = { "relay" => place(path, 3), "pick" => place(path, 4) }
+    data = Facts::Unsaved.new(callbacks: [row], defined: methods)
+    files = { path => text }
+    notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
+    assert_equal [4], notes.map(&:line)
+  end
+
   def test_an_unresolved_send_can_run_the_first_proc_through_method_missing
     path = "fruit.rb"
     text = <<~RUBY

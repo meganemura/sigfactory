@@ -289,6 +289,15 @@ module Sigfactory
         blocks.first
       end
 
+      # A method location has no column. A class method and an instance
+      # method can share both a name and a line.
+      #: (Facts::Place, String) -> Prism::DefNode?
+      def single_method(place, name)
+        nodes = index(place.path)[:defs].fetch(place.line, [])
+        node = nodes.first
+        node if nodes.size == 1 && node && !node.receiver && node.name.to_s == name
+      end
+
       # A callback can pass a sibling proc to instance_exec or call it
       # through a captured local. The walk only follows sends on self.
       # Use the column to switch bodies only for a direct, bare call.
@@ -309,7 +318,7 @@ module Sigfactory
         # A missing send can route back to the sibling through an app hook.
         return false if defined.key?("method_missing")
 
-        target = def_at(place.path, place.line, name) or return false
+        target = single_method(place, name) or return false
         simple_path?(target, defined)
       end
 
@@ -343,7 +352,7 @@ module Sigfactory
               # A receiver such as itself can still be this record.
               return false unless expression.nil? || expression.is_a?(Prism::SelfNode)
 
-              helper = def_at(place.path, place.line, name) or return false
+              helper = single_method(place, name) or return false
               pending << helper
             end
           end

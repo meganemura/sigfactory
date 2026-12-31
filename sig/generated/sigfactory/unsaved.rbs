@@ -185,9 +185,9 @@ module Sigfactory
 
       type nesting = Array[[ bool, String? ]]
 
-      @files: Hash[String, String]
-
       @index: Hash[String, index]
+
+      @files: Hash[String, String]
 
       # : (Hash[String, String]) -> void
       def initialize: (Hash[String, String]) -> void
@@ -201,6 +201,11 @@ module Sigfactory
       # `source_location` puts a proc. Older facts have only the line.
       # : (String, Integer, Integer?, Hash[String, Facts::Place]) -> node?
       def block_at: (String, Integer, Integer?, Hash[String, Facts::Place]) -> node?
+
+      # A method location has no column. A class method and an instance
+      # method can share both a name and a line.
+      # : (Facts::Place, String) -> Prism::DefNode?
+      def single_method: (Facts::Place, String) -> Prism::DefNode?
 
       # A callback can pass a sibling proc to instance_exec or call it
       # through a captured local. The walk only follows sends on self.
