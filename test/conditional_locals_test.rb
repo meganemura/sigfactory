@@ -50,6 +50,34 @@ class ConditionalLocalsTest < Minitest::Test
       def second
         rescued.upcase
       end
+      def before_block
+        value = 7
+        @m ||= (value = "a")
+        1.times { value = 8 }
+        value
+      end
+      def before_rescue
+        value = 7
+        @n ||= (value = "a")
+        begin
+          value = 8
+        rescue
+          value = :error
+        end
+        value
+      end
+      def later_block = before_block.upcase
+      def later_rescue = before_rescue.upcase
+      def reset
+        @reset = nil
+        @reset ||= (value = "a")
+        value.upcase
+      end
+      def enabled
+        @enabled = 1
+        @enabled &&= (value = "a")
+        value.upcase
+      end
       def direct
         found = "pear"
         found.upcase
@@ -69,6 +97,10 @@ class ConditionalLocalsTest < Minitest::Test
     assert_raises(NoMethodError) { basket.first }
     assert_equal "A", basket.second
     assert_raises(NoMethodError) { basket.second }
+    assert_raises(NoMethodError) { basket.later_block }
+    assert_raises(NoMethodError) { basket.later_rescue }
+    assert_equal "A", basket.reset
+    assert_equal "A", basket.enabled
 
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
@@ -86,7 +118,7 @@ class ConditionalLocalsTest < Minitest::Test
       %w[inside direct].each { |name| assert_match(/def #{name}: .* -> ::String$/, signatures) }
       _, output, err = Shop.sigfactory(root, "check", "--no-baseline")
       errors = output.scan(/^lib\/basket\.rb:(\d+):/).flatten.map { SOURCE.lines.fetch(_1.to_i - 1).strip }
-      assert_equal %w[found.upcase in_block.upcase rescued.upcase], errors, output + err
+      assert_equal %w[found.upcase in_block.upcase rescued.upcase before_block.upcase before_rescue.upcase], errors.map { _1.split.last }, output + err
       assert_includes output, "upcase"
       assert_equal SOURCE, File.read(File.join(root, "lib/basket.rb"))
     end
