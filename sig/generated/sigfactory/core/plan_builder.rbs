@@ -38,13 +38,17 @@ module Sigfactory
       # The last segments of every name the program uses where a class or module
       # goes: a class or module it defines or reopens, a superclass, a mixin's host
       # or target, a host-scoped havoc, or a constant alias's target.
-      def class_like_tails: (untyped program) -> untyped
+      # : (Program) -> Set[String]
+      def class_like_tails: (Program) -> Set[String]
 
-      def tail: (untyped name) -> untyped
+      # : (String) -> String
+      def tail: (String) -> String
 
-      def descendants_of: (untyped parents, untyped mixins, untyped target, untyped candidates) -> untyped
+      # : (Hash[String, String?], Hash[String, Array[String]], String, Array[String]) -> Array[String]
+      def descendants_of: (Hash[String, String?], Hash[String, Array[String]], String, Array[String]) -> Array[String]
 
-      def reaches?: (untyped hierarchy, untyped reader, untyped writer, ?untyped seen) -> untyped
+      # : (Sigfactory::Receivers::Hierarchy, String, String, ?Set[String]) -> bool
+      def reaches?: (Sigfactory::Receivers::Hierarchy, String, String, ?Set[String]) -> bool
 
       def collect_writes: (untyped expr, untyped out) -> untyped
 

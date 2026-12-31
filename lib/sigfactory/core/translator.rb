@@ -242,6 +242,7 @@ module Sigfactory
         all_prism_node_classes.reject { |klass| HANDLED_NODES.include?(klass) }
       end
 
+      #: (String) -> Program
       def translate(source)
         translate_files([source])
       end
@@ -800,6 +801,7 @@ module Sigfactory
 
       # Why a call outside the program is the app's own metaprogramming
       # rather than a library call a hypothesis covers, or nil.
+      #: (Prism::CallNode) -> String?
       def core_meta_reason(node)
         name = node.name
         recv_const = node.receiver ? constant_name(node.receiver) : nil
@@ -822,6 +824,7 @@ module Sigfactory
         "core_meta:#{name}"
       end
 
+      #: (Symbol) -> bool
       def meta_name?(name)
         CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name)
       end
