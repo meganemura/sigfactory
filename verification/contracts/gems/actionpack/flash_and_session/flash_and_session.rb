@@ -75,7 +75,7 @@ module Contracts
     # and Rack's session file loads with Action Dispatch's.
     FLASH_TYPE = "() -> ::ActionDispatch::Flash::FlashHash"
     SESSION_TYPE = "() -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)"
-    NOW_TYPE = "() -> ::ActionDispatch::Flash::FlashNow"
+    NOW_TYPE = "() ?{ (?) -> untyped } -> ::ActionDispatch::Flash::FlashNow"
     NOW_WRITERS = ["ActionDispatch::Flash::FlashHash#initialize", "ActionDispatch::Flash::FlashHash#initialize_copy",
       "ActionDispatch::Flash::FlashHash#now_is_loaded?"].freeze
     # The parameters of a delegate line's def, as the skeleton writes them:
@@ -111,7 +111,7 @@ module Contracts
     # where the app writes @now.
     gives "ActionDispatch::Flash::FlashHash#now", NOW_TYPE,
       by: ["ActionDispatch::Flash::FlashHash#now", *NOW_WRITERS],
-      keeps: "@now", core: ["ActionDispatch::Flash::FlashNow#dup"], makes: ["ActionDispatch::Flash::FlashNow"]
+      keeps: "@now", writers: ["initialize_copy"], core: ["ActionDispatch::Flash::FlashNow#dup"], makes: ["ActionDispatch::Flash::FlashNow"]
 
     # The methods both session classes answer, each with a key converted
     # with to_s. keys gives Strings: a load stringifies the stored hash and
@@ -150,7 +150,7 @@ module Contracts
           class FlashHash
             def []: (key) -> untyped
             def []=: (key, untyped) -> untyped
-            def now: () -> ::ActionDispatch::Flash::FlashNow
+            def now: () ?{ (?) -> untyped } -> ::ActionDispatch::Flash::FlashNow
             def empty?: () -> bool
             def key?: (key) -> bool
             def keys: () -> ::Array[::String]
@@ -209,7 +209,7 @@ module Contracts
       now = signatures.returns("ActionDispatch::Flash::FlashHash", :now).to_s
       lean.decide "nowAgrees", lean.string(now), about: "FlashHash#now is written as FlashNow."
       shipped = gives.find { _1.fetch(:method) == "ActionDispatch::Flash::FlashHash#now" }.fetch(:type)
-      lean.decide "nowAgrees", lean.string(shipped[/-> (.+)\z/, 1].to_s), about: "The gem ships FlashHash#now as FlashNow."
+      lean.decide "nowAgrees", lean.string(shipped.split(" -> ").last.to_s), about: "The gem ships FlashHash#now as FlashNow."
       seen = report.fetch("observations")
       value = lambda do |given, self_mark: false|
         case given

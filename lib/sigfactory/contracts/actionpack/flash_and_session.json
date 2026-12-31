@@ -238,12 +238,14 @@
           "gem": "actionpack",
           "path": "lib/action_dispatch/middleware/flash.rb",
           "shape": "()",
-          "type": "() -> ::ActionDispatch::Flash::FlashNow",
+          "type": "() ?{ (?) -> untyped } -> ::ActionDispatch::Flash::FlashNow",
           "defined_by": null,
           "statement": null,
           "reads": null,
           "reaches": "@now",
-          "writers": [],
+          "writers": [
+            "initialize_copy"
+          ],
           "generator": null,
           "expands": null,
           "answered_by": null,

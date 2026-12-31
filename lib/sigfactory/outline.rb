@@ -490,6 +490,10 @@ module Sigfactory
     end
     private_class_method :environment?
 
+    # Ruby forwards both private hooks to initialize_copy. A foreign source
+    # can change the receiver before a failed copy raises.
+    COPY_HOOKS = %w[initialize_copy initialize_dup initialize_clone].freeze #: Array[String]
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
@@ -513,9 +517,10 @@ module Sigfactory
     # @rbs needing: Set[String]
     #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?mailbox: Set[Integer]) -> Array[String]
     def self.calls(text, names, bare_outside: true, classes: {}, needing: Set.new, mailbox: Set.new)
+      candidates = names.include?("initialize_copy") ? names | COPY_HOOKS : names
       # A name can be written with escapes (:"reque\x73t=") or in parts
       # ("req" "uest="), which only the parser reads.
-      wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
+      wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? candidates : candidates.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
       result = Trees.of(text)
@@ -537,7 +542,7 @@ module Sigfactory
           end
         end
         found.concat(taken_names(node))
-        found.concat(withs(node, names))
+        found.concat(withs(node, candidates))
         within = inside || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode) ||
                  (node.is_a?(Prism::DefNode) && !blocked) || (node.is_a?(Prism::CallNode) && other_self?(node))
         children = node.compact_child_nodes
@@ -548,7 +553,8 @@ module Sigfactory
         children = children.reject { spelled(_1) == "with" && !_1.is_a?(Prism::SymbolNode) } if node.is_a?(Prism::ArrayNode)
         children.each { queue << [_1, within, blocked || node.is_a?(Prism::BlockNode)] }
       end
-      wanted & found
+      found << "initialize_copy" if found.intersect?(COPY_HOOKS)
+      names & found
     end
 
     # Whether the text defines a method of the name whose body calls super
@@ -742,7 +748,7 @@ module Sigfactory
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.write_name.to_s]
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
         name = spelled(node)
-        name&.end_with?("=", "!") ? [name] : []
+        name && (name.end_with?("=", "!") || COPY_HOOKS.include?(name)) ? [name] : []
       when Prism::AliasMethodNode
         old = node.old_name
         old.is_a?(Prism::SymbolNode) ? [old.unescaped] : []

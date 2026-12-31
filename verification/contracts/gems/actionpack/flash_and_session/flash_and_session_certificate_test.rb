@@ -43,7 +43,7 @@ class FlashAndSessionCertificateTest < Minitest::Test
   end
 
   def test_a_now_of_another_class_is_refused
-    taken, printed = certified("flash_and_session", report:, signatures: SIGNATURES.sub("() -> ::ActionDispatch::Flash::FlashNow", "() -> ::ActionDispatch::Flash::FlashHash"))
+    taken, printed = certified("flash_and_session", report:, signatures: SIGNATURES.sub("() ?{ (?) -> untyped } -> ::ActionDispatch::Flash::FlashNow", "() -> ::ActionDispatch::Flash::FlashHash"))
     refute taken
     assert_match Contracts::ContractCase::REFUSED, printed
   end

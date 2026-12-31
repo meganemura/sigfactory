@@ -1155,7 +1155,7 @@ end
       Shop.copy(dir, database: true)
       path = File.join(dir, "sig/sigfactory/action_dispatch/flash/flash_hash.rbs")
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
-      assert_includes File.read(path), "  def now: () -> ::ActionDispatch::Flash::FlashNow\n"
+      assert_includes File.read(path), "  def now: () ?{ (?) -> untyped } -> ::ActionDispatch::Flash::FlashNow\n"
 
       # initialize_copy stores what the loaded object's dup returns.
       Probe.write(dir, "app/services/copied_flash.rb", <<~RUBY)
@@ -1166,6 +1166,20 @@ end
             loaded = flash.now
             def loaded.dup = Box.new(nil)
             flash.dup.now
+          end
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def now: .* -> untyped$/, File.read(path))
+
+      # A direct call writes @now before the copy raises. The value stays.
+      Probe.write(dir, "app/services/copied_flash.rb", <<~RUBY)
+        class CopiedFlash
+          def call
+            flash = ActionDispatch::Flash::FlashHash.new
+            def Time.now_is_loaded? = true
+            flash.send(:initialize_dup, Time) rescue nil
+            flash.now
           end
         end
       RUBY

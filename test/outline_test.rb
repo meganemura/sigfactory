@@ -1141,6 +1141,14 @@ end
   # A writer is reached without a call of its name too: by an assignment
   # in another form, by an alias, and by a method of the name that hands
   # super another value.
+  def test_explicit_copy_hooks_can_pass_a_foreign_source_to_initialize_copy
+    %w[initialize_copy initialize_dup initialize_clone].each do |name|
+      assert_equal ["initialize_copy"], Sigfactory::Outline.calls("flash.send(:#{name}, source)", ["initialize_copy"])
+      assert_equal ["initialize_copy"], Sigfactory::Outline.calls("flash.send(:send, :#{name}, source)", ["initialize_copy"])
+    end
+    assert_empty Sigfactory::Outline.calls("flash.dup; flash.clone", ["initialize_copy"])
+  end
+
   def test_calls_names_each_way_to_reach_a_writer
     names = ["request=", "set_request!", "dispatch"]
     ["def a(pair) = (self.request, @rest = pair)", "def a = self.request ||= 7", "alias_method :swap, :request=",

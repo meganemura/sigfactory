@@ -29,7 +29,7 @@ class FlashAndSessionTest < Minitest::Test
     assert_includes text, "    class Session\n      def []: (session_key) -> untyped\n"
     assert_includes text, "      class SessionHash\n        type session_key = ::ActionDispatch::Request::session_key\n        def []: (session_key) -> untyped\n"
     assert_includes text, "      def keys: () -> ::Array[::String]\n"
-    assert_includes text, "      def now: () -> ::ActionDispatch::Flash::FlashNow\n"
+    assert_includes text, "      def now: () ?{ (?) -> untyped } -> ::ActionDispatch::Flash::FlashNow\n"
     refute_includes text, "class ::ActionController::API"
     assert_equal Contracts::FlashAndSession.assumptions, report[:assumptions]
   end
