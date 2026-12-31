@@ -1581,7 +1581,8 @@ module Sigfactory
     end
 
     # The counts of arguments that a super in the block of a definer
-    # passes. One with no parentheses raises there.
+    # passes. Bare super can forward the installer arguments when the
+    # installer takes only ..., so its argument count is unknown.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[Range[Integer]?]
     def self.supers(node)
@@ -1589,6 +1590,7 @@ module Sigfactory
       nodes = [node.block].compact #: Array[Prism::Node]
       nodes.each do |each|
         nodes.concat(each.compact_child_nodes)
+        found << nil if each.is_a?(Prism::ForwardingSuperNode)
         found << counts(each.arguments&.arguments || [], each.block) if each.is_a?(Prism::SuperNode)
       end
       found
@@ -1703,12 +1705,12 @@ module Sigfactory
     end
 
     # The counts of positional arguments a call may pass, or nil where a
-    # splat, a keyword splat, or a block argument may pass any.
+    # splat, forwarding, a keyword splat, or a block argument may pass any.
     # @rbs arguments: Array[Prism::Node]
     # @rbs block: Prism::Node?
     #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.counts(arguments, block)
-      return nil if arguments.any? { _1.is_a?(Prism::SplatNode) } || block.is_a?(Prism::BlockArgumentNode)
+      return nil if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) } || block.is_a?(Prism::BlockArgumentNode)
 
       last = arguments.last
       hash = last.is_a?(Prism::KeywordHashNode)
@@ -1728,6 +1730,7 @@ module Sigfactory
     #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.sent_counts(given, block)
       name, following = given
+      return nil if name.is_a?(Prism::ForwardingArgumentsNode)
       return counts([], block) if name.nil? || following.nil?
       return nil unless nameless?(following) || Elsewhere.ends(name)
 

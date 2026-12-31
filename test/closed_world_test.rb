@@ -538,4 +538,37 @@ end
       assert_equal wanted, Sigfactory::ClosedWorld.extending({ "app/models/a.rb" => text }), text
     end
   end
+
+  def test_super_can_forward_zero_or_many_arguments_to_a_macro
+    source = <<~'RUBY'
+      class Basket
+        def self.label(index, name)
+          class_eval("def fruit_#{name}; 1; end")
+        end
+        label(0, :apple)
+      end
+
+      class Box < Basket
+        def self.install(suffix, ...)
+          define_singleton_method("la#{suffix}") { super(...) }
+        end
+      end
+    RUBY
+    ["...", "1, ...", "1, :pear, ..."].zip([[1, :pear], [:pear], []]).each do |given, forwarded|
+      text = source.sub("super(...)", "super(#{given})")
+      box = Module.new.tap { _1.module_eval(text) }.const_get(:Box)
+      item = box.new
+      refute_respond_to item, :fruit_pear
+      box.install(:bel, *forwarded)
+      box.label
+      assert_equal 1, item.fruit_pear
+      assert Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => text }, "fruit_pear"), given
+    end
+    # With a forwarding-only installer, bare super can pass the original
+    # installer arguments on Ruby 3.4. Do not assume it always raises.
+    bare = source.sub("install(suffix, ...)", "install(...); suffix = :bel").sub("super(...)", "super")
+    assert Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => bare }, "fruit_pear")
+    fixed = source.sub("super(...)", "super(1)")
+    refute Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => fixed }, "fruit_pear")
+  end
 end
