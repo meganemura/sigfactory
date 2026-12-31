@@ -135,6 +135,17 @@ class RecallTest < Minitest::Test
     assert_equal "raises", outcome("#{offline}2 runs, 2 assertions, 0 failures, 1 errors, 0 skips\n")
   end
 
+  def test_baseline_filter_keeps_new_failures_with_spaces_in_the_name
+    old = "Failure:\nCartTest#test_: total [retail] [test/cart_test.rb:8]:\nExpected 1\n"
+    new_failure = "Failure:\nCartTest#test_: total [trade] [test/cart_test.rb:9]:\nExpected 2\n"
+    new_error = "Error:\nCartTest#test_: total after tax :\nNoMethodError: undefined method\n    app/cart.rb:4:in 'total'\n"
+    usual = Recall.failed(old).keys
+    assert_equal ["CartTest#test_: total [retail]"], usual
+    assert_nil outcome("#{old.sub(':8]', ':11]')}1 runs, 1 assertions, 1 failures, 0 errors, 0 skips\n", usual:)
+    assert_equal "wrong", outcome("#{old}#{new_failure}2 runs, 2 assertions, 2 failures, 0 errors, 0 skips\n", usual:)
+    assert_equal "raises", outcome("#{old}#{new_error}2 runs, 1 assertions, 1 failures, 1 errors, 0 skips\n", usual:)
+  end
+
   def test_score_needs_a_completed_baseline_even_when_it_has_no_findings
     Dir.mktmpdir do |dir|
       plan = "#{dir}/plan.jsonl"
