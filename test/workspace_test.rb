@@ -5,6 +5,26 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_an_instance_method_named_by_a_helper_can_replace_a_library_reader
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      check = lambda do |owner, name|
+        File.write(File.join(dir, "case.rb"), <<~RUBY)
+          class #{owner}
+            def self.install_reader(name)
+              define_method(name) { 42 }
+            end
+            install_reader(:#{name})
+          end
+        RUBY
+        workspace.written_variables(["case.rb"], Shop.facts).key?("ActionDispatch::Response#headers")
+      end
+      assert check.call("ActionDispatch::Response", "headers")
+      refute check.call("Other", "headers")
+      refute check.call("ActionDispatch::Response", "other")
+    end
+  end
+
   def test_body_signatures_reuse_only_parses_and_resolve_names_again_in_each_round
     Dir.mktmpdir do |dir|
       root = Pathname(dir)

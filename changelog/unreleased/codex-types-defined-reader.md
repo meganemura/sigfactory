@@ -1,0 +1,1 @@
+- A helper that passes a method name to `define_method` on a library class can now prevent an outdated reader type from being written.
