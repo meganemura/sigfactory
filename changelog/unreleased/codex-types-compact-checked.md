@@ -1,0 +1,1 @@
+- Infer Hash results for `Hash#compact` on constants and remove literal nils from known element and value types after `compact`.
