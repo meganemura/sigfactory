@@ -24,4 +24,4 @@ One result each: Campfire 1, Lobsters 1, Writebook 2. The concern holds back 1 m
 - Contracts that hold an application to the bodies of the Ruby it runs on, by the digest of the def, as they hold it to a gem's.
 - A builder that reads one contract's member from the archives of the reviewed versions, whichever gems the test application holds.
 - A reading of every `tags =` of the application's files that shows each value to be an Array or a Set.
-- For the concern, a proof that the checker always finds the method of the module first on a receiver that answers with it, so that the type of the library is read by `super` alone.
+- For the concern, a proof that the checker always finds the method of the module first on a receiver that answers with it, so that the type of the library is read by `super` alone. `verification/lean/LibrarySuperMRO.lean` formalizes this: `direct_lookup_ignores_library` proves direct lookup stops at or before `M` when `M` is declared in the signatures, `super_from_module_finds_library` proves `super` inside `M` resolves to `L`, and `unlisted_module_exposes_library` gives the counterexample when `M` is omitted from the signatures.
