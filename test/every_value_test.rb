@@ -346,6 +346,77 @@ class EveryValueTest < Minitest::Test
     refute value("", answers.merge("nil?" => answer("bool", apart: ["Jbuilder"])), templates: [template]).names.key?("nil?")
   end
 
+  def test_answering_files_rewrites_untyped_methods_and_keeps_needs_untyped
+    files = {
+      "string.rbs" => "class ::String\n  def present?: () -> untyped\n  def ==: (untyped) -> untyped\n  def to_s: () -> untyped\nend\n",
+      Sigfactory::Signatures::NEEDS_PATH => "interface _Needs_present\n  def present?: () -> untyped\nend\n"
+    }
+
+    rewritten = Sigfactory::Signatures.answering_files(files, { "present?" => "bool", "==" => "bool?" })
+
+    assert_equal "class ::String\n  def present?: () -> bool\n  def ==: (untyped) -> untyped\n  def to_s: () -> untyped\nend\n", rewritten.fetch("string.rbs")
+    assert_equal files.fetch(Sigfactory::Signatures::NEEDS_PATH), rewritten.fetch(Sigfactory::Signatures::NEEDS_PATH)
+    assert_equal files, Sigfactory::Signatures.answering_files(files, {})
+    assert_equal files, Sigfactory::Signatures.answering_files(files, { "==" => "bool?" })
+  end
+
+  def test_loading_signatures_alone_loads_the_arity_table
+    code = 'puts Sigfactory::Signatures.answering("def nil?: () -> untyped", {"nil?" => "bool"})'
+    output, status = Open3.capture2e({ "RUBYOPT" => nil }, RbConfig.ruby, "-I#{File.expand_path("../lib", __dir__)}", "-rsigfactory/signatures", "-e", code)
+    assert status.success?, output
+    assert_equal "def nil?: () -> bool\n", output
+  end
+
+  def test_answers_leave_apart_bodies_and_interfaces_alone
+    text = <<~RBS
+      module ::ActiveRecord
+        class Transaction
+          def blank?: () ?{ (untyped) -> untyped } -> untyped
+        end
+        interface _Blank
+          def blank?: () -> untyped
+        end
+        class Record
+          def blank?: () -> untyped
+        end
+      end
+    RBS
+    expected = text.sub("class Record\n    def blank?: () -> untyped", "class Record\n    def blank?: () -> bool")
+    assert_equal expected, Sigfactory::Signatures.answering(text, { "blank?" => "bool" })
+  end
+
+  def test_answering_keeps_other_arities_and_multi_overloads_untyped
+    text = <<~RBS
+      class ::ProbeBox
+        def present?: () -> untyped
+        def present?: (untyped tag) -> untyped
+        def blank?: (tag: untyped) -> untyped
+        def self.nil?: (untyped tag) -> untyped
+        def eql?: (untyped other) -> untyped
+        def eql?: (untyped a, untyped b) -> untyped
+        def ==: () -> untyped | (untyped other) -> untyped
+        def nil?: () -> untyped
+                | (untyped other) -> untyped
+      end
+    RBS
+
+    rewritten = Sigfactory::Signatures.answering(text, { "present?" => "bool", "blank?" => "bool", "nil?" => "bool", "eql?" => "bool", "==" => "bool" })
+
+    assert_equal <<~RBS, rewritten
+      class ::ProbeBox
+        def present?: () -> bool
+        def present?: (untyped tag) -> untyped
+        def blank?: (tag: untyped) -> untyped
+        def self.nil?: (untyped tag) -> untyped
+        def eql?: (untyped other) -> bool
+        def eql?: (untyped a, untyped b) -> untyped
+        def ==: () -> untyped | (untyped other) -> untyped
+        def nil?: () -> untyped
+                | (untyped other) -> untyped
+      end
+    RBS
+  end
+
   private
 
   def answer(gives, held: nil, apart: [], leans: [], bare: []) = Sigfactory::Facts::EveryAnswer.new(gives: gives, held: held, apart: apart, leans: leans, bare: bare)
