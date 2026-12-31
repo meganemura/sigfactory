@@ -25,6 +25,8 @@ class ConstantElementsTest < Minitest::Test
   def test_to_h_can_return_the_original_hash_when_no_block_arrives
     change = "class Shop\n  def self.edit(&) = KINDS.to_h(&)[:extra] = :other\n  edit\nend"
     assert_equal "::Hash[untyped, untyped]", type(change, value: "{a: 1}")
+    assert_equal "::Hash[untyped, untyped]", type(change, value: "({a: 1})")
+    assert_equal "::Hash[untyped, untyped]", type(change, value: "({a: 1, b: nil}).compact")
     assert_equal "::Hash[untyped, untyped]", type("Shop::KINDS.to_h(&callback&.method(:pair))[:extra] = :other", value: "{a: 1}")
     [" { |k, v| [k, v] }", "(&->(k, v) { [k, v] })"].each do |block|
       assert_equal "::Hash[untyped, ::Integer]", type("Shop::KINDS.to_h#{block}[:extra] = :other", value: "{a: 1}")
@@ -44,6 +46,16 @@ class ConstantElementsTest < Minitest::Test
 
   def test_a_list_that_code_may_change_or_copy_has_no_elements
     MOVED.each { refute_equal KEPT, type(_1), _1 }
+  end
+
+  def test_parentheses_keep_the_same_elements_and_the_same_limits_on_reads
+    list = '((["a", "b"]))'
+    assert_equal KEPT, type(value: list)
+    assert_equal KEPT, type(value: "#{list}.freeze")
+    assert_equal "::Hash[untyped, ::Integer]", type(value: "({a: 1})")
+    assert_equal PLAIN, type(value: "([unknown])")
+    assert_equal "::Hash[untyped, untyped]", type("Shop::KINDS[:a] = nil", value: "({a: 1})")
+    MOVED.each { refute_equal KEPT, type(_1, value: list), _1 }
   end
 
   # Nobody adds to a frozen list, so a name of it does no harm.
