@@ -3793,6 +3793,9 @@ module Sigfactory
     # Rails.env is made with a class that a text which names it may replace,
     # or give another `new`.
     SPELLED = {
+      # FlashHash#now uses an unqualified FlashNow. A constant on FlashHash
+      # wins before the sibling class whose constructor the contract checks.
+      "ActionDispatch::Flash::FlashHash#now" => /\bFlashNow\b/,
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # Tests can install nearer constants or put a method ahead of the

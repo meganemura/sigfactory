@@ -1185,6 +1185,17 @@ end
       RUBY
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_match(/^  def now: .* -> untyped$/, File.read(path))
+
+      Probe.write(dir, "app/services/copied_flash.rb", <<~RUBY)
+        class CopiedFlash
+          class ::ActionDispatch::Flash::FlashHash
+            FlashNow = Struct.new(:flash)
+          end
+          def call = ActionDispatch::Flash::FlashHash.new.now
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def now: .* -> untyped$/, File.read(path))
     end
   end
 
