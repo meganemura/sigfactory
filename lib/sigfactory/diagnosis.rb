@@ -200,8 +200,16 @@ module Sigfactory
         missing_column(model, call.arguments.select(&:keyword), Signatures.conditions(model, facts).keys) ||
           wrong_type(model, call.arguments, Signatures.conditions(model, facts).keys, query: true)
       when :attributes
-        missing_column(model, call.arguments.select(&:keyword), Signatures.assignments(model).keys) ||
-          wrong_type(model, call.arguments, Signatures.assignments(model).keys, query: false)
+        # Rails also assigns through public writers. A writer can explain
+        # a key without being a column to suggest for another key.
+        names = Signatures.assignments(model).keys
+        methods = model.generated_methods + (facts.namespace(model.name)&.defined_methods || [])
+        writers = methods.filter_map { _1.name[/\A([A-Za-z_]\w*)=\z/, 1] if !_1.singleton && _1.visibility == "public" }
+        keywords = call.arguments.select do |argument|
+          key = argument.keyword
+          key && !model.accessors.include?(key) && !writers.include?(key)
+        end
+        missing_column(model, keywords, names) || wrong_type(model, call.arguments, names, query: false)
       when :columns
         entry.many ? missing_in_list(model, call.arguments, facts) : missing_column(model, call.arguments.select { _1.symbol || _1.keyword }, Signatures.queried(model).map(&:name))
       when :column_values

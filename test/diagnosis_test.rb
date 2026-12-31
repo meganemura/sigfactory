@@ -17,6 +17,25 @@ class DiagnosisTest < Minitest::Test
     Sigfactory::Diagnosis.rewrite(STEEP, Sigfactory::Call.new(method: method, receiver: receiver, arguments: arguments), Shop.facts)
   end
 
+  def test_an_assignment_names_the_bad_key_after_a_public_writer
+    [
+      ["Customer", "theme"],
+      ["Order", "line_items_attributes"],
+      ["Coupon", "issuing"]
+    ].each do |model, writer|
+      bad = keyword("unknown_key").with(at: [3, 28])
+      diagnostic = rewrite("update", "::#{model}", keyword(writer), bad)
+      assert_equal ["unknown_key", 3, 28], [diagnostic.name, diagnostic.line, diagnostic.column], writer
+      assert_equal STEEP, rewrite("new", "singleton(::#{model})", keyword(writer)), writer
+    end
+  end
+
+  def test_writers_do_not_supply_query_columns_or_private_setters
+    assert_equal "theme", rewrite("where", "singleton(::Customer)", keyword("theme")).name
+    assert_equal "theme", rewrite("update_columns", "::Customer", keyword("theme")).name
+    assert_equal "quantity_text", rewrite("update", "::LineItem", keyword("quantity_text")).name
+  end
+
   def test_the_class_a_relation_a_proxy_and_a_record_all_name_the_model
     receivers = %w[singleton(::LineItem) ::LineItem::ActiveRecord_Relation ::LineItem::ActiveRecord_Associations_CollectionProxy]
     (receivers + ["(::LineItem::ActiveRecord_Associations_CollectionProxy & ::OrderListing)"]).each do |receiver|
