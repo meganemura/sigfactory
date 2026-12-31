@@ -712,8 +712,8 @@ module Sigfactory
     # the app's and the libraries', by path and content. The facts and the
     # contracts reach Steep only through the signatures sigfactory wrote from
     # them and the notes in the text.
-    # : () -> String
-    def around_the_texts: () -> String
+    # : () -> String?
+    def around_the_texts: () -> String?
 
     # The folders of Steep and of every gem it depends on. The other gems of
     # the process say nothing to Steep, and which of them are loaded follows

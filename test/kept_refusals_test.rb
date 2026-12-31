@@ -2,6 +2,7 @@
 
 require "test_helper"
 require_relative "probes/compact-overload/diagnostics"
+require_relative "probes/target-signatures/diagnostics"
 
 # What Steep said of a refused call is kept under .sigfactory/cache/, and
 # stands only while nothing it was said about has changed. Each test plants
@@ -79,8 +80,7 @@ class KeptRefusalsTest < Minitest::Test
 
   def test_each_digest_scans_once_but_tracks_signatures_for_every_target
     app do |dir|
-      extra = "target :tools do\n  signature \"types\"\n  check \"tools\"\nend\n"
-      Probe.write(dir, "Steepfile", STEEPFILE + extra)
+      Probe.write(dir, "Steepfile", STEEPFILE + TargetSignatures::EXTRA)
       project = Sigfactory::ScarpProject.new(dir)
       scans = []
       project.define_singleton_method(:signature_paths) { scans << true; super() }
@@ -96,6 +96,41 @@ class KeptRefusalsTest < Minitest::Test
       Probe.write(dir, "sig/box.rbs", BOX)
       assert_equal original, project.send(:around_the_texts)
       assert_equal 4, scans.size
+    end
+  end
+
+  def test_a_later_target_can_change_while_libraries_load
+    app do |dir|
+      Probe.write(dir, "Steepfile", STEEPFILE + TargetSignatures::EXTRA)
+      Probe.write(dir, TargetSignatures::PATH, TargetSignatures::TEXT)
+      assert_empty check(dir)
+      path = File.join(dir, TargetSignatures::PATH)
+      result = check(dir) do |project|
+        TargetSignatures.during_load(project) { File.delete(path) if File.exist?(path) }
+      end
+      assert_empty result
+      refute File.exist?(path)
+
+      project = Sigfactory::ScarpProject.new(dir)
+      absent = project.send(:around_the_texts)
+      TargetSignatures.during_load(project) { Probe.write(dir, TargetSignatures::PATH, TargetSignatures::TEXT) }
+      refute_equal absent, project.send(:around_the_texts)
+    end
+  end
+
+  def test_a_signature_removed_after_listing_leaves_no_saved_answer
+    app do |dir|
+      Probe.write(dir, "Steepfile", STEEPFILE + TargetSignatures::EXTRA)
+      Probe.write(dir, TargetSignatures::PATH, TargetSignatures::TEXT)
+      path = File.join(dir, TargetSignatures::PATH)
+      result = check(dir) do |project|
+        project.define_singleton_method(:signature_paths) do
+          super().tap { File.delete(path) if File.exist?(path) }
+        end
+      end
+      assert_empty result
+      refute File.exist?(path)
+      refute File.exist?(File.join(dir, REFUSALS))
     end
   end
 

@@ -1848,7 +1848,7 @@ module Sigfactory
       ask = ->(left) { (@asked ||= Project.new(@root)).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
       return ask.(texts) unless @refusals.on?
 
-      around = around_the_texts
+      around = around_the_texts or return ask.(texts)
       keys = texts.to_h { |path, text| [path, Digest::SHA256.hexdigest([around, @steep.target_for_source_path(Pathname(path))&.name, path, text].join("\0"))] }
       known = keys.filter_map { |path, key| (rows = @refusals.fetch(path, key)) && [path, rows] }.to_h
       left = texts.except(*known.keys)
@@ -1869,23 +1869,35 @@ module Sigfactory
     # the app's and the libraries', by path and content. The facts and the
     # contracts reach Steep only through the signatures sigfactory wrote from
     # them and the notes in the text.
-    #: () -> String
+    #: () -> String?
     def around_the_texts
       digest = Digest::SHA256.new
       digest << RUBY_DESCRIPTION << "\0" << steeps_gems.join("\0") << "\0"
       own = Dir.glob("**/*.rb", base: __dir__).sort.map { File.join(__dir__ || raise, _1) }
       own.each { digest << _1 << "\0" << File.binread(_1) << "\0" }
       digest << steepfile_text << "\0"
-      # Share the directory scan across targets, but scan again after Steep
-      # runs so an added or removed signature prevents saving a stale answer.
-      signatures = signature_paths
       @steep.targets.each do |target|
         # Steep looks up severity by diagnostic class. The same classes can
         # arrive in a different order in the next Ruby process.
         severities = target.code_diagnostics_config.sort_by { |klass, _| klass.to_s }
         digest << target.name.to_s << "\0" << severities.inspect << target.implicitly_returns_nil.inspect << "\0"
-        signatures.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" if target.possible_signature_file?(Pathname(_1)) }
         Declarations.library_files([target.new_env_loader]).each { |path, content| digest << path.to_s << "\0" << content << "\0" }
+      end
+      # Load the libraries before listing signatures. A generator may have
+      # replaced files for another target in the meantime.
+      signatures = signature_paths
+      @steep.targets.each do |target|
+        digest << target.name.to_s << "\0"
+        signatures.each do |path|
+          next unless target.possible_signature_file?(Pathname(path))
+
+          begin
+            digest << path << "\0" << File.binread(File.join(@root, path)) << "\0"
+          rescue Errno::ENOENT
+            # No stable key for this reading. Let Steep read the current files.
+            return nil
+          end
+        end
       end
       digest.hexdigest
     end
