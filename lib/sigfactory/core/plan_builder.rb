@@ -318,6 +318,7 @@ module Sigfactory
       # The last segments of every name the program uses where a class or module
       # goes: a class or module it defines or reopens, a superclass, a mixin's host
       # or target, a host-scoped havoc, or a constant alias's target.
+      #: (Program) -> Set[String]
       def class_like_tails(program)
         names = program.classes.map(&:name) + program.modules.map(&:name)
         names += program.classes.filter_map(&:superclass)
@@ -331,10 +332,12 @@ module Sigfactory
         names.compact.map { |n| tail(n) }.to_set
       end
 
+      #: (String) -> String
       def tail(name)
         name.to_s.split("::").last.to_s
       end
 
+      #: (Hash[String, String?], Hash[String, Array[String]], String, Array[String]) -> Array[String]
       def descendants_of(parents, mixins, target, candidates)
         result = Set[target]
         loop do
@@ -354,6 +357,7 @@ module Sigfactory
         result.to_a
       end
 
+      #: (Sigfactory::Receivers::Hierarchy, String, String, ?Set[String]) -> bool
       def reaches?(hierarchy, reader, writer, seen = Set.new)
         return true if writer == reader
         return false unless seen.add?(writer)
