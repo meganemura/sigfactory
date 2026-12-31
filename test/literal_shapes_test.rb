@@ -8,6 +8,9 @@ require "securerandom"
 # REFUSED raises there or stands for a mistake.
 class LiteralShapesTest < Minitest::Test
   RUNS = <<~'RUBY'
+    "YQ==".unpack1("m").unpack1("H*").upcase
+    (s = "YQ==".unpack1("m")) && s.unpack1("H*").upcase
+    "YQ==".unpack1("m").then { |s| s.unpack1("H*").upcase }
     ["YQ==".unpack1("m").upcase, "Yg==".unpack1("m").upcase]
     "3 red, 12 blue".scan(/\d+/).map(&:to_i).max
     "red blue".scan(/\w+/).each { |word| word.upcase }
