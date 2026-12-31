@@ -5766,16 +5766,15 @@ def self.check_scripts = @check_scripts
     # @rbs own: Array[untyped]
     #: (untyped, Array[untyped]) -> String
     def self.superclass_of(klass, own)
-      parent = Reflect.ask(klass, :superclass)
       # Both == and Array#include? can stop at an unrelated model when
       # a class redefines equality.
-      while parent
+      while (parent = Reflect.ask(klass, :superclass))
         if Reflect.same?(parent, ActiveRecord::Base) || own.any? { Reflect.same?(_1, parent) }
           name = parent.name
           return name if String === name && names_model?(name, parent)
         end
 
-        parent = Reflect.ask(parent, :superclass)
+        klass = parent
       end
       raise ArgumentError, "model has no Active Record ancestor"
     end
