@@ -1,0 +1,1 @@
+- Repeated checks of source folders such as `app` and `lib` spend less time converting file paths. Each check still picks up files added or removed since the last one.
