@@ -2021,7 +2021,7 @@ module Sigfactory
     # @rbs name: Symbol
     #: (Hash[Symbol | Regexp, Symbol], Symbol) -> bool
     def self.aliased?(aliases, name)
-      (name != WILD && aliases.key?(name)) || aliases.each_key.any? { _1.is_a?(Regexp) && _1.match?(name.to_s) }
+      name != WILD && (aliases.key?(name) || aliases.each_key.any? { _1.is_a?(Regexp) && _1.match?(name.to_s) })
     end
 
     # The label of a call that may be a runner only because any may.
@@ -3373,11 +3373,10 @@ end
                   end
                   # An exact entry wins over a pattern in lookup. Keep
                   # both possibilities when the pattern also fits.
-                  sources = nil if @aliases.any? { |pattern, _| pattern.is_a?(Regexp) && pattern != /\A\*\z/ && pattern.match?(target.to_s) }
-                  # The symbol for multiplication doubles as the fallback
-                  # key. A literal copy names only the operator.
-                  key = target == Redefined::WILD ? /\A\*\z/ : target.to_s
-                  @pairs << [[key], sources, place(node)]
+                  sources = nil if @aliases.any? { |pattern, _| pattern.is_a?(Regexp) && pattern.match?(target.to_s) }
+                  # Use the same key as a direct copy. In particular,
+                  # method handles can carry the operator * to another call.
+                  @pairs << [[target.to_s], sources, place(node)]
                 end
               end
             end

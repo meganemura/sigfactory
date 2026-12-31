@@ -162,3 +162,15 @@ CASES << ["pattern-first", pattern.sub(/class Bridge.*?^end\n/m, "").sub("def fi
 CASES << ["symbol-copy", pattern.sub('"z#{suffix}"', ':"z#{suffix}"'), expression]
 CASES << ["infix-copy", pattern.sub('z#{suffix}', 'z#{suffix}m').sub('"oom"', '"oo"'), expression]
 CASES << ["ordinary-driver", pattern.sub("Driver < Module", "Driver"), expression]
+
+%i[alias_method send].each do |original|
+  source = CASES.find { _1.first == "operator-#{original}" }.fetch(1)
+  [
+    '.method(:*).call(x)', '.public_method("*")[x]', '.method(:*).to_proc.call(x)',
+    '.method(:*).unbind.bind_call(Bridge.new, x)', '.then { |obj| [x].map(&obj.method(:*)) }',
+    '.then { |obj| Bridge.instance_method(:*).bind_call(obj, x) }',
+    '.then { |obj| :*.to_proc.call(obj, x) }', '.then { |obj| obj.__send__(["*"].join, x) }'
+  ].each_with_index do |use, index|
+    CASES << ["operator-dispatch-#{original}-#{index}", source.sub(".*(x)") { use }, expression]
+  end
+end
