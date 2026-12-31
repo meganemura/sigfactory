@@ -148,16 +148,39 @@ module Sigfactory
         tested = Set.new #: Set[Symbol]
         locals = Set.new #: Set[Symbol]
         Trees.nodes(last).each do |branch|
-          locals << branch.name if branch.is_a?(Prism::LocalVariableReadNode)
           next unless branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::UnlessNode) || branch.is_a?(Prism::CaseNode)
+
+          # Two different reads may supply the very same value. Only
+          # treat an explicit nil alternative as evidence here.
+          arms = case branch
+                 when Prism::IfNode
+                   other = branch.subsequent
+                   next unless other.is_a?(Prism::ElseNode)
+
+                   [branch.statements, other.statements]
+                 when Prism::UnlessNode then [branch.statements, branch.else_clause&.statements]
+                 else branch.conditions.grep(Prism::WhenNode).map(&:statements) + [branch.else_clause&.statements]
+                 end
+          ends = arms.filter_map { _1&.body&.last }
+          next unless ends.any? { _1.is_a?(Prism::NilNode) } && ends.any? { !_1.is_a?(Prism::NilNode) }
 
           predicate = branch.predicate
           next unless predicate
 
-          Trees.nodes(predicate).each { tested << _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
+          Trees.nodes(predicate).each do |read|
+            tested << read.name if read.is_a?(Prism::InstanceVariableReadNode)
+            locals << read.name if read.is_a?(Prism::LocalVariableReadNode)
+          end
         end
         captured = Set.new #: Set[Symbol]
-        statements.each do |write|
+        statements.each do |statement|
+          write = statement
+          loop do
+            current = write
+            break unless current.is_a?(Prism::ParenthesesNode) && (items = current.body).is_a?(Prism::StatementsNode) && items.body.one?
+
+            write = items.body.fetch(0)
+          end
           if write.is_a?(Prism::LocalVariableWriteNode) && locals.include?(write.name)
             Trees.nodes(write.value).each { captured << _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
           end

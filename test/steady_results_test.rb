@@ -58,6 +58,8 @@ class SteadyResultsTest < Minitest::Test
         attr_reader :fruit
         def initialize
           @fruit = ["lime", nil].first
+          @backup = @fruit
+          @flag = false
         end
         def source = @fruit
         def relay = source
@@ -142,6 +144,20 @@ class SteadyResultsTest < Minitest::Test
         def use_guard = with_guard ? with_guard.upcase : ""
         def use_reset = with_reset ? with_reset.upcase : ""
         def use_settled = settled ? settled.upcase : ""
+        def same
+          @flag = !@flag
+          @flag ? @fruit : @fruit
+        end
+        def same_memo = @u ||= same
+        def same_relay = @v ||= same_memo
+        def use_same = same_memo ? same_memo.upcase : ""
+        def use_relay = same_relay ? same_relay.upcase : ""
+        def cached
+          fresh = @w.nil?
+          @w ||= @fruit
+          fresh ? @fruit : @backup
+        end
+        def use_cached = cached ? cached.upcase : ""
       end
     APP
     run_on(text) do |marked, refused, output|
@@ -181,7 +197,7 @@ class SteadyResultsTest < Minitest::Test
 
         def previous
           old = @saved.nil?
-          @saved ||= "pear"
+          (@saved ||= "pear")
           old ? "fresh" : nil
         end
 
