@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/assignment-writers/diagnostics"
 
 # Diagnosis reads a refused call and the facts, and rewrites Steep's words
 # only when the facts explain the refusal.
 class DiagnosisTest < Minitest::Test
+  include AssignmentWriters
+
   STEEP = Sigfactory::Diagnostic.new(
     path: "app/x.rb", line: 3, column: 4, severity: "error", id: "Ruby::UnresolvedOverloading",
     message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil
@@ -15,6 +18,25 @@ class DiagnosisTest < Minitest::Test
 
   def rewrite(method, receiver, *arguments)
     Sigfactory::Diagnosis.rewrite(STEEP, Sigfactory::Call.new(method: method, receiver: receiver, arguments: arguments), Shop.facts)
+  end
+
+  def test_an_assignment_names_the_bad_key_after_a_public_writer
+    [
+      ["Customer", "theme"],
+      ["Order", "line_items_attributes"],
+      ["Coupon", "issuing"]
+    ].each do |model, writer|
+      bad = keyword("unknown_key").with(at: [3, 28])
+      diagnostic = rewrite("update", "::#{model}", keyword(writer), bad)
+      assert_equal ["unknown_key", 3, 28], [diagnostic.name, diagnostic.line, diagnostic.column], writer
+      assert_equal STEEP, rewrite("new", "singleton(::#{model})", keyword(writer)), writer
+    end
+  end
+
+  def test_writers_do_not_supply_query_columns_or_private_setters
+    assert_equal "theme", rewrite("where", "singleton(::Customer)", keyword("theme")).name
+    assert_equal "theme", rewrite("update_columns", "::Customer", keyword("theme")).name
+    assert_equal "quantity_text", rewrite("update", "::LineItem", keyword("quantity_text")).name
   end
 
   def test_the_class_a_relation_a_proxy_and_a_record_all_name_the_model
