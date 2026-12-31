@@ -96,8 +96,9 @@ module Sigfactory
     # of a block hides the name.
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (untyped, Hash[untyped, untyped]) -> [Array[untyped], Array[untyped]]?
-    def self.writes_of(node, parents)
+    # @rbs scopes: Hash[untyped, Hash[Symbol, Array[untyped]]]?
+    #: (untyped, Hash[untyped, untyped], ?Hash[untyped, Hash[Symbol, Array[untyped]]]?) -> [Array[untyped], Array[untyped]]?
+    def self.writes_of(node, parents, scopes = nil)
       name = node.children[0]
       child = node
       scope = parents[node]
@@ -109,20 +110,25 @@ module Sigfactory
       end
       scope ||= child
       parameters = %i[def defs].include?(scope.type) ? named_parameters(scope.children[scope.type == :def ? 1 : 2], name) : [] #: Array[untyped]
-      [writes_in(scope, name), parameters]
+      return [writes_in(scope, name), parameters] unless scopes
+
+      # Group only the assignments. Block parameters can hide the same
+      # name at one use and leave it visible at another.
+      writes = (scopes[scope] ||= writes_in(scope).group_by { _1.children[0] })
+      [writes.fetch(name, []), parameters]
     end
 
     # @rbs scope: untyped
-    # @rbs name: Symbol
-    #: (untyped, Symbol) -> Array[untyped]
-    def self.writes_in(scope, name)
+    # @rbs name: Symbol?
+    #: (untyped, ?Symbol?) -> Array[untyped]
+    def self.writes_in(scope, name = nil)
       found = [] #: Array[untyped]
       stack = [scope] #: Array[untyped]
       until stack.empty?
         node = stack.pop
         next unless node.is_a?(::Parser::AST::Node)
 
-        found << node if node.type == :lvasgn && node.children[0] == name
+        found << node if node.type == :lvasgn && (!name || node.children[0] == name)
         next if !node.equal?(scope) && SCOPES.include?(node.type)
 
         stack.concat(node.children)

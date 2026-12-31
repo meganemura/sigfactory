@@ -36,6 +36,7 @@ module Sigfactory
     #   self.@with_fixes_supported: bool
     #   self.@untyped_answers_supported: bool
 
+    # @rbs @scope_writes: Hash[untyped, Hash[Symbol, Array[untyped]]]
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # The project of Steep that says what other overloads give. It keeps the
     # signatures it read, since most of them stay the same between two checks.
@@ -1949,6 +1950,9 @@ module Sigfactory
       reported = file.fetch("diagnostics").select { SEVERITIES.value?(_1["severity"]) && OtherOverloads::IDS.include?(_1["code"]) }
       return [] if reported.empty?
 
+      # Structurally equal scopes can have different source locations.
+      @scope_writes = {}
+      @scope_writes.compare_by_identity
       root, parents = tree(file.fetch("path"))
       blocks = nil #: Hash[[Integer, Integer], untyped]?
       reported.select do |one|
@@ -2080,6 +2084,11 @@ module Sigfactory
       return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
       return false if LOCAL_SCOPES.include?(node.type)
 
+      # Parentheses and begin/end around one expression give its result.
+      if result && %i[begin kwbegin].include?(node.type) && node.children.size == 1
+        return made_by_choice?(file, node.children.first, parents, seen, result: true)
+      end
+
       if %i[send csend].include?(node.type) && node.children.size > 2
         entry = entry_of(file, node) or return true
         types = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values]
@@ -2092,7 +2101,7 @@ module Sigfactory
           return true unless result && fixed_return?(entry)
         end
       end
-      if node.type == :lvar && (written = OtherOverloads.writes_of(node, parents))
+      if node.type == :lvar && (written = OtherOverloads.writes_of(node, parents, @scope_writes))
         writes, parameters = written
         # A local with one assignment carries the result of that expression.
         # Leave competing writes and parameter values to the second checker.
@@ -2100,12 +2109,22 @@ module Sigfactory
         return writes.any? { made_by_choice?(file, _1.children[1], parents, seen, result: single) }
       end
 
-      # A call in either arm can supply the result. Keep the full search
-      # in the condition and through locals shared between the arms.
-      if result && node.type == :if
+      # A branch or the right operand of && or || can supply the result.
+      # Keep the full search in the condition and through shared locals.
+      if result && %i[if and or].include?(node.type)
         return node.children.each_with_index.any? do |child, index|
           direct = index > 0 && %i[send csend].include?(child&.type)
           made_by_choice?(file, child, parents, seen, result: direct)
+        end
+      end
+
+      # Only the last child of a when (its body) or case (its else)
+      # supplies a result directly. Search every test in full.
+      if result && %i[case when].include?(node.type)
+        return node.children.each_with_index.any? do |child, index|
+          arm = node.type == :case && child&.type == :when
+          direct = index == node.children.size - 1 && %i[send csend].include?(child&.type)
+          made_by_choice?(file, child, parents, seen, result: arm || direct)
         end
       end
 
