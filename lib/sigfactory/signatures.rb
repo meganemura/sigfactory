@@ -9539,8 +9539,24 @@ module Sigfactory
         # signature writes in one piece keeps its overloads, with the
         # receiver read as the record. Any other takes anything.
         overloads = @skeleton.self_overloads(@model.name)
+        # An enum predicate that Rails supplies compares the stored value
+        # even before the first save. A method of the same name lower in
+        # the ancestor chain must not erase the predicate on a new record.
+        predicates = Set.new #: Set[String]
+        @model.enums.each do |enum|
+          next unless enum.instance_methods
+
+          enum.values.each do |value|
+            name = "#{Signatures.enum_method(enum, value)}?"
+            next unless @written.include?([@model.name, false, name])
+
+            predicates << name if record.include?("def #{name}: () -> bool")
+          end
+        end
         given = lines.filter_map { _1[DECLARED, 1] }.to_set
         @skeleton.self_results(@model.name).each do |raw, kind|
+          next if predicates.include?(raw)
+
           name = Signatures.method_name(raw)
           if kind.is_a?(String)
             lines << "def #{name}: #{kind}" if !@unsaved.key?(raw) && given.add?(name)

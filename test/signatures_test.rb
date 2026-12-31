@@ -589,6 +589,25 @@ class SignaturesTest < Minitest::Test
     refute_match(/^  def (torn|tap):/, unsaved)
   end
 
+  def test_a_module_below_the_enum_does_not_erase_a_new_records_predicate
+    method = Sigfactory::Facts::Method.new(name: "paid?", singleton: false, visibility: "public", parameters: [], attribute_writer: false)
+    namespaces = Shop.facts.namespaces.map do |row|
+      row.name == "Order::Printable" ? row.with(defined_methods: row.defined_methods + [method]) : row
+    end
+    facts = Shop.facts.with(namespaces:)
+    result = Sigfactory::Results::Decision.new(owner: "::Order::Printable", name: "paid?", singleton: false, type: "::Integer", reason: nil, pure: false)
+    decisions = Sigfactory::Results::Decisions.new(methods: [result], variables: [], parameters: [])
+    write = ->(rows) { Sigfactory::Signatures.of(rows, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs") }
+    text = write.call(facts)
+    assert_includes text, "  def paid?: () -> bool\n"
+    refute_match(/def paid\?:/, text[/^interface ::Order::_Unsaved\n.*?^end\n/m])
+
+    models = facts.models.map do |model|
+      model.name == "Order" ? model.with(replaced: model.replaced.merge("paid?" => "Order::Printable")) : model
+    end
+    assert_match(/def paid\?: .* -> untyped$/, write.call(facts.with(models:))[/^interface ::Order::_Unsaved\n.*?^end\n/m])
+  end
+
   # The checker reads a def's body as the code of a saved record, so its
   # type holds for one. A record from `new` answers the same def with
   # whatever a nil id gives, any number of calls away. The writer of a def

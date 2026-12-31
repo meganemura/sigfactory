@@ -1,0 +1,1 @@
+- `sigfactory check` now checks calls on an enum predicate such as `Order.new.paid?` even when an included module defines the same method below the enum in the lookup order.
