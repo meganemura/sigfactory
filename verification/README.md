@@ -48,6 +48,7 @@ The folders below hold research that no stage of the pipeline loads. What one of
 | [inference/](inference/FLOW.md) | Conditional propagation of types through blocks, locks, and memos |
 | [dispatch/](dispatch/actions) | Which paths reach a controller action of Writebook |
 | [research/](research) | The scripts behind two journal entries: [which Rails axiom moves a type](research/rails_axioms/README.md) and [the projection of slots under premises](research/slot_projection/README.md) |
+| [current_attributes/](current_attributes) | Lean proof and counterexample for `before_action`-guarded `CurrentAttributes` reads |
 
 `check.sh` fails when a folder of `verification/` has no row here.
 
