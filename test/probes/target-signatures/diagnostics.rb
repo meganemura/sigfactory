@@ -7,6 +7,12 @@ module TargetSignatures
   PATH = "types/more.rbs"
   TEXT = "class More\nend\n"
 
+  def self.replace_folder(dir)
+    path = File.join(dir, "types/tmp")
+    File.rename(path, File.join(dir, "old"))
+    File.write(path, "done")
+  end
+
   def self.during_load(project, &edit)
     target = project.instance_variable_get(:@steep).targets.first
     active = false

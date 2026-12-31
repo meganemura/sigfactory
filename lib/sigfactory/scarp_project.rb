@@ -1893,12 +1893,16 @@ module Sigfactory
 
           begin
             digest << path << "\0" << File.binread(File.join(@root, path)) << "\0"
-          rescue Errno::ENOENT
+          rescue SystemCallError
             # No stable key for this reading. Let Steep read the current files.
             return nil
           end
         end
       end
+      # Later targets may gain a signature while another target is read.
+      # Reject a changed listing rather than reusing an incomplete key.
+      return nil if @steep.targets.size > 1 && signatures != signature_paths
+
       digest.hexdigest
     end
 

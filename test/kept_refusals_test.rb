@@ -78,14 +78,14 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
-  def test_each_digest_scans_once_but_tracks_signatures_for_every_target
+  def test_each_digest_checks_the_listing_twice_across_three_targets
     app do |dir|
-      Probe.write(dir, "Steepfile", STEEPFILE + TargetSignatures::EXTRA)
+      Probe.write(dir, "Steepfile", STEEPFILE + TargetSignatures::EXTRA + "target :more do\n  check \"more\"\nend\n")
       project = Sigfactory::ScarpProject.new(dir)
       scans = []
       project.define_singleton_method(:signature_paths) { scans << true; super() }
       original = project.send(:around_the_texts)
-      assert_equal 1, scans.size
+      assert_equal 2, scans.size
 
       Probe.write(dir, "types/tool.rbs", "class Tool\nend\n")
       added = project.send(:around_the_texts)
@@ -95,7 +95,7 @@ class KeptRefusalsTest < Minitest::Test
       File.delete(File.join(dir, "types/tool.rbs"))
       Probe.write(dir, "sig/box.rbs", BOX)
       assert_equal original, project.send(:around_the_texts)
-      assert_equal 4, scans.size
+      assert_equal 8, scans.size
     end
   end
 
@@ -115,6 +115,24 @@ class KeptRefusalsTest < Minitest::Test
       absent = project.send(:around_the_texts)
       TargetSignatures.during_load(project) { Probe.write(dir, TargetSignatures::PATH, TargetSignatures::TEXT) }
       refute_equal absent, project.send(:around_the_texts)
+    end
+  end
+
+  def test_a_change_after_the_first_listing_invalidates_the_digest
+    app do |dir|
+      Probe.write(dir, "Steepfile", STEEPFILE + TargetSignatures::EXTRA)
+      project = Sigfactory::ScarpProject.new(dir)
+      edits = [
+        -> { Probe.write(dir, "types/tmp/more.rbs", TargetSignatures::TEXT) },
+        -> {},
+        -> { TargetSignatures.replace_folder(dir) }
+      ]
+      project.define_singleton_method(:signature_paths) do
+        super().tap { edits.shift&.call }
+      end
+      assert_nil project.send(:around_the_texts)
+      assert_nil project.send(:around_the_texts)
+      refute_nil project.send(:around_the_texts)
     end
   end
 

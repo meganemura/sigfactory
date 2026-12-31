@@ -1,1 +1,1 @@
-- With multiple Steepfile targets, checking whether a saved overload answer still applies now scans the project for signature paths once per cache key calculation.
+- With multiple Steepfile targets, checking a saved overload answer scans signature paths twice across all targets and skips the cache if the listing changes.
