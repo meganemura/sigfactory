@@ -65,3 +65,21 @@ raise in the replay. Among successful updates both queries cover 148
 observations and defer 15, with no observed misses. This measures how
 a premise propagates through the checker. It does not establish the
 premise for general programs.
+
+## Repeated writes
+
+The repeated theorem lifts preservation of a common state invariant to
+finite sequences of actions, stopping at the first error. The final
+read must satisfy its predicate in every state meeting the invariant.
+
+    bundle exec ruby verification/experiments/operator_results/scan.rb
+
+The scan groups instance variable writes by file, enclosing class or
+module body and variable name. At a4aaf949b, 19 of 29 operator writes
+add or subtract an integer literal inside a method with no explicit
+receiver. Six groups containing 13 of these steps have at least one
+other write, with every other write a plain integer literal assignment
+inside initialize. This only identifies candidates for an integer
+invariant. It cannot establish initialization order, resolve dynamic
+writes, or account for inheritance, reopened classes and changes of
+receiver inside blocks.

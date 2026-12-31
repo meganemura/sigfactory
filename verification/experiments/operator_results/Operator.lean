@@ -59,4 +59,24 @@ theorem safe {I : S → Prop} {L R W : V → Prop}
   simp only [assoc]
   exact both s hs
 
+-- Stop at the first error. Successful operations may be interleaved
+-- arbitrarily provided each satisfies the same invariant.
+def sequence (read : S → V) : List (Action S V E) → Action S V E
+  | [] => fun s => (.ok (read s), s)
+  | a :: rest => bind a (fun _ => sequence read rest)
+
+theorem repeated {I : S → Prop} {W : V → Prop} {read : S → V}
+    (actions : List (Action S V E))
+    (initial : ∀ s, I s → W (read s))
+    (each : ∀ a ∈ actions, spec I (fun _ _ => True) a) :
+    spec I (fun v t => W v ∧ read t = v) (sequence read actions) := by
+  induction actions with
+  | nil =>
+    intro s hs
+    simp [sequence, hs, initial s hs]
+  | cons a rest ih =>
+    apply chain (each a (by simp))
+    intro _ t ht _
+    exact ih (fun b hb => each b (by simp [hb])) t ht
+
 end OperatorResults
