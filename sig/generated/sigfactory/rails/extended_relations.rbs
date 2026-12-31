@@ -23,6 +23,10 @@ module Sigfactory
 
     @collections: Hash[String, Array[[ Facts::Model, Facts::Association ]]]
 
+    @outside: Hash[String, Facts::Outside]
+
+    @namespaces: Hash[String, Facts::Namespace]
+
     @facts: Facts
 
     # @rbs facts: Facts

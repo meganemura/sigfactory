@@ -19,6 +19,8 @@ module Sigfactory
     HELD = "grouped proxy" #: String
 
     # @rbs @facts: Facts
+    # @rbs @namespaces: Hash[String, Facts::Namespace]
+    # @rbs @outside: Hash[String, Facts::Outside]
     # @rbs @collections: Hash[String, Array[[Facts::Model, Facts::Association]]]
     # @rbs @scopes: Hash[String, bool]
     # @rbs @alls: Hash[String, bool]
@@ -27,6 +29,10 @@ module Sigfactory
     # @rbs facts: Facts
     def initialize(facts) #: void
       @facts = facts
+      # A model and its siblings often extend the same modules. Keep the
+      # first match for each name, as Facts#namespace and Array#find do.
+      @namespaces = facts.namespaces.reverse.to_h { [_1.name, _1] }
+      @outside = (facts.outside || []).reverse.to_h { [_1.namespace.name, _1] }
       # Keep every owner, including multiple collections of the same model.
       # A collection with no known target cannot match a model name.
       @collections = {} #: Hash[String, Array[[Facts::Model, Facts::Association]]]
@@ -104,7 +110,7 @@ module Sigfactory
           next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
 
           association.extensions.any? do |name|
-            extension = @facts.namespace(name)
+            extension = @namespaces.fetch(name, nil)
             next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
 
             extension.defined_methods.any? { _1.singleton || replaced.include?(_1.name) }
@@ -129,10 +135,10 @@ module Sigfactory
       @alls.fetch(model.name) do
         # The model and its superclasses the facts hold, nearest first; each
         # walks the ones it appends.
-        chain = [@facts.namespace(model.name)].compact
+        chain = [@namespaces.fetch(model.name, nil)].compact
         chain.each do |namespace|
           parent = namespace.superclass&.delete_prefix("::")
-          found = parent && @facts.namespace(parent)
+          found = parent && @namespaces.fetch(parent, nil)
           chain << found if found && !chain.include?(found)
         end
         @alls[model.name] = chain.any? do |namespace|
@@ -147,10 +153,10 @@ module Sigfactory
     # @rbs names: Array[String]
     #: (Array[String]) -> Array[Facts::Namespace]
     def mixed(names)
-      found = names.filter_map { @facts.namespace(_1) }
+      found = names.filter_map { @namespaces.fetch(_1, nil) }
       found.each do |mod|
         (mod.prepends + mod.includes).each do |name|
-          inner = @facts.namespace(name)
+          inner = @namespaces.fetch(name, nil)
           found << inner if inner && !found.include?(inner)
         end
       end
@@ -167,7 +173,7 @@ module Sigfactory
     # @rbs singleton: bool
     #: (Facts::Namespace, bool) -> bool
     def writes_all?(namespace, singleton)
-      outside = (@facts.outside || []).find { _1.namespace.name == namespace.name }
+      outside = @outside.fetch(namespace.name, nil)
       written = outside ? outside.app_methods : namespace.defined_methods.reject { namespace.gem_method?(_1) }
       written.any? { _1.singleton == singleton && _1.name == "all" }
     end

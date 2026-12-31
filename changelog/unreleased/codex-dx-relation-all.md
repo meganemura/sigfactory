@@ -1,0 +1,1 @@
+- Rails checks look up shared modules by name when deciding whether a model overrides `all` or extends an association.
