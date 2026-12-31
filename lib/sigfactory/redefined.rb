@@ -575,21 +575,11 @@ module Sigfactory
         found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false, own:, listed:).reject { places.include?([_1.path, _1.offset]) })
         named = prepended(found, prepends, hierarchy)
       end
-      # The walk can find aliases and installed methods that are not def
-      # nodes. A method lookup through one of them may give a symbol.
-      overrides = Set.new #: Set[[String, String]]
-      named.each do |definition|
-        next if definition.def || definition.singleton == false
-
-        owners = definition.owners or next
-
-        BlockSymbols::OBJECTS.each do |lookup|
-          next unless ClosedWorld.hits?(definition, lookup.to_s)
-
-          owners.each { |owner| overrides << [owner, lookup.to_s] }
-        end
+      # A replacement can return a symbol instead of a method object.
+      overrides = named.select do |entry|
+        !entry.def && entry.singleton && entry.owners && entry.names && BlockSymbols::OBJECTS.any? { entry.names == [_1.to_s] }
       end
-      unless overrides.empty?
+      unless overrides.empty? || (installers = lookup_installers(trees, named, overrides)).empty?
         trees.each do |path, tree|
           Trees.nodes(tree).each do |node|
             next unless node.is_a?(Prism::StatementsNode)
@@ -598,7 +588,7 @@ module Sigfactory
               next unless call.is_a?(Prism::CallNode) && call.name == :call
 
               previous = node.body[index - 1] if index.positive?
-              replacement = lookup_installation(path, call, previous, hierarchy, overrides)
+              replacement = lookup_installation(path, call, previous, hierarchy, installers)
               named << replacement if replacement
             end
           end
@@ -607,10 +597,55 @@ module Sigfactory
       [named, aliases, wild]
     end
 
+    # Only a body that returns the literal symbol tells us which side
+    # receives the definition. An alias may copy such a body by name.
+    #: (Array[[String, Prism::Node]], Array[Definition], Array[Definition]) -> Array[[Definition, bool]]
+    def self.lookup_installers(trees, named, overrides)
+      bodies = {} #: Hash[[String, Integer], bool]
+      copies = {} #: Hash[[String, Integer], String]
+      trees.each do |path, tree|
+        Trees.nodes(tree).each do |node|
+          next unless node.is_a?(Prism::AliasMethodNode) || node.is_a?(Prism::CallNode) || node.is_a?(Prism::DefNode)
+
+          key = [path, node.location.start_offset] #: [String, Integer]
+          case node
+          when Prism::AliasMethodNode
+            copies[key] = literal_name(node.old_name).to_s
+          when Prism::CallNode, Prism::DefNode
+            if node.is_a?(Prism::CallNode) && node.name == :alias_method
+              copies[key] = literal_name(node.arguments&.arguments&.last).to_s
+            end
+            body = if node.is_a?(Prism::DefNode) then node.body
+                   elsif (block = node.block).is_a?(Prism::BlockNode) then block.body
+                   end
+            next unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+            value = body.body.first
+            next unless value.is_a?(Prism::SymbolNode) && %w[define_method define_singleton_method].include?(value.unescaped)
+
+            bodies[key] = value.unescaped == "define_singleton_method"
+          end
+        end
+      end
+      overrides.filter_map do |entry|
+        next if named.any? { !_1.equal?(entry) && _1.singleton && _1.owners == entry.owners && _1.names == entry.names }
+
+        key = [entry.path, entry.offset] #: [String, Integer]
+        if COPIES.include?(entry.label) && (old = copies[key])
+          sources = named.select { _1.path == entry.path && _1.offset < entry.offset && _1.owners == entry.owners && _1.singleton && _1.names == [old] }
+          next unless sources.one?
+
+          source = sources.fetch(0)
+          key = [source.path, source.offset]
+        end
+        [entry, bodies.fetch(key)] if bodies.key?(key)
+      end
+    end
+
     # A symbol's proc can install a method with call(Box, :name, body).
     # Keep the target and name from that call. The lookup alone says
     # nothing about unrelated methods or a block that only maps a list.
-    #: (String, Prism::CallNode, Prism::Node?, Hierarchy, Set[[String, String]]) -> Definition?
+    #: (String, Prism::CallNode, Prism::Node?, Hierarchy, Array[[Definition, bool]]) -> Definition?
     def self.lookup_installation(path, call, previous, hierarchy, overrides)
       arguments = call.arguments&.arguments
       return unless arguments && arguments.size == 3
@@ -627,7 +662,11 @@ module Sigfactory
       return unless lookup.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(lookup.name)
 
       receiver = Outline.written(lookup.receiver) or return
-      return unless overrides.include?([receiver.delete_prefix("::"), lookup.name.to_s])
+      install = overrides.find do |entry, _|
+        entry.names == [lookup.name.to_s] && entry.owners == [receiver.delete_prefix("::")] &&
+          (entry.path != path || entry.offset < lookup.location.start_offset)
+      end
+      return unless install
 
       [receiver, target].each do |written|
         next if written.start_with?("::")
@@ -636,7 +675,7 @@ module Sigfactory
         return if hierarchy.assigned?(head) || hierarchy.ending(head).any? { _1 != head }
       end
       Definition.new(path:, offset: call.location.start_offset, line: call.location.start_line,
-                     owners: [target.delete_prefix("::")], singleton: nil, names: [name.to_s],
+                     owners: [target.delete_prefix("::")], singleton: install.last, names: [name.to_s],
                      label: "a proc from a replaced method lookup", settled: false, def: false)
     end
 

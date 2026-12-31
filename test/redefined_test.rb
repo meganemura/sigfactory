@@ -49,9 +49,8 @@ class RedefinedTest < Minitest::Test
   end
 
   def test_an_installed_lookup_in_another_file_can_change_one_method
-    ["target = :method; define_singleton_method(target) { |key| :define_method }",
-     'class_eval("def self.method(key); :define_method; end")',
-     "class << self; undef method; def method_missing(name, *args) = :define_method; end"].each do |code|
+    ["define_singleton_method(:method) { |key| :define_method }",
+     "class << self; define_method(:method) { |key| :define_method }; end"].each do |code|
       text = "class Handler; #{code}; end"
       use = "action = Handler.method(:log).to_proc; action.call(Basket, :fruit_pear, proc { 1 })"
       files = { "handler.rb" => text, "apply.rb" => use }

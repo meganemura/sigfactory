@@ -382,11 +382,16 @@ module Sigfactory
     # : (Hash[String, String], ?loose: Set[String]?) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String], ?loose: Set[String]?) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
+    # Only a body that returns the literal symbol tells us which side
+    # receives the definition. An alias may copy such a body by name.
+    # : (Array[[String, Prism::Node]], Array[Definition], Array[Definition]) -> Array[[Definition, bool]]
+    def self.lookup_installers: (Array[[ String, Prism::Node ]], Array[Definition], Array[Definition]) -> Array[[ Definition, bool ]]
+
     # A symbol's proc can install a method with call(Box, :name, body).
     # Keep the target and name from that call. The lookup alone says
     # nothing about unrelated methods or a block that only maps a list.
-    # : (String, Prism::CallNode, Prism::Node?, Hierarchy, Set[[String, String]]) -> Definition?
-    def self.lookup_installation: (String, Prism::CallNode, Prism::Node?, Hierarchy, Set[[ String, String ]]) -> Definition?
+    # : (String, Prism::CallNode, Prism::Node?, Hierarchy, Array[[Definition, bool]]) -> Definition?
+    def self.lookup_installation: (String, Prism::CallNode, Prism::Node?, Hierarchy, Array[[ Definition, bool ]]) -> Definition?
 
     # Whether a definition stands for a block or a module that the code is
     # handed. Each block and each module of the texts counts by itself, a

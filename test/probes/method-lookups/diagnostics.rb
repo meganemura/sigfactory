@@ -62,4 +62,67 @@ module MethodLookups
       assert_equal 0, lookup_installations((lines + [calls]).join("\n"))
     end
   end
+
+  def test_the_named_method_on_the_other_side_keeps_its_type
+    source = <<~RUBY
+      class Q; def get = 1; end
+      class Box; def self.log(*) = 0; end
+      class Box; define_singleton_method(:method) { |key| :define_singleton_method }; end
+      Box.method(:log).to_proc.call(Q, :get, proc { "pear" })
+      Q.new.get.upcase
+      1.upcase
+    RUBY
+    definitions = Sigfactory::Redefined.definitions({ "lib/box.rb" => source })
+    changes = definitions.select { _1.names == ["get"] && !_1.def }
+    assert_equal [true], changes.map(&:singleton)
+    local = source.sub("Box.method", "action = Box.method").sub(".to_proc.call", ".to_proc; action.call")
+    entries = Sigfactory::Redefined.definitions({ "lib/box.rb" => local })
+    assert_equal [true], entries.select { _1.names == ["get"] && !_1.def }.map(&:singleton)
+    double = source.sub("Box.method", "class Box; define_singleton_method(:method) { |key| :define_method }; end\nBox.method")
+    assert_equal 0, lookup_installations(double)
+    lines = source.sub(":define_singleton_method", ":define_method").lines
+    lines[2], lines[3] = lines[3], lines[2]
+    assert_equal 0, lookup_installations(lines.join)
+    assert_equal 0, lookup_installations(source.sub(":define_singleton_method", "public_method(key)"))
+  end
+
+  def test_registering_a_callback_does_not_replace_the_named_method
+    text = <<~RUBY
+      class Order
+        def total = 1
+      end
+      class Registry
+        @events = []
+        EVENTS = %i[register observe]
+        EVENTS.each do |event|
+          define_singleton_method(event) { |model, field, handler| @events << [event, model, field, handler] }
+        end
+      end
+      callback = Registry.method(:register).to_proc
+      callback.call(Order, :total, proc { |value| value.to_s })
+      Order.new.total.upcase
+      1.upcase
+    RUBY
+    assert_equal :upcase, assert_raises(NoMethodError) { Module.new.module_eval(text) }.name
+    assert_equal 0, lookup_installations(text)
+    helper = text.sub(/EVENTS = .*?EVENTS.each/m, "def self.register(*args) = @events << args; def self.events = %i[start stop]; events.each")
+    assert_equal 0, lookup_installations(helper)
+    direct = text.sub("callback = ", "").sub(/\.to_proc\s+callback\.call/, ".to_proc.call")
+    assert_equal 0, lookup_installations(direct)
+  end
+
+  def test_a_literal_event_list_and_a_constant_pick_the_same_methods
+    ["EVENTS = %i[register observe]; EVENTS", "%i[register observe]"].each do |events|
+      source = <<~RUBY
+        class Order; def total = 1; end
+        class Registry
+          #{events}.each { |event| define_singleton_method(event) { |*args| args } }
+        end
+        Registry.method(:register).to_proc.call(Order, :total, proc { 0 })
+        Order.new.total.upcase
+        1.upcase
+      RUBY
+      assert_equal 0, lookup_installations(source)
+    end
+  end
 end
