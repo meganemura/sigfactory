@@ -43,6 +43,24 @@ theorem assignment (op logical : Bool) (child parentChild : Slot)
       | true => simp [h, fallback rfl h rfl]
     · simp [h]
 
+-- A target starts with only a name. Ordinary assignment appends a node.
+-- Logical assignment keeps the expression on the parent. An operator
+-- assignment has a symbol in slot two and is itself the expression.
+inductive Form where
+  | target
+  | ordinary
+  | logicalTarget
+  | operatorWrite
+
+def fromForm : Form → Slot
+  | .target => select false false nilValue nilValue
+  | .ordinary => select false false ast nilValue
+  | .logicalTarget => select false true nilValue ast
+  | .operatorWrite => select true false otherTruthy nilValue
+
+theorem forms (f : Form) : safe (fromForm f) := by
+  cases f <;> simp [safe, fromForm, select]
+
 example : ¬ safe (select false false otherTruthy nilValue) := by
   simp [safe, select]
 

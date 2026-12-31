@@ -40,5 +40,17 @@ Run from the repository root.
 
 ```sh
 (cd verification/lean && lean -E hasSorry ../experiments/write_shapes/Shapes.lean)
+bundle exec ruby verification/experiments/write_shapes/layouts.rb
 bundle exec ruby verification/experiments/write_shapes/measure.rb
 ```
+
+## Builder assumptions
+
+In the default parser builder, assignable changes the tag of an identifier
+or instance variable to a target tag. Assign appends the right side.
+The op_assign builder places the right side second for logical assignments
+and third after an operator symbol for other compound assignments. The
+`forms` theorem checks these layouts assuming a one-name target and a node
+right side. AST::Node freezes its children array and itself on construction.
+This accounts for stable reads under the standard accessors. The argument
+does not establish that every parser or custom builder uses these layouts.
