@@ -1248,7 +1248,10 @@ module Sigfactory
         when Prism::SplatNode
           list = argument.expression
           list.is_a?(Prism::ArrayNode) && list.elements.any? { supplied?(_1) }
-        when Prism::KeywordHashNode then argument.elements.any?(Prism::AssocNode)
+        when Prism::KeywordHashNode then argument.elements.any? { supplied?(_1) }
+        when Prism::AssocSplatNode
+          hash = argument.value
+          hash.is_a?(Prism::HashNode) && hash.elements.any? { supplied?(_1) }
         when Prism::ForwardingArgumentsNode then false
         else true
         end

@@ -110,10 +110,10 @@ class LiteralConstantsTest < Minitest::Test
 
   def test_a_splat_can_leave_a_call_without_the_argument_that_made_it_a_hash_at_boot
     ["[1].index_with", "{}.transform_keys"].each do |call|
-      ["", "(*args)", "(**options)", "(*[*args])", "(*[{}].take(rand(2)))"].each do |args|
+      ["", "(*args)", "(**options)", "(**{})", "(**{**options})", "(*[*args])", "(*[{}].take(rand(2)))"].each do |args|
         assert_nil held(call + args, "Hash"), call + args
       end
-      ["({})", "(a: 1)", "(*[{}])", " { 1 }"].each do |args|
+      ["({})", "(a: 1)", "(**{a: 1})", "(**{**{a: 1}})", "(*[{}])", " { 1 }"].each do |args|
         assert_equal "::Hash[untyped, untyped]", held(call + args, "Hash"), call + args
       end
     end
