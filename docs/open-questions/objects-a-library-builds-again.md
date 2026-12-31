@@ -38,6 +38,17 @@ The other 4 are parameters of a block.
 Some of the 12 that pass an argument pass a value the text does not show to be a field of the original object.
 The value is another parameter, or a value built from one.
 
+The four applications measured for this question were read from source on the same day, without a boot.
+Each of the four sets `config.filter_parameters`.
+Their source writes 3 calls of `ParameterFilter#filter` or `ParameterFilter#call`.
+1 of those calls passes a Hash literal, 1 passes request parameters or `params`, and 1 passes neither.
+None of the four defines a class whose written superclass name ends in `Parameters`.
+None of the four mentions `Diff::LCS`.
+
+On the installed Action Dispatch 8.1.4.1, `filtered_parameters` calls `parameter_filter.filter(parameters)`.
+`ActiveSupport::ParameterFilter#filter` calls `call` when filters are present, and `call` does `params.class.new` with no arguments.
+Two of the four locks name an Active Support revision from the Rails git source, and that revision was not read.
+
 ## What would settle it
 
 A reading of the loaded libraries for `x.class.new` and `x.class.allocate`, with the methods that reach them, as `NameDefiners` reads the ones that define a method by a name.
