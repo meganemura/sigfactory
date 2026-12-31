@@ -62,3 +62,17 @@ compact = sample.sub(/    def step3.*?    def step1; .*?; end/m, <<~RUBY.chomp)
   end
 RUBY
 CASES << ["one-swap", compact, expression]
+
+%i[method public_method].each do |lookup|
+  %i[class_eval instance_eval module_eval].each do |runner|
+    code = sample.gsub(":alias_method)", ":#{lookup})")
+                 .sub("c(:z, :instance_eval)", "HANDLE = c(:#{runner})")
+                 .sub("Bridge.new.z(x)", "Bridge::HANDLE.call(x)")
+    CASES << ["lookup-#{lookup}-#{runner}", code, expression]
+  end
+  handle = compact.gsub(":alias_method)", ":#{lookup})")
+                  .sub("c(:z, :instance_eval)", "HANDLE = c(:class_eval)")
+                  .sub("Bridge.new.z(x)", "Bridge::HANDLE.call(x)")
+  CASES << ["one-swap-#{lookup}", handle, expression]
+  CASES << ["rebound-#{lookup}", handle.sub("HANDLE.call(x)", "HANDLE.unbind.bind_call(Q, x)"), expression]
+end

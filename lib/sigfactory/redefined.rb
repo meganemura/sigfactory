@@ -3355,7 +3355,12 @@ end
             # instance_method can also pass its result to another receiver.
             if original == Redefined::WILD && aliased && arguments.all? { Redefined.literal_name(_1) }
               first = Redefined.literal_name(arguments.first)
-              if first == :instance_method || first == :public_instance_method
+              # A one-argument call can obtain a Method of a runner.
+              # As with a direct lookup, it may run later on any owner.
+              if arguments.one? && first && (Redefined.runs?(first.to_s) || @code.include?(first))
+                owners = nil
+                @pairs << [nil, nil, place(node)] if first == :alias_method
+              elsif first == :instance_method || first == :public_instance_method
                 owners = nil
               elsif arguments.size == 2 || (arguments.size == 3 && first == :alias_method)
                 @pairs << [names(arguments[-2], scope), names(arguments.last, scope), place(node)]
