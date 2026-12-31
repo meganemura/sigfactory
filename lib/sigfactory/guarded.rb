@@ -2119,8 +2119,8 @@ module Sigfactory
         cleanup = node.ensure_clause&.statements
         return false unless cleanup && cleanup.body.size == 1
 
-        call = cleanup.body.first
-        return false unless call.is_a?(Prism::CallNode) && ours?(call.receiver) && !call.safe_navigation? && !call.arguments && !call.block
+        call = ungroup(cleanup.body.first)
+        return false unless call.is_a?(Prism::CallNode) && ours?(ungroup(call.receiver)) && !call.safe_navigation? && !call.arguments && !call.block
 
         last = ungroup(statements.body.first)
         if last.is_a?(Prism::ReturnNode)
