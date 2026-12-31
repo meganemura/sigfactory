@@ -15,7 +15,9 @@ class WorkspaceTest < Minitest::Test
         signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
         files.map { |file| signatures.fetch(file).lines.find { _1.include?("def headers:") }.strip }
       end
-      assert_equal ["def headers: () -> ::Rack::Headers"] * 2, headers.call("")
+      ["", "get root_path, headers: {}", "class Other < Hash; def self.new(*) = 42; end"].each do |source|
+        assert_equal ["def headers: () -> ::Rack::Headers"] * 2, headers.call(source), source
+      end
       [
         "class Rack::Headers; def self.new(*) = {}; end",
         "class ActionDispatch::Response::Headers; def self.new(*) = {}; end",
