@@ -1,0 +1,1 @@
+- With a scarp that supports it, `SIGFACTORY_SCARP_FLAGS=--past-nil` lets `sigfactory check` report a misspelled call after a possible nil error while keeping the original finding.
