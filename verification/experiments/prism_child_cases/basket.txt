@@ -1,0 +1,43 @@
+module Shop
+  class Basket < Base
+    def add(item, price = 1.5, *extras, tax:, gift: false, **opts, &block)
+      @price = price
+      @price ||= price
+      @price &&= price
+      @price += price
+      price ||= 1
+      price &&= 2
+      price += 1
+      item.cost += tax
+      item.cost ||= 0
+      extras[0] += 1
+      extras[0] ||= 1
+      (a, b), @first, extras[1] = extras
+      head, = extras
+      case item
+      when String then return true
+      else
+        yield self unless defined?(sale)
+      end
+      while (a && b) || gift
+        break if ready
+      end
+      until ready
+        next
+      end
+      labels = { source: __FILE__, line: __LINE__, key: :"item_#{price}" }
+      log(labels, amount: price, &block)
+      (1..5).map { |i; local| local = i }
+      extras.map { _1 }
+      ->(x) { /#{x}/.match?(name) }
+      [$1, $&]
+      super(item)
+    ensure
+      finish
+    end
+    def run(...)
+      forward(...)
+      super
+    end
+  end
+end
