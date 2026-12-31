@@ -64,4 +64,67 @@ theorem boolean_result (t : Trace) (h : valid t) :
   rw [exact_trace t h]
   cases value t <;> simp [accepts]
 
+-- Each occurrence has its own upper bound on normal results.
+inductive Plan where
+  | leaf (allowed : List V)
+  | branch (isAnd : Bool) (lhs rhs : Plan)
+
+inductive Fits : Plan → Trace → Prop where
+  | leaf {vs v} : v ∈ vs → Fits (.leaf vs) (.result v)
+  | stop {op l r a} : Fits l a → truth (value a) ≠ op →
+      Fits (.branch op l r) (.stop op a)
+  | next {op l r a b} : Fits l a → truth (value a) = op → Fits r b →
+      Fits (.branch op l r) (.next op a b)
+
+def possible : Plan → List V
+  | .leaf vs => vs
+  | .branch op l r =>
+    let xs := possible l
+    xs.filter (fun v => truth v != op) ++
+      (if xs.any (fun v => truth v == op) then possible r else [])
+
+theorem possible_iff (p : Plan) (v : V) :
+    v ∈ possible p ↔ ∃ t, Fits p t ∧ value t = v := by
+  induction p generalizing v with
+  | leaf vs =>
+    constructor
+    · exact fun h => ⟨.result v, .leaf h, rfl⟩
+    · rintro ⟨t, h, rfl⟩
+      cases h with
+      | leaf hv => exact hv
+  | branch op l r il ir =>
+    simp only [possible, List.mem_append, List.mem_filter, bne_iff_ne]
+    constructor
+    · rintro (⟨hv, hs⟩ | hr)
+      · obtain ⟨a, ha, rfl⟩ := (il v).mp hv
+        exact ⟨.stop op a, .stop ha hs, rfl⟩
+      · split at hr
+        · rename_i h
+          obtain ⟨w, hw, he⟩ := List.any_eq_true.mp h
+          obtain ⟨a, ha, rfl⟩ := (il w).mp hw
+          obtain ⟨b, hb, rfl⟩ := (ir v).mp hr
+          exact ⟨.next op a b, .next ha (eq_of_beq he) hb, rfl⟩
+        · simp at hr
+    · rintro ⟨t, h, rfl⟩
+      cases h with
+      | stop ha hs => exact .inl ⟨(il _).mpr ⟨_, ha, rfl⟩, hs⟩
+      | next ha he hb =>
+        right
+        have go : (possible l).any (fun w => truth w == op) = true :=
+          List.any_eq_true.mpr ⟨_, (il _).mpr ⟨_, ha, rfl⟩, beq_iff_eq.mpr he⟩
+        simp only [go, ↓reduceIte]
+        exact (ir _).mpr ⟨_, hb, rfl⟩
+
+theorem all_boolean (p : Plan) :
+    (possible p).all (accepts ⟨true, true⟩) = true ↔
+      ∀ t, Fits p t → value t = .falseV ∨ value t = .trueV := by
+  rw [List.all_eq_true]
+  constructor
+  · intro h t ht
+    have ok := h (value t) ((possible_iff p _).mpr ⟨t, ht, rfl⟩)
+    cases eq : value t <;> simp [eq, accepts] at ok ⊢
+  · intro all v hv
+    obtain ⟨t, ht, rfl⟩ := (possible_iff p v).mp hv
+    rcases all t ht with h | h <;> simp [h, accepts]
+
 end Demand
