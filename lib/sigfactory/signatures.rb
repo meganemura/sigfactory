@@ -7,6 +7,7 @@ require_relative "doubts/captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"
+require_relative "every_answer"
 require_relative "rails/extended_relations"
 require_relative "facts"
 require_relative "checker/rake_files"
@@ -8831,7 +8832,6 @@ module Sigfactory
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever
     # body answers there was read for the answer, a library's as the app's.
-    # Only the rounds read it, as they do for a value with no type.
     # @rbs text: String
     # @rbs answers: Hash[String, String]
     #: (String, Hash[String, String]) -> String
@@ -8839,7 +8839,51 @@ module Sigfactory
       return text if answers.empty?
 
       names = Regexp.union(answers.keys).source
-      text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: .*[)}] -> )untyped$/) { "#{$1}#{answers.fetch($2.to_s)}" }
+      owners = [] #: Array[String]
+      # An answer for the app does not cover the library bodies left apart
+      # by EveryAnswer, or an interface that states what a caller needs.
+      scope = /^[ \t]*(?:(class|module|interface) ([:\w]+)|end$)/
+      method = /^([ \t]*(?:%a\{[^}]*\}[ \t]+)*def (?:self\??\.)?`?(#{names})`?: )(\([^)\n]*\))((?: \?\{[^}\n]*\})? -> )untyped$(?!\n[ \t]*\|)/
+      text.gsub(Regexp.union(scope, method)) do |whole|
+        if $1
+          path = $2.to_s
+          path = "#{owners.last}::#{path}" unless path.start_with?("::") || owners.empty?
+          owners << ($1 == "interface" ? "" : path.delete_prefix("::"))
+          next whole
+        elsif !$3
+          owners.pop
+          next whole
+        end
+        owner = owners.last
+        next whole if owner && (owner.empty? || EveryAnswer::APART.values.any? { _1.match?(owner) })
+
+        prefix = $3.to_s
+        name = $4.to_s
+        params = $5.to_s
+        suffix = $6.to_s
+        case EveryAnswer::NAMES[name]
+        when 0 then params == "()" ? "#{prefix}#{params}#{suffix}#{answers.fetch(name)}" : whole
+        when 1
+          single = params != "()" && !params.include?(",") && !params.include?("*") && !params.include?("?") && !params.match?(/(?<!:):(?!:)/)
+          single ? "#{prefix}#{params}#{suffix}#{answers.fetch(name)}" : whole
+        else whole
+        end
+      end
+    end
+
+    # Applies `answering` to every generated file except `_needs.rbs`,
+    # whose interface methods stay `untyped` as claims on callers alone.
+    # Nullable answers (such as `bool?` for `==` when one class in the process
+    # can return nil) stay out of the final files so callers expecting `bool`
+    # from a class that never returns nil are not refused.
+    # @rbs files: Hash[String, String]
+    # @rbs answers: Hash[String, String]
+    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.answering_files(files, answers)
+      kept = answers.reject { |_, type| type.end_with?("?") }
+      return files if kept.empty?
+
+      files.to_h { |path, text| [path, path == NEEDS_PATH ? text : answering(text, kept)] }
     end
 
     # The model and the name of each reader that has_rich_text made.

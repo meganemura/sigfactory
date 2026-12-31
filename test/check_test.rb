@@ -12,6 +12,19 @@ class CheckTest < Minitest::Test
     end
   RBS
 
+  def test_a_public_writer_does_not_take_the_blame_for_another_keyword
+    found = Probe.check(<<~RUBY, rbs: PROBE_RBS)
+      class Probe
+        def run(customer, order)
+          customer.update(theme: "dark")
+          customer.update(theme: "dark", nme: "Ada")
+          customer.update(theme: "dark", name: 1)
+        end
+      end
+    RUBY
+    assert_equal [[4, "nme", "name"], [5, "name", nil]], found.map { [_1.line, _1.name, _1.suggestion] }
+  end
+
   # A missing row is nil. With a count the array can be empty, but its
   # elements are always records, even after a scope or an association.
   def test_finders_follow_the_model_across_query_receivers
