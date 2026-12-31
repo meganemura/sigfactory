@@ -225,17 +225,17 @@ class WideArgumentsTest < Minitest::Test
     child = parent.with(name: "Member", generated_methods: [writer])
     namespace = facts.namespace("Customer")
     input = facts.with(models: [parent, child], namespaces: [namespace, namespace.with(name: "Member", superclass: "Customer")])
-    ['name: "Member", ', 'name: "Customer", ', ''].each do |prefix|
+    ['name: "Member", ', 'name: "Mem" + "ber", ', ''].each do |prefix|
       text = "attrs = { #{prefix}hue: 'red' }\nCustomer.new(attrs)\n"
       argument = Sigfactory::Argument.new(nil, nil, "::Hash[::Symbol, ::String]", [2, 13], [2, 13], [])
       call = Sigfactory::Call.new("new", "singleton(::Customer)", [argument])
       row = Sigfactory::Diagnostic.new("app/x.rb", 2, 9, "error", "Ruby::UnresolvedOverloading", "refused", nil, nil, nil, nil, nil)
-      kept = Sigfactory::WideArguments.new(input) { text }.settle(row, call)
-      if prefix.include?("Member")
-        assert_nil kept
-      else
-        assert_equal "hue", Sigfactory::Diagnosis.rewrite(*kept, input).name
-      end
+      assert_nil Sigfactory::WideArguments.new(input) { text }.settle(row, call)
+
+      update = text.sub("Customer.new", "item.update!")
+      record = call.with(method: "update!", receiver: "::Customer")
+      kept = Sigfactory::WideArguments.new(input) { update }.settle(row, record)
+      assert_equal "hue", Sigfactory::Diagnosis.rewrite(*kept, input).name
     end
   end
 

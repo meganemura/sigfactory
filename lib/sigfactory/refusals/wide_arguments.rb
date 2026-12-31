@@ -209,18 +209,14 @@ module Sigfactory
       shown = shown([*path, *[(_ = node).arguments, written]], node)
       return same if shown.shared
 
-      # A constructor may dispatch to a subclass named in an attribute.
-      # The inheritance column need not be called type.
+      # A constructor can select a subclass through a scope or a default
+      # as well as the hash. Preserve the existing allowance for plain
+      # keys on those subclasses, but not on an update of a known record.
       if %w[new build create create!].include?(call.method) && (base = Diagnosis.receiver_of(call.receiver, @facts)&.first)
-        shown.keys.each do |key, item|
-          next unless base.attributes.any? { _1.name == key }
+        @facts.models.each do |child|
+          next unless child.name != base.name && child.table == base.table && kin?(child.name, base.name)
 
-          item.names.each do |name|
-            child = @facts.model(name)
-            next unless child && child.table == base.table && kin?(name, base.name)
-
-            writers(child).each { |writer| taken[writer] ||= "untyped" if writer.match?(/\A\w+\z/) }
-          end
+          writers(child).each { |writer| taken[writer] ||= "untyped" if writer.match?(/\A\w+\z/) }
         end
       end
       wrong = shown.keys.select { |name, one| (accepted = taken[name]).nil? || !holds?(one, accepted) }
