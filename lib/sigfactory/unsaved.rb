@@ -306,6 +306,9 @@ module Sigfactory
         # A method installed by a sibling block can run that very block.
         name = call.name.to_s
         place = defined[name] or return false
+        # A missing send can route back to the sibling through an app hook.
+        return false if defined.key?("method_missing")
+
         target = def_at(place.path, place.line, name) or return false
         simple_path?(target, defined)
       end
