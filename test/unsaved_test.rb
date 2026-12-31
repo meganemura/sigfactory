@@ -11,7 +11,7 @@ require "sigfactory/unsaved"
 class UnsavedTest < Minitest::Test
   def test_forwarding_a_sibling_keeps_the_call_it_makes
     path = "fruit.rb"
-    %w[instance_exec(&guard) instance_eval(&guard) guard.call].each do |call|
+    ["instance_exec(&guard)", "instance_eval(&guard)", "guard.call", "|x = instance_exec(&guard)| second"].each do |call|
       text = <<~RUBY
         class Fruit
           def pick

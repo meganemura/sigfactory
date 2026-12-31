@@ -291,6 +291,8 @@ module Sigfactory
       # Use the column to switch bodies only for a direct, bare call.
       #: (Prism::BlockNode | Prism::LambdaNode) -> bool
       def direct_callback?(block)
+        return false if block.parameters
+
         body = block.body
         return false unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
 
