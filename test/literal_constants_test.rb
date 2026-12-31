@@ -37,6 +37,18 @@ class LiteralConstantsTest < Minitest::Test
 
   def held(value, kind, *texts, answered: ->(*) { false }, **) = types("class Shop\n  NAME = #{value}\nend\n", *texts, held: { "Shop::NAME" => kind }, answered:, **)["Shop::NAME"]
 
+  def test_compact_drops_nil_elements_and_values_but_keeps_false
+    assert_equal "::Array[::Integer]", held("[1, nil].compact", "Array")
+    assert_equal "::Array[bool]", held("[false, nil].compact.freeze", "Array")
+    assert_equal "::Hash[untyped, ::Integer]", held("{a: 1, b: nil}.compact", "Hash")
+    assert_equal "::Array[bool]", held("{a: false, b: nil}.compact.values", "Array")
+    assert_equal "::Hash[untyped, untyped]", held("{a: nil}.compact", "Hash")
+    assert_equal "::Array[untyped]", held("[unknown, nil].compact", "Array")
+    assert_equal "::Array[untyped]", held("[1, nil].compact", "Array", "Shop::NAME << nil")
+    assert_equal "::Hash[untyped, untyped]", held("{a: 1, b: nil}.compact", "Hash", "Shop::NAME[:b] = nil")
+    assert_nil held("{a: 1}.compact", "Hash", answered: ->(name, owners, _) { name == "compact" && owners.include?("Hash") })
+  end
+
   def test_a_value_whose_class_the_text_and_the_booted_app_settle
     MADE.each do |value, (kind, type)|
       assert_equal type, held(value, kind), value

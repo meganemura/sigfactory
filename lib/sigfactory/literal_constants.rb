@@ -94,13 +94,13 @@ module Sigfactory
                to_h: TABLE, index_with: TABLE, to_set: SET, join: "::String", size: "::Integer", length: "::Integer" }.freeze #: Hash[Symbol, String]
     LISTED_BY = { map: LIST, collect: LIST, flat_map: LIST, filter_map: LIST, select: LIST, filter: LIST, reject: LIST, sort: LIST, sort_by: LIST, uniq: LIST,
                   partition: LIST, to_h: TABLE, index_by: TABLE, index_with: TABLE, group_by: TABLE }.freeze #: Hash[Symbol, String]
-    KEYED = { keys: LIST, values: LIST, to_a: LIST, merge: TABLE, invert: TABLE, slice: TABLE, except: TABLE, to_h: TABLE, transform_keys: TABLE,
+    KEYED = { compact: TABLE, keys: LIST, values: LIST, to_a: LIST, merge: TABLE, invert: TABLE, slice: TABLE, except: TABLE, to_h: TABLE, transform_keys: TABLE,
               size: "::Integer", length: "::Integer" }.freeze #: Hash[Symbol, String]
     KEYED_BY = { map: LIST, collect: LIST, flat_map: LIST, filter_map: LIST, sort_by: LIST, select: TABLE, filter: TABLE, reject: TABLE, merge: TABLE,
                  transform_keys: TABLE, transform_values: TABLE, to_h: TABLE }.freeze #: Hash[Symbol, String]
     # Those of the calls on a list and on a table that give nothing but
     # elements of it, or values of the table.
-    HANDING = { LIST => %i[sort uniq compact reverse select filter reject sort_by index_by], TABLE => %i[values slice except select filter reject transform_keys] }.freeze #: Hash[String, Array[Symbol]]
+    HANDING = { LIST => %i[sort uniq reverse select filter reject sort_by index_by], TABLE => %i[values slice except select filter reject transform_keys] }.freeze #: Hash[String, Array[Symbol]]
     SPANNED = { to_a: LIST, to_set: SET }.freeze #: Hash[Symbol, String]
     SPANNED_BY = LISTED_BY.except(:uniq, :sort).freeze #: Hash[Symbol, String]
     # What the type of an object made by a class starts with, before the class
@@ -1101,6 +1101,7 @@ module Sigfactory
           when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? element(_1.value) : nil }
           when Prism::ConstantReadNode then elements_under(node.name.to_s) if @readable.include?(node.name.to_s)
           when Prism::CallNode
+            return elements(node.receiver)&.reject { _1 == "nil" } if node.name == :compact && type(node)
             return elements(node.receiver) if HANDING.fetch(type(node.receiver).to_s, []).include?(node.name) && type(node)
             return unless %i[freeze merge].include?(node.name) && node.block.nil?
 
