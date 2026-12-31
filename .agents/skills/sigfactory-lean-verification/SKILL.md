@@ -29,3 +29,4 @@ Read `docs/goals.md`, `verification/PLAN.md` and `verification/README.md`. Run `
 - Measure gains after regeneration. The draft checker reads saved signatures, so its diagnostics cannot establish a new coverage count.
 - For writer results, compare public_send on the class and the instance. An assignment expression itself yields its right-hand side even when the writer returns a different object.
 - For a copied module function, vary a private helper on just one receiver. Matching source locations and visibility checks alone miss different results from the same body.
+- When pooling owner evidence, test a known owner beside a missing observation. Flattening empty lists can make those two reports indistinguishable from one successful report.
