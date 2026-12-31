@@ -1,0 +1,1 @@
+- With scarp, a missing method on the result of `||` or `&&` can skip a second check when the right-hand call has the same return type for every overload.

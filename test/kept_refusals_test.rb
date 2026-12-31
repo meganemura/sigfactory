@@ -224,6 +224,36 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_fixed_call_on_the_right_of_a_short_circuit_needs_no_second_checker
+    %w[|| &&].each do |operator|
+      app do |dir|
+        body = "value = box.label #{operator} box.at(given)\n    value.upcase"
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
+        signatures = BOX.sub("class Box", "class Box\n  def label: () -> String?")
+        Probe.write(dir, "sig/box.rbs", signatures.sub("(String) -> String", "(String) -> Integer"))
+        assert_equal ["app/probe.rb:4 Ruby::NoMethod"], check(dir), operator
+        refute File.exist?(File.join(dir, REFUSALS)), operator
+
+        Probe.write(dir, "sig/box.rbs", signatures)
+        expected = operator == "||" ? [] : ["app/probe.rb:4 Ruby::NoMethod"]
+        assert_equal expected, check(dir), operator
+        assert File.exist?(File.join(dir, REFUSALS)), operator
+      end
+    end
+  end
+
+  def test_a_call_on_the_left_of_a_short_circuit_still_needs_the_second_checker
+    %w[|| &&].each do |operator|
+      app do |dir|
+        body = "value = box.at(given) #{operator} 1\n    value.upcase"
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
+        Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+        assert_equal ["app/probe.rb:4 Ruby::NoMethod"], check(dir), operator
+        assert File.exist?(File.join(dir, REFUSALS)), operator
+      end
+    end
+  end
+
   def test_a_choice_in_the_condition_still_needs_the_second_checker
     app do |dir|
       body = "value = box.at(given) ? 1 : 2\n    value.upcase"
