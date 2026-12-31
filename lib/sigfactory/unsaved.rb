@@ -306,7 +306,44 @@ module Sigfactory
         # A method installed by a sibling block can run that very block.
         name = call.name.to_s
         place = defined[name] or return false
-        !def_at(place.path, place.line, name).nil?
+        target = def_at(place.path, place.line, name) or return false
+        simple_path?(target, defined)
+      end
+
+      # Even a direct call can run the earlier block through a helper.
+      # Only switch for straight-line reads, following named calls on self.
+      #: (Prism::DefNode, Hash[String, Facts::Place]) -> bool
+      def simple_path?(target, defined)
+        seen = {} #: Hash[Prism::DefNode, bool]
+        seen.compare_by_identity
+        pending = [target] #: Array[Prism::DefNode]
+        until pending.empty?
+          method = pending.pop || break
+          next if seen[method]
+
+          seen[method] = true
+          return false if method.parameters
+
+          body = method.body
+          return false unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
+
+          expression = body.body.first #: Prism::Node?
+          loop do
+            send_node = expression
+            break unless send_node.is_a?(Prism::CallNode)
+
+            return false if send_node.arguments || send_node.block || send_node.name == :call
+
+            name = send_node.name.to_s
+            expression = send_node.receiver
+            if (expression.nil? || expression.is_a?(Prism::SelfNode)) && (place = defined[name])
+              helper = def_at(place.path, place.line, name) or return false
+              pending << helper
+            end
+          end
+          return false unless expression.nil? || expression.is_a?(Prism::SelfNode) || expression.is_a?(Prism::IntegerNode)
+        end
+        true
       end
 
       # The def, block, or lambda that starts and ends on these lines.

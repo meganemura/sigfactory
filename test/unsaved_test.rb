@@ -9,6 +9,26 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_a_helper_can_run_a_proc_from_a_constant
+    path = "fruit.rb"
+    text = <<~RUBY
+      class Fruit
+        CHECK = proc { pick }; before_save { relay }
+        def relay = run_check
+        def run_check = instance_exec(&CHECK)
+        def pick
+          1
+        end
+      end
+    RUBY
+    row = callback("save", path:, line: 2).with(end_column: text.lines.fetch(1).chomp.bytesize)
+    methods = { "relay" => place(path, 3), "run_check" => place(path, 4), "pick" => place(path, 5) }
+    data = Facts::Unsaved.new(callbacks: [row], defined: methods)
+    files = { path => text }
+    notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
+    assert_equal [5], notes.map(&:line)
+  end
+
   def test_a_method_installed_by_the_first_block_can_run_that_block
     path = "fruit.rb"
     text = <<~RUBY
