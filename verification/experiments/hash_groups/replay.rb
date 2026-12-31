@@ -44,3 +44,28 @@ table = {}
 %i[first second].each { |key| table[key] ||= shared }
 table[:first] << "apple"
 raise unless table[:second].include?("apple")
+
+# Use a fresh tuple for every event. Numerically equal integer and float
+# components need distinct groups under ordinary Ruby hash equality.
+tuple_cases = 0
+events = [[1, []], [1, ["pear"]], [1.0, []], [1.0, [2]]]
+events.repeated_permutation(5) do |plan|
+  groups = {}
+  plan.each { |id, batch| (groups[[:item, id]] ||= []).concat(batch) }
+  [1, 1.0].each do |id|
+    rows = plan.select { |other, _| other.eql?(id) }
+    key = [:item, id]
+    raise unless groups.key?(key) == !rows.empty?
+    next if rows.empty?
+
+    expected_type = id.is_a?(Integer) ? String : Integer
+    raise unless groups.fetch(key) == rows.flat_map(&:last)
+    raise unless groups.fetch(key).all? { |element| element.is_a?(expected_type) }
+  end
+  tuple_cases += 1
+end
+puts "tuple_cases=#{tuple_cases}"
+
+identity = {}.compare_by_identity
+2.times { (identity[[:item, 1]] ||= []) << "pear" }
+raise unless identity.size == 2

@@ -55,6 +55,8 @@ def scan(method, counts)
     counts[:no_return] += 1 if body.none? { |n| n.is_a?(Prism::ReturnNode) }
     counts[:sites] += group.size
     group.each do |site|
+      key = site.arguments&.arguments&.first
+      counts[:tuple_key] += 1 if key.is_a?(Prism::ArrayNode)
       parent = parents[site]
       parent = parents[parent] while parent.is_a?(Prism::StatementsNode) || parent.is_a?(Prism::ParenthesesNode)
       counts[parent.is_a?(Prism::CallNode) ? parent.name : :other] += 1

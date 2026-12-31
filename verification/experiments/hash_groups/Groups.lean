@@ -40,6 +40,33 @@ theorem elements (k : K) (entries : List (K × List V)) (p : V → Prop)
   · exact valid e he x hx
   · simp at hx
 
+-- A key may determine the allowed element type. Even a present empty
+-- batch needs a key witness.
+theorem group_type (entries : List (K × List V)) (key : K → Prop)
+    (value : K → V → Prop)
+    (valid : ∀ e ∈ entries, key e.1 ∧ ∀ x ∈ e.2, value e.1 x)
+    (k : K) (xs : List V) (found : entries.foldl put (fun _ => none) k = some xs) :
+    key k ∧ ∀ x ∈ xs, value k x := by
+  constructor
+  · have witness : k ∈ entries.map Prod.fst := by
+      apply Classical.byContradiction
+      intro h
+      have missing := (absent k (fun _ => none) entries).mpr ⟨rfl, h⟩
+      rw [found] at missing
+      contradiction
+    obtain ⟨e, he, eq⟩ := List.mem_map.mp witness
+    exact eq ▸ (valid e he).1
+  · intro x hx
+    have eq := contents k (fun _ => none) entries
+    rw [found] at eq
+    simp only [Option.getD_some, Option.getD_none, List.nil_append] at eq
+    rw [eq] at hx
+    obtain ⟨e, he, inside⟩ := List.mem_flatMap.mp hx
+    split at inside
+    · rename_i same
+      exact same ▸ (valid e he).2 x inside
+    · simp at inside
+
 example : put (fun _ => none) (0, ([] : List Nat)) 0 = some [] := rfl
 
 end HashGroups

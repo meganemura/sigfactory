@@ -22,6 +22,15 @@ The Ruby replay checks 32,768 five-step plans against selection by key.
 It counts 4,202 present but empty groups across all plans. Two negative
 controls use a shared truthy default and an explicitly shared array.
 
+The theorem `group_type` also transfers a key predicate and an element
+predicate indexed by key, including a key witness for an empty group.
+This requires the modeled equality to agree with the hash. A further
+1,024 plans use fresh array keys with a numeric component. Ruby groups
+the integer 1 separately from the float 1.0 under eql?, even though
+they compare equal with ==. One group accepts strings and the other
+accepts integers. An identity hash provides a negative control for
+combining distinct arrays with equal contents.
+
 ## Candidate scan
 
 On ddc4bde0d, Prism finds 299 indexed conditional writes after a
@@ -30,7 +39,7 @@ local write and excluding possible shadowing, nested scopes and selected
 frame operations leaves 241 sites. Restricting reads to the indexed
 receivers and a possible final read leaves 72. Requiring that final read
 and only empty array initializers leaves 16 sites in 11 method and name
-pairs. Eleven sites have an enclosing << call, three have concat and two
+pairs. Eight sites use an array literal as a key. Eleven sites have an enclosing << call, three have concat and two
 have neither. Nine pairs have no explicit return in the scanned body.
 
 These filters use syntax only. They do not prove dispatch, prevent
