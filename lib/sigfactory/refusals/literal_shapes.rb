@@ -387,17 +387,20 @@ module Sigfactory
     #: (Prism::CallNode) -> bool
     def custom_unpack?(call)
       return true if @defines.call("unpack1") || @defines.call("method_missing")
-      # A feature check may skip the call, or a rescue may handle it.
-      return true if nodes(scope_of(@program, call.location.start_line)).any? do |node|
-        next true if node.is_a?(Prism::ReturnNode) && node.location.end_offset < call.location.start_offset
-        next false unless node.location.start_offset <= call.location.start_offset && call.location.end_offset <= node.location.end_offset
+      # Follow only eager array elements and receivers. Arguments,
+      # blocks and fallback branches need not evaluate the call.
+      node = scope_of(@program, call.location.start_line)
+      until node.equal?(call)
+        child = case node
+                when Prism::ProgramNode then node.statements
+                when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::ParenthesesNode then node.body
+                when Prism::StatementsNode then node.body.first if node.body.one?
+                when Prism::ArrayNode then node.elements.find { _1.location.start_offset <= call.location.start_offset && call.location.end_offset <= _1.location.end_offset }
+                when Prism::CallNode then node.receiver
+                end
+        return true unless child
 
-        case node
-        when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode,
-             Prism::RescueModifierNode, Prism::DefinedNode, Prism::BlockNode, Prism::WhileNode, Prism::UntilNode then true
-        when Prism::BeginNode then !node.rescue_clause.nil?
-        else false
-        end
+        node = child
       end
 
       nodes(@program).any? do |node|
