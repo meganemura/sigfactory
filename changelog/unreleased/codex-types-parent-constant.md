@@ -1,0 +1,1 @@
+- A library method stays untyped when a constant assignment can redirect the superclass path of a class that overrides it.
