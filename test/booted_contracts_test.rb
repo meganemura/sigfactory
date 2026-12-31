@@ -1149,6 +1149,18 @@ end
                      assumed: ["the controller runs inside a request that dispatch set"])]
   end
 
+  def test_flash_restoration_can_be_separate_from_parsing
+    guard = Sigfactory::Workspace::SPELLED.fetch("ActionDispatch::Flash::FlashHash#now")
+    assert_match guard, "YAML.load_stream(data).first.now"
+    assert_match guard, "Psych.parse(data).to_ruby.now"
+    assert_match guard, "Psych.parse_stream(data).children.first.to_ruby.now"
+    assert_match guard, "reader = YAML"
+    assert_match guard, "Marshal.restore(bytes)"
+    assert_match guard, '"--- !ruby/object:ActionDispatch::Flash::FlashHash"'
+    refute_match guard, "YAML.dump(options)"
+    refute_match guard, "Marshal.dump(settings)"
+  end
+
   def test_a_copy_of_a_loaded_flash_needs_the_original_dup
     Shop.require!(self)
     Dir.mktmpdir do |dir|
@@ -1214,6 +1226,16 @@ end
           def call
             Psych.safe_load("--- !ruby/object:ActionDispatch::Flash::FlashHash\nnow: 42\n",
               permitted_classes: [ActionDispatch::Flash::FlashHash]).now
+          end
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def now: .* -> untyped$/, File.read(path))
+
+      Probe.write(dir, "app/services/copied_flash.rb", <<~'RUBY')
+        class CopiedFlash
+          def call(data)
+            Psych.parse(data).to_ruby.now
           end
         end
       RUBY

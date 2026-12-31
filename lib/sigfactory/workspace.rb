@@ -3797,12 +3797,15 @@ module Sigfactory
       # wins before the sibling class whose constructor the contract checks.
       # An escaped or split name can install the same constant. Reading
       # serialized flash data can fill @now without a Ruby assignment.
+      # A parser can hand a tree to another method for materialization.
+      # Only a direct dump rules out reading at this occurrence.
       "ActionDispatch::Flash::FlashHash#now" => /
         \bFlashNow\b
         | \b(?:const_set|autoload|stub_const)\b (?! \s* \(? \s*
             (?: :(?!FlashNow\b)[A-Z]\w* | ["'](?!FlashNow\b)[A-Z]\w*["'] ) \s*, )
-        | \b(?:Psych|YAML|Marshal)\b .*? \b(?:load|restore|safe_load|unsafe_load|load_file|safe_load_file|unsafe_load_file)\b
-      /mx,
+        | \b(?:Psych|YAML|Marshal)\b (?! \s* \. \s* dump \b )
+        | !ruby\/object:ActionDispatch::Flash::FlashHash\b
+      /x,
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # Tests can install nearer constants or put a method ahead of the
