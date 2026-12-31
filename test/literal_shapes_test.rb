@@ -198,6 +198,13 @@ class LiteralShapesTest < Minitest::Test
           def control = :x.unpack1("m")
         end
       SOURCE
+      Probe.write(root, "lib/hooks.rb", 'autoload :Native, File.expand_path("gate.rb", __dir__)')
+      Probe.write(root, "lib/gate.rb", 'throw :fallback unless [].respond_to?(:unpack1)')
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      refute_match(%r{^lib/labels\.rb:2:}, out)
+      assert_match(%r{^lib/labels\.rb:3:}, out)
       Probe.write(root, "lib/hooks.rb", <<~'SOURCE')
         def Object.const_added(name)
           throw :fallback if name == :Native && ![].respond_to?(:unpack1)

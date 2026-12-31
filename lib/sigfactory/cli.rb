@@ -2872,9 +2872,9 @@ module Sigfactory
       # An unresolved definition can supply unpack1 after the enclosing
       # class has loaded, even in another file.
       # A trace hook can exit a class before its body runs.
-      # Account for indirect lookup of the tracer as well.
+      # Indirect lookups and autoload can also run code before the body.
       traced = @workspace.other_texts([]).any? do |_, text|
-        /\b(?:TracePoint|set_trace_func|const_get|const_added|ObjectSpace|eval)\b/.match?(text)
+        /\b(?:TracePoint|set_trace_func|const_get|const_added|autoload|ObjectSpace|eval)\b/.match?(text)
       end
       shape_defines = ->(name) { name == "unpack1" ? traced || definitions.any? { ClosedWorld.hits?(_1, name) } : defines.call(name) } #: ^(String) -> bool
       files.to_h do |path, text|
