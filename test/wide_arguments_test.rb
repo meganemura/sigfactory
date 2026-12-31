@@ -196,11 +196,17 @@ class WideArgumentsTest < Minitest::Test
     store = customer.with(generated_methods: [], accessors: ["_flag"])
     owner = facts.namespace("Customer").with(defined_methods: [theme.with(name: "_flag=", singleton: true)])
     other = owner.with(name: "Receipt", superclass: nil, defined_methods: [theme.with(name: "été=")])
+    hidden = other.defined_methods.first.with(visibility: "private")
+    child = other.with(name: "Child", superclass: "Customer")
     [owner, owner.with(includes: ["Receipt"]), owner.with(prepends: ["Receipt"])].each do |receiver|
-      input = facts.with(models: [store], namespaces: [receiver, other])
+      input = facts.with(models: [store, store.with(name: "Child")], namespaces: [receiver, other, child])
       keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, store)
       assert_includes keys, "_flag"
       assert_equal !receiver.equal?(owner), keys.include?("été")
+      overridden = receiver.with(defined_methods: [hidden])
+      changed = input.with(namespaces: [overridden, other, child])
+      effective = Sigfactory::WideArguments.new(changed) { "" }.send(:writers, store)
+      assert_equal !receiver.prepends.empty?, effective.include?("été")
     end
   end
 

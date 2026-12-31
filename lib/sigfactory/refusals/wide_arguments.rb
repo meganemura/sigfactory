@@ -126,51 +126,42 @@ module Sigfactory
       end
     end
 
-    # Each name that a writer may take on a record of the model: Rails hands
-    # a key to the writer of its name. A writer of another model is none of
-    # this one's, unless one descends from the other. A module contributes
-    # instance methods only through inclusion or prepending.
+    # Look up instance setters in dispatch order. A private override
+    # stops the search even if an included module has a public writer.
     # @rbs model: Facts::Model
     #: (Facts::Model) -> Array[String]
     def writers(model)
-      written = @writers ||= owners
-      related = @facts.models.filter_map { _1.name if kin?(_1.name, model.name) }
-      reachable = Set.new #: Set[String]
-      waiting = [model.name, *related]
-      while (name = waiting.pop)
-        next unless reachable.add?(name)
+      cache = @writers ||= {} #: Hash[String, Array[String]]
+      cache[model.name] ||= begin
+        answered = {} #: Hash[String, bool]
+        writer_owners(model.name, Set.new).each do |name|
+          one = @facts.namespace(name)
+          record = @facts.model(name)
+          methods = (one&.defined_methods || []) + (record&.generated_methods || []) + (one&.generated_methods || [])
+          methods.each do |method|
+            next if method.singleton || !method.name.end_with?("=")
 
-        one = @facts.namespace(name) or next
-        waiting.concat(one.includes).concat(one.prepends)
-        parent = one.superclass
-        waiting << parent if parent
+            key = method.name.delete_suffix("=")
+            answered[key] = !Diagnosis.assignment_writer(method).nil? unless answered.key?(key)
+          end
+          # Reflection omits some store methods such as _code=.
+          record&.accessors&.each { |key| answered[key] = true unless answered.key?(key) }
+        end
+        answered.filter_map { |key, valid| key if valid }
       end
-      written.filter_map { |key, owners| key if owners.any? { reachable.include?(_1) } }
     end
 
-    # The classes and modules of the app that have a writer of each name.
-    #: () -> Hash[String, Array[String]]
-    def owners
-      found = Hash.new { |hash, name| hash[name] = [] } #: Hash[String, Array[String]]
-      # Keep a bad writer visible to Diagnosis. A store declaration can
-      # survive making the setter private or replacing it with another arity.
-      declared = {} #: Hash[String, Array[Facts::Method]]
-      @facts.namespaces.each do |one|
-        declared[one.name] = one.defined_methods + one.generated_methods
-        declared.fetch(one.name).each do |method|
-          key = Diagnosis.assignment_writer(method)
-          found[key] << one.name if key
-        end
-      end
-      @facts.models.each do |model|
-        # A declaration without reflection (for example, _code=) can
-        # still explain a wide hash. Never override a recorded setter.
-        methods = model.generated_methods + declared.fetch(model.name, [])
-        recorded = methods.reject(&:singleton).to_set(&:name)
-        model.generated_methods.filter_map { Diagnosis.assignment_writer(_1) }.each { found[_1] << model.name }
-        model.accessors.each { found[_1] << model.name unless recorded.include?("#{_1}=") }
-      end
-      found
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, Set[String]) -> Array[String]
+    def writer_owners(name, seen)
+      return [] unless seen.add?(name)
+
+      one = @facts.namespace(name) or return [name]
+      before = one.prepends.reverse.flat_map { writer_owners(_1, seen) }
+      after = one.includes.reverse.flat_map { writer_owners(_1, seen) }
+      parent = one.superclass
+      [*before, name, *after, *(parent ? writer_owners(parent, seen) : [])]
     end
 
     # Whether the class is the other one or descends from it.

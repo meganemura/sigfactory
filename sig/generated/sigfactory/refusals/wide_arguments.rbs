@@ -83,17 +83,16 @@ module Sigfactory
     # : (Facts::Model, Registry::Entry) -> Hash[String, String]?
     def taken: (Facts::Model, Registry::Entry) -> Hash[String, String]?
 
-    # Each name that a writer may take on a record of the model: Rails hands
-    # a key to the writer of its name. A writer of another model is none of
-    # this one's, unless one descends from the other. A module contributes
-    # instance methods only through inclusion or prepending.
+    # Look up instance setters in dispatch order. A private override
+    # stops the search even if an included module has a public writer.
     # @rbs model: Facts::Model
     # : (Facts::Model) -> Array[String]
     def writers: (Facts::Model) -> Array[String]
 
-    # The classes and modules of the app that have a writer of each name.
-    # : () -> Hash[String, Array[String]]
-    def owners: () -> Hash[String, Array[String]]
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, Set[String]) -> Array[String]
+    def writer_owners: (String, Set[String]) -> Array[String]
 
     # Whether the class is the other one or descends from it.
     # @rbs name: String?
