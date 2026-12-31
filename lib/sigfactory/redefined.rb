@@ -1581,7 +1581,8 @@ module Sigfactory
     end
 
     # The counts of arguments that a super in the block of a definer
-    # passes. One with no parentheses raises there.
+    # passes. Bare super can forward the installer arguments when the
+    # installer takes only ..., so its argument count is unknown.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[Range[Integer]?]
     def self.supers(node)
@@ -1589,6 +1590,7 @@ module Sigfactory
       nodes = [node.block].compact #: Array[Prism::Node]
       nodes.each do |each|
         nodes.concat(each.compact_child_nodes)
+        found << nil if each.is_a?(Prism::ForwardingSuperNode)
         found << counts(each.arguments&.arguments || [], each.block) if each.is_a?(Prism::SuperNode)
       end
       found

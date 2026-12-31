@@ -1,2 +1,2 @@
-- Account for calls through `super(...)` and `send(...)` when deciding
-  whether a method can be replaced at runtime.
+- Account for forwarded arguments in dynamic calls and in methods
+  installed with a block, including bare `super` in a forwarding method.

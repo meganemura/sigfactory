@@ -784,7 +784,8 @@ module Sigfactory
     def self.sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
     # The counts of arguments that a super in the block of a definer
-    # passes. One with no parentheses raises there.
+    # passes. Bare super can forward the installer arguments when the
+    # installer takes only ..., so its argument count is unknown.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[Range[Integer]?]
     def self.supers: (Prism::CallNode) -> Array[Range[Integer]?]

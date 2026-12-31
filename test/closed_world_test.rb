@@ -540,6 +540,10 @@ end
       assert_equal 1, item.fruit_pear
       assert Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => text }, "fruit_pear"), given
     end
+    # With a forwarding-only installer, bare super can pass the original
+    # installer arguments on Ruby 3.4. Do not assume it always raises.
+    bare = source.sub("install(suffix, ...)", "install(...); suffix = :bel").sub("super(...)", "super")
+    assert Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => bare }, "fruit_pear")
     fixed = source.sub("super(...)", "super(1)")
     refute Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => fixed }, "fruit_pear")
   end
