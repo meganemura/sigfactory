@@ -218,7 +218,7 @@ class WideArgumentsTest < Minitest::Test
     end
   end
 
-  def test_a_constructor_can_select_a_subclass_by_an_attribute
+  def test_a_parent_type_can_refer_to_a_subclass_before_and_after_construction
     facts = Shop.facts
     parent = facts.model("Customer")
     writer = parent.generated_methods.find { _1.name == "theme=" }.with(name: "hue=")
@@ -235,7 +235,10 @@ class WideArgumentsTest < Minitest::Test
       update = text.sub("Customer.new", "item.update!")
       record = call.with(method: "update!", receiver: "::Customer")
       kept = Sigfactory::WideArguments.new(input) { update }.settle(row, record)
-      assert_equal "hue", Sigfactory::Diagnosis.rewrite(*kept, input).name
+      assert_nil kept
+      typo = update.sub("hue:", "huee:")
+      refused = Sigfactory::WideArguments.new(input) { typo }.settle(row, record)
+      assert_equal "huee", Sigfactory::Diagnosis.rewrite(*refused, input).name
     end
   end
 

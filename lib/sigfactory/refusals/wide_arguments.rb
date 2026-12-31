@@ -115,7 +115,18 @@ module Sigfactory
     def taken(model, entry)
       case entry.kind
       when :conditions then Signatures.conditions(model, @facts)
-      when :attributes then Signatures.assignments(model).tap { |names| writers(model).each { names[_1] ||= "untyped" } }
+      when :attributes
+        names = Signatures.assignments(model)
+        writers(model).each { names[_1] ||= "untyped" }
+        # A record typed as its parent can already be an instance of
+        # a subclass, or Rails can select one from a scope or default.
+        # Preserve the previous allowance for plain descendant keys.
+        @facts.models.each do |child|
+          next if child.name == model.name || !kin?(child.name, model.name)
+
+          writers(child).each { |writer| names[writer] ||= "untyped" if writer.match?(/\A\w+\z/) }
+        end
+        names
       when :column_values then Signatures.column_values(model, @facts)
       when :columns
         return unless entry.directions
@@ -209,16 +220,6 @@ module Sigfactory
       shown = shown([*path, *[(_ = node).arguments, written]], node)
       return same if shown.shared
 
-      # A constructor can select a subclass through a scope or a default
-      # as well as the hash. Preserve the existing allowance for plain
-      # keys on those subclasses, but not on an update of a known record.
-      if %w[new build create create!].include?(call.method) && (base = Diagnosis.receiver_of(call.receiver, @facts)&.first)
-        @facts.models.each do |child|
-          next unless child.name != base.name && child.table == base.table && kin?(child.name, base.name)
-
-          writers(child).each { |writer| taken[writer] ||= "untyped" if writer.match?(/\A\w+\z/) }
-        end
-      end
       wrong = shown.keys.select { |name, one| (accepted = taken[name]).nil? || !holds?(one, accepted) }
       return if wrong.empty? && fits?(shown, value, taken)
       return same if wrong.empty? && shown.keys.size > 1
