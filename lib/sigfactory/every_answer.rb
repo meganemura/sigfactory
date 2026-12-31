@@ -901,7 +901,9 @@ module Sigfactory
     # @rbs method: UnboundMethod
     #: (UnboundMethod) -> bool
     def copied?(method)
-      defined?(::Delegator) && named(method.owner).nil? && ask(::Delegator, :ancestors).any? { ask(_1, :equal?, method.owner) } && COMPILED.include?("Kernel##{method.original_name}")
+      return false unless defined?(::Delegator)
+
+      named(method.owner).nil? && ask(::Delegator, :ancestors).any? { ask(_1, :equal?, method.owner) } && COMPILED.include?("Kernel##{method.original_name}")
     end
 
     # @rbs path: String

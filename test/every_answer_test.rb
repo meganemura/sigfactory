@@ -100,6 +100,18 @@ class EveryAnswerTest < Minitest::Test
     "module Front\n  def send(...) = super\nend\nclass Crate\n  def send(*) = 3\n  prepend Front\nend" => "send"
   }.freeze
 
+  def test_no_method_is_a_delegator_copy_without_delegator
+    script = <<~'RUBY'
+      require "sigfactory/every_answer"
+      Object.send(:remove_const, :Delegator) if defined?(::Delegator)
+      answers = Sigfactory::EveryAnswer.new([]) { File.basename(_1) }
+      p answers.send(:copied?, Kernel.instance_method(:puts))
+    RUBY
+    out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert status.success?, err
+    assert_equal "false", out.strip
+  end
+
   def test_a_replacement_of_nil_equality_cannot_make_a_body_look_like_nil
     # Keep the replacement out of the process that runs the other tests.
     Dir.mktmpdir do |dir|
