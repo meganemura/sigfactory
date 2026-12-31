@@ -26,6 +26,7 @@ module Sigfactory
     # With no block each of these gives an enumerator, which holds the list.
     WALKS = %i[map collect flat_map filter_map select filter reject find detect find_all partition group_by sort_by min_by max_by sum count index find_index
                any? none? all? one? index_by index_with each_with_object inject reduce to_h].freeze #: Array[Symbol]
+    COPIES = %i[reverse sort sort_by uniq compact flatten take drop values values_at slice except invert merge select filter reject find_all + - & |].freeze #: Array[Symbol]
     # The calls that give the value of a constant by a name, or any object.
     LOOKUPS = %i[const_get constantize safe_constantize each_object].freeze #: Array[Symbol]
     # What the code may call on such a value: a list and a table answer none
@@ -49,17 +50,24 @@ module Sigfactory
       moved = Set.new #: Set[String]
       reached = texts.any? { _1.scrub.match?(SPELLED) }
       trees.each do |tree|
+        copies = {} #: Hash[Prism::CallNode, Prism::Node?]
+        top = tree.is_a?(Prism::ProgramNode) ? tree.statements : nil
         each_with_parent(tree) do |node, parent|
           case node
           when Prism::ConstantReadNode, Prism::ConstantPathNode
             name = node.name.to_s
-            moved << name if wanted.include?(name) && !read?(node, parent, answered)
+            moved << name if wanted.include?(name) && !read?(node, parent, answered, copies)
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode
             # `OTHER = KINDS = [...]` gives the one list a second name.
             moved << node.name.to_s unless parent.nil? || parent.is_a?(Prism::StatementsNode)
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode
             moved << node.target.name.to_s unless parent.nil? || parent.is_a?(Prism::StatementsNode)
           when Prism::CallNode
+            if copy?(node)
+              # A last expression may escape through a method, block or parentheses.
+              escapes = parent.is_a?(Prism::StatementsNode) && !parent.equal?(top) && parent.body.last.equal?(node)
+              copies[node] = escapes ? nil : parent
+            end
             name = (asked(node, parent, answered) if LOOKUPS.include?(node.name)) or next
             name.empty? ? reached = true : moved << name
           # Such a name may be the method that a send runs.
@@ -79,11 +87,22 @@ module Sigfactory
     end
     private_class_method :each_with_parent
 
+    # Readers like reverse keep the element type on a fresh list. Follow
+    # that list until it is consumed, stored under its own constant or lost.
+    #: (Prism::CallNode) -> bool
+    def self.copy?(call)
+      args = call.arguments&.arguments || []
+      return true if call.name == :[] && (args.size > 1 || args.first.is_a?(Prism::RangeNode))
+
+      COPIES.include?(call.name) || (%i[first last sample min max min_by max_by].include?(call.name) && !call.arguments.nil?)
+    end
+    private_class_method :copy?
+
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
     # @rbs answered: ^(String) -> bool
-    #: (Prism::Node, Prism::Node?, ^(String) -> bool) -> bool
-    def self.read?(node, parent, answered)
+    #: (Prism::Node, Prism::Node?, ^(String) -> bool, Hash[Prism::CallNode, Prism::Node?]) -> bool
+    def self.read?(node, parent, answered, copies)
       return true if parent.is_a?(Prism::SplatNode)
       return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
       # Hash#to_h gives the original hash when a forwarded block is absent.
@@ -96,7 +115,13 @@ module Sigfactory
       # one that gives another value is refused where the elements have a type.
       return false if %i[inject reduce].include?(parent.name) && parent.block && parent.arguments.nil?
 
-      (parent.block ? WALKS + %i[fetch] : READS).include?(parent.name) && !answered.call(parent.name.to_s)
+      return false unless (parent.block ? WALKS + %i[fetch] : READS).include?(parent.name) && !answered.call(parent.name.to_s)
+      return true unless copies.key?(parent)
+
+      use = copies[parent]
+      return true if use.is_a?(Prism::StatementsNode) || use.is_a?(Prism::ConstantWriteNode)
+
+      read?(parent, use, answered, copies)
     end
     private_class_method :read?
 

@@ -1,0 +1,1 @@
+- Avoid rejecting writes to copies such as `SIZES.reverse << :other` when the constant itself never changes.

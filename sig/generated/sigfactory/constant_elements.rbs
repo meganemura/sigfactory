@@ -23,6 +23,8 @@ module Sigfactory
     # With no block each of these gives an enumerator, which holds the list.
     WALKS: Array[Symbol]
 
+    COPIES: Array[Symbol]
+
     # The calls that give the value of a constant by a name, or any object.
     LOOKUPS: Array[Symbol]
 
@@ -48,11 +50,16 @@ module Sigfactory
     # : (Prism::Node, ?Prism::Node?) { (Prism::Node, Prism::Node?) -> void } -> void
     def self.each_with_parent: (Prism::Node, ?Prism::Node?) { (Prism::Node, Prism::Node?) -> void } -> void
 
+    # Readers like reverse keep the element type on a fresh list. Follow
+    # that list until it is consumed, stored under its own constant or lost.
+    # : (Prism::CallNode) -> bool
+    def self.copy?: (Prism::CallNode) -> bool
+
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
     # @rbs answered: ^(String) -> bool
-    # : (Prism::Node, Prism::Node?, ^(String) -> bool) -> bool
-    def self.read?: (Prism::Node, Prism::Node?, ^(String) -> bool) -> bool
+    # : (Prism::Node, Prism::Node?, ^(String) -> bool, Hash[Prism::CallNode, Prism::Node?]) -> bool
+    def self.read?: (Prism::Node, Prism::Node?, ^(String) -> bool, Hash[Prism::CallNode, Prism::Node?]) -> bool
 
     # The name that a lookup asks for, "" where the text does not show it, and
     # nil where the code calls on the value what a class alone answers.

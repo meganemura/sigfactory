@@ -148,6 +148,22 @@ class ConstantElementsTest < Minitest::Test
     assert_equal({ "Shop::SMALL" => "::Hash[untyped, untyped]", "Shop::MORE" => "::Hash[untyped, untyped]" }, all.call("Shop::SMALL[:c] = :d\n"))
   end
 
+  def test_copies_that_can_receive_other_elements
+    %w[reverse uniq sort compact take(1) drop(0) first(1) last(1) sample(1) values_at(0) reverse.uniq].each do |copy|
+      assert_equal PLAIN, type("Shop::KINDS.#{copy} << 1"), copy
+      assert_equal KEPT, type("Shop::KINDS.#{copy}.size"), copy
+    end
+    assert_equal PLAIN, type("copy = Shop::KINDS.reverse\ncopy << 1")
+    assert_equal PLAIN, type("add(Shop::KINDS.reverse)")
+    assert_equal PLAIN, type("(Shop::KINDS.reverse) << 1")
+    assert_equal PLAIN, type("def copy = Shop::KINDS.reverse")
+    assert_equal PLAIN, type("Shop::KINDS[0, 1] << 1")
+    assert_equal PLAIN, type("Shop::KINDS[0..1] << 1")
+    assert_equal PLAIN, type("Shop::KINDS.select { true }.push(1)")
+    assert_equal KEPT, type("Shop::KINDS.first.upcase")
+    assert_equal KEPT, type("Shop::KINDS.reverse.first.upcase")
+  end
+
   def test_an_element_the_text_does_not_show
     ["[\"a\", build]", "[\"a\", *more]", "[\"a\", Thing]", "[\"a\", Thing.new]", "[]", "[nil]"].each { assert_equal PLAIN, type(value: _1), _1 }
     assert_equal "::Array[::String?]", type(value: "[\"a\", nil]")
