@@ -88,13 +88,11 @@ module Sigfactory
     # : (Prism::Node?, String) -> void
     def count: (Prism::Node?, String) -> void
 
-    # Parentheses do not add another expression.
-    # : (Prism::Node?) -> Prism::Node?
-    def single: (Prism::Node?) -> Prism::Node?
-
-    # A reader on self can supply the value if it reads another slot.
-    # : (Prism::Node, Symbol, String, ?Set[String]) -> bool
-    def independent?: (Prism::Node, Symbol, String, ?Set[String]) -> bool
+    # A memo may retry after nil or false. Do not carry the first
+    # result across a second call if the first can change its inputs.
+    # Follow calls on self, including default arguments of helpers.
+    # : (Prism::Node, String) -> bool
+    def changes_inputs?: (Prism::Node, String) -> bool
 
     # Whether the node only reads, and gives the same value again.
     # @rbs node: Prism::Node?

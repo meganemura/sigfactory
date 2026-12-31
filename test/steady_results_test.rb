@@ -86,6 +86,27 @@ class SteadyResultsTest < Minitest::Test
         def use_indirect = indirect ? indirect.upcase : ""
         def use_copied = copied ? copied.upcase : ""
         def use_only = only ? only.upcase : ""
+        def optional(unused = nil) = @fruit
+        def grouped
+          begin
+            @fruit
+          end
+        end
+        def from_local
+          item = @fruit
+          @j ||= item
+        end
+        def from_default = @k ||= optional
+        def from_group = @l ||= grouped
+        def from_self = @m ||= (self).source
+        def from_array = @n ||= ([@fruit]).sample
+        def from_pair = @o ||= [@fruit, @fruit].sample
+        def use_local = from_local ? from_local.upcase : ""
+        def use_default = from_default ? from_default.upcase : ""
+        def use_group = from_group ? from_group.upcase : ""
+        def use_self = from_self ? from_self.upcase : ""
+        def use_array = from_array ? from_array.upcase : ""
+        def use_pair = from_pair ? from_pair.upcase : ""
       end
     APP
     run_on(text) do |marked, refused, output|

@@ -108,14 +108,7 @@ module Sigfactory
 
       count(node.body, path)
       body = node.body
-      memo = single(body)
-      if memo.is_a?(Prism::InstanceVariableOrWriteNode)
-        # A false or nil value runs the right side again. It must be
-        # repeatable without consulting the slot just written.
-        value = memo.value
-        return @memo[name] = reads?(value, path) && independent?(value, memo.name, path)
-      end
-      @memo[name] = reads?(body, path)
+      @memo[name] = reads?(body, path) && !(body && changes_inputs?(body, path))
     end
 
     private
@@ -135,37 +128,45 @@ module Sigfactory
       node.compact_child_nodes.each { count(_1, path) }
     end
 
-    # Parentheses do not add another expression.
-    #: (Prism::Node?) -> Prism::Node?
-    def single(node)
-      case node
-      when Prism::StatementsNode then single(node.body.first) if node.body.one?
-      when Prism::ParenthesesNode then single(node.body)
-      else node
-      end
-    end
+    # A memo may retry after nil or false. Do not carry the first
+    # result across a second call if the first can change its inputs.
+    # Follow calls on self, including default arguments of helpers.
+    #: (Prism::Node, String) -> bool
+    def changes_inputs?(body, path)
+      return false unless Trees.nodes(body).any? { _1.is_a?(Prism::InstanceVariableOrWriteNode) }
 
-    # A reader on self can supply the value if it reads another slot.
-    #: (Prism::Node, Symbol, String, ?Set[String]) -> bool
-    def independent?(node, name, path, seen = Set.new)
-      return false if node.is_a?(Prism::InstanceVariableReadNode) && node.name == name
-      return false if node.is_a?(Prism::SelfNode)
+      reads = Set.new #: Set[Symbol]
+      writes = Set.new #: Set[Symbol]
+      seen = Set.new #: Set[String]
+      pending = [[body, path]] #: Array[[Prism::Node, String]]
+      pending.each do |tree, file|
+        Trees.nodes(tree).each do |part|
+          case part
+          when Prism::InstanceVariableReadNode
+            reads << part.name
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
+            writes << part.name
+          when Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+            return true
+          when Prism::CallNode
+            next if part.receiver && !part.receiver.is_a?(Prism::SelfNode)
 
-      if node.is_a?(Prism::CallNode) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode))
-        return false if node.arguments || node.block
+            @calls.fetch([file, part.location.start_line, part.name.to_s], []).each do |call|
+              call.reached.each do |target|
+                next unless seen.add?(target)
 
-        calls = @calls.fetch([path, node.location.start_line, node.name.to_s], [])
-        return !calls.empty? && calls.flat_map(&:reached).all? do |method|
-          next false if seen.include?(method)
-
-          file, definition = @defs[method]
-          next @known.include?(method) && "@#{node.name}" != name unless definition && file
-
-          value = definition.body
-          value && independent?(value, name, file, seen | [method])
+                source, definition = @defs[target]
+                if source && definition
+                  pending << [definition, source]
+                elsif @known.include?(target)
+                  reads << :"@#{part.name}"
+                end
+              end
+            end
+          end
         end
       end
-      node.compact_child_nodes.all? { independent?(_1, name, path, seen) }
+      reads.intersect?(writes)
     end
 
     # Whether the node only reads, and gives the same value again.
@@ -177,6 +178,9 @@ module Sigfactory
       when nil, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode,
            Prism::RegularExpressionNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode,
            Prism::InstanceVariableReadNode
+        return true
+      when Prism::InstanceVariableOrWriteNode
+        # The enclosing method checks the inputs of memo assignments.
         return true
       when Prism::StatementsNode, Prism::ParenthesesNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode, Prism::ReturnNode,
            Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::RangeNode, Prism::CaseNode, Prism::WhenNode,
@@ -200,13 +204,6 @@ module Sigfactory
     # @rbs path: String
     #: (Prism::CallNode, String) -> bool
     def call?(node, path)
-      # A fresh array has fixed ends. Sampling is deterministic only
-      # when there is a single element and no splat can expand it.
-      array = node.receiver
-      if array.is_a?(Prism::ArrayNode) && !node.arguments && !node.block && !@defs.key?("::Array##{node.name}")
-        return true if %i[first last].include?(node.name)
-        return true if node.name == :sample && array.elements.one? && !array.elements.first.is_a?(Prism::SplatNode)
-      end
       place = [path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
       rows = @calls.fetch(place, []) #: Array[Parameters::Call]
       # A call that the checker gave no row is one it does not know.
