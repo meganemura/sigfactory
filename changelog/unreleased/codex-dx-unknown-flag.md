@@ -1,0 +1,1 @@
+- When `SIGFACTORY_SCARP_FLAGS` names an unsupported flag, `sigfactory check` lists the flags this scarp supports on standard error and exits with status 2 without printing a Ruby backtrace.
