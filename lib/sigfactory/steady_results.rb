@@ -128,45 +128,52 @@ module Sigfactory
       node.compact_child_nodes.each { count(_1, path) }
     end
 
-    # A memo may retry after nil or false. Do not carry the first
-    # result across a second call if the first can change its inputs.
-    # Follow calls on self, including default arguments of helpers.
+    # A memo may retry after nil or false. A branch on a slot the
+    # method changes can take a different path on the second call.
+    # Count reads in tests, not every use of a temporary or a counter.
     #: (Prism::Node, String) -> bool
     def changes_inputs?(body, path)
       return false unless Trees.nodes(body).any? { _1.is_a?(Prism::InstanceVariableOrWriteNode) }
 
-      reads = Set.new #: Set[Symbol]
+      tested = Set.new #: Set[Symbol]
       writes = Set.new #: Set[Symbol]
       seen = Set.new #: Set[String]
       pending = [[body, path]] #: Array[[Prism::Node, String]]
       pending.each do |tree, file|
         Trees.nodes(tree).each do |part|
           case part
-          when Prism::InstanceVariableReadNode
-            reads << part.name
-          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
+          when Prism::IfNode, Prism::UnlessNode
+            Trees.nodes(part.predicate).each { tested << _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode,
+               Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
             writes << part.name
-          when Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-            return true
           when Prism::CallNode
-            next if part.receiver && !part.receiver.is_a?(Prism::SelfNode)
+            receiver = part.receiver
+            if part.name == :nil? && receiver.is_a?(Prism::InstanceVariableReadNode)
+              tested << receiver.name
+            end
+            loop do
+              current = receiver
+              break unless current.is_a?(Prism::ParenthesesNode) && (group = current.body).is_a?(Prism::StatementsNode) && group.body.one?
+              receiver = group.body.first
+            end
+            next if receiver && !receiver.is_a?(Prism::SelfNode)
 
             @calls.fetch([file, part.location.start_line, part.name.to_s], []).each do |call|
               call.reached.each do |target|
                 next unless seen.add?(target)
 
                 source, definition = @defs[target]
-                if source && definition
-                  pending << [definition, source]
-                elsif @known.include?(target)
-                  reads << :"@#{part.name}"
-                end
+                next unless source && definition
+
+                value = definition.body
+                pending << [value, source] if value
               end
             end
           end
         end
       end
-      reads.intersect?(writes)
+      tested.intersect?(writes)
     end
 
     # Whether the node only reads, and gives the same value again.

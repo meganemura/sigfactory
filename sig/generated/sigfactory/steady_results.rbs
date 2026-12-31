@@ -88,9 +88,9 @@ module Sigfactory
     # : (Prism::Node?, String) -> void
     def count: (Prism::Node?, String) -> void
 
-    # A memo may retry after nil or false. Do not carry the first
-    # result across a second call if the first can change its inputs.
-    # Follow calls on self, including default arguments of helpers.
+    # A memo may retry after nil or false. A branch on a slot the
+    # method changes can take a different path on the second call.
+    # Count reads in tests, not every use of a temporary or a counter.
     # : (Prism::Node, String) -> bool
     def changes_inputs?: (Prism::Node, String) -> bool
 

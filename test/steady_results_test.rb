@@ -107,6 +107,22 @@ class SteadyResultsTest < Minitest::Test
         def use_self = from_self ? from_self.upcase : ""
         def use_array = from_array ? from_array.upcase : ""
         def use_pair = from_pair ? from_pair.upcase : ""
+        def counted
+          @hits = 1
+          @hits += 1
+          @fruit
+        end
+        def supplied(value = (@hits += 1)) = @fruit
+        def saved_value
+          @tmp = @fruit
+          @tmp
+        end
+        def with_count = @p ||= counted
+        def with_argument = @q ||= supplied(1)
+        def with_scratch = @r ||= saved_value
+        def use_count = with_count ? with_count.upcase : ""
+        def use_argument = with_argument ? with_argument.upcase : ""
+        def use_scratch = with_scratch ? with_scratch.upcase : ""
       end
     APP
     run_on(text) do |marked, refused, output|
@@ -157,6 +173,12 @@ class SteadyResultsTest < Minitest::Test
           changing.upcase
         end
 
+        def grouped = @third ||= (self).pick
+        def bad_group
+          return [] unless grouped.nil?
+          grouped.to_a
+        end
+
         def bad_retry
           return [] unless retrying.nil?
           retrying.to_a
@@ -176,7 +198,7 @@ class SteadyResultsTest < Minitest::Test
       end
     APP
     desk = Module.new.tap { _1.module_eval(text) }.const_get(:Desk)
-    failures = %w[bad_change bad_previous bad_retry bad_toggle]
+    failures = %w[bad_change bad_group bad_previous bad_retry bad_toggle]
     failures.each { |name| assert_raises(NoMethodError) { desk.new.public_send(name) } }
     assert_equal "", desk.new.good
     run_on(text) do |marked, refused, output|
