@@ -861,6 +861,9 @@ module Sigfactory
       project, facts, denied, unsaved = prepared
       # The signatures are written, and the rest only reports.
       project.extended
+      if (decisions = @decisions) && project.is_a?(ScarpProject) && ScarpProject.extensions.include?(ScarpProject::UNTYPED_ANSWERS)
+        project.untyped_answers(decisions.untyped_answers)
+      end
       unless project.reads?(SIGNATURE)
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end

@@ -205,7 +205,8 @@ module Sigfactory
       :blocks, #: Array[Block]
       :answers, #: Array[ArgumentAnswers::Row]
       :library, #: Array[Decision]
-      :read #: Array[[String, String, bool]] -- the places whose type a body gave (Reading): owner, name, and whether it is the class's own
+      :read, #: Array[[String, String, bool]] -- the places whose type a body gave (Reading): owner, name, and whether it is the class's own
+      :untyped_answers #: Hash[String, String] -- method names whose answer holds for every value (EveryValue)
     )
 
     class Decisions
@@ -217,11 +218,12 @@ module Sigfactory
       # @rbs answers: Array[ArgumentAnswers::Row]
       # @rbs library: Array[Decision]
       # @rbs read: Array[[String, String, bool]]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: [], read: []) = super
+      # @rbs untyped_answers: Hash[String, String]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]], ?untyped_answers: Hash[String, String]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: [], read: [], untyped_answers: {}) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: [], untyped_answers: {}) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

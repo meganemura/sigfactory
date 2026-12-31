@@ -170,7 +170,7 @@ module Sigfactory
     # counted as one with the flag. Only what `sigfactory check` reports
     # reads them (#extended): the rounds, and all else that decides a type,
     # take no answer for true that stands on one of these flags.
-    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values].freeze #: Array[String]
+    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values --untyped-answers].freeze #: Array[String]
 
     # @rbs value: String?
     #: (?String?) -> Array[String]
@@ -1356,9 +1356,12 @@ module Sigfactory
       args << "--validate=skip" unless signatures
       args << "--severity-level=hint" if hints
       args << "--with-fixes" if self.class.with_fixes_supported?
-      args.concat(@extensions ||= self.class.extensions) if @extended && !@exact_joins
+      exts = @extensions ||= self.class.extensions
+      args.concat(exts - [UNTYPED_ANSWERS]) if @extended && !@exact_joins
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
-      args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
+      if !@untyped_answers.empty? && self.class.untyped_answers_supported? && (@exact_joins || (@extended && exts.include?(UNTYPED_ANSWERS)))
+        args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}"
+      end
       # The rounds for handwritten types can ask the same question again.
       # Match the source and signature digest, Steepfile and checker flags.
       # Keep the raw text because marking changes the parsed document.
