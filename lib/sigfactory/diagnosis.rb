@@ -208,7 +208,9 @@ module Sigfactory
         # Rails sends one positional value and no keywords.
         writers = methods.filter_map do |method|
           next if method.singleton || method.visibility != "public"
-          key = method.name[/\A([A-Za-z_]\w*)=\z/, 1] or next
+          # Assignment dispatch uses the key as a method name, so a
+          # generated writer can start with a digit or contain punctuation.
+          key = method.name[/\A([[:alnum:]_][[:alnum:]_.-]*)=\z/, 1] or next
           kinds = method.parameters.map(&:kind)
           next if kinds.include?("keyreq") || kinds.count("req") > 1
 
