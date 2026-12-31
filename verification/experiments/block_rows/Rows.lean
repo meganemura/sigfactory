@@ -43,4 +43,16 @@ theorem typed (defaults row : List V) (i : Nat) (within : i < defaults.length)
     rw [h] at selected
     exact given x (h.trans selected)
 
+-- Once width is known, defaults cannot affect any bound position.
+theorem complete_row (defaults row : List V) (same : row.length = defaults.length) :
+    bindRow defaults row = row := by
+  induction defaults generalizing row with
+  | nil => cases row <;> simp_all [bindRow]
+  | cons d ds ih =>
+    cases row with
+    | nil => simp at same
+    | cons x xs =>
+      simp at same
+      simp [bindRow, ih xs same]
+
 end BlockRows

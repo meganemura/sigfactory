@@ -6,6 +6,9 @@ has a fallback value. Required positions use nil. Optional positions use
 the value of their default expression when reached. An explicit nil is a
 supplied value and never selects a fallback.
 
+The theorem `complete_row` shows that a row matching the parameter count
+is returned unchanged by the binding model, regardless of defaults.
+
 The Lean model computes the result width and each position, discarding
 surplus elements. The theorem `typed` requires the fallback to satisfy the
 position's predicate only when the row is too short. The model concerns
