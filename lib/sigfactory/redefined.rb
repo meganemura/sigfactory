@@ -3350,6 +3350,17 @@ end
             # An alias of an eval runs a string, which may reopen any class.
             # An alias of one that runs a file or a template may define on any owner.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) || @code.include?(original) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
+            # A conflict can hide a copy made by alias_method or by send.
+            # The copied method can run later on another class. A send of
+            # instance_method can also pass its result to another receiver.
+            if original == Redefined::WILD && aliased && arguments.all? { Redefined.literal_name(_1) }
+              first = Redefined.literal_name(arguments.first)
+              if first == :instance_method || first == :public_instance_method
+                owners = nil
+              elsif arguments.size == 2 || (arguments.size == 3 && first == :alias_method)
+                @pairs << [names(arguments[-2], scope), names(arguments.last, scope), place(node)]
+              end
+            end
             add(node, scope, owners, nil, nil, aliased ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
             return
           end
