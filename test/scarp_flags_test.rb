@@ -34,6 +34,42 @@ class ScarpFlagsTest < Minitest::Test
     with_usage(*Project::EXTENSIONS) { assert_equal %w[--narrow-ivars --split-arguments], Project.extensions("--narrow-ivars,--split-arguments") }
   end
 
+  def test_past_nil_needs_a_request_and_a_checker_that_supports_it
+    with_usage("--past-nil") do
+      assert_empty Project.extensions(nil)
+      assert_equal ["--past-nil"], Project.extensions("--past-nil")
+      assert_equal ["--past-nil"], Project.extensions("all")
+    end
+    with_usage("--split-arguments") do
+      assert_equal ["--split-arguments"], Project.extensions("all")
+      assert_raises(Project::UnknownFlag) { Project.extensions("--past-nil") }
+    end
+  end
+
+  def test_past_nil_keeps_the_nil_error_and_finds_a_misspelling_after_it
+    skip "scarp is not installed" unless Project.available?
+    unless Project.flags.include?("--past-nil")
+      assert_raises(Project::UnknownFlag) { Project.extensions("--past-nil") }
+      return
+    end
+
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+      Probe.write(dir, "app/desk.rb", "class Desk\n  def show(text) = text.strip.upcsae\nend\n")
+      Probe.write(dir, "sig/desk.rbs", "class Desk\n  def show: (String?) -> untyped\nend\n")
+      project = Project.new(dir)
+      project.instance_variable_set(:@extensions, Project.extensions("--past-nil"))
+      before = project.diagnostics.map { |row, _| row.message }
+      assert_equal 1, before.size
+      assert_includes before.first, "strip"
+      project.extended
+      after = project.diagnostics.map { |row, _| row.message }
+      assert_equal 2, after.size
+      assert_includes after, before.first
+      assert after.any? { _1.include?("upcsae") }
+    end
+  end
+
   # What the runs of scarp are given, one run for each thing asked.
   def test_only_what_is_reported_reads_a_flag
     skip "scarp is not installed" unless Project.available?

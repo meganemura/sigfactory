@@ -63,6 +63,9 @@ A verdict the pipeline does not give yet is a known hole in [`pipeline/call_hole
 
 The scripts type check through `Sigfactory::Project.open`, so they use scarp where its gem and binary are installed, as in the cloud environment.
 Without a flag scarp reports what Steep reports; on the shop smoke plan the two give the same diagnostics. Its flags go further (`SIGFACTORY_SCARP_FLAGS`, `ScarpProject::EXTENSIONS`).
+With a scarp that offers `--past-nil`, `SIGFACTORY_SCARP_FLAGS=--past-nil` keeps a possible nil error and checks the calls after it.
+For example, when `text` is a `String?`, `text.strip.upcsae` reports both the possible nil at `strip` and the misspelling on the resulting string.
+`SIGFACTORY_SCARP_FLAGS=all` includes this flag only when the installed checker lists it.
 `SIGFACTORY_CHECKER=steep` runs Steep instead: keep that for a scheduled run that confirms the two still agree.
 
 ## Measure a change on the targets
