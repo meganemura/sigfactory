@@ -1,0 +1,1 @@
+- Preserve the element types of array and hash constants when parentheses enclose their literal.

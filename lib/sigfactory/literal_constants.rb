@@ -1094,6 +1094,7 @@ module Sigfactory
 
       #: (Prism::Node?) -> Array[String]?
       def elements(node)
+        node = ungroup(node)
         found = nil #: Array[String?]?
         found =
           case node

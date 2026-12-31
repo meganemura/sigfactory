@@ -37,6 +37,16 @@ class ConstantElementsTest < Minitest::Test
     MOVED.each { refute_equal KEPT, type(_1), _1 }
   end
 
+  def test_parentheses_keep_the_same_elements_and_the_same_limits_on_reads
+    list = '((["a", "b"]))'
+    assert_equal KEPT, type(value: list)
+    assert_equal KEPT, type(value: "#{list}.freeze")
+    assert_equal "::Hash[untyped, ::Integer]", type(value: "({a: 1})")
+    assert_equal PLAIN, type(value: "([unknown])")
+    assert_equal "::Hash[untyped, untyped]", type("Shop::KINDS[:a] = nil", value: "({a: 1})")
+    MOVED.each { refute_equal KEPT, type(_1, value: list), _1 }
+  end
+
   # Nobody adds to a frozen list, so a name of it does no harm.
   def test_a_frozen_list_may_be_reached_by_a_name
     ["name.constantize", "Shop.const_get(name)"].each { assert_equal KEPT, type(_1, value: '["a"].freeze'), _1 }
