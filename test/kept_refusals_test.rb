@@ -106,6 +106,24 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_block_on_a_fixed_receiver_needs_no_second_checker
+    app do |dir|
+      Probe.write(dir, "sig/box.rbs", BOX.gsub(/-> (Integer|String)/, "-> Array[Integer]"))
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "box.at(given).map { |one| one.upcase }"))
+      assert_equal ["app/probe.rb:3 Ruby::NoMethod"], check(dir)
+      refute File.exist?(File.join(dir, REFUSALS))
+    end
+  end
+
+  def test_a_block_call_with_an_argument_still_checks_the_choice
+    app do |dir|
+      Probe.write(dir, "sig/box.rbs", BOX.gsub(/-> (Integer|String)/, "-> Array[Integer]"))
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "box.at(given).each_slice(1) { |slice| slice.upcase }"))
+      assert_equal ["app/probe.rb:3 Ruby::NoMethod"], check(dir)
+      assert kept(dir).key?("app/probe.rb")
+    end
+  end
+
   def test_a_typed_block_parameter_can_still_have_another_reading
     app do |dir|
       Probe.write(dir, "sig/box.rbs", BOX.gsub(/-> (Integer|String)/) { "-> Array[#{Regexp.last_match(1)}]" })

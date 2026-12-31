@@ -1942,8 +1942,16 @@ module Sigfactory
           # itself has no other reading either, keep the refusal.
           next false if block && entry_of(file, node)&.[]("receiver_type") == "bot" && empty_list_receiver?(file, block.children[0])
 
-          next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity, result: true) ||
-               (block && made_by_choice?(file, block.children[0], parents, Set.new.compare_by_identity))
+          next true if made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity, result: true)
+          next false unless block
+
+          # With no arguments beside the block, only a different receiver
+          # can give the block parameter a different type.
+          call = block.children[0]
+          if %i[send csend].include?(call.type) && call.children.size == 2
+            next made_by_choice?(file, call.children[0], parents, Set.new.compare_by_identity, result: true)
+          end
+          next made_by_choice?(file, call, parents, Set.new.compare_by_identity)
         end
 
         next false if one["code"] == "Ruby::BlockTypeMismatch" && node&.type == :block_pass && empty_list_receiver?(file, parents[node])
