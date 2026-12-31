@@ -112,6 +112,12 @@ app "an enum with a nil", false, before: "class Shade < GraphQL::Schema::Enum\n 
 app "own enum_values", false, before: "class Shade < GraphQL::Schema::Enum\n value \"RED\", value: 1\n def self.enum_values(*) = super + [enum_value_class.new(\"BLUE\", value: \"blue\", owner: self)]\nend\n",
                               type: "Shade", queries: ["ShopSchema.execute('mutation { change(v: BLUE) { ok } }')"]
 app "a default of the input object", false, line: ", default_value: { v: \"3\" }"
+app "a default when the subclass comparison returns an object with its own !", false, line: ", default_value: { v: 12.5 }", input: <<~RUBY
+  class Answer
+    def ! = true
+  end
+  def self.<(other) = other.equal?(GraphQL::Schema::InputObject) ? Answer.new : super
+RUBY
 app "two definitions of the argument, whose classes join", true, before: <<~RUBY, mutation: "argument_class Versioned\nargument :v, String, version: 2", type: "Integer, version: 1", schema: "use GraphQL::Schema::Visibility",
   class Versioned < GraphQL::Schema::Argument
     def initialize(*args, version: nil, **rest, &)

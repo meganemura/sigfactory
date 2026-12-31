@@ -372,7 +372,10 @@ module Sigfactory
         return true if @filtered || argument.loads || own?(GraphqlArguments.behind(argument))
 
         type = argument.type.unwrap
-        own?(type.singleton_class) || (type < ::GraphQL::Schema::Enum && type.all_enum_value_definitions.all? { own?(GraphqlArguments.behind(_1)) })
+        return true if own?(type.singleton_class)
+        return false unless type < ::GraphQL::Schema::Enum
+
+        type.all_enum_value_definitions.all? { own?(GraphqlArguments.behind(_1)) }
       rescue StandardError
         true
       end
@@ -571,7 +574,7 @@ module Sigfactory
 
       # @rbs type: untyped
       #: (untyped) -> bool
-      def input?(type) = type.is_a?(Class) && !!(type < ::GraphQL::Schema::InputObject)
+      def input?(type) = type.is_a?(Class) && type < ::GraphQL::Schema::InputObject ? true : false
     end
   end
 end
