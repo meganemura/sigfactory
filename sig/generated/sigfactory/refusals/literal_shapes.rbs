@@ -65,6 +65,8 @@ module Sigfactory
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS: Regexp
 
+    SAFE_UNPACK: String
+
     # What it reads a number by, with how many bytes that takes, and what gives
     # as many bytes as it is asked for.
     NUMBERS: Hash[String, Integer]

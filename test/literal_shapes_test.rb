@@ -39,6 +39,9 @@ class LiteralShapesTest < Minitest::Test
   RUBY
 
   REFUSED = <<~'RUBY'
+    ["abc".unpack1("H*").upcase, 1&.unpack1("m")]
+    [1&.unpack1("m"), "abc".unpack1("H*").upcase]
+    ["abc"&.unpack1("H*").upcase, nil&.unpack1("m")]
     ["abc".unpack1("H*").upcase, "a"&.unpack1("H*") { |x| x }]
     ENV["MISSING_SHELLS"]&.unpack1("H*").upcase
     ["YQ==".unpack1("m"), 1&.unpack1("m")]
@@ -79,10 +82,11 @@ class LiteralShapesTest < Minitest::Test
       refused = out.lines.grep(%r{\Alib/labels\.rb}).map { _1[/:(\d+):/, 1].to_i - 2 }.uniq
       assert_equal (RUNS.lines.size...lines.size).to_a, refused, out
       REFUSED.lines.each_with_index do |line, at|
-        next unless line.include?("1.unpack1")
-
         number = RUNS.lines.size + at + 2
-        column = "  def m#{number - 2} = (#{line}".index("1.unpack1") + 2
+        source = "  def m#{number - 2} = (#{line}"
+        next unless (match = /(?:1&?\.(unpack1)|(nil)&\.unpack1)/.match(source))
+
+        column = match.begin(1) || match.begin(2)
         assert_equal [column], out.lines.grep(%r{\Alib/labels\.rb:#{number}:}).map { _1.split(":")[2].to_i }, out
       end
     end
