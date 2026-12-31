@@ -201,6 +201,11 @@ class OtherOverloadsTest < Minitest::Test
     assert_empty found.select { _1.to_i.odd? }, found.join("\n")
   end
 
+  def test_a_refinement_can_answer_on_the_rest_array
+    rbs = "module Loud\nend\nclass Probe\n  def run: (untyped) -> untyped\nend\n"
+    assert_empty Probe.check(RestArray::REFINED, rbs: rbs + PAIR)
+  end
+
   def test_a_rest_parameter_keeps_the_array_across_overloads
     found = lines(<<~RUBY, <<~RBS)
       def packed(ids)

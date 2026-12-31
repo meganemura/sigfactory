@@ -313,7 +313,8 @@ module Sigfactory
         parameters = block.children[1].children
         if parameters.size == 1 && parameters.first.type == :restarg
           methods = methods_of(::Steep::AST::Builtin::Array.instance_type(::Steep::AST::Builtin.any_type), public_only: false)
-          return false if methods && !methods[node.children[1]]
+          # A refinement can supply a method absent from Array's signatures.
+          return false if methods && !methods[node.children[1]] && !node.location.expression.source_buffer.source.match?(/\busing\b/)
         end
       end
 

@@ -3,6 +3,13 @@
 # The name need no longer hold the array, and the array can gain a method
 # before the call. Neither is decided by the overload of listed.
 module RestArray
+  # Loud can refine Array with def upcase = first.upcase.
+  REFINED = <<~RUBY
+    class Probe
+      using Loud
+      def run(ids) = Pair.new.listed(ids).map { |*x| x.upcase }
+    end
+  RUBY
   BODIES = [
     "|*x, k: (x = x.first)| x.upcase",
     "|*x, k: (x = ids)| x.upcase",
