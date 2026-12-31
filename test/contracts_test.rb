@@ -344,6 +344,7 @@ class ContractsTest < Minitest::Test
       actionpack/cookies: ActionView::Helpers::ControllerHelper#cookies
       actionpack/flash_and_session: ActionController::Base#flash
       actionpack/flash_and_session: ActionController::Metal#session
+      actionpack/flash_and_session: ActionDispatch::Flash::FlashHash#now
       actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash
       actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session
       actionpack/format_collectors: ActionController::MimeResponds#respond_to

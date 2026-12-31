@@ -454,6 +454,7 @@ class ContractTypesTest < Minitest::Test
       ::ActionDispatch::Cookies::ChainedCookieJars#encrypted
       ::ActionDispatch::Cookies::ChainedCookieJars#permanent
       ::ActionDispatch::Cookies::ChainedCookieJars#signed
+      ::ActionDispatch::Flash::FlashHash#now
       ::ActionDispatch::Response#headers
       ::ActionDispatch::TestProcess#cookies
       ::ActionMailer::Base#headers

@@ -1,0 +1,1 @@
+- `flash.now` is `ActionDispatch::Flash::FlashNow`. The type is left out where the application writes `@now`, or where `FlashNow.new` is not Ruby's own.

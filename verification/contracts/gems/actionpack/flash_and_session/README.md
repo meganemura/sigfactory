@@ -15,7 +15,7 @@ The class of `session` depends on how the request was built. A session store in 
 
 ## What the gem ships
 
-The two types are the ones the gem ships (`gives`), for `ActionController::Base#flash` and `ActionController::Metal#session`, which `delegate` lines define, and for the same names of `ActionDispatch::TestProcess` and `ActionView::Helpers::ControllerHelper`. In a test, those two answer the names ahead of the controller's, so the controller's type stands only when they have the same types. Each stands on `Module#delegate` and `ActiveSupport::Delegation.generate`, which make a `delegate` line a method, and on the reader it calls: `ActionDispatch::Flash::RequestMethods#flash`, or `Rack::Request::Helpers#session` with `ActionDispatch::Request#default_session`.
+The types the gem ships (`gives`) are `ActionController::Base#flash` and `ActionController::Metal#session`, which `delegate` lines define, the same names of `ActionDispatch::TestProcess` and `ActionView::Helpers::ControllerHelper`, and `ActionDispatch::Flash::FlashHash#now`, which gives `ActionDispatch::Flash::FlashNow`. In a test, those two answer the names ahead of the controller's, so the controller's type stands only when they have the same types. Each of `flash` and `session` stands on `Module#delegate` and `ActiveSupport::Delegation.generate`, which make a `delegate` line a method, and on the reader it calls: `ActionDispatch::Flash::RequestMethods#flash`, or `Rack::Request::Helpers#session` with `ActionDispatch::Request#default_session`. `now` stands on its own body, on `initialize`, which sets `@now` to nil, on `initialize_copy`, which copies a loaded `FlashNow`, and on `now_is_loaded?`, which reads `@now`. The gem withholds `now` where the application writes `@now`, and where `FlashNow.new` is not Ruby's own.
 
 ## What it stands on
 
@@ -36,5 +36,6 @@ The two types are the ones the gem ships (`gives`), for `ActionController::Base#
 - `keys_are_strings`: whatever the code does with those methods, every key of the hash is a String, which is why `keys` gives `Array[String]`. `a_write_as_given_breaks_it` shows that a body that put its key in as given would break it.
 - `either_spelling`: a read by a Symbol and by the String of the same name agree, which is why a key is `String | Symbol`.
 - `agrees_sound`: the checker that `certify` asks about one run replays the conformance's calls in the model and holds each session class and the flash to what the model gives. The writer stops where the written `keys` is not `Array[String]`.
+- `nowAgrees_sound`: the written return of `FlashHash#now`, and the return the gem ships, is `ActionDispatch::Flash::FlashNow`.
 
 The classes of `flash` and `session` and the untyped values read back are not in the model: the conformance sees the classes, and a value read back is whatever the code stored.

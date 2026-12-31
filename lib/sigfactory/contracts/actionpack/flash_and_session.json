@@ -188,6 +188,102 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/flash_and_session: ActionDispatch::Flash::FlashHash#now",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "key": "ActionDispatch::Flash::FlashHash#now@0",
+          "bodies": [
+            "a11b8208da4a092540197a51188547dcfa67a66d5d4cd205babb2993000b0ba6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "key": "ActionDispatch::Flash::FlashHash#initialize@0",
+          "bodies": [
+            "cf15504a091e22955479a3b4a23c674ec8c0368bcbd05df0b6a9a627341b5fd9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "key": "ActionDispatch::Flash::FlashHash#initialize_copy@0",
+          "bodies": [
+            "478b25c73353b957373a6f252bded57ef4bb1006263d27bd296780b5e8a4ef61"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "key": "ActionDispatch::Flash::FlashHash#now_is_loaded?@0",
+          "bodies": [
+            "91ba3366149a904963ce3ffc94eee776d9f7463f617479f7edbd93936d8ebc5e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Flash::FlashHash",
+          "name": "now",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/middleware/flash.rb",
+          "shape": "()",
+          "type": "() -> ::ActionDispatch::Flash::FlashNow",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@now",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Flash::FlashHash#now",
+            "ActionDispatch::Flash::FlashHash#initialize",
+            "ActionDispatch::Flash::FlashHash#initialize_copy",
+            "ActionDispatch::Flash::FlashHash#now_is_loaded?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "ActionDispatch::Flash::FlashNow"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
+        "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
+        "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#flash",
       "premises": [
         {

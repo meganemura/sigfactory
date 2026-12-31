@@ -207,4 +207,12 @@ theorem agrees_sound (sessions : List SessionSeen) (flash : FlashSeen) (h : agre
   simp only [agrees, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   exact ⟨h.1.2, h.2⟩
 
+/-- The written and shipped return of `FlashHash#now`. -/
+def nowAgrees (written : String) : Bool :=
+  written == "::ActionDispatch::Flash::FlashNow"
+
+theorem nowAgrees_sound (written : String) (h : nowAgrees written = true) :
+    written = "::ActionDispatch::Flash::FlashNow" := by
+  simpa [nowAgrees] using h
+
 end Sigfactory.FlashAndSession

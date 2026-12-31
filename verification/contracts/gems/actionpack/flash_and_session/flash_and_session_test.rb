@@ -42,7 +42,7 @@ class FlashAndSessionTest < Minitest::Test
 
   def test_the_checker_holds_the_uses_of_the_examples
     text, report = written("flash_and_session", text: BEFORE, report: ANCESTRY, sources: SOURCES, seen: SEEN)
-    assert_equal 4, Contracts::FlashAndSession.probe(text, report)
+    assert_equal 5, Contracts::FlashAndSession.probe(text, report)
   end
 
   def test_no_controller_ancestry_leaves_the_signatures_as_they_are

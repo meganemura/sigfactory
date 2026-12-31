@@ -41,4 +41,10 @@ class FlashAndSessionCertificateTest < Minitest::Test
     changed = SIGNATURES.sub("def keys: () -> ::Array[::String]", "def keys: () -> ::Array[::Symbol]")
     assert_raises(RuntimeError) { certified("flash_and_session", report: report, signatures: changed) }
   end
+
+  def test_a_now_of_another_class_is_refused
+    taken, printed = certified("flash_and_session", report:, signatures: SIGNATURES.sub("() -> ::ActionDispatch::Flash::FlashNow", "() -> ::ActionDispatch::Flash::FlashHash"))
+    refute taken
+    assert_match Contracts::ContractCase::REFUSED, printed
+  end
 end
