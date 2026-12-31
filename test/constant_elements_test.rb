@@ -153,13 +153,14 @@ class ConstantElementsTest < Minitest::Test
       assert_equal PLAIN, type("Shop::KINDS.#{copy} << 1"), copy
       assert_equal KEPT, type("Shop::KINDS.#{copy}.size"), copy
     end
-    assert_equal PLAIN, type("copy = Shop::KINDS.reverse\ncopy << 1")
-    assert_equal PLAIN, type("add(Shop::KINDS.reverse)")
     assert_equal PLAIN, type("(Shop::KINDS.reverse) << 1")
-    assert_equal PLAIN, type("def copy = Shop::KINDS.reverse")
+    assert_equal KEPT, type("def copy = Shop::KINDS.reverse")
+    assert_equal KEPT, type("def sorted = Shop::KINDS.sort\ndef get = Shop::KINDS.fetch(0).upcsae")
+    assert_equal KEPT, type("Shop::KINDS.reverse << 1\nShop::KINDS.fetch(0).upcsae")
     assert_equal PLAIN, type("Shop::KINDS[0, 1] << 1")
     assert_equal PLAIN, type("Shop::KINDS[0..1] << 1")
-    assert_equal PLAIN, type("Shop::KINDS.select { true }.push(1)")
+    assert_equal KEPT, type("Shop::KINDS.select { _1.upcsae }.push(1)")
+    assert_equal KEPT, type("Shop::KINDS.reverse.push(1).fetch(0).upcsae")
     assert_equal KEPT, type("Shop::KINDS.first.upcase")
     assert_equal KEPT, type("Shop::KINDS.reverse.first.upcase")
   end
