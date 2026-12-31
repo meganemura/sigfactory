@@ -838,6 +838,20 @@ end
       single.flat_map { |_, offsets| offsets.map { |at| text.byteslice(at, 9) } }
     end
     body = ->(inner, name: "format.rss", more: "") { "respond_to do |format|\n      #{more}\n      #{name} { #{inner} }\n    end" }
+    ensured = lambda do |work, read = "@box.size"|
+      lines.(body.("if @box\n begin\n #{work}\n ensure\n #{read}\n end\n end"))
+    end
+    ["@box = nil", "return @box = nil"].each do |work|
+      assert_empty ensured.(work), work
+      assert_equal ["@box.size"], ensured.(work, "@box.size if @box"), work
+      assert_equal ["@box.size"], ensured.(work, "@box.size if false"), work
+      assert_equal ["@box.size"], ensured.(work, "restore; @box.size"), work
+    end
+    ["@other = nil", "@box = Box.new", "@box = nil if false", "@box = nil; @box = Box.new",
+     "return @box = nil, @box = Box.new", "1", "return"].each do |work|
+      assert_equal ["@box.size"], ensured.(work), work
+    end
+
     assert_equal ["@box.size"], lines.(body.("@box.size if @box"))
     assert_equal ["@box.size"], lines.(body.("if @box && paid?\n @title = \"for \#{@box.size}\"\n end\n render :pack"))
     assert_equal ["@box.size"], lines.(body.("@box.size if @box", name: "format.any(:html, :rss)"))
