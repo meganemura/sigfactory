@@ -175,7 +175,8 @@ class WideArgumentsTest < Minitest::Test
       [theme.with(parameters: [value, value.with(kind: "keyreq", name: "other")]), "theme"]
     ].each do |method, expected|
       key_name = method ? method.name.delete_suffix("=") : "_code"
-      accessors = method&.singleton ? [] : [key_name]
+      # A method named date(1i)= alone does not provide a grouped store key.
+      accessors = method&.singleton || key_name.include?("(") ? [] : [key_name]
       input = facts.with(models: [customer.with(generated_methods: [method].compact, accessors:)])
       text = %(customer.update("#{key_name}": "dark", nme: "Ada"))
       args = [key_name, "nme"].map do |key|
@@ -224,18 +225,31 @@ class WideArgumentsTest < Minitest::Test
     owner = facts.namespace("Customer")
     method = model.generated_methods.find { _1.name == "theme=" }
     target = owner.with(name: "Palette", superclass: nil, defined_methods: [method.with(name: "opacity="), method.with(name: "density=", singleton: true)])
-    customer = model.with(accessors: %w[stamp stamp(1i) created_at(2i) typo(3i) stamp(1s) stamp(1i)_part tick(1i)],
+    customer = model.with(accessors: %w[stamp stamp(1i) created_at(2i) record_timestamps(1i) stamp(1s) stamp(1i)_part tick(1i)],
                           generated_methods: [method.with(name: "method_missing"), method.with(name: "tick=", visibility: "private"), method.with(name: "opacity=", visibility: "private")])
     input = facts.with(models: [customer], namespaces: [owner, target])
     keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, customer)
     %w[opacity density stamp(1s) stamp(1i)_part tick(1i)].each { |key| assert_includes keys, key }
     assert_includes keys, "stamp(1i)"
     assert_includes keys, "created_at(2i)"
-    assert_includes keys, "typo(3i)"
+    assert_includes keys, "record_timestamps(1i)"
     plain = customer.with(generated_methods: customer.generated_methods.drop(1))
-    refute_includes Sigfactory::WideArguments.new(input.with(models: [plain])) { "" }.send(:writers, plain), "typo(3i)"
+    assert_includes Sigfactory::WideArguments.new(input.with(models: [plain])) { "" }.send(:writers, plain), "record_timestamps(1i)"
     hook = plain.with(generated_methods: plain.generated_methods + [method.with(name: "attribute_writer_missing")])
     assert_includes Sigfactory::WideArguments.new(input.with(models: [hook])) { "" }.send(:writers, hook), "opacity"
+    extension = target.with(kind: "module")
+    extended = input.with(models: [plain], namespaces: [owner, extension.with(defined_methods: [method.with(name: "shade=")])])
+    assert_includes Sigfactory::WideArguments.new(extended) { "" }.send(:writers, plain), "shade"
+    # Grouped store keys can use an unreflected framework setter.
+    grouped = plain.with(accessors: ["record_timestamps(1i)"], generated_methods: [method.with(name: "record_timestamps(1i)=")])
+    attrs = { "record_timestamps(1i)" => "1", "nme" => "blue" }
+    text = "attrs = { \"record_timestamps(1i)\": \"1\", nme: \"blue\" }\nCustomer.new(attrs)\n"
+    argument = Sigfactory::Argument.new(nil, nil, "::Hash[::Symbol, ::String]", [2, 13], [2, 13], [])
+    call = Sigfactory::Call.new("new", "singleton(::Customer)", [argument])
+    row = Sigfactory::Diagnostic.new("app/x.rb", 2, 9, "error", "Ruby::UnresolvedOverloading", "refused", nil, nil, nil, nil, nil)
+    data = input.with(models: [grouped])
+    kept = Sigfactory::WideArguments.new(data) { text }.settle(row, call)
+    assert_equal "nme", Sigfactory::Diagnosis.rewrite(*kept, data).name
     mixed = plain.with(accessors: ["été(1i)"])
     mixin = target.with(defined_methods: [method.with(name: "été=")])
     merged = input.with(models: [mixed], namespaces: [owner.with(includes: ["Palette"]), mixin])

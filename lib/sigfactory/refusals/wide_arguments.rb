@@ -145,7 +145,6 @@ module Sigfactory
       cache = @writers ||= {} #: Hash[String, Array[String]]
       cache[model.name] ||= begin
         answered = {} #: Hash[String, bool]
-        stems = Set.new #: Set[String]
         dynamic = false
         owners = writer_owners(model.name, Set.new)
         owners.each do |name|
@@ -153,7 +152,7 @@ module Sigfactory
           record = @facts.model(name)
           methods = (one&.defined_methods || []) + (record&.generated_methods || []) + (one&.generated_methods || [])
           dynamic = true if methods.any? do |method|
-            %w[initialize new create create! update update! public_send send __send__ respond_to? respond_to_missing?
+            %w[initialize new build create create! update update! public_send send __send__ respond_to? respond_to_missing?
                                      method_missing attribute_writer_missing assign_attributes attributes= _assign_attributes
                                      _assign_attribute assign_nested_parameter_attributes assign_multiparameter_attributes
                                      sanitize_for_mass_assignment].include?(method.name)
@@ -162,7 +161,6 @@ module Sigfactory
             next if method.singleton || !method.name.end_with?("=")
 
             key = method.name.delete_suffix("=")
-            stems << key
             # A module's methods do not establish that the receiver
             # kept them. Do not extend the inherited set beyond plain
             # names without a setter recorded on the model itself.
@@ -192,17 +190,20 @@ module Sigfactory
             end
           end
         end
-        # Rails sends grouped parameters to the stem, not the writer
-        # with parentheses. Only retain keys already declared by a store.
-        columns = Signatures.assignments(model)
-        owners.each do |name|
-          @facts.model(name)&.accessors&.each do |key|
-            # Grouped assignment uses send, so a private stem can work.
-            next unless key.include?("(")
+        # An instance can acquire a module after initialization. Its
+        # singleton ancestors are not in the model's recorded chain.
+        @facts.namespaces.each do |target|
+          next unless target.kind == "module" && !owners.include?(target.name)
 
-            stem = key.partition("(").first
-            answered[key] = true if columns.key?(stem) || stems.include?(stem) || answered.key?(stem)
+          (target.defined_methods + target.generated_methods).each do |method|
+            key = Diagnosis.assignment_writer(method)
+            answered[key] = true if key && key.match?(/\A\w+\z/) && !answered.key?(key)
           end
+        end
+        # Rails groups parts and can send them to a framework writer
+        # outside the recorded model. Keep previously known store keys.
+        owners.each do |name|
+          @facts.model(name)&.accessors&.each { |key| answered[key] = true if key.include?("(") }
         end
         answered.filter_map { |key, valid| key if valid }
       end
