@@ -210,7 +210,7 @@ module Sigfactory
           node = trees.def_at(place.path, place.line, name) or next
           [node, place.path, root(:callback, callback), [name]] #: [node, String, Root, Array[String]]
         elsif (path = callback.path) && (line = callback.line)
-          block = trees.block_at(path, line) or next
+          block = trees.block_at(path, line, callback.end_column) or next
           [block, path, root(:block, callback), []] #: [node, String, Root, Array[String]]
         end
       end
@@ -275,9 +275,16 @@ module Sigfactory
       end
 
       # The block or lambda that starts on the line, where
-      # `source_location` puts a proc. Of several, the outermost.
-      #: (String, Integer) -> node?
-      def block_at(path, line) = index(path)[:blocks].fetch(line, []).first
+      # `source_location` puts a proc. Older facts have only the line.
+      #: (String, Integer, Integer?) -> node?
+      def block_at(path, line, end_column)
+        blocks = index(path)[:blocks].fetch(line, [])
+        if end_column
+          match = blocks.find { _1.location.end_line == line && _1.location.end_column == end_column }
+          return match if match
+        end
+        blocks.first
+      end
 
       # The def, block, or lambda that starts and ends on these lines.
       #: (String, Integer, Integer) -> node?

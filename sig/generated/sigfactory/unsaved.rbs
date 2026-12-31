@@ -198,9 +198,9 @@ module Sigfactory
       def def_at: (String, Integer, String) -> Prism::DefNode?
 
       # The block or lambda that starts on the line, where
-      # `source_location` puts a proc. Of several, the outermost.
-      # : (String, Integer) -> node?
-      def block_at: (String, Integer) -> node?
+      # `source_location` puts a proc. Older facts have only the line.
+      # : (String, Integer, Integer?) -> node?
+      def block_at: (String, Integer, Integer?) -> node?
 
       # The def, block, or lambda that starts and ends on these lines.
       # : (String, Integer, Integer) -> node?

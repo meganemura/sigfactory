@@ -1481,12 +1481,19 @@ module Sigfactory
 
       attr_reader line(): Integer?
 
-      def self.new: (String chain, String kind, String? condition, String? method, String? path, Integer? line) -> instance
-                  | (chain: String, kind: String, condition: String?, method: String?, path: String?, line: Integer?) -> instance
+      attr_reader end_column(): Integer?
 
-      def self.members: () -> [ :chain, :kind, :condition, :method, :path, :line ]
+      def self.new: (String chain, String kind, String? condition, String? method, String? path, Integer? line, Integer? end_column) -> instance
+                  | (chain: String, kind: String, condition: String?, method: String?, path: String?, line: Integer?, end_column: Integer?) -> instance
 
-      def members: () -> [ :chain, :kind, :condition, :method, :path, :line ]
+      def self.members: () -> [ :chain, :kind, :condition, :method, :path, :line, :end_column ]
+
+      def members: () -> [ :chain, :kind, :condition, :method, :path, :line, :end_column ]
+    end
+
+    class Callback
+      # : (chain: String, kind: String, condition: String?, method: String?, path: String?, line: Integer?, ?end_column: Integer?) -> void
+      def initialize: (chain: String, kind: String, condition: String?, method: String?, path: String?, line: Integer?, ?end_column: Integer?) -> void
     end
 
     # Where a method is written: a path under the app's root, and a line.

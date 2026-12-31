@@ -984,8 +984,14 @@ end
       :condition, #: String?
       :method, #: String?
       :path, #: String?
-      :line #: Integer?
+      :line, #: Integer?
+      :end_column #: Integer?
     )
+
+    class Callback
+      #: (chain: String, kind: String, condition: String?, method: String?, path: String?, line: Integer?, ?end_column: Integer?) -> void
+      def initialize(chain:, kind:, condition:, method:, path:, line:, end_column: nil) = super
+    end
 
     # Where a method is written: a path under the app's root, and a line.
     Place = Data.define(
@@ -1879,7 +1885,7 @@ end
         line = optional("line", Integer)
         raise Invalid, "#{@at}: expected a method or a path and a line" unless method ? path.nil? && line.nil? : path && line
 
-        Callback.new(chain: fetch("chain", String), kind: fetch("kind", String), condition: condition, method: method, path: path, line: line)
+        Callback.new(chain: fetch("chain", String), kind: fetch("kind", String), condition: condition, method: method, path: path, line: line, end_column: optional("end_column", Integer))
       end
 
       #: () -> String?

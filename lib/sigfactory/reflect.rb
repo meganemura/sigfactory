@@ -6073,7 +6073,18 @@ def self.check_scripts = @check_scripts
       when Symbol, String then row.merge(method: filter.to_s)
       when Proc
         place = place(filter.source_location, root)
-        row.merge(place) if place
+        return unless place
+
+        # A lambda can start at the arrow or its parameter list. Its
+        # closing delimiter gives the same byte offset in Prism and CRuby.
+        if defined?(RubyVM::InstructionSequence) && (code = RubyVM::InstructionSequence.of(filter))
+          info = code.to_a[4]
+          span = info[:code_location] if info.is_a?(Hash)
+          if span.is_a?(Array) && span[0] == place[:line] && span[2] == place[:line] && span[3].is_a?(Integer)
+            row[:end_column] = span[3]
+          end
+        end
+        row.merge(place)
       end
     end
 

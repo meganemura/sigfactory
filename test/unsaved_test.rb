@@ -9,6 +9,41 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_the_callback_reaches_only_the_selected_body_on_a_shared_line
+    require "sigfactory/reflect"
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      path = "fruit.rb"
+      file = File.join(root, path)
+      ["-> { first }, -> { second }", "proc { first }, proc { second }"].each do |pair|
+        text = <<~RUBY
+          class Fruit
+            def handlers = ["梨", #{pair}]
+            def first
+              1
+            end
+            def second
+              2
+            end
+          end
+        RUBY
+        File.write(file, text)
+        scope = Module.new
+        scope.module_eval(text, file, 1)
+        scope::Fruit.new.handlers.drop(1).each_with_index do |handler, index|
+          row = Sigfactory::Reflect.callback(:save, :before, handler, root, nil)
+          callback = Facts::Reader.new(JSON.parse(JSON.generate(row)), "callback").callback
+          data = Facts::Unsaved.new(callbacks: [callback], defined: { "first" => place(path, 3), "second" => place(path, 6) })
+          fruit = model(data).with(name: "Fruit")
+          files = { path => text }
+          notes, = Unsaved.notes(files, Unsaved.reached(files, [fruit]))
+          assert_equal index + 1, handler.call
+          assert_equal [index.zero? ? 3 : 6], notes.map(&:line)
+        end
+      end
+    end
+  end
+
   PARCEL = <<~RUBY
     class Parcel < ApplicationRecord
       include Stamped
