@@ -348,6 +348,7 @@ module Sigfactory
         node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting) }
       end
 
+      #: [A] (untyped node, untyped name, A rhs) -> (A | Given)
       def wrap_given(node, name, rhs)
         return rhs unless @hypotheses.include?("H_checker_site")
 
@@ -361,6 +362,7 @@ module Sigfactory
         Given.new(site: site.to_s, ty: ty.to_s, inner: rhs)
       end
 
+      #: (untyped reason, untyped node) -> Havoc
       def record_havoc(reason, node)
         h = Havoc.new(reason: reason, node_class: node.class.name, line: node.location.start_line)
         @havocs << h
@@ -689,6 +691,7 @@ module Sigfactory
         Lit.new(ty: :nil)
       end
 
+      #: (untyped node, untyped nesting) -> (Havoc | Ext | Lit | Seq | IvarWrite | Call)
       def translate_call(node, nesting)
         # Reflection calls are genuinely capable of writing arbitrary ivars and
         # remain Havoc regardless of active hypotheses.
