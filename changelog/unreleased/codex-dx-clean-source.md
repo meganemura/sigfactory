@@ -1,0 +1,1 @@
+- When collecting diagnostics, sigfactory skips parsing Ruby files that scarp checked fully and reported nothing about. Requests for untyped calls still read those files.

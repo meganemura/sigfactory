@@ -131,6 +131,24 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_clean_file_needs_no_tree_until_its_untyped_calls_are_requested
+    app do |dir|
+      path = "app/probe.rb"
+      Probe.write(dir, path, RUBY.sub("box.at(given).upcase", "given.upcase"))
+      project = Sigfactory::ScarpProject.new(dir)
+      parsed = []
+      project.define_singleton_method(:tree) do |file|
+        parsed << file
+        super(file)
+      end
+      assert_empty project.diagnostics([path])
+      assert_empty parsed
+      rows = project.diagnostics([path], untyped: true)
+      assert_equal [3], rows.map { |row, _| row.line }
+      assert_includes parsed, path
+    end
+  end
+
   def test_a_kept_answer_stands_until_something_it_was_said_about_changes
     app do |dir|
       assert_equal [], check(dir)

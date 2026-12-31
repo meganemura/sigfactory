@@ -1622,6 +1622,7 @@ module Sigfactory
     def source_diagnostics(file, untyped:, hints: false)
       path = Pathname(file.fetch("path"))
       return [[not_checked_file(path, file.fetch("unchecked")), nil]] unless file["status"] == "typed"
+      return [] if !untyped && file.fetch("diagnostics").empty? && file.fetch("unchecked").empty?
 
       root, parents = tree(file.fetch("path"))
       stopped = file.fetch("unchecked").select { _1["reason"] == "unexpected_error" && _1["start"] }
