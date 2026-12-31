@@ -1,0 +1,1 @@
+- `sigfactory check` avoids a second checker for a block body type mismatch when all overloads of the returned call give the same fixed type and no nested choice can change it.
