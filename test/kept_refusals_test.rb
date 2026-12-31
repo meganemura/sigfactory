@@ -77,6 +77,28 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_each_digest_scans_once_but_tracks_signatures_for_every_target
+    app do |dir|
+      extra = "target :tools do\n  signature \"types\"\n  check \"tools\"\nend\n"
+      Probe.write(dir, "Steepfile", STEEPFILE + extra)
+      project = Sigfactory::ScarpProject.new(dir)
+      scans = []
+      project.define_singleton_method(:signature_paths) { scans << true; super() }
+      original = project.send(:around_the_texts)
+      assert_equal 1, scans.size
+
+      Probe.write(dir, "types/tool.rbs", "class Tool\nend\n")
+      added = project.send(:around_the_texts)
+      refute_equal original, added
+      Probe.write(dir, "sig/box.rbs", BOX + "\n")
+      refute_equal added, project.send(:around_the_texts)
+      File.delete(File.join(dir, "types/tool.rbs"))
+      Probe.write(dir, "sig/box.rbs", BOX)
+      assert_equal original, project.send(:around_the_texts)
+      assert_equal 4, scans.size
+    end
+  end
+
   def test_a_block_pass_on_an_empty_list_is_left_to_the_wrapped_list_check
     %w[Array(given) Array(given).compact].each do |list|
       app do |dir|

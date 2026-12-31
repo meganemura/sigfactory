@@ -1876,12 +1876,15 @@ module Sigfactory
       own = Dir.glob("**/*.rb", base: __dir__).sort.map { File.join(__dir__ || raise, _1) }
       own.each { digest << _1 << "\0" << File.binread(_1) << "\0" }
       digest << steepfile_text << "\0"
+      # Share the directory scan across targets, but scan again after Steep
+      # runs so an added or removed signature prevents saving a stale answer.
+      signatures = signature_paths
       @steep.targets.each do |target|
         # Steep looks up severity by diagnostic class. The same classes can
         # arrive in a different order in the next Ruby process.
         severities = target.code_diagnostics_config.sort_by { |klass, _| klass.to_s }
         digest << target.name.to_s << "\0" << severities.inspect << target.implicitly_returns_nil.inspect << "\0"
-        signature_paths.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" if target.possible_signature_file?(Pathname(_1)) }
+        signatures.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" if target.possible_signature_file?(Pathname(_1)) }
         Declarations.library_files([target.new_env_loader]).each { |path, content| digest << path.to_s << "\0" << content << "\0" }
       end
       digest.hexdigest
