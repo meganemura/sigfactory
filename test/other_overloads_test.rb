@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/root-overload/diagnostics"
 
 # A refusal that comes only from the overload the checker took for an
 # untyped argument is not reported, and every other one is. Each test runs
@@ -317,6 +318,42 @@ class OtherOverloadsTest < Minitest::Test
       # Steep's own project drops them as it reports.
       assert_empty reported & dropped
       assert_equal reported.sort, Sigfactory::ScarpProject.new(dir).diagnostics.map { |found, _| row.(found.path, [found.line, found.column, found.id]) }.sort
+    end
+  end
+
+  def test_an_overload_choice_in_a_block_at_the_root_of_a_file
+    skip "only scarp's project asks Steep" unless Sigfactory::ScarpProject.available?
+
+    rbs = <<~RBS
+      class Basket
+        def self.keep: [A] (A) -> A
+        def self.add: () { () -> Integer } -> Integer
+        def self.cost: (Integer) -> String
+                     | (String) -> Integer
+        def self.input: () -> untyped
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "Steepfile", Probe::STEEPFILE)
+      Probe.write(dir, "sig/probe.rbs", rbs)
+      ["{ %s }", "do %s end"].each_with_index do |block, i|
+        ["Basket.input", "1", '"x"'].each_with_index do |argument, j|
+          body = block % "Basket.cost(#{argument})"
+          Probe.write(dir, "app/choice#{i}#{j}.rb", "Basket.add #{body}\n")
+        end
+      end
+      [Sigfactory::Project, Sigfactory::ScarpProject].each do |project|
+        reports = project.new(dir).diagnostics.map { |found, _| [found.path.to_s, found.id] }
+        assert_equal [["app/choice01.rb", "Ruby::BlockBodyTypeMismatch"], ["app/choice11.rb", "Ruby::BlockBodyTypeMismatch"]], reports.sort
+      end
+
+      expected = RootOverload::BODIES.each_with_index.map do |body, i|
+        path = "app/guard#{i}.rb"
+        Probe.write(dir, path, "Basket.add { #{body} }\n")
+        [path, "Ruby::BlockBodyTypeMismatch"]
+      end
+      reports = Sigfactory::ScarpProject.new(dir).diagnostics(expected.map(&:first))
+      assert_equal expected.sort, reports.map { |found, _| [found.path.to_s, found.id] }.sort
     end
   end
 

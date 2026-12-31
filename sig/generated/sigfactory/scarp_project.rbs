@@ -733,9 +733,18 @@ module Sigfactory
     # The block whose body a diagnostic refuses, which Steep reports from its
     # brace or `do` on.
     # @rbs reported: Hash[String, untyped]
+    # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
-    def block_at: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
+    def block_at: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
+
+    # At the root only follow a direct call such as Basket.cost(Basket.input).
+    # A guard inside a receiver or an argument can rule out the alternative
+    # overload, even if the last expression looks like an ordinary call.
+    # @rbs body: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> bool
+    def direct_choice?: (untyped, Hash[untyped, untyped]) -> bool
 
     # The name of a type alias, which starts with a small letter.
     TYPE_ALIAS: Regexp
