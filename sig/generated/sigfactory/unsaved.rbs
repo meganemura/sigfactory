@@ -199,14 +199,14 @@ module Sigfactory
 
       # The block or lambda that starts on the line, where
       # `source_location` puts a proc. Older facts have only the line.
-      # : (String, Integer, Integer?) -> node?
-      def block_at: (String, Integer, Integer?) -> node?
+      # : (String, Integer, Integer?, Hash[String, Facts::Place]) -> node?
+      def block_at: (String, Integer, Integer?, Hash[String, Facts::Place]) -> node?
 
       # A callback can pass a sibling proc to instance_exec or call it
       # through a captured local. The walk only follows sends on self.
       # Use the column to switch bodies only for a direct, bare call.
-      # : (Prism::BlockNode | Prism::LambdaNode) -> bool
-      def direct_callback?: (Prism::BlockNode | Prism::LambdaNode) -> bool
+      # : (Prism::BlockNode | Prism::LambdaNode, Hash[String, Facts::Place]) -> bool
+      def direct_callback?: (Prism::BlockNode | Prism::LambdaNode, Hash[String, Facts::Place]) -> bool
 
       # The def, block, or lambda that starts and ends on these lines.
       # : (String, Integer, Integer) -> node?

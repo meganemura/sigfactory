@@ -9,6 +9,29 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_a_method_installed_by_the_first_block_can_run_that_block
+    path = "fruit.rb"
+    text = <<~RUBY
+      class Fruit
+        define_method(:guard) { pick }; before_save { guard }
+        def pick
+          1
+        end
+      end
+    RUBY
+    row = callback("save", path:, line: 2).with(end_column: text.lines.fetch(1).chomp.bytesize)
+    data = Facts::Unsaved.new(callbacks: [row], defined: { "guard" => place(path, 2), "pick" => place(path, 3) })
+    files = { path => text }
+    notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
+    assert_equal [3], notes.map(&:line)
+    indirect = text.sub("before_save { guard }", "before_save { relay }").sub(/^end$/, "  def relay = guard\nend")
+    relay = row.with(end_column: indirect.lines.fetch(1).chomp.bytesize)
+    data = data.with(callbacks: [relay], defined: data.defined.merge("relay" => place(path, 6)))
+    files = { path => indirect }
+    notes, = Unsaved.notes(files, Unsaved.reached(files, [model(data).with(name: "Fruit")]))
+    assert_equal [3], notes.map(&:line)
+  end
+
   def test_forwarding_a_sibling_keeps_the_call_it_makes
     path = "fruit.rb"
     ["instance_exec(&guard)", "instance_eval(&guard)", "guard.call", "|x = instance_exec(&guard)| second"].each do |call|

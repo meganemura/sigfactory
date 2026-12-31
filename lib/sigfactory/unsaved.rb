@@ -210,7 +210,7 @@ module Sigfactory
           node = trees.def_at(place.path, place.line, name) or next
           [node, place.path, root(:callback, callback), [name]] #: [node, String, Root, Array[String]]
         elsif (path = callback.path) && (line = callback.line)
-          block = trees.block_at(path, line, callback.end_column) or next
+          block = trees.block_at(path, line, callback.end_column, defined) or next
           [block, path, root(:block, callback), []] #: [node, String, Root, Array[String]]
         end
       end
@@ -276,12 +276,15 @@ module Sigfactory
 
       # The block or lambda that starts on the line, where
       # `source_location` puts a proc. Older facts have only the line.
-      #: (String, Integer, Integer?) -> node?
-      def block_at(path, line, end_column)
+      #: (String, Integer, Integer?, Hash[String, Facts::Place]) -> node?
+      def block_at(path, line, end_column, defined)
         blocks = index(path)[:blocks].fetch(line, [])
-        if end_column
+        if end_column && blocks.size > 1
+          # A sibling may install a method reached through another def.
+          return blocks.first if defined.any? { |_, place| place.path == path && place.line == line }
+
           match = blocks.find { _1.location.end_line == line && _1.location.end_column == end_column }
-          return match if match && direct_callback?(match)
+          return match if match && direct_callback?(match, defined)
         end
         blocks.first
       end
@@ -289,16 +292,21 @@ module Sigfactory
       # A callback can pass a sibling proc to instance_exec or call it
       # through a captured local. The walk only follows sends on self.
       # Use the column to switch bodies only for a direct, bare call.
-      #: (Prism::BlockNode | Prism::LambdaNode) -> bool
-      def direct_callback?(block)
+      #: (Prism::BlockNode | Prism::LambdaNode, Hash[String, Facts::Place]) -> bool
+      def direct_callback?(block, defined)
         return false if block.parameters
 
         body = block.body
         return false unless body.is_a?(Prism::StatementsNode) && body.body.size == 1
 
         call = body.body.first
-        call.is_a?(Prism::CallNode) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) &&
+        return false unless call.is_a?(Prism::CallNode) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) &&
           call.arguments.nil? && call.block.nil?
+
+        # A method installed by a sibling block can run that very block.
+        name = call.name.to_s
+        place = defined[name] or return false
+        !def_at(place.path, place.line, name).nil?
       end
 
       # The def, block, or lambda that starts and ends on these lines.
