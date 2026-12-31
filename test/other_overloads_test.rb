@@ -2,6 +2,7 @@
 
 require "test_helper"
 require_relative "probes/root-overload/diagnostics"
+require_relative "probes/rest-array/diagnostics"
 
 # A refusal that comes only from the overload the checker took for an
 # untyped argument is not reported, and every other one is. Each test runs
@@ -184,6 +185,22 @@ class OtherOverloadsTest < Minitest::Test
   end
 
   # Each of these fails for every value of `ids`.
+  def test_a_rest_parameter_can_change_before_the_call
+    bodies = RestArray::BODIES.each_with_index.map { |body, i| "def read#{i}(ids) = Pair.new.listed(ids).map { #{body} }" }
+    signatures = bodies.each_index.map { |i| "def read#{i}: (untyped ids) -> untyped" }
+    assert_empty lines(bodies.join("\n") + "\n", signatures.join("\n") + "\n")
+  end
+
+  def test_an_array_can_gain_a_method_before_the_call
+    bodies = RestArray::OTHER_FINDINGS.each_with_index.map do |body, i|
+      "def read#{i}(ids) = Pair.new.listed(ids).map { #{body.sub('; x.upcase', "\n  x.upcase")} }\n"
+    end
+    signatures = bodies.each_index.map { |i| "def read#{i}: (untyped ids) -> untyped\n" }
+    # The first line of each def can have unrelated findings.
+    found = lines(bodies.join, signatures.join)
+    assert_empty found.select { _1.to_i.odd? }, found.join("\n")
+  end
+
   def test_a_rest_parameter_keeps_the_array_across_overloads
     found = lines(<<~RUBY, <<~RBS)
       def packed(ids)

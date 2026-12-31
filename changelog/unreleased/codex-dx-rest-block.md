@@ -1,1 +1,1 @@
-- `sigfactory check` keeps a missing-method diagnostic on a block rest parameter when another overload changes only the elements of its array.
+- `sigfactory check` keeps a missing-method diagnostic for a direct call such as `map { |*items| items.upcase }` even when another overload changes the element type.

@@ -306,12 +306,12 @@ module Sigfactory
       return false unless CALLS.include?(node.type) && node.children[0]&.type == :lvar
 
       block = self.class.block_of(node.children[0], @parents)
-      # Another overload can change the elements, but a rest parameter
-      # still receives an Array. Keep a missing method on the array itself.
-      if block&.type == :block
-        name = node.children[0].children[0]
-        if block.children[1].children.any? { _1.type == :restarg && _1.children[0] == name } &&
-           nodes_reading(name, block.children[2]).none? { rebinds?(_1, name) }
+      # A rest parameter receives an Array under every overload. Only
+      # consider a lone call on it: defaults can reassign the parameter
+      # and earlier statements can add a method to the array itself.
+      if block&.type == :block && block.children[2].equal?(node) && node.children.size == 2
+        parameters = block.children[1].children
+        if parameters.size == 1 && parameters.first.type == :restarg
           methods = methods_of(::Steep::AST::Builtin::Array.instance_type(::Steep::AST::Builtin.any_type), public_only: false)
           return false if methods && !methods[node.children[1]]
         end
