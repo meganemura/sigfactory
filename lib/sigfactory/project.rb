@@ -1011,8 +1011,21 @@ module Sigfactory
       # Expand only complete statements directly in the method body so
       # neither expression contexts nor following columns change.
       statements = [] #: Array[Prism::Node]
-      Trees.nodes(tree.value).each do |part|
+      # An initializer can make a conditional write unconditional.
+      # Index direct methods together with the other writes in their class.
+      owners = {} #: Hash[Prism::Node, Set[Symbol]]
+      Trees.nodes(tree.value).each do |owner|
+        next unless owner.is_a?(Prism::ClassNode) && (members = owner.body).is_a?(Prism::StatementsNode)
+
+        assigned = Set.new #: Set[Symbol]
+        Trees.nodes(members).each do |node|
+          assigned << node.name if node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableTargetNode)
+        end
+        members.body.each { owners[_1] = assigned if _1.is_a?(Prism::DefNode) }
+      end
+      owners.each do |part, assigned|
         next unless part.is_a?(Prism::DefNode)
+        next if part.parameters
 
         sequence = part.body
         next unless sequence.is_a?(Prism::StatementsNode)
@@ -1023,11 +1036,13 @@ module Sigfactory
         next unless lines.size == 2 || lines.size == 3
         write = lines.fetch(-2)
         next unless write.is_a?(Prism::InstanceVariableOrWriteNode) || write.is_a?(Prism::InstanceVariableAndWriteNode)
+        next if assigned.include?(write.name)
         next unless write.value.is_a?(Prism::ParenthesesNode)
         body = write.value.body
         next unless body.is_a?(Prism::StatementsNode) && body.body.one?
         local = body.body.first
         next unless local.is_a?(Prism::LocalVariableWriteNode)
+        next unless local.value.is_a?(Prism::StringNode)
         if lines.size == 3
           first = lines.fetch(0)
           next unless first.is_a?(Prism::LocalVariableWriteNode) && first.name == local.name
@@ -1038,11 +1053,10 @@ module Sigfactory
         end
 
         # A later block or rescue may reassign the same local. Only
-        # follow a final read, a simple call on it or its fallback.
+        # follow a final read, or a simple call on it.
         result = lines.fetch(-1)
         read = case result
                when Prism::CallNode then result.receiver unless result.arguments || result.block
-               when Prism::OrNode then result.left
                else result
                end
         next unless read.is_a?(Prism::LocalVariableReadNode) && read.name == local.name

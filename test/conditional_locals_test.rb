@@ -85,6 +85,23 @@ class ConditionalLocalsTest < Minitest::Test
         @enabled &&= (value = "a")
         value.upcase
       end
+      def nested
+        value = 5
+        @nested ||= (value = (1.times { value = 8 }; "a"))
+        value
+      end
+      def nested_caller = nested.upcase
+      def fallback
+        value = false
+        @fallback ||= (value = "a")
+        value || "b"
+      end
+      def fallback_caller = fallback.upcase
+      def default_value(unused = (@default = nil))
+        @default ||= (value = "a")
+        value
+      end
+      def default_caller = default_value.upcase
       def direct
         found = "pear"
         found.upcase
@@ -109,6 +126,10 @@ class ConditionalLocalsTest < Minitest::Test
     assert_raises(NoMethodError) { basket.later_rescue }
     assert_equal "A", basket.reset
     assert_equal "A", basket.enabled
+    assert_equal "A", basket.nested_caller
+    assert_raises(NoMethodError) { basket.nested_caller }
+    assert_equal ["A", "B"], [basket.fallback_caller, basket.fallback_caller]
+    assert_equal "A", basket.default_caller
 
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
@@ -126,7 +147,7 @@ class ConditionalLocalsTest < Minitest::Test
       %w[inside direct].each { |name| assert_match(/def #{name}: .* -> ::String$/, signatures) }
       _, output, err = Shop.sigfactory(root, "check", "--no-baseline")
       errors = output.scan(/^lib\/basket\.rb:(\d+):/).flatten.map { SOURCE.lines.fetch(_1.to_i - 1).strip }
-      assert_equal %w[found.upcase in_block.upcase rescued.upcase before_conditional.upcase before_block.upcase before_rescue.upcase], errors.map { _1.split.last }, output + err
+      assert_equal %w[found.upcase in_block.upcase rescued.upcase before_conditional.upcase before_block.upcase before_rescue.upcase nested.upcase], errors.map { _1.split.last }, output + err
       assert_includes output, "upcase"
       assert_equal SOURCE, File.read(File.join(root, "lib/basket.rb"))
     end
@@ -146,6 +167,23 @@ class ConditionalLocalsTest < Minitest::Test
         2.times { assert_kind_of String, instance.get }
       end
     end
+  end
+
+  def test_an_initializer_can_force_the_write
+    text = <<~'APP'
+      class Store
+        def initialize
+          @ready = true
+        end
+        def get
+          @ready &&= (value = "a")
+          value
+        end
+      end
+    APP
+    assert_equal text, Sigfactory::Project.conditional_locals(text)
+    store = Module.new.tap { _1.module_eval(text) }.const_get(:Store).new
+    assert_equal ["a", "a"], [store.get, store.get]
   end
 
   def test_expression_contexts_stay_intact
