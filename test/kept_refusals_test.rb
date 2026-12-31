@@ -112,6 +112,24 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_diagnostic_order_keeps_an_answer_but_a_changed_severity_drops_it
+    app do |dir|
+      assert_equal [], check(dir)
+      plant(dir)
+      reversed = check(dir) do |project|
+        config = project.instance_variable_get(:@steep).targets.first.code_diagnostics_config
+        config.replace(config.to_a.reverse.to_h)
+      end
+      assert_equal PLANTED, reversed
+
+      changed = check(dir) do |project|
+        config = project.instance_variable_get(:@steep).targets.first.code_diagnostics_config
+        config[Steep::Diagnostic::Ruby::NoMethod] = :hint
+      end
+      assert_equal [], changed
+    end
+  end
+
   def test_a_file_that_is_gone_is_forgotten_and_one_not_asked_about_stays
     app do |dir|
       %w[second third].each { |name| Probe.write(dir, "app/#{name}.rb", RUBY) }
