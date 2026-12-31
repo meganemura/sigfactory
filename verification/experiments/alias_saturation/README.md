@@ -9,8 +9,8 @@ For a deterministic sweep over a fixed list of slots, `stable` gives a fixed
 point within the remaining budget. From blank slots this allows at most
 twice the slot count in changing sweeps, plus one comparison to detect
 stability. Each output slot must be the merge of its input with some
-contribution. Repeated writes fit this assumption since a slot can only
-stay put, fill, or widen. The proof does not require monotone lookup or
+contribution. The theorem `aggregate` combines repeated writes into one contribution in
+their original order. The proof does not require monotone lookup or
 establish that the chosen contributions cover every runtime target.
 
 The Ruby model seeds every slot with send on each pass. Slot zero also

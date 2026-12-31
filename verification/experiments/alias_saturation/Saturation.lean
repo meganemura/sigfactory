@@ -16,6 +16,18 @@ def merge : Cell → Cell → Cell
   | known a, known b => if a = b then known a else wild
   | _, _ => wild
 
+theorem assoc (a b c : Cell) : merge (merge a b) c = merge a (merge b c) := by
+  cases a <;> cases b <;> cases c <;> simp [merge] <;> grind
+
+theorem aggregate (a : Cell) (writes : List Cell) :
+    writes.foldl merge a = merge a (writes.foldl merge blank) := by
+  induction writes generalizing a with
+  | nil => cases a <;> rfl
+  | cons b rest ih =>
+    rw [List.foldl_cons, List.foldl_cons, ih (merge a b), assoc]
+    have e : merge blank b = b := by cases b <;> rfl
+    rw [e, ← ih b]
+
 def fuel : Cell → Nat
   | blank => 2
   | known _ => 1
