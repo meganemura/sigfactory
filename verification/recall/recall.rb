@@ -79,8 +79,15 @@ module Recall
 
   # The tests that did not pass, each by its name with what was printed of it.
   def failed(text)
-    text.scan(/^(?:Error|Failure):\n(\S+?)(?: \[[^\n]*)?:\n(.*?)(?=^(?:Error|Failure):$|^bin\/rails |\z)/m).to_h
-      .merge(text.scan(/^ {2}\d+\) ([^\n]+)\n(.*?)(?=^ {2}\d+\) |^Finished in |\z)/m).to_h)
+    minitest = text.scan(/^(Error|Failure):\n(\S[^\n]*):\n(.*?)(?=^(?:Error|Failure):$|^bin\/rails |\z)/m).to_h do |kind, name, detail|
+      # Only failures append a location. An error can end in a similar test label.
+      if kind == "Failure" && name.match?(/:\d+\]\z/)
+        # Match the outer pair even when the path contains bracketed directories.
+        name = name.sub(/ (?<location>\[(?:[^\[\]]++|\g<location>)*\])\z/, "")
+      end
+      [name, detail]
+    end
+    minitest.merge(text.scan(/^ {2}\d+\) ([^\n]+)\n(.*?)(?=^ {2}\d+\) |^Finished in |\z)/m).to_h)
   end
 
   # What the tests say of one mistake: boot, raises, wrong, or nil where
