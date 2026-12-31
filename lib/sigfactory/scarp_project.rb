@@ -1992,7 +1992,13 @@ module Sigfactory
           return true unless result && fixed_return?(entry)
         end
       end
-      return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { made_by_choice?(file, _1.children[1], parents, seen) }
+      if node.type == :lvar && (written = OtherOverloads.writes_of(node, parents))
+        writes, parameters = written
+        # A local with one assignment carries the result of that expression.
+        # Leave competing writes and parameter values to the second checker.
+        single = result && writes.size == 1 && parameters.empty?
+        return writes.any? { made_by_choice?(file, _1.children[1], parents, seen, result: single) }
+      end
 
       node.children.any? { made_by_choice?(file, _1, parents, seen) }
     end

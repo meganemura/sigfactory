@@ -89,6 +89,29 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_local_preserves_a_fixed_result_but_not_a_choice
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "value = box.at(given)\n    value.upcase"))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal ["app/probe.rb:4 Ruby::NoMethod"], check(dir)
+      refute File.exist?(File.join(dir, REFUSALS))
+
+      Probe.write(dir, "sig/box.rbs", BOX)
+      assert_empty check(dir)
+      assert_equal [[4, 10, "Ruby::NoMethod"]], kept(dir).fetch("app/probe.rb").fetch("refusals")
+    end
+  end
+
+  def test_a_local_with_competing_writes_still_asks_the_second_checker
+    app do |dir|
+      body = "value = box.at(given)\n    value = box.at(given) if given\n    value.upcase"
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal ["app/probe.rb:5 Ruby::NoMethod"], check(dir)
+      assert kept(dir).key?("app/probe.rb")
+    end
+  end
+
   def test_a_kept_answer_stands_until_something_it_was_said_about_changes
     app do |dir|
       assert_equal [], check(dir)

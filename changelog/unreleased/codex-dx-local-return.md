@@ -1,0 +1,1 @@
+- With scarp, `sigfactory check` can skip checking overloads again when a local variable holds a call result of one fixed type.
