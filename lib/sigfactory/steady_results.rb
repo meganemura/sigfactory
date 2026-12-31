@@ -113,12 +113,6 @@ module Sigfactory
         # A false or nil value runs the right side again. It must be
         # repeatable without consulting the slot just written.
         value = memo.value
-        # A fresh array cannot change between construction and the read.
-        receiver = value.receiver if value.is_a?(Prism::CallNode)
-        if value.is_a?(Prism::CallNode) && receiver.is_a?(Prism::ArrayNode) && %i[first last].include?(value.name) &&
-           !value.arguments && !value.block && !@defs.key?("::Array##{value.name}")
-          value = receiver
-        end
         return @memo[name] = reads?(value, path) && independent?(value, memo.name, path)
       end
       @memo[name] = reads?(body, path)
@@ -167,7 +161,7 @@ module Sigfactory
           file, definition = @defs[method]
           next @known.include?(method) && "@#{node.name}" != name unless definition && file
 
-          value = single(definition.body)
+          value = definition.body
           value && independent?(value, name, file, seen | [method])
         end
       end
@@ -206,6 +200,13 @@ module Sigfactory
     # @rbs path: String
     #: (Prism::CallNode, String) -> bool
     def call?(node, path)
+      # A fresh array has fixed ends. Sampling is deterministic only
+      # when there is a single element and no splat can expand it.
+      array = node.receiver
+      if array.is_a?(Prism::ArrayNode) && !node.arguments && !node.block && !@defs.key?("::Array##{node.name}")
+        return true if %i[first last].include?(node.name)
+        return true if node.name == :sample && array.elements.one? && !array.elements.first.is_a?(Prism::SplatNode)
+      end
       place = [path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
       rows = @calls.fetch(place, []) #: Array[Parameters::Call]
       # A call that the checker gave no row is one it does not know.

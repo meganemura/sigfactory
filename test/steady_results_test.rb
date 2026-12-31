@@ -75,11 +75,22 @@ class SteadyResultsTest < Minitest::Test
         def use_twice = twice ? twice.upcase : ""
         def use_fallback = via_fallback ? via_fallback.upcase : ""
         def use_tail = tail ? tail.upcase : ""
+        def local
+          value = @fruit
+          value
+        end
+        def last_item = [nil, @fruit].last
+        def indirect = @g ||= last_item
+        def copied = @h ||= local
+        def only = @i ||= [@fruit].sample
+        def use_indirect = indirect ? indirect.upcase : ""
+        def use_copied = copied ? copied.upcase : ""
+        def use_only = only ? only.upcase : ""
       end
     APP
     run_on(text) do |marked, refused, output|
       assert_empty refused, output
-      assert_empty %w[direct generated chained twice via_fallback tail] - marked
+      assert_empty %w[direct generated chained twice via_fallback tail indirect copied only] - marked
     end
   end
 
