@@ -17,9 +17,11 @@ end
 
 ## Size
 
-Not measured for this form alone. At be002da8, 27 of CodeTriage's 39 stored parameters and 41 of Campfire's 54 are left for all reasons together. A count of the reads `call(@x)` whose place has a type, in classes that do nothing else with `@x`, would measure it.
+At be002da8, 27 of CodeTriage's 39 stored parameters and 41 of Campfire's 54 are left for all reasons together.
+
+Measured on 2026-12-31 across `app/` and `lib/` of the four target applications for single-write stored parameters (`@x = param`, 82 total): 9 are only handed on as call arguments without any direct receiver call (`@x.foo`): Writebook 1, Campfire 3, CodeTriage 4, and Lobsters 1. That is an upper bound before filtering for whether the callee's argument slot has a known type.
 
 ## What would settle it
 
-- The theorem of `verification/interface_parameters/HandedOn.lean` for an object: no method of the class does anything else with the variable, and nothing else reads it.
+- `verification/interface_parameters/StoredHandedOn.lean` proves the object-level theorem (`same_as_the_callee_on_object`: `KeepsTrace T trace v ↔ T v` on any trace that invokes a handing method) and the counterexample (`never_called_is_not_enough`: constructing the object without calling the handing method satisfies `KeepsTrace T trace v ∧ ¬ T v`).
 - A word of the goals on whether the weaker statement, that the object needs it, may name a class.
