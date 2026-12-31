@@ -1116,6 +1116,7 @@ module Sigfactory
       # the name that the text writes, after OF or MADE.
       #: (Prism::Node) -> String?
       def element(node)
+        node = ungroup(node) or return
         return "nil" if node.is_a?(Prism::NilNode)
 
         found = type(node) and return found
