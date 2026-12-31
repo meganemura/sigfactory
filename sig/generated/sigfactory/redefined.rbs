@@ -382,10 +382,11 @@ module Sigfactory
     # : (Hash[String, String], ?loose: Set[String]?) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String], ?loose: Set[String]?) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
-    # A constant read can name a class in an enclosing module before it
-    # names the one at the top. Only class and module bodies add a scope.
-    # : (Prism::Node, Array[String], Hierarchy, Set[[String?, String]], Set[Prism::Node]) -> void
-    def self.replaced_lookups: (Prism::Node, Array[String], Hierarchy, Set[[ String?, String ]], Set[Prism::Node]) -> void
+    # Only match an explicit constant. In a nested body, a relative path
+    # may start in an enclosing module or an ancestor. With competing
+    # names even the order of execution can change which one Ruby reads.
+    # : (Prism::Node, Array[String], Hierarchy, Set[[String, String]], Set[Prism::Node]) -> void
+    def self.replaced_lookups: (Prism::Node, Array[String], Hierarchy, Set[[ String, String ]], Set[Prism::Node]) -> void
 
     # Whether a definition stands for a block or a module that the code is
     # handed. Each block and each module of the texts counts by itself, a

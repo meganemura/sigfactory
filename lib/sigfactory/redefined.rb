@@ -577,19 +577,16 @@ module Sigfactory
       end
       # The walk can find aliases and installed methods that are not def
       # nodes. A method lookup through one of them may give a symbol.
-      overrides = Set.new #: Set[[String?, String]]
+      overrides = Set.new #: Set[[String, String]]
       named.each do |definition|
-        next if definition.def || definition.singleton == false || (!definition.names && !definition.owners)
+        next if definition.def || definition.singleton == false
+
+        owners = definition.owners or next
 
         BlockSymbols::OBJECTS.each do |lookup|
           next unless ClosedWorld.hits?(definition, lookup.to_s)
 
-          owners = definition.owners
-          if owners
-            owners.each { |owner| overrides << [owner, lookup.to_s] }
-          else
-            overrides << [nil, lookup.to_s]
-          end
+          owners.each { |owner| overrides << [owner, lookup.to_s] }
         end
       end
       unless overrides.empty?
@@ -600,20 +597,21 @@ module Sigfactory
       [named, aliases, wild]
     end
 
-    # A constant read can name a class in an enclosing module before it
-    # names the one at the top. Only class and module bodies add a scope.
-    #: (Prism::Node, Array[String], Hierarchy, Set[[String?, String]], Set[Prism::Node]) -> void
+    # Only match an explicit constant. In a nested body, a relative path
+    # may start in an enclosing module or an ancestor. With competing
+    # names even the order of execution can change which one Ruby reads.
+    #: (Prism::Node, Array[String], Hierarchy, Set[[String, String]], Set[Prism::Node]) -> void
     def self.replaced_lookups(node, nesting, hierarchy, overrides, calls)
-      if node.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(node.name)
-        written = Outline.written(node.receiver)
-        owner = written&.delete_prefix("::")
-        if written && !written.start_with?("::")
+      if node.is_a?(Prism::CallNode) && BlockSymbols::OBJECTS.include?(node.name) && (written = Outline.written(node.receiver))
+        owner = written.delete_prefix("::")
+        if nesting.any? && !written.start_with?("::")
           head = written.split("::").first.to_s
           known = hierarchy.ending(head)
           space = nesting.find { known.include?("#{_1}::#{head}") }
           owner = "#{space}::#{written}" if space
+          owner = nil if hierarchy.assigned?(head) || known.any? { _1 != (space ? "#{space}::#{head}" : head) }
         end
-        calls << node if overrides.include?([nil, node.name.to_s]) || overrides.include?([owner, node.name.to_s])
+        calls << node if owner && overrides.include?([owner, node.name.to_s])
       end
       node.compact_child_nodes.each do |child|
         inner = nesting
