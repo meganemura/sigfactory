@@ -1447,7 +1447,25 @@ module Sigfactory
     #: (untyped) -> Array[String]
     def files_of(steep)
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
-      found = steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a } }
+      found = steep.targets.flat_map do |target|
+        [*target.groups, target].flat_map do |group|
+          pattern = group.source_pattern
+          # For plain directories, start with relative names instead of
+          # making every absolute path relative again. Revisit the files
+          # each time, since a check can add or remove sources.
+          folders = pattern.patterns
+          unless pattern.ext == ".rb" && folders.all? { _1.match?(/\A[\w-]+\z/) && File.directory?(File.join(@root, _1)) }
+            next loader.each_path_in_patterns(pattern).to_a
+          end
+
+          folders.flat_map do |folder|
+            Dir.glob("**/*.rb", base: File.join(@root, folder)).filter_map do |name|
+              path = Pathname("#{folder}/#{name}")
+              path if File.file?(File.join(@root, path)) && !pattern.ignore?(path)
+            end
+          end
+        end
+      end
       found.select { |path| steep.targets.any? { _1.possible_source_file?(path) } }.map(&:to_s).uniq.sort
     end
 
