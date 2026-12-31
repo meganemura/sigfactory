@@ -3,10 +3,35 @@
 require "test_helper"
 require "sigfactory/booted/lookup"
 require "tmpdir"
+require "open3"
 require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  def test_a_model_finds_its_parent_by_identity_even_when_classes_override_equality
+    script = <<~'RUBY'
+      require "sigfactory/reflect"
+      module ActiveRecord
+        class Base; end
+      end
+      class Product < ActiveRecord::Base; end
+      middle = Class.new(Product)
+      def middle.==(other) = true
+      child = Class.new(middle)
+      puts Sigfactory::Reflect.superclass_of(child, [Product])
+      def middle.name = "Wrong"
+      puts Sigfactory::Reflect.superclass_of(child, [])
+      puts Sigfactory::Reflect.superclass_of(child, [middle, Product])
+      def middle.==(other) = false
+      unrelated = Class.new
+      def unrelated.==(other) = true
+      puts Sigfactory::Reflect.superclass_of(child, [unrelated, Product])
+    RUBY
+    out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert status.success?, err
+    assert_equal %w[Product ActiveRecord::Base Product Product], out.lines.map(&:chomp)
+  end
+
   def test_a_name_in_a_reopened_test_class_waits_for_that_class
     deferred = %w[ActionDispatch::IntegrationTest ActionMailer::TestHelper]
     lookup = ->(path, *nesting) { Sigfactory::Reflect.test_reference?({ "path" => path, "nesting" => nesting }, deferred) }
