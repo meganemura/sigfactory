@@ -76,6 +76,21 @@ class CompareTest < Minitest::Test
     end
   end
 
+  def test_changes_to_scarp_in_kept_documents
+    first = document.merge("scarp" => { "version" => "0.4.11", "flags" => [] })
+    second = document.merge("scarp" => { "version" => "0.4.13", "flags" => ["--past-nil"] })
+    second["renamable"]["scarp_flags"] = %w[--past-nil --exact-joins]
+    lines = Compare.documents_lines(first, second)
+    assert_includes lines, "  scarp version: 0.4.11 -> 0.4.13"
+    assert_includes lines, "  check scarp flags: none -> --past-nil"
+    assert_includes lines, "  renamable scarp flags: not recorded -> --exact-joins --past-nil"
+    assert_includes lines, "  renamable 32/100 -> 32/100"
+
+    first["renamable"]["scarp_flags"] = %w[--exact-joins --past-nil]
+    first["scarp"] = second["scarp"]
+    assert_equal Compare.documents_lines(document, document), Compare.documents_lines(first, second)
+  end
+
   # Two kept run folders compare the targets both hold, and a failed run
   # says so in place of counts.
   def test_two_kept_run_folders

@@ -196,6 +196,7 @@ ruby verification/targets/compare.rb /tmp/kept/branches/<ref>/<run> /tmp/kept/ru
 
 For each target both runs hold, it prints the gem's check lines and untyped calls, the methods tydy can rename (all asked, and those whose name nothing outside fixes), and the ids of the check lines and of the pipeline's errors whose count moved.
 Two documents that you wrote yourself with their lines also give every line that one run alone has.
+It also shows changes in the scarp version and flags, with separate flag lists for checks and rename measurements. `not recorded` means the run did not save the setting. `none` means it saved an empty list.
 A failed run is named with its exit status, in place of counts.
 
 ## Writebook
