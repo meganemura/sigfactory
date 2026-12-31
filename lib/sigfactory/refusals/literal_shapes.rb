@@ -15,6 +15,7 @@ require_relative "match_values"
 require_relative "../parameters"
 require_relative "../passed_blocks"
 require_relative "rescued_locals"
+require_relative "../results"
 require_relative "saved_records"
 require_relative "string_streams"
 require_relative "pipe_pids"
@@ -215,6 +216,13 @@ module Sigfactory
       behind = lines & gone.map(&:line)
       scopes = (lines - behind).map { scope_of(@program, _1) }
       gone.reject do |row|
+        # Calls on one line share targets, but the diagnostic names
+        # its own receiver. A String next to an Integer cannot justify
+        # replacing the latter's missing unpack1 with to_s.
+        if row.id == "Ruby::NoMethod" && (type = row.message[/\AType `([^`]+)` does not have method `unpack1`\z/, 1])
+          next true if !Results.arms(type).include?("::String") && @edits.any? { _1.line == row.line && _1.from == row.column && _1.text == "to_s" }
+        end
+
         scope = scope_of(@program, row.line)
         behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
@@ -348,19 +356,7 @@ module Sigfactory
     # @rbs format: String
     #: (Prism::CallNode, String) -> String?
     def unpacked(call, format)
-      # A second receiver on this line may not have unpack1 at all.
-      # Keep the call so the checker can still verify the receiver, and
-      # narrow only the result for a format that always returns a string.
-      if TEXTS.match?(format)
-        # A literal already proves the receiver. Keep any existing
-        # block on the substitute, where the checker can still flag it.
-        return "to_s" if call.receiver.is_a?(Prism::StringNode)
-        return if call.block
-
-        return "unpack1(#{format.dump})&.to_s" if call.safe_navigation?
-
-        return "unpack1(#{format.dump}).to_s"
-      end
+      return "to_s" if TEXTS.match?(format)
 
       bytes = call.receiver
       if bytes.is_a?(Prism::LocalVariableReadNode)
