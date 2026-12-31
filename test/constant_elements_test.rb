@@ -141,6 +141,19 @@ class ConstantElementsTest < Minitest::Test
 
   # A constant that reads another has its elements only where the other keeps
   # them.
+  def test_array_splats_copy_elements_only_from_known_lists
+    more = "class Shop\n MORE = %w[a b].freeze\nend"
+    assert_equal KEPT, type(more, value: '[*MORE, "c"]')
+    assert_equal KEPT, type(value: '[*[], *([*%w[a b]]), "c"]')
+    assert_equal "::Array[::Integer?]", type(value: "[1, *[nil, 2]]")
+    assert_equal "::Array[::Array[untyped]]", type(value: "[*[[1]]]")
+    assert_equal PLAIN, type(value: "[*{a: 1}]")
+    assert_equal PLAIN, type(value: "[1, *unknown]")
+    assert_equal PLAIN, type(value: "[1, *[unknown]]")
+    assert_equal PLAIN, type("class Shop\n MORE = [1]\n MORE << nil\nend", value: "[*MORE]")
+    assert_equal PLAIN, type(more, "Shop::KINDS << 1", value: "[*MORE]")
+  end
+
   def test_a_table_that_adds_to_another
     small = "class Shop\n  SMALL = { a: \"x\" }\n  MORE = SMALL.merge({ b: 1 })\nend\n"
     all = ->(*texts) { Sigfactory::LiteralConstants.types([small, *texts].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }, answered: ->(*) { false }, readable: %w[Shop::SMALL Shop::MORE]) }

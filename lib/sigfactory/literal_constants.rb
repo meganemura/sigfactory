@@ -1098,7 +1098,14 @@ module Sigfactory
         found = nil #: Array[String?]?
         found =
           case node
-          when Prism::ArrayNode then node.elements.map { element(_1) }
+          when Prism::ArrayNode
+            node.elements.flat_map do |part|
+              next [element(part)] unless part.is_a?(Prism::SplatNode)
+
+              list = ungroup(part.expression)
+              return unless list.is_a?(Prism::ArrayNode) || (list.is_a?(Prism::ConstantReadNode) && type(list) == LIST)
+              elements(list) or return
+            end
           when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? element(_1.value) : nil }
           when Prism::ConstantReadNode then elements_under(node.name.to_s) if @readable.include?(node.name.to_s)
           when Prism::CallNode

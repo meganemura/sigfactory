@@ -1,0 +1,1 @@
+- Keep the element types of array constants built by splatting array literals or other known arrays.
