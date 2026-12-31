@@ -107,6 +107,9 @@ class LiteralShapesTest < Minitest::Test
       SOURCE
       Probe.write(root, "lib/tag.rb", <<~'SOURCE')
         class TagCases
+          def strict = ["!".unpack1("m0"), [].unpack1("H*")]
+          def huge = ["x".unpack1("H9999999999999999999999999"), [].unpack1("H*")]
+          def nested = [["!".unpack1("m0")].unpack1("H*"), [].unpack1("H*")]
           def optional(flag = ([65].respond_to?(:unpack1) or throw :fallback, "41")) = ["A".unpack1("H*"), [65].unpack1("H*")]
           def fallback(value)
             throw :fallback, value unless [65].respond_to?(:unpack1)

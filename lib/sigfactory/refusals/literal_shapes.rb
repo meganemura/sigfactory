@@ -399,7 +399,7 @@ module Sigfactory
         when :unpack1
           args = node.arguments&.arguments || []
           format = args.first
-          return false unless args.one? && format.is_a?(Prism::StringNode) && TEXTS.match?(format.unescaped)
+          return false unless args.one? && format.is_a?(Prism::StringNode) && TEXTS.match?(format.unescaped) && !format.unescaped.match?(/\d/)
           return false unless receiver.is_a?(Prism::StringNode) || (receiver.is_a?(Prism::CallNode) && receiver.name == :first)
         else return false
         end
@@ -417,7 +417,7 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def custom_unpack?(call)
-      return true if @defines.call("unpack1") || @defines.call("method_missing") || @defines.call("method_added")
+      return true if @defines.call("unpack1") || @defines.call("method_missing") || @defines.call("method_added") || @defines.call("inherited")
       # Follow only eager array elements and receivers. Arguments,
       # blocks and fallback branches need not evaluate the call.
       scope = scope_of(@program, call.location.start_line)
