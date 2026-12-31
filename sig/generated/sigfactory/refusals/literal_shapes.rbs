@@ -218,6 +218,11 @@ module Sigfactory
     # : (Prism::CallNode, String) -> String?
     def unpacked: (Prism::CallNode, String) -> String?
 
+    # Only cross literal inputs and simple operations on them.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def simple_unpack_input?: (Prism::Node) -> bool
+
     # A refinement can supply unpack1 even when its name is computed.
     # A method_missing hook can also dispatch the call.
     # @rbs call: Prism::CallNode

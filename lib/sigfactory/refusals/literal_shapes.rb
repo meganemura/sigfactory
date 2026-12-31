@@ -381,6 +381,20 @@ module Sigfactory
       "bytesize" if size && asked.one? && count.is_a?(Prism::IntegerNode) && count.value >= size
     end
 
+    # Only cross literal inputs and simple operations on them.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def simple_unpack_input?(node)
+      case node
+      when Prism::CallNode
+        return false unless node.receiver && %i[unpack1 upcase first].include?(node.name) && !node.block
+      when Prism::ArgumentsNode, Prism::StringNode, Prism::AssocNode
+      else
+        return false unless NON_STRINGS.include?(node.class)
+      end
+      node.compact_child_nodes.all? { simple_unpack_input?(_1) }
+    end
+
     # A refinement can supply unpack1 even when its name is computed.
     # A method_missing hook can also dispatch the call.
     # @rbs call: Prism::CallNode
@@ -403,7 +417,12 @@ module Sigfactory
                   elsif node.body.one?
                     node.body.first
                   end
-                when Prism::ArrayNode then node.elements.find { _1.location.start_offset <= call.location.start_offset && call.location.end_offset <= _1.location.end_offset }
+                when Prism::ArrayNode
+                  # A preceding helper or yield can leave the method.
+                  prior = node.elements.take_while { _1.location.end_offset <= call.location.start_offset }
+                  return true unless prior.all? { simple_unpack_input?(_1) }
+
+                  node.elements[prior.size]
                 when Prism::CallNode then node.receiver
                 end
         return true unless child
@@ -412,7 +431,7 @@ module Sigfactory
       end
 
       # An earlier element or the receiver itself can leave the method.
-      return true if nodes(scope).any? { _1.is_a?(Prism::ReturnNode) && _1.location.start_offset < call.location.end_offset }
+      return true unless call.compact_child_nodes.all? { simple_unpack_input?(_1) }
 
       nodes(@program).any? do |node|
         next false unless node.is_a?(Prism::CallNode) && node.location.start_offset < call.location.start_offset

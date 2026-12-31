@@ -96,6 +96,13 @@ class LiteralShapesTest < Minitest::Test
         "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\nrequire \"securerandom\"\n" }.each { |path, text| Probe.write(root, path, text) }
       Probe.write(root, "lib/tag.rb", <<~'SOURCE')
         class Tag < String
+          def fallback(value)
+            throw :fallback, value unless [65].respond_to?(:unpack1)
+            value
+          end
+          def pair = [fallback("A".unpack1("H*")), [65].unpack1("H*")]
+          def via_block = [yield("A".unpack1("H*")), [65].unpack1("H*")]
+          def direct = [([65].respond_to?(:unpack1) or throw :fallback, "A".unpack1("H*")), [65].unpack1("H*")]
           if [65].respond_to?(:unpack1)
             def decode = ["A".unpack1("H*"), [65].unpack1("H*")]
           end
