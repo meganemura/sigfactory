@@ -188,6 +188,19 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_the_result_of_assigning_a_call_is_the_result_of_the_call
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given)", "(value = box.at(given))"))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal PLANTED, check(dir)
+      refute File.exist?(File.join(dir, REFUSALS))
+
+      Probe.write(dir, "sig/box.rbs", BOX)
+      check(dir)
+      assert kept(dir).key?("app/probe.rb")
+    end
+  end
+
   def test_a_local_preserves_a_fixed_result_but_not_a_choice
     app do |dir|
       Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "value = box.at(given)\n    value.upcase"))

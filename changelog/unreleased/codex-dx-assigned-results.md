@@ -1,0 +1,1 @@
+- Skip a second check when a local assignment supplies a call result that is the same across all overloads.

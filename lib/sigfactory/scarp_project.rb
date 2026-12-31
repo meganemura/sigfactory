@@ -2084,6 +2084,12 @@ module Sigfactory
       return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
       return false if LOCAL_SCOPES.include?(node.type)
 
+      # An assignment expression gives the value just assigned, even if
+      # the local itself has other writes. Follow only a direct call.
+      if result && node.type == :lvasgn && %i[send csend].include?(node.children[1]&.type)
+        return made_by_choice?(file, node.children[1], parents, seen, result: true)
+      end
+
       # Parentheses and begin/end around one expression give its result.
       if result && %i[begin kwbegin].include?(node.type) && node.children.size == 1
         return made_by_choice?(file, node.children.first, parents, seen, result: true)
