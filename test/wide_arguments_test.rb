@@ -223,12 +223,12 @@ class WideArgumentsTest < Minitest::Test
     model = facts.model("Customer")
     owner = facts.namespace("Customer")
     method = model.generated_methods.find { _1.name == "theme=" }
-    target = owner.with(name: "Palette", superclass: nil, defined_methods: [method.with(name: "opacity=")])
-    customer = model.with(accessors: %w[stamp stamp(1i) created_at(2i) typo(3i)],
-                          generated_methods: [method.with(name: "method_missing")])
+    target = owner.with(name: "Palette", superclass: nil, defined_methods: [method.with(name: "opacity="), method.with(name: "density=", singleton: true)])
+    customer = model.with(accessors: %w[stamp stamp(1i) created_at(2i) typo(3i) stamp(1s) stamp(1i)_part tick(1i)],
+                          generated_methods: [method.with(name: "method_missing"), method.with(name: "tick=", visibility: "private"), method.with(name: "opacity=", visibility: "private")])
     input = facts.with(models: [customer], namespaces: [owner, target])
     keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, customer)
-    assert_includes keys, "opacity"
+    %w[opacity density stamp(1s) stamp(1i)_part tick(1i)].each { |key| assert_includes keys, key }
     assert_includes keys, "stamp(1i)"
     assert_includes keys, "created_at(2i)"
     refute_includes keys, "typo(3i)"

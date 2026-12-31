@@ -173,8 +173,12 @@ module Sigfactory
             next if @facts.model(target.name)
 
             (target.defined_methods + target.generated_methods).each do |method|
-              key = Diagnosis.assignment_writer(method)
-              answered[key] = true if key && key.match?(/\A\w+\z/) && !answered.key?(key)
+              # Delegation may target a class and can intercept even
+              # an inaccessible instance method on the delegator.
+              next unless method.visibility == "public"
+
+              key = method.name[/\A(\w+)=\z/, 1]
+              answered[key] = true if key
             end
           end
         end
@@ -183,8 +187,11 @@ module Sigfactory
         columns = Signatures.assignments(model)
         owners.each do |name|
           @facts.model(name)&.accessors&.each do |key|
-            stem = key[/\A(.+)\(\d+[if]?\)\z/, 1] or next
-            answered[key] = true if columns.key?(stem) || answered[stem]
+            # Grouped assignment uses send, so a private stem can work.
+            next unless key.include?("(")
+
+            stem = key.partition("(").first
+            answered[key] = true if columns.key?(stem) || answered.key?(stem)
           end
         end
         answered.filter_map { |key, valid| key if valid }
