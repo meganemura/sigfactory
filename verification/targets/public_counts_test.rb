@@ -35,7 +35,7 @@ class PublicCountsTest < Minitest::Test
     summary = { "asked" => 1, "renamable" => 1, "renamable_with_other_assumptions" => 0, "refused" => 0, "groups" => { "no_type" => 0 }, "fixed_names" => 0,
                 "free_renamable" => 1, "template_lines" => 0, "refused_by_reason" => { "Rails renders this template by default for zebra" => 1 },
                 "unchecked_folders" => { "app/zebras" => 2 }, "interfaces" => { "::Zebra::_View" => 1 }, "sources" => { "::Zebra#herd" => 1 } }
-    summary["scarp_flags"] = ["--exact-joins", "--past-nil", "--untyped-answers=zebra:bool", "app/zebras"]
+    summary["scarp_flags"] = ["--exact-joins", "--past-nil", "--pattern-writes", "--untyped-answers=zebra:bool", "app/zebras"]
     %w[names names/tests].each do |folder|
       File.write("#{dir}/#{folder}/summary.json", JSON.generate(summary))
       File.write("#{dir}/#{folder}/verdicts.jsonl", JSON.generate(["Zebra#herd", true, []]))
@@ -72,7 +72,7 @@ class PublicCountsTest < Minitest::Test
       document = JSON.parse(joined)
       history = JSON.parse(File.read("#{dir}/kept/kpi.jsonl"))
       %w[renamable renamable_tests].each do |group|
-        assert_equal %w[--exact-joins --past-nil], document.dig(group, "scarp_flags")
+        assert_equal %w[--exact-joins --past-nil --pattern-writes], document.dig(group, "scarp_flags")
         assert_equal document.dig(group, "scarp_flags"), history.dig("targets", "parcels", group, "scarp_flags")
       end
       assert_equal({ "Ruby::NoMethod" => 1 }, document["errors_by_id"])

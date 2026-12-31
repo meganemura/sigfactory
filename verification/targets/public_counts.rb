@@ -34,7 +34,7 @@ module PublicCounts
   CAUSES = [{ "cause" => ->(value) { SlotCauses::PUBLIC.include?(value) }, "untyped" => COUNT, "freed_alone" => COUNT }].freeze
   SLOTS = { "by_kind" => { WORD => COUNTS }, "gamma" => COUNTS, "causes" => CAUSES, "reasons" => REASONS, WORD => COUNT }.freeze
   # Only switches used to collect calls, never an argument or a file name.
-  CALL_FLAGS = [/\A--(?:exact-joins|split-arguments|narrow-ivars|narrow-values|past-nil)\z/].freeze
+  CALL_FLAGS = [/\A--(?:exact-joins|split-arguments|narrow-ivars|narrow-values|past-nil|pattern-writes)\z/].freeze
   RENAMES = { "groups" => COUNTS, "scarp_flags" => CALL_FLAGS, WORD => COUNT }.freeze
   CHECK = { "before" => COUNTS, WORD => COUNT }.freeze
 

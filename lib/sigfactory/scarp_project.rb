@@ -173,7 +173,7 @@ module Sigfactory
     # counted as one with the flag. Only what `sigfactory check` reports
     # reads them (#extended): the rounds, and all else that decides a type,
     # take no answer for true that stands on one of these flags.
-    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values --untyped-answers --past-nil].freeze #: Array[String]
+    EXTENSIONS = %w[--split-arguments --narrow-ivars --narrow-values --untyped-answers --past-nil --pattern-writes].freeze #: Array[String]
 
     # @rbs value: String?
     #: (?String?) -> Array[String]
