@@ -9546,6 +9546,15 @@ module Sigfactory
         @model.enums.each do |enum|
           next unless enum.instance_methods
 
+          # Rails compares the database value with the enum value. An
+          # override can return an object whose == gives something else.
+          next unless enum.storage == "ActiveModel::Type::String" || enum.storage == "ActiveModel::Type::Integer"
+          next unless @model.attributes.any? { _1.name == enum.attribute && !_1.untyped }
+
+          reader = "#{enum.attribute}_for_database"
+          next unless @written.include?([@model.name, false, reader])
+          next if answered_otherwise?(reader) || @skeleton.defines?(false, "public_send")
+
           enum.values.each do |value|
             name = "#{Signatures.enum_method(enum, value)}?"
             next unless @written.include?([@model.name, false, name])

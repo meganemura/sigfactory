@@ -488,12 +488,22 @@ module Sigfactory
 
       attr_reader instance_methods(): bool
 
-      def self.new: (String attribute, String plural, Array[String] values, String? prefix, String? suffix, bool scopes, bool instance_methods) -> instance
-                  | (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool) -> instance
+      attr_reader storage(): String?
 
-      def self.members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods ]
+      def self.new: (String attribute, String plural, Array[String] values, String? prefix, String? suffix, bool scopes, bool instance_methods, String? storage) -> instance
+                  | (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, storage: String?) -> instance
 
-      def members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods ]
+      def self.members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods, :storage ]
+
+      def members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods, :storage ]
+    end
+
+    class Enum
+      def self.new: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?storage: String?) -> instance
+                  | ...
+
+      # : (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?storage: String?) -> void
+      def initialize: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?storage: String?) -> void
     end
 
     # A model class of the app's whose table does not exist in the database

@@ -602,6 +602,15 @@ class SignaturesTest < Minitest::Test
     assert_includes text, "  def paid?: () -> bool\n"
     refute_match(/def paid\?:/, text[/^interface ::Order::_Unsaved\n.*?^end\n/m])
 
+    [nil, "CustomType"].each do |storage|
+      custom = facts.models.map { |model| model.with(enums: model.enums.map { _1.with(storage:) }) }
+      assert_match(/def paid\?: .* -> untyped$/, write.call(facts.with(models: custom))[/^interface ::Order::_Unsaved\n.*?^end\n/m])
+    end
+
+    reader = method.with(name: "status_for_database")
+    changed = namespaces.map { _1.name == "Order" ? _1.with(defined_methods: _1.defined_methods + [reader]) : _1 }
+    assert_match(/def paid\?: .* -> untyped$/, write.call(facts.with(namespaces: changed))[/^interface ::Order::_Unsaved\n.*?^end\n/m])
+
     models = facts.models.map do |model|
       model.name == "Order" ? model.with(replaced: model.replaced.merge("paid?" => "Order::Printable")) : model
     end

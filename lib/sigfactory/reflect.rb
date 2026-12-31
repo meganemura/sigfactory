@@ -7897,8 +7897,11 @@ def self.check_scripts = @check_scripts
           untyped << { subject: "enum #{name}", reason: "sigfactory did not see a call of Rails' own `enum` for it, so it does not know the options", fix: nil }
           next
         end
+        type = klass.attribute_types[name]
+        storage = type.subtype.class.name if type.class.name == ENUM_TYPE && type.respond_to?(:subtype)
         {
           attribute: name,
+          storage: storage,
           plural: name.pluralize,
           values: mapping.keys,
           prefix: affix(options[:prefix], name),

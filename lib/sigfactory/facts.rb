@@ -329,8 +329,18 @@ module Sigfactory
       :prefix, #: String?
       :suffix, #: String?
       :scopes, #: bool
-      :instance_methods #: bool
+      :instance_methods, #: bool
+      :storage #: String?
     )
+
+    class Enum
+      # @rbs!
+      #   def self.new: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?storage: String?) -> instance
+      #               | ...
+
+      #: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?storage: String?) -> void
+      def initialize(attribute:, plural:, values:, prefix:, suffix:, scopes:, instance_methods:, storage: nil) = super
+    end
 
     # A model class of the app's whose table does not exist in the database
     # Reflect read, so it has no columns to read.
@@ -1934,6 +1944,7 @@ end
           prefix: optional("prefix", String),
           suffix: optional("suffix", String),
           scopes: boolean("scopes"),
+          storage: optional("storage", String),
           instance_methods: boolean("instance_methods")
         )
       end
