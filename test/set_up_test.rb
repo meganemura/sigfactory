@@ -600,4 +600,62 @@ class SetUpTest < Minitest::Test
       assert_equal %w[15 23 27 31 46 47], found, out + err
     end
   end
+
+  def test_the_check_rechecks_a_setup_read_beside_other_diagnostics
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = true\n", mode: "a")
+      File.write(File.join(dir, "test/set_up_beside_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class SetUpBesideTest < ActiveSupport::TestCase
+          setup do
+            @bought = 2
+          end
+
+          test "beside an unrelated diagnostic" do
+            [1, 2].frist
+            [1, 2].first(@bought)
+          end
+
+          test "beside duplicate unrelated diagnostics" do
+            [1, 2].frist
+            [1, 2].frist
+            [1, 2].first(@bought)
+          end
+
+          test "a wrong call on the setup value" do
+            @bought.sucd
+          end
+
+          test "a second wrong call beside a setup read" do
+            [1, 2].first(@bought)
+            @bought.sucd
+          end
+
+          def bought = @bought
+        end
+      RUBY
+      File.write(File.join(dir, "test/set_up_other_file_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class SetUpOtherFileTest < ActiveSupport::TestCase
+          setup do
+            @count = 1
+          end
+
+          test "unrelated diagnostic in another file" do
+            [1].frist
+            [1, 2].first(@count)
+          end
+
+          def count = @count
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/set_up_beside_test.rb", "test/set_up_other_file_test.rb")
+      lines_of = ->(name) { out.lines.filter_map { _1[/#{Regexp.escape(name)}:(\d+):/, 1] } }
+      assert_equal %w[9 14 15 20 24 25], lines_of.call("set_up_beside_test.rb"), out + err
+      assert_equal %w[9], lines_of.call("set_up_other_file_test.rb"), out + err
+    end
+  end
 end
