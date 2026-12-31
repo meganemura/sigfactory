@@ -913,6 +913,9 @@ module Sigfactory
     # @rbs mod: Module
     # @rbs question: Symbol
     # @rbs *given: untyped
+    #: (Module, :name) -> String?
+    #: (Module, :ancestors) -> Array[Module]
+    #: (Module, :singleton_class?) -> bool
     #: (Module, Symbol, *untyped) -> untyped
     def ask(mod, question, *given) = (@questions[question] ||= Module.instance_method(question)).bind_call(mod, *given)
 

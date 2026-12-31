@@ -474,8 +474,14 @@ module Sigfactory
     # @rbs mod: Module
     # @rbs question: Symbol
     # @rbs *given: untyped
+    # : (Module, :name) -> String?
+    # : (Module, :ancestors) -> Array[Module]
+    # : (Module, :singleton_class?) -> bool
     # : (Module, Symbol, *untyped) -> untyped
-    def ask: (Module, Symbol, *untyped) -> untyped
+    def ask: (Module, :name) -> String?
+           | (Module, :ancestors) -> Array[Module]
+           | (Module, :singleton_class?) -> bool
+           | (Module, Symbol, *untyped) -> untyped
 
     # @rbs mod: Module
     # @rbs name: String
