@@ -1,0 +1,1 @@
+- `sigfactory check` avoids a second checker for missing methods on block parameters when a call such as `map` has no other arguments and its receiver has a fixed result across overloads.
