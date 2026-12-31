@@ -78,6 +78,17 @@ class KeptRefusalsTest < Minitest::Test
 
   PLANTED = ["app/probe.rb:3 Ruby::NoMethod"].freeze
 
+  def test_a_missing_method_on_a_fixed_return_needs_no_second_checker
+    app do |dir|
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal PLANTED, check(dir)
+      refute File.exist?(File.join(dir, REFUSALS))
+      Probe.write(dir, "sig/box.rbs", BOX)
+      assert_empty check(dir)
+      plant(dir)
+    end
+  end
+
   def test_a_kept_answer_stands_until_something_it_was_said_about_changes
     app do |dir|
       assert_equal [], check(dir)

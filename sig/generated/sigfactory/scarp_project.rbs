@@ -748,12 +748,16 @@ module Sigfactory
     # : (Hash[String, untyped], untyped) -> bool
     def several_values?: (Hash[String, untyped], untyped) -> bool
 
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> bool
+    def fixed_return?: (Hash[String, untyped]) -> bool
+
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs seen: Set[untyped]
-    # : (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
-    def made_by_choice?: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped], ?result: bool) -> bool
+    def made_by_choice?: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped], ?result: bool) -> bool
 
     # @rbs file: Hash[String, untyped]
     # @rbs root: untyped
