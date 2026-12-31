@@ -1,0 +1,1 @@
+- With scarp, a missing method on a conditional result can skip a second check when the calls in its branches return the same type for every overload.
