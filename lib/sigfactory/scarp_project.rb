@@ -1868,7 +1868,10 @@ module Sigfactory
       own.each { digest << _1 << "\0" << File.binread(_1) << "\0" }
       digest << steepfile_text << "\0"
       @steep.targets.each do |target|
-        digest << target.name.to_s << "\0" << target.code_diagnostics_config.inspect << target.implicitly_returns_nil.inspect << "\0"
+        # Steep looks up severity by diagnostic class. The same classes can
+        # arrive in a different order in the next Ruby process.
+        severities = target.code_diagnostics_config.sort_by { |klass, _| klass.to_s }
+        digest << target.name.to_s << "\0" << severities.inspect << target.implicitly_returns_nil.inspect << "\0"
         signature_paths.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" if target.possible_signature_file?(Pathname(_1)) }
         Declarations.library_files([target.new_env_loader]).each { |path, content| digest << path.to_s << "\0" << content << "\0" }
       end

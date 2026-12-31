@@ -1,0 +1,1 @@
+- Repeated `sigfactory check` runs with scarp reuse Steep's answers about overloads even when Ruby lists the same diagnostic settings in a different order.
