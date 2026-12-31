@@ -106,3 +106,21 @@ end
 CASES << ["before-readers", reader.sub("  c(:method, :attr_writer)\n  HANDLE = method(:class_eval)", "  HANDLE = method(:class_eval)\n  c(:method, :attr_writer)"), expression]
 CASES << ["bound-again", reader.sub("HANDLE.call(x)", "HANDLE.unbind.bind_call(Q, x)"), expression]
 CASES << ["copy-cycle", reader.sub("def swap;", "def swap; singleton_class.alias_method(:c, :c);"), expression]
+
+# A copy can also replace a runner that already exists.
+%i[alias_method send].each do |original|
+  [sample, compact].each_with_index do |template, index|
+    source = template.gsub(":alias_method)", ":#{original})")
+    prefix = original == :send ? ":alias_method, " : ""
+    %i[send public_send __send__ attr_reader].each do |target|
+      %i[instance_eval method].each do |origin|
+        next if target == :attr_reader && origin == :instance_eval
+
+        use = origin == :method ? "(:instance_eval).call(x)" : "(x)"
+        text = source.sub("c(:z, :instance_eval)", "c(#{prefix}:#{target}, :#{origin})")
+                     .sub("Bridge.new.z(x)", "Bridge.new.#{target}#{use}")
+        CASES << ["replace-#{index}-#{original}-#{target}-#{origin}", text, expression]
+      end
+    end
+  end
+end

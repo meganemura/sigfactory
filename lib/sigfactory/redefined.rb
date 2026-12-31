@@ -3366,8 +3366,12 @@ end
                 # A possible copy cannot displace the original meaning
                 # of an existing runner such as method or send.
                 target = Redefined.literal_name(arguments[-2])
-                if target && !Redefined.runs?(target.to_s) && !@code.include?(target) && target != Redefined::WILD
-                  @pairs << [[target.to_s], names(arguments.last, scope), place(node)]
+                if target && target != Redefined::WILD
+                  sources = names(arguments.last, scope)
+                  if sources.is_a?(Array) && (Redefined.runs?(target.to_s) || @code.include?(target))
+                    sources = sources + [target.to_s]
+                  end
+                  @pairs << [[target.to_s], sources, place(node)]
                 end
               end
             end
