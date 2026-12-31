@@ -76,3 +76,21 @@ a symbol must keep Cart#price from being confirmed as Integer.
 
 The Unicode parent case keeps an unrelated integer result available for
 Café, ::Café and Shop::Café in both report modes.
+
+The write witnesses run in `test/core_observations_test.rb` and in the
+Lean comparison in `verification/semantics/compare_derived.rb`. After
+`@x = 1`, an interpolated string containing `#{@x = :bad}` can leave a
+Symbol in the variable. A conversion premise still needs to account for
+the assignment. In `@x = (false && 1)`, only the left operand runs.
+A translation collecting writes from both operands cannot use the final
+operand as the value of the assignment.
+
+Omitting `n` in `def price(n = (@x = :bad)); @x; end` can replace an
+Integer with a Symbol. The same applies to keyword parameters, blocks
+and lambdas. The four plans in `CompareDerived.default_plans` check that
+the written value reaches the union even when a caller can supply `n`.
+
+In `CompareDerived.read_plans`, a custom writer stores a Symbol when
+called with an Integer. Treating `self.x = 1; @x` as a direct store then
+read incorrectly gave Integer. The control `@x = 1; @x` returns Integer
+and the field can still be nil before its first write.

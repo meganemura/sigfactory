@@ -22,7 +22,7 @@ raise "missed a damaged mapping" if changes.zero?
 puts "Detected #{changes} damaged answers"
 
 # These literal tags look like RBS aliases, but have no such declarations.
-%w[/a/ 1.5 [] {} 1..2].each do |value|
+%w[[] {} 1..2].each do |value|
   source = "class Cart; def price; #{value}; end; def add; @x = #{value}; end; end"
   CompareDerived.plans_for(source).each do |plan|
     answers = Sigfactory::PlanReader.run(plan)

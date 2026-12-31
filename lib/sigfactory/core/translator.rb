@@ -45,6 +45,8 @@ module Sigfactory
       # @rbs @aliases: Array[AliasDef]
       # @rbs @const_aliases: Array[ConstAlias]
       # @rbs @havocs: Array[Havoc]
+      # @rbs @namespace_paths: Set[String]
+      # @rbs @defined_constants: Set[String]
       # @rbs @defined_methods: Set[Symbol]
       # @rbs @attr_writers: Hash[String, Set[String]]
       # @rbs @all_attr_writer_names: Set[String]
@@ -84,6 +86,10 @@ module Sigfactory
         private protected public module_function attr_reader
       ].to_set.freeze
 
+      # A reopening can inherit methods that are absent from the input.
+      # Collect names only, without resolving autoloads or evaluating app code.
+      PRELOADED_ROOTS = Object.constants(false).map(&:to_s).to_set.freeze
+
       MIXIN_CALLS = %i[include prepend extend].to_set.freeze
       REFLECTION_CALLS = %i[
         instance_variable_set remove_instance_variable
@@ -100,6 +106,7 @@ module Sigfactory
       # under the first cut, which read them as library calls).
       CORE_META_CALLS = %i[
         define_method define_singleton_method singleton_class remove_method undef_method
+        to_enum enum_for
         attr attr_writer attr_accessor instance_method public_instance_method
         method public_method singleton_method bind bind_call to_proc
         class_exec module_exec const_set remove_const class_variable_set remove_class_variable
@@ -264,6 +271,8 @@ module Sigfactory
         @aliases = [] #: Array[AliasDef]
         @exact_results = Set.new
         @body_names = Hash.new { |h, k| h[k] = Set.new }
+        @namespace_paths = Set.new
+        @defined_constants = Set.new
         @defined_methods = Set.new
         @attr_writers = Hash.new { |h, k| h[k] = Set.new }
         @all_attr_writer_names = Set.new
@@ -291,6 +300,19 @@ module Sigfactory
       private
 
       def attach_foreign_attr_writes!
+        # An alias can invoke a generated writer under any name, even
+        # without a trailing '='. The first edge out of the writer also
+        # covers chains of aliases and inherited calls. Keep the unknown
+        # value on that field alone, including when the caller is foreign.
+        @aliases.each do |entry|
+          original = entry.old_name.to_s
+          next unless original.end_with?("=")
+
+          name = original.delete_suffix("=")
+          next unless @all_attr_writer_names.include?(name)
+
+          @foreign_attr_writes[name] << IvarWrite.new(name: "@#{name}", rhs: Lit.new(ty: :unknown))
+        end
         return if @foreign_attr_writes.empty?
 
         @classes.map! do |cls|
@@ -305,37 +327,135 @@ module Sigfactory
         end
       end
 
-      def collect_defined_methods(node, nesting)
+      # A hook can return a different namespace before the nominal one
+      # exists. A later declaration does not validate that earlier lookup.
+      #: (Symbol, Prism::Node) -> void
+      def register_method(name, node)
+        record_havoc("unresolved_namespace", node) if name == :const_missing
+        @defined_methods << name
+      end
+
+      def collect_defined_methods(node, nesting, enclosing_method = nil, direct = false)
         return if node.nil?
 
         case node
         when Prism::ClassNode, Prism::ModuleNode
           raw_path = node.constant_path.slice
+          # Inside another namespace the leading constant of A::B may
+          # resolve outside that namespace. A frame premise cannot settle
+          # which class or module receives these method definitions.
+          qualified = raw_path.include?("::") && !raw_path.start_with?("::")
+          if !literal_parent?(node.constant_path) || (qualified && !nesting.empty?)
+            record_havoc("unresolved_namespace", node.constant_path)
+          end
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
-          node.compact_child_nodes.each { |child| collect_defined_methods(child, inner) }
+          # Top-level constants are stored on Object. Keeping a separate
+          # table for Object::Cart would hide writes from Cart.
+          record_havoc("unresolved_namespace", node) if inner.first == "Object" && inner.size > 1
+          # A missing superclass in the syntax is not evidence for Object
+          # when the class already exists (e.g. StandardError < Exception).
+          root = inner.first.to_s.partition("::").first
+          if PRELOADED_ROOTS.include?(root) && !%w[BasicObject Object Module Class].include?(root)
+            record_havoc("unresolved_namespace", node)
+          end
+          @namespace_paths << inner.join("::")
+          if node.is_a?(Prism::ClassNode) && (parent = constant_name(node.superclass))
+            @namespace_paths << parent
+          end
+          @defined_constants << inner.join("::")
+          node.compact_child_nodes.each do |child|
+            collect_defined_methods(child, inner, enclosing_method, child.equal?(node.body))
+          end
           return
+        when Prism::ConstantWriteNode
+          # A later syntactic alias may not execute. Keep the targets
+          # of earlier assignments visible through alias chains too.
+          target = constant_name(node.value)
+          @namespace_paths << target if target
+          record_havoc("unresolved_namespace", node) if nesting.first == "Object"
+          @defined_constants << (nesting + [node.name.to_s]).join("::")
         when Prism::DefNode
-          @defined_methods << node.name
+          # A nested def can install an instance method from a singleton
+          # method. Its lexical receiver does not identify its write target.
+          record_havoc("nested_def", node) if enclosing_method
+          # A conditional or wrapped definition can replace a direct
+          # declaration without appearing in the direct method table.
+          if !direct && !node.receiver && !nesting.empty?
+            @body_names[nesting.join("::")] << node.name.to_s
+          end
+          enclosing_method = node.name
+          register_method(node.name, node)
+        when Prism::BlockNode, Prism::LambdaNode
+          # Class.new and other factories may install these methods on
+          # a subclass outside the lexical hierarchy.
+          # Default arguments also execute with the factory's receiver.
+          if node.breadth_first_search { |child| child.is_a?(Prism::DefNode) }
+            record_havoc("unresolved_namespace", node)
+          end
+        when Prism::BlockArgumentNode
+          # Inspect the operand independently of the enclosing send.
+          # Super and calls with specialised translation also accept &.
+          callable = node.expression
+          unless callable.is_a?(Prism::NilNode) ||
+                 (callable.is_a?(Prism::SymbolNode) && !meta_name?(callable.unescaped.to_sym))
+            record_havoc("indirect_block", node)
+          end
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          # A writer override can send a different value to the inherited
+          # store. The caller's RHS alone cannot account for that write.
+          record_havoc("writer_super", node) if enclosing_method.to_s.end_with?("=")
         when Prism::AliasMethodNode
+          record_havoc("unresolved_namespace", node) unless direct && !nesting.empty?
+          old_name = literal_sym_or_str(node.old_name)
+          record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
           if (n = literal_sym_or_str(node.new_name))
-            @defined_methods << n.to_sym
+            register_method(n.to_sym, node)
           end
         when Prism::CallNode
+          if MIXIN_CALLS.include?(node.name)
+            refs = node.arguments&.arguments.to_a.dup #: Array[Prism::Node]
+            refs << node.receiver if node.receiver
+            refs.each do |ref|
+              name = constant_name(ref)
+              @namespace_paths << name if name
+            end
+          end
+          # Inside a helper the receiver may be an instance or another
+          # class. A lexical mixin edge would miss its actual ancestors.
+          if MIXIN_CALLS.include?(node.name) && !direct && !nesting.empty? &&
+             (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+            record_havoc("unresolved_namespace", node)
+          end
           if node.name == :alias_method && node.arguments && node.arguments.arguments.size == 2
+            local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            record_havoc("unresolved_namespace", node) unless direct && local_owner && !nesting.empty?
+            old_name = literal_sym_or_str(node.arguments.arguments[1])
+            record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
             if (n = literal_sym_or_str(node.arguments.arguments[0]))
-              @defined_methods << n.to_sym
+              register_method(n.to_sym, node)
             end
           elsif node.name == :attr_reader && node.arguments
+            local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            literal = node.arguments.arguments.all? { |arg| literal_sym_or_str(arg) }
+            record_havoc("unresolved_namespace", node) unless direct && local_owner && literal
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
-                @defined_methods << n.to_sym
+                register_method(n.to_sym, node)
               end
             end
           elsif (node.name == :attr_writer || node.name == :attr_accessor) && node.arguments
+            # A helper installed via extend can run with another class as
+            # self. Only direct declarations have a known lexical owner.
+            local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            literal = node.arguments.arguments.all? { |arg| literal_sym_or_str(arg) }
+            record_havoc("unknown_writer_owner", node) unless direct && local_owner && literal
             owner = nesting.join("::")
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
-                @defined_methods << n.to_sym if node.name == :attr_accessor
+                register_method(n.to_sym, node) if node.name == :attr_accessor
+                # The generated setter can replace an explicit x= even
+                # when the declaration only names the field x.
+                @body_names[owner] << "#{n}="
                 @defined_methods << :"#{n}="
                 @attr_writers[owner] << n unless owner.empty?
                 @all_attr_writer_names << n
@@ -344,7 +464,8 @@ module Sigfactory
           end
         end
 
-        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting) }
+        statements = direct && node.is_a?(Prism::StatementsNode)
+        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting, enclosing_method, statements) }
       end
 
       def wrap_given(node, name, rhs)
@@ -397,12 +518,12 @@ module Sigfactory
           if node.receiver
             if node.receiver.is_a?(Prism::SelfNode) && !nesting.empty?
               # Singleton method on self inside a class/module body (Lemma 3).
-              translate_node(node.body, nesting)
+              translate_body(node, nesting)
             else
               record_havoc("singleton_def:#{node.name}", node)
             end
           else
-            translate_node(node.body, nesting)
+            translate_body(node, nesting)
           end
         when Prism::AliasMethodNode
           new_n = literal_sym_or_str(node.new_name)
@@ -416,22 +537,36 @@ module Sigfactory
         when Prism::ConstantWriteNode
           rhs = translate_node(node.value, nesting)
           target = constant_name(node.value)
+          full_name = (nesting + [node.name.to_s]).join("::")
+          # A computed value can also be a class or module. Equality of
+          # A and B alone would still not merge A::Child with B::Child.
+          if (!target && @namespace_paths.include?(full_name)) ||
+             @namespace_paths.any? { |name| name.start_with?("#{full_name}::") }
+            return record_havoc("unresolved_namespace", node)
+          end
           if target
-            full_name = (nesting + [node.name.to_s]).join("::")
+            if !literal_parent?(node.value) || shadowed_reference?(node.value.slice, nesting)
+              return record_havoc("unresolved_namespace", node.value)
+            end
             @const_aliases << ConstAlias.new(name: full_name, target: target)
           end
           rhs
         when Prism::InstanceVariableReadNode
           IvarRead.new(name: node.name.to_s)
-        when Prism::InstanceVariableWriteNode
-          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, translate_node(node.value, nesting)))
-        when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, translate_node(node.value, nesting)))
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode,
+             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          rhs = translate_node(node.value, nesting)
+          # A sequence used to collect writes need not end in the value
+          # Ruby stores. Compound operators also store the operation result.
+          if node.is_a?(Prism::InstanceVariableOperatorWriteNode) || !value_exact?(node.value)
+            rhs = Seq.new(exprs: [rhs, Lit.new(ty: :unknown)])
+          end
+          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, rhs))
         when Prism::IntegerNode
           Lit.new(ty: :int)
         when Prism::FloatNode
-          Lit.new(ty: :float)
-        when Prism::StringNode, Prism::InterpolatedStringNode
+          Lit.new(ty: :Float)
+        when Prism::StringNode
           Lit.new(ty: :str)
         when Prism::SymbolNode
           Lit.new(ty: :sym)
@@ -448,9 +583,13 @@ module Sigfactory
         when Prism::RangeNode
           Seq.new(exprs: [translate_node(node.left, nesting), translate_node(node.right, nesting), Lit.new(ty: :range)])
         when Prism::RegularExpressionNode
-          Lit.new(ty: :regexp)
-        when Prism::LocalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::SelfNode
+          Lit.new(ty: :Regexp)
+        when Prism::LocalVariableReadNode, Prism::ConstantReadNode, Prism::SelfNode
           Lit.new(ty: :unknown)
+        when Prism::ConstantPathNode
+          # The namespace expression runs before lookup and can write fields.
+          value = Lit.new(ty: :unknown)
+          node.parent ? Seq.new(exprs: [translate_node(node.parent, nesting), value]) : value
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode,
              Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
           translate_node(node.value, nesting)
@@ -489,9 +628,9 @@ module Sigfactory
           exprs << translate_node(node.ensure_clause, nesting) if node.ensure_clause
           Seq.new(exprs: exprs)
         when Prism::RescueNode
-          exprs = [translate_node(node.statements, nesting)]
-          exprs << translate_node(node.subsequent, nesting) if node.subsequent
-          Seq.new(exprs: exprs)
+          # Exception expressions run before binding the caught value.
+          # Keep every clause, including writes in the matcher and target.
+          Seq.new(exprs: node.compact_child_nodes.map { |child| translate_node(child, nesting) })
         when Prism::EnsureNode
           translate_node(node.statements, nesting)
         when Prism::RescueModifierNode
@@ -505,7 +644,7 @@ module Sigfactory
         when Prism::ArgumentsNode
           Seq.new(exprs: node.arguments.map { |a| translate_node(a, nesting) })
         when Prism::BlockNode
-          translate_node(node.body, nesting)
+          translate_body(node, nesting)
         when Prism::CallNode
           translate_call(node, nesting)
         when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
@@ -524,11 +663,21 @@ module Sigfactory
         when Prism::LocalVariableTargetNode
           Lit.new(ty: :nil)
         when Prism::CallTargetNode
-          translate_node(node.receiver, nesting)
+          # Multiple assignment and rescue binding invoke a setter with
+          # an extracted value whose type we have not established.
+          receiver = translate_node(node.receiver, nesting)
+          base = node.name.to_s.delete_suffix("=")
+          return receiver unless @all_attr_writer_names.include?(base)
+
+          write = IvarWrite.new(name: "@#{base}", rhs: Lit.new(ty: :unknown))
+          return Seq.new(exprs: [receiver, write]) if node.receiver.is_a?(Prism::SelfNode)
+
+          @foreign_attr_writes[base] << write
+          receiver
         when Prism::BlockArgumentNode
           node.expression ? translate_node(node.expression, nesting) : Lit.new(ty: :nil)
         when Prism::LambdaNode
-          translate_node(node.body, nesting)
+          translate_body(node, nesting)
         when Prism::ItLocalVariableReadNode, Prism::ItParametersNode, Prism::NumberedReferenceReadNode
           Lit.new(ty: :unknown)
         when Prism::SplatNode
@@ -539,16 +688,31 @@ module Sigfactory
           translate_node(node.value, nesting)
         when Prism::DefinedNode
           translate_node(node.value, nesting)
-        when Prism::InterpolatedRegularExpressionNode
-          Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :regexp)])
-        when Prism::InterpolatedSymbolNode
-          Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :sym)])
+        when Prism::InterpolatedStringNode, Prism::InterpolatedRegularExpressionNode, Prism::InterpolatedSymbolNode
+          parts = node.parts.map do |part|
+            value = translate_node(part, nesting)
+            next value if part.is_a?(Prism::StringNode)
+
+            # Interpolation evaluates the expression before implicit to_s.
+            conversion = record_havoc("implicit_string_conversion", part)
+            Seq.new(exprs: [value, conversion])
+          end
+          kind = if node.is_a?(Prism::InterpolatedStringNode)
+                   :str
+                 elsif node.is_a?(Prism::InterpolatedSymbolNode)
+                   :sym
+                 else
+                   :Regexp
+                 end
+          Seq.new(exprs: parts + [Lit.new(ty: kind)])
         when Prism::SingletonClassNode
           if node.expression.is_a?(Prism::SelfNode) && !nesting.empty?
             # Methods inside `class << self` are class singleton methods, not instance methods
             # on `c`, so their `@x = ...` writes target the Class object, not instances of `c`.
-            # Still translate non-def body statements (e.g. reflection or mixins) for havoc checks.
+            # Visit definitions for aliases, foreign writes and global havoc,
+            # just as for def self.m. Exclude their class-object stores.
             stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
+            stmts.each { |stmt| translate_node(stmt, nesting) if stmt.is_a?(Prism::DefNode) }
             non_defs = stmts.reject { |s| s.is_a?(Prism::DefNode) }
             non_defs.empty? ? Lit.new(ty: :nil) : Seq.new(exprs: non_defs.map { |s| translate_node(s, nesting) })
           else
@@ -585,6 +749,25 @@ module Sigfactory
         end
       end
 
+      # Default expressions run only for omitted arguments. Include both
+      # paths for writes and leave the body's value last on normal return.
+      #: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, Array[String]) -> Data
+      def translate_body(node, nesting)
+        parameters = node.parameters
+        parameters = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
+        defaults = [] #: Array[Data]
+        if parameters.is_a?(Prism::ParametersNode)
+          parameters.compact_child_nodes.each do |param|
+            next unless param.is_a?(Prism::OptionalParameterNode) || param.is_a?(Prism::OptionalKeywordParameterNode)
+
+            defaults << Branch.new(cond: Lit.new(ty: :bool), then_branch: translate_node(param.value, nesting),
+                                   else_branch: Lit.new(ty: :nil))
+          end
+        end
+        body = translate_node(node.body, nesting)
+        defaults.empty? ? body : Seq.new(exprs: defaults + [body])
+      end
+
       def collect_body_names(node, owner)
         return unless node.is_a?(Prism::Node)
         return if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -598,12 +781,19 @@ module Sigfactory
         node.compact_child_nodes.each { |c| collect_body_names(c, owner) }
       end
 
+      # An omitted argument can run a block which returns from the
+      # enclosing method before any statement of its body executes.
+      #: (Prism::DefNode) -> bool
+      def exact_method_result?(node)
+        value_exact?(node.body) && !node.parameters&.breadth_first_search { |child| child.is_a?(Prism::ReturnNode) }
+      end
+
       # Whether every node of a method body is one whose translation keeps its
       # value; a nil body returns nil, as Ruby does.
       def value_exact?(node)
         return true if node.nil?
         return false unless VALUE_EXACT_NODES.include?(node.class)
-        return false if node.is_a?(Prism::CallNode) && (VALUE_INEXACT_CALLS.include?(node.name) || node.block)
+        return false if node.is_a?(Prism::CallNode) && (node.safe_navigation? || VALUE_INEXACT_CALLS.include?(node.name) || node.block)
 
         node.compact_child_nodes.all? { |child| value_exact?(child) }
       end
@@ -613,20 +803,38 @@ module Sigfactory
         return true if node.is_a?(Prism::ConstantReadNode)
         return false unless node.is_a?(Prism::ConstantPathNode)
 
-        node.full_name == node.slice
+        node.full_name == node.slice && !node.slice.delete_prefix("::").start_with?("Object::")
       rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
         false
       end
 
+      # A leading :: fixes only the first lookup. Each later component
+      # can be inherited until a direct definition shadows it. A source
+      # inventory alone cannot establish what existed at that instant.
+      #: (String, Array[String]) -> bool
+      def shadowed_reference?(path, nesting)
+        parts = path.delete_prefix("::").split("::")
+        parts.each_with_index.any? do |part, index|
+          next false if index.zero? && (path.start_with?("::") || nesting.empty?)
+
+          expected = parts.take(index + 1).join("::")
+          @defined_constants.any? { |name| name != expected && name.end_with?("::#{part}") }
+        end
+      end
+
       def translate_class(node, nesting)
         raw_path = node.constant_path.slice
+        prefix = raw_path.rpartition("::").first
+        if !prefix.empty? && shadowed_reference?(prefix, nesting)
+          record_havoc("unresolved_namespace", node.constant_path)
+        end
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         parent = node.superclass
         superclass = parent&.slice&.delete_prefix("::")
         # The reach table accepts a literal constant path. A source
         # expression such as (Cart) is not itself the name of a class.
-        if parent && !literal_parent?(parent)
+        if parent && (!literal_parent?(parent) || shadowed_reference?(parent.slice, nesting))
           record_havoc("unresolved_superclass", parent)
         end
         methods = [] #: Array[MethodDef]
@@ -636,10 +844,10 @@ module Sigfactory
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
-            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
-            @exact_results << [name, child.name.to_s] if value_exact?(child.body)
+            methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
+            @exact_results << [name, child.name.to_s] if exact_method_result?(child)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
-            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
           else
             collect_body_names(child, name)
             body_exprs << translate_node(child, inner)
@@ -658,6 +866,10 @@ module Sigfactory
 
       def translate_module(node, nesting)
         raw_path = node.constant_path.slice
+        prefix = raw_path.rpartition("::").first
+        if !prefix.empty? && shadowed_reference?(prefix, nesting)
+          record_havoc("unresolved_namespace", node.constant_path)
+        end
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         methods = [] #: Array[MethodDef]
@@ -667,10 +879,10 @@ module Sigfactory
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
-            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
-            @exact_results << [name, child.name.to_s] if value_exact?(child.body)
+            methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
+            @exact_results << [name, child.name.to_s] if exact_method_result?(child)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
-            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
           else
             collect_body_names(child, name)
             body_exprs << translate_node(child, inner)
@@ -687,6 +899,21 @@ module Sigfactory
       end
 
       def translate_call(node, nesting)
+        # Special forms below do not model yielding. An override can
+        # execute the block and perform writes on the original receiver.
+        if node.block && (VALUE_INEXACT_CALLS.include?(node.name) || node.name.to_s.end_with?("="))
+          return record_havoc("unverified_yield", node)
+        end
+
+        # Enumerable can dispatch a method named by an argument. A second
+        # argument selects the method form even with a literal block.
+        if %i[reduce inject].include?(node.name)
+          inputs = node.arguments&.arguments.to_a
+          if !node.block.is_a?(Prism::BlockNode) || inputs.size > 1 || inputs.any? { |a| a.is_a?(Prism::SplatNode) }
+            return record_havoc("method_fold", node)
+          end
+        end
+
         # Reflection calls are genuinely capable of writing arbitrary ivars and
         # remain Havoc regardless of active hypotheses.
         if REFLECTION_CALLS.include?(node.name)
@@ -700,7 +927,11 @@ module Sigfactory
         # methods are covered by H_lib_ivar_frame when hypotheses are enabled.
         if SEND_CALLS.include?(node.name)
           arg_nodes = node.arguments&.arguments.to_a
-          if arg_nodes.size == 1 && node.block.nil? && !@hypotheses.empty?
+          # A single syntax node may forward the method name plus values.
+          argument = arg_nodes.first
+          expands = argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::ForwardingArgumentsNode) ||
+                    argument.is_a?(Prism::KeywordHashNode)
+          if arg_nodes.size == 1 && !expands && node.block.nil? && !@hypotheses.empty?
             recv = node.receiver ? translate_node(node.receiver, nesting) : nil
             args = arg_nodes.map { |a| translate_node(a, nesting) }
             return Ext.new(hyps: ["H_lib_ivar_frame"], recv: recv, args: args, blk: nil)
@@ -711,6 +942,15 @@ module Sigfactory
         # Lemma 2: literal include/prepend/extend with constant argument(s).
         if MIXIN_CALLS.include?(node.name)
           args = node.arguments&.arguments.to_a
+          # Validate both ends of a mixin edge before dropping leading ::.
+          references = args.dup
+          references << node.receiver if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+          references.each do |ref|
+            next unless constant_name(ref)
+            next if literal_parent?(ref) && !shadowed_reference?(ref.slice, nesting)
+
+            return record_havoc("unresolved_namespace", ref)
+          end
           targets = args.map { |a| constant_name(a) }
           host = if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty?
                    nesting.join("::")
@@ -763,23 +1003,47 @@ module Sigfactory
           if @all_attr_writer_names.include?(base)
             recv = node.receiver ? translate_node(node.receiver, nesting) : nil
             args = node.arguments&.arguments.to_a.map { |a| translate_node(a, nesting) }
-            rhs = args.first || Lit.new(ty: :unknown)
+            argument = node.arguments&.arguments&.first
+            rhs = if args.one? && value_exact?(argument)
+                    args.fetch(0)
+                  else
+                    Seq.new(exprs: args + [Lit.new(ty: :unknown)])
+                  end
             write = IvarWrite.new(name: "@#{base}", rhs: rhs)
             if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-              return write
+              # A setter may dispatch to an override. Keep the possible
+              # write without asserting that a direct store just occurred.
+              effect = Branch.new(cond: Lit.new(ty: :bool), then_branch: write, else_branch: Lit.new(ty: :unknown))
+              # Ruby assignment syntax itself returns its RHS. Only repeat
+              # a literal tag, never the expression evaluating an argument.
+              return Seq.new(exprs: [effect, rhs]) if node.attribute_write? && rhs.is_a?(Lit)
+
+              return effect
             else
               @foreign_attr_writes[base] << write
-              return Seq.new(exprs: [recv, rhs].compact)
+              # A skipped setter yields nil. Keep argument effects on the
+              # taken path without treating the RHS as the call result.
+              result = if node.safe_navigation?
+                         Branch.new(cond: Lit.new(ty: :bool), then_branch: rhs, else_branch: Lit.new(ty: :nil))
+                       elsif node.attribute_write?
+                         rhs
+                       else
+                         Seq.new(exprs: [rhs, Lit.new(ty: :unknown)])
+                       end
+              return Seq.new(exprs: [recv, result].compact)
             end
           end
+        end
+
+        # A same-named method elsewhere does not establish which method
+        # this receiver runs. Check reflective operations before that shortcut.
+        if (reason = core_meta_reason(node))
+          return record_havoc(reason, node)
         end
 
         unless @defined_methods.include?(node.name) || SAFE_CORE_METHODS.include?(node.name)
           if @hypotheses.empty?
             return record_havoc("unlisted_call:#{node.name}", node)
-          end
-          if (reason = core_meta_reason(node))
-            return record_havoc(reason, node)
           end
 
           recv = node.receiver ? translate_node(node.receiver, nesting) : nil
@@ -820,8 +1084,13 @@ module Sigfactory
         "core_meta:#{name}"
       end
 
+      def indirect_dispatch?(name)
+        CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name) ||
+          MIXIN_CALLS.include?(name) || %i[reduce inject alias_method attr_reader].include?(name)
+      end
+
       def meta_name?(name)
-        CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name)
+        indirect_dispatch?(name) || name.to_s.end_with?("=")
       end
 
       def contains_ivar_write?(expr)

@@ -1233,13 +1233,14 @@ module Sigfactory
         @out.puts "#{rule}: #{same}/#{items.size} match under the Core Ruby translation and reach assumptions"
         counts.sort.each { |reason, size| @out.puts "  #{reason}: #{size}" }
         items.each do |row|
+          details = row.evidence.empty? ? "" : " [#{row.evidence.join(" / ")}]"
           if conditional
-            @out.puts "  #{row.owner} #{row.name}: #{row.reason} (conditional)"
+            @out.puts "  #{row.owner} #{row.name}: #{row.reason} (conditional)#{details}"
             next
           end
           given = row.hypotheses + row.sites
           premise = given.empty? ? "no named hypotheses" : given.join(", ")
-          @out.puts "  #{row.owner} #{row.name}: #{row.reason} (#{premise})"
+          @out.puts "  #{row.owner} #{row.name}: #{row.reason} (#{premise})#{details}"
         end
       end
     end

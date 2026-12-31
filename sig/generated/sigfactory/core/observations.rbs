@@ -21,18 +21,28 @@ module Sigfactory
 
       attr_reader sites(): Array[String]
 
-      def self.new: (String rule, String owner, String name, String? existing, String? derived, String reason, Array[String] hypotheses, Array[String] sites) -> instance
-                  | (rule: String, owner: String, name: String, existing: String?, derived: String?, reason: String, hypotheses: Array[String], sites: Array[String]) -> instance
+      attr_reader evidence(): Array[String]
 
-      def self.members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites ]
+      def self.new: (String rule, String owner, String name, String? existing, String? derived, String reason, Array[String] hypotheses, Array[String] sites, Array[String] evidence) -> instance
+                  | (rule: String, owner: String, name: String, existing: String?, derived: String?, reason: String, hypotheses: Array[String], sites: Array[String], evidence: Array[String]) -> instance
 
-      def members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites ]
+      def self.members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites, :evidence ]
+
+      def members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites, :evidence ]
     end
 
     # : (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]], ?line_premises: bool) -> Array[Row]
     def self.collect: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [ String, String ]], ?line_premises: bool) -> Array[Row]
 
     def self.typed: (untyped items) -> untyped
+
+    # Compare only non-generic absolute names and the two primitive
+    # spellings. A relative name can mean different things in two scopes.
+    # : (untyped) -> Array[String]?
+    def self.arms: (untyped) -> Array[String]?
+
+    # : (String, String) -> bool
+    def self.same_arms?: (String, String) -> bool
 
     def self.compare: (untyped rule, untyped items, untyped plan) -> untyped
   end

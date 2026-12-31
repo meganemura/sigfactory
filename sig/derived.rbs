@@ -181,9 +181,32 @@ module SigfactoryDerivedCore
   def self.expr_opt_used_sites: (option[layout_expr]) -> ::Array[::String]
   def self.expr_list_used_sites: (::Array[layout_expr]) -> ::Array[::String]
   def self.list_flat_map_tr_go_at_program_used_sites_spec_2: (::Array[layout_expr], ::Array[::String]) -> ::Array[::String]
-  def self.chain_dispatch: (::String, ::Array[::String], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::String]
+  def self.chain_same_arms: (::Array[::String], ::Array[::String]) -> bool
+  def self.list_all_at_expr_hyps_in_spec_1: (::Array[::String], ::Array[::String]) -> bool
+  def self.list_elem_at_expr_hyps_in_spec_0: (::String, ::Array[::String]) -> bool
+  def self.chain_write_library: (::Array[::String], ::String, layout_ty, layout_expr) -> option[::String]
+  def self.chain_library_type: (::Array[::String], ::String, layout_ty, layout_expr) -> option[layout_ty]
+  def self.chain_result_key: (::String) -> ::String
+  def self.chain_of_ty: (layout_ty) -> layout_chain_rbs
+  def self.chain_emit: (option[layout_chain_rbs]) -> option[::String]
+  def self.chain_rbs_resolved: (layout_chain_rbs) -> bool
+  def self.chain_rbs_render: (layout_chain_rbs) -> ::String
+  def self.chain_write_argument: (::Array[layout_expr]) -> option[::String]
+  def self.chain_derive_argument: (::Array[layout_expr]) -> option[layout_chain_rbs]
   def self.sigfactory_core_ruby_check_literal_expr_ty: (layout_expr) -> option[layout_ty]
-  def self.chain_derive_ivar: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
+  def self.chain_agree_args: (layout_ty, ::Array[layout_expr]) -> bool
+  def self.inst_beq_option_beq_at_chain_agree_args_spec_0: (option[layout_ty], option[layout_ty]) -> bool
+  def self.inst_decidable_eq_ty: (layout_ty, layout_ty) -> bool
+  def self.inst_decidable_eq_ty_dec_eq: (layout_ty, layout_ty) -> bool
+  def self.chain_dispatch: (::String, ::Array[::String], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::String]
+  def self.chain_derive_read: (::Array[::String], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
+  def self.chain_read_key: (::String, ::String) -> ::String
+  def self.chain_value_rules: () -> ::Array[^(layout_expr) -> option[layout_ty]]
+  def self.chain_assignment_value: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
+  def self.chain_common_branch: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
+  def self.chain_same_value: (option[layout_ty], option[layout_ty]) -> option[layout_ty]
+  def self.chain_immediate_read: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
+  def self.chain_choose_value: (::Array[^(layout_expr) -> option[layout_ty]], layout_expr) -> option[layout_ty]
   def self.infer_ivar_type: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]
   def self.program_has_havoc: (layout_program) -> bool
   def self.list_any_at_program_has_havoc_spec_1: (::Array[layout_class_def]) -> bool
@@ -196,8 +219,6 @@ module SigfactoryDerivedCore
   def self.list_all_at_program_hyps_in_spec_1: (::Array[::String], ::Array[layout_class_def]) -> bool
   def self.list_all_at_program_hyps_in_spec_0: (::Array[::String], ::Array[layout_method_def]) -> bool
   def self.expr_hyps_in: (::Array[::String], layout_expr) -> bool
-  def self.list_elem_at_expr_hyps_in_spec_0: (::String, ::Array[::String]) -> bool
-  def self.list_all_at_expr_hyps_in_spec_1: (::Array[::String], ::Array[::String]) -> bool
   def self.expr_opt_hyps_in: (::Array[::String], option[layout_expr]) -> bool
   def self.expr_list_hyps_in: (::Array[::String], ::Array[layout_expr]) -> bool
   def self.list_all_at_program_hyps_in_spec_2: (::Array[::String], ::Array[layout_expr]) -> bool
@@ -209,8 +230,6 @@ module SigfactoryDerivedCore
   def self.expr_list_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[layout_expr]) -> bool
   def self.list_all_at_program_reach_closed_spec_2: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[layout_expr]) -> bool
   def self.expr_ty_with_given: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
-  def self.inst_decidable_eq_ty: (layout_ty, layout_ty) -> bool
-  def self.inst_decidable_eq_ty_dec_eq: (layout_ty, layout_ty) -> bool
   def self.program_writes_reachable: (^(::String, ::String) -> bool, ::String, ::String, layout_program) -> ::Array[layout_expr]
   def self.list_filter_tr_loop_at_program_writes_reachable_spec_1: (^(::String, ::String) -> bool, ::String, ::Array[layout_class_def], ::Array[layout_class_def]) -> ::Array[layout_class_def]
   def self.list_flat_map_tr_go_at_program_writes_reachable_spec_2: (::String, ::Array[layout_class_def], ::Array[layout_expr]) -> ::Array[layout_expr]
@@ -221,10 +240,7 @@ module SigfactoryDerivedCore
   def self.list_flat_map_tr_go_at_program_writes_reachable_spec_3: (::String, ::Array[layout_expr], ::Array[layout_expr]) -> ::Array[layout_expr]
   def self.map_option: [T0, T1] (nil, nil, ^(T0) -> option[T1], ::Array[T0]) -> option[::Array[T1]]
   def self.chain_of_union: (::Array[layout_ty]) -> layout_chain_rbs
-  def self.chain_of_ty: (layout_ty) -> layout_chain_rbs
-  def self.chain_emit: (option[layout_chain_rbs]) -> option[::String]
-  def self.chain_rbs_resolved: (layout_chain_rbs) -> bool
-  def self.chain_rbs_render: (layout_chain_rbs) -> ::String
+  def self.chain_derive_ivar: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
   def self.chain_derive_result: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
   def self.infer_result_type: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]
   def self.infer_result_type_fuel: (::Integer, ::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]

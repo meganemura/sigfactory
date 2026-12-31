@@ -412,32 +412,318 @@ module SigfactoryDerivedCore
     end
   end
 
-  def self.chain_dispatch(rule_1, gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
-    v_8 = "ivar"
-    v_9 = string_eq(rule_1, v_8)
-    v_10 = v_9
-    case v_10
+  def self.chain_same_arms(left_1, right_2)
+    v_3 = self.list_all_at_expr_hyps_in_spec_1(right_2, left_1)
+    case v_3
     when false
-      v_11 = "result"
-      v_12 = string_eq(rule_1, v_11)
-      v_13 = v_12
-      case v_13
+      v_3
+    when true
+      v_4 = self.list_all_at_expr_hyps_in_spec_1(left_1, right_2)
+      v_4
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.list_all_at_expr_hyps_in_spec_1(v_1, x_2)
+    case x_2
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = true
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_2.first
+      tail_5 = x_2.drop(1)
+      v_6 = self.list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
+      case v_6
       when false
-        v_14 = None.new
-        v_14
+        v_6
       when true
-        v_15 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-        v_16 = self.chain_derive_result(gamma_2, v_15, reach_3, sub_4, p_5, owner_6, item_7)
-        v_17 = self.chain_emit(v_16)
-        v_17
+        v_7 = self.list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
+        v_7
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
-    when true
-      v_18 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-      v_19 = self.chain_derive_ivar(gamma_2, v_18, reach_3, sub_4, p_5, owner_6, item_7)
-      v_20 = self.chain_emit(v_19)
-      v_20
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.list_elem_at_expr_hyps_in_spec_0(a_1, x_2)
+    case x_2
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = false
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_2.first
+      tail_5 = x_2.drop(1)
+      v_6 = string_eq(a_1, head_4)
+      v_7 = v_6
+      case v_7
+      when false
+        v_8 = self.list_elem_at_expr_hyps_in_spec_0(a_1, tail_5)
+        v_8
+      when true
+        v_7
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_write_library(gamma_1, key_2, ty_3, e_4)
+    v_5 = self.chain_library_type(gamma_1, key_2, ty_3, e_4)
+    case v_5
+    when None
+      v_6 = None.new
+      v_7 = self.chain_emit(v_6)
+      v_7
+    when Some
+      val_8 = v_5.value
+      v_9 = self.chain_of_ty(val_8)
+      v_10 = Some.new(v_9)
+      v_11 = self.chain_emit(v_10)
+      v_11
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_library_type(gamma_1, key_2, ty_3, x_4)
+    case x_4
+    when ExprExt
+      hyps_5 = x_4.field_hyps
+      recv_6 = x_4.field_recv
+      args_7 = x_4.field_args
+      blk_8 = x_4.field_blk
+      case hyps_5
+      when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+        head_9 = hyps_5.first
+        tail_10 = hyps_5.drop(1)
+        case tail_10
+        when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+          v_11 = ""
+          v_12 = string_eq(key_2, v_11)
+          v_13 = v_12
+          case v_13
+          when false
+            v_14 = self.chain_result_key(key_2)
+            v_15 = string_eq(head_9, v_14)
+            v_16 = v_15
+            case v_16
+            when false
+              v_17 = None.new
+              v_17
+            when true
+              v_18 = self.list_elem_at_expr_hyps_in_spec_0(v_14, gamma_1)
+              case v_18
+              when false
+                v_19 = None.new
+                v_19
+              when true
+                v_20 = Some.new(ty_3)
+                v_20
+              else
+                ::Kernel.raise ::ArgumentError, "invalid constructor"
+              end
+            else
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
+            end
+          when true
+            v_21 = None.new
+            v_21
+          else
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
+          end
+        else
+          v_22 = None.new
+          v_22
+        end
+      else
+        v_23 = None.new
+        v_23
+      end
+    else
+      v_24 = None.new
+      v_24
+    end
+  end
+
+  def self.chain_result_key(key_1)
+    v_2 = "H_result:"
+    v_3 = v_2 + key_1
+    v_3
+  end
+
+  def self.chain_of_ty(x_1)
+    case x_1
+    when TyInt
+      v_2 = ChainRbsInteger.new()
+      v_2
+    when TyStr
+      v_3 = ChainRbsString.new()
+      v_3
+    when TyNil
+      v_4 = ChainRbsNil.new()
+      v_4
+    when TyBool
+      v_5 = ChainRbsBool.new()
+      v_5
+    when TySym
+      v_6 = ChainRbsSymbol.new()
+      v_6
+    when TyNamed
+      c_7 = x_1.field_c
+      v_8 = ChainRbsInst.new(c_7)
+      v_8
+    when TyUntyped
+      v_9 = ChainRbsUntyped.new()
+      v_9
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_emit(x_1)
+    case x_1
+    when None
+      v_2 = None.new
+      v_2
+    when Some
+      val_3 = x_1.value
+      v_4 = self.chain_rbs_resolved(val_3)
+      case v_4
+      when false
+        v_5 = None.new
+        v_5
+      when true
+        v_6 = self.chain_rbs_render(val_3)
+        v_7 = Some.new(v_6)
+        v_7
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_rbs_resolved(x_1)
+    case x_1
+    when ChainRbsInst
+      c_2 = x_1.field_c
+      v_3 = "Float"
+      v_4 = string_eq(c_2, v_3)
+      v_5 = v_4
+      case v_5
+      when false
+        v_6 = "Regexp"
+        v_7 = string_eq(c_2, v_6)
+        v_8 = v_7
+        v_8
+      when true
+        v_5
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when ChainRbsUntyped
+      v_9 = false
+      v_9
+    when ChainRbsUnion
+      a_10 = x_1.field_a
+      b_11 = x_1.field_b
+      v_12 = self.chain_rbs_resolved(a_10)
+      case v_12
+      when false
+        v_12
+      when true
+        v_13 = self.chain_rbs_resolved(b_11)
+        v_13
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      v_14 = true
+      v_14
+    end
+  end
+
+  def self.chain_rbs_render(x_1)
+    case x_1
+    when ChainRbsInteger
+      v_2 = "::Integer"
+      v_2
+    when ChainRbsString
+      v_3 = "::String"
+      v_3
+    when ChainRbsNil
+      v_4 = "nil"
+      v_4
+    when ChainRbsBool
+      v_5 = "bool"
+      v_5
+    when ChainRbsSymbol
+      v_6 = "::Symbol"
+      v_6
+    when ChainRbsUntyped
+      v_7 = "untyped"
+      v_7
+    when ChainRbsInst
+      c_8 = x_1.field_c
+      v_9 = "::"
+      v_10 = v_9 + c_8
+      v_10
+    when ChainRbsUnion
+      a_11 = x_1.field_a
+      b_12 = x_1.field_b
+      v_13 = self.chain_rbs_render(a_11)
+      v_14 = " | "
+      v_15 = v_13 + v_14
+      v_16 = self.chain_rbs_render(b_12)
+      v_17 = v_15 + v_16
+      v_17
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_write_argument(es_1)
+    v_2 = self.chain_derive_argument(es_1)
+    v_3 = self.chain_emit(v_2)
+    v_3
+  end
+
+  def self.chain_derive_argument(x_1)
+    case x_1
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_2 = None.new
+      v_2
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_3 = x_1.first
+      tail_4 = x_1.drop(1)
+      v_5 = self.sigfactory_core_ruby_check_literal_expr_ty(head_3)
+      case v_5
+      when None
+        v_6 = None.new
+        v_6
+      when Some
+        val_7 = v_5.value
+        v_8 = self.chain_agree_args(val_7, tail_4)
+        case v_8
+        when false
+          v_9 = None.new
+          v_9
+        when true
+          v_10 = self.chain_of_ty(val_7)
+          v_11 = Some.new(v_10)
+          v_11
+        else
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
+        end
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
@@ -478,17 +764,405 @@ module SigfactoryDerivedCore
     end
   end
 
-  def self.chain_derive_ivar(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
-    v_8 = self.infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
-    case v_8
+  def self.chain_agree_args(t_1, x_2)
+    case x_2
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = true
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_2.first
+      tail_5 = x_2.drop(1)
+      v_6 = self.sigfactory_core_ruby_check_literal_expr_ty(head_4)
+      v_7 = Some.new(t_1)
+      v_8 = self.inst_beq_option_beq_at_chain_agree_args_spec_0(v_6, v_7)
+      case v_8
+      when false
+        v_8
+      when true
+        v_9 = self.chain_agree_args(t_1, tail_5)
+        v_9
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.inst_beq_option_beq_at_chain_agree_args_spec_0(x_1, x_2)
+    case x_1
     when None
+      case x_2
+      when None
+        v_3 = true
+        v_3
+      when Some
+        val_4 = x_2.value
+        v_5 = false
+        v_5
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when Some
+      val_6 = x_1.value
+      case x_2
+      when None
+        v_7 = false
+        v_7
+      when Some
+        val_8 = x_2.value
+        v_9 = self.inst_decidable_eq_ty(val_6, val_8)
+        v_10 = v_9
+        v_10
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.inst_decidable_eq_ty(x_1, x_2)
+    v_3 = self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
+    v_3
+  end
+
+  def self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
+    case x_1
+    when TyInt
+      case x_2
+      when TyInt
+        v_3 = true
+        v_4 = v_3
+        v_4
+      when TyStr
+        v_5 = false
+        v_6 = v_5
+        v_6
+      when TyNil
+        v_7 = false
+        v_8 = v_7
+        v_8
+      when TyBool
+        v_9 = false
+        v_10 = v_9
+        v_10
+      when TySym
+        v_11 = false
+        v_12 = v_11
+        v_12
+      when TyNamed
+        c_13 = x_2.field_c
+        v_14 = false
+        v_15 = v_14
+        v_15
+      when TyUntyped
+        v_16 = false
+        v_17 = v_16
+        v_17
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when TyStr
+      case x_2
+      when TyStr
+        v_18 = true
+        v_19 = v_18
+        v_19
+      else
+        v_20 = false
+        v_21 = v_20
+        v_21
+      end
+    when TyNil
+      case x_2
+      when TyNil
+        v_22 = true
+        v_23 = v_22
+        v_23
+      else
+        v_24 = false
+        v_25 = v_24
+        v_25
+      end
+    when TyBool
+      case x_2
+      when TyBool
+        v_26 = true
+        v_27 = v_26
+        v_27
+      else
+        v_28 = false
+        v_29 = v_28
+        v_29
+      end
+    when TySym
+      case x_2
+      when TySym
+        v_30 = true
+        v_31 = v_30
+        v_31
+      else
+        v_32 = false
+        v_33 = v_32
+        v_33
+      end
+    when TyNamed
+      c_34 = x_1.field_c
+      case x_2
+      when TyNamed
+        c_35 = x_2.field_c
+        v_36 = string_eq(c_34, c_35)
+        v_37 = v_36
+        v_38 = v_37
+        v_38
+      else
+        v_39 = false
+        v_40 = v_39
+        v_40
+      end
+    when TyUntyped
+      case x_2
+      when TyUntyped
+        v_41 = true
+        v_42 = v_41
+        v_42
+      else
+        v_43 = false
+        v_44 = v_43
+        v_44
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_dispatch(rule_1, gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
+    v_8 = "read"
+    v_9 = string_eq(rule_1, v_8)
+    v_10 = v_9
+    case v_10
+    when false
+      v_11 = "ivar"
+      v_12 = string_eq(rule_1, v_11)
+      v_13 = v_12
+      case v_13
+      when false
+        v_14 = "result"
+        v_15 = string_eq(rule_1, v_14)
+        v_16 = v_15
+        case v_16
+        when false
+          v_17 = None.new
+          v_17
+        when true
+          v_18 = self.chain_value_rules()
+          v_19 = ->(arg_0) { self.chain_choose_value(v_18, arg_0) }
+          v_20 = self.chain_derive_result(gamma_2, v_19, reach_3, sub_4, p_5, owner_6, item_7)
+          v_21 = self.chain_emit(v_20)
+          v_21
+        else
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
+        end
+      when true
+        v_22 = self.chain_value_rules()
+        v_23 = ->(arg_0) { self.chain_choose_value(v_22, arg_0) }
+        v_24 = self.chain_derive_ivar(gamma_2, v_23, reach_3, sub_4, p_5, owner_6, item_7)
+        v_25 = self.chain_emit(v_24)
+        v_25
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when true
+      v_26 = self.chain_derive_read(gamma_2, reach_3, sub_4, p_5, owner_6, item_7)
+      v_27 = self.chain_emit(v_26)
+      v_27
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_derive_read(gamma_1, reach_2, sub_3, p_4, owner_5, item_6)
+    v_7 = self.chain_read_key(owner_5, item_6)
+    v_8 = self.list_elem_at_expr_hyps_in_spec_0(v_7, gamma_1)
+    case v_8
+    when false
       v_9 = None.new
       v_9
+    when true
+      v_10 = self.chain_value_rules()
+      v_11 = ->(arg_0) { self.chain_choose_value(v_10, arg_0) }
+      v_12 = self.infer_ivar_type(gamma_1, v_11, reach_2, sub_3, p_4, owner_5, item_6)
+      case v_12
+      when None
+        v_13 = None.new
+        v_13
+      when Some
+        val_14 = v_12.value
+        v_15 = self.program_writes_reachable(reach_2, owner_5, item_6, p_4)
+        v_16 = self.map_option(nil, nil, v_11, v_15)
+        case v_16
+        when Some
+          val_17 = v_16.value
+          case val_17
+          when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+            head_18 = val_17.first
+            tail_19 = val_17.drop(1)
+            v_20 = self.chain_of_union(val_17)
+            v_21 = Some.new(v_20)
+            v_21
+          else
+            v_22 = None.new
+            v_22
+          end
+        else
+          v_23 = None.new
+          v_23
+        end
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_read_key(owner_1, item_2)
+    v_3 = "H_read_from_write:"
+    v_4 = v_3 + owner_1
+    v_5 = ":"
+    v_6 = v_4 + v_5
+    v_7 = v_6 + item_2
+    v_7
+  end
+
+  def self.chain_value_rules()
+    v_1 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
+    v_2 = ->(arg_0) { self.chain_assignment_value(v_1, arg_0) }
+    v_3 = ->(arg_0) { self.chain_common_branch(v_1, arg_0) }
+    v_4 = ->(arg_0) { self.chain_immediate_read(v_1, arg_0) }
+    v_5 = ::Array.new
+    v_6 = [v_4] + v_5
+    v_7 = [v_3] + v_6
+    v_8 = [v_2] + v_7
+    v_9 = [v_1] + v_8
+    v_9
+  end
+
+  def self.chain_assignment_value(child_1, x_2)
+    case x_2
+    when ExprIvarWrite
+      name_3 = x_2.field_name
+      rhs_4 = x_2.field_rhs
+      v_5 = child_1.call(rhs_4)
+      v_5
+    else
+      v_6 = None.new
+      v_6
+    end
+  end
+
+  def self.chain_common_branch(child_1, x_2)
+    case x_2
+    when ExprBranch
+      cond_3 = x_2.field_cond
+      then_branch_4 = x_2.field_then_branch
+      else_branch_5 = x_2.field_else_branch
+      v_6 = child_1.call(then_branch_4)
+      v_7 = child_1.call(else_branch_5)
+      v_8 = self.chain_same_value(v_6, v_7)
+      v_8
+    else
+      v_9 = None.new
+      v_9
+    end
+  end
+
+  def self.chain_same_value(x_1, x_2)
+    case x_1
     when Some
-      val_10 = v_8.value
-      v_11 = self.chain_of_union(val_10)
-      v_12 = Some.new(v_11)
-      v_12
+      val_3 = x_1.value
+      case x_2
+      when Some
+        val_4 = x_2.value
+        v_5 = self.inst_decidable_eq_ty(val_3, val_4)
+        v_6 = v_5
+        case v_6
+        when false
+          v_7 = None.new
+          v_7
+        when true
+          x_1
+        else
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
+        end
+      else
+        v_8 = None.new
+        v_8
+      end
+    else
+      v_9 = None.new
+      v_9
+    end
+  end
+
+  def self.chain_immediate_read(child_1, x_2)
+    case x_2
+    when ExprSeq
+      first_3 = x_2.field_first
+      second_4 = x_2.field_second
+      case first_3
+      when ExprIvarWrite
+        name_5 = first_3.field_name
+        rhs_6 = first_3.field_rhs
+        case second_4
+        when ExprIvarRead
+          name_7 = second_4.field_name
+          v_8 = string_eq(name_5, name_7)
+          v_9 = v_8
+          case v_9
+          when false
+            v_10 = None.new
+            v_10
+          when true
+            v_11 = child_1.call(rhs_6)
+            v_11
+          else
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
+          end
+        else
+          v_12 = None.new
+          v_12
+        end
+      else
+        v_13 = None.new
+        v_13
+      end
+    else
+      v_14 = None.new
+      v_14
+    end
+  end
+
+  def self.chain_choose_value(x_1, x_2)
+    case x_1
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = None.new
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_1.first
+      tail_5 = x_1.drop(1)
+      v_6 = head_4.call(x_2)
+      case v_6
+      when None
+        v_7 = self.chain_choose_value(tail_5, x_2)
+        v_7
+      when Some
+        val_8 = v_6.value
+        v_6
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
@@ -992,53 +1666,6 @@ module SigfactoryDerivedCore
     else
       v_50 = true
       v_50
-    end
-  end
-
-  def self.list_elem_at_expr_hyps_in_spec_0(a_1, x_2)
-    case x_2
-    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
-      v_3 = false
-      v_3
-    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
-      head_4 = x_2.first
-      tail_5 = x_2.drop(1)
-      v_6 = string_eq(a_1, head_4)
-      v_7 = v_6
-      case v_7
-      when false
-        v_8 = self.list_elem_at_expr_hyps_in_spec_0(a_1, tail_5)
-        v_8
-      when true
-        v_7
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.list_all_at_expr_hyps_in_spec_1(v_1, x_2)
-    case x_2
-    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
-      v_3 = true
-      v_3
-    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
-      head_4 = x_2.first
-      tail_5 = x_2.drop(1)
-      v_6 = self.list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
-      case v_6
-      when false
-        v_6
-      when true
-        v_7 = self.list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
-        v_7
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1610,121 +2237,6 @@ module SigfactoryDerivedCore
     end
   end
 
-  def self.inst_decidable_eq_ty(x_1, x_2)
-    v_3 = self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
-    v_3
-  end
-
-  def self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
-    case x_1
-    when TyInt
-      case x_2
-      when TyInt
-        v_3 = true
-        v_4 = v_3
-        v_4
-      when TyStr
-        v_5 = false
-        v_6 = v_5
-        v_6
-      when TyNil
-        v_7 = false
-        v_8 = v_7
-        v_8
-      when TyBool
-        v_9 = false
-        v_10 = v_9
-        v_10
-      when TySym
-        v_11 = false
-        v_12 = v_11
-        v_12
-      when TyNamed
-        c_13 = x_2.field_c
-        v_14 = false
-        v_15 = v_14
-        v_15
-      when TyUntyped
-        v_16 = false
-        v_17 = v_16
-        v_17
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    when TyStr
-      case x_2
-      when TyStr
-        v_18 = true
-        v_19 = v_18
-        v_19
-      else
-        v_20 = false
-        v_21 = v_20
-        v_21
-      end
-    when TyNil
-      case x_2
-      when TyNil
-        v_22 = true
-        v_23 = v_22
-        v_23
-      else
-        v_24 = false
-        v_25 = v_24
-        v_25
-      end
-    when TyBool
-      case x_2
-      when TyBool
-        v_26 = true
-        v_27 = v_26
-        v_27
-      else
-        v_28 = false
-        v_29 = v_28
-        v_29
-      end
-    when TySym
-      case x_2
-      when TySym
-        v_30 = true
-        v_31 = v_30
-        v_31
-      else
-        v_32 = false
-        v_33 = v_32
-        v_33
-      end
-    when TyNamed
-      c_34 = x_1.field_c
-      case x_2
-      when TyNamed
-        c_35 = x_2.field_c
-        v_36 = string_eq(c_34, c_35)
-        v_37 = v_36
-        v_38 = v_37
-        v_38
-      else
-        v_39 = false
-        v_40 = v_39
-        v_40
-      end
-    when TyUntyped
-      case x_2
-      when TyUntyped
-        v_41 = true
-        v_42 = v_41
-        v_42
-      else
-        v_43 = false
-        v_44 = v_43
-        v_44
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
   def self.program_writes_reachable(reach_1, c_2, x_3, p_4)
     v_5 = p_4.field_classes
     v_6 = ::Array.new
@@ -1986,121 +2498,17 @@ module SigfactoryDerivedCore
     end
   end
 
-  def self.chain_of_ty(x_1)
-    case x_1
-    when TyInt
-      v_2 = ChainRbsInteger.new()
-      v_2
-    when TyStr
-      v_3 = ChainRbsString.new()
-      v_3
-    when TyNil
-      v_4 = ChainRbsNil.new()
-      v_4
-    when TyBool
-      v_5 = ChainRbsBool.new()
-      v_5
-    when TySym
-      v_6 = ChainRbsSymbol.new()
-      v_6
-    when TyNamed
-      c_7 = x_1.field_c
-      v_8 = ChainRbsInst.new(c_7)
-      v_8
-    when TyUntyped
-      v_9 = ChainRbsUntyped.new()
-      v_9
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.chain_emit(x_1)
-    case x_1
+  def self.chain_derive_ivar(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
+    v_8 = self.infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
+    case v_8
     when None
-      v_2 = None.new
-      v_2
-    when Some
-      val_3 = x_1.value
-      v_4 = self.chain_rbs_resolved(val_3)
-      case v_4
-      when false
-        v_5 = None.new
-        v_5
-      when true
-        v_6 = self.chain_rbs_render(val_3)
-        v_7 = Some.new(v_6)
-        v_7
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
-  end
-
-  def self.chain_rbs_resolved(x_1)
-    case x_1
-    when ChainRbsInst
-      c_2 = x_1.field_c
-      v_3 = false
-      v_3
-    when ChainRbsUntyped
-      v_4 = false
-      v_4
-    when ChainRbsUnion
-      a_5 = x_1.field_a
-      b_6 = x_1.field_b
-      v_7 = self.chain_rbs_resolved(a_5)
-      case v_7
-      when false
-        v_7
-      when true
-        v_8 = self.chain_rbs_resolved(b_6)
-        v_8
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      v_9 = true
+      v_9 = None.new
       v_9
-    end
-  end
-
-  def self.chain_rbs_render(x_1)
-    case x_1
-    when ChainRbsInteger
-      v_2 = "::Integer"
-      v_2
-    when ChainRbsString
-      v_3 = "::String"
-      v_3
-    when ChainRbsNil
-      v_4 = "nil"
-      v_4
-    when ChainRbsBool
-      v_5 = "bool"
-      v_5
-    when ChainRbsSymbol
-      v_6 = "::Symbol"
-      v_6
-    when ChainRbsUntyped
-      v_7 = "untyped"
-      v_7
-    when ChainRbsInst
-      c_8 = x_1.field_c
-      v_9 = "::"
-      v_10 = v_9 + c_8
-      v_10
-    when ChainRbsUnion
-      a_11 = x_1.field_a
-      b_12 = x_1.field_b
-      v_13 = self.chain_rbs_render(a_11)
-      v_14 = " | "
-      v_15 = v_13 + v_14
-      v_16 = self.chain_rbs_render(b_12)
-      v_17 = v_15 + v_16
-      v_17
+    when Some
+      val_10 = v_8.value
+      v_11 = self.chain_of_union(val_10)
+      v_12 = Some.new(v_11)
+      v_12
     else
       ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
@@ -2582,75 +2990,104 @@ module SigfactoryDerivedCore
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
-    when ExprIvarRead
+    when ExprIvarWrite
       name_16 = x_8.field_name
-      v_17 = self.infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_16)
-      v_17
-    when ExprSeq
-      first_18 = x_8.field_first
-      second_19 = x_8.field_second
-      v_20 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_19)
-      v_20
-    when ExprBranch
-      cond_21 = x_8.field_cond
-      then_branch_22 = x_8.field_then_branch
-      else_branch_23 = x_8.field_else_branch
-      v_24 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_22)
-      case v_24
+      rhs_17 = x_8.field_rhs
+      v_18 = expr_ty_3.call(x_8)
+      case v_18
+      when None
+        v_19 = None.new
+        v_19
       when Some
-        val_25 = v_24.value
-        v_26 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, else_branch_23)
-        case v_26
+        val_20 = v_18.value
+        v_21 = ::Array.new
+        v_22 = [val_20] + v_21
+        v_23 = Some.new(v_22)
+        v_23
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when ExprIvarRead
+      name_24 = x_8.field_name
+      v_25 = self.infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_24)
+      v_25
+    when ExprSeq
+      first_26 = x_8.field_first
+      second_27 = x_8.field_second
+      v_28 = expr_ty_3.call(x_8)
+      case v_28
+      when None
+        v_29 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_27)
+        v_29
+      when Some
+        val_30 = v_28.value
+        v_31 = ::Array.new
+        v_32 = [val_30] + v_31
+        v_33 = Some.new(v_32)
+        v_33
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when ExprBranch
+      cond_34 = x_8.field_cond
+      then_branch_35 = x_8.field_then_branch
+      else_branch_36 = x_8.field_else_branch
+      v_37 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_35)
+      case v_37
+      when Some
+        val_38 = v_37.value
+        v_39 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, else_branch_36)
+        case v_39
         when Some
-          val_27 = v_26.value
-          v_28 = val_25 + val_27
-          v_29 = Some.new(v_28)
-          v_29
+          val_40 = v_39.value
+          v_41 = val_38 + val_40
+          v_42 = Some.new(v_41)
+          v_42
         else
-          v_30 = None.new
-          v_30
+          v_43 = None.new
+          v_43
         end
       else
-        v_31 = None.new
-        v_31
+        v_44 = None.new
+        v_44
       end
     when ExprCall
-      recv_32 = x_8.field_recv
-      name_33 = x_8.field_name
-      args_34 = x_8.field_args
-      blk_35 = x_8.field_blk
-      case recv_32
+      recv_45 = x_8.field_recv
+      name_46 = x_8.field_name
+      args_47 = x_8.field_args
+      blk_48 = x_8.field_blk
+      case recv_45
       when None
-        case args_34
+        case args_47
         when ->(xs) { xs.is_a?(::Array) && xs.empty? }
-          case blk_35
+          case blk_48
           when None
             case fuel_1
             when 0
-              v_36 = None.new
-              v_36
+              v_49 = None.new
+              v_49
             when (1..)
-              n_37 = fuel_1 - 1
-              v_38 = self.infer_result_type_fuel(n_37, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_33)
-              v_38
+              n_50 = fuel_1 - 1
+              v_51 = self.infer_result_type_fuel(n_50, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_46)
+              v_51
             else
               ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           else
-            v_39 = None.new
-            v_39
+            v_52 = None.new
+            v_52
           end
         else
-          v_40 = None.new
-          v_40
+          v_53 = None.new
+          v_53
         end
       else
-        v_41 = None.new
-        v_41
+        v_54 = None.new
+        v_54
       end
     else
-      v_42 = None.new
-      v_42
+      v_55 = None.new
+      v_55
     end
   end
 end

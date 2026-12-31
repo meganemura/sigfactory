@@ -14,6 +14,16 @@ comparison and restore the previous signatures afterwards. Add `--json`
 for one record per rule with counts and individual decisions. This can
 take as long as generating the signatures.
 
+A successful answer includes `evidence` even if its spelling differs
+from the existing type. It names the generated rule and the supplied
+reach set for the canonical owner. The closure check concerns that
+table. It cannot establish that every Ruby class is represented.
+`ivarEvidence` ties the emitted union to initial nil and the reachable
+writes. `resultEvidence` establishes the unique reachable definition and
+the exclusion of method aliases targeting that set. These are necessary
+facts about the translated plan. They do not identify a minimal set of
+source dependencies. Unanswered comparisons have empty evidence.
+
 The denominator includes every typed decision for that rule, including
 singleton methods. The current comparison supplies no named hypotheses or
 Steep site types to the derivation. The decisions being compared can still
@@ -21,6 +31,15 @@ come from Steep. A match requires the derived spelling to parse as an RBS
 type and equal the existing spelling. For example, a write of an integer
 can leave the variable with type `nil | ::Integer` because an earlier read
 can see `nil`. That does not confirm a decision of `::Integer`.
+
+For different spellings, `same union members` in the evidence means
+both parsed types contain exactly the same alternatives, allowing
+reordering, repetitions and optional notation. This does not increase
+the exact-match count. The check accepts only absolute class names
+without arguments, bool and nil. It does not resolve relative names or
+perform subtyping. `sameArms_sound` proves that equal sets of keys
+have the same meaning under any shared interpretation of those keys.
+The parser and its conversion of optionals into unions remain trusted.
 
 A singleton method, a missing query or a refusal is unconfirmed. A
 `havoc` means that the translation includes effects the rule cannot

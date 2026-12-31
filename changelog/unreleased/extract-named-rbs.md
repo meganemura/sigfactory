@@ -1,0 +1,1 @@
+- The derived comparison now recognizes Float and Regexp literals in return and instance variable types.

@@ -1,0 +1,7 @@
+- Compare the result of an instance variable assignment with its assigned value. The derived checker can also use a common literal type across both branches of a write.
+- Keep writes inside interpolation visible to the derived checker. Leave the comparison open when implicit conversion or the value of an assignment is uncertain.
+- Show the rule and reach assumptions behind each derived answer in `sigfactory assumed --derived` and its JSON output.
+- Include writes in optional parameter defaults when comparing instance variable types.
+- Recognize the result of reading a field immediately after a direct literal assignment. Keep the initial nil in the field type.
+- Flag different spellings with the same union members in derived evidence. Keep the exact-match count unchanged.
+- Keep skipped setter results and writes in constant namespace expressions from giving a false literal type in the derived comparison.

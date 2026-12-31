@@ -8,18 +8,19 @@ require_relative "../../lean_to_ruby/signatures"
 root = File.expand_path("../..", __dir__)
 output = ARGV.fetch(0, File.join(root, "lib/sigfactory/core/derived.rb"))
 Dir.mktmpdir do |dir|
-  %w[CoreRuby CoreRubyCheck DeriveRbs DerivePlan].each do |name|
+  %w[CoreRuby CoreRubyCheck DeriveRbs ExpressionRules DerivePlan DeriveArgument DeriveLibrary DeriveArms].each do |name|
     FileUtils.cp("#{root}/verification/lean/#{name}.lean", dir)
   end
   driver = File.join(dir, "Generate.lean")
   File.write(driver, <<~LEAN)
-    import DerivePlan
+    import DeriveLibrary
+    import DeriveArms
     #{File.read("#{root}/lean_to_ruby/Export.lean")}
     run_cmd Lean.Elab.Command.liftCoreM do
       for n in ["Program", "ClassDef", "MethodDef", "Ty", "Expr", "Chain.Rbs"] do
         let layout ← ExportRuby.layout ("Sigfactory.CoreRuby." ++ n).toName
         IO.println ("LAYOUT " ++ layout.compress)
-      let roots := #[`Sigfactory.CoreRuby.Chain.dispatch, `Sigfactory.CoreRuby.Program.usedSites,
+      let roots := #[`Sigfactory.CoreRuby.Chain.dispatch, `Sigfactory.CoreRuby.Chain.writeArgument, `Sigfactory.CoreRuby.Chain.writeLibrary, `Sigfactory.CoreRuby.Chain.sameArms, `Sigfactory.CoreRuby.Program.usedSites,
                      `Sigfactory.CoreRuby.Program.usedHyps]
       for d in ← ExportRuby.graph roots `Sigfactory do
         IO.println ("DECL " ++ d.compress)

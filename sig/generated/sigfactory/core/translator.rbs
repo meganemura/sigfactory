@@ -281,6 +281,10 @@ module Sigfactory
 
       @defined_methods: Set[Symbol]
 
+      @defined_constants: Set[String]
+
+      @namespace_paths: Set[String]
+
       @havocs: Array[Havoc]
 
       @const_aliases: Array[ConstAlias]
@@ -314,6 +318,10 @@ module Sigfactory
       # Any call whose name is neither defined in the program nor in this list
       # is mapped conservatively to Havoc.
       SAFE_CORE_METHODS: untyped
+
+      # A reopening can inherit methods that are absent from the input.
+      # Collect names only, without resolving autoloads or evaluating app code.
+      PRELOADED_ROOTS: untyped
 
       MIXIN_CALLS: untyped
 
@@ -368,7 +376,12 @@ module Sigfactory
 
       def attach_foreign_attr_writes!: () -> untyped
 
-      def collect_defined_methods: (untyped node, untyped nesting) -> untyped
+      # A hook can return a different namespace before the nominal one
+      # exists. A later declaration does not validate that earlier lookup.
+      # : (Symbol, Prism::Node) -> void
+      def register_method: (Symbol, Prism::Node) -> void
+
+      def collect_defined_methods: (untyped node, untyped nesting, ?untyped enclosing_method, ?untyped direct) -> untyped
 
       def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped
 
@@ -383,7 +396,17 @@ module Sigfactory
       # : (Prism::Node?, Array[String]) -> Data
       def translate_node: (Prism::Node?, Array[String]) -> Data
 
+      # Default expressions run only for omitted arguments. Include both
+      # paths for writes and leave the body's value last on normal return.
+      # : (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, Array[String]) -> Data
+      def translate_body: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, Array[String]) -> Data
+
       def collect_body_names: (untyped node, untyped owner) -> untyped
+
+      # An omitted argument can run a block which returns from the
+      # enclosing method before any statement of its body executes.
+      # : (Prism::DefNode) -> bool
+      def exact_method_result?: (Prism::DefNode) -> bool
 
       # Whether every node of a method body is one whose translation keeps its
       # value; a nil body returns nil, as Ruby does.
@@ -391,6 +414,12 @@ module Sigfactory
 
       # : (untyped) -> bool
       def literal_parent?: (untyped) -> bool
+
+      # A leading :: fixes only the first lookup. Each later component
+      # can be inherited until a direct definition shadows it. A source
+      # inventory alone cannot establish what existed at that instant.
+      # : (String, Array[String]) -> bool
+      def shadowed_reference?: (String, Array[String]) -> bool
 
       def translate_class: (untyped node, untyped nesting) -> untyped
 
@@ -401,6 +430,8 @@ module Sigfactory
       # Why a call outside the program is the app's own metaprogramming
       # rather than a library call a hypothesis covers, or nil.
       def core_meta_reason: (untyped node) -> untyped
+
+      def indirect_dispatch?: (untyped name) -> untyped
 
       def meta_name?: (untyped name) -> untyped
 

@@ -69,8 +69,12 @@ The variable rule keeps the initial nil. The older external observation
 gate removes that member and can also keep a wider product type.
 `DeriveRbs.lean` relates the derived type to values in the Core Ruby semantics
 and specifies a spelling for the output. `DeriveShop.lean` constructs a
-nonempty heap and executions of both rules. `DerivePlan.lean` proves the
-literal expression oracle sound. The proofs assume the runtime invariants,
+nonempty heap and executions of both rules. `ExpressionRules.lean` proves the
+literal, assignment, common branch and immediate read rules sound in any order.
+An immediate read of the same field returns the just-written value.
+The rule does not drop nil from the field type. A writer call may dispatch
+to an override and does not count as a direct store.
+`DerivePlan.lean` supplies that composition to both dispatch paths. The proofs assume the runtime invariants,
 library steps and any supplied site types stated in their premises. They do
 not verify Prism translation, the compiler, the Ruby emitter, class name
 resolution, the RBS parser, or correspondence with the actual Ruby VM.
@@ -186,3 +190,157 @@ assumptions, not proof that every listed line affects every result.
 Changed or missing types, new places and lost matches are separate.
 Singleton methods are outside the comparison. To attribute a gain to one
 edit, keep the environment fixed and vary just that line as in the fixture.
+
+### One required positional argument
+
+Run `bundle exec ruby verification/semantics/compare_arguments.rb` to
+compare the generated argument rule with Lean. It enumerates all ordered
+lists of up to three expressions drawn from eleven terms, including
+unknown types, an instance variable read and a sequence. Each list
+describes calls of one body with one required positional parameter.
+The empty list, unknown argument types and conflicting types give no answer.
+
+The premise of `writeArgument_sound` in DeriveArgument.lean is that the
+actual argument belongs to this inventory. The theorem relates the RBS
+spelling to the value of a successful Core Ruby argument evaluation.
+Caller discovery, Ruby argument binding and coverage of external calls
+remain outside the theorem. No application parameter is changed.
+
+The source control in `argument_inventory_test.rb` reads one ordinary
+definition and gathers direct sends with the same name across all input
+files. It rejects visible indirect dispatch conservatively, including
+aliases of the requested name and super calls in that method. Only an explicit
+`H_all_callers_covered:<name>` premise enables a conditional answer.
+The premise covers receiver resolution, indirect callers, code outside
+the inventory and Ruby argument binding. No such claim is made for Shop
+as a whole. This control is independent of the shipped inference rounds.
+
+Run `bundle exec ruby verification/semantics/shop_arguments.rb` for the
+Shop source inventory. It counts every instance definition without an
+explicit receiver that has just one required positional parameter and no
+other parameter, including duplicate names. A missing direct send does
+not establish that there is no caller. These counts do not measure all
+application parameters or compare against signature files.
+
+### Conditional library results
+
+`bundle exec ruby verification/semantics/compare_library.rb` checks a
+synthetic Integer result on external calls. The result key represents a
+resolved application of a signature at a locked version. It must match
+the call and belong to the named assumptions. A frame guarantee alone
+does not constrain the result. The Lean theorem assumes the contract
+holds for the library step. It does not establish how the signature was
+chosen or verify a gem implementation. This experiment writes no types
+to an application.
+
+The same command reads the installed RBS core declarations for String
+length, size and bytesize. The key includes the RBS version, file digest,
+declaration location, receiver class and method name. Each method is
+checked with no premise, its own premise and the other two premises.
+Only a single exact zero-argument Integer signature is eligible. Owner
+selection and the implementation's compliance remain assumptions. The
+declaration is never used to certify the running interpreter.
+
+### Overlapping reasons for refusal
+
+Run `bundle exec ruby verification/semantics/shop_guards.rb` to inspect
+each top-level guard independently on the Shop application sources.
+The denominator counts queries in the plans, including queries that
+have no inferred type to compare. Reasons can overlap. A later refusal
+means the initial predicates pass but the checker emits no spelling.
+
+The optional `--literal-parent-control` replaces the dynamic superclass
+expression in an in-memory copy of Parcel with Data. This changes the
+program, including which methods it inherits. The control isolates a
+translation obstacle. Its answers never count as evidence for Shop.
+
+### A parent premise on the original Shop sources
+
+Run `bundle exec ruby verification/semantics/shop_parent.rb`. Only the
+fixture's exact Parcel parent expression is eligible. The experiment
+assumes it builds a fresh external class and that the reach and dispatch
+tables and type invariants remain valid. It retains the parent spelling
+and explicitly requires that assumption as an external step. Neither the
+ordinary check nor the line comparison in the gem grants this premise.
+
+The first controls remove one name at a time from the checker inputs
+without rebuilding the translation. The last controls translate the same
+sources again with fewer library premises. Removing a name from a fixed
+plan alone cannot show that the translator no longer needs it. Every run
+compares Lean and the generated checker. Answers are conditional plan
+results, not counts of matches with inferred application signatures.
+
+### From a caller to an instance variable write
+
+A conditional inventory may also identify a direct write. This requires a
+method body consisting solely of an ordinary instance variable assignment
+from the required parameter. The location refers to one write, never the
+whole instance variable. Other writes and the initial nil still matter.
+
+`argumentGivenSound` proves the Core Ruby checker premise for a variable
+when every reachable annotated write has a matching inventory and every
+successful evaluation of its RHS comes from that inventory. The latter
+condition quantifies over Core Ruby evaluations. The source shape alone
+cannot establish it. In particular the ordinary translator models a local
+read as a literal named `unknown`. Do not annotate that placeholder with
+the inventory answer. The source experiment leaves the plan unchanged.
+
+Run `bundle exec ruby verification/semantics/direct_write.rb` for a separate
+specialized Cart plan. With explicit coverage, a single literal argument
+and a direct copy, `directWrite_simulates` shows that the abstract literal
+write can produce the same value and heap update at method entry.
+The control keeps initial nil and refuses a second opaque write. This
+simulation covers one step. It does not establish coverage of Ruby calls.
+
+### Shop constructor contracts
+
+Run `bundle exec ruby verification/semantics/shop_promises.rb`. The RBS
+parser locates the hand-written Integer parameters for Money and TypedId.
+Each conditional plan assumes that the corresponding parameter really is
+a Core Ruby integer at entry, including calls from outside the app. The
+fixture checks the exact direct copy and models its write with
+`copyAtEntry`. The contract is tied to a signature line. Neither parsing
+nor this simulation proves that callers honor the contract.
+
+The script prints every additional assumption, keeps nil in the answer,
+checks that the other queries remain unanswered and removes the parameter
+contract as a negative control. These specialized plans do not change the
+regular translation or count as verified application signatures.
+
+Run `bundle exec ruby verification/semantics/line_dependencies.rb` to fix
+two unknown calls in both orders on four fresh copies. Each JSON line
+reports the change from the previous step. `original_matches` measures
+gains against the common starting point. Fixing the last expression first
+introduces a typed decision for Cart#touch. Its later confirmation counts
+only in the step comparison. The original price and label decisions still
+need both edits in either order.
+
+### Conditional parent inventory
+
+`bundle exec ruby verification/semantics/compare_parents.rb` checks both
+orders of the source files and both possible owners of a shadowed name.
+The caller supplies an inventory of observed parent names per class.
+When a single observed name is also a literal candidate declared in the
+program, the experiment can build a separate conditional plan. Each
+selected edge needs an explicit assumption identifying the file, line,
+owner and parent. The assumption includes stable direct inheritance and
+dispatch. Observing the nearest named parent once cannot rule out an
+anonymous ancestor, reopening or a later change in name resolution.
+Missing or conflicting observations keep the comparison unknown.
+The ordinary checker and its line-premise mode never enable these edges.
+
+### Reads with a known origin
+
+Run `bundle exec ruby verification/semantics/compare_reads.rb`. A read
+plan needs a separate `H_read_from_write:Owner:@field` for each query.
+It assumes every read sees a value actually stored by a covered write
+on that object. `deriveRead_sound` proves the emitted type holds for
+such a read. It cannot establish that the object was initialized,
+that no intervening writer changed the field, or that the translation
+covers all writes. The result concerns reads only. It cannot replace
+the type of the field at all program points.
+
+The ordinary field check must succeed first. The read check then
+examines the actual write expressions without accepting a checker site
+as a type. A literal nil assignment remains in the union. The default
+comparison never asks for this rule.

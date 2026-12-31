@@ -1,8 +1,19 @@
-import DerivePlan
+import DeriveLibrary
+import DeriveArms
 
 open Lean Sigfactory.CoreRuby Sigfactory.CoreRubyCheck
 
 def answers (j : Json) : Except String Json := do
+  if let .ok xs := j.getObjValAs? (List String) "leftArms" then
+    let ys ← j.getObjValAs? (List String) "rightArms"
+    return toJson (Chain.sameArms xs ys)
+  if let .ok key := j.getObjValAs? String "signatureKey" then
+    let e ← parseExpr (← j.getObjVal? "expr")
+    let gamma ← parseHypotheses j
+    return toJson (Chain.writeLibrary gamma key .int e)
+  if let .ok args := j.getObjVal? "argumentInventory" then
+    let exprs ← (← args.getArr?).mapM parseExpr
+    return toJson (Chain.writeArgument exprs.toList)
   let p ← parseProgram (← j.getObjVal? "program")
   let reach ← parseReach (← j.getObjVal? "reach")
   let sub ← match j.getObjVal? "sub" with
@@ -13,7 +24,7 @@ def answers (j : Json) : Except String Json := do
   let qs ← (← j.getObjVal? "queries").getArr?
   let rows ← qs.mapM fun q => do
     let owner ← q.getObjValAs? String "canon"
-    let item ← q.getObjValAs? String (if rule == "ivar" then "ivar" else "method")
+    let item ← q.getObjValAs? String (if rule == "ivar" || rule == "read" then "ivar" else "method")
     pure (toJson (Chain.dispatch rule gamma reach sub p owner item))
   return .arr rows
 

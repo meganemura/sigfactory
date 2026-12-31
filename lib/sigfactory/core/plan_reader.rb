@@ -61,27 +61,44 @@ module Sigfactory::PlanReader
     ->(reader, writer) { table.fetch(reader) { [reader] }.include?(writer) }
   end
 
-  #: (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
-  def self.run(plan)
+  #: (Hash[String, untyped]) -> SigfactoryDerivedCore::Program
+  def self.decode(plan)
     raw = plan.fetch("program")
     classes = raw.fetch("classes").map do |c|
       methods = c.fetch("methods").map { |m| SigfactoryDerivedCore::MethodDef.new(m.fetch("name"), expr(m.fetch("body"))) }
       SigfactoryDerivedCore::ClassDef.new(c.fetch("name"), option(c["superclass"]) { _1 }, methods)
     end
-    program = SigfactoryDerivedCore::Program.new(classes, raw.fetch("top_level").map { expr(_1) })
+    SigfactoryDerivedCore::Program.new(classes, raw.fetch("top_level").map { expr(_1) })
+  end
+
+  #: (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
+  def self.run(plan)
+    program = decode(plan)
     rule = plan.fetch("rule", "ivar")
-    if block_given?
-      yield SigfactoryDerivedCore.program_used_hyps(program).uniq, SigfactoryDerivedCore.program_used_sites(program).uniq, SigfactoryDerivedCore.program_has_havoc(program)
-    end
     hypotheses = plan.fetch("hypotheses", []) #: Array[String]
+    # dispatch_havoc proves every query refuses on this same program.
+    blocked = SigfactoryDerivedCore.program_has_havoc(program)
+    if block_given?
+      used = SigfactoryDerivedCore.program_used_hyps(program)
+      used += hypotheses.select { _1.start_with?("H_read_from_write:") } if rule == "read"
+      yield used.uniq, SigfactoryDerivedCore.program_used_sites(program).uniq, blocked
+    end
     reachable = reach(plan.fetch("reach"))
     empty = {} #: Hash[String, Array[String]]
     sub = plan.fetch("sub", empty)
     descendants = reach(sub)
     plan.fetch("queries").map do |q|
-      item = q.fetch(rule == "ivar" ? "ivar" : "method")
-      answer = SigfactoryDerivedCore.chain_dispatch(rule, hypotheses, reachable, descendants, program, q.fetch("canon"), item)
+      item = q.fetch((rule == "ivar" || rule == "read") ? "ivar" : "method")
+      owner = q.fetch("canon")
+      next if blocked
+
+      answer = SigfactoryDerivedCore.chain_dispatch(rule, hypotheses, reachable, descendants, program, owner, item)
       answer.value if answer.is_a?(SigfactoryDerivedCore::Some)
     end
+  end
+
+  #: (Array[String], Array[String]) -> bool
+  def self.same_arms?(left, right)
+    SigfactoryDerivedCore.chain_same_arms(left, right)
   end
 end

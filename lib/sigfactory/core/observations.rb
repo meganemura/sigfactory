@@ -18,7 +18,8 @@ module Sigfactory
       :derived, #: String?
       :reason, #: String
       :hypotheses, #: Array[String]
-      :sites #: Array[String]
+      :sites, #: Array[String]
+      :evidence #: Array[String]
     )
 
     #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]], ?line_premises: bool) -> Array[Row]
@@ -42,12 +43,47 @@ module Sigfactory
     rescue StandardError, SystemStackError => error
       raise unless targets
       targets.flat_map do |rule, items|
-        items.map { |item| Row.new(rule, item.owner, item.name, item.type, nil, error.class.to_s, [], []) }
+        items.map { |item| Row.new(rule, item.owner, item.name, item.type, nil, error.class.to_s, [], [], []) }
       end
     end
 
     def self.typed(items)
       items.select { |item| item.type && item.type != "untyped" }
+    end
+
+    # Compare only non-generic absolute names and the two primitive
+    # spellings. A relative name can mean different things in two scopes.
+    #: (untyped) -> Array[String]?
+    def self.arms(type)
+      case type
+      when RBS::Types::Union
+        list = [] #: Array[String]
+        type.types.each do |part|
+          values = arms(part)
+          return nil unless values
+
+          list.concat(values)
+        end
+        list
+      when RBS::Types::Optional
+        values = arms(type.type)
+        values && values + ["nil"]
+      when RBS::Types::Bases::Nil, RBS::Types::Bases::Bool
+        [type.to_s]
+      when RBS::Types::ClassInstance
+        [type.to_s] if type.args.empty? && type.name.absolute?
+      end
+    end
+
+    #: (String, String) -> bool
+    def self.same_arms?(left, right)
+      a = arms(RBS::Parser.parse_type(left, require_eof: true))
+      b = arms(RBS::Parser.parse_type(right, require_eof: true))
+      return false unless a && b
+
+      PlanReader.same_arms?(a, b)
+    rescue RBS::ParsingError, SystemStackError
+      false
     end
 
     def self.compare(rule, items, plan)
@@ -59,9 +95,11 @@ module Sigfactory
         havoc = unknown
       end
       by_key = {} #: Hash[[String, String], String?]
+      canonical = {} #: Hash[[String, String], String]
       key = rule == "ivar" ? "ivar" : "method"
       plan.fetch("queries").zip(answers).each do |query, answer|
         id = query.fetch_values("klass", key)
+        canonical[id] = query.fetch("canon") if answer
         by_key[id] = by_key.key?(id) ? nil : answer
       end
       items.map do |item|
@@ -81,7 +119,25 @@ module Sigfactory
                  else
                    "different spelling or type"
                  end
-        Row.new(rule, item.owner, item.name, item.type, derived, reason, hypotheses, sites)
+        # These are necessary guards of the successful generated rule.
+        # Reach is the supplied table, not a minimal dependency set.
+        evidence = [] #: Array[String]
+        if derived && ["same", "different spelling or type"].include?(reason)
+          owner = canonical.fetch(id)
+          reach = plan.fetch("reach").fetch(owner) { [owner] }
+          evidence << (rule == "ivar" ? "deriveIvar" : "deriveResult")
+          if item.type && item.type != derived && same_arms?(item.type, derived)
+            evidence << "same union members"
+          end
+          evidence << "closed reach for #{owner}: #{reach.join(", ")}"
+          if rule == "ivar"
+            evidence << "initial nil and all reachable writes"
+          else
+            evidence << "one reachable definition on #{owner}"
+            evidence << "no method alias targeting this reach"
+          end
+        end
+        Row.new(rule, item.owner, item.name, item.type, derived, reason, hypotheses, sites, evidence)
       end
     end
   end

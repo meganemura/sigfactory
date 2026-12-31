@@ -794,10 +794,19 @@ jobs:
       - name: Regenerate and compare the derived checker
         run: |
           bundle exec ruby verification/semantics/generate.rb
+          bin/lean-run --check verification/lean/ExpressionRules.lean
           git diff --exit-code -- lib/sigfactory/core/derived.rb sig/derived.rbs
           bundle exec ruby verification/semantics/render_shop_test.rb
           bundle exec ruby verification/semantics/control_derived.rb
           bundle exec ruby verification/semantics/compare_derived.rb
+          bundle exec ruby verification/semantics/compare_arguments.rb
+          bundle exec ruby verification/semantics/compare_arms.rb
+          bundle exec ruby verification/semantics/compare_library.rb
+          bundle exec ruby verification/semantics/compare_parents.rb
+          bundle exec ruby verification/semantics/compare_reads.rb
+          bundle exec ruby verification/semantics/argument_inventory_test.rb
+          bundle exec ruby verification/semantics/direct_write.rb
+          bundle exec ruby verification/semantics/shop_promises.rb
           bundle exec ruby verification/semantics/compare_probes.rb
       - name: Type check the generated Ruby against the generated signatures
         run: |
