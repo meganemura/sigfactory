@@ -50,3 +50,25 @@ The table concerns the given sample. Its counts measure lost distinctions.
 Ruby and Lean expressions
 come from the same grammar. The proofs do not cover translation, effects,
 reassignment or values outside the three modeled here.
+
+## When a leaf is a call
+
+Run `bundle exec ruby verification/experiments/short_circuit_tree/traces.rb`.
+This experiment allows a fourth value, a truthy object other than true.
+It assumes a valid trace of a normally returning expression. A leaf records
+one evaluation, so two calls with the same spelling can have different
+results. A skipped subtree contributes no observations.
+
+`Demand.lean` proves that a Boolean result is equivalent to checking two
+obligations, excluding nil and excluding other truthy objects, at the leaves
+that can supply them. Both obligations start at the root. The right subtree
+inherits them when reached. The left subtree of `&&` inherits only the nil
+exclusion, and the left subtree of `||` only the other-object exclusion.
+
+For both tree shapes and all four operator pairs, the test supplies every
+triple from nil, false, true and a symbol. It checks the 512 Ruby results
+against the leaf obligations and asks Lean to verify the validity and
+result of each distinct recorded trace. Of the 256 Boolean results, 100
+would fail if the same obligations were imposed on skipped operands too.
+This is a result about individual executions. A static guarantee still needs
+evidence covering all reachable evaluations.
