@@ -7088,7 +7088,8 @@ module Sigfactory
           blocks: decisions.blocks,
           answers: [],
           library: decisions.library,
-          read: []
+          read: [],
+          untyped_answers: alike
         )
         # Parameters names the rests of a delegate too where Ruby or a gem may
         # call its name. One row says why.
@@ -9504,7 +9505,8 @@ module Sigfactory
         blocks: found.fetch("blocks", []).map { Results::Block.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), types: _1.fetch("types")) },
         answers: found.fetch("answers", []).map { ArgumentAnswers::Row.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), parameter: _1.fetch("parameter"), chain: _1.fetch("chain")) },
         library: found.fetch("library", []).map { Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1.fetch("type"), reason: nil, pure: false, steady: false, takes: nil) },
-        read: found.fetch("read", []).map { |owner, name, singleton| [owner, name, singleton] }
+        read: found.fetch("read", []).map { |owner, name, singleton| [owner, name, singleton] },
+        untyped_answers: (answers = found.fetch("untyped_answers", nil)).nil? ? {} : (answers.is_a?(Hash) ? answers : raise(TypeError)).to_h { |name, type| [name.is_a?(String) ? name : raise(TypeError), type.is_a?(String) ? type : raise(TypeError)] }
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
       nil
@@ -9912,6 +9914,7 @@ module Sigfactory
       written[:answers] = decisions.answers.map(&:to_h) unless decisions.answers.empty?
       written[:library] = decisions.library.map { _1.to_h.slice(:owner, :name, :singleton, :type) } unless decisions.library.empty?
       written[:read] = decisions.read unless decisions.read.empty?
+      written[:untyped_answers] = decisions.untyped_answers unless decisions.untyped_answers.empty?
       written[:interfaces] = decisions.interfaces.map { |each| (each.kept ? each.to_h : each.to_h.except(:kept)).merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")

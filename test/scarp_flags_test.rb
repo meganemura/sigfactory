@@ -97,4 +97,85 @@ class ScarpFlagsTest < Minitest::Test
       assert_raises(ArgumentError) { Project.extensions("--split-argument") }
     end
   end
+
+  def test_untyped_answers_is_passed_only_when_requested
+    skip "scarp is not installed" unless Project.available? && Project.untyped_answers_supported?
+
+    Dir.mktmpdir do |dir|
+      { "Steepfile" => "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n", "app/one.rb" => "class One\nend\n", "sig/one.rbs" => "class One\nend\n" }.each { |path, text| Probe.write(dir, path, text) }
+      project = Project.new(dir)
+      ran = [] #: Array[Array[String]]
+      own = project.method(:check_text)
+      project.define_singleton_method(:check_text) { |changed, args| ran << args.select { _1.start_with?("--untyped-answers=") } && own.call(changed, args) }
+      project.untyped_answers({ "present?" => "bool", "nil?" => "bool" })
+
+      project.instance_variable_set(:@extensions, ["--split-arguments"])
+      project.diagnostics
+      assert_equal [[]], ran
+
+      project.extended
+      project.diagnostics
+      assert_equal [[], []], ran
+
+      project.exact_joins(true)
+      project.results
+      assert_equal [[], [], ["--untyped-answers=present?:bool,nil?:bool"]], ran
+
+      project.exact_joins(false)
+      project.instance_variable_set(:@extensions, ["--untyped-answers"])
+      project.reread
+      project.diagnostics
+      assert_equal [[], [], ["--untyped-answers=present?:bool,nil?:bool"], ["--untyped-answers=present?:bool,nil?:bool"]], ran
+    end
+  end
+
+  def test_decisions_round_trip_untyped_answers
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      saved = Sigfactory::Results::Decisions.new(methods: [], variables: [], parameters: [], untyped_answers: { "present?" => "bool", "==" => "bool?" })
+      workspace.send(:write_decisions, "k", saved)
+      assert_equal({ "present?" => "bool", "==" => "bool?" }, workspace.send(:decisions, "k")&.untyped_answers)
+
+      path = File.join(dir, Sigfactory::Workspace::RESULTS)
+      raw = JSON.parse(File.read(path))
+      assert_equal({ "present?" => "bool", "==" => "bool?" }, raw["untyped_answers"])
+
+      raw.delete("untyped_answers")
+      File.write(path, JSON.generate(raw))
+      assert_equal({}, workspace.send(:decisions, "k")&.untyped_answers)
+
+      raw["untyped_answers"] = { "present?" => 123 }
+      File.write(path, JSON.generate(raw))
+      assert_nil workspace.send(:decisions, "k")
+    end
+  end
+
+  def test_check_uses_saved_untyped_answers_only_with_flag
+    skip "scarp is not installed" unless Project.available? && Project.untyped_answers_supported?
+
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "app/models/answer_probe.rb", <<~RUBY)
+        class AnswerProbe
+          def check = JSON.parse("{}").present?.unknown
+        end
+      RUBY
+      before = ENV.fetch("SIGFACTORY_SCARP_FLAGS", nil)
+      begin
+        ENV["SIGFACTORY_SCARP_FLAGS"] = ""
+        _, out_off, err_off = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/answer_probe.rb")
+        results = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS)))
+        assert_equal "bool", results.dig("untyped_answers", "present?"), results["untyped_answers"].inspect
+        refute_includes out_off, "unknown", out_off + err_off
+
+        ENV["SIGFACTORY_SCARP_FLAGS"] = "--untyped-answers"
+        status_on, out_on, err_on = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/answer_probe.rb")
+        assert_equal 1, status_on, out_on + err_on
+        assert_includes out_on, "unknown", out_on + err_on
+      ensure
+        ENV["SIGFACTORY_SCARP_FLAGS"] = before
+      end
+    end
+  end
 end
