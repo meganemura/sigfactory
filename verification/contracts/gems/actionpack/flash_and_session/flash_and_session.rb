@@ -111,7 +111,7 @@ module Contracts
     # where the app writes @now.
     gives "ActionDispatch::Flash::FlashHash#now", NOW_TYPE,
       by: ["ActionDispatch::Flash::FlashHash#now", *NOW_WRITERS],
-      keeps: "@now", makes: ["ActionDispatch::Flash::FlashNow"]
+      keeps: "@now", core: ["ActionDispatch::Flash::FlashNow#dup"], makes: ["ActionDispatch::Flash::FlashNow"]
 
     # The methods both session classes answer, each with a key converted
     # with to_s. keys gives Strings: a load stringifies the stored hash and

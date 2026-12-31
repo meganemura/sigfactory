@@ -289,7 +289,9 @@ module Sigfactory
     # @rbs root: String
     #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.answering(asked, root)
-      bare = asked.empty? ? {} : bare_ruby(asked.map { "#{_1.fetch("owner")}##{_1.fetch("name")}" }) #: Hash[String, String]
+      methods = asked.map { "#{_1.fetch("owner")}##{_1.fetch("name")}" }
+      methods << "Kernel#dup" if methods.any? { _1.end_with?("#dup") }
+      bare = methods.empty? ? {} : bare_ruby(methods) #: Hash[String, String]
       asked.map do |row|
         owner = row.fetch("owner") #: String
         name = row.fetch("name") #: String
@@ -304,6 +306,9 @@ module Sigfactory
         by = found && "#{keyed(found.owner)}##{found.original_name}"
         made = found && file.nil? && from_block?(found)
         known = bare["#{owner}##{name}"]
+        # A library class such as FlashNow is absent from bare Ruby. Check
+        # its inherited dup at the original owner, never a same-named override.
+        known = bare["Kernel#dup"] if known == UNKNOWN && name == "dup" && by == "Kernel#dup" && file.nil?
         kind = if found.nil? || made then "library"
                elsif known == UNKNOWN && file.nil? then "compiled"
                else known == by && ruby?(file, gem) ? "ruby" : "library"

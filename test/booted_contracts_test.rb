@@ -1149,6 +1149,31 @@ end
                      assumed: ["the controller runs inside a request that dispatch set"])]
   end
 
+  def test_a_copy_of_a_loaded_flash_needs_the_original_dup
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = File.join(dir, "sig/sigfactory/action_dispatch/flash/flash_hash.rbs")
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_includes File.read(path), "  def now: () -> ::ActionDispatch::Flash::FlashNow\n"
+
+      # initialize_copy stores what the loaded object's dup returns.
+      Probe.write(dir, "app/services/copied_flash.rb", <<~RUBY)
+        class CopiedFlash
+          Box = Struct.new(:flash)
+          def call
+            flash = ActionDispatch::Flash::FlashHash.new
+            loaded = flash.now
+            def loaded.dup = Box.new(nil)
+            flash.dup.now
+          end
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def now: .* -> untyped$/, File.read(path))
+    end
+  end
+
   def test_a_reader_is_typed_while_it_reads_the_variable_that_only_the_library_writes
     Shop.require!(self)
     Dir.mktmpdir do |dir|

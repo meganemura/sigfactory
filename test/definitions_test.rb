@@ -542,6 +542,9 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["defined", "library", "DefinitionsProbe::Clock::<<self#utc", "clock.rb"], answers.("DefinitionsProbe::Clock::<<self", "utc")
     assert_equal ["defined", "library", "a module with no name#min", "clock.rb"], answers.("DefinitionsProbe::Clock", "min")
     assert_equal ["defined", "library", "DefinitionsProbe::Loud#tear", "other.rb"], answers.("DefinitionsProbe::Sheet", "tear")
+    assert_equal ["defined", "ruby", "Kernel#dup", nil], answers.("DefinitionsProbe::Sheet", "dup")
+    DefinitionsProbe::Sheet.prepend(Module.new { def dup = 42 })
+    assert_equal "library", answers.("DefinitionsProbe::Sheet", "dup")[1]
     assert_equal ["absent", "library", nil, nil], answers.("Time", "fold")
     assert_equal ["unloaded", "library", nil, nil], answers.("DefinitionsProbe::Nowhere", "fold")
   end

@@ -259,6 +259,9 @@
           "closed": false,
           "makes": [
             "ActionDispatch::Flash::FlashNow"
+          ],
+          "core": [
+            "ActionDispatch::Flash::FlashNow#dup"
           ]
         }
       ],
