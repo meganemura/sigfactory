@@ -1250,12 +1250,27 @@ module Sigfactory
       names.select { found.include?(_1) }
     end
 
+    # Read a literal selector or a pair of joined strings without evaluating app code.
+    #: (Prism::Node?) -> Symbol?
+    def self.namespace_selector(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode
+        node.unescaped.scrub.to_sym
+      when Prism::CallNode
+        left = node.receiver
+        right = node.arguments&.arguments&.first
+        if node.name == :+ && left.is_a?(Prism::StringNode) && right.is_a?(Prism::StringNode)
+          (left.unescaped.scrub + right.unescaped.scrub).to_sym
+        end
+      end
+    end
+
     # A nested class or module can shadow the first constant of a path.
     # Opening a top-level namespace to extend it, as a Rails test helper
     # often opens ActiveSupport, leaves that first lookup alone.
     #: (String, String) -> bool
     def self.shadows_namespace?(text, name)
-      return false unless text.include?(name) || text.match?(/\b(?:const_set|autoload|stub_const)\b/)
+      return false unless text.include?(name) || text.match?(/\b(?:const_set|autoload|stub_const)\b/) || text.match?(MIXING)
       return true if constants_given([text], [name], beside: true).any?
 
       root = Trees.of(text).value
@@ -1272,28 +1287,25 @@ module Sigfactory
           receiver = node.receiver
           invoked[receiver] = node if receiver.is_a?(Prism::CallNode) && %i[call [] bind_call].include?(node.name)
           selector = node.name
-          next_args = node.arguments&.arguments || []
-          while SENDS.include?(selector)
-            target = next_args.first
-            break unless target.is_a?(Prism::SymbolNode) || target.is_a?(Prism::StringNode)
+          args = node.arguments&.arguments || []
+          cursor = node
+          while SENDS.include?(selector) || METHOD_OBJECTS.include?(selector)
+            target = namespace_selector(args.first) or break
+            if SENDS.include?(selector)
+              args = args.drop(1)
+            else
+              # A captured writer can take any key unless called immediately.
+              call = invoked.fetch(cursor, nil)
+              return true if !call && %i[const_set autoload stub_const].include?(target)
+              break unless call
 
-            selector = target.unescaped.scrub.to_sym
-            next_args = next_args.drop(1)
-          end
-          # A captured writer can take any key unless called immediately.
-          if METHOD_OBJECTS.include?(selector)
-            writer = next_args.first
-            if writer.is_a?(Prism::SymbolNode) || writer.is_a?(Prism::StringNode)
-              if %w[const_set autoload stub_const].include?(writer.unescaped.scrub)
-                call = invoked[node] or return true
-                selector = writer.unescaped.scrub.to_sym
-                next_args = call.arguments&.arguments || []
-                next_args = next_args.drop(1) if call.name == :bind_call
-              end
+              cursor = call
+              args = call.arguments&.arguments || []
+              args = args.drop(1) if call.name == :bind_call
             end
+            selector = target
           end
           if %i[const_set autoload stub_const].include?(selector)
-            args = next_args
             key = args.first
             # Rails takes the scope and name separately, RSpec takes a path.
             if selector == :stub_const && args.size >= 3 && !key.is_a?(Prism::StringNode)
