@@ -2098,6 +2098,16 @@ module Sigfactory
         end
       end
 
+      # Only the last child of a when (its body) or case (its else)
+      # supplies a result directly. Search every test in full.
+      if result && %i[case when].include?(node.type)
+        return node.children.each_with_index.any? do |child, index|
+          arm = node.type == :case && child&.type == :when
+          direct = index == node.children.size - 1 && %i[send csend].include?(child&.type)
+          made_by_choice?(file, child, parents, seen, result: arm || direct)
+        end
+      end
+
       node.children.any? { made_by_choice?(file, _1, parents, seen) }
     end
 

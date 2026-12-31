@@ -234,6 +234,34 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_fixed_call_in_a_when_body_or_else_needs_no_second_checker
+    ["when 1, 2 then box.at(given) else 'ok'", "when 1 then 'ok' else box.at(given)"].each do |arms|
+      app do |dir|
+        body = "value = case given; #{arms} end\n    value.upcase"
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
+        Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+        assert_equal ["app/probe.rb:4 Ruby::NoMethod"], check(dir), arms
+        refute File.exist?(File.join(dir, REFUSALS)), arms
+
+        Probe.write(dir, "sig/box.rbs", BOX)
+        assert_empty check(dir), arms
+        assert File.exist?(File.join(dir, REFUSALS)), arms
+      end
+    end
+  end
+
+  def test_a_choice_in_a_case_subject_or_when_test_still_needs_the_second_checker
+    ["box.at(given); when 1", "given; when 1, box.at(given)"].each do |condition|
+      app do |dir|
+        body = "value = case #{condition} then 1 else 2 end\n    value.upcase"
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", body))
+        Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+        assert_equal ["app/probe.rb:4 Ruby::NoMethod"], check(dir), condition
+        assert File.exist?(File.join(dir, REFUSALS)), condition
+      end
+    end
+  end
+
   def test_a_clean_file_needs_no_tree_until_its_untyped_calls_are_requested
     app do |dir|
       path = "app/probe.rb"

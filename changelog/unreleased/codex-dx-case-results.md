@@ -1,0 +1,1 @@
+- With scarp, a missing method on a `case` result can skip a second check when the calls in its `when` and `else` bodies have fixed return types.
