@@ -160,8 +160,8 @@ module Sigfactory
       def takers: (String?) -> Set[String]
 
       # A parameter that the def writes may hold another one's value.
-      # : (String, Prism::DefNode) -> untyped
-      def row: (String, Prism::DefNode) -> untyped
+      # : (String, Prism::DefNode) -> Row
+      def row: (String, Prism::DefNode) -> Row
     end
 
     # A node and all the ones in it.

@@ -392,9 +392,11 @@ module Sigfactory
       # : (untyped) -> bool
       def literal_parent?: (untyped) -> bool
 
-      def translate_class: (untyped node, untyped nesting) -> untyped
+      # : (Prism::ClassNode, Array[String]) -> Lit
+      def translate_class: (Prism::ClassNode, Array[String]) -> Lit
 
-      def translate_module: (untyped node, untyped nesting) -> untyped
+      # : (Prism::ModuleNode, Array[String]) -> Lit
+      def translate_module: (Prism::ModuleNode, Array[String]) -> Lit
 
       def translate_call: (untyped node, untyped nesting) -> untyped
 

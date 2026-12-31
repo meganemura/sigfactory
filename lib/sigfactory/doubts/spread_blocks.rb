@@ -155,7 +155,7 @@ module Sigfactory
     end
     private_class_method :element_of
 
-    #: (untyped) -> untyped
+    #: (untyped) -> ::RBS::Types::ClassInstance
     def self.list_of(element) = RBS::Types::ClassInstance.new(name: RBS::TypeName.parse("::Array"), args: [element], location: nil)
     private_class_method :list_of
 

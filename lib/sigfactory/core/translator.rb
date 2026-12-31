@@ -618,6 +618,7 @@ module Sigfactory
         false
       end
 
+      #: (Prism::ClassNode, Array[String]) -> Lit
       def translate_class(node, nesting)
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
@@ -656,6 +657,7 @@ module Sigfactory
         Lit.new(ty: :nil)
       end
 
+      #: (Prism::ModuleNode, Array[String]) -> Lit
       def translate_module(node, nesting)
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
