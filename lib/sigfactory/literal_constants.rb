@@ -1232,8 +1232,29 @@ module Sigfactory
                             end
         return nil if owners.nil? || plain.nil? || by.nil? || breaks?(node.block)
 
+        # Without a block these two return an Enumerator when a splat
+        # supplies no argument, even if boot saw a Hash.
+        if !node.block && %i[index_with transform_keys].include?(node.name)
+          return nil unless node.arguments&.arguments&.any? { supplied?(_1) }
+        end
+
         found = (node.block ? by : plain)[node.name]
         found unless found.nil? || @answered.call(node.name.to_s, owners, false)
+      end
+
+      #: (Prism::Node) -> bool
+      def supplied?(argument)
+        case argument
+        when Prism::SplatNode
+          list = argument.expression
+          list.is_a?(Prism::ArrayNode) && list.elements.any? { supplied?(_1) }
+        when Prism::KeywordHashNode then argument.elements.any? { supplied?(_1) }
+        when Prism::AssocSplatNode
+          hash = argument.value
+          hash.is_a?(Prism::HashNode) && hash.elements.any? { supplied?(_1) }
+        when Prism::ForwardingArgumentsNode then false
+        else true
+        end
       end
 
       #: (Prism::Node?) -> bool
