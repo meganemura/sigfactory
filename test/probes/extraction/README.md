@@ -82,3 +82,5 @@ both premise modes. A space after :: must not hide an override. When
 Shop::Cart and Cart both exist, a subclass inside Shop with parent Cart
 must not be assigned to the top-level class by spelling alone. The
 explicit ::Cart control still allows the unrelated Shop::Cart result.
+Repeat with Copy = Cart in Shop and a subclass of Shop::Copy. The
+relative target of the alias must not silently point at the outer Cart.

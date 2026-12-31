@@ -308,28 +308,17 @@ module Sigfactory
         end
       end
 
-      # Whitespace around :: is not part of the owner name. Inside another
-      # namespace the first component of a relative path needs Ruby lookup.
-      #: (Prism::Node, Array[String]) -> String?
-      def declaration_path(path, nesting)
-        return path.name.to_s if path.is_a?(Prism::ConstantReadNode)
-        return unless path.is_a?(Prism::ConstantPathNode)
-
-        name = path.full_name
-        name if nesting.empty? || name.start_with?("::")
-      rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
-        nil
-      end
-
       def collect_defined_methods(node, nesting)
         return if node.nil?
 
         case node
         when Prism::ClassNode, Prism::ModuleNode
-          raw_path = declaration_path(node.constant_path, nesting)
-          unless raw_path
-            record_havoc("unresolved_owner", node.constant_path)
-            raw_path = node.constant_path.slice
+          # Never introduce a query by normalizing an owner spelling that
+          # the reach table cannot identify on its own.
+          path = node.constant_path
+          raw_path = path.slice
+          if !literal_path?(path) || (!nesting.empty? && path.is_a?(Prism::ConstantPathNode) && !raw_path.start_with?("::"))
+            record_havoc("unresolved_owner", path)
           end
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
           @nested_constants.merge(inner.join("::").split("::").drop(1))
@@ -438,8 +427,12 @@ module Sigfactory
           end
         when Prism::ConstantWriteNode
           rhs = translate_node(node.value, nesting)
+          record_havoc("unresolved_owner", node.value) if grouped_alias?(node.value)
           target = constant_name(node.value)
           if target
+            if !literal_path?(node.value) || shadowed_path?(node.value.slice, nesting)
+              record_havoc("unresolved_owner", node.value)
+            end
             full_name = (nesting + [node.name.to_s]).join("::")
             @const_aliases << ConstAlias.new(name: full_name, target: target)
           end
@@ -632,7 +625,7 @@ module Sigfactory
       end
 
       #: (untyped) -> bool
-      def literal_parent?(node)
+      def literal_path?(node)
         return true if node.is_a?(Prism::ConstantReadNode)
         return false unless node.is_a?(Prism::ConstantPathNode)
 
@@ -641,11 +634,24 @@ module Sigfactory
         false
       end
 
-      # The plan links an unqualified superclass to its top-level spelling.
+      # A grouped constant can supply a class alias without appearing
+      # in the literal alias table.
+      #: (Prism::Node?) -> bool
+      def grouped_alias?(node)
+        return false unless node.is_a?(Prism::ParenthesesNode)
+
+        body = node.body
+        return false unless body.is_a?(Prism::StatementsNode)
+
+        last = body.body.last
+        !constant_name(last).nil? || grouped_alias?(last)
+      end
+
+      # The plan looks up superclasses and alias targets by spelling.
       # Inside a namespace the first component may come from lexical
       # nesting or an ancestor. The plan has no proof of that lookup.
       #: (String, Array[String]) -> bool
-      def shadowed_parent?(path, nesting)
+      def shadowed_path?(path, nesting)
         return false if nesting.empty? || path.start_with?("::")
 
         @nested_constants.include?(path.partition("::").first)
@@ -653,14 +659,14 @@ module Sigfactory
 
       #: (Prism::ClassNode, Array[String]) -> Lit
       def translate_class(node, nesting)
-        raw_path = declaration_path(node.constant_path, nesting) || node.constant_path.slice
+        raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         parent = node.superclass
         superclass = parent&.slice&.delete_prefix("::")
         # The reach table accepts a literal constant path. A source
         # expression such as (Cart) is not itself the name of a class.
-        if parent && (!literal_parent?(parent) || shadowed_parent?(parent.slice, nesting))
+        if parent && (!literal_path?(parent) || shadowed_path?(parent.slice, nesting))
           record_havoc("unresolved_superclass", parent)
         end
         methods = [] #: Array[MethodDef]
@@ -692,7 +698,7 @@ module Sigfactory
 
       #: (Prism::ModuleNode, Array[String]) -> Lit
       def translate_module(node, nesting)
-        raw_path = declaration_path(node.constant_path, nesting) || node.constant_path.slice
+        raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         methods = [] #: Array[MethodDef]

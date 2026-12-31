@@ -371,11 +371,6 @@ module Sigfactory
 
       def attach_foreign_attr_writes!: () -> untyped
 
-      # Whitespace around :: is not part of the owner name. Inside another
-      # namespace the first component of a relative path needs Ruby lookup.
-      # : (Prism::Node, Array[String]) -> String?
-      def declaration_path: (Prism::Node, Array[String]) -> String?
-
       def collect_defined_methods: (untyped node, untyped nesting) -> untyped
 
       def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped
@@ -398,13 +393,18 @@ module Sigfactory
       def value_exact?: (untyped node) -> untyped
 
       # : (untyped) -> bool
-      def literal_parent?: (untyped) -> bool
+      def literal_path?: (untyped) -> bool
 
-      # The plan links an unqualified superclass to its top-level spelling.
+      # A grouped constant can supply a class alias without appearing
+      # in the literal alias table.
+      # : (Prism::Node?) -> bool
+      def grouped_alias?: (Prism::Node?) -> bool
+
+      # The plan looks up superclasses and alias targets by spelling.
       # Inside a namespace the first component may come from lexical
       # nesting or an ancestor. The plan has no proof of that lookup.
       # : (String, Array[String]) -> bool
-      def shadowed_parent?: (String, Array[String]) -> bool
+      def shadowed_path?: (String, Array[String]) -> bool
 
       # : (Prism::ClassNode, Array[String]) -> Lit
       def translate_class: (Prism::ClassNode, Array[String]) -> Lit

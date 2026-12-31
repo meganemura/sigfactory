@@ -7,6 +7,30 @@ class CoreObservationsTest < Minitest::Test
   Item = Data.define(:owner, :name, :type, :singleton)
   CART = "class Cart; def add; @count = 1; end; def price; 7; end; end"
 
+  def test_grouped_alias_can_reopen_the_class_it_reads
+    item = Item.new("Shop::Cart", "price", "::Integer", false)
+    base = "class Cart; end; module Shop; end; class Shop::Cart; def price = 7; end"
+    ["Cart", "(Cart)", "((Cart))"].each do |target|
+      more = "module Shop; Copy = #{target}; end; class Shop::Copy; def price = :free; end"
+      [false, true].each do |lines|
+        row = Sigfactory::CoreObservations.collect([], [item], { "base.rb" => base, "more.rb" => more }, line_premises: lines).fetch(0)
+        assert_nil row.derived, target
+      end
+    end
+  end
+
+  def test_a_relative_alias_target_does_not_link_to_the_wrong_cart
+    item = Item.new("Shop::Cart", "price", "::Integer", false)
+    ["Shop::Cart", "Shop:: Cart"].each do |owner|
+      base = "class Cart; end; module Shop; end; class #{owner}; def price = 7; end"
+      child = "module Shop; Copy = Cart; end; class Basket < Shop::Copy; def price = :free; end"
+      [false, true].each do |lines|
+        row = Sigfactory::CoreObservations.collect([], [item], { "base.rb" => base, "more.rb" => child }, line_premises: lines).fetch(0)
+        assert_nil row.derived, owner
+      end
+    end
+  end
+
   def test_relative_parent_may_be_inherited_from_an_enclosing_class
     item = Item.new("Shop::Cart", "price", "::Integer", false)
     base = "class Cart; end; class Shop; end; class Shop:: Cart; def price = 7; end"
@@ -25,7 +49,7 @@ class CoreObservationsTest < Minitest::Test
         child = "module Shop; class Basket < #{parent}; def price; :free; end; end; end"
         [false, true].each do |lines|
           row = Sigfactory::CoreObservations.collect([], [item], { "base.rb" => base, "more.rb" => child }, line_premises: lines).fetch(0)
-          if parent == "::Cart"
+          if parent == "::Cart" && owner == "Shop::Cart"
             assert_equal "::Integer", row.derived
           else
             assert_nil row.derived, [owner, parent].inspect
@@ -61,9 +85,9 @@ class CoreObservationsTest < Minitest::Test
     end
   end
 
-  def test_literal_owner_spacing_preserves_an_unrelated_result
+  def test_canonical_owners_preserve_an_unrelated_result
     item = Item.new("Cart", "price", "::Integer", false)
-    ["class :: Basket", "class Shop:: Basket", "module Other; class ::Shop:: Basket"].each do |opening|
+    ["class ::Basket", "class Shop::Basket", "module Other; class ::Shop::Basket"].each do |opening|
       source = "#{CART}; module Shop; end; #{opening}; def price; :free; end; end"
       source += "; end" if opening.start_with?("module")
       [false, true].each do |lines|
