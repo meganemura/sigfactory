@@ -348,15 +348,16 @@ class EveryValueTest < Minitest::Test
 
   def test_answering_files_rewrites_untyped_methods_and_keeps_needs_untyped
     files = {
-      "string.rbs" => "class ::String\n  def present?: () -> untyped\n  def to_s: () -> untyped\nend\n",
+      "string.rbs" => "class ::String\n  def present?: () -> untyped\n  def ==: (untyped) -> untyped\n  def to_s: () -> untyped\nend\n",
       Sigfactory::Signatures::NEEDS_PATH => "interface _Needs_present\n  def present?: () -> untyped\nend\n"
     }
 
-    rewritten = Sigfactory::Signatures.answering_files(files, { "present?" => "bool" })
+    rewritten = Sigfactory::Signatures.answering_files(files, { "present?" => "bool", "==" => "bool?" })
 
-    assert_equal "class ::String\n  def present?: () -> bool\n  def to_s: () -> untyped\nend\n", rewritten.fetch("string.rbs")
+    assert_equal "class ::String\n  def present?: () -> bool\n  def ==: (untyped) -> untyped\n  def to_s: () -> untyped\nend\n", rewritten.fetch("string.rbs")
     assert_equal files.fetch(Sigfactory::Signatures::NEEDS_PATH), rewritten.fetch(Sigfactory::Signatures::NEEDS_PATH)
     assert_equal files, Sigfactory::Signatures.answering_files(files, {})
+    assert_equal files, Sigfactory::Signatures.answering_files(files, { "==" => "bool?" })
   end
 
   private

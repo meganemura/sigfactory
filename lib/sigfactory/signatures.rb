@@ -8843,13 +8843,17 @@ module Sigfactory
 
     # Applies `answering` to every generated file except `_needs.rbs`,
     # whose interface methods stay `untyped` as claims on callers alone.
+    # Nullable answers (such as `bool?` for `==` when one class in the process
+    # can return nil) stay out of the final files so callers expecting `bool`
+    # from a class that never returns nil are not refused.
     # @rbs files: Hash[String, String]
     # @rbs answers: Hash[String, String]
     #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
     def self.answering_files(files, answers)
-      return files if answers.empty?
+      kept = answers.reject { |_, type| type.end_with?("?") }
+      return files if kept.empty?
 
-      files.to_h { |path, text| [path, path == NEEDS_PATH ? text : answering(text, answers)] }
+      files.to_h { |path, text| [path, path == NEEDS_PATH ? text : answering(text, kept)] }
     end
 
     # The model and the name of each reader that has_rich_text made.
