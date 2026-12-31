@@ -51,6 +51,29 @@ class ProjectLibrariesTest < Minitest::Test
     end
   end
 
+  def test_the_scarp_input_key_tracks_ruby_and_rake_files_only
+    Dir.mktmpdir do |dir|
+      paths = %w[root.rb lib/nested.rb tasks.rake lib/tasks/orders.rake Rakefile lib/Rakefile]
+      others = %w[notes.txt lib/NotRakefile lib/Rakefile.old lib/.hidden.rb .hidden/x.rake]
+      Probe.write(dir, "Steepfile", "target :app do\n  check #{(paths + others).map(&:inspect).join(', ')}\nend\n")
+      project = Sigfactory::ScarpProject.new(dir)
+      key = -> { project.send(:checked_inputs).last }
+      empty = key.call
+      others.each { |path| Probe.write(dir, path, "1\n") }
+      assert_equal empty, key.call
+
+      paths.each do |path|
+        Probe.write(dir, path, "1\n")
+        original = key.call
+        refute_equal empty, original, path
+        Probe.write(dir, path, "2\n")
+        refute_equal original, key.call, path
+        File.delete(File.join(dir, path))
+        assert_equal empty, key.call, path
+      end
+    end
+  end
+
   def test_signature_inventory_follows_the_loader_when_files_and_patterns_change
     Dir.mktmpdir do |dir|
       %w[sig/old/a.rbs sig/ok.rbs sig/.hidden.rbs sig/.hidden/a.rbs extra/v.rbs sig/other.rb].each do |path|

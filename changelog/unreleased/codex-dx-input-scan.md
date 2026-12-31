@@ -1,0 +1,1 @@
+- Repeated scarp checks find Ruby and Rake inputs in a single directory walk per check.

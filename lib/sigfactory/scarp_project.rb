@@ -1467,7 +1467,12 @@ module Sigfactory
       digest << "extended\0" if @extended
       digest << "answers\0" << @untyped_answers.to_a.join("\0") << "\0"
       changed = {} #: Hash[String, String]
-      files = Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root)
+      # Walk the tree once for both Ruby and Rake. Sort only the paths
+      # that enter the digest, after adding any explicit edits below.
+      files = [] #: Array[String]
+      Dir.glob("**/*", base: @root, sort: false) do |path|
+        files << path if path.end_with?(".rb") || RakeFiles.file?(path)
+      end
       # A temporary project can link entire source directories. Globs skip
       # those, but explicit edits still belong to the checked input.
       (files | (@in_place.keys | @said_anew.keys).select { File.file?(File.join(@root, _1)) }).sort.each do |file|
