@@ -1,6 +1,11 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require_relative "../lib/sigfactory/usage"
+
+status = Sigfactory::Usage.show(ARGV, $stdout, $stderr)
+exit status if status
+
 require_relative "../lib/sigfactory"
 
 exit Sigfactory::CLI.new.run(ARGV)

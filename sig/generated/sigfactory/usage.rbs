@@ -1,0 +1,11 @@
+# Generated from lib/sigfactory/usage.rb with RBS::Inline
+
+module Sigfactory
+  # Keep the command list available before loading the checker.
+  module Usage
+    COMMAND_LIST: String
+
+    # : (Array[String], IO, IO) -> Integer?
+    def self.show: (Array[String], IO, IO) -> Integer?
+  end
+end

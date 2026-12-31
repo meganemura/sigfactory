@@ -291,6 +291,19 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_top_level_help_needs_no_project_or_checker
+    Dir.mktmpdir do |dir|
+      [[], ["--help"], ["-h"]].each do |args|
+        expected = args.empty? ? [2, "", Sigfactory::CLI::USAGE] : [0, Sigfactory::CLI::USAGE, ""]
+        assert_equal expected, Shop.sigfactory(dir, *args)
+        out, err, status = Open3.capture3({ "RUBYOPT" => nil, "RUBYLIB" => nil }, RbConfig.ruby, "--disable-gems", Shop::EXE, *args, chdir: dir)
+        assert_equal expected, [status.exitstatus, out, err]
+      end
+      assert_equal [2, "", Sigfactory::CLI::USAGE], Shop.sigfactory(dir, "--help", "extra")
+      assert_empty Dir.children(dir)
+    end
+  end
+
   def test_an_unknown_command_or_option_prints_the_usage
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "facts", "--frozen")
