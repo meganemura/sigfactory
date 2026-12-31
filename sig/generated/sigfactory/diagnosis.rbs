@@ -198,6 +198,12 @@ module Sigfactory
     # : (String, Facts) -> [Facts::Model, Symbol]?
     def self.receiver_of: (String, Facts) -> [ Facts::Model, Symbol ]?
 
+    # A store key alone says nothing about a later private override.
+    # Rails sends one positional value and no keywords.
+    # @rbs method: Facts::Method
+    # : (Facts::Method) -> String?
+    def self.assignment_writer: (Facts::Method) -> String?
+
     # @rbs model: Facts::Model
     # @rbs arguments: Array[Argument]
     # @rbs names: Array[String]
