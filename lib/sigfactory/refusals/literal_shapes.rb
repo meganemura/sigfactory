@@ -348,6 +348,8 @@ module Sigfactory
     # @rbs format: String
     #: (Prism::CallNode, String) -> String?
     def unpacked(call, format)
+      return if call.block
+
       # A second receiver on this line may not have unpack1 at all.
       # Keep the call so the checker can still verify the receiver, and
       # narrow only the result for a format that always returns a string.

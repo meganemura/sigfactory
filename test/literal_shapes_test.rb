@@ -39,6 +39,7 @@ class LiteralShapesTest < Minitest::Test
   RUBY
 
   REFUSED = <<~'RUBY'
+    ["abc".unpack1("H*").upcase, "a"&.unpack1("H*") { |x| x }]
     ENV["MISSING_SHELLS"]&.unpack1("H*").upcase
     ["YQ==".unpack1("m"), 1&.unpack1("m")]
     ["YQ==".unpack1("m"), 1.unpack1("m")]
