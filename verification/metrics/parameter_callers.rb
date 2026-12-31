@@ -33,12 +33,12 @@
 # checker read, and the app's text. It types nothing and changes no file.
 require "fileutils"
 require "json"
-require "open3"
 require "optparse"
 require "prism"
 require "rbs"
 require "set"
 require "tmpdir"
+require_relative "saved_calls"
 require_relative "untyped_roots"
 require_relative "../targets/renamable"
 
@@ -116,20 +116,13 @@ module ParameterCallers
 
   def self.calls_of(app, output)
     FileUtils.mkdir_p(output)
-    saved = File.join(output, "calls.json")
-    unless File.exist?(saved)
-      # The scarp gem knows its binary and the rbs it was built with; without
-      # it, scarp must be on PATH with SCARP_RBS_DIR set.
-      command = begin
-        require "scarp"
-        [Scarp.command_env, Scarp.executable]
-      rescue LoadError
-        [{}, "scarp"]
-      end
-      out, = Open3.capture2e(*command, "check", "--format=json", "--calls", "--output=#{saved}", chdir: app)
-      abort "scarp check failed in #{app}:\n#{out.lines.last(10).join}" unless File.exist?(saved)
+    SavedCalls.read(app, output) do
+      # Without the gem, scarp must be on PATH with SCARP_RBS_DIR set.
+      require "scarp"
+      [Scarp.command_env, Scarp.executable]
+    rescue LoadError
+      [{}, "scarp"]
     end
-    JSON.parse(File.read(saved, encoding: "UTF-8"))
   end
 
   # Each name handed to a call as a literal symbol or string, as the
