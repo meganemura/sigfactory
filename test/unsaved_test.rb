@@ -9,6 +9,25 @@ require "sigfactory/unsaved"
 # concern, a writer, and a method that nothing reaches. Then the reached
 # code around a line, and the lines that can take a note about self.
 class UnsavedTest < Minitest::Test
+  def test_only_unconditional_filters_keep_their_closing_column
+    require "sigfactory/reflect"
+    root = File.realpath(__dir__)
+    callback = Struct.new(:kind, :filter)
+    model = Struct.new(:__callbacks)
+    handler = -> { normalize_code }
+    predicate = -> { code }
+    [["if", :code?], ["unless", :blank_code?], ["if", predicate]].each do |side, guard|
+      conditional = callback.new(:before, handler)
+      conditional.instance_variable_set("@#{side}", [guard])
+      plain = callback.new(:before, handler)
+      rows = Sigfactory::Reflect.callbacks(model.new({ save: [conditional, plain] }), root)
+      assert_equal 3, rows.size
+      refute rows.first.key?(:end_column)
+      refute rows.fetch(1).key?(:end_column)
+      assert_operator rows.last.fetch(:end_column), :>, 0
+    end
+  end
+
   def test_a_condition_can_make_the_second_body_safe
     path = "fruit.rb"
     { "code" => "if", "code.present?" => "if", "code.nil?" => "unless" }.each do |test, side|

@@ -6054,7 +6054,11 @@ def self.check_scripts = @check_scripts
           # Active Support keeps the conditions in these two variables and
           # gives no reader for them.
           conditions = { "if" => callback.instance_variable_get(:@if), "unless" => callback.instance_variable_get(:@unless) }
-          [callback(chain, callback.kind, callback.filter, root, nil),
+          # A guard can live on another line or be a symbol. Once these
+          # rows are flattened we cannot tell which body it protects.
+          filter = callback(chain, callback.kind, callback.filter, root, nil)
+          filter&.delete(:end_column) if conditions.values.any? { !Array(_1).empty? }
+          [filter,
            *conditions.flat_map { |side, list| Array(list).map { callback(chain, callback.kind, _1, root, side) } }].compact
         end
       end.uniq
@@ -6077,7 +6081,7 @@ def self.check_scripts = @check_scripts
 
         # A lambda can start at the arrow or its parameter list. Its
         # closing delimiter gives the same byte offset in Prism and CRuby.
-        if defined?(RubyVM::InstructionSequence) && (code = RubyVM::InstructionSequence.of(filter))
+        if !condition && defined?(RubyVM::InstructionSequence) && (code = RubyVM::InstructionSequence.of(filter))
           info = code.to_a[4]
           span = info[:code_location] if info.is_a?(Hash)
           if span.is_a?(Array) && span[0] == place[:line] && span[2] == place[:line] && span[3].is_a?(Integer)
