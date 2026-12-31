@@ -375,7 +375,8 @@ module Sigfactory
         return true if own?(type.singleton_class)
         return false unless type < ::GraphQL::Schema::Enum
 
-        type.all_enum_value_definitions.all? { own?(GraphqlArguments.behind(_1)) }
+        hidden = type.all_enum_value_definitions.all? { own?(GraphqlArguments.behind(_1)) }
+        hidden ? true : false
       rescue StandardError
         true
       end

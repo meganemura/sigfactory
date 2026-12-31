@@ -273,5 +273,19 @@ bad = CASES.reject do |one|
   puts "#{said == "ok" ? "ok  " : "FAIL"} #{one.name}#{": #{said}" unless said == "ok"}"
   said == "ok"
 end
+# The query checks observe truthiness. Check the reader's boolean answers
+# directly as well, after the isolated schemas have run.
+class ShadeList < GraphQL::Schema::Enum
+  value "RED"
+  def self.all_enum_value_definitions = super.dup.tap { |list| list.define_singleton_method(:all?) { 42 } }
+end
+reading = Sigfactory::GraphqlArguments::Reading.new
+[GraphQL::Types::Int, ShadeList].each do |type|
+  argument = GraphQL::Schema::Argument.new(:v, type, owner: type)
+  abort "non-boolean input check for #{type}" unless reading.send(:input?, type).equal?(false)
+  expected = type.equal?(ShadeList)
+  abort "unexpected visibility result for #{type}" unless reading.send(:hidden?, argument).equal?(expected)
+end
+
 puts "graphql #{GraphQL::VERSION}: #{CASES.size} apps, #{bad.size} wrong"
 exit(bad.empty? && CASES.any? ? 0 : 1)
