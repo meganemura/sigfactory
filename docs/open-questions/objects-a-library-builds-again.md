@@ -22,7 +22,21 @@ Where it hands on an object, they keep the type that the application's own calls
 So `held` is `::String` in the example, and wrong if the library does what the comment says.
 
 Ruby and Rails do this in a few known places, such as `dup` and `spawn`, which run no `initialize` with values of their own.
-No case with a library of the four target applications (CodeTriage, Writebook, Campfire, Lobsters) is known.
+
+## Size
+
+Read on 2026-12-31, on Ruby 3.4.8, with Prism, over the 6,124 Ruby files under `lib` of the gems installed on one development machine (81,173 defs).
+A rebuild is `x.class.new` or `x.class.allocate`.
+343 defs in 168 files have one.
+None is `allocate`.
+In 16 defs in 14 files the receiver is a parameter of the def, or of a block around the call.
+12 of those 16 pass at least one argument to `new`.
+4 pass none.
+A scan that counts only the parameters of the def finds 12 defs in 10 files.
+The other 4 are parameters of a block.
+
+Some of the 12 that pass an argument pass a value the text does not show to be a field of the original object.
+The value is another parameter, or a value built from one.
 
 ## What would settle it
 
