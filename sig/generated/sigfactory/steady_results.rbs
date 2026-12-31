@@ -93,8 +93,8 @@ module Sigfactory
     def single: (Prism::Node?) -> Prism::Node?
 
     # A reader on self can supply the value if it reads another slot.
-    # : (Prism::Node, Symbol, String) -> bool
-    def independent?: (Prism::Node, Symbol, String) -> bool
+    # : (Prism::Node, Symbol, String, ?Set[String]) -> bool
+    def independent?: (Prism::Node, Symbol, String, ?Set[String]) -> bool
 
     # Whether the node only reads, and gives the same value again.
     # @rbs node: Prism::Node?

@@ -52,6 +52,37 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  def test_a_memo_can_follow_other_repeatable_readers
+    text = <<~'APP'
+      class Crate
+        attr_reader :fruit
+        def initialize
+          @fruit = ["lime", nil].first
+        end
+        def source = @fruit
+        def relay = source
+        def direct = @a ||= source
+        def generated = @b ||= fruit
+        def chained = @c ||= relay
+        def use_direct = direct ? direct.upcase : ""
+        def use_generated = generated ? generated.upcase : ""
+        def use_chained = chained ? chained.upcase : ""
+        def saved = @saved ||= @fruit
+        def twice = @d ||= saved
+        def fallback = @fruit || nil
+        def via_fallback = @e ||= fallback
+        def tail = @f ||= [nil, @fruit].last
+        def use_twice = twice ? twice.upcase : ""
+        def use_fallback = via_fallback ? via_fallback.upcase : ""
+        def use_tail = tail ? tail.upcase : ""
+      end
+    APP
+    run_on(text) do |marked, refused, output|
+      assert_empty refused, output
+      assert_empty %w[direct generated chained twice via_fallback tail] - marked
+    end
+  end
+
   def test_a_memo_can_retry_after_nil_or_return_a_value_from_before_the_write
     text = <<~'APP'
       class Desk

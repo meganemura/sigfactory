@@ -112,7 +112,14 @@ module Sigfactory
       if memo.is_a?(Prism::InstanceVariableOrWriteNode)
         # A false or nil value runs the right side again. It must be
         # repeatable without consulting the slot just written.
-        return @memo[name] = independent?(memo.value, memo.name, path) && reads?(memo.value, path)
+        value = memo.value
+        # A fresh array cannot change between construction and the read.
+        receiver = value.receiver if value.is_a?(Prism::CallNode)
+        if value.is_a?(Prism::CallNode) && receiver.is_a?(Prism::ArrayNode) && %i[first last].include?(value.name) &&
+           !value.arguments && !value.block && !@defs.key?("::Array##{value.name}")
+          value = receiver
+        end
+        return @memo[name] = reads?(value, path) && independent?(value, memo.name, path)
       end
       @memo[name] = reads?(body, path)
     end
@@ -145,8 +152,8 @@ module Sigfactory
     end
 
     # A reader on self can supply the value if it reads another slot.
-    #: (Prism::Node, Symbol, String) -> bool
-    def independent?(node, name, path)
+    #: (Prism::Node, Symbol, String, ?Set[String]) -> bool
+    def independent?(node, name, path, seen = Set.new)
       return false if node.is_a?(Prism::InstanceVariableReadNode) && node.name == name
       return false if node.is_a?(Prism::SelfNode)
 
@@ -155,11 +162,16 @@ module Sigfactory
 
         calls = @calls.fetch([path, node.location.start_line, node.name.to_s], [])
         return !calls.empty? && calls.flat_map(&:reached).all? do |method|
-          value = single(@defs[method]&.last&.body)
-          value.is_a?(Prism::InstanceVariableReadNode) && value.name != name
+          next false if seen.include?(method)
+
+          file, definition = @defs[method]
+          next @known.include?(method) && "@#{node.name}" != name unless definition && file
+
+          value = single(definition.body)
+          value && independent?(value, name, file, seen | [method])
         end
       end
-      node.compact_child_nodes.all? { independent?(_1, name, path) }
+      node.compact_child_nodes.all? { independent?(_1, name, path, seen) }
     end
 
     # Whether the node only reads, and gives the same value again.
