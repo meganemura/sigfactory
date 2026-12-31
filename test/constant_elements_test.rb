@@ -15,6 +15,18 @@ class ConstantElementsTest < Minitest::Test
     Sigfactory::LiteralConstants.types(texts, templates, others, answered:, readable:)["Shop::KINDS"]
   end
 
+  def test_keys_of_a_hash_literal
+    assert_equal "::Array[::Symbol]", type(value: "({a: unknown, b: 2}).keys")
+    assert_equal KEPT, type(value: '{"a" => 1}.keys.freeze')
+    assert_equal "::Array[::Integer?]", type(value: "{1 => :a, nil => :b}.keys")
+    assert_equal PLAIN, type(value: "{a: 1, **more}.keys")
+    assert_equal PLAIN, type(value: "{unknown => 1}.keys")
+    assert_equal PLAIN, type(value: "{}.keys")
+    assert_equal PLAIN, type("Shop::KINDS << 1", value: "{a: 1}.keys")
+    refute_equal KEPT, type("class Hash\n def keys = [1]\nend", value: '{"a" => 1}.keys')
+    assert_equal PLAIN, type(value: "{a: 1}.keys", answered: ->(name, *) { name == "keys" })
+  end
+
   READS = ["Shop::KINDS[0]", "Shop::KINDS.fetch(9) { :none }", "Shop::KINDS.first", "Shop::KINDS.index(\"a\")", "Shop::KINDS.map(&:upcase)", "Shop::KINDS.find { _1 }",
            "[*Shop::KINDS]", "Shop::KINDS.size", "class Shop\n  def a = KINDS.sample\nend", "Shop::KINDS + [1]", "Shop::KINDS&.last"].freeze
 

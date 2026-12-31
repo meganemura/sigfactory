@@ -604,6 +604,9 @@ module Sigfactory
       # : (Prism::Node?) -> Array[String]?
       def elements: (Prism::Node?) -> Array[String]?
 
+      # : (Prism::CallNode) -> Array[String]?
+      def literal_keys: (Prism::CallNode) -> Array[String]?
+
       # The type of one element. What a class is, and the class of an object
       # that `new` makes, is what the booted app holds (of_class): here it is
       # the name that the text writes, after OF or MADE.

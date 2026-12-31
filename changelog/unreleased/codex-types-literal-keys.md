@@ -1,0 +1,1 @@
+- Infer array elements from the known keys of a hash literal when a constant stores the result of `keys`.

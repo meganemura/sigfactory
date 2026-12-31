@@ -1102,6 +1102,7 @@ module Sigfactory
           when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? element(_1.value) : nil }
           when Prism::ConstantReadNode then elements_under(node.name.to_s) if @readable.include?(node.name.to_s)
           when Prism::CallNode
+            return literal_keys(node) if node.name == :keys
             return elements(node.receiver)&.reject { _1 == "nil" } if node.name == :compact && type(node)
             return elements(node.receiver) if HANDING.fetch(type(node.receiver).to_s, []).include?(node.name) && type(node)
             return unless %i[freeze merge].include?(node.name) && node.block.nil?
@@ -1109,6 +1110,18 @@ module Sigfactory
             [node.receiver, *(node.arguments&.arguments || [])].flat_map { |part| part ? elements(part) || [nil] : [nil] }
           end
         found.filter_map(&:itself) unless found.nil? || found.include?(nil)
+      end
+
+      #: (Prism::CallNode) -> Array[String]?
+      def literal_keys(call)
+        node = ungroup(call.receiver)
+        return unless node.is_a?(Prism::HashNode) && call.arguments.nil? && call.block.nil?
+        return unless rubys?(["keys"]) && !@answered.call("keys", TABLES, false)
+
+        node.elements.map do |pair|
+          return unless pair.is_a?(Prism::AssocNode)
+          element(pair.key) or return
+        end
       end
 
       # The type of one element. What a class is, and the class of an object
