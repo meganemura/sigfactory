@@ -240,6 +240,12 @@ class WideArgumentsTest < Minitest::Test
     extension = target.with(kind: "module")
     extended = input.with(models: [plain], namespaces: [owner, extension.with(defined_methods: [method.with(name: "shade=")])])
     assert_includes Sigfactory::WideArguments.new(extended) { "" }.send(:writers, plain), "shade"
+    hidden = method.with(name: "shade=", visibility: "private")
+    shadowed = owner.with(defined_methods: [hidden])
+    unextended = input.with(models: [plain], namespaces: [shadowed])
+    refute_includes Sigfactory::WideArguments.new(unextended) { "" }.send(:writers, plain), "shade"
+    possible = extended.with(namespaces: [shadowed, extension.with(defined_methods: [method.with(name: "shade=")])])
+    assert_includes Sigfactory::WideArguments.new(possible) { "" }.send(:writers, plain), "shade"
     # Grouped store keys can use an unreflected framework setter.
     grouped = plain.with(accessors: ["record_timestamps(1i)"], generated_methods: [method.with(name: "record_timestamps(1i)=")])
     attrs = { "record_timestamps(1i)" => "1", "nme" => "blue" }

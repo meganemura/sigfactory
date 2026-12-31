@@ -191,13 +191,13 @@ module Sigfactory
           end
         end
         # An instance can acquire a module after initialization. Its
-        # singleton ancestors are not in the model's recorded chain.
+        # singleton ancestors can precede even a private class writer.
         @facts.namespaces.each do |target|
           next unless target.kind == "module" && !owners.include?(target.name)
 
           (target.defined_methods + target.generated_methods).each do |method|
             key = Diagnosis.assignment_writer(method)
-            answered[key] = true if key && key.match?(/\A\w+\z/) && !answered.key?(key)
+            answered[key] = true if key && key.match?(/\A\w+\z/)
           end
         end
         # Rails groups parts and can send them to a framework writer
