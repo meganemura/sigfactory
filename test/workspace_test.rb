@@ -5,6 +5,33 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_a_constant_can_redirect_the_first_part_of_a_superclass_path
+    Dir.mktmpdir do |dir|
+      path = "child.rb"
+      workspace = Sigfactory::Workspace.new(dir)
+      key = "String#demodulize calls demodulize"
+      source = <<~RUBY
+        module Words
+          class Base < String; end
+        end
+        module Box
+          class Child < ActionController::Base
+            def demodulize = nil
+          end
+        end
+      RUBY
+      File.write(File.join(dir, path), source)
+      refute workspace.written_variables([path], Shop.facts).key?(key)
+
+      File.write(File.join(dir, path), source.sub("module Box", "module Box; LABEL = \"ActionController\""))
+      refute workspace.written_variables([path], Shop.facts).key?(key)
+
+      # Child now inherits from Words::Base, so a String can answer nil.
+      File.write(File.join(dir, path), source.sub("module Box", "module Box; ActionController = Words"))
+      assert workspace.written_variables([path], Shop.facts).key?(key)
+    end
+  end
+
   def test_a_late_time_zone_namespace_changes_the_constructor_used_by_local
     Dir.mktmpdir do |dir|
       path = "app/services/alternate_zone.rb"

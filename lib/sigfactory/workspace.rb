@@ -4338,10 +4338,15 @@ module Sigfactory
       # A parent's name may be a second one of another class too, and a text
       # may put a class of the same name below another parent.
       given = ClosedWorld.constants_given(texts, found.to_a.flatten.map { _1.split("::").last.to_s }.uniq)
+      # In A::Base an assignment to A can send the lookup to another
+      # module. A mention of A alone, as in a route, does not assign it.
+      prefixes = found.values.uniq.to_h { |path| [path, path.rpartition("::").first.split("::")] }
+      names = prefixes.values.flatten.uniq
+      assigned = names.empty? ? [] : ClosedWorld.constants_given(texts, names, beside: true) #: Array[String]
       lines = texts.flat_map { ClosedWorld.class_lines(_1) }.uniq.map(&:first).tally
       found.reject do |name, above|
         last = name.split("::").last.to_s
-        mixed.include?(last) || [last, above.split("::").last].any? { given.include?(_1) } || lines.fetch(last, 0) > 1
+        mixed.include?(last) || [last, above.split("::").last].any? { given.include?(_1) } || lines.fetch(last, 0) > 1 || prefixes.fetch(above).intersect?(assigned)
       end
     end
 
