@@ -84,3 +84,19 @@ tails.product([false, true], kinds, forms, wrappers).each do |tail, leading, kin
   end
 end
 p counts
+
+# Keep the installation alive across calls and vary only the splat syntax.
+class Repeated < Parent
+  def self.install(...)
+    define_method(:observe) { |*args, **kw, &blk| super(:prefix, ...) }
+  end
+end
+
+receiver = Repeated.new
+args = []
+kw = {}
+Repeated.install(*args, **kw, &nil)
+single = Array.new(3) { receiver.observe.first.size }
+Repeated.install(*[], *args, **kw, &nil)
+double = Array.new(3) { receiver.observe.first.size }
+p single_splat: single, double_splat: double

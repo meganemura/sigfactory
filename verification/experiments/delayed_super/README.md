@@ -33,3 +33,9 @@ and mutation of input objects are outside the comparison.
 
 The 22,528 comparisons comprised 18,432 explicit calls, 512 bare calls
 that forwarded and 3,584 bare calls that raised.
+
+A separate probe prints positional counts for three invocations after one
+installation. On Ruby 3.4.10, `install(*args, **kw, &nil)` with empty inputs
+gave `[1, 1, 1]`. Adding a leading empty splat as
+`install(*[], *args, **kw, &nil)` gave `[1, 2, 3]`. The probe reports this
+observation separately because it may depend on interpreter implementation.
