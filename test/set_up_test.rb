@@ -42,7 +42,24 @@ class SetUpTest < Minitest::Test
 
   def test_a_replaced_setup_def_gives_no_writes
     read = "  def test_order\n    @order.total\n  end\n"
-    ["  def setup\n  end\n", "  private def setup\n  end\n", "  def setup(x)\n  end\n"].each do |later|
+    ["  def setup\n  end\n",
+     "  private def setup\n  end\n",
+     "  public def setup\n  end\n",
+     "  protected def setup\n  end\n",
+     "  private :other, def setup\n  end\n",
+     "  def setup(x)\n  end\n",
+     "  if true\n    def setup\n    end\n  end\n",
+     "  unless false\n    def setup\n    end\n  end\n",
+     "  (def setup\n  end)\n",
+     "  tap do\n    def setup\n    end\n  end\n",
+     "  begin\n    def setup\n    end\n  end\n",
+     "  class_eval { def setup; end }\n",
+     "  attr_reader :setup\n",
+     "  attr_accessor :setup\n",
+     "  attr :setup\n",
+     "  attr_reader :other, :setup\n",
+     "  attr_reader 'setup'\n",
+     "  attr_reader %s[setup]\n"].each do |later|
       assert_nil written(WRITE + later + read), later
     end
     assert written("  setup { @order = Order.new }\n  setup { @other = 1 }\n" + read)
@@ -428,7 +445,9 @@ class SetUpTest < Minitest::Test
   def test_what_a_text_may_do_to_the_order_of_setup_and_tests
     assert Sigfactory::SetUp.settled?([in_class(WRITE), "def test_a = 1\ndef setup_order = 2\ndefine_method(:setup_one) { 1 }\n"])
     ["def test(name) = 1", "def self.test(name) = 1", "def self.setup = 1", "skip_callback(:setup, :before)", "remove_instance_variable(:@order)", "def assert_difference(*) = 1", "def stub(*) = 1",
-     "def self.travel_to(*) = 1", "alias_method :setup, :old", "undef_method :setup", "define_singleton_method(:test) { |name| name }"].each do |line|
+     "def self.travel_to(*) = 1", "alias_method :setup, :old", "undef_method :setup", "define_singleton_method(:test) { |name| name }",
+     "alias_method(\n  :setup,\n  :noop\n)", "define_method(\n  :setup\n) {}", "undef_method(\n  :setup\n)", "remove_method(\n  :setup\n)",
+     "undef\n  :setup", "alias\n  setup\n  noop"].each do |line|
       refute Sigfactory::SetUp.settled?([in_class(WRITE), line]), line
     end
   end

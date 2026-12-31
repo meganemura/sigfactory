@@ -95,6 +95,14 @@ module Sigfactory
     # variable is gone: a `test` or a `setup` of its own, a callback skipped.
     UNSETTLED: Regexp
 
+    # Calls that can replace or remove a `setup` or `test` method, checked
+    # through Prism so multi-line calls are caught too.
+    UNSETTLED_CALLS: Array[Symbol]
+
+    UNSETTLED_NAMES: Array[Symbol]
+
+    UNSETTLED_WORDS: Regexp
+
     # One test, or a method that the tests call: where its text opens, and the
     # reads in it.
     class Test < Data
@@ -121,6 +129,11 @@ module Sigfactory
     # @rbs texts: Array[String]
     # : (Array[String]) -> bool
     def self.settled?: (Array[String]) -> bool
+
+    # Whether a text defines, aliases, or removes `setup` or `test` through
+    # a call or keyword, across any number of lines.
+    # : (String) -> bool
+    def self.redefines_setup?: (String) -> bool
 
     # A preceding callback can throw :abort and skip every remaining
     # setup block. A tag need not be a literal, and a helper outside
@@ -271,6 +284,12 @@ module Sigfactory
     # @rbs body: Array[Prism::Node]
     # : (String, Array[Prism::Node]) -> Hash[Symbol, Numeric]
     def later_calls: (String, Array[Prism::Node]) -> Hash[Symbol, Numeric]
+
+    # Every instance `def setup` and attribute reader macro in the class body,
+    # skipping nested classes, modules, singleton classes, Class.new-style
+    # blocks, and method bodies.
+    # : (Array[Prism::Node]) -> [Array[Prism::DefNode], Array[Prism::CallNode]]
+    def setup_defs_and_readers: (Array[Prism::Node]) -> [ Array[Prism::DefNode], Array[Prism::CallNode] ]
 
     # The def that a statement of a class body is, or that it gives to
     # `private`.

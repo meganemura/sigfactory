@@ -236,7 +236,13 @@ module Sigfactory
 
     # What a text may do so that `setup` does not run first, or that the
     # variable is gone: a `test` or a `setup` of its own, a callback skipped.
-    UNSETTLED = /\bremove_instance_variable\b|\bskip_callback\b|\bdef (?:self\.)?test\b|\bdef self\.setup\b|\b(?:define_\w*method|alias\w*|undef\w*|remove_method)\b.*\b(?:test|setup)\b(?!_)/ #: Regexp
+    UNSETTLED = /\bremove_instance_variable\b|\bskip_callback\b|\bdef (?:self\.)?test\b|\bdef self\.setup\b/ #: Regexp
+
+    # Calls that can replace or remove a `setup` or `test` method, checked
+    # through Prism so multi-line calls are caught too.
+    UNSETTLED_CALLS = %i[define_method define_singleton_method alias_method undef_method remove_method].freeze #: Array[Symbol]
+    UNSETTLED_NAMES = %i[setup test].freeze #: Array[Symbol]
+    UNSETTLED_WORDS = /\b(?:define_method|define_singleton_method|alias_method|alias|undef_method|undef|remove_method)\b/ #: Regexp
 
     # One test, or a method that the tests call: where its text opens, and the
     # reads in it.
@@ -254,7 +260,33 @@ module Sigfactory
     #: (Array[String]) -> bool
     def self.settled?(texts)
       named = /\bdef (?:self\.)?(?:#{Regexp.union([*KEEPS, STUB].map(&:to_s)).source})(?![\w?!=])/
-      texts.none? { UNSETTLED.match?(_1) || named.match?(_1) }
+      texts.none? { UNSETTLED.match?(_1) || named.match?(_1) || redefines_setup?(_1) }
+    end
+
+    # Whether a text defines, aliases, or removes `setup` or `test` through
+    # a call or keyword, across any number of lines.
+    #: (String) -> bool
+    def self.redefines_setup?(text)
+      return false unless UNSETTLED_WORDS.match?(text)
+
+      tree = Trees.of(text)
+      return true unless tree.success?
+
+      Trees.nodes(tree.value).any? do |node|
+        case node
+        when Prism::AliasMethodNode
+          UNSETTLED_NAMES.include?(Assigned::Code.literal_name(node.new_name))
+        when Prism::UndefNode
+          node.names.any? { UNSETTLED_NAMES.include?(Assigned::Code.literal_name(_1)) }
+        when Prism::CallNode
+          next false unless UNSETTLED_CALLS.include?(node.name)
+
+          args = node.arguments&.arguments || []
+          targets = %i[undef_method remove_method].include?(node.name) ? args : args.first(1)
+          targets.any? { UNSETTLED_NAMES.include?(Assigned::Code.literal_name(_1)) }
+        else false
+        end
+      end
     end
 
     # A preceding callback can throw :abort and skip every remaining
@@ -660,8 +692,16 @@ module Sigfactory
     def tests(name, body, known)
       # A module ahead of the class may have a `setup` of its own.
       return [] if body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
-      # A later def replaces an earlier one, as SetUp.lookups assumes.
-      return [] if body.filter_map { definition(_1) }.count { _1.name == :setup && _1.receiver.nil? } > 1
+      # A later def or attribute reader replaces an earlier `def setup`.
+      setup_defs, setup_readers = setup_defs_and_readers(body)
+      return [] if setup_defs.size > 1
+      if (first_def = setup_defs.first)
+        return [] if setup_readers.any? do |call|
+          (call.arguments&.arguments || []).any? do |arg|
+            Assigned::Code.literal_name(arg) == :setup && arg.location.start_offset > first_def.location.start_offset
+          end
+        end
+      end
 
       wrote = body.flat_map { first_writes(_1) }
       written = wrote.map(&:first).uniq
@@ -712,6 +752,33 @@ module Sigfactory
         first = found
       end
       first.reject { |_, at| at.negative? }
+    end
+
+    # Every instance `def setup` and attribute reader macro in the class body,
+    # skipping nested classes, modules, singleton classes, Class.new-style
+    # blocks, and method bodies.
+    #: (Array[Prism::Node]) -> [Array[Prism::DefNode], Array[Prism::CallNode]]
+    def setup_defs_and_readers(body)
+      defs = [] #: Array[Prism::DefNode]
+      readers = [] #: Array[Prism::CallNode]
+      pending = body.dup #: Array[Prism::Node]
+      while (node = pending.pop)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode
+          next
+        when Prism::DefNode
+          defs << node if node.name == :setup && node.receiver.nil?
+          next
+        when Prism::CallNode
+          if %i[new define].include?(node.name) && node.block
+            receiver = node.receiver&.slice&.delete_prefix("::")
+            next if %w[Class Module Struct Data].include?(receiver)
+          end
+          readers << node if node.receiver.nil? && Assigned::Code::READERS.include?(node.name)
+        end
+        pending.concat(node.compact_child_nodes)
+      end
+      [defs, readers]
     end
 
     # The def that a statement of a class body is, or that it gives to
