@@ -81,6 +81,47 @@ class HandedFormsTest < Minitest::Test
     ["a.gsub(/[a-z]*/) { }", "a.gsub(/a|/) { }", "a.gsub(word) { }", "a.gsub(\"\") { }", "a&.gsub(/a/) { }", "a.sub(/a=\\K.*/) { }", "a.scan(/(a)/)", "a.scan(WORD)", "a.scan"].each { assert_nil least.(_1), _1 }
   end
 
+  def test_http_keeps_the_expression_for_the_scheme
+    %w[HTTP HTTPS].each do |kind|
+      read = "URI::#{kind}.build({ scheme: request.scheme, host: request.host })"
+      result = written(read)
+      assert_includes result, "request.scheme; nil)"
+      assert_includes result, "host: request.host"
+      assert_nil written(read.sub("request.scheme", "request.schemme"))
+      assert_nil written(read.sub("request.host", "request.hots"))
+      assert_nil written(read.sub("request.host", '"bad host"'))
+      assert_nil written(read.sub("request.host", "other.host"))
+      assert_nil written(read.sub("request.host", "request.host, port: :bad"))
+      assert_nil written(read.sub("request.scheme", "request.scheme(:wrong)"))
+    end
+  end
+
+  def test_request_parts_still_check_their_calls
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      path = "app/controllers/urls_controller.rb"
+      File.write(File.join(dir, path), <<~'RUBY')
+        class UrlsController < ActionController::Base
+          def a = URI::HTTP.build({scheme: "http", host: request.host})
+          def b = URI::HTTP.build({scheme: request.scheme, host: request.host})
+          def c = URI::HTTP.build({scheme: request.schemme, host: request.host})
+          def d = URI::HTTP.build({scheme: request.scheme, host: "bad host"})
+          def e = URI::HTTPS.build(host: request.host, scheme: request.scheme)
+          def f = URI::HTTP.build({scheme: request.scheme, host: request.hots})
+          def g = URI::HTTP.build({scheme: response.request.scheme, host: response.request.host})
+          def h = URI::HTTP.build({scheme: request.scheme, host: request.host, port: :no})
+          def i = URI::HTTP.build({scheme: request.scheme, host: request.host}).nosuch
+          def j = URI::HTTP.build({scheme: request.scheme, host: request.host, port: 80})
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      assert_equal [4, 5, 7, 9, 10, 11], out.lines.filter_map { _1[/urls_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+      assert_includes out, "schemme"
+      assert_includes out, "hots"
+    end
+  end
+
   def test_the_check_reads_them
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

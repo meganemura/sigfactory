@@ -98,13 +98,35 @@ module Sigfactory
 
       found = [] #: Array[FilteredLists::place]
       if (scheme = named[SCHEME])
-        return [] unless scheme.is_a?(Prism::AssocNode) && scheme.value.is_a?(Prism::StringNode) && (first = left.shift)
+        return [] unless scheme.is_a?(Prism::AssocNode) && (first = left.shift)
 
-        found << FilteredLists.over(scheme.location, "#{first}: nil")
+        if scheme.value.is_a?(Prism::StringNode)
+          found << FilteredLists.over(scheme.location, "#{first}: nil")
+        else
+          # HTTP takes its scheme from the class. Keep the expression so
+          # the checker still sees the calls that supply it.
+          host = named["host"]
+          return [] unless named.size == 2 && host.is_a?(Prism::AssocNode) && scheme.key.slice == "scheme:"
+          return [] unless paired?(scheme.value, host.value)
+
+          found << FilteredLists.over(scheme.key.location, "#{first}: (")
+          found << FilteredLists.behind(scheme.value.location, "; nil)")
+        end
       end
       found << FilteredLists.behind(last.location, left.map { ", #{_1}: nil" }.join) if left.any?
       found
     end
     private_class_method :parts
+
+    # The scheme and host read from the same object.
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.paired?(scheme, host)
+      return false unless scheme.is_a?(Prism::CallNode) && host.is_a?(Prism::CallNode)
+      return false unless scheme.name == :scheme && host.name == :host
+      return false if scheme.arguments || host.arguments || scheme.block || host.block
+
+      !scheme.receiver.nil? && scheme.receiver.slice == host.receiver&.slice
+    end
+    private_class_method :paired?
   end
 end

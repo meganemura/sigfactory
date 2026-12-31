@@ -53,5 +53,9 @@ module Sigfactory
     # @rbs hash: Prism::Node
     # : (Prism::Node) -> Array[FilteredLists::place]
     def self.parts: (Prism::Node) -> Array[FilteredLists::place]
+
+    # The scheme and host read from the same object.
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.paired?: (Prism::Node, Prism::Node) -> bool
   end
 end
