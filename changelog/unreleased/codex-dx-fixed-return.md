@@ -1,0 +1,1 @@
+- `sigfactory check` with scarp skips a second type check for a missing method on a call result when all overloads return the same fixed type.

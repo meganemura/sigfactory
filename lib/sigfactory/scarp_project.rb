@@ -1918,8 +1918,8 @@ module Sigfactory
           # The receiver may be the parameter of a block, whose type the
           # call of the block gives.
           block = OtherOverloads.block_of(node.children[0], parents) if node.children[0]&.type == :lvar
-          asked = [node.children[0], block && block.children[0]]
-          next asked.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
+          next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity, result: true) ||
+               (block && made_by_choice?(file, block.children[0], parents, Set.new.compare_by_identity))
         end
 
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
@@ -1958,12 +1958,25 @@ module Sigfactory
       %i[send csend].include?(node.type) && (entry_of(file, node)&.[]("arguments") || []).any? { |argument| (type = argument["type"]) && (Results.arms(type).size > 1 || TYPE_ALIAS.match?(type)) }
     end
 
+    # @rbs entry: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> bool
+    def fixed_return?(entry)
+      names = entry["method_decls"] || []
+      return false unless entry["kind"] == "typed" && names.size == 1
+
+      overloads = declared_overloads.of(names.first)
+      return false unless overloads && !overloads.empty?
+
+      type = overloads.fetch(0).returns
+      !type.start_with?(Overloads::GENERIC) && overloads.all? { _1.returns == type }
+    end
+
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs seen: Set[untyped]
-    #: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped]) -> bool
-    def made_by_choice?(file, node, parents, seen)
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped], Set[untyped], ?result: bool) -> bool
+    def made_by_choice?(file, node, parents, seen, result: false)
       return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
       return false if LOCAL_SCOPES.include?(node.type)
 
@@ -1972,7 +1985,12 @@ module Sigfactory
         types = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values]
         # The document gives an untyped argument no type in some places, and
         # does not say that a hash in braces holds an untyped value.
-        return true if types.any? { _1.nil? || _1 == "untyped" } || node.children.drop(2).any? { _1.type == :hash }
+        if types.any? { _1.nil? || _1 == "untyped" } || node.children.drop(2).any? { _1.type == :hash }
+          # For a missing method on the result, choosing another overload
+          # cannot help if every declaration gives the same type. A choice
+          # inside the receiver or arguments still counts below.
+          return true unless result && fixed_return?(entry)
+        end
       end
       return true if node.type == :lvar && OtherOverloads.writes_of(node, parents)&.first&.any? { made_by_choice?(file, _1.children[1], parents, seen) }
 
