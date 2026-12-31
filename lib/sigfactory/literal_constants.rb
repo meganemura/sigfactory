@@ -1104,7 +1104,11 @@ module Sigfactory
           when Prism::CallNode
             return elements(node.receiver)&.reject { _1 == "nil" } if node.name == :compact && type(node)
             return elements(node.receiver) if HANDING.fetch(type(node.receiver).to_s, []).include?(node.name) && type(node)
-            return unless %i[freeze merge].include?(node.name) && node.block.nil?
+            return unless node.block.nil?
+
+            # Only the addition of two known arrays copies both sets of elements.
+            addition = node.name == :+ && node.receiver && given(node, node.receiver) == LIST
+            return unless addition || %i[freeze merge].include?(node.name)
 
             [node.receiver, *(node.arguments&.arguments || [])].flat_map { |part| part ? elements(part) || [nil] : [nil] }
           end
