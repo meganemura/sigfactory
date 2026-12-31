@@ -28,6 +28,9 @@ leading return guard and 452 with exactly one statement after the maximal
 guard sequence. Requiring zero or one return argument and excluding the
 node kinds listed in measure.rb leaves 170 candidates. Of these, 26 have
 a bare return, 88 use unless and 39 have multiple guards. Groups overlap.
+All 170 have a preceding inline signature comment. Only two such lines
+end in an explicit untyped return. This text check does not parse RBS or
+measure what a proof could derive without those annotations.
 These syntactic counts establish neither action coverage nor new types.
 
 Run from the repository root.

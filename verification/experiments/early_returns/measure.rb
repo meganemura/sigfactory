@@ -20,6 +20,7 @@ Dir["lib/**/*.rb"].sort.each do |file|
   result = Prism.parse_file(file)
   raise file unless result.success?
 
+  lines = File.readlines(file)
   nodes = [result.value]
   nodes.each do |node|
     nodes.concat(node.compact_child_nodes)
@@ -44,6 +45,9 @@ Dir["lib/**/*.rb"].sort.each do |file|
     next if parts.any? { |n| EXCLUDED.include?(n.type) }
 
     counts[:candidates] += 1
+    line = node.location.start_line > 1 ? lines.fetch(node.location.start_line - 2).strip : ""
+    counts[:typed_comment] += 1 if line.start_with?("#:")
+    counts[:untyped_result] += 1 if line.match?(/\A#:.+-> untyped\z/)
     counts[:bare] += 1 if answers.include?(nil)
     counts[:multiple] += 1 if guards.size > 1
     counts[:unless] += 1 if guards.any? { |g| g.is_a?(Prism::UnlessNode) }
