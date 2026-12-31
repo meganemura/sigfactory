@@ -124,3 +124,41 @@ CASES << ["copy-cycle", reader.sub("def swap;", "def swap; singleton_class.alias
     end
   end
 end
+
+%i[alias_method send].each do |original|
+  prefix = original == :send ? ":alias_method, " : ""
+  code = compact.gsub(":alias_method)", ":#{original})")
+                .sub("c(:z,", "c(#{prefix}:*,")
+                .sub(".z(x)", ".*(x)")
+  CASES << ["operator-#{original}", code, expression]
+end
+
+pattern = <<~'RUBY'
+  class Q
+    def get = "s"
+  end
+  class Bridge
+    class << self
+      alias c attr_reader
+      def swap; singleton_class.alias_method(:c, :class_eval); end
+    end
+    c(:zoom, :attr_writer)
+  end
+  class Driver < Module
+    def self.install(suffix)
+      singleton_class.alias_method("z#{suffix}", :instance_eval)
+    end
+  end
+  def fire(x); Driver.install("oom"); Driver.zoom(x); end
+RUBY
+CASES << ["prefix-copy", pattern, expression]
+CASES << ["suffix-copy", pattern.sub('z#{suffix}', '#{suffix}m').sub('"oom"', '"zoo"'), expression]
+CASES << ["pattern-accessor", pattern.sub("attr_reader", "attr_accessor"), expression]
+star = CASES.find { _1.first == "operator-alias_method" }.fetch(1)
+CASES << ["infix", star.sub("Bridge.new.*(x)", "Bridge.new * x"), expression]
+CASES << ["operator-cycle", star.sub("def swap", "def swap; singleton_class.alias_method(:a, :c)"), expression]
+CASES << ["operator-handle", star.sub(":instance_eval)", ":method)").sub(".*(x)", ".*(:instance_eval).call(x)"), expression]
+CASES << ["pattern-first", pattern.sub(/class Bridge.*?^end\n/m, "").sub("def fire", pattern[/class Bridge.*?^end\n/m] + "def fire"), expression]
+CASES << ["symbol-copy", pattern.sub('"z#{suffix}"', ':"z#{suffix}"'), expression]
+CASES << ["infix-copy", pattern.sub('z#{suffix}', 'z#{suffix}m').sub('"oom"', '"oo"'), expression]
+CASES << ["ordinary-driver", pattern.sub("Driver < Module", "Driver"), expression]
