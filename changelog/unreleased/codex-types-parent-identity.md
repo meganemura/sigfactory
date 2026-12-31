@@ -1,0 +1,1 @@
+- Model signatures follow the superclass chain even when a class overrides `==`.

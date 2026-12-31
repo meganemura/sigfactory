@@ -5744,6 +5744,22 @@ def self.check_scripts = @check_scripts
       false
     end
 
+    # A class may keep an old name after another class takes its constant.
+    # Check the name used in the model facts without triggering an autoload.
+    #: (String, Module) -> bool
+    def self.names_model?(name, model)
+      current = Object #: untyped
+      name.delete_prefix("::").split("::", -1).each do |part|
+        return false unless Module === current && Reflect.ask(current, :const_defined?, part, false)
+        return false if Reflect.ask(current, :autoload?, part, false)
+
+        current = Reflect.ask(current, :const_get, part, false)
+      end
+      Reflect.same?(current, model)
+    rescue NameError
+      false
+    end
+
     # The nearest ancestor the signatures can name: ActiveRecord::Base, a
     # class of the app's own, or one a signature declares.
     # @rbs klass: untyped
@@ -5751,8 +5767,17 @@ def self.check_scripts = @check_scripts
     #: (untyped, Array[untyped]) -> String
     def self.superclass_of(klass, own)
       parent = Reflect.ask(klass, :superclass)
-      parent = Reflect.ask(parent, :superclass) until parent == ActiveRecord::Base || own.include?(parent)
-      parent.name
+      # Both == and Array#include? can stop at an unrelated model when
+      # a class redefines equality.
+      while parent
+        if Reflect.same?(parent, ActiveRecord::Base) || own.any? { Reflect.same?(_1, parent) }
+          name = parent.name
+          return name if String === name && names_model?(name, parent)
+        end
+
+        parent = Reflect.ask(parent, :superclass)
+      end
+      raise ArgumentError, "model has no Active Record ancestor"
     end
 
     # @rbs klass: untyped
