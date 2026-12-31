@@ -27,6 +27,7 @@ class ScarpFlagsTest < Minitest::Test
   def test_all_is_each_flag_that_the_installed_scarp_knows
     with_usage("--with-fixes", "--split-arguments") { assert_equal %w[--split-arguments], Project.extensions("all") }
     with_usage("--with-fixes") { assert_equal [], Project.extensions("all") }
+    with_usage("--pattern-writes") { assert_equal ["--pattern-writes"], Project.extensions("all") }
     with_usage(*Project::EXTENSIONS) { assert_equal Project::EXTENSIONS, Project.extensions("all") }
   end
 
@@ -70,6 +71,52 @@ class ScarpFlagsTest < Minitest::Test
     end
   end
 
+  def test_pattern_writes_only_changes_checks_that_request_it
+    skip "scarp is not installed" unless Project.available?
+    flag = "--pattern-writes"
+    unless Project.flags.include?(flag)
+      refute_includes Project.extensions("all"), flag
+      assert_raises(Project::UnknownFlag) { Project.extensions(flag) }
+      return
+    end
+
+    assert_includes Project.extensions("all"), flag
+    refute_includes Project.extensions(nil), flag
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+      Probe.write(dir, "app/desk.rb", <<~RUBY)
+        class Desk
+          def text
+            value = 1
+            "text" => value
+            value.upcase
+          end
+          def number
+            value = "text"
+            1 => value
+            value.upcase
+          end
+          def indirect
+            value = "text"
+            1 => value
+            send(:eval, "value = 'text'")
+            value.upcase
+          end
+          def first
+            1 => value
+            ["text", value].first.upcase
+          end
+        end
+      RUBY
+      Probe.write(dir, "sig/desk.rbs", "class Desk\n  def text: () -> untyped\n  def number: () -> untyped\n  def indirect: () -> untyped\n  def first: () -> untyped\nend\n")
+      project = Project.new(dir)
+      project.instance_variable_set(:@extensions, Project.extensions(flag))
+      assert_equal [[5, "Ruby::NoMethod"]], project.diagnostics.map { |row, _| [row.line, row.id] }
+      project.extended
+      assert_equal [[10, "Ruby::NoMethod"]], project.diagnostics.map { |row, _| [row.line, row.id] }
+    end
+  end
+
   # What the runs of scarp are given, one run for each thing asked.
   def test_only_what_is_reported_reads_a_flag
     skip "scarp is not installed" unless Project.available?
@@ -107,6 +154,11 @@ class ScarpFlagsTest < Minitest::Test
           n / 0
         end
         def pick(c, y) = rand(c ? (y..y) : 3)
+        def rebound
+          value = 1
+          "text" => value
+          value
+        end
       end
     RUBY
     written = ["", "all"].map do |value|
