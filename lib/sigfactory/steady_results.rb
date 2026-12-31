@@ -135,45 +135,66 @@ module Sigfactory
     def changes_inputs?(body, path)
       return false unless Trees.nodes(body).any? { _1.is_a?(Prism::InstanceVariableOrWriteNode) }
 
-      tested = Set.new #: Set[Symbol]
-      writes = Set.new #: Set[Symbol]
       seen = Set.new #: Set[String]
       pending = [[body, path]] #: Array[[Prism::Node, String]]
       pending.each do |tree, file|
+        statements = tree.is_a?(Prism::StatementsNode) ? tree.body : [tree]
+        next if statements.empty?
+
+        last = statements.fetch(-1)
+
+        # Check only branches of the result. Resetting a counter before
+        # returning a different slot does not change that result.
+        tested = Set.new #: Set[Symbol]
+        locals = Set.new #: Set[Symbol]
+        Trees.nodes(last).each do |branch|
+          locals << branch.name if branch.is_a?(Prism::LocalVariableReadNode)
+          next unless branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::UnlessNode) || branch.is_a?(Prism::CaseNode)
+
+          predicate = branch.predicate
+          next unless predicate
+
+          Trees.nodes(predicate).each { tested << _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
+        end
+        captured = Set.new #: Set[Symbol]
+        statements.each do |write|
+          if write.is_a?(Prism::LocalVariableWriteNode) && locals.include?(write.name)
+            Trees.nodes(write.value).each { captured << _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
+          end
+          next unless write.is_a?(Prism::InstanceVariableWriteNode) || write.is_a?(Prism::InstanceVariableOrWriteNode)
+
+          # A test after a definite copy sees the new value. A test
+          # before the write or a toggle can depend on the old one.
+          return true if captured.include?(write.name)
+          next unless tested.include?(write.name)
+
+          return true if Trees.nodes(write.value).any? { _1.is_a?(Prism::InstanceVariableReadNode) && _1.name == write.name }
+        end
         Trees.nodes(tree).each do |part|
-          case part
-          when Prism::IfNode, Prism::UnlessNode
-            Trees.nodes(part.predicate).each { tested << _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
-          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode,
-               Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-            writes << part.name
-          when Prism::CallNode
-            receiver = part.receiver
-            if part.name == :nil? && receiver.is_a?(Prism::InstanceVariableReadNode)
-              tested << receiver.name
-            end
-            loop do
-              current = receiver
-              break unless current.is_a?(Prism::ParenthesesNode) && (group = current.body).is_a?(Prism::StatementsNode) && group.body.one?
-              receiver = group.body.first
-            end
-            next if receiver && !receiver.is_a?(Prism::SelfNode)
+          next unless part.is_a?(Prism::CallNode)
 
-            @calls.fetch([file, part.location.start_line, part.name.to_s], []).each do |call|
-              call.reached.each do |target|
-                next unless seen.add?(target)
+          receiver = part.receiver
+          loop do
+            current = receiver
+            break unless current.is_a?(Prism::ParenthesesNode) && (group = current.body).is_a?(Prism::StatementsNode) && group.body.one?
+            receiver = group.body.first
+          end
+          next if receiver && !receiver.is_a?(Prism::SelfNode)
 
-                source, definition = @defs[target]
-                next unless source && definition
+          @calls.fetch([file, part.location.start_line, part.name.to_s], []).each do |call|
+            call.reached.each do |target|
+              next unless seen.add?(target)
 
-                value = definition.body
-                pending << [value, source] if value
-              end
+              source, definition = @defs[target]
+              next unless source && definition
+
+              value = definition.body
+              pending << [value, source] if value
             end
           end
         end
       end
-      tested.intersect?(writes)
+      false
     end
 
     # Whether the node only reads, and gives the same value again.

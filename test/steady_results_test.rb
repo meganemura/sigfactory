@@ -123,6 +123,25 @@ class SteadyResultsTest < Minitest::Test
         def use_count = with_count ? with_count.upcase : ""
         def use_argument = with_argument ? with_argument.upcase : ""
         def use_scratch = with_scratch ? with_scratch.upcase : ""
+        def guarded
+          @tmp = @fruit
+          @tmp ? @tmp : nil
+        end
+        def reset
+          @hits = 1
+          @hits += 1
+          @hits = 0 if @hits > 10
+          @fruit
+        end
+        def settled
+          @stable ||= @fruit
+          @stable ? @fruit : nil
+        end
+        def with_guard = @s ||= guarded
+        def with_reset = @t ||= reset
+        def use_guard = with_guard ? with_guard.upcase : ""
+        def use_reset = with_reset ? with_reset.upcase : ""
+        def use_settled = settled ? settled.upcase : ""
       end
     APP
     run_on(text) do |marked, refused, output|
@@ -173,6 +192,15 @@ class SteadyResultsTest < Minitest::Test
           changing.upcase
         end
 
+        def pick_case
+          @flag = !@flag
+          case @flag
+          when true then nil
+          else "pear"
+          end
+        end
+        def via_case = @fourth ||= pick_case
+        def bad_case = via_case.nil? ? via_case.to_a : []
         def grouped = @third ||= (self).pick
         def bad_group
           return [] unless grouped.nil?
@@ -198,7 +226,7 @@ class SteadyResultsTest < Minitest::Test
       end
     APP
     desk = Module.new.tap { _1.module_eval(text) }.const_get(:Desk)
-    failures = %w[bad_change bad_group bad_previous bad_retry bad_toggle]
+    failures = %w[bad_case bad_change bad_group bad_previous bad_retry bad_toggle]
     failures.each { |name| assert_raises(NoMethodError) { desk.new.public_send(name) } }
     assert_equal "", desk.new.good
     run_on(text) do |marked, refused, output|
