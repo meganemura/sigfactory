@@ -187,6 +187,31 @@ class StoredTest < Minitest::Test
     assert_nil asked("class Q\n  def m(x)\n    @x = x\n    n\n    @x.upcase\n  end\n  def n = nil\nend\nclass P < Q\n  def n = @x = \"\"\nend\n", "Q#m x", below: { "P" => "Q" })
   end
 
+  def test_an_inherited_call_can_replace_the_stored_argument
+    source = <<~RUBY
+      class Q < Library
+        def save(x)
+          @x = x
+          refresh
+          @x.title
+        end
+        def read = @x.title
+      end
+    RUBY
+    # Only the subclass is visible to the analysis.
+    assert_nil asked(source, "Q#save x", below: { "Q" => "Library" })
+
+    library = <<~RUBY
+      class Library
+        Book = Struct.new(:title)
+        def refresh = @x = Book.new("new")
+      end
+    RUBY
+    object = build(library + source).new
+    assert_equal "new", object.save(Object.new)
+    assert_equal "new", object.read
+  end
+
   # The method runs again by a way that names it in no plain call, or that a
   # library goes.
   def test_a_method_that_runs_again_by_another_way
