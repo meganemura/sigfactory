@@ -1,7 +1,12 @@
 # When does a comparison return nil?
 
-Run `bundle exec ruby -Ilib verification/experiments/predicate_inputs/probe.rb`
-from the repository root with the locked dependencies.
+Run the three tests from the repository root with the locked dependencies.
+
+```sh
+for test in verification/experiments/predicate_inputs/*_test.rb; do
+  bundle exec ruby "$test" || exit 1
+done
+```
 
 In `tag == :@ident && names.include?(text)`, a false comparison returns
 false and a nil comparison returns nil. A truthy comparison lets the
