@@ -1232,9 +1232,16 @@ module Sigfactory
                             end
         return nil if owners.nil? || plain.nil? || by.nil? || breaks?(node.block)
 
-        # Without a block these two return an Enumerator when a splat
-        # supplies no argument, even if boot saw a Hash.
-        if !node.block && %i[index_with transform_keys].include?(node.name)
+        # Passing &nil leaves the call without a block. A forwarded value
+        # can be nil on a later run even when boot saw a collection.
+        block = node.block
+        optional = block.is_a?(Prism::BlockArgumentNode) &&
+                   !block.expression.is_a?(Prism::SymbolNode) &&
+                   !block.expression.is_a?(Prism::InterpolatedSymbolNode) &&
+                   !block.expression.is_a?(Prism::LambdaNode)
+        return nil if optional && plain[node.name] != by[node.name]
+
+        if (!block || optional) && %i[index_with transform_keys].include?(node.name)
           return nil unless node.arguments&.arguments&.any? { supplied?(_1) }
         end
 
