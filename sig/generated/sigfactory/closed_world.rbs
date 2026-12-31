@@ -582,6 +582,16 @@ module Sigfactory
     # : (Array[String], Array[String], ?beside: bool) -> Array[String]
     def self.constants_given: (Array[String], Array[String], ?beside: bool) -> Array[String]
 
+    # Read a literal selector or a pair of joined strings without evaluating app code.
+    # : (Prism::Node?) -> Symbol?
+    def self.namespace_selector: (Prism::Node?) -> Symbol?
+
+    # A nested class or module can shadow the first constant of a path.
+    # Opening a top-level namespace to extend it, as a Rails test helper
+    # often opens ActiveSupport, leaves that first lookup alone.
+    # : (String, String) -> bool
+    def self.shadows_namespace?: (String, String) -> bool
+
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name
     # of Ruby's library, which `require` or a Steepfile's `library` takes,

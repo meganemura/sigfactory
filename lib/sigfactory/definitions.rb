@@ -148,6 +148,17 @@ module Sigfactory
           end
         end
       end
+      # TimeZone#local uses ActiveSupport::TimeWithZone without a leading
+      # ::. A closer ActiveSupport changes which constructor it calls.
+      if key == "ActiveSupport::TimeZone#local@0"
+        outer = constant("ActiveSupport") or return ["unloaded", "ActiveSupport is missing"]
+        chain = Module.instance_method(:ancestors).bind_call(owner)
+        defined_here = Module.instance_method(:const_defined?)
+        same = BasicObject.instance_method(:equal?)
+        if [outer, *chain].any? { |mod| !same.bind_call(mod, Object) && defined_here.bind_call(mod, :ActiveSupport, false) }
+          return ["displaced", "a nested ActiveSupport shadows the time zone constructor"]
+        end
+      end
       # DSL#page names Capybara lexically. A nested constant can
       # redirect the call without replacing either method. The pool
       # also uses Capybara::Session inside the singleton class.
