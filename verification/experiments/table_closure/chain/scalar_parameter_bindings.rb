@@ -16,6 +16,7 @@ module Chain
       @symbols = ResponseRoute.nodes(tree).grep(Prism::SymbolNode).map(&:unescaped).to_set
       @def_of = {}.compare_by_identity
       @key_of_def = {}.compare_by_identity
+      @flows = {}.compare_by_identity
       @param_index = Hash.new { |h,k| h[k]=[] }
       defs.each do |key,bodies|
         bodies.each do |body|
@@ -34,24 +35,61 @@ module Chain
       self
     end
 
-    def resolve_expr(node,ck,model)
+    def resolve_expr(node,ck,model,flow:nil)
       if LITERALS.key?(node.type)
-        return [:literal,LITERALS.fetch(node.type)]
+        return [[:literal,LITERALS.fetch(node.type)]]
       end
-      return unless ck
       case node
+      when Prism::ParenthesesNode
+        stmts = node.body
+        return unless Prism::StatementsNode===stmts && stmts.body.one?
+        resolve_expr(stmts.body.first,ck,model,flow:flow)
+      when Prism::OrNode,Prism::AndNode
+        left = resolve_expr(node.left,ck,model,flow:flow)
+        right = resolve_expr(node.right,ck,model,flow:flow)
+        left && right ? left+right : nil
+      when Prism::IfNode,Prism::UnlessNode
+        t = node.statements&.body&.last
+        e = node.subsequent
+        e = e.statements&.body&.last if Prism::ElseNode===e
+        left = t ? resolve_expr(t,ck,model,flow:flow) : [[:literal,"nil"]]
+        right = e ? resolve_expr(e,ck,model,flow:flow) : [[:literal,"nil"]]
+        left && right ? left+right : nil
       when Prism::SelfNode
-        [:literal,ck[1] ? "singleton(#{ck.first})" : ck.first]
+        return unless ck
+        [[:literal,ck[1] ? "singleton(#{ck.first})" : ck.first]]
       when Prism::InstanceVariableReadNode
+        return unless ck
         src = "v:#{ck.first}#{node.name}"
-        [:source,src] if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
+        [[:source,src]] if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
       when Prism::LocalVariableReadNode
+        return unless ck
         src = parameter_id(ck,node.name)
-        [:source,src] if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
+        if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
+          return [[:source,src]]
+        end
+        leaves = flow&.values&.[](node)
+        return unless leaves && !leaves.empty?
+        out = []
+        leaves.each do |leaf|
+          if ExitSlice::Param===leaf
+            psrc = parameter_id(ck,leaf.name)
+            return unless !model.missing.include?(psrc) && (model.seeds.key?(psrc) || model.targets.include?(psrc))
+            out << [:source,psrc]
+          elsif Prism::Node===leaf && !leaf.equal?(node)
+            sub = resolve_expr(leaf,ck,model,flow:flow)
+            return unless sub
+            out.concat(sub)
+          else
+            return
+          end
+        end
+        out
       when Prism::CallNode
+        return unless ck
         return if node.receiver || node.block || node.safe_navigation? || node.attribute_write?
         src = method_id([ck.first,ck[1],node.name.to_s])
-        [:source,src] if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
+        [[:source,src]] if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
       end
     end
 
@@ -71,24 +109,25 @@ module Chain
         return :unmatched_call unless Hash===bound
         caller_body = @def_of[call]
         ck = caller_body ? @key_of_def[caller_body] : nil
+        flow = caller_body ? (@flows[caller_body] ||= ExitSlice.analyze(caller_body)) : nil
         val = bound[param.name]
         if val==:default || (Array===val && val.first==:default)
           return :missing_default unless param.respond_to?(:value) && param.value
-          term = resolve_expr(param.value,key,model)
-          return :unresolvable_expr unless term
-          terms << term
+          sub = resolve_expr(param.value,key,model)
+          return :unresolvable_expr unless sub
+          terms.concat(sub)
         elsif Array===val
           nodes = val.grep(Prism::Node)
           return :empty_binding if nodes.empty?
           nodes.each do |v|
-            term = resolve_expr(v,ck,model)
-            return :unresolvable_expr unless term
-            terms << term
+            sub = resolve_expr(v,ck,model,flow:flow)
+            return :unresolvable_expr unless sub
+            terms.concat(sub)
           end
         elsif Prism::Node===val
-          term = resolve_expr(val,ck,model)
-          return :unresolvable_expr unless term
-          terms << term
+          sub = resolve_expr(val,ck,model,flow:flow)
+          return :unresolvable_expr unless sub
+          terms.concat(sub)
         else
           return :empty_binding
         end

@@ -43,6 +43,8 @@ class ScalarParameterBindingsTest < Minitest::Test
     assert_equal Set["::String","::Integer"],trial("x: 1", "take(x: \"a\"); take").types
     assert_equal Set["::Shop"],trial("x, &blk", "take(self)").types
     assert_equal Set["::String"],trial("x", "other.take(\"ok\")",stop: :no_visible_call).types
+    assert_equal Set["::String","::Integer"],trial("x:", "take(x: \"a\" || 1)").types
+    assert_equal Set["::String","nil"],trial("x:", "v = \"a\"; take(x: (v if flag))").types
     assert_nil trial("x:", "take(x: \"ok\")",extra:"before_action :take")
     assert_nil trial("x:", "take(x: \"ok\")",late:true)
     assert_nil trial("*x", "take(1, 2)")
