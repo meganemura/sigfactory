@@ -1,2 +1,3 @@
-- Keep the previous value of a local, or nil, when a method directly uses a standalone
-  `@memo ||= (value = ...)` or `@memo &&= (value = ...)` skips the assignment.
+- Keep nil or a previous literal when a method starts with a conditional
+  assignment such as `@memo ||= (value = ...)` and then reads the local.
+  The same applies to `&&=`.

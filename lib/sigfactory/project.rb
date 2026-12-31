@@ -1017,25 +1017,37 @@ module Sigfactory
         sequence = part.body
         next unless sequence.is_a?(Prism::StatementsNode)
 
-        sequence.body.each_with_index do |write, index|
-          next unless write.is_a?(Prism::InstanceVariableOrWriteNode) || write.is_a?(Prism::InstanceVariableAndWriteNode)
-          next unless write.value.is_a?(Prism::ParenthesesNode)
-          body = write.value.body
-          next unless body.is_a?(Prism::StatementsNode) && body.body.one?
-          local = body.body.first
-          next unless local.is_a?(Prism::LocalVariableWriteNode)
-
-          # Do not invent a skipped path after an assignment that forces
-          # the right side to run. Leave other writes to the same local
-          # in blocks and rescue clauses to Reassigned.
-          prior = sequence.body.take(index)
-          next if prior.any? { _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == write.name }
-          next if Trees.nodes(sequence).any? do |other|
-            other.is_a?(Prism::LocalVariableWriteNode) && other.name == local.name && !other.equal?(local) && !prior.include?(other)
+        # An earlier guard or assignment can force the right hand side
+        # to run. Permit just a literal initial value for the local.
+        lines = sequence.body
+        next unless lines.size == 2 || lines.size == 3
+        write = lines.fetch(-2)
+        next unless write.is_a?(Prism::InstanceVariableOrWriteNode) || write.is_a?(Prism::InstanceVariableAndWriteNode)
+        next unless write.value.is_a?(Prism::ParenthesesNode)
+        body = write.value.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one?
+        local = body.body.first
+        next unless local.is_a?(Prism::LocalVariableWriteNode)
+        if lines.size == 3
+          first = lines.fetch(0)
+          next unless first.is_a?(Prism::LocalVariableWriteNode) && first.name == local.name
+          case first.value
+          when Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode
+          else next
           end
-
-          statements << write
         end
+
+        # A later block or rescue may reassign the same local. Only
+        # follow a final read, a simple call on it or its fallback.
+        result = lines.fetch(-1)
+        read = case result
+               when Prism::CallNode then result.receiver unless result.arguments || result.block
+               when Prism::OrNode then result.left
+               else result
+               end
+        next unless read.is_a?(Prism::LocalVariableReadNode) && read.name == local.name
+
+        statements << write
       end
       statements.sort_by { _1.location.start_offset }.reverse_each do |node|
         next unless node.is_a?(Prism::InstanceVariableOrWriteNode) || node.is_a?(Prism::InstanceVariableAndWriteNode)

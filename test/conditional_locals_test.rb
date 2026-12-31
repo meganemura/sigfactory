@@ -66,6 +66,13 @@ class ConditionalLocalsTest < Minitest::Test
         end
         value
       end
+      def before_conditional
+        value = 7
+        @conditional ||= (value = "a")
+        1.times { value &&= 8 }
+        value
+      end
+      def later_conditional = before_conditional.upcase
       def later_block = before_block.upcase
       def later_rescue = before_rescue.upcase
       def reset
@@ -97,6 +104,7 @@ class ConditionalLocalsTest < Minitest::Test
     assert_raises(NoMethodError) { basket.first }
     assert_equal "A", basket.second
     assert_raises(NoMethodError) { basket.second }
+    assert_raises(NoMethodError) { basket.later_conditional }
     assert_raises(NoMethodError) { basket.later_block }
     assert_raises(NoMethodError) { basket.later_rescue }
     assert_equal "A", basket.reset
@@ -118,9 +126,25 @@ class ConditionalLocalsTest < Minitest::Test
       %w[inside direct].each { |name| assert_match(/def #{name}: .* -> ::String$/, signatures) }
       _, output, err = Shop.sigfactory(root, "check", "--no-baseline")
       errors = output.scan(/^lib\/basket\.rb:(\d+):/).flatten.map { SOURCE.lines.fetch(_1.to_i - 1).strip }
-      assert_equal %w[found.upcase in_block.upcase rescued.upcase before_block.upcase before_rescue.upcase], errors.map { _1.split.last }, output + err
+      assert_equal %w[found.upcase in_block.upcase rescued.upcase before_conditional.upcase before_block.upcase before_rescue.upcase], errors.map { _1.split.last }, output + err
       assert_includes output, "upcase"
       assert_equal SOURCE, File.read(File.join(root, "lib/basket.rb"))
+    end
+  end
+
+  def test_earlier_guards_and_writes_can_force_the_assignment
+    {
+      "||" => ['@m, x = nil, 1', 'return "x" if @m', '@m &&= nil', '(@m = nil)', 'return "x" if defined?(@m)',
+               '@m = nil if @m', '@m &&= false', '@n = @m = nil', '@m, = [false]'],
+      "&&" => ['@m, x = 1, 2', 'return "x" unless @m', '@m ||= true', '@m ||= 1', '(@m = 1)', '@m, = [true]']
+    }.each do |op, guards|
+      guards.each do |guard|
+        source = "def get\n#{guard}\n@m #{op}= (v = 'a')\nv\nend"
+        assert_equal source, Sigfactory::Project.conditional_locals(source)
+        instance = Object.new
+        instance.singleton_class.class_eval(source)
+        2.times { assert_kind_of String, instance.get }
+      end
     end
   end
 
