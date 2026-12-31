@@ -1,0 +1,1271 @@
+{
+  "target": "writebook",
+  "sigfactory": "e1c773534e43aa77e9a67f0157fde91aa45565e2",
+  "target_commit": "45422f2d243e364d9ec69baae28eafca5f330164",
+  "started": "2026-12-31T22:49:36Z",
+  "status": 1,
+  "stages": [
+    [
+      "prepare static copy",
+      0.128
+    ],
+    [
+      "prepare archives",
+      0.318
+    ],
+    [
+      "prepare booted copy",
+      0.003
+    ],
+    [
+      "prepare shop bundle",
+      0.003
+    ],
+    [
+      "reached and inventory",
+      17.959
+    ],
+    [
+      "conformance action_callbacks",
+      9.517
+    ],
+    [
+      "conformance actions",
+      19.787
+    ],
+    [
+      "conformance any_instance",
+      5.683
+    ],
+    [
+      "conformance application_keys",
+      1.947
+    ],
+    [
+      "conformance application_paths",
+      2.154
+    ],
+    [
+      "conformance application_routes",
+      2.098
+    ],
+    [
+      "conformance application_surface",
+      2.205
+    ],
+    [
+      "conformance assertion_calls",
+      6.92
+    ],
+    [
+      "conformance assertions",
+      8.885
+    ],
+    [
+      "conformance association_extensions",
+      2.146
+    ],
+    [
+      "conformance association_macros",
+      0.724
+    ],
+    [
+      "conformance association_writers",
+      2.106
+    ],
+    [
+      "conformance attachment_names",
+      1.935
+    ],
+    [
+      "conformance attachments",
+      26.091
+    ],
+    [
+      "conformance attribute_aliases",
+      2.109
+    ],
+    [
+      "conformance attribute_index",
+      2.798
+    ],
+    [
+      "conformance blank_literals",
+      2.179
+    ],
+    [
+      "conformance builder_blocks",
+      8.623
+    ],
+    [
+      "conformance bulk_inserts",
+      2.082
+    ],
+    [
+      "conformance cable_assertions",
+      3.42
+    ],
+    [
+      "conformance cache_calls",
+      2.184
+    ],
+    [
+      "conformance callback_runs",
+      2.015
+    ],
+    [
+      "conformance captured_html",
+      1.949
+    ],
+    [
+      "conformance capybara",
+      2.067
+    ],
+    [
+      "conformance changes_and_counts",
+      2.086
+    ],
+    [
+      "conformance collection_counts",
+      2.201
+    ],
+    [
+      "conformance column_aggregates",
+      4.096
+    ],
+    [
+      "conformance column_plucks",
+      1.986
+    ],
+    [
+      "conformance column_predicates",
+      2.25
+    ],
+    [
+      "conformance column_writers",
+      3.896
+    ],
+    [
+      "conformance column_writes",
+      2.403
+    ],
+    [
+      "conformance compared_digests",
+      2.363
+    ],
+    [
+      "conformance concerns",
+      3.565
+    ],
+    [
+      "conformance configure_block",
+      10.231
+    ],
+    [
+      "conformance constants",
+      2.088
+    ],
+    [
+      "conformance construction",
+      1.937
+    ],
+    [
+      "conformance content_sanitizer",
+      1.908
+    ],
+    [
+      "conformance controller_helpers",
+      1.986
+    ],
+    [
+      "conformance controller_renders",
+      1.928
+    ],
+    [
+      "conformance controller_responses",
+      1.932
+    ],
+    [
+      "conformance controller_results",
+      2.046
+    ],
+    [
+      "conformance controller_tests",
+      1.907
+    ],
+    [
+      "conformance cookie_writers",
+      1.88
+    ],
+    [
+      "conformance cookies",
+      2.068
+    ],
+    [
+      "conformance cop_base",
+      1.834
+    ],
+    [
+      "conformance core_ext",
+      1.982
+    ],
+    [
+      "conformance current_attributes",
+      1.933
+    ],
+    [
+      "conformance custom_validations",
+      1.939
+    ],
+    [
+      "conformance data_members",
+      0.629
+    ],
+    [
+      "conformance delegated_types",
+      1.981
+    ],
+    [
+      "conformance delegations",
+      2.044
+    ],
+    [
+      "conformance delivered_arguments",
+      1.975
+    ],
+    [
+      "conformance duration",
+      1.985
+    ],
+    [
+      "conformance durations",
+      1.994
+    ],
+    [
+      "conformance effects",
+      3.299
+    ],
+    [
+      "conformance enqueued_jobs",
+      1.954
+    ],
+    [
+      "conformance enum_members",
+      1.983
+    ],
+    [
+      "conformance environment_reader",
+      1.939
+    ],
+    [
+      "conformance error_add",
+      1.931
+    ],
+    [
+      "conformance error_messages",
+      1.915
+    ],
+    [
+      "conformance extended_collections",
+      0.0
+    ],
+    [
+      "conformance filenames",
+      1.89
+    ],
+    [
+      "conformance fixture_readers",
+      1.938
+    ],
+    [
+      "conformance flash_and_session",
+      1.957
+    ],
+    [
+      "conformance flow",
+      2.026
+    ],
+    [
+      "conformance form_attributes",
+      3.14
+    ],
+    [
+      "conformance format_collectors",
+      1.88
+    ],
+    [
+      "conformance forwarded_time_methods",
+      1.915
+    ],
+    [
+      "conformance fragment_keys",
+      1.891
+    ],
+    [
+      "conformance global_id",
+      5.156
+    ],
+    [
+      "conformance handed_values",
+      2.149
+    ],
+    [
+      "conformance has_one_builders",
+      2.02
+    ],
+    [
+      "conformance helper_methods",
+      1.901
+    ],
+    [
+      "conformance helper_tests",
+      10.001
+    ],
+    [
+      "conformance html_results",
+      2.071
+    ],
+    [
+      "conformance integer_keys",
+      2.061
+    ],
+    [
+      "conformance integration",
+      2.008
+    ],
+    [
+      "conformance integration_readers",
+      1.903
+    ],
+    [
+      "conformance job_arguments",
+      1.972
+    ],
+    [
+      "conformance joined_relations",
+      2.038
+    ],
+    [
+      "conformance kept_values",
+      2.016
+    ],
+    [
+      "conformance later_deliveries",
+      1.944
+    ],
+    [
+      "conformance made_texts",
+      2.141
+    ],
+    [
+      "conformance mailbox_mail",
+      5.382
+    ],
+    [
+      "conformance mailer_actions",
+      1.99
+    ],
+    [
+      "conformance mailer_mail",
+      2.03
+    ],
+    [
+      "conformance message_delivery",
+      1.955
+    ],
+    [
+      "conformance migrations",
+      2.223
+    ],
+    [
+      "conformance missing_delegation",
+      1.949
+    ],
+    [
+      "conformance model_errors",
+      1.878
+    ],
+    [
+      "conformance money",
+      1.925
+    ],
+    [
+      "conformance moved_times",
+      2.078
+    ],
+    [
+      "conformance named_scopes",
+      0.0
+    ],
+    [
+      "conformance never_blank",
+      1.96
+    ],
+    [
+      "conformance number_texts",
+      3.917
+    ],
+    [
+      "conformance numeric_parsers",
+      2.042
+    ],
+    [
+      "conformance objects",
+      2.209
+    ],
+    [
+      "conformance order_columns",
+      3.83
+    ],
+    [
+      "conformance partial_renders",
+      10.114
+    ],
+    [
+      "conformance password_finders",
+      2.026
+    ],
+    [
+      "conformance perform_all_later",
+      1.886
+    ],
+    [
+      "conformance performed_jobs",
+      1.895
+    ],
+    [
+      "conformance plain_text",
+      1.938
+    ],
+    [
+      "conformance plucked_columns",
+      2.058
+    ],
+    [
+      "conformance polymorphic_associations",
+      2.048
+    ],
+    [
+      "conformance postgres_timestamps",
+      3.185
+    ],
+    [
+      "conformance predicates",
+      0.0
+    ],
+    [
+      "conformance primary_abstract_class",
+      1.963
+    ],
+    [
+      "conformance public_addresses",
+      5.424
+    ],
+    [
+      "conformance query_conditions",
+      2.16
+    ],
+    [
+      "conformance rate_limit",
+      8.906
+    ],
+    [
+      "conformance reader_expressions",
+      1.879
+    ],
+    [
+      "conformance recognized_paths",
+      2.012
+    ],
+    [
+      "conformance record_callbacks",
+      1.89
+    ],
+    [
+      "conformance record_finders",
+      2.029
+    ],
+    [
+      "conformance record_persistence",
+      2.027
+    ],
+    [
+      "conformance record_presence",
+      1.996
+    ],
+    [
+      "conformance record_reloads",
+      1.982
+    ],
+    [
+      "conformance record_states",
+      2.011
+    ],
+    [
+      "conformance redirect_assertions",
+      1.997
+    ],
+    [
+      "conformance redirects",
+      2.222
+    ],
+    [
+      "conformance rejected_connections",
+      1.949
+    ],
+    [
+      "conformance relation_batches",
+      2.266
+    ],
+    [
+      "conformance relation_class_methods",
+      2.251
+    ],
+    [
+      "conformance relation_destroys",
+      2.253
+    ],
+    [
+      "conformance relation_iteration",
+      2.112
+    ],
+    [
+      "conformance relation_reads",
+      2.064
+    ],
+    [
+      "conformance relation_spawns",
+      2.199
+    ],
+    [
+      "conformance request_and_response",
+      1.985
+    ],
+    [
+      "conformance request_values",
+      2.01
+    ],
+    [
+      "conformance request_verbs",
+      1.95
+    ],
+    [
+      "conformance rich_text_contents",
+      1.933
+    ],
+    [
+      "conformance rich_text_fragments",
+      1.931
+    ],
+    [
+      "conformance rich_text_readers",
+      1.923
+    ],
+    [
+      "conformance rich_text_texts",
+      1.938
+    ],
+    [
+      "conformance route_parameters",
+      14.169
+    ],
+    [
+      "conformance routed_tests",
+      10.415
+    ],
+    [
+      "conformance routes",
+      15.794
+    ],
+    [
+      "conformance row_counts",
+      2.196
+    ],
+    [
+      "conformance saved_belongs_to_readers",
+      1.861
+    ],
+    [
+      "conformance saved_column_readers",
+      2.022
+    ],
+    [
+      "conformance scalars",
+      3.41
+    ],
+    [
+      "conformance scrub_results",
+      1.885
+    ],
+    [
+      "conformance secure_passwords",
+      1.793
+    ],
+    [
+      "conformance selected_columns",
+      1.903
+    ],
+    [
+      "conformance sent_files",
+      1.997
+    ],
+    [
+      "conformance signed_tokens",
+      2.011
+    ],
+    [
+      "conformance singular_associations",
+      2.022
+    ],
+    [
+      "conformance sqlite_datetimes",
+      1.995
+    ],
+    [
+      "conformance stream_partials",
+      14.24
+    ],
+    [
+      "conformance strong_parameters",
+      3.547
+    ],
+    [
+      "conformance subqueries",
+      2.118
+    ],
+    [
+      "conformance tag_elements",
+      1.999
+    ],
+    [
+      "conformance text_questions",
+      1.989
+    ],
+    [
+      "conformance text_results",
+      1.985
+    ],
+    [
+      "conformance through_associations",
+      2.191
+    ],
+    [
+      "conformance through_collections",
+      0.0
+    ],
+    [
+      "conformance transaction",
+      2.075
+    ],
+    [
+      "conformance traveled_time",
+      1.884
+    ],
+    [
+      "conformance turbo_elements",
+      2.767
+    ],
+    [
+      "conformance turbo_test_helper",
+      11.611
+    ],
+    [
+      "conformance typed_ids",
+      2.11
+    ],
+    [
+      "conformance unsaved_callbacks",
+      2.014
+    ],
+    [
+      "conformance updates",
+      3.737
+    ],
+    [
+      "conformance validations",
+      3.459
+    ],
+    [
+      "conformance virtual_attributes",
+      2.158
+    ],
+    [
+      "conformance zone_times",
+      2.005
+    ],
+    [
+      "conformance zoned_reads",
+      1.995
+    ],
+    [
+      "conformance model queries",
+      2.363
+    ],
+    [
+      "conformance writers",
+      8.566
+    ],
+    [
+      "conformance gem constants",
+      3.013
+    ],
+    [
+      "conformance library surface",
+      6.585
+    ],
+    [
+      "job: gem_app",
+      79.6
+    ],
+    [
+      "job: own_results",
+      204.603
+    ],
+    [
+      "job: gamma_split",
+      758.176
+    ],
+    [
+      "job: rename",
+      18.812
+    ],
+    [
+      "job: renamable",
+      34.442
+    ],
+    [
+      "job: refusal_sets",
+      0.268
+    ],
+    [
+      "job: full_check",
+      497.298
+    ],
+    [
+      "job: slots",
+      0.145
+    ],
+    [
+      "job: full_check_tests",
+      599.059
+    ],
+    [
+      "job: rename_tests",
+      40.091
+    ],
+    [
+      "job: renamable_tests",
+      38.527
+    ]
+  ],
+  "conformances_reused": 144,
+  "scarp": {
+    "version": "0.4.11",
+    "flags": [
+      "--split-arguments",
+      "--narrow-values",
+      "--untyped-answers"
+    ]
+  },
+  "stopped": [
+    "verification/contracts/gems/turbo-rails/stream_partials/stream_partials_conformance.rb:28",
+    "verification/contracts/gems/turbo-rails/turbo_elements/turbo_elements_conformance.rb:21",
+    "verification/contracts/gems/turbo-rails/turbo_test_helper/turbo_test_helper_conformance.rb:29",
+    "exit 1: sigfactory e1c7735, writebook 45422f2d"
+  ],
+  "gem": {
+    "status": 0,
+    "check_lines": 13,
+    "check_lines_by_id": {
+      "Ruby::NoMethod": 13
+    },
+    "untyped_calls": 913,
+    "untyped_roots": {
+      "nodes": {
+        "lvar": 440,
+        "ivar": 102,
+        "send": 195,
+        "const": 81,
+        "begin": 13,
+        "self": 11,
+        "array": 1,
+        "(none)": 2
+      }
+    },
+    "own_results": {
+      "methods": 540,
+      "methods_typed": 252,
+      "ivars": 60,
+      "ivars_typed": 13,
+      "untyped_calls": 822,
+      "check_lines": 27
+    },
+    "gamma": {
+      "measure": "gem",
+      "hypotheses": 188,
+      "methods_typed": 986,
+      "unconditional": 491,
+      "conditional": 495,
+      "typed_only_withdrawn": 2
+    },
+    "slots": {
+      "version": 1,
+      "total": 1660,
+      "typed": 1174,
+      "interface": 61,
+      "void": 87,
+      "by_kind": {
+        "results": {
+          "total": 1142,
+          "typed": 968,
+          "interface": 0,
+          "void": 87
+        },
+        "parameters": {
+          "total": 382,
+          "typed": 125,
+          "interface": 61
+        },
+        "ivars": {
+          "total": 136,
+          "typed": 81,
+          "interface": 0
+        }
+      },
+      "gamma": {
+        "unconditional": 473,
+        "conditional": 495,
+        "unsplit": 206
+      },
+      "causes": [
+        {
+          "cause": "other",
+          "untyped": 137,
+          "freed_alone": 137
+        },
+        {
+          "cause": "argument the checker typed untyped at a call",
+          "untyped": 136,
+          "freed_alone": 136
+        },
+        {
+          "cause": "library method with no type",
+          "untyped": 121,
+          "freed_alone": 121
+        },
+        {
+          "cause": "mutable array the checker widens",
+          "untyped": 16,
+          "freed_alone": 16
+        },
+        {
+          "cause": "value lost after a call to a typed method",
+          "untyped": 16,
+          "freed_alone": 16
+        },
+        {
+          "cause": "body value the checker typed untyped",
+          "untyped": 15,
+          "freed_alone": 15
+        },
+        {
+          "cause": "instance variable read before any write the checker follows",
+          "untyped": 13,
+          "freed_alone": 13
+        },
+        {
+          "cause": "def the checker does not read (define_method, unread file)",
+          "untyped": 9,
+          "freed_alone": 9
+        },
+        {
+          "cause": "value written that the checker typed untyped",
+          "untyped": 7,
+          "freed_alone": 7
+        },
+        {
+          "cause": "method a symbol names, which something may call",
+          "untyped": 4,
+          "freed_alone": 4
+        },
+        {
+          "cause": "action that can end before it writes the variable",
+          "untyped": 3,
+          "freed_alone": 3
+        },
+        {
+          "cause": "class a library may build",
+          "untyped": 3,
+          "freed_alone": 3
+        },
+        {
+          "cause": "instance variable written outside an instance method",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "instance_variable_set on an object the checker does not follow",
+          "untyped": 2,
+          "freed_alone": 2
+        },
+        {
+          "cause": "instance variable a template writes too",
+          "untyped": 1,
+          "freed_alone": 1
+        },
+        {
+          "cause": "override that has no type",
+          "untyped": 1,
+          "freed_alone": 1
+        }
+      ],
+      "reasons": {
+        "gamma": "Only method results are split, so typed parameters and instance variables are unsplit, and unconditional is an upper bound while query method types from the registry, which stand on a premise no hypothesis names yet, are being fixed."
+      }
+    }
+  },
+  "renamable": {
+    "status": 0,
+    "asked": 542,
+    "renamable": 227,
+    "renamable_with_other_assumptions": 85,
+    "renamable_on_gems": 0,
+    "refused": 230,
+    "tydy_failed": 0,
+    "groups": {
+      "no_type": 174,
+      "unchecked": 42,
+      "interface": 3,
+      "fixed": 6,
+      "other": 5
+    },
+    "fixed_names": 72,
+    "free_renamable": 312,
+    "template_lines": 0,
+    "compiled_templates": 96,
+    "checked_templates": 96,
+    "noted_files": 35,
+    "scarp_flags": [
+      "--exact-joins"
+    ],
+    "seconds": 32
+  },
+  "renamable_tests": {
+    "status": 0,
+    "asked": 542,
+    "renamable": 262,
+    "renamable_with_other_assumptions": 107,
+    "renamable_on_gems": 0,
+    "refused": 173,
+    "tydy_failed": 0,
+    "groups": {
+      "no_type": 121,
+      "unchecked": 0,
+      "interface": 6,
+      "fixed": 24,
+      "other": 22
+    },
+    "fixed_names": 78,
+    "free_renamable": 369,
+    "template_lines": 0,
+    "compiled_templates": 96,
+    "checked_templates": 96,
+    "noted_files": 55,
+    "scarp_flags": [
+      "--exact-joins"
+    ],
+    "seconds": 35
+  },
+  "full_check": {
+    "status": 0,
+    "places": 43,
+    "lines": 37,
+    "groups": 2
+  },
+  "full_check_tests": {
+    "status": 0,
+    "places": 0,
+    "lines": 0,
+    "groups": 0,
+    "seconds": 599
+  },
+  "kpi": {
+    "version": 1,
+    "rename": {
+      "methods": null,
+      "fixed_names": null,
+      "renamable": null,
+      "free_renamable": null,
+      "share_of_all": null,
+      "share_of_free": null,
+      "reasons": {
+        "methods": "the run failed, so it has no numbers",
+        "fixed_names": "the run failed, so it has no numbers",
+        "renamable": "the run failed, so it has no numbers",
+        "free_renamable": "the run failed, so it has no numbers",
+        "share_of_all": "the run failed, so it has no numbers",
+        "share_of_free": "the run failed, so it has no numbers"
+      },
+      "goal_share_of_free": 0.9
+    },
+    "check": {
+      "lines": 37,
+      "places": 43,
+      "real": null,
+      "false": null,
+      "unsure": null,
+      "asks": null,
+      "ungraded": null,
+      "reasons": {
+        "real": "the findings are graded apart from the daily run",
+        "false": "the findings are graded apart from the daily run",
+        "unsure": "the findings are graded apart from the daily run",
+        "asks": "the findings are graded apart from the daily run",
+        "ungraded": "the findings are graded apart from the daily run",
+        "switches_off": "the run failed, so it has no numbers",
+        "types_from_bodies": "the run failed, so it has no numbers"
+      },
+      "switches_off": null,
+      "types_from_bodies": null
+    },
+    "check_tests": {
+      "lines": 0,
+      "places": 0,
+      "real": null,
+      "false": null,
+      "unsure": null,
+      "asks": null,
+      "ungraded": null,
+      "reasons": {
+        "real": "the findings are graded apart from the daily run",
+        "false": "the findings are graded apart from the daily run",
+        "unsure": "the findings are graded apart from the daily run",
+        "asks": "the findings are graded apart from the daily run",
+        "ungraded": "the findings are graded apart from the daily run"
+      }
+    },
+    "everything_on": {
+      "methods": null,
+      "fixed_names": null,
+      "renamable": null,
+      "free_renamable": null,
+      "share_of_all": null,
+      "share_of_free": null,
+      "goal_share_of_free": 0.9,
+      "switches": [
+        "infer_types",
+        "check_templates",
+        "check_tests",
+        "check_db"
+      ],
+      "check_real": null,
+      "check_false": null,
+      "check_unsure": null,
+      "check_asks": null,
+      "check_lines": 37,
+      "check_places": 43,
+      "check_ungraded": null,
+      "seconds": 78.6,
+      "reasons": {
+        "methods": "the run failed, so it has no numbers",
+        "fixed_names": "the run failed, so it has no numbers",
+        "renamable": "the run failed, so it has no numbers",
+        "free_renamable": "the run failed, so it has no numbers",
+        "share_of_all": "the run failed, so it has no numbers",
+        "share_of_free": "the run failed, so it has no numbers",
+        "check_real": "the findings are graded apart from the daily run",
+        "check_false": "the findings are graded apart from the daily run",
+        "check_unsure": "the findings are graded apart from the daily run",
+        "check_asks": "the findings are graded apart from the daily run",
+        "check_ungraded": "the findings are graded apart from the daily run"
+      }
+    },
+    "hand_written": {
+      "signature_lines": 0,
+      "methods_typed": null,
+      "reasons": {
+        "methods_typed": "the run failed, so it has no numbers"
+      }
+    },
+    "types": {
+      "methods": null,
+      "methods_typed": null,
+      "ivars": null,
+      "ivars_typed": null,
+      "untyped_calls": null,
+      "reasons": {
+        "methods": "the run failed, so it has no numbers",
+        "methods_typed": "the run failed, so it has no numbers",
+        "ivars": "the run failed, so it has no numbers",
+        "ivars_typed": "the run failed, so it has no numbers",
+        "untyped_calls": "the run failed, so it has no numbers"
+      }
+    },
+    "gamma": {
+      "methods_typed": null,
+      "unconditional": null,
+      "conditional": null,
+      "hypotheses": null,
+      "typed_only_withdrawn": null,
+      "reasons": {
+        "methods_typed": "the run failed, so it has no numbers",
+        "unconditional": "the run failed, so it has no numbers",
+        "conditional": "the run failed, so it has no numbers",
+        "hypotheses": "the run failed, so it has no numbers",
+        "typed_only_withdrawn": "the run failed, so it has no numbers"
+      }
+    },
+    "slots": {
+      "total": null,
+      "typed": null,
+      "by_kind": null,
+      "gamma": null,
+      "causes": null,
+      "reasons": {
+        "total": "the run failed, so it has no numbers",
+        "typed": "the run failed, so it has no numbers",
+        "by_kind": "the run failed, so it has no numbers",
+        "gamma": "the run failed, so it has no numbers",
+        "causes": "the run failed, so it has no numbers"
+      }
+    },
+    "refusals": {
+      "refused": null,
+      "by_group": null,
+      "freed_if_one_kind_went_away": null,
+      "reasons": {
+        "refused": "the run failed, so it has no numbers",
+        "by_group": "the run failed, so it has no numbers",
+        "freed_if_one_kind_went_away": "the run failed, so it has no numbers"
+      }
+    },
+    "read": {
+      "ruby_files": 248,
+      "templates": null,
+      "templates_compiled": null,
+      "routes_compiled": null,
+      "reasons": {
+        "templates": "only the templates mode of a compare run compiles the templates",
+        "templates_compiled": "only the templates mode of a compare run compiles the templates",
+        "routes_compiled": "the checker does not read routes compiled yet",
+        "ruby_files_read": "the run failed, so it has no numbers"
+      },
+      "ruby_files_read": null
+    },
+    "trust": {
+      "shipped_contracts": 800,
+      "shipped_contracts_by_gem": {
+        "actioncable": 1,
+        "actionmailbox": 2,
+        "actionmailer": 8,
+        "actionpack": 68,
+        "actiontext": 12,
+        "actionview": 27,
+        "activejob": 5,
+        "activemodel": 4,
+        "activerecord": 224,
+        "activerecord-typedstore": 4,
+        "activestorage": 7,
+        "activesupport": 335,
+        "capybara": 1,
+        "devise": 4,
+        "factory_bot": 29,
+        "git_hub_bub": 9,
+        "graphql": 1,
+        "jbuilder": 6,
+        "mocha": 1,
+        "parslet": 1,
+        "platform_agent": 1,
+        "rack": 8,
+        "rails-html-sanitizer": 2,
+        "railties": 17,
+        "rspec-core": 1,
+        "rspec-expectations": 5,
+        "rspec-rails": 5,
+        "surfguard": 4,
+        "svg-graph": 2,
+        "turbo-rails": 5,
+        "yard": 1
+      },
+      "contracts": 187,
+      "lean_models": 354,
+      "lean_theorems": 1430,
+      "lean_theorems_by_part": {
+        "contracts/gems/actioncable": 6,
+        "contracts/gems/actionmailbox": 5,
+        "contracts/gems/actionmailer": 19,
+        "contracts/gems/actionpack": 151,
+        "contracts/gems/actionpack-page_caching": 1,
+        "contracts/gems/actiontext": 12,
+        "contracts/gems/actionview": 38,
+        "contracts/gems/activejob": 15,
+        "contracts/gems/activemodel": 36,
+        "contracts/gems/activerecord": 237,
+        "contracts/gems/activerecord-typedstore": 3,
+        "contracts/gems/activestorage": 18,
+        "contracts/gems/activesupport": 91,
+        "contracts/gems/capybara": 10,
+        "contracts/gems/devise": 12,
+        "contracts/gems/factory_bot": 11,
+        "contracts/gems/git_hub_bub": 7,
+        "contracts/gems/globalid": 8,
+        "contracts/gems/graphql": 4,
+        "contracts/gems/jbuilder": 5,
+        "contracts/gems/minitest": 2,
+        "contracts/gems/mocha": 3,
+        "contracts/gems/parslet": 4,
+        "contracts/gems/platform_agent": 3,
+        "contracts/gems/rack": 4,
+        "contracts/gems/rails-html-sanitizer": 2,
+        "contracts/gems/railties": 37,
+        "contracts/gems/rspec-core": 5,
+        "contracts/gems/rspec-expectations": 13,
+        "contracts/gems/rspec-rails": 4,
+        "contracts/gems/rubocop": 1,
+        "contracts/gems/securerandom": 6,
+        "contracts/gems/solid_queue": 1,
+        "contracts/gems/surfguard": 4,
+        "contracts/gems/svg-graph": 3,
+        "contracts/gems/turbo-rails": 13,
+        "contracts/gems/yard": 3,
+        "contracts/shapes": 14,
+        "contracts/shared": 12,
+        "lean": 607
+      },
+      "lean_sorry": 4,
+      "lean_axioms": 0,
+      "premises": {
+        "marker": 69,
+        "unclaimed": 0,
+        "undeclared": 0,
+        "unobserved": 0
+      }
+    },
+    "speed": {
+      "rbs_cold_seconds": null,
+      "rbs_warm_seconds": null,
+      "check_seconds": null,
+      "stage_seconds": 557.8,
+      "job_seconds": 2667,
+      "reasons": {
+        "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
+        "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
+        "check_seconds": "the run does not time sigfactory's own commands yet"
+      }
+    },
+    "health": {
+      "run": 1,
+      "gem": 0,
+      "renamable": 0
+    },
+    "verified_rbs": {
+      "status": "checked",
+      "verified": 3918,
+      "contracts": 3918,
+      "generated": 27243,
+      "registry": 0,
+      "interface": 0,
+      "withdrawn": 5
+    }
+  }
+}
