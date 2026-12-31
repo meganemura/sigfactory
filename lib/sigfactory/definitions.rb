@@ -473,7 +473,7 @@ module Sigfactory
       [String, Hash].each do |base|
         factory = Kernel.instance_method(:singleton_class).bind_call(base)
         next unless Module.instance_method(:<=).bind_call(holder, factory)
-        return Class if Hash.equal?(base) && !own_method(factory, :new)
+        return Class if BasicObject.instance_method(:equal?).bind_call(Hash, base) && !own_method(factory, :new)
 
         return factory
       end
