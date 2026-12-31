@@ -79,6 +79,8 @@ module PagesSample
     versions = { "ruby" => RUBY_VERSION }
     File.foreach("#{app}/Gemfile.lock") do |line|
       match = line.match(/\A    (rails|rbs|scarp|steep) \(([0-9][0-9A-Za-z.]*)\)/)
+      # A lock for one platform can have only the native scarp entry.
+      match ||= line.match(/\A    (scarp) \(([0-9][0-9A-Za-z.]*)-(?:x86_64-linux-gnu|aarch64-linux-gnu|arm64-darwin)\)\s*\z/)
       versions[match[1]] = match[2] if match
     end
     report = { at: Time.now.utc.iso8601, pin:, sha:, files: files.size, versions: }
