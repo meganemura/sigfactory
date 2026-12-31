@@ -107,6 +107,7 @@ class LiteralShapesTest < Minitest::Test
       SOURCE
       Probe.write(root, "lib/tag.rb", <<~'SOURCE')
         class TagCases
+          def earlier = ["A".unpack1("H*"), [1].first.unpack1("H*"), [].unpack1("H*")]
           def strict = ["!".unpack1("m0"), [].unpack1("H*")]
           def huge = ["x".unpack1("H9999999999999999999999999"), [].unpack1("H*")]
           def nested = [["!".unpack1("m0")].unpack1("H*"), [].unpack1("H*")]

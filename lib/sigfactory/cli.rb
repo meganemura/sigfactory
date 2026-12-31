@@ -2871,7 +2871,9 @@ module Sigfactory
       once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
       # An unresolved definition can supply unpack1 after the enclosing
       # class has loaded, even in another file.
-      shape_defines = ->(name) { name == "unpack1" ? definitions.any? { ClosedWorld.hits?(_1, name) } : defines.call(name) } #: ^(String) -> bool
+      # A trace hook can exit a class before its body runs.
+      traced = @workspace.other_texts([]).any? { |_, text| text.include?("TracePoint") || text.include?("set_trace_func") }
+      shape_defines = ->(name) { name == "unpack1" ? traced || definitions.any? { ClosedWorld.hits?(_1, name) } : defines.call(name) } #: ^(String) -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
