@@ -63,11 +63,7 @@ module Chain
         src = "v:#{ck.first}#{node.name}"
         [[:source,src]] if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
       when Prism::LocalVariableReadNode
-        return unless ck
-        src = parameter_id(ck,node.name)
-        if !model.missing.include?(src) && (model.seeds.key?(src) || model.targets.include?(src))
-          return [[:source,src]]
-        end
+        return unless ck && node.depth.zero?
         leaves = flow&.values&.[](node)
         return unless leaves && !leaves.empty?
         out = []
