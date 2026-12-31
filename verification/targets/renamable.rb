@@ -215,8 +215,12 @@ module Renamable
     FileUtils.mkdir_p("#{output}/refs")
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)
+      # A resumed run can have different switches. Record the ones that
+      # produced the calls, even when the summary is written separately.
+      flags = ["--exact-joins", *ScarpFlags.for_calls]
+      File.write(File.join(output, "scarp_flags.json"), JSON.generate(flags))
       # scarp exits 1 when it finds a diagnostic, so only a missing file is a failure.
-      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--exact-joins", *ScarpFlags.for_calls, "--output=#{calls}", chdir: root)
+      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", *flags, "--output=#{calls}", chdir: root)
       abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
     end
     templates = compiled_templates(run_folder)
@@ -515,6 +519,8 @@ module Renamable
     table(lines, ["kind", "unlocks", "methods it blocks"], kinds.except("other blocker").sort_by { |kind, row| [-row[:unlocks], -row[:blocks].size, kind] }.map { [_1, _2[:unlocks], _2[:blocks].size] })
     File.write("#{output}/summary.md", lines.join("\n") + "\n")
     # The same verdicts for a program to read, such as the scheduled job.
+    flags = File.join(output, "scarp_flags.json")
+    counts["scarp_flags"] = JSON.parse(File.read(flags)) if File.file?(flags)
     File.write("#{output}/summary.json", JSON.pretty_generate(counts.merge("refused_by_reason" => refused_by_reason)) + "\n")
     puts lines
   end

@@ -49,6 +49,17 @@ class RenamableTest < Minitest::Test
       calls = JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files").first.fetch("calls")
       assert_equal ["upcase"], calls.map { _1.fetch("method_name") }
       assert_equal Sigfactory::ScarpProject.extensions - ["--untyped-answers"], ScarpFlags.for_calls
+      flags = ["--exact-joins", *ScarpFlags.for_calls]
+      ENV.delete("SIGFACTORY_SCARP_FLAGS")
+      Renamable.run(dir, output, tydy: dir)
+      capture_io { Renamable.summary(dir, output, top: 1) }
+      assert_equal flags, JSON.parse(File.read(File.join(output, "summary.json"))).fetch("scarp_flags")
+
+      # Calls from before the switches were recorded have no such file.
+      File.delete(File.join(output, "scarp_flags.json"))
+      Renamable.run(dir, output, tydy: dir)
+      capture_io { Renamable.summary(dir, output, top: 1) }
+      refute JSON.parse(File.read(File.join(output, "summary.json"))).key?("scarp_flags")
     end
   ensure
     ENV["SIGFACTORY_SCARP_FLAGS"] = previous

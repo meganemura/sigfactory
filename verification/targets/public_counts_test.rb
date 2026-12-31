@@ -28,6 +28,7 @@ class PublicCountsTest < Minitest::Test
     summary = { "asked" => 1, "renamable" => 1, "renamable_with_other_assumptions" => 0, "refused" => 0, "groups" => { "no_type" => 0 }, "fixed_names" => 0,
                 "free_renamable" => 1, "template_lines" => 0, "refused_by_reason" => { "Rails renders this template by default for zebra" => 1 },
                 "unchecked_folders" => { "app/zebras" => 2 }, "interfaces" => { "::Zebra::_View" => 1 }, "sources" => { "::Zebra#herd" => 1 } }
+    summary["scarp_flags"] = ["--exact-joins", "--past-nil", "--untyped-answers=zebra:bool", "app/zebras"]
     %w[names names/tests].each do |folder|
       File.write("#{dir}/#{folder}/summary.json", JSON.generate(summary))
       File.write("#{dir}/#{folder}/verdicts.jsonl", JSON.generate(["Zebra#herd", true, []]))
@@ -62,6 +63,11 @@ class PublicCountsTest < Minitest::Test
       texts.each { refute_match APP, _1 }
 
       document = JSON.parse(joined)
+      history = JSON.parse(File.read("#{dir}/kept/kpi.jsonl"))
+      %w[renamable renamable_tests].each do |group|
+        assert_equal %w[--exact-joins --past-nil], document.dig(group, "scarp_flags")
+        assert_equal document.dig(group, "scarp_flags"), history.dig("targets", "parcels", group, "scarp_flags")
+      end
       assert_equal({ "Ruby::NoMethod" => 1 }, document["errors_by_id"])
       assert_equal({ "nodes" => { "send" => 17, "(none)" => 1 } }, document.dig("gem", "untyped_roots"))
       assert_equal [["job: rename", 3.5]], document["stages"]
@@ -71,6 +77,12 @@ class PublicCountsTest < Minitest::Test
       assert_equal 1, document.dig("kpi", "read", "ruby_files_read")
       refute document.key?("counted")
     end
+  end
+
+  def test_comparison_keeps_only_known_rename_flags
+    flags = %w[--exact-joins --unknown --split-arguments --untyped-answers=x:bool]
+    assert_equal %w[--exact-joins --split-arguments], PublicCounts.summary("scarp_flags" => flags).fetch("scarp_flags")
+    refute PublicCounts.summary("asked" => 1).key?("scarp_flags")
   end
 
   # The halves and one job with every file give the same document.
