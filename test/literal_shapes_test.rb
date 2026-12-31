@@ -140,6 +140,26 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_a_computed_method_in_another_file_can_supply_unpack1
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      Probe.write(root, "labels.gemspec", "Gem::Specification.new { |s| s.name = %(labels) }")
+      Probe.write(root, "Steepfile", "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      Probe.write(root, "lib/labels.rb", <<~'SOURCE')
+        class Labels
+          def labels = ["x".unpack1("m"), 1.unpack1("m")]
+          def control = :x.unpack1("m")
+        end
+      SOURCE
+      Probe.write(root, "lib/extension.rb", 'Integer.define_method("unpack" + "1") { |_| "ok" }')
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      refute_match(%r{^lib/labels\.rb:2:}, out)
+      assert_match(%r{^lib/labels\.rb:3:}, out)
+    end
+  end
+
   def test_each_line_that_is_let_through_runs
     # CSV is no part of a plain Ruby 4.0.
     RUNS.lines.grep_v(/CSV/).each { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
