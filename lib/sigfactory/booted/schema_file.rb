@@ -422,6 +422,7 @@ module Sigfactory
     # @rbs options: Hash[Symbol, untyped]
     #: (String, String, Hash[Symbol, untyped]) -> untyped
     def foreign_key(table, to, options)
+      # @type return: ::ActiveRecord::ConnectionAdapters::ForeignKeyDefinition
       settled = @adapter.foreign_key_options(table, to, options)
       ActiveRecord::ConnectionAdapters::ForeignKeyDefinition.new(table, to, { primary_key: "id", deferrable: false }.merge(settled.compact))
     end
@@ -461,6 +462,7 @@ module Sigfactory
     # @rbs function: String?
     #: (String, String, String?, bool, String?, **untyped) -> untyped
     def postgresql_column(name, sql, value, null, function, **rest)
+      # @type return: ::ActiveRecord::ConnectionAdapters::PostgreSQL::Column
       type = postgresql_type(name, sql)
       kind = ActiveRecord::ConnectionAdapters::PostgreSQL::TypeMetadata.new(metadata(sql, type))
       ActiveRecord::ConnectionAdapters::PostgreSQL::Column.new(name, type, value, kind, null, function, **rest)
@@ -470,6 +472,7 @@ module Sigfactory
     # @rbs type: untyped
     #: (String, untyped) -> untyped
     def metadata(sql, type)
+      # @type return: ::ActiveRecord::ConnectionAdapters::SqlTypeMetadata
       ActiveRecord::ConnectionAdapters::SqlTypeMetadata.new(sql_type: sql, type: type.type, limit: type.limit, precision: type.precision, scale: type.scale)
     end
 
