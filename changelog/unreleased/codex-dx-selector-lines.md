@@ -1,0 +1,1 @@
+- When many diagnostics refer to calls with the same name, scarp checks spend less time matching those diagnostics to Ruby source lines.

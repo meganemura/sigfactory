@@ -40,7 +40,7 @@ module Sigfactory
     # The project of Steep that says what other overloads give. It keeps the
     # signatures it read, since most of them stay the same between two checks.
     # @rbs @asked: Project?
-    # @rbs @node_index: [untyped, Hash[untyped, untyped], Hash[String, Array[untyped]], Hash[untyped, Array[untyped]]]?
+    # @rbs @node_index: [untyped, Hash[untyped, untyped], Hash[[String, Integer?], Array[untyped]], Hash[untyped, Array[untyped]]]?
     # @rbs @parsed: Hash[String, [String, [untyped, Hash[untyped, untyped]]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
@@ -1676,14 +1676,19 @@ module Sigfactory
       unless index && index[0].equal?(root) && index[1].equal?(parents)
         nodes = [root, *parents.keys]
         calls = nodes.select { %i[send csend].include?(_1.type) }
-        by_name = calls.group_by { _1.children[1].to_s }
+        # A one-line call can cover a selector only on that line. Keep
+        # multiline calls together, including chains with the dot below.
+        by_name = calls.group_by do |call|
+          at = call.location.expression
+          [call.children[1].to_s, at && at.line == at.last_line ? at.line : nil] #: [String, Integer?]
+        end
         by_range = nodes.group_by { range_of(_1) }
         index = @node_index = [root, parents, by_name, by_range]
       end
       range = range_in(reported)
       name = reported.dig("call", "method_name")
       if name
-        candidates = index[2][name] or return nil
+        candidates = (index[2][[name, range[0]]] || []) + (index[2][[name, nil]] || [])
         sends = candidates.select do |node|
           around = range_of(node)
           around && covers?(around, range)

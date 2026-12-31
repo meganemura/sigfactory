@@ -44,7 +44,7 @@ module Sigfactory
 
     @parsed: Hash[String, [ String, [ untyped, Hash[untyped, untyped] ] ]]
 
-    @node_index: [ untyped, Hash[untyped, untyped], Hash[String, Array[untyped]], Hash[untyped, Array[untyped]] ]?
+    @node_index: [ untyped, Hash[untyped, untyped], Hash[[ String, Integer? ], Array[untyped]], Hash[untyped, Array[untyped]] ]?
 
     @asked: Project?
 
