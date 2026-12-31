@@ -8,6 +8,25 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_reader_helper_names_come_from_the_parameter_passed_to_define_method
+    names = lambda do |source|
+      text = <<~RUBY
+        class Box
+          def self.install(label, name)
+            define_method(name) { label }
+          end
+          #{source}
+        end
+      RUBY
+      root = Sigfactory::Trees.of(text).value
+      Sigfactory::ClosedWorld.installed_readers(root, ["headers"]).fetch(text.index("define_method"))
+    end
+    ["install(1, :headers)", 'self.install(1, "head" "ers")', "send(:install, 1, :headers)",
+     "method(:install).call(1, :headers)"].each { |source| assert_includes names.call(source), "headers", source }
+    ["install(:headers, :other)", "install(1, :other); :headers", "Other.install(1, :headers)",
+     "install(1, :other); get '/', headers: {}"].each { |source| refute_includes names.call(source), "headers", source }
+  end
+
   def test_definition_footprints_respect_the_side_owner_and_selector_read
     where = ->(owners, side, names) { Sigfactory::Redefined::Definition.new("order.rb", 0, 1, owners, side, names, "def", true, true) }
     read = where.(["Cart", "Order"], false, ["total"])

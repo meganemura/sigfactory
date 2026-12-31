@@ -15,6 +15,7 @@ class WorkspaceTest < Minitest::Test
               define_method(name) { 42 }
             end
             install_reader(:#{name})
+            def request_options = { headers: {} }
           end
         RUBY
         workspace.written_variables(["case.rb"], Shop.facts).key?("ActionDispatch::Response#headers")

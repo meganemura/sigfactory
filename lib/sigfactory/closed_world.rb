@@ -97,6 +97,55 @@ module Sigfactory
       Redefined.definitions(texts).any? { _1.names.nil? ? !_1.label.start_with?("prepend", "load of a computed path") : gives?(_1, name) }
     end
 
+    # A class can install a reader through a helper it defines on itself.
+    # Match a direct parameter of define_method to the literal in a call
+    # in the same body. Other literals in the file need not name readers.
+    #: (Prism::Node, Array[String]) -> Hash[Integer, Array[String]]
+    def self.installed_readers(root, names)
+      found = {} #: Hash[Integer, Array[String]]
+      nodes = [root] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+
+        body = node.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |helper|
+          next unless helper.is_a?(Prism::DefNode) && helper.receiver.is_a?(Prism::SelfNode)
+          statements = helper.body
+          next unless statements.is_a?(Prism::StatementsNode)
+
+          statements.body.each do |writer|
+            next unless writer.is_a?(Prism::CallNode) && writer.name == :define_method
+            next unless writer.receiver.nil? || writer.receiver.is_a?(Prism::SelfNode)
+            key = writer.arguments&.arguments&.first
+            next unless key.is_a?(Prism::LocalVariableReadNode)
+            index = helper.parameters&.requireds&.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == key.name }
+            next unless index
+
+            readers = [] #: Array[String]
+            body.body.each do |call|
+              next unless call.is_a?(Prism::CallNode)
+              if call.name == helper.name && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+                argument = call.arguments&.arguments&.at(index)
+                if (literal = Outline.spelled(argument))
+                  readers << literal
+                elsif argument
+                  readers.concat(Outline.spelled_names(argument, names))
+                end
+              elsif Outline.spelled_names(call, [helper.name.to_s]).any?
+                # A send or a captured Method can pass on the name.
+                readers.concat(Outline.spelled_names(call, names))
+              end
+            end
+            found[writer.location.start_offset] = readers
+          end
+        end
+      end
+      found
+    end
+
     # Whether the definition's text gives the name: as one it defines, or
     # as one that an interpolated name it defines may be.
     # @rbs definition: Redefined::Definition

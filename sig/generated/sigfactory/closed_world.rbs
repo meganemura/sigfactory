@@ -90,6 +90,12 @@ module Sigfactory
     # : (Hash[String, String], String) -> bool
     def self.may_replace?: (Hash[String, String], String) -> bool
 
+    # A class can install a reader through a helper it defines on itself.
+    # Match a direct parameter of define_method to the literal in a call
+    # in the same body. Other literals in the file need not name readers.
+    # : (Prism::Node, Array[String]) -> Hash[Integer, Array[String]]
+    def self.installed_readers: (Prism::Node, Array[String]) -> Hash[Integer, Array[String]]
+
     # Whether the definition's text gives the name: as one it defines, or
     # as one that an interpolated name it defines may be.
     # @rbs definition: Redefined::Definition
