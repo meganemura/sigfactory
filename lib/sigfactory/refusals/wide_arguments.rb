@@ -142,10 +142,15 @@ module Sigfactory
             next if method.singleton || !method.name.end_with?("=")
 
             key = method.name.delete_suffix("=")
+            # A module's methods do not establish that the receiver
+            # kept them. Do not extend the inherited set beyond plain
+            # names without a setter recorded on the model itself.
+            next if name != model.name && !key.match?(/\A\w+\z/)
+
             answered[key] = !Diagnosis.assignment_writer(method).nil? unless answered.key?(key)
           end
           # Reflection omits some store methods such as _code=.
-          record&.accessors&.each { |key| answered[key] = true unless answered.key?(key) }
+          record&.accessors&.each { |key| answered[key] = true unless key.include?("(") || answered.key?(key) }
         end
         answered.filter_map { |key, valid| key if valid }
       end
@@ -158,10 +163,14 @@ module Sigfactory
       return [] unless seen.add?(name)
 
       one = @facts.namespace(name) or return [name]
-      before = one.prepends.reverse.flat_map { writer_owners(_1, seen) }
-      after = one.includes.reverse.flat_map { writer_owners(_1, seen) }
+      # Ruby adds each later include ahead of earlier ones without
+      # moving ancestors already in the chain.
       parent = one.superclass
-      [*before, name, *after, *(parent ? writer_owners(parent, seen) : [])]
+      after = parent ? writer_owners(parent, seen) : [] #: Array[String]
+      one.includes.each { |mod| after.unshift(*writer_owners(mod, seen)) }
+      after.unshift(name)
+      one.prepends.each { |mod| after.unshift(*writer_owners(mod, seen)) }
+      after
     end
 
     # Whether the class is the other one or descends from it.

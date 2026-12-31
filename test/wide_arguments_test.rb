@@ -165,6 +165,7 @@ class WideArgumentsTest < Minitest::Test
       [theme.with(name: "2fa="), "nme"],
       [theme.with(name: "two-factor="), "nme"],
       [theme.with(name: "display.name="), "nme"],
+      [theme.with(name: "date(1i)="), "date(1i)"],
       [theme.with(name: "été="), "nme"],
       [nil, "nme"],
       [theme.with(parameters: [value.with(kind: "rest")]), "nme"],
@@ -195,18 +196,25 @@ class WideArgumentsTest < Minitest::Test
     theme = customer.generated_methods.find { _1.name == "theme=" }
     store = customer.with(generated_methods: [], accessors: ["_flag"])
     owner = facts.namespace("Customer").with(defined_methods: [theme.with(name: "_flag=", singleton: true)])
-    other = owner.with(name: "Receipt", superclass: nil, defined_methods: [theme.with(name: "été=")])
+    other = owner.with(name: "Receipt", superclass: nil, defined_methods: [theme.with(name: "tint="), theme.with(name: "été=")])
     hidden = other.defined_methods.first.with(visibility: "private")
     child = other.with(name: "Child", superclass: "Customer")
+    paint = other.with(name: "Paint", includes: [], prepends: [])
+    matte = paint.with(name: "Matte", includes: ["Paint"], defined_methods: [hidden])
+    gloss = matte.with(name: "Gloss", defined_methods: [])
+    tile = owner.with(includes: %w[Matte Gloss])
+    diamond = facts.with(models: [store], namespaces: [tile, paint, matte, gloss])
+    refute_includes Sigfactory::WideArguments.new(diamond) { "" }.send(:writers, store), "tint"
     [owner, owner.with(includes: ["Receipt"]), owner.with(prepends: ["Receipt"])].each do |receiver|
       input = facts.with(models: [store, store.with(name: "Child")], namespaces: [receiver, other, child])
       keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, store)
       assert_includes keys, "_flag"
-      assert_equal !receiver.equal?(owner), keys.include?("été")
+      refute_includes keys, "été"
+      assert_equal !receiver.equal?(owner), keys.include?("tint")
       overridden = receiver.with(defined_methods: [hidden])
       changed = input.with(namespaces: [overridden, other, child])
       effective = Sigfactory::WideArguments.new(changed) { "" }.send(:writers, store)
-      assert_equal !receiver.prepends.empty?, effective.include?("été")
+      assert_equal !receiver.prepends.empty?, effective.include?("tint")
     end
   end
 

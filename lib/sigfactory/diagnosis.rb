@@ -268,7 +268,8 @@ module Sigfactory
 
       # Rails sends the key with "=" appended, even for store keys
       # that cannot be written as Ruby identifiers.
-      return unless method.name.end_with?("=")
+      # A parenthesis selects Rails' multiparameter assignment path.
+      return unless method.name.end_with?("=") && !method.name.include?("(")
 
       key = method.name.delete_suffix("=")
       kinds = method.parameters.map(&:kind)
