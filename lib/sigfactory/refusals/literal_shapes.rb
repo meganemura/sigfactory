@@ -389,7 +389,9 @@ module Sigfactory
       when Prism::CallNode
         return false unless node.receiver && %i[unpack1 upcase first].include?(node.name) && !node.block
         return false if @defines.call(node.name.to_s)
-      when Prism::ArgumentsNode, Prism::StringNode, Prism::AssocNode
+      # Building a nonempty hash may dispatch hash or eql? on a key.
+      when Prism::HashNode then return node.elements.empty?
+      when Prism::ArgumentsNode, Prism::StringNode
       else
         return false unless NON_STRINGS.include?(node.class)
       end

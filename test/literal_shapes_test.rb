@@ -146,6 +146,32 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_a_hash_key_can_leave_before_the_call
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      Probe.write(root, "labels.gemspec", "Gem::Specification.new { |s| s.name = %(labels) }")
+      Probe.write(root, "Steepfile", "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      Probe.write(root, "lib/labels.rb", <<~'SOURCE')
+        class Labels
+          def pair = [{[] => "A".unpack1("H*")}, [].unpack1("H*")]
+          def read = ["A".unpack1("H*"), {[] => 1}.unpack1("H*")]
+          def reverse = [[].unpack1("H*"), {[] => "A".unpack1("H*")}]
+          def decode = catch(:fallback) { pair }
+        end
+        class Array
+          def hash
+            throw :fallback, "41" if empty?
+            super
+          end
+        end
+      SOURCE
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      assert_equal [4], out.lines.grep(%r{^lib/labels\.rb:.*does not have method .unpack1}).map { _1.split(":")[1].to_i }, out
+    end
+  end
+
   def test_unpacked_text_when_dispatch_is_custom
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
