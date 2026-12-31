@@ -88,6 +88,10 @@ module Sigfactory
     # : (Prism::Node?, String) -> void
     def count: (Prism::Node?, String) -> void
 
+    # A call on self can read the slot through another method.
+    # : (Prism::Node, Symbol) -> bool
+    def independent?: (Prism::Node, Symbol) -> bool
+
     # Whether the node only reads, and gives the same value again.
     # @rbs node: Prism::Node?
     # @rbs path: String

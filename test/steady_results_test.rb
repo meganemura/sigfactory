@@ -25,6 +25,77 @@ class SteadyResultsTest < Minitest::Test
     end
   end
 
+  def test_a_memo_can_retry_after_nil_or_return_a_value_from_before_the_write
+    text = <<~'APP'
+      class Desk
+        def initialize
+          @flag = false
+          @saved = [nil, "pear"].first
+          @copy = [nil, "pear"].first
+          @flip = nil
+        end
+
+        def pick
+          @flag = !@flag
+          @flag ? nil : "pear"
+        end
+
+        def changing
+          @first ||= pick
+          @first ? nil : "fresh"
+        end
+
+        def retrying
+          @second ||= pick
+        end
+
+        def toggling
+          @flip ||= @flip.nil? ? false : nil
+          @flip.nil? ? nil : "fresh"
+        end
+
+        def previous
+          old = @saved.nil?
+          @saved ||= "pear"
+          old ? "fresh" : nil
+        end
+
+        def copied = @other ||= @copy
+
+        def bad_change
+          return "none" if changing.nil?
+          changing.upcase
+        end
+
+        def bad_retry
+          return [] unless retrying.nil?
+          retrying.to_a
+        end
+
+        def bad_toggle
+          return "none" if toggling.nil?
+          toggling.upcase
+        end
+
+        def bad_previous
+          return "none" if previous.nil?
+          previous.upcase
+        end
+
+        def good = copied ? copied.upcase : ""
+      end
+    APP
+    desk = Module.new.tap { _1.module_eval(text) }.const_get(:Desk)
+    failures = %w[bad_change bad_previous bad_retry bad_toggle]
+    failures.each { |name| assert_raises(NoMethodError) { desk.new.public_send(name) } }
+    assert_equal "", desk.new.good
+    run_on(text) do |marked, refused, output|
+      assert_equal failures, refused, output
+      assert_includes marked, "copied"
+      assert_empty marked & %w[changing previous retrying toggling]
+    end
+  end
+
   def test_a_body_that_only_reads_is_marked_and_no_other
     text = <<~'APP'
       class Desk

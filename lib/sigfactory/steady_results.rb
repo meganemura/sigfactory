@@ -107,7 +107,13 @@ module Sigfactory
       return false if path.nil? || node.nil? || node.parameters
 
       count(node.body, path)
-      @memo[name] = reads?(node.body, path)
+      body = node.body
+      if body.is_a?(Prism::StatementsNode) && body.body.one? && (memo = body.body.first).is_a?(Prism::InstanceVariableOrWriteNode)
+        # A false or nil value runs the right side again. It must be
+        # repeatable without consulting the slot just written.
+        return @memo[name] = independent?(memo.value, memo.name) && reads?(memo.value, path)
+      end
+      @memo[name] = reads?(body, path)
     end
 
     private
@@ -127,6 +133,15 @@ module Sigfactory
       node.compact_child_nodes.each { count(_1, path) }
     end
 
+    # A call on self can read the slot through another method.
+    #: (Prism::Node, Symbol) -> bool
+    def independent?(node, name)
+      return false if node.is_a?(Prism::InstanceVariableReadNode) && node.name == name
+      return false if node.is_a?(Prism::SelfNode) || (node.is_a?(Prism::CallNode) && !node.receiver)
+
+      node.compact_child_nodes.all? { independent?(_1, name) }
+    end
+
     # Whether the node only reads, and gives the same value again.
     # @rbs node: Prism::Node?
     # @rbs path: String
@@ -136,10 +151,6 @@ module Sigfactory
       when nil, Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode,
            Prism::RegularExpressionNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode,
            Prism::InstanceVariableReadNode
-        return true
-      when Prism::InstanceVariableOrWriteNode
-        # Once it holds a value a memo gives that one, whatever made it, and
-        # a caller reads again only what its test found not to be nil.
         return true
       when Prism::StatementsNode, Prism::ParenthesesNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode, Prism::ReturnNode,
            Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode, Prism::RangeNode, Prism::CaseNode, Prism::WhenNode,
