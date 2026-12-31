@@ -1196,6 +1196,29 @@ end
       RUBY
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       assert_match(/^  def now: .* -> untyped$/, File.read(path))
+
+      Probe.write(dir, "app/services/copied_flash.rb", <<~'RUBY')
+        class CopiedFlash
+          def call
+            flash = ActionDispatch::Flash::FlashHash.new
+            ActionDispatch::Flash::FlashHash.const_set("Flash\x4eow", Struct.new(:flash))
+            flash.now
+          end
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def now: .* -> untyped$/, File.read(path))
+
+      Probe.write(dir, "app/services/copied_flash.rb", <<~'RUBY')
+        class CopiedFlash
+          def call
+            Psych.safe_load("--- !ruby/object:ActionDispatch::Flash::FlashHash\nnow: 42\n",
+              permitted_classes: [ActionDispatch::Flash::FlashHash]).now
+          end
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def now: .* -> untyped$/, File.read(path))
     end
   end
 

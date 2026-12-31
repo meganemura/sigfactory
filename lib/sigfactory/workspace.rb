@@ -3795,7 +3795,14 @@ module Sigfactory
     SPELLED = {
       # FlashHash#now uses an unqualified FlashNow. A constant on FlashHash
       # wins before the sibling class whose constructor the contract checks.
-      "ActionDispatch::Flash::FlashHash#now" => /\bFlashNow\b/,
+      # An escaped or split name can install the same constant. Reading
+      # serialized flash data can fill @now without a Ruby assignment.
+      "ActionDispatch::Flash::FlashHash#now" => /
+        \bFlashNow\b
+        | \b(?:const_set|autoload|stub_const)\b (?! \s* \(? \s*
+            (?: :(?!FlashNow\b)[A-Z]\w* | ["'](?!FlashNow\b)[A-Z]\w*["'] ) \s*, )
+        | \b(?:Psych|YAML|Marshal)\b .*? \b(?:load|restore|safe_load|unsafe_load|load_file|safe_load_file|unsafe_load_file)\b
+      /mx,
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # Tests can install nearer constants or put a method ahead of the
