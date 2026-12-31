@@ -24,9 +24,10 @@ module Sigfactory
   # again, since the rounds ask after each time they write.
   class DeclaredOverloads
     # A declaration's keyword and the name behind it, which RBS lets a
-    # comment or a line come before. The name is looked at and not taken,
+    # comment or a line come before. An absolute name can touch the
+    # keyword, as in class::Box. The name is looked at and not taken,
     # since a comment above a declaration may end with one of the words.
-    DECLARED = /\b(?:class|module|interface)(?=(?:\s|#[^\n]*\n)+((?:::)?[^\s:\[<(#]+(?:::[^\s:\[<(#]+)*))/ #: Regexp
+    DECLARED = /\b(?:class|module|interface)(?=(?:(?=::)|(?:\s|#[^\n]*\n)+)((?:::)?[^\s:\[<(#]+(?:::[^\s:\[<(#]+)*))/ #: Regexp
 
     # The members that give a method with one type.
     ATTRIBUTES = [::RBS::AST::Members::AttrReader, ::RBS::AST::Members::AttrWriter, ::RBS::AST::Members::AttrAccessor].freeze #: Array[untyped]

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/compact-overload/diagnostics"
 
 # What Steep said of a refused call is kept under .sigfactory/cache/, and
 # stands only while nothing it was said about has changed. Each test plants
@@ -210,6 +211,18 @@ class KeptRefusalsTest < Minitest::Test
       Probe.write(dir, "app/second.rb", "# more\n#{RUBY}")
       assert_equal [], check(dir, ["app/second.rb"])
       assert_equal %w[app/probe.rb app/second.rb], kept(dir).keys.sort
+    end
+  end
+
+  def test_an_absolute_declaration_without_a_space_can_add_an_overload
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", CompactOverload::CALL))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal PLANTED, check(dir)
+      Probe.write(dir, "sig/side.rbs", CompactOverload::SIDE)
+      assert_empty check(dir)
+      Probe.write(dir, "sig/side.rbs", CompactOverload::SIDE.sub("class::", "class ::"))
+      assert_empty check(dir)
     end
   end
 
