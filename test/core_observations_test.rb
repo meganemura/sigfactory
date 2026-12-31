@@ -7,6 +7,34 @@ class CoreObservationsTest < Minitest::Test
   Item = Data.define(:owner, :name, :type, :singleton)
   CART = "class Cart; def add; @count = 1; end; def price; 7; end; end"
 
+  def test_relative_parent_may_be_inherited_from_an_enclosing_class
+    item = Item.new("Shop::Cart", "price", "::Integer", false)
+    base = "class Cart; end; class Shop; end; class Shop:: Cart; def price = 7; end"
+    child = "class Scope < Shop; class Basket < Cart; def price = :free; end; end"
+    [false, true].each do |lines|
+      row = Sigfactory::CoreObservations.collect([], [item], { "base.rb" => base, "more.rb" => child }, line_premises: lines).fetch(0)
+      assert_nil row.derived
+    end
+  end
+
+  def test_relative_superclass_cannot_silently_choose_an_outer_constant
+    item = Item.new("Shop::Cart", "price", "::Integer", false)
+    ["Shop::Cart", "Shop:: Cart", "::Shop::\nCart"].each do |owner|
+      base = "class Cart; end; module Shop; end; class #{owner}; def price; 7; end; end"
+      ["Cart", "Shop::Cart", "::Cart"].each do |parent|
+        child = "module Shop; class Basket < #{parent}; def price; :free; end; end; end"
+        [false, true].each do |lines|
+          row = Sigfactory::CoreObservations.collect([], [item], { "base.rb" => base, "more.rb" => child }, line_premises: lines).fetch(0)
+          if parent == "::Cart"
+            assert_equal "::Integer", row.derived
+          else
+            assert_nil row.derived, [owner, parent].inspect
+          end
+        end
+      end
+    end
+  end
+
   def test_a_reopened_owner_cannot_hide_an_override_behind_whitespace
     item = Item.new("Cart", "price", "::Integer", false)
     [":: Basket", "Shop:: Basket", "Shop::\nBasket", "::Shop:: Basket", "(Shop)::Basket"].each do |path|

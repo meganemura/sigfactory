@@ -279,6 +279,8 @@ module Sigfactory
 
       @attr_writers: Hash[String, Set[String]]
 
+      @nested_constants: Set[String]
+
       @defined_methods: Set[Symbol]
 
       @havocs: Array[Havoc]
@@ -397,6 +399,12 @@ module Sigfactory
 
       # : (untyped) -> bool
       def literal_parent?: (untyped) -> bool
+
+      # The plan links an unqualified superclass to its top-level spelling.
+      # Inside a namespace the first component may come from lexical
+      # nesting or an ancestor. The plan has no proof of that lookup.
+      # : (String, Array[String]) -> bool
+      def shadowed_parent?: (String, Array[String]) -> bool
 
       # : (Prism::ClassNode, Array[String]) -> Lit
       def translate_class: (Prism::ClassNode, Array[String]) -> Lit

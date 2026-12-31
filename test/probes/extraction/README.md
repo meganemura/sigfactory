@@ -76,3 +76,9 @@ a symbol must keep Cart#price from being confirmed as Integer.
 
 The Unicode parent case keeps an unrelated integer result available for
 Café, ::Café and Shop::Café in both report modes.
+
+The reopened owner tests in test/core_observations_test.rb compare
+both premise modes. A space after :: must not hide an override. When
+Shop::Cart and Cart both exist, a subclass inside Shop with parent Cart
+must not be assigned to the top-level class by spelling alone. The
+explicit ::Cart control still allows the unrelated Shop::Cart result.
