@@ -25,6 +25,8 @@ module Sigfactory
     # The members that give a method with one type.
     ATTRIBUTES: Array[untyped]
 
+    @absent: Hash[String, bool]
+
     @overloads: Hash[String, Array[Overloads::Overload]?]
 
     @read: Hash[String, [ String, Hash[String, Array[untyped]] ]]
@@ -74,7 +76,7 @@ module Sigfactory
     def of: (String) -> Array[Overloads::Overload]?
 
     # A different overload cannot supply a method absent from every
-    # signature if all of them return class instances. A return of untyped
+    # signature if all of them return known core types. A return of untyped
     # would accept any name, so do not infer absence through type variables,
     # aliases or unresolved declarations. Attribute writers have an implicit
     # equals sign and constructors can be implicit too.

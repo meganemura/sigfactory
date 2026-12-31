@@ -167,6 +167,15 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_an_unresolved_class_can_be_read_as_untyped
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Fog"))
+      assert_equal ["sig/box.rbs:3 RBS::UnknownTypeName"], check(dir)
+      assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
+    end
+  end
+
   def test_an_untyped_result_can_answer_an_absent_method
     app do |dir|
       Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))

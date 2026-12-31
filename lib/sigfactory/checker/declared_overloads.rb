@@ -36,6 +36,7 @@ module Sigfactory
     # @rbs @files: Hash[String, Array[String]]
     # @rbs @read: Hash[String, [String, Hash[String, Array[untyped]]]]
     # @rbs @overloads: Hash[String, Array[Overloads::Overload]?]
+    # @rbs @absent: Hash[String, bool]
 
     #: () -> void
     def initialize
@@ -44,6 +45,7 @@ module Sigfactory
       @files = {}
       @read = {}
       @overloads = {}
+      @absent = {}
     end
 
     # A run asks about a few classes and the libraries' signatures hold
@@ -59,6 +61,7 @@ module Sigfactory
       @files = {}
       @named.each { |name, (_text, found)| found.each { (@files[_1] ||= []) << name } }
       @overloads = {}
+      @absent = {}
       self
     end
 
@@ -114,7 +117,7 @@ module Sigfactory
     end
 
     # A different overload cannot supply a method absent from every
-    # signature if all of them return class instances. A return of untyped
+    # signature if all of them return known core types. A return of untyped
     # would accept any name, so do not infer absence through type variables,
     # aliases or unresolved declarations. Attribute writers have an implicit
     # equals sign and constructors can be implicit too.
@@ -129,9 +132,15 @@ module Sigfactory
 
       member = definitions.first
       return false unless member.is_a?(::RBS::AST::Members::MethodDefinition) && !member.overloading?
-      return false unless member.overloads.all? { _1.method_type.type.return_type.is_a?(::RBS::Types::ClassInstance) }
+      # An unknown class name is also a ClassInstance in the syntax tree,
+      # but can become untyped when the checker reads the declaration.
+      known = member.overloads.all? do |overload|
+        type = overload.method_type.type.return_type
+        type.is_a?(::RBS::Types::ClassInstance) && type.to_s.match?(/\A(?:::)?(?:Integer|Float|String|Symbol)\z/)
+      end
+      return false unless known
 
-      @texts.each_value.none? { _1.include?(missing) }
+      @absent.fetch(missing) { @absent[missing] = @texts.each_value.none? { _1.include?(missing) } }
     end
 
     private
