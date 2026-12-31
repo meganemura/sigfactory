@@ -549,8 +549,8 @@ module Sigfactory
     # the name may be one of the runners.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
-    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[[String?, String]]) -> Array[Definition]
+    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?overrides: Set[[ String?, String ]]) -> Array[Definition]
 
     # Whether a load with the arguments gives the defs at the top of the file
     # to Object or to a module that nothing else holds. `load path, Late`

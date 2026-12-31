@@ -575,6 +575,26 @@ module Sigfactory
         found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false, own:, listed:).reject { places.include?([_1.path, _1.offset]) })
         named = prepended(found, prepends, hierarchy)
       end
+      # The walk can find aliases and installed methods that are not def
+      # nodes. A method lookup through one of them may give a symbol.
+      overrides = Set.new #: Set[[String?, String]]
+      named.each do |definition|
+        next if definition.def || definition.singleton == false || (!definition.names && !definition.owners)
+
+        BlockSymbols::OBJECTS.each do |lookup|
+          next unless ClosedWorld.hits?(definition, lookup.to_s)
+
+          owners = definition.owners
+          if owners
+            owners.each { |owner| overrides << [owner, lookup.to_s] }
+          else
+            overrides << [nil, lookup.to_s]
+          end
+        end
+      end
+      unless overrides.empty?
+        named.concat(unnamed_procs(trees, templates, overrides: overrides) - unnamed)
+      end
       [named, aliases, wild]
     end
 
@@ -938,10 +958,10 @@ module Sigfactory
     # the name may be one of the runners.
     # @rbs trees: Array[[String, Prism::Node]]
     # @rbs templates: Hash[String, Array[Symbol]]?
-    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
-    def self.unnamed_procs(trees, templates)
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?overrides: Set[[String?, String]]) -> Array[Definition]
+    def self.unnamed_procs(trees, templates, overrides: Set.new)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      BlockSymbols.new(trees) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
+      BlockSymbols.new(trees, overrides: overrides) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
         Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
                        names: nil, label: "a proc of a name the text does not give", settled: false, def: false)
       end
