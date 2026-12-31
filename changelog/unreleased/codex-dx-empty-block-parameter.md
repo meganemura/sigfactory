@@ -1,0 +1,1 @@
+- With scarp, `sigfactory check` skips a redundant Steep check for calls on elements of an empty list, such as `Array(value).map { |item| item.to_i }` for an untyped value.

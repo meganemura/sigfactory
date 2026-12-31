@@ -1895,6 +1895,17 @@ module Sigfactory
       found.values.sort
     end
 
+    # OtherOverloads#block_taken? leaves empty lists to WrappedLists.
+    # @rbs file: Hash[String, untyped]
+    # @rbs call: untyped
+    #: (Hash[String, untyped], untyped) -> bool
+    def empty_list_receiver?(file, call)
+      return false unless call && %i[send csend].include?(call.type)
+
+      receiver = entry_of(file, call)&.[]("receiver_type")
+      receiver == "[]" || receiver == "::Array[bot]"
+    end
+
     # The lines of the file's diagnostics that may come only from the
     # overload the checker took for an untyped argument: a call with an
     # untyped argument is part of what it refused, or of a value of a local
@@ -1918,19 +1929,15 @@ module Sigfactory
           # The receiver may be the parameter of a block, whose type the
           # call of the block gives.
           block = OtherOverloads.block_of(node.children[0], parents) if node.children[0]&.type == :lvar
+          # A block parameter has no other local reading. If the block
+          # itself has no other reading either, keep the refusal.
+          next false if block && entry_of(file, node)&.[]("receiver_type") == "bot" && empty_list_receiver?(file, block.children[0])
+
           next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity, result: true) ||
                (block && made_by_choice?(file, block.children[0], parents, Set.new.compare_by_identity))
         end
 
-        # OtherOverloads#block_taken? leaves empty lists to WrappedLists.
-        # Keep the diagnostic for that check without asking Steep first.
-        if one["code"] == "Ruby::BlockTypeMismatch" && node&.type == :block_pass
-          call = parents[node]
-          if call && %i[send csend].include?(call.type)
-            receiver = entry_of(file, call)&.[]("receiver_type")
-            next false if receiver == "[]" || receiver == "::Array[bot]"
-          end
-        end
+        next false if one["code"] == "Ruby::BlockTypeMismatch" && node&.type == :block_pass && empty_list_receiver?(file, parents[node])
 
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
         next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }

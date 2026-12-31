@@ -95,6 +95,25 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_call_on_the_element_of_an_empty_list_stays_for_the_wrapped_list_check
+    ["Array(given).map { |one| one.to_i }", "Array(given).compact.map { _1.to_i }"].each do |expression|
+      app do |dir|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", expression))
+        assert_equal ["app/probe.rb:3 Ruby::NoMethod"], check(dir), expression
+        refute File.exist?(File.join(dir, REFUSALS)), expression
+      end
+    end
+  end
+
+  def test_a_typed_block_parameter_can_still_have_another_reading
+    app do |dir|
+      Probe.write(dir, "sig/box.rbs", BOX.gsub(/-> (Integer|String)/) { "-> Array[#{Regexp.last_match(1)}]" })
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "box.at(given).map { |one| one.upcase }"))
+      assert_empty check(dir)
+      assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
+    end
+  end
+
   PLANTED = ["app/probe.rb:3 Ruby::NoMethod"].freeze
 
   def test_a_missing_method_on_a_fixed_return_needs_no_second_checker
