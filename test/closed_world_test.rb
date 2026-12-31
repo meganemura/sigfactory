@@ -8,6 +8,30 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_a_computed_call_can_pass_extra_positionals_to_a_forwarding_macro
+    text = <<~'RUBY'
+      class Basket
+        def self.label(index, name, ...)
+          class_eval("def fruit_#{name}; 1; end")
+        end
+        label(0, :apple)
+        def self.run(operation)
+          send(operation, 1, :pear, 2)
+        end
+      end
+    RUBY
+    basket = Module.new.tap { _1.module_eval(text) }.const_get(:Basket)
+    basket.run(:label)
+    assert_equal 1, basket.new.fruit_pear
+
+    possible = ->(source) { Sigfactory::ClosedWorld.may_define?({ "app/basket.rb" => source }, "fruit_pear") }
+    assert possible.(text)
+    assert possible.(text.sub("...", "*rest"))
+    refute possible.(text.sub(", ...", ""))
+    refute possible.(text.sub("...", "**keywords"))
+    refute possible.(text.sub(", :pear, 2", ""))
+  end
+
   def test_a_nested_constant_can_shadow_an_outer_namespace
     shadow = ->(source) { Sigfactory::ClosedWorld.shadows_namespace?(source, "ActiveSupport") }
     [
