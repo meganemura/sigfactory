@@ -187,6 +187,30 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_class_loading_can_stop_before_the_body
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      Probe.write(root, "labels.gemspec", "Gem::Specification.new { |s| s.name = %(labels) }")
+      Probe.write(root, "Steepfile", "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      Probe.write(root, "lib/labels.rb", <<~'SOURCE')
+        class Native
+          def decode = ["A".unpack1("H*"), [].unpack1("H*")]
+          def control = :x.unpack1("m")
+        end
+      SOURCE
+      Probe.write(root, "lib/hooks.rb", <<~'SOURCE')
+        def Object.const_added(name)
+          throw :fallback if name == :Native && ![].respond_to?(:unpack1)
+        end
+      SOURCE
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      refute_match(%r{^lib/labels\.rb:2:}, out)
+      assert_match(%r{^lib/labels\.rb:3:}, out)
+    end
+  end
+
   def test_unpacked_text_when_dispatch_is_custom
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
