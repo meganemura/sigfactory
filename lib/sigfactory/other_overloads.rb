@@ -979,6 +979,7 @@ module Sigfactory
     # @rbs type: untyped
     #: (untyped) -> untyped
     def config(type)
+      # @type return: ::Steep::Interface::Builder::Config
       context = around(type) or return ::Steep::Interface::Builder::Config.new(self_type: type, variable_bounds: {})
       ::Steep::Interface::Builder::Config.new(
         self_type: context.self_type, class_type: context.module_context&.module_type, instance_type: context.module_context&.instance_type,
