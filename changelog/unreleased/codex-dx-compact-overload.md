@@ -1,0 +1,1 @@
+- `sigfactory check` now sees overloads added in a separate `class::Box` declaration, just as it does for `class ::Box`. This avoids reporting a missing method when an added overload allows it.

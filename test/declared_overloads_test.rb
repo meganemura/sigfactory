@@ -69,9 +69,12 @@ class DeclaredOverloadsTest < Minitest::Test
       end
       module Outer module Joined[T]: Plain def x: () -> Integer end interface _Asked[T] def x: () -> Integer end end
       class Outer::Below<Plain def x: () -> Integer end
+      class::Outer::Compact def x: () -> Integer end
+      module::Outer::Short def x: () -> Integer end
+      interface::Outer::_Brief def x: () -> Integer end
     RBS
     overloads = Sigfactory::DeclaredOverloads.new.read("a.rbs" => text)
-    %w[::Plain#x ::Outer::Commented#x ::Outer::Joined#x ::Outer::_Asked#x ::Outer::Below#x].each do |name|
+    %w[::Plain#x ::Outer::Commented#x ::Outer::Joined#x ::Outer::_Asked#x ::Outer::Below#x ::Outer::Compact#x ::Outer::Short#x ::Outer::_Brief#x].each do |name|
       assert_equal ["Integer"], overloads.of(name)&.map(&:returns), name
     end
   end
