@@ -2100,10 +2100,7 @@ module Sigfactory
       # Keep a sequence intact because another statement may restore the guard.
       #: (Prism::Node?) -> Prism::Node?
       def ungroup(node)
-        while node.is_a?(Prism::ParenthesesNode)
-          child = inner(node)
-          break if child.equal?(node)
-
+        until (child = inner(node)).equal?(node)
           node = child
         end
         node
