@@ -39,14 +39,14 @@ module Sigfactory
     # defines says whether a file of the project defines a method of a name.
     # @rbs call: Prism::CallNode
     # @rbs defines: ^(String) -> bool
-    #: (Prism::CallNode, ^(String) -> bool) -> Array[FilteredLists::place]
-    def self.edits(call, defines)
+    #: (Prism::CallNode, ^(String) -> bool, ?web: bool) -> Array[FilteredLists::place]
+    def self.edits(call, defines, web: false)
       given = call.arguments&.arguments || [] #: Array[Prism::Node]
       only = given.first
       return [] if given.size != 1 || only.nil?
       return listed(call, only) if CONDITIONS.include?(call.name) && !defines.call(call.name.to_s)
 
-      call.name == :build && WEB.include?(call.receiver&.slice) ? parts(only) : []
+      call.name == :build && WEB.include?(call.receiver&.slice) ? parts(only, web && !defines.call("build")) : []
     end
 
     # The brackets of a list that starts with a text, or with a value that the
@@ -84,8 +84,8 @@ module Sigfactory
     # The parts that the hash leaves out, each written as nil, one of them in
     # the place of the scheme, which the signature does not know.
     # @rbs hash: Prism::Node
-    #: (Prism::Node) -> Array[FilteredLists::place]
-    def self.parts(hash)
+    #: (Prism::Node, bool) -> Array[FilteredLists::place]
+    def self.parts(hash, web)
       return [] unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
 
       named = hash.elements.to_h do |pair|
@@ -98,13 +98,37 @@ module Sigfactory
 
       found = [] #: Array[FilteredLists::place]
       if (scheme = named[SCHEME])
-        return [] unless scheme.is_a?(Prism::AssocNode) && scheme.value.is_a?(Prism::StringNode) && (first = left.shift)
+        return [] unless scheme.is_a?(Prism::AssocNode) && (first = left.shift)
 
-        found << FilteredLists.over(scheme.location, "#{first}: nil")
+        if scheme.value.is_a?(Prism::StringNode)
+          found << FilteredLists.over(scheme.location, "#{first}: nil")
+        else
+          return [] unless web
+
+          # HTTP takes its scheme from the class. Keep the expression so
+          # the checker still sees the calls that supply it.
+          host = named["host"]
+          return [] unless named.size == 2 && host.is_a?(Prism::AssocNode) && scheme.key.slice == "scheme:"
+          return [] unless paired?(scheme.value, host.value)
+
+          found << FilteredLists.over(scheme.key.location, "#{first}: (")
+          found << FilteredLists.behind(scheme.value.location, "; nil)")
+        end
       end
       found << FilteredLists.behind(last.location, left.map { ", #{_1}: nil" }.join) if left.any?
       found
     end
     private_class_method :parts
+
+    # The scheme and host read from the same object.
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.paired?(scheme, host)
+      return false unless scheme.is_a?(Prism::CallNode) && host.is_a?(Prism::CallNode)
+      return false unless scheme.name == :scheme && host.name == :host
+      return false if scheme.arguments || host.arguments || scheme.block || host.block
+
+      !scheme.receiver.nil? && scheme.receiver.slice == host.receiver&.slice
+    end
+    private_class_method :paired?
   end
 end

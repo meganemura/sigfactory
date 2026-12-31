@@ -81,6 +81,99 @@ class HandedFormsTest < Minitest::Test
     ["a.gsub(/[a-z]*/) { }", "a.gsub(/a|/) { }", "a.gsub(word) { }", "a.gsub(\"\") { }", "a&.gsub(/a/) { }", "a.sub(/a=\\K.*/) { }", "a.scan(/(a)/)", "a.scan(WORD)", "a.scan"].each { assert_nil least.(_1), _1 }
   end
 
+  def test_http_keeps_the_expression_for_the_scheme
+    %w[HTTP HTTPS].each do |kind|
+      read = "URI::#{kind}.build({ scheme: request.scheme, host: request.host })"
+      call = Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, line: 1, name: "build", reached: [], receiver_type: "singleton(::URI::#{kind})")
+      assert_nil written(read)
+      shadow = call.with(receiver_type: "singleton(::Local::URI::#{kind})")
+      assert_nil Sigfactory::LiteralShapes.new(read, [shadow]).written
+      assert_nil Sigfactory::LiteralShapes.new(read, [call, shadow]).written
+      split = read.sub(".build", "\n  .build") + " || ::URI::#{kind}.build({})"
+      changed = Sigfactory::LiteralShapes.new(split, [shadow, call.with(line: 2)]).written
+      assert_includes changed || split, "scheme: request.scheme"
+      ["::URI::HTTP.build(host: request.host)", "::URI::HTTPS.build(scheme: request.scheme, host: request.host)", '::URI::HTTP.build("shop.example")'].each do |other|
+        mixed = "[" + read.sub(".build", ".\n  build") + ", " + other + "]"
+        result = Sigfactory::LiteralShapes.new(mixed, [shadow, call.with(line: 2)]).written
+        assert_includes (result || mixed).split(", ::URI").first, "scheme: request.scheme"
+      end
+      check = ->(text) { Sigfactory::LiteralShapes.new(text, [call]).written }
+      result = check.call(read)
+      assert_includes result, "request.scheme; nil)"
+      assert_includes result, "host: request.host"
+      assert_nil check.call(read.sub("request.scheme", "request.schemme"))
+      assert_nil check.call(read.sub("request.host", "request.hots"))
+      assert_nil check.call(read.sub("request.host", '"bad host"'))
+      assert_nil check.call(read.sub("request.host", "other.host"))
+      assert_nil check.call(read.sub("request.host", "request.host, port: :bad"))
+      assert_nil check.call(read.sub("request.scheme", "request.scheme(:wrong)"))
+    end
+  end
+
+  def test_a_local_builder_requires_its_own_keys
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      path = "app/controllers/origins_controller.rb"
+      File.write(File.join(dir, path), <<~'RUBY')
+        class OriginsController < ActionController::Base
+          class URI
+            class HTTP
+              def self.build(parts) = parts.fetch(:path)
+            end
+          end
+          def a = URI::HTTP.build(scheme: request.scheme, host: request.host)
+          def b = URI::HTTP.build(host: request.host, scheme: request.scheme)
+        end
+      RUBY
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "sig/origins.rbs"), <<~'RBS')
+        class OriginsController < ActionController::Base
+          class URI
+            class HTTP
+              def self.build: ({host: String, path: String?}) -> String?
+                            | ({userinfo: nil, host: String, port: nil, path: String?, query: nil, fragment: nil}) -> String?
+            end
+          end
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      assert_equal [7, 8], out.lines.filter_map { _1[/origins_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+
+      file = File.join(dir, path)
+      dynamic = File.read(file).sub("def self.build(parts) = parts.fetch(:path)", "def self.method_missing(name, *args) = name == :build ? args.fetch(0).fetch(:path) : super")
+      File.write(file, dynamic)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      assert_equal [7, 8], out.lines.filter_map { _1[/origins_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+    end
+  end
+
+  def test_request_parts_still_check_their_calls
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      path = "app/controllers/urls_controller.rb"
+      File.write(File.join(dir, path), <<~'RUBY')
+        class UrlsController < ActionController::Base
+          def a = URI::HTTP.build({scheme: "http", host: request.host})
+          def b = URI::HTTP.build({scheme: request.scheme, host: request.host})
+          def c = URI::HTTP.build({scheme: request.schemme, host: request.host})
+          def d = URI::HTTP.build({scheme: request.scheme, host: "bad host"})
+          def e = URI::HTTPS.build(host: request.host, scheme: request.scheme)
+          def f = URI::HTTP.build({scheme: request.scheme, host: request.hots})
+          def g = URI::HTTP.build({scheme: response.request.scheme, host: response.request.host})
+          def h = URI::HTTP.build({scheme: request.scheme, host: request.host, port: :no})
+          def i = URI::HTTP.build({scheme: request.scheme, host: request.host}).nosuch
+          def j = URI::HTTP.build({scheme: request.scheme, host: request.host, port: 80})
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      assert_equal [4, 5, 7, 9, 10, 11], out.lines.filter_map { _1[/urls_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+      assert_includes out, "schemme"
+      assert_includes out, "hots"
+    end
+  end
+
   def test_the_check_reads_them
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
