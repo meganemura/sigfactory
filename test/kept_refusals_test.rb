@@ -97,6 +97,24 @@ class KeptRefusalsTest < Minitest::Test
 
   PLANTED = ["app/probe.rb:3 Ruby::NoMethod"].freeze
 
+  def test_temporary_readings_do_not_prepare_a_second_check
+    app do |dir|
+      path = "app/probe.rb"
+      project = Sigfactory::ScarpProject.new(dir)
+      prepared = []
+      project.define_singleton_method(:lines_of_choice) do |file|
+        prepared << file.fetch("path")
+        super(file)
+      end
+      read = -> { project.diagnostics([path]).map { |row, _| [row.line, row.id] } }
+      assert_equal [[4, "Ruby::NoMethod"]], project.telling({}, in_place: { path => "\n#{RUBY}" }, &read)
+      assert_equal [[3, "Ruby::NoMethod"]], project.telling({ path => [] }, &read)
+      assert_empty prepared
+      assert_empty read.call
+      assert_equal [path], prepared
+    end
+  end
+
   def test_a_missing_method_on_a_fixed_return_needs_no_second_checker
     app do |dir|
       Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))

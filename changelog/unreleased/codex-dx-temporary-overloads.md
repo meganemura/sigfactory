@@ -1,0 +1,1 @@
+- Temporary checks of rewritten Ruby code skip preparing overload questions that would never be sent to Steep.
