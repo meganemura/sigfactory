@@ -1,0 +1,1 @@
+- When scarp reports several errors in the same scope, checking for overload choices now finds local assignments in one pass.

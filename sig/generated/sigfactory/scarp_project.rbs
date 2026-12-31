@@ -50,6 +50,8 @@ module Sigfactory
 
     @trees: Hash[String, [ untyped, Hash[untyped, untyped] ]]
 
+    @scope_writes: Hash[untyped, Hash[Symbol, Array[untyped]]]
+
     REPORT_BYTES: Integer
 
     # Only the two reads of the working copy within one comparison share

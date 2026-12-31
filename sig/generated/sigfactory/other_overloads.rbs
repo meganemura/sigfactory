@@ -116,13 +116,14 @@ module Sigfactory
     # of a block hides the name.
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
-    # : (untyped, Hash[untyped, untyped]) -> [Array[untyped], Array[untyped]]?
-    def self.writes_of: (untyped, Hash[untyped, untyped]) -> [ Array[untyped], Array[untyped] ]?
+    # @rbs scopes: Hash[untyped, Hash[Symbol, Array[untyped]]]?
+    # : (untyped, Hash[untyped, untyped], ?Hash[untyped, Hash[Symbol, Array[untyped]]]?) -> [Array[untyped], Array[untyped]]?
+    def self.writes_of: (untyped, Hash[untyped, untyped], ?Hash[untyped, Hash[Symbol, Array[untyped]]]?) -> [ Array[untyped], Array[untyped] ]?
 
     # @rbs scope: untyped
-    # @rbs name: Symbol
-    # : (untyped, Symbol) -> Array[untyped]
-    def self.writes_in: (untyped, Symbol) -> Array[untyped]
+    # @rbs name: Symbol?
+    # : (untyped, ?Symbol?) -> Array[untyped]
+    def self.writes_in: (untyped, ?Symbol?) -> Array[untyped]
 
     # @rbs arguments: untyped
     # @rbs name: Symbol
