@@ -218,6 +218,23 @@ class WideArgumentsTest < Minitest::Test
     end
   end
 
+  def test_delegation_and_grouped_store_parameters
+    facts = Shop.facts
+    model = facts.model("Customer")
+    owner = facts.namespace("Customer")
+    method = model.generated_methods.find { _1.name == "theme=" }
+    target = owner.with(name: "Palette", superclass: nil, defined_methods: [method.with(name: "opacity=")])
+    customer = model.with(accessors: %w[stamp stamp(1i) created_at(2i) typo(3i)],
+                          generated_methods: [method.with(name: "method_missing")])
+    input = facts.with(models: [customer], namespaces: [owner, target])
+    keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, customer)
+    assert_includes keys, "opacity"
+    assert_includes keys, "stamp(1i)"
+    assert_includes keys, "created_at(2i)"
+    refute_includes keys, "typo(3i)"
+    refute_includes keys, "opactiy"
+  end
+
   def test_a_parent_type_can_refer_to_a_subclass_before_and_after_construction
     facts = Shop.facts
     parent = facts.model("Customer")

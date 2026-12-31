@@ -145,10 +145,13 @@ module Sigfactory
       cache = @writers ||= {} #: Hash[String, Array[String]]
       cache[model.name] ||= begin
         answered = {} #: Hash[String, bool]
-        writer_owners(model.name, Set.new).each do |name|
+        dynamic = false
+        owners = writer_owners(model.name, Set.new)
+        owners.each do |name|
           one = @facts.namespace(name)
           record = @facts.model(name)
           methods = (one&.defined_methods || []) + (record&.generated_methods || []) + (one&.generated_methods || [])
+          dynamic = true if methods.any? { !_1.singleton && _1.name == "method_missing" }
           methods.each do |method|
             next if method.singleton || !method.name.end_with?("=")
 
@@ -162,6 +165,27 @@ module Sigfactory
           end
           # Reflection omits some store methods such as _code=.
           record&.accessors&.each { |key| answered[key] = true unless key.include?("(") || answered.key?(key) }
+        end
+        # A missing method can delegate to a non-record object. Keep
+        # the previous allowance for its possible public writers.
+        if dynamic
+          @facts.namespaces.each do |target|
+            next if @facts.model(target.name)
+
+            (target.defined_methods + target.generated_methods).each do |method|
+              key = Diagnosis.assignment_writer(method)
+              answered[key] = true if key && key.match?(/\A\w+\z/) && !answered.key?(key)
+            end
+          end
+        end
+        # Rails sends grouped parameters to the stem, not the writer
+        # with parentheses. Only retain keys already declared by a store.
+        columns = Signatures.assignments(model)
+        owners.each do |name|
+          @facts.model(name)&.accessors&.each do |key|
+            stem = key[/\A(.+)\(\d+[if]?\)\z/, 1] or next
+            answered[key] = true if columns.key?(stem) || answered[stem]
+          end
         end
         answered.filter_map { |key, valid| key if valid }
       end
