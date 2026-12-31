@@ -1942,7 +1942,14 @@ module Sigfactory
     #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
     def block_at(reported, root, parents)
       place = range_in(reported).take(2)
-      [root, *parents.keys].compact.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
+      # Only extend the search to a root block returning a call directly.
+      # A guard or another call before a final local can rule out the
+      # overload that would have given that local the expected type.
+      if root && OtherOverloads::BLOCKS.include?(root.type) && root.children[2]&.type == :send
+        return root if root.location.begin.then { [_1.line, _1.column] } == place
+      end
+
+      parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
     end
 
     # The name of a type alias, which starts with a small letter.

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/root-overload/diagnostics"
 
 # A refusal that comes only from the overload the checker took for an
 # untyped argument is not reported, and every other one is. Each test runs
@@ -325,6 +326,14 @@ class OtherOverloadsTest < Minitest::Test
         reports = project.new(dir).diagnostics.map { |found, _| [found.path.to_s, found.id] }
         assert_equal [["app/choice01.rb", "Ruby::BlockBodyTypeMismatch"], ["app/choice11.rb", "Ruby::BlockBodyTypeMismatch"]], reports.sort
       end
+
+      expected = RootOverload::STEPS.each_with_index.map do |step, i|
+        path = "app/guard#{i}.rb"
+        Probe.write(dir, path, "Basket.add { n = Basket.cost(Basket.input); #{step}; n }\n")
+        [path, "Ruby::BlockBodyTypeMismatch"]
+      end
+      reports = Sigfactory::ScarpProject.new(dir).diagnostics(expected.map(&:first))
+      assert_equal expected, reports.map { |found, _| [found.path.to_s, found.id] }.sort
     end
   end
 
