@@ -119,6 +119,8 @@ module Sigfactory
 
     @program: Prism::Node
 
+    @literal_unpack: Set[[ Integer, Integer ]]
+
     @text: String
 
     # Whether the diagnostic may stand on such a call.

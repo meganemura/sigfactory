@@ -44,6 +44,7 @@ class LiteralShapesTest < Minitest::Test
   RUBY
 
   REFUSED = <<~'RUBY'
+    ["x".unpack1("m"), [1].first.unpack1("m"), 1.unpack1("m").first]
     ["abc".unpack1("m"), "a".unpack1("m") { 2 }.upcase]
     ["abc".unpack1("m").upcase, (nil)&.unpack1("m")]
     (v = nil; ["abc".unpack1("m").upcase, v&.unpack1("m")])
@@ -104,6 +105,10 @@ class LiteralShapesTest < Minitest::Test
         number = RUNS.lines.size + at + 2
         if line.include?("unpack1")
           findings = out.lines.grep(%r{\Alib/labels\.rb:#{number}:})
+          if line.include?("[1].first")
+            assert_equal 2, findings.size, out
+            next
+          end
           assert_equal 1, findings.size, out
         end
         source = "  def m#{number - 2} = (#{line}"

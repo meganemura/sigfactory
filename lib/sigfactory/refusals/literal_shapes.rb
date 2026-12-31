@@ -120,6 +120,7 @@ module Sigfactory
     )
 
     # @rbs @text: String
+    # @rbs @literal_unpack: Set[[Integer, Integer]]
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
     # @rbs @defines: ^(String) -> bool
@@ -154,6 +155,7 @@ module Sigfactory
       @queries = queries
       @saved = saved
       @rewriting = rewriting
+      @literal_unpack = Set.new #: Set[[Integer, Integer]]
       @program = Trees.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
@@ -220,6 +222,10 @@ module Sigfactory
       behind = lines & gone.map(&:line)
       scopes = (lines - behind).map { scope_of(@program, _1) }
       gone.reject do |row|
+        # Retain the original error without changing the temporary
+        # text. A different rewrite could erase errors on nearby calls.
+        next true if row.id == "Ruby::NoMethod" && @literal_unpack.include?([row.line, row.column])
+
         scope = scope_of(@program, row.line)
         behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
@@ -290,6 +296,9 @@ module Sigfactory
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
+        if node.name == :unpack1 && text == "to_s" && (receiver = node.receiver) && NON_STRINGS.include?(receiver.class) && !custom_unpack?(node)
+          @literal_unpack << [selector.start_line, selector.start_character_column]
+        end
         found << Edit.new(width: 0, line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
       end
       # A read that comes after two saves is named by both.
@@ -353,12 +362,7 @@ module Sigfactory
     # @rbs format: String
     #: (Prism::CallNode, String) -> String?
     def unpacked(call, format)
-      if TEXTS.match?(format)
-        receiver = call.receiver
-        return if receiver && NON_STRINGS.include?(receiver.class) && !custom_unpack?(call)
-
-        return "to_s"
-      end
+      return "to_s" if TEXTS.match?(format)
 
       bytes = call.receiver
       if bytes.is_a?(Prism::LocalVariableReadNode)
