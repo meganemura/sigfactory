@@ -1102,4 +1102,68 @@ class SignaturesTest < Minitest::Test
     RBS
     assert_equal written, Sigfactory::Signatures.answering(written, {})
   end
+
+  def test_answering_skips_apart_classes_interfaces_and_other_arities
+    written = <<~RBS
+      module ::ActiveRecord
+        class Transaction
+          def blank?: () ?{ (untyped) -> untyped } -> untyped
+        end
+        module Core
+          def `==`: (untyped other) ?{ (untyped) -> untyped } -> untyped
+          def blank?: (untyped flag) -> untyped
+          def present?: () ?{ (untyped) -> untyped } -> untyped
+          def is_a?: (::Module klass) -> untyped
+          def eql?: (key: untyped) -> untyped
+        end
+      end
+      interface ::Sigfactory::_Needs_present_p
+        def present?: () -> untyped
+      end
+      class ::ActiveRecord::Transaction
+        def blank?: () -> untyped
+      end
+    RBS
+
+    assert_equal <<~RBS, Sigfactory::Signatures.answering(written, { "==" => "bool?", "blank?" => "bool", "present?" => "bool", "is_a?" => "bool", "eql?" => "bool?" }, apart: Sigfactory::EveryAnswer::APART.values, arities: Sigfactory::EveryAnswer::NAMES)
+      module ::ActiveRecord
+        class Transaction
+          def blank?: () ?{ (untyped) -> untyped } -> untyped
+        end
+        module Core
+          def `==`: (untyped other) ?{ (untyped) -> untyped } -> bool?
+          def blank?: (untyped flag) -> untyped
+          def present?: () ?{ (untyped) -> untyped } -> bool
+          def is_a?: (::Module klass) -> bool
+          def eql?: (key: untyped) -> untyped
+        end
+      end
+      interface ::Sigfactory::_Needs_present_p
+        def present?: () -> untyped
+      end
+      class ::ActiveRecord::Transaction
+        def blank?: () -> untyped
+      end
+    RBS
+  end
+
+  def test_shop_final_rbs_applies_every_value_answers_and_skips_apart
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "app/models/answering_probe.rb", "class AnsweringProbe\n  def check = [1, 2].present?.unknown\nend\n")
+
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+
+      assert_includes File.read(File.join(dir, "sig/sigfactory/array.rbs")), "def present?: () ?{ (untyped) -> untyped } -> bool\n"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/array.rbs")), "def blank?: () ?{ (untyped) -> untyped } -> bool\n"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/active_record/core.rbs")), "def `==`: (untyped comparison_object) ?{ (untyped) -> untyped } -> bool?\n"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/active_record/transaction.rbs")), "def blank?: () ?{ (untyped) -> untyped } -> untyped\n"
+
+      check_status, out, check_err = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline", "app/models/answering_probe.rb")
+      assert_equal 1, check_status, out + check_err
+      assert_includes out, "Type `bool` does not have method `unknown`", out + check_err
+    end
+  end
 end

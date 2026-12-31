@@ -5054,7 +5054,17 @@ module Sigfactory
     # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
     def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil, project: nil)
-      write_wanted(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, declared, outlines, decisions, written, project))
+      write_wanted(answered(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, declared, outlines, decisions, written, project), decisions))
+    end
+
+    # Applies EveryValue answers to generated RBS files, skipping classes held
+    # apart in EveryAnswer::APART and methods whose arity differs.
+    #: (Hash[String, String], Results::Decisions) -> Hash[String, String]
+    def answered(files, decisions)
+      answers = decisions.untyped_answers
+      return files if answers.empty?
+
+      files.transform_values { Signatures.answering(_1, answers, apart: EveryAnswer::APART.values, arities: EveryAnswer::NAMES) }
     end
 
     # The classes and modules of the app that no text hands to a library
@@ -5201,7 +5211,7 @@ module Sigfactory
     # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
     def stale_signature(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil, project: nil)
-      wanted = needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:), facts, declared, outlines, decisions, written, project).transform_keys { File.join(SIGNATURES, _1) }
+      wanted = answered(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:), facts, declared, outlines, decisions, written, project), decisions).transform_keys { File.join(SIGNATURES, _1) }
       (wanted.keys | written_signatures).sort.find do |path|
         full = File.join(@root, path)
         !File.file?(full) || File.read(full, encoding: "UTF-8") != wanted[path]
@@ -6792,7 +6802,7 @@ module Sigfactory
         current_marks.empty? ? files : files.merge(CURRENT_SIGNATURE => Signatures::HEADER + current_marks)
       end
       read = lambda do |found|
-        files = found.transform_values { Signatures.answering(Signatures.finding_nil(Signatures.unmarked(_1)), alike) }
+        files = found.transform_values { Signatures.answering(Signatures.finding_nil(Signatures.unmarked(_1)), alike, apart: EveryAnswer::APART.values, arities: EveryAnswer::NAMES) }
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
         files = files.merge(RUBY_SIGNATURE => Signatures::HEADER + RubySignatures::SIGNATURE)
         files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
@@ -7455,7 +7465,7 @@ module Sigfactory
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
       # Compare the same final decisions on cold runs and cache hits.
       observe_core(decisions.variables, decisions.methods, texts) { [facts, seen ? seen.fetch(2) : []] }
-      marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
+      marked = write_wanted(answered(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project), decisions))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }

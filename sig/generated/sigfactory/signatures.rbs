@@ -4625,11 +4625,14 @@ module Sigfactory
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever
     # body answers there was read for the answer, a library's as the app's.
-    # Only the rounds read it, as they do for a value with no type.
+    # Classes held apart in EveryAnswer::APART, interfaces, and methods whose
+    # arity differs from what EveryAnswer checks stay untyped.
     # @rbs text: String
     # @rbs answers: Hash[String, String]
-    # : (String, Hash[String, String]) -> String
-    def self.answering: (String, Hash[String, String]) -> String
+    # @rbs apart: Array[Regexp]
+    # @rbs arities: Hash[String, Integer]
+    # : (String, Hash[String, String], ?apart: Array[Regexp], ?arities: Hash[String, Integer]) -> String
+    def self.answering: (String, Hash[String, String], ?apart: Array[Regexp], ?arities: Hash[String, Integer]) -> String
 
     # The model and the name of each reader that has_rich_text made.
     # @rbs facts: Facts

@@ -8831,15 +8831,49 @@ module Sigfactory
     # The text of a signature file with what every value gives by a name
     # (EveryValue) on each method of the name that has no type. Whichever
     # body answers there was read for the answer, a library's as the app's.
-    # Only the rounds read it, as they do for a value with no type.
+    # Classes held apart in EveryAnswer::APART, interfaces, and methods whose
+    # arity differs from what EveryAnswer checks stay untyped.
     # @rbs text: String
     # @rbs answers: Hash[String, String]
-    #: (String, Hash[String, String]) -> String
-    def self.answering(text, answers)
+    # @rbs apart: Array[Regexp]
+    # @rbs arities: Hash[String, Integer]
+    #: (String, Hash[String, String], ?apart: Array[Regexp], ?arities: Hash[String, Integer]) -> String
+    def self.answering(text, answers, apart: [], arities: {})
       return text if answers.empty?
 
       names = Regexp.union(answers.keys).source
-      text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: .*[)}] -> )untyped$/) { "#{$1}#{answers.fetch($2.to_s)}" }
+      line_re = /^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: \(([^()]*)\)(?: \?\{ \([^()]*\) -> untyped \})? -> )untyped$/
+      return text.gsub(line_re) { "#{$1}#{answers.fetch($2.to_s)}" } if apart.empty? && arities.empty?
+
+      stack = [] #: Array[[Integer, String, bool]]
+      text.lines.map do |line|
+        indent = line[/\A */].to_s.size
+        if (match = line.match(/^\s*(class|module|interface)\s+([A-Za-z0-9_:]+)/))
+          stack.pop while (top = stack.last) && top[0] >= indent
+          stack << [indent, match[2].to_s.delete_prefix("::"), match[1] == "interface"]
+          next line
+        end
+        if line.match?(/^\s*end\b/)
+          stack.pop while (top = stack.last) && top[0] >= indent
+          next line
+        end
+        owner = stack.map { _1[1] }.join("::")
+        next line if stack.any? { _1[2] } || apart.any? { _1.match?(owner) }
+
+        line.sub(line_re) do
+          prefix = Regexp.last_match(1).to_s
+          name = Regexp.last_match(2).to_s
+          params = Regexp.last_match(3).to_s.strip
+          expected = arities[name]
+          if expected == 0 && !params.empty?
+            "#{prefix}untyped"
+          elsif expected == 1 && (params.empty? || params.include?(",") || params.include?("*") || params.include?("?") || params.match?(/(?<!:):(?!:)/))
+            "#{prefix}untyped"
+          else
+            "#{prefix}#{answers.fetch(name)}"
+          end
+        end
+      end.join
     end
 
     # The model and the name of each reader that has_rich_text made.

@@ -2077,6 +2077,11 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
     def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
 
+    # Applies EveryValue answers to generated RBS files, skipping classes held
+    # apart in EveryAnswer::APART and methods whose arity differs.
+    # : (Hash[String, String], Results::Decisions) -> Hash[String, String]
+    def answered: (Hash[String, String], Results::Decisions) -> Hash[String, String]
+
     # The classes and modules of the app that no text hands to a library
     # (UnsharedObjects), by name and whether the methods are the class's own.
     # @rbs writer: Signatures::Writer
