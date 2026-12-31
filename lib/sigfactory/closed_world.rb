@@ -143,7 +143,9 @@ module Sigfactory
               receiver = call.receiver
               block = call.block
               local = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-              args = call.arguments&.arguments || []
+              args = (call.arguments&.arguments || []).flat_map do |arg|
+                arg.is_a?(Prism::SplatNode) && (list = arg.expression).is_a?(Prism::ArrayNode) ? list.elements : [arg]
+              end
               argument = if local && call.name == helper.name
                            args[index]
                          elsif local && SENDS.include?(call.name) && Outline.spelled(args.first) == helper.name.to_s
