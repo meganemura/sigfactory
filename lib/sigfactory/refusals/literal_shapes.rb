@@ -381,6 +381,21 @@ module Sigfactory
       "bytesize" if size && asked.one? && count.is_a?(Prism::IntegerNode) && count.value >= size
     end
 
+    # Class hooks and autoload can leave before a definition is reached.
+    # A reflective call uses decoded names, not their source spellings.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.loading_hook?(node)
+      name = case node
+             when Prism::CallNode, Prism::DefNode, Prism::ConstantReadNode then node.name.to_s
+             when Prism::ConstantPathNode then node.name.to_s
+             when Prism::SymbolNode, Prism::StringNode then node.unescaped
+             end
+      return true if name && %w[TracePoint set_trace_func const_get const_added autoload ObjectSpace eval].include?(name)
+
+      node.compact_child_nodes.any? { loading_hook?(_1) }
+    end
+
     # Only cross literal inputs and simple operations on them.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool

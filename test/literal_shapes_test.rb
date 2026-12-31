@@ -187,6 +187,15 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_class_loading_uses_decoded_names
+    ['Object.public_send("auto\x6coad", :Native, "gate")',
+     'Object.send(:"auto\x6coad", :Native, "gate")',
+     'Object.method("auto\x6coad").call(:Native, "gate")'].each do |text|
+      assert Sigfactory::LiteralShapes.loading_hook?(Prism.parse(text).value)
+    end
+    refute Sigfactory::LiteralShapes.loading_hook?(Prism.parse("# eval").value)
+  end
+
   def test_class_loading_can_stop_before_the_body
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)

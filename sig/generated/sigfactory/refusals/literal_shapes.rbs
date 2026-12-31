@@ -218,6 +218,12 @@ module Sigfactory
     # : (Prism::CallNode, String) -> String?
     def unpacked: (Prism::CallNode, String) -> String?
 
+    # Class hooks and autoload can leave before a definition is reached.
+    # A reflective call uses decoded names, not their source spellings.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.loading_hook?: (Prism::Node) -> bool
+
     # Only cross literal inputs and simple operations on them.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
