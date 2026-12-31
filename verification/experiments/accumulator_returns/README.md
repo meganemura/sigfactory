@@ -35,6 +35,9 @@ cannot be assigned back to the basket. Elements have fixed validity and
 the method can stop early. This excludes mutations inside shared elements.
 
 All 32,768 length-five Ruby plans agree with this two-Boolean prediction.
+Negative controls check a shared inner array after a shallow copy, a dup
+that returns its receiver and a clear that leaves the array unchanged.
+The prediction requires standard operations on flat arrays.
 Ignoring indirect writes predicts valid contents incorrectly in 1,260
 plans and rejects valid contents in 472. These are synthetic comparisons
 with a deliberately restricted baseline.

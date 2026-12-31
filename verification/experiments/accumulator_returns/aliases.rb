@@ -50,3 +50,18 @@ cases = unsafe = missed = 0
   cases += 1
 end
 puts "cases=#{cases} false_safe=#{unsafe} false_alarm=#{missed}"
+
+# Boundaries of the model. Sharing can survive a shallow copy at depth two.
+nested = [["pear"]]
+nested.dup.first << 2
+raise unless nested.first.last == 2
+
+# A method name alone does not establish the effect of a standard operation.
+basket = ["pear"]
+def basket.dup = self
+def basket.clear = self
+basket.dup << 2
+raise unless basket.last == 2
+
+basket.clear
+raise unless basket.last == 2
