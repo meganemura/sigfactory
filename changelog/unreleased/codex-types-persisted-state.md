@@ -1,0 +1,1 @@
+- `persisted?` keeps its boolean type only when the record flags and their negation are checked. A value supplied by the app can override `!` and return a different type.
