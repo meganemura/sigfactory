@@ -269,7 +269,7 @@ module Sigfactory
         end
       )
       2
-    rescue Project::LibraryConflict => e
+    rescue Project::LibraryConflict, ScarpProject::UnknownFlag => e
       @err.puts "sigfactory: #{e.message}"
       2
     rescue ScarpProject::Failed => e
@@ -857,11 +857,13 @@ module Sigfactory
       # Read first, so a shelf that cannot be read stops sigfactory before
       # the type check.
       shelf = (@workspace.baseline if baseline)
+      # Reject a misspelled flag before prepare writes the signatures.
+      extensions = ScarpProject.extensions if ENV.key?("SIGFACTORY_SCARP_FLAGS") && ScarpProject.available?
       prepared = prepare(frozen: frozen) or return 2
       project, facts, denied, unsaved = prepared
       # The signatures are written, and the rest only reports.
       project.extended
-      if (decisions = @decisions) && project.is_a?(ScarpProject) && ScarpProject.extensions.include?(ScarpProject::UNTYPED_ANSWERS)
+      if (decisions = @decisions) && project.is_a?(ScarpProject) && extensions&.include?(ScarpProject::UNTYPED_ANSWERS)
         project.untyped_answers(decisions.untyped_answers)
       end
       unless project.reads?(SIGNATURE)

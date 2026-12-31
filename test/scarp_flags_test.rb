@@ -95,6 +95,40 @@ class ScarpFlagsTest < Minitest::Test
       error = assert_raises(ArgumentError) { Project.extensions("--split-arguments,--narrow-ivars") }
       assert_equal "SIGFACTORY_SCARP_FLAGS names --narrow-ivars, which this scarp does not know; it knows --split-arguments", error.message
       assert_raises(ArgumentError) { Project.extensions("--split-argument") }
+      error = assert_raises(Project::UnknownFlag) { Project.extensions("--bad\nflag") }
+      refute_includes error.message, "\n"
+      bad = "--split-arguments,--bad\xFF"
+      error = assert_raises(Project::UnknownFlag) { Project.extensions(bad) }
+      assert_includes error.message, '"--bad\xFF"'
+    end
+  end
+
+  def test_check_reports_an_unknown_flag_without_a_backtrace
+    skip "scarp is not installed" unless Project.available?
+
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "desk.gemspec", "")
+      Probe.write(dir, "lib/desk.rb", "class Desk; end\n")
+      Probe.write(dir, "Steepfile", "target :lib do\n  check \"lib\"\nend\n")
+      before = ENV["SIGFACTORY_SCARP_FLAGS"]
+      begin
+        ENV["SIGFACTORY_SCARP_FLAGS"] = "--split-argument"
+        status, out, err = Shop.sigfactory(dir, "check", "--json", "--no-baseline")
+        assert_equal 2, status, err
+        assert_empty out
+        refute_path_exists File.join(dir, Sigfactory::Workspace::SIGNATURES)
+        refute_path_exists File.join(dir, Sigfactory::Workspace::RESULTS)
+        assert_match(/\Asigfactory: SIGFACTORY_SCARP_FLAGS names --split-argument, .*\n\z/, err)
+
+        ENV["SIGFACTORY_SCARP_FLAGS"] = "--bad\xFF".b
+        status, out, err = Shop.sigfactory(dir, "check", "--frozen", "--json", "--no-baseline")
+        assert_equal 2, status, err
+        assert_empty out
+        assert_includes err, '"--bad\xFF"'
+        assert_equal 1, err.lines.size
+      ensure
+        ENV["SIGFACTORY_SCARP_FLAGS"] = before
+      end
     end
   end
 

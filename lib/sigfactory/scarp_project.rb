@@ -74,6 +74,9 @@ module Sigfactory
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError; end
 
+    # The user asked for an extension outside the supported set.
+    class UnknownFlag < ArgumentError; end
+
     # The installed scarp binary does not support a flag sigfactory asked for.
     class Unsupported < StandardError; end
 
@@ -175,15 +178,17 @@ module Sigfactory
     # @rbs value: String?
     #: (?String?) -> Array[String]
     def self.extensions(value = ENV["SIGFACTORY_SCARP_FLAGS"])
-      asked = value.to_s.split(",")
+      # Flag names are ASCII. A malformed byte in the environment must not
+      # make String#split raise before the CLI can report the bad name.
+      asked = value.to_s.b.split(",")
       return [] if asked.empty?
 
       usage = flags
       known = EXTENSIONS.select { usage.include?(_1) }
       return known if asked == ["all"]
 
-      unknown = asked - known
-      raise ArgumentError, "SIGFACTORY_SCARP_FLAGS names #{unknown.join(", ")}, which this scarp does not know; it knows #{known.empty? ? "none" : known.join(", ")}" unless unknown.empty?
+      unknown = (asked - known).map { !_1.ascii_only? || _1.match?(/[[:cntrl:]]/) ? _1.dump : _1 }
+      raise UnknownFlag, "SIGFACTORY_SCARP_FLAGS names #{unknown.join(", ")}, which this scarp does not know; it knows #{known.empty? ? "none" : known.join(", ")}" unless unknown.empty?
 
       asked
     end

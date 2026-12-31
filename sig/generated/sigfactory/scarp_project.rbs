@@ -72,6 +72,10 @@ module Sigfactory
     class Failed < StandardError
     end
 
+    # The user asked for an extension outside the supported set.
+    class UnknownFlag < ArgumentError
+    end
+
     # The installed scarp binary does not support a flag sigfactory asked for.
     class Unsupported < StandardError
     end
