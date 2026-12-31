@@ -145,6 +145,7 @@ module Sigfactory
       cache = @writers ||= {} #: Hash[String, Array[String]]
       cache[model.name] ||= begin
         answered = {} #: Hash[String, bool]
+        stems = Set.new #: Set[String]
         dynamic = false
         owners = writer_owners(model.name, Set.new)
         owners.each do |name|
@@ -152,7 +153,8 @@ module Sigfactory
           record = @facts.model(name)
           methods = (one&.defined_methods || []) + (record&.generated_methods || []) + (one&.generated_methods || [])
           dynamic = true if methods.any? do |method|
-            !method.singleton && %w[method_missing attribute_writer_missing assign_attributes attributes= _assign_attributes
+            %w[initialize new create create! update update! public_send send __send__ respond_to? respond_to_missing?
+                                     method_missing attribute_writer_missing assign_attributes attributes= _assign_attributes
                                      _assign_attribute assign_nested_parameter_attributes assign_multiparameter_attributes
                                      sanitize_for_mass_assignment].include?(method.name)
           end
@@ -160,6 +162,7 @@ module Sigfactory
             next if method.singleton || !method.name.end_with?("=")
 
             key = method.name.delete_suffix("=")
+            stems << key
             # A module's methods do not establish that the receiver
             # kept them. Do not extend the inherited set beyond plain
             # names without a setter recorded on the model itself.
@@ -198,7 +201,7 @@ module Sigfactory
             next unless key.include?("(")
 
             stem = key.partition("(").first
-            answered[key] = true if columns.key?(stem) || answered.key?(stem)
+            answered[key] = true if columns.key?(stem) || stems.include?(stem) || answered.key?(stem)
           end
         end
         answered.filter_map { |key, valid| key if valid }

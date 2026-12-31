@@ -236,8 +236,12 @@ class WideArgumentsTest < Minitest::Test
     refute_includes Sigfactory::WideArguments.new(input.with(models: [plain])) { "" }.send(:writers, plain), "typo(3i)"
     hook = plain.with(generated_methods: plain.generated_methods + [method.with(name: "attribute_writer_missing")])
     assert_includes Sigfactory::WideArguments.new(input.with(models: [hook])) { "" }.send(:writers, hook), "opacity"
+    mixed = plain.with(accessors: ["été(1i)"])
+    mixin = target.with(defined_methods: [method.with(name: "été=")])
+    merged = input.with(models: [mixed], namespaces: [owner.with(includes: ["Palette"]), mixin])
+    assert_includes Sigfactory::WideArguments.new(merged) { "" }.send(:writers, mixed), "été(1i)"
     private_key = method.with(name: "été=", visibility: "private")
-    %w[_assign_attribute attribute_writer_missing].each do |name|
+    %w[_assign_attribute attribute_writer_missing initialize public_send].each do |name|
       custom = plain.with(accessors: ["été"], generated_methods: [private_key, method.with(name:)])
       assert_includes Sigfactory::WideArguments.new(input.with(models: [custom])) { "" }.send(:writers, custom), "été"
     end
