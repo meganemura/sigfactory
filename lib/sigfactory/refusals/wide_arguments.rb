@@ -165,11 +165,14 @@ module Sigfactory
       one = @facts.namespace(name) or return [name]
       # Ruby adds each later include ahead of earlier ones without
       # moving ancestors already in the chain.
+      # A prepend can insert a module ahead of the class even when
+      # that module was included behind it.
+      prepended = seen.dup
       parent = one.superclass
       after = parent ? writer_owners(parent, seen) : [] #: Array[String]
       one.includes.each { |mod| after.unshift(*writer_owners(mod, seen)) }
       after.unshift(name)
-      one.prepends.each { |mod| after.unshift(*writer_owners(mod, seen)) }
+      one.prepends.each { |mod| after.unshift(*writer_owners(mod, prepended)) }
       after
     end
 
@@ -206,6 +209,20 @@ module Sigfactory
       shown = shown([*path, *[(_ = node).arguments, written]], node)
       return same if shown.shared
 
+      # A constructor may dispatch to a subclass named in an attribute.
+      # The inheritance column need not be called type.
+      if %w[new build create create!].include?(call.method) && (base = Diagnosis.receiver_of(call.receiver, @facts)&.first)
+        shown.keys.each do |key, item|
+          next unless base.attributes.any? { _1.name == key }
+
+          item.names.each do |name|
+            child = @facts.model(name)
+            next unless child && child.table == base.table && kin?(name, base.name)
+
+            writers(child).each { |writer| taken[writer] ||= "untyped" if writer.match?(/\A\w+\z/) }
+          end
+        end
+      end
       wrong = shown.keys.select { |name, one| (accepted = taken[name]).nil? || !holds?(one, accepted) }
       return if wrong.empty? && fits?(shown, value, taken)
       return same if wrong.empty? && shown.keys.size > 1

@@ -205,7 +205,7 @@ class WideArgumentsTest < Minitest::Test
     tile = owner.with(includes: %w[Matte Gloss])
     diamond = facts.with(models: [store], namespaces: [tile, paint, matte, gloss])
     refute_includes Sigfactory::WideArguments.new(diamond) { "" }.send(:writers, store), "tint"
-    [owner, owner.with(includes: ["Receipt"]), owner.with(prepends: ["Receipt"])].each do |receiver|
+    [owner, owner.with(includes: ["Receipt"]), owner.with(prepends: ["Receipt"]), owner.with(includes: ["Receipt"], prepends: ["Receipt"])].each do |receiver|
       input = facts.with(models: [store, store.with(name: "Child")], namespaces: [receiver, other, child])
       keys = Sigfactory::WideArguments.new(input) { "" }.send(:writers, store)
       assert_includes keys, "_flag"
@@ -215,6 +215,27 @@ class WideArgumentsTest < Minitest::Test
       changed = input.with(namespaces: [overridden, other, child])
       effective = Sigfactory::WideArguments.new(changed) { "" }.send(:writers, store)
       assert_equal !receiver.prepends.empty?, effective.include?("tint")
+    end
+  end
+
+  def test_a_constructor_can_select_a_subclass_by_an_attribute
+    facts = Shop.facts
+    parent = facts.model("Customer")
+    writer = parent.generated_methods.find { _1.name == "theme=" }.with(name: "hue=")
+    child = parent.with(name: "Member", generated_methods: [writer])
+    namespace = facts.namespace("Customer")
+    input = facts.with(models: [parent, child], namespaces: [namespace, namespace.with(name: "Member", superclass: "Customer")])
+    ['name: "Member", ', 'name: "Customer", ', ''].each do |prefix|
+      text = "attrs = { #{prefix}hue: 'red' }\nCustomer.new(attrs)\n"
+      argument = Sigfactory::Argument.new(nil, nil, "::Hash[::Symbol, ::String]", [2, 13], [2, 13], [])
+      call = Sigfactory::Call.new("new", "singleton(::Customer)", [argument])
+      row = Sigfactory::Diagnostic.new("app/x.rb", 2, 9, "error", "Ruby::UnresolvedOverloading", "refused", nil, nil, nil, nil, nil)
+      kept = Sigfactory::WideArguments.new(input) { text }.settle(row, call)
+      if prefix.include?("Member")
+        assert_nil kept
+      else
+        assert_equal "hue", Sigfactory::Diagnosis.rewrite(*kept, input).name
+      end
     end
   end
 
