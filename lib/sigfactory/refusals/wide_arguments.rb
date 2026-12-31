@@ -120,11 +120,11 @@ module Sigfactory
         writers(model).each { names[_1] ||= "untyped" }
         # A record typed as its parent can already be an instance of
         # a subclass, or Rails can select one from a scope or default.
-        # Preserve the previous allowance for plain descendant keys.
+        # Preserve the previous allowance for plain descendant keys and store accessors.
         @facts.models.each do |child|
           next if child.name == model.name || !kin?(child.name, model.name)
 
-          writers(child).each { |writer| names[writer] ||= "untyped" if writer.match?(/\A\w+\z/) }
+          writers(child).each { |writer| names[writer] ||= "untyped" if writer.match?(/\A\w+\z/) || child.accessors.include?(writer) }
         end
         names
       when :column_values then Signatures.column_values(model, @facts)

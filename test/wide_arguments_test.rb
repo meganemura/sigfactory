@@ -222,7 +222,7 @@ class WideArgumentsTest < Minitest::Test
     facts = Shop.facts
     parent = facts.model("Customer")
     writer = parent.generated_methods.find { _1.name == "theme=" }.with(name: "hue=")
-    child = parent.with(name: "Member", generated_methods: [writer])
+    child = parent.with(name: "Member", generated_methods: [writer], accessors: ["été", "two-factor"])
     namespace = facts.namespace("Customer")
     input = facts.with(models: [parent, child], namespaces: [namespace, namespace.with(name: "Member", superclass: "Customer")])
     ['name: "Member", ', 'name: "Mem" + "ber", ', ''].each do |prefix|
@@ -231,6 +231,10 @@ class WideArgumentsTest < Minitest::Test
       call = Sigfactory::Call.new("new", "singleton(::Customer)", [argument])
       row = Sigfactory::Diagnostic.new("app/x.rb", 2, 9, "error", "Ruby::UnresolvedOverloading", "refused", nil, nil, nil, nil, nil)
       assert_nil Sigfactory::WideArguments.new(input) { text }.settle(row, call)
+      %w[été two-factor].each do |key|
+        store = text.sub("hue:", "#{key.inspect}:")
+        assert_nil Sigfactory::WideArguments.new(input) { store }.settle(row, call)
+      end
 
       update = text.sub("Customer.new", "item.update!")
       record = call.with(method: "update!", receiver: "::Customer")
