@@ -57,8 +57,13 @@ applying all eleven assumptions to that file alone reduces havoc sites
 from 515 to 504. Other files retain their original treatment.
 
 The last column counts non-null type sets in the internal checker.
-The experiment neither validates those eight types against runtime
-values nor measures changes to shipped signatures.
+The measurement checks all eight predictions against 19 synthetic
+invocations of the original CLI methods. The harness uses an allocated
+CLI with in-memory output and workspace, empty diagnostics, and simple
+project, row and claim doubles. It exercises only the non-Rails branches
+of allow. The baseline stays in memory. Each observed return class must
+match the expected class and belong to its inferred type set. These
+samples do not prove coverage of all inputs or measure shipped signatures.
 
 Run from the repository root
 

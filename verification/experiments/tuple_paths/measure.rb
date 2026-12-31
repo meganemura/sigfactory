@@ -77,3 +77,17 @@ others = paths.map { |file| File.read(file) }
   program = t.translate_files([source, *others])
   puts "files #{paths.size + 1} enabled #{enabled} havoc #{program.havocs.size}"
 end
+
+require_relative "runtime"
+
+final = rows.find { |row| row.fetch("id") == "3" }
+predictions = {}
+final.fetch("results").each do |result|
+  next unless result.fetch("klass") == "Sigfactory::CLI" && result.fetch("types")
+
+  name = result.fetch("method")
+  raise if predictions.key?(name)
+
+  predictions[name] = result.fetch("types")
+end
+check_samples(predictions)
