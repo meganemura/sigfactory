@@ -360,6 +360,34 @@ class EveryValueTest < Minitest::Test
     assert_equal files, Sigfactory::Signatures.answering_files(files, { "==" => "bool?" })
   end
 
+  def test_answering_keeps_other_arities_and_multi_overloads_untyped
+    text = <<~RBS
+      class ::ProbeBox
+        def present?: () -> untyped
+        def present?: (untyped tag) -> untyped
+        def blank?: (tag: untyped) -> untyped
+        def self.nil?: (untyped tag) -> untyped
+        def eql?: (untyped other) -> untyped
+        def eql?: (untyped a, untyped b) -> untyped
+        def ==: () -> untyped | (untyped other) -> untyped
+      end
+    RBS
+
+    rewritten = Sigfactory::Signatures.answering(text, { "present?" => "bool", "blank?" => "bool", "nil?" => "bool", "eql?" => "bool", "==" => "bool" })
+
+    assert_equal <<~RBS, rewritten
+      class ::ProbeBox
+        def present?: () -> bool
+        def present?: (untyped tag) -> untyped
+        def blank?: (tag: untyped) -> untyped
+        def self.nil?: (untyped tag) -> untyped
+        def eql?: (untyped other) -> bool
+        def eql?: (untyped a, untyped b) -> untyped
+        def ==: () -> untyped | (untyped other) -> untyped
+      end
+    RBS
+  end
+
   private
 
   def answer(gives, held: nil, apart: [], leans: [], bare: []) = Sigfactory::Facts::EveryAnswer.new(gives: gives, held: held, apart: apart, leans: leans, bare: bare)

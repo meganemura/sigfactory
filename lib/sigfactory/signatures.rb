@@ -8838,7 +8838,17 @@ module Sigfactory
       return text if answers.empty?
 
       names = Regexp.union(answers.keys).source
-      text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: .*[)}] -> )untyped$/) { "#{$1}#{answers.fetch($2.to_s)}" }
+      text.gsub(/^(\s*(?:%a\{[^}]*\}\s+)*def (?:self\??\.)?`?(#{names})`?: )(\([^)]*\))((?: \?\{[^}]*\})? -> )untyped$/) do |whole|
+        name = $2.to_s
+        params = $3.to_s
+        case EveryAnswer::NAMES[name]
+        when 0 then params == "()" ? "#{$1}#{params}#{$4}#{answers.fetch(name)}" : whole
+        when 1
+          single = params != "()" && !params.include?(",") && !params.include?("*") && !params.include?("?") && !params.match?(/(?<!:):(?!:)/)
+          single ? "#{$1}#{params}#{$4}#{answers.fetch(name)}" : whole
+        else whole
+        end
+      end
     end
 
     # Applies `answering` to every generated file except `_needs.rbs`,
