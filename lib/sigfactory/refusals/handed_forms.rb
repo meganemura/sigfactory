@@ -46,7 +46,7 @@ module Sigfactory
       return [] if given.size != 1 || only.nil?
       return listed(call, only) if CONDITIONS.include?(call.name) && !defines.call(call.name.to_s)
 
-      call.name == :build && WEB.include?(call.receiver&.slice) ? parts(only) : []
+      call.name == :build && WEB.include?(call.receiver&.slice) ? parts(only, defines) : []
     end
 
     # The brackets of a list that starts with a text, or with a value that the
@@ -84,8 +84,8 @@ module Sigfactory
     # The parts that the hash leaves out, each written as nil, one of them in
     # the place of the scheme, which the signature does not know.
     # @rbs hash: Prism::Node
-    #: (Prism::Node) -> Array[FilteredLists::place]
-    def self.parts(hash)
+    #: (Prism::Node, ^(String) -> bool) -> Array[FilteredLists::place]
+    def self.parts(hash, defines)
       return [] unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
 
       named = hash.elements.to_h do |pair|
@@ -103,6 +103,8 @@ module Sigfactory
         if scheme.value.is_a?(Prism::StringNode)
           found << FilteredLists.over(scheme.location, "#{first}: nil")
         else
+          return [] if defines.call("build")
+
           # HTTP takes its scheme from the class. Keep the expression so
           # the checker still sees the calls that supply it.
           host = named["host"]

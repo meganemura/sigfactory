@@ -96,6 +96,38 @@ class HandedFormsTest < Minitest::Test
     end
   end
 
+  def test_a_local_builder_requires_its_own_keys
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      path = "app/controllers/origins_controller.rb"
+      File.write(File.join(dir, path), <<~'RUBY')
+        class OriginsController < ActionController::Base
+          class URI
+            class HTTP
+              def self.build(parts) = parts.fetch(:path)
+            end
+          end
+          def a = URI::HTTP.build(scheme: request.scheme, host: request.host)
+          def b = URI::HTTP.build(host: request.host, scheme: request.scheme)
+        end
+      RUBY
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "sig/origins.rbs"), <<~'RBS')
+        class OriginsController < ActionController::Base
+          class URI
+            class HTTP
+              def self.build: ({host: String, path: String?}) -> String?
+                            | ({userinfo: nil, host: String, port: nil, path: String?, query: nil, fragment: nil}) -> String?
+            end
+          end
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      assert_equal [7, 8], out.lines.filter_map { _1[/origins_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+    end
+  end
+
   def test_request_parts_still_check_their_calls
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

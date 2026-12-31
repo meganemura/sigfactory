@@ -51,8 +51,8 @@ module Sigfactory
     # The parts that the hash leaves out, each written as nil, one of them in
     # the place of the scheme, which the signature does not know.
     # @rbs hash: Prism::Node
-    # : (Prism::Node) -> Array[FilteredLists::place]
-    def self.parts: (Prism::Node) -> Array[FilteredLists::place]
+    # : (Prism::Node, ^(String) -> bool) -> Array[FilteredLists::place]
+    def self.parts: (Prism::Node, ^(String) -> bool) -> Array[FilteredLists::place]
 
     # The scheme and host read from the same object.
     # : (Prism::Node, Prism::Node) -> bool
