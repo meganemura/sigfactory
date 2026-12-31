@@ -76,3 +76,33 @@ CASES << ["one-swap", compact, expression]
   CASES << ["one-swap-#{lookup}", handle, expression]
   CASES << ["rebound-#{lookup}", handle.sub("HANDLE.call(x)", "HANDLE.unbind.bind_call(Q, x)"), expression]
 end
+
+# The two arguments can name attributes without changing how a lookup
+# reaches the evaluator. Keep the original method maker in that case.
+%i[method public_method instance_method public_instance_method].each do |kind|
+  unbound = kind.to_s.include?("instance")
+  text = <<~RUBY
+    class Q
+      def get = "s"
+    end
+    class Bridge
+      class << self
+        alias c attr_reader
+        def swap; singleton_class.alias_method(:c, :class_eval); end
+      end
+      c(:#{kind}, :attr_writer)
+      HANDLE = #{kind}(:#{unbound ? :instance_eval : :class_eval})
+    end
+    def fire(x); Bridge::HANDLE.#{unbound ? 'bind_call(Bridge.new, x)' : 'call(x)'}; end
+  RUBY
+  CASES << ["attributes-#{kind}", text, expression]
+  CASES << ["strings-#{kind}", text.sub("c(:#{kind}, :attr_writer)", %Q[c("#{kind}", "attr_writer")]), expression]
+end
+
+reader = CASES.find { _1.first == "attributes-method" }.fetch(1)
+%i[class_eval send attr_reader].each do |other|
+  CASES << ["other-#{other}", reader.sub(":attr_writer", ":#{other}"), expression]
+end
+CASES << ["before-readers", reader.sub("  c(:method, :attr_writer)\n  HANDLE = method(:class_eval)", "  HANDLE = method(:class_eval)\n  c(:method, :attr_writer)"), expression]
+CASES << ["bound-again", reader.sub("HANDLE.call(x)", "HANDLE.unbind.bind_call(Q, x)"), expression]
+CASES << ["copy-cycle", reader.sub("def swap;", "def swap; singleton_class.alias_method(:c, :c);"), expression]

@@ -3363,7 +3363,12 @@ end
               elsif first == :instance_method || first == :public_instance_method
                 owners = nil
               elsif arguments.size == 2 || (arguments.size == 3 && first == :alias_method)
-                @pairs << [names(arguments[-2], scope), names(arguments.last, scope), place(node)]
+                # A possible copy cannot displace the original meaning
+                # of an existing runner such as method or send.
+                target = Redefined.literal_name(arguments[-2])
+                if target && !Redefined.runs?(target.to_s) && !@code.include?(target) && target != Redefined::WILD
+                  @pairs << [[target.to_s], names(arguments.last, scope), place(node)]
+                end
               end
             end
             add(node, scope, owners, nil, nil, aliased ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
