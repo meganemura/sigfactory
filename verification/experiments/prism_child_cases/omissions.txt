@@ -1,0 +1,72 @@
+BEGIN {}
+END {}
+class << shop
+end
+module Empty
+end
+class EmptyShop
+  def self.closed
+  end
+  def check(first, *rest, last, **, &)
+    forward(**, &)
+    yield
+    super() {}
+    super {}
+    return
+  end
+end
+while ready
+end
+until empty
+end
+for item in items
+end
+loop { next 1 }
+loop { break 2 }
+unless closed
+else
+end
+if paid
+else
+end
+case
+when paid
+end
+case order
+in Shop[*, :label, *]
+in Shop[*, last]
+in Shop[**rest]
+else
+end
+item in {}
+item in [*]
+begin
+rescue Error => error
+rescue
+else
+ensure
+end
+(..limit)
+(start..)
+if ..done
+end
+if (started..)
+end
+()
+-> {}
+"empty #{}"
+each {}
+each { || }
+(first, *items, last), rest = cart
+start, *middle, finish = list
+::TOTAL, local = values
+{}
+::Shop
+class Depot
+end
+*, final = rows
+(*, item), = values
+cart[], buyer = values
+cart[] &&= x
+cart[] ||= x
+cart[] += 1

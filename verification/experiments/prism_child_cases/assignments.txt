@@ -1,0 +1,57 @@
+# shareable_constant_value: literal
+BEGIN { setup }
+END { finish }
+alias $basket $cart
+alias buy order
+undef cancel
+class << Shop
+  @@cart = @@sale
+  @@cart ||= []
+  @@cart &&= []
+  @@cart += []
+  def pay(**nil)
+    begin
+      run
+    rescue
+      retry
+    end
+  end
+end
+$cart = 1
+$cart += 2
+$cart ||= 3
+$cart &&= 4
+PRICE = 1r
+TAX ||= 2i
+TAX &&= 2
+TAX += 1
+Shop::TOTAL = 3
+Shop::TOTAL ||= 3
+Shop::TOTAL &&= 1
+Shop::TOTAL += 1
+PRICE, Shop::TOTAL, $cart, @@cart, shop.total = *items
+shop.total &&= 5
+shop[0] &&= 5
+"cart #@cart"
+`shop`
+`shop #{name}`
+for item in items
+  redo if first..last
+  sell if /sale/
+  buy if /#{name}/
+end
+items.each { it.price }
+payment rescue nil
+__ENCODING__
+/(?<label>sale)/ =~ name
+key = 0
+case item
+in [^key, ^(key + 1), :new | :old => stage]
+  stage
+in [*, :shop, *]
+  item
+in {product:, **rest}
+  rest
+end
+item in [_, _]
+item => [a,b]
