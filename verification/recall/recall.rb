@@ -81,7 +81,10 @@ module Recall
   def failed(text)
     minitest = text.scan(/^(Error|Failure):\n(\S[^\n]*):\n(.*?)(?=^(?:Error|Failure):$|^bin\/rails |\z)/m).to_h do |kind, name, detail|
       # Only failures append a location. An error can end in a similar test label.
-      name = name.sub(/ \[[^\]\n]+:\d+\]\z/, "") if kind == "Failure"
+      if kind == "Failure"
+        test, _, location = name.rpartition(" [")
+        name = test if !test.empty? && location.match?(/:\d+\]\z/)
+      end
       [name, detail]
     end
     minitest.merge(text.scan(/^ {2}\d+\) ([^\n]+)\n(.*?)(?=^ {2}\d+\) |^Finished in |\z)/m).to_h)
