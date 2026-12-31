@@ -8,6 +8,7 @@ require "securerandom"
 # REFUSED raises there or stands for a mistake.
 class LiteralShapesTest < Minitest::Test
   RUNS = <<~'RUBY'
+    (x = 2; 1.times { x = "a" }; ["x".unpack1("m"), x.unpack1("m")])
     ["x".unpack1("m"), (true ? "a" : 2).unpack1("m")]
     ["x".unpack1("m"), "x"[0].unpack1("m")]
     ["x"[0].unpack1("m"), "x".unpack1("m")]
@@ -46,6 +47,8 @@ class LiteralShapesTest < Minitest::Test
     ["abc".unpack1("m"), "a".unpack1("m") { 2 }.upcase]
     ["abc".unpack1("m").upcase, (nil)&.unpack1("m")]
     (v = nil; ["abc".unpack1("m").upcase, v&.unpack1("m")])
+    ["using".unpack1("H*"), false.unpack1("H*")]
+    ["abc".unpack1("H*"), [].unpack1("m")]
     ["abc".unpack1("H*").upcase, 1&.unpack1("m")]
     [1&.unpack1("m"), "abc".unpack1("H*").upcase]
     ["abc"&.unpack1("H*").upcase, nil&.unpack1("m")]

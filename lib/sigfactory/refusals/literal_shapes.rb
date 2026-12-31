@@ -89,8 +89,10 @@ module Sigfactory
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
 
-    # A union, Object or an application class may still hold a String.
-    MISSING_UNPACK = /\AType `(?:bool|::(?:Integer|Float|Symbol|TrueClass|FalseClass))` does not have method `unpack1`\z/ #: Regexp
+    # Calls of the same name can share targets on a line. These
+    # literals cannot be the String that provided unpack1.
+    NON_STRINGS = [Prism::IntegerNode, Prism::FloatNode, Prism::SymbolNode, Prism::TrueNode, Prism::FalseNode,
+                   Prism::ArrayNode, Prism::HashNode].freeze #: Array[singleton(Prism::Node)]
 
     # What it reads a number by, with how many bytes that takes, and what gives
     # as many bytes as it is asked for.
@@ -218,13 +220,6 @@ module Sigfactory
       behind = lines & gone.map(&:line)
       scopes = (lines - behind).map { scope_of(@program, _1) }
       gone.reject do |row|
-        # Calls on one line share targets, but the diagnostic names
-        # its own receiver. A String next to an Integer cannot justify
-        # replacing the latter's missing unpack1 with to_s.
-        if row.id == "Ruby::NoMethod" && MISSING_UNPACK.match?(row.message)
-          next true if @edits.any? { _1.line == row.line && _1.from == row.column && _1.text == "to_s" }
-        end
-
         scope = scope_of(@program, row.line)
         behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
@@ -358,7 +353,14 @@ module Sigfactory
     # @rbs format: String
     #: (Prism::CallNode, String) -> String?
     def unpacked(call, format)
-      return "to_s" if TEXTS.match?(format)
+      if TEXTS.match?(format)
+        receiver = call.receiver
+        if receiver && NON_STRINGS.include?(receiver.class) && !@defines.call("unpack1")
+          return unless nodes(@program).any? { _1.is_a?(Prism::CallNode) && _1.name == :using && _1.location.start_offset < call.location.start_offset }
+        end
+
+        return "to_s"
+      end
 
       bytes = call.receiver
       if bytes.is_a?(Prism::LocalVariableReadNode)
