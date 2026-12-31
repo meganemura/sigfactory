@@ -659,6 +659,9 @@ module Sigfactory
       # : (Prism::CallNode, Prism::Node) -> String?
       def gathered: (Prism::CallNode, Prism::Node) -> String?
 
+      # : (Prism::Node?) -> Prism::Node?
+      def ungroup: (Prism::Node?) -> Prism::Node?
+
       # : (Prism::Node) -> bool
       def supplied?: (Prism::Node) -> bool
 

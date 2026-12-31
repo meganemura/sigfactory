@@ -1249,15 +1249,23 @@ module Sigfactory
         found unless found.nil? || @answered.call(node.name.to_s, owners, false)
       end
 
+      #: (Prism::Node?) -> Prism::Node?
+      def ungroup(node)
+        return node unless node.is_a?(Prism::ParenthesesNode)
+
+        body = node.body
+        ungroup(body.body.first) if body.is_a?(Prism::StatementsNode) && body.body.size == 1
+      end
+
       #: (Prism::Node) -> bool
       def supplied?(argument)
         case argument
         when Prism::SplatNode
-          list = argument.expression
+          list = ungroup(argument.expression)
           list.is_a?(Prism::ArrayNode) && list.elements.any? { supplied?(_1) }
         when Prism::KeywordHashNode then argument.elements.any? { supplied?(_1) }
         when Prism::AssocSplatNode
-          hash = argument.value
+          hash = ungroup(argument.value)
           hash.is_a?(Prism::HashNode) && hash.elements.any? { supplied?(_1) }
         when Prism::ForwardingArgumentsNode then false
         else true

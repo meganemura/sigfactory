@@ -1,0 +1,1 @@
+- Keep the Hash type for constants using `index_with` or `transform_keys` with a nonempty literal splat inside parentheses.
