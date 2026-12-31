@@ -360,6 +360,31 @@ class EveryValueTest < Minitest::Test
     assert_equal files, Sigfactory::Signatures.answering_files(files, { "==" => "bool?" })
   end
 
+  def test_loading_signatures_alone_loads_the_arity_table
+    code = 'puts Sigfactory::Signatures.answering("def nil?: () -> untyped", {"nil?" => "bool"})'
+    output, status = Open3.capture2e({ "RUBYOPT" => nil }, RbConfig.ruby, "-I#{File.expand_path("../lib", __dir__)}", "-rsigfactory/signatures", "-e", code)
+    assert status.success?, output
+    assert_equal "def nil?: () -> bool\n", output
+  end
+
+  def test_answers_leave_apart_bodies_and_interfaces_alone
+    text = <<~RBS
+      module ::ActiveRecord
+        class Transaction
+          def blank?: () ?{ (untyped) -> untyped } -> untyped
+        end
+        interface _Blank
+          def blank?: () -> untyped
+        end
+        class Record
+          def blank?: () -> untyped
+        end
+      end
+    RBS
+    expected = text.sub("class Record\n    def blank?: () -> untyped", "class Record\n    def blank?: () -> bool")
+    assert_equal expected, Sigfactory::Signatures.answering(text, { "blank?" => "bool" })
+  end
+
   def test_answering_keeps_other_arities_and_multi_overloads_untyped
     text = <<~RBS
       class ::ProbeBox
@@ -370,6 +395,8 @@ class EveryValueTest < Minitest::Test
         def eql?: (untyped other) -> untyped
         def eql?: (untyped a, untyped b) -> untyped
         def ==: () -> untyped | (untyped other) -> untyped
+        def nil?: () -> untyped
+                | (untyped other) -> untyped
       end
     RBS
 
@@ -384,6 +411,8 @@ class EveryValueTest < Minitest::Test
         def eql?: (untyped other) -> bool
         def eql?: (untyped a, untyped b) -> untyped
         def ==: () -> untyped | (untyped other) -> untyped
+        def nil?: () -> untyped
+                | (untyped other) -> untyped
       end
     RBS
   end

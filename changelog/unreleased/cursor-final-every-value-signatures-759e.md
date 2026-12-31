@@ -1,0 +1,1 @@
+- Keep inferred answers such as `nil? -> bool` in generated signatures when all relevant bodies agree. Leave excluded library bodies and caller interfaces alone.
