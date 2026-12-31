@@ -1,0 +1,1 @@
+- `sigfactory check` keeps a missing-method diagnostic on a block rest parameter when another overload changes only the elements of its array.

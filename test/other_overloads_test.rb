@@ -184,6 +184,27 @@ class OtherOverloadsTest < Minitest::Test
   end
 
   # Each of these fails for every value of `ids`.
+  def test_a_rest_parameter_keeps_the_array_across_overloads
+    found = lines(<<~RUBY, <<~RBS)
+      def packed(ids)
+        Pair.new.listed(ids).map { |*items| items.upcase }
+      end
+
+      def single(ids)
+        Pair.new.listed(ids).map { |item| item.upcase }
+      end
+
+      def counted(ids)
+        Pair.new.listed(ids).map { |*items| items.length }
+      end
+    RUBY
+      def packed: (untyped ids) -> untyped
+      def single: (untyped ids) -> untyped
+      def counted: (untyped ids) -> untyped
+    RBS
+    assert_equal [3], found.map { _1[/\A\d+/].to_i }, found.join("\n")
+  end
+
   def test_a_block_that_no_overload_of_the_receiver_makes_right_is_refused
     found = lines(<<~RUBY, <<~RBS)
       def passed(ids)

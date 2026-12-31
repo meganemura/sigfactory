@@ -305,7 +305,19 @@ module Sigfactory
     def in_block?(node)
       return false unless CALLS.include?(node.type) && node.children[0]&.type == :lvar
 
-      call = self.class.block_of(node.children[0], @parents)&.children&.[](0)
+      block = self.class.block_of(node.children[0], @parents)
+      # Another overload can change the elements, but a rest parameter
+      # still receives an Array. Keep a missing method on the array itself.
+      if block&.type == :block
+        name = node.children[0].children[0]
+        if block.children[1].children.any? { _1.type == :restarg && _1.children[0] == name } &&
+           nodes_reading(name, block.children[2]).none? { rebinds?(_1, name) }
+          methods = methods_of(::Steep::AST::Builtin::Array.instance_type(::Steep::AST::Builtin.any_type), public_only: false)
+          return false if methods && !methods[node.children[1]]
+        end
+      end
+
+      call = block&.children&.[](0)
       reading(call) { block_taken?(call) }
     end
 
