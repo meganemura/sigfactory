@@ -256,7 +256,7 @@ Only the body rounds of shipped-on and templates-on use the pinned scarp binary.
 
 It runs `scarp check --format=json --calls` once in the `checked` folder, then `tydy refs` with those calls for each method, which writes nothing.
 `scarp` must be on the PATH, and the scarp binary needs the rbs gem it was built with (`SCARP_RBS_DIR`).
-Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left; `--summary-only` reads them again.
+Each answer stays under `refs/` in the output folder, so a second run asks only the methods that are left. A retry checks the saved method list and each answer's target, source path and line before reusing its index. Use a fresh output folder after changing the inputs, even if the method list is unchanged. `--summary-only` reads the saved answers without running the checks again.
 `summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks. `summary.json` holds the verdicts and the refusals by reason.
 One `tydy refs` takes several seconds on a real app, so a target with a thousand methods takes about half an hour.
 

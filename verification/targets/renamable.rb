@@ -225,11 +225,35 @@ module Renamable
     end
     templates = compiled_templates(run_folder)
     methods = defs(root)
-    File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h)))
+    saved = saved_indexes(output, methods)
+    File.write("#{output}/methods.json", JSON.pretty_generate(methods.map(&:to_h))) unless File.file?("#{output}/methods.json")
     started = Time.now
-    asked = methods.each_with_index.reject { |_, index| File.exist?(refs_file(output, index)) }
+    asked = methods.each_with_index.reject { |_, index| saved.include?(index) }
     split(asked, output, root:, calls:, tydy:, workers:, templates:) unless asked.empty?
     File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds\n")
+  end
+
+  # A saved answer is named by position. A new order can give the same
+  # file name to a different method, even when the method count is unchanged.
+  def self.saved_indexes(output, methods)
+    message = "saved rename results do not match the checked methods: use a fresh output folder"
+    list = File.join(output, "methods.json")
+    if File.file?(list)
+      abort message unless JSON.parse(File.read(list), symbolize_names: true) == methods.map(&:to_h)
+    end
+
+    Dir.glob("refs/*.jsonl", base: output).to_set do |relative|
+      index = Integer(File.basename(relative, ".jsonl"), 10, exception: false)
+      abort message unless index && index.between?(0, methods.size - 1)
+      abort message unless File.basename(relative) == File.basename(refs_file(output, index))
+
+      head = JSON.parse(File.open(File.join(output, relative), &:gets).to_s, symbolize_names: true)
+      abort message unless head.is_a?(Hash) && head[:method] == methods.fetch(index).to_h
+
+      index
+    end
+  rescue JSON::ParserError
+    abort message
   end
 
   # The folder `sigfactory checked` or, in the templates setting,

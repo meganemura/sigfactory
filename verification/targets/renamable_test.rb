@@ -249,6 +249,49 @@ class RenamableTest < Minitest::Test
     folders
   end
 
+  def test_a_retry_cannot_assign_a_saved_answer_to_another_method
+    Dir.mktmpdir do |dir|
+      root = "#{dir}/checked"
+      output = "#{dir}/results"
+      FileUtils.mkdir_p("#{root}/lib")
+      FileUtils.mkdir_p("#{output}/refs")
+      File.write("#{output}/calls.json", '{"files":[]}')
+      source = "#{root}/lib/box.rb"
+      File.write(source, "class Box\n  def get = 1\n  def put = 2\nend\n")
+      methods = Renamable.defs(root)
+      assert_equal 2, methods.size
+      methods.each_with_index do |method, i|
+        File.write(Renamable.refs_file(output, i), JSON.generate(method: method.to_h, exit: 0, err: "") + "\n")
+      end
+      Renamable.run(dir, "#{output}/", tydy: dir)
+      original = File.read("#{output}/methods.json")
+
+      ["  def get = 1\n  def put = 2\n  def extra = 3", "  def put = 2\n  def get = 1", "  def get = 1", "\n  def get = 1\n  def put = 2"].each do |body|
+        File.write(source, "class Box\n#{body}\nend\n")
+        _, err = capture_io { assert_raises(SystemExit) { Renamable.run(dir, output, tydy: dir) } }
+        assert_includes err, "fresh output folder"
+        assert_equal original, File.read("#{output}/methods.json")
+      end
+    end
+  end
+
+  def test_a_saved_index_needs_a_matching_header
+    Dir.mktmpdir do |output|
+      FileUtils.mkdir_p("#{output}/refs")
+      methods = [Renamable::Method.new("Box#get", "box.rb", 1), Renamable::Method.new("Box#put", "box.rb", 2)]
+      saved = Renamable.refs_file(output, 1)
+      File.write(saved, JSON.generate(method: methods.last.to_h) + "\n")
+      assert_equal Set[1], Renamable.saved_indexes(output, methods)
+      [[], methods.reverse].each do |changed|
+        capture_io { assert_raises(SystemExit) { Renamable.saved_indexes(output, changed) } }
+      end
+      ["", "{", "{}", "null"].each do |bad|
+        File.write(saved, bad)
+        capture_io { assert_raises(SystemExit) { Renamable.saved_indexes(output, methods) } }
+      end
+    end
+  end
+
   def test_merge_puts_every_answer_in_refs_by_index
     Dir.mktmpdir do |dir|
       folders = worker_folders(dir, [0, 1, 2, 3, 4])
