@@ -127,16 +127,24 @@ module Sigfactory
             readers = [] #: Array[String]
             body.body.each do |call|
               next unless call.is_a?(Prism::CallNode)
-              if call.name == helper.name && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
-                argument = call.arguments&.arguments&.at(index)
-                if (literal = Outline.spelled(argument))
-                  readers << literal
-                elsif argument
-                  readers.concat(Outline.spelled_names(argument, names))
-                end
-              elsif Outline.spelled_names(call, [helper.name.to_s]).any?
-                # A send or a captured Method can pass on the name.
-                readers.concat(Outline.spelled_names(call, names))
+              receiver = call.receiver
+              local = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+              args = call.arguments&.arguments || []
+              argument = if local && call.name == helper.name
+                           args[index]
+                         elsif local && SENDS.include?(call.name) && Outline.spelled(args.first) == helper.name.to_s
+                           args[index + 1]
+                         elsif receiver.is_a?(Prism::CallNode) && METHOD_OBJECTS.include?(receiver.name) &&
+                               %i[call []].include?(call.name) && Outline.spelled(receiver.arguments&.arguments&.first) == helper.name.to_s
+                           args[index]
+                         elsif call.block.is_a?(Prism::BlockArgumentNode) && Outline.spelled_names(call, [helper.name.to_s]).any?
+                           # An iterator can pass a name to a captured Method.
+                           receiver
+                         end
+              if (literal = Outline.spelled(argument))
+                readers << literal
+              elsif argument
+                readers.concat(Outline.spelled_names(argument, names))
               end
             end
             found[writer.location.start_offset] = readers
