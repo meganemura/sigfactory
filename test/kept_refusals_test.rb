@@ -142,6 +142,7 @@ class KeptRefusalsTest < Minitest::Test
         super(file)
       end
       assert_empty project.diagnostics([path])
+      assert_equal ["upcase"], project.calls([path]).map(&:name)
       assert_empty parsed
       rows = project.diagnostics([path], untyped: true)
       assert_equal [3], rows.map { |row, _| row.line }
