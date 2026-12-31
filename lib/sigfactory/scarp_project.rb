@@ -2069,6 +2069,11 @@ module Sigfactory
       return false unless node.is_a?(::Parser::AST::Node) && seen.add?(node)
       return false if LOCAL_SCOPES.include?(node.type)
 
+      # Parentheses and begin/end around one expression give its result.
+      if result && %i[begin kwbegin].include?(node.type) && node.children.size == 1
+        return made_by_choice?(file, node.children.first, parents, seen, result: true)
+      end
+
       if %i[send csend].include?(node.type) && node.children.size > 2
         entry = entry_of(file, node) or return true
         types = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values]

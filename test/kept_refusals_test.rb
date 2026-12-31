@@ -173,6 +173,21 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_grouping_keeps_the_result_of_one_expression
+    ["(box.at(given))", "begin box.at(given) end"].each do |receiver|
+      app do |dir|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given)", receiver))
+        Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+        assert_equal PLANTED, check(dir), receiver
+        refute File.exist?(File.join(dir, REFUSALS)), receiver
+
+        Probe.write(dir, "sig/box.rbs", BOX)
+        assert_empty check(dir), receiver
+        assert kept(dir).key?("app/probe.rb"), receiver
+      end
+    end
+  end
+
   def test_a_local_preserves_a_fixed_result_but_not_a_choice
     app do |dir|
       Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "value = box.at(given)\n    value.upcase"))

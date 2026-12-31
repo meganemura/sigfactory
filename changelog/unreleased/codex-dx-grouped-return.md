@@ -1,0 +1,1 @@
+- `sigfactory check` skips a second checker for a missing method on a grouped call when every overload gives the same fixed result.
