@@ -462,8 +462,9 @@ module Sigfactory
     end
 
     # Who holds Ruby's own `new` for the class whose own object is given:
-    # String and Hash define their own new in C, inherited by SafeBuffer
-    # and Rack::Headers respectively. Other core constructors stay untrusted.
+    # SafeBuffer inherits String.new. Rack::Headers inherits Hash.new
+    # on Ruby 4.1, but on Ruby 4.0 Hash itself inherits Class#new.
+    # Look behind any prepends so that ahead still reports them.
     # @rbs holder: Module?
     #: (Module?) -> Module
     def self.maker(holder)
@@ -471,7 +472,10 @@ module Sigfactory
 
       [String, Hash].each do |base|
         factory = Kernel.instance_method(:singleton_class).bind_call(base)
-        return factory if Module.instance_method(:<=).bind_call(holder, factory)
+        next unless Module.instance_method(:<=).bind_call(holder, factory)
+        return Class if Hash.equal?(base) && !own_method(factory, :new)
+
+        return factory
       end
       Class
     end
