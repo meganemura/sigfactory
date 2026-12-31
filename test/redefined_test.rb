@@ -13,6 +13,49 @@ class RedefinedTest < Minitest::Test
 
   PATH = "lib/box.rb"
 
+  def test_ambiguity_reaches_existing_aliases_in_any_order
+    names = %w[first second third fourth]
+    sources = names.zip(["class_eval", *names]).to_h
+    names.permutation do |order|
+      copies = order.map { |name| [[name], [sources.fetch(name)], PATH] }
+      start = names.map { |name| [[name], ["send"], PATH] }
+      known = Sigfactory::Redefined.alias_map(start, false)
+      assert_equal [:send], known.values.uniq
+      aliases = Sigfactory::Redefined.alias_map(start + copies, false)
+      assert_equal [Sigfactory::Redefined::WILD], aliases.values.uniq, order.inspect
+    end
+  end
+
+  def test_reassigning_existing_aliases_can_change_a_method
+    text = <<~RUBY
+      class Basket
+        def fruit_pear = "pear"
+        class << self
+          alias a attr_reader
+          alias b attr_reader
+          alias c attr_reader
+          def install_c; singleton_class.alias_method(:c, :b); end
+          def install_b; singleton_class.alias_method(:b, :a); end
+          def install_a; singleton_class.alias_method(:a, :class_eval); end
+          def setup
+            install_a
+            install_b
+            install_c
+            c("def fruit_pear = 1")
+          end
+        end
+      end
+    RUBY
+    basket = Module.new.tap { _1.module_eval(text) }.const_get(:Basket)
+    object = basket.new
+    assert_equal "pear", object.fruit_pear
+    basket.setup
+    assert_equal 1, object.fruit_pear
+    files = { PATH => text }
+    aliases = Sigfactory::Redefined.runner_aliases(Sigfactory::Renamed.new(files).plain(files))
+    assert_equal Sigfactory::Redefined::WILD, aliases[:c]
+  end
+
   def test_each_range_and_hash_can_run_code_independently
     walk = Sigfactory::Redefined::Walk.new(PATH, {}, [], Sigfactory::Redefined::Hierarchy.new({}))
     source = "a = nil; 1..3; a..3; 1..3; {x: 1}; {a => 1}; {x: 1}; f(x: 1); f(**a); f(x: 1)"

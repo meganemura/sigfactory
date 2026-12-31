@@ -1979,7 +1979,7 @@ module Sigfactory
     def self.alias_map(pairs, procs, code = [])
       found = {} #: Hash[Symbol | Regexp, Symbol]
       loop do
-        size = found.size
+        previous = found.dup
         pairs.each do |new_names, old_names, _|
           runs = stands(old_names, found, procs, code)
           next if runs.empty?
@@ -1988,7 +1988,8 @@ module Sigfactory
           keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : Literal.symbol(_1.to_s) }
           keys.each { |key| found[key] = found.key?(key) && found[key] != runner ? WILD : runner }
         end
-        break if found.size == size
+        # An existing alias can become ambiguous without adding a name.
+        break if found == previous
       end
       found
     end
