@@ -1910,7 +1910,7 @@ module Sigfactory
 
       root, parents = tree(file.fetch("path"))
       reported.select do |one|
-        node = one["code"] == OtherOverloads::BODY ? block_at(one, parents) : node_of(one, root, parents)
+        node = one["code"] == OtherOverloads::BODY ? block_at(one, root, parents) : node_of(one, root, parents)
         # A method the receiver does not answer is refused for the receiver
         # alone: Steep looks at no argument of the call, and a call on self
         # has no receiver that a choice could have made.
@@ -1937,11 +1937,12 @@ module Sigfactory
     # The block whose body a diagnostic refuses, which Steep reports from its
     # brace or `do` on.
     # @rbs reported: Hash[String, untyped]
+    # @rbs root: untyped
     # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], Hash[untyped, untyped]) -> untyped
-    def block_at(reported, parents)
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
+    def block_at(reported, root, parents)
       place = range_in(reported).take(2)
-      parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
+      [root, *parents.keys].compact.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
     end
 
     # The name of a type alias, which starts with a small letter.

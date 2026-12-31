@@ -301,6 +301,33 @@ class OtherOverloadsTest < Minitest::Test
     end
   end
 
+  def test_an_overload_choice_in_a_block_at_the_root_of_a_file
+    skip "only scarp's project asks Steep" unless Sigfactory::ScarpProject.available?
+
+    rbs = <<~RBS
+      class Basket
+        def self.add: () { () -> Integer } -> Integer
+        def self.cost: (Integer) -> String
+                     | (String) -> Integer
+        def self.input: () -> untyped
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "Steepfile", Probe::STEEPFILE)
+      Probe.write(dir, "sig/probe.rbs", rbs)
+      ["{ %s }", "do %s end"].each_with_index do |block, i|
+        ["Basket.input", "1", '"x"'].each_with_index do |argument, j|
+          body = block % "Basket.cost(#{argument})"
+          Probe.write(dir, "app/choice#{i}#{j}.rb", "Basket.add #{body}\n")
+        end
+      end
+      [Sigfactory::Project, Sigfactory::ScarpProject].each do |project|
+        reports = project.new(dir).diagnostics.map { |found, _| [found.path.to_s, found.id] }
+        assert_equal [["app/choice01.rb", "Ruby::BlockBodyTypeMismatch"], ["app/choice11.rb", "Ruby::BlockBodyTypeMismatch"]], reports.sort
+      end
+    end
+  end
+
   # `find` gives one Order or an Array of them, and neither answers nmae.
   def test_a_name_that_no_overload_answers_is_refused
     assert_equal ["3: Type `::Order` does not have method `nmae`", "8: Type `::Order` does not have method `nmae`"], lines(<<~RUBY, <<~RBS)
