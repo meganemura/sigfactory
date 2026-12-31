@@ -74,10 +74,25 @@ module Compare
     end
     return lines + gaps unless gaps.empty?
 
+    versions = [before, after].map { _1.dig("scarp", "version") }
+    lines << "  scarp version: #{versions.map { _1 || 'not recorded' }.join(' -> ')}" unless versions.first == versions.last
+    lines.concat(flag_lines("check", before.dig("scarp", "flags"), after.dig("scarp", "flags")))
     lines.concat(gem_lines(before["gem"], after["gem"]))
     lines.concat(renamable_lines(before["renamable"], after["renamable"]))
     lines << "  pipeline errors #{before.fetch('errors')} -> #{after.fetch('errors')}, untyped calls #{before['untyped_calls']} -> #{after['untyped_calls']}"
     lines.concat(differences(before, after, "errors_by_id", "pipeline errors"))
+  end
+
+  def self.flag_lines(stage, before, after)
+    sets = [before, after].map { _1&.uniq&.sort }
+    return [] if sets.first == sets.last
+
+    labels = sets.map do |flags|
+      next "not recorded" unless flags
+
+      flags.empty? ? "none" : flags.join(" ")
+    end
+    ["  #{stage} scarp flags: #{labels.join(' -> ')}"]
   end
 
   def self.label(document)
@@ -95,7 +110,8 @@ module Compare
   def self.renamable_lines(before, after)
     return ["  renamable: #{part_state(before)} -> #{part_state(after)}"] unless ok?(before) && ok?(after)
 
-    lines = ["  renamable #{share(before)} -> #{share(after)}"]
+    lines = flag_lines("renamable", before["scarp_flags"], after["scarp_flags"])
+    lines << "  renamable #{share(before)} -> #{share(after)}"
     lines << "  free names #{free_share(before)} -> #{free_share(after)}" if before.key?("fixed_names") && after.key?("fixed_names")
     reasons = (before.fetch("groups", {}).keys | after.fetch("groups", {}).keys).sort
     unless reasons.empty?
