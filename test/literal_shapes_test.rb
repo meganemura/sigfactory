@@ -94,6 +94,11 @@ class LiteralShapesTest < Minitest::Test
       { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
         "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
         "lib/labels.rb" => "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\nrequire \"csv\"\nrequire \"securerandom\"\n" }.each { |path, text| Probe.write(root, path, text) }
+      Probe.write(root, "lib/derived.rb", <<~'SOURCE')
+        class Derived < ([].respond_to?(:unpack1) or return; Object)
+          def decode = ["A".unpack1("H*"), [].unpack1("H*")]
+        end
+      SOURCE
       Probe.write(root, "lib/native.rb", <<~'SOURCE')
         return unless [65].respond_to?(:unpack1)
         class Native
@@ -101,7 +106,7 @@ class LiteralShapesTest < Minitest::Test
         end
       SOURCE
       Probe.write(root, "lib/tag.rb", <<~'SOURCE')
-        class Tag < String
+        class TagCases
           def optional(flag = ([65].respond_to?(:unpack1) or throw :fallback, "41")) = ["A".unpack1("H*"), [65].unpack1("H*")]
           def fallback(value)
             throw :fallback, value unless [65].respond_to?(:unpack1)
@@ -114,6 +119,7 @@ class LiteralShapesTest < Minitest::Test
             def decode = ["A".unpack1("H*"), [65].unpack1("H*")]
           end
         end
+        class Tag < String; end
         def tagged
           # @type var text: Object
           text = "x"
@@ -123,8 +129,8 @@ class LiteralShapesTest < Minitest::Test
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       out = Shop.sigfactory(root, "check", "--no-baseline")[1]
-      assert_empty out.lines.grep(%r{\Alib/native\.rb}).grep(/unpack1/), out
-      assert_empty out.lines.grep(%r{\Alib/tag\.rb}).reject { _1.include?("Method `::Tag#decode` is not declared") }, out
+      assert_empty out.lines.grep(%r{\Alib/(native|derived)\.rb}).grep(/unpack1/), out
+      assert_empty out.lines.grep(%r{\Alib/tag\.rb}).reject { _1.include?("Method `::TagCases#decode` is not declared") }, out
       refused = out.lines.grep(%r{\Alib/labels\.rb}).map { _1[/:(\d+):/, 1].to_i - 2 }.uniq
       assert_equal (RUNS.lines.size...lines.size).to_a, refused, out
       REFUSED.lines.each_with_index do |line, at|
@@ -157,8 +163,13 @@ class LiteralShapesTest < Minitest::Test
           def read = ["A".unpack1("H*"), {[] => 1}.unpack1("H*")]
           def reverse = [[].unpack1("H*"), {[] => "A".unpack1("H*")}]
           def decode = catch(:fallback) { pair }
+          def count = [["A".unpack1("H*")].first([]), [].unpack1("H*")]
         end
         class Array
+          def to_int
+            throw :fallback, "41" if empty?
+            1
+          end
           def hash
             throw :fallback, "41" if empty?
             super

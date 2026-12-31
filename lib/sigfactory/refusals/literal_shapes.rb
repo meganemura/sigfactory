@@ -387,8 +387,22 @@ module Sigfactory
     def simple_unpack_input?(node)
       case node
       when Prism::CallNode
-        return false unless node.receiver && %i[unpack1 upcase first].include?(node.name) && !node.block
-        return false if @defines.call(node.name.to_s)
+        return false if node.block || @defines.call(node.name.to_s)
+
+        # Even first(count) can run user code through to_int.
+        receiver = node.receiver
+        case node.name
+        when :first
+          return false unless receiver.is_a?(Prism::ArrayNode) && !node.arguments
+        when :upcase
+          return false unless receiver.is_a?(Prism::CallNode) && receiver.name == :unpack1 && !node.arguments
+        when :unpack1
+          args = node.arguments&.arguments || []
+          format = args.first
+          return false unless args.one? && format.is_a?(Prism::StringNode) && TEXTS.match?(format.unescaped)
+          return false unless receiver.is_a?(Prism::StringNode) || (receiver.is_a?(Prism::CallNode) && receiver.name == :first)
+        else return false
+        end
       # Building a nonempty hash may dispatch hash or eql? on a key.
       when Prism::HashNode then return node.elements.empty?
       when Prism::ArgumentsNode, Prism::StringNode
@@ -403,7 +417,7 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def custom_unpack?(call)
-      return true if @defines.call("unpack1") || @defines.call("method_missing")
+      return true if @defines.call("unpack1") || @defines.call("method_missing") || @defines.call("method_added")
       # Follow only eager array elements and receivers. Arguments,
       # blocks and fallback branches need not evaluate the call.
       scope = scope_of(@program, call.location.start_line)
@@ -415,7 +429,11 @@ module Sigfactory
                 when Prism::ProgramNode then node.statements
                 when Prism::DefNode
                   node.body unless node.parameters || node.receiver
-                when Prism::ClassNode, Prism::ModuleNode, Prism::ParenthesesNode then node.body
+                when Prism::ClassNode
+                  node.body if !node.superclass && node.constant_path.is_a?(Prism::ConstantReadNode)
+                when Prism::ModuleNode
+                  node.body if node.constant_path.is_a?(Prism::ConstantReadNode)
+                when Prism::ParenthesesNode then node.body
                 when Prism::StatementsNode
                   if node.location.start_offset <= scope.location.start_offset && scope.location.end_offset <= node.location.end_offset
                     # An earlier executable statement may skip the definition.
