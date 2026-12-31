@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/assignment-writers/diagnostics"
 
 # Diagnosis reads a refused call and the facts, and rewrites Steep's words
 # only when the facts explain the refusal.
 class DiagnosisTest < Minitest::Test
+  include AssignmentWriters
+
   STEEP = Sigfactory::Diagnostic.new(
     path: "app/x.rb", line: 3, column: 4, severity: "error", id: "Ruby::UnresolvedOverloading",
     message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil

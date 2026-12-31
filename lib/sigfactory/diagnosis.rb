@@ -204,11 +204,17 @@ module Sigfactory
         # a key without being a column to suggest for another key.
         names = Signatures.assignments(model).keys
         methods = model.generated_methods + (facts.namespace(model.name)&.defined_methods || [])
-        writers = methods.filter_map { _1.name[/\A([A-Za-z_]\w*)=\z/, 1] if !_1.singleton && _1.visibility == "public" }
-        keywords = call.arguments.select do |argument|
-          key = argument.keyword
-          key && !model.accessors.include?(key) && !writers.include?(key)
+        # A store key alone says nothing about a later private override.
+        # Rails sends one positional value and no keywords.
+        writers = methods.filter_map do |method|
+          next if method.singleton || method.visibility != "public"
+          key = method.name[/\A([A-Za-z_]\w*)=\z/, 1] or next
+          kinds = method.parameters.map(&:kind)
+          next if kinds.include?("keyreq") || kinds.count("req") > 1
+
+          key if kinds.intersect?(%w[req opt rest])
         end
+        keywords = call.arguments.select { |argument| (key = argument.keyword) && !writers.include?(key) }
         missing_column(model, keywords, names) || wrong_type(model, call.arguments, names, query: false)
       when :columns
         entry.many ? missing_in_list(model, call.arguments, facts) : missing_column(model, call.arguments.select { _1.symbol || _1.keyword }, Signatures.queried(model).map(&:name))
