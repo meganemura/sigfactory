@@ -143,17 +143,21 @@ module Sigfactory
       found = Hash.new { |hash, name| hash[name] = [] } #: Hash[String, Array[String]]
       # Keep a bad writer visible to Diagnosis. A store declaration can
       # survive making the setter private or replacing it with another arity.
+      declared = {} #: Hash[String, Array[Facts::Method]]
       @facts.namespaces.each do |one|
-        (one.defined_methods + one.generated_methods).each do |method|
+        declared[one.name] = one.defined_methods + one.generated_methods
+        declared.fetch(one.name).each do |method|
           key = Diagnosis.assignment_writer(method)
           found[key] << one.name if key
         end
       end
       @facts.models.each do |model|
-        model.generated_methods.each do |method|
-          key = Diagnosis.assignment_writer(method)
-          found[key] << model.name if key
-        end
+        # A declaration without reflection (for example, _code=) can
+        # still explain a wide hash. Never override a recorded setter.
+        methods = model.generated_methods + declared.fetch(model.name, [])
+        recorded = methods.map(&:name).to_set
+        model.generated_methods.filter_map { Diagnosis.assignment_writer(_1) }.each { found[_1] << model.name }
+        model.accessors.each { found[_1] << model.name unless recorded.include?("#{_1}=") }
       end
       found
     end

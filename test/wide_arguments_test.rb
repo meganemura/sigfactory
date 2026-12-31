@@ -162,16 +162,22 @@ class WideArgumentsTest < Minitest::Test
     value = Sigfactory::Facts::Parameter.new(kind: "req", name: "value")
     [
       [theme, "nme"],
+      [theme.with(name: "2fa="), "nme"],
+      [theme.with(name: "two-factor="), "nme"],
+      [theme.with(name: "display.name="), "nme"],
+      [theme.with(name: "été="), "nme"],
+      [nil, "nme"],
       [theme.with(parameters: [value.with(kind: "rest")]), "nme"],
       [theme.with(visibility: "private"), "theme"],
       [theme.with(singleton: true), "theme"],
       [theme.with(parameters: [value, value.with(name: "other")]), "theme"],
       [theme.with(parameters: [value, value.with(kind: "keyreq", name: "other")]), "theme"]
     ].each do |method, expected|
-      input = facts.with(models: [customer.with(generated_methods: [method])])
-      text = 'customer.update(theme: "dark", nme: "Ada")'
-      args = %w[theme nme].map do |key|
-        column = text.index("#{key}:")
+      key_name = method ? method.name.delete_suffix("=") : "_code"
+      input = facts.with(models: [customer.with(generated_methods: [method].compact, accessors: [key_name])])
+      text = %(customer.update("#{key_name}": "dark", nme: "Ada"))
+      args = [key_name, "nme"].map do |key|
+        column = text.index(key)
         Sigfactory::Argument.new(key, nil, "::String", [1, column], [1, column + key.size + 2], [])
       end
       call = Sigfactory::Call.new("update", "::Customer", args)

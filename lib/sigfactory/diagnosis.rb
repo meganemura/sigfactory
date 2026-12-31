@@ -266,7 +266,11 @@ module Sigfactory
     def self.assignment_writer(method)
       return if method.singleton || method.visibility != "public"
 
-      key = method.name[/\A([A-Za-z_]\w*)=\z/, 1] or return
+      # Rails sends the key with "=" appended, even for store keys
+      # that cannot be written as Ruby identifiers.
+      return unless method.name.end_with?("=")
+
+      key = method.name.delete_suffix("=")
       kinds = method.parameters.map(&:kind)
       return if kinds.include?("keyreq") || kinds.count("req") > 1
 
