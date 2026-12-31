@@ -155,6 +155,33 @@ class WideArgumentsTest < Minitest::Test
      "def order.respond_to?(name) = false\n"].each { |text| refute plain.(text), text }
   end
 
+  def test_only_an_instance_writer_that_can_take_a_value_explains_an_earlier_key
+    facts = Shop.facts
+    customer = facts.model("Customer")
+    theme = customer.generated_methods.find { _1.name == "theme=" }
+    value = Sigfactory::Facts::Parameter.new(kind: "req", name: "value")
+    [
+      [theme, "nme"],
+      [theme.with(parameters: [value.with(kind: "rest")]), "nme"],
+      [theme.with(visibility: "private"), "theme"],
+      [theme.with(singleton: true), "theme"],
+      [theme.with(parameters: [value, value.with(name: "other")]), "theme"],
+      [theme.with(parameters: [value, value.with(kind: "keyreq", name: "other")]), "theme"]
+    ].each do |method, expected|
+      input = facts.with(models: [customer.with(generated_methods: [method])])
+      text = 'customer.update(theme: "dark", nme: "Ada")'
+      args = %w[theme nme].map do |key|
+        column = text.index("#{key}:")
+        Sigfactory::Argument.new(key, nil, "::String", [1, column], [1, column + key.size + 2], [])
+      end
+      call = Sigfactory::Call.new("update", "::Customer", args)
+      row = Sigfactory::Diagnostic.new("app/x.rb", 1, 9, "error", "Ruby::UnresolvedOverloading", "refused", nil, nil, nil, nil, nil)
+      kept = Sigfactory::WideArguments.new(input) { text }.settle(row, call)
+      refute_nil kept, method.inspect
+      assert_equal expected, Sigfactory::Diagnosis.rewrite(*kept, input).name, method.inspect
+    end
+  end
+
   def test_the_sentence_names_the_key_that_is_wrong_beside_a_writer
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

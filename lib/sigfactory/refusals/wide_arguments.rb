@@ -141,10 +141,19 @@ module Sigfactory
     #: () -> Hash[String, Array[String]]
     def owners
       found = Hash.new { |hash, name| hash[name] = [] } #: Hash[String, Array[String]]
-      @facts.namespaces.each { |one| (one.defined_methods + one.generated_methods).each { |method| found[method.name.delete_suffix("=")] << one.name if method.name.match?(/\A\w+=\z/) } }
+      # Keep a bad writer visible to Diagnosis. A store declaration can
+      # survive making the setter private or replacing it with another arity.
+      @facts.namespaces.each do |one|
+        (one.defined_methods + one.generated_methods).each do |method|
+          key = Diagnosis.assignment_writer(method)
+          found[key] << one.name if key
+        end
+      end
       @facts.models.each do |model|
-        names = model.generated_methods.filter_map { _1.name[/\A(\w+)=\z/, 1] } + model.accessors
-        names.each { found[_1] << model.name }
+        model.generated_methods.each do |method|
+          key = Diagnosis.assignment_writer(method)
+          found[key] << model.name if key
+        end
       end
       found
     end
