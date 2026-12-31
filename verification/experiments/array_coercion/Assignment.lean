@@ -36,3 +36,17 @@ theorem eraseDeadWrites (rhs : Eval S V E) (store : V → Eval S Unit E)
     cases result <;> simp [frame]
 
 end Assignment
+
+namespace Selection
+
+-- An ordinary selector may return no row or one of the input rows.
+-- A block escape need not satisfy this premise.
+theorem safeResult {V : Type} (safe : Option V → Prop) (rows : List V)
+    (emptySafe : safe none) (rowSafe : ∀ v ∈ rows, safe (some v))
+    (result : Option V) (selects : ∀ v, result = some v → v ∈ rows) :
+    safe result := by
+  cases result with
+  | none => exact emptySafe
+  | some v => exact rowSafe v (selects v rfl)
+
+end Selection

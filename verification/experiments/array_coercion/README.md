@@ -42,3 +42,17 @@ Run from the repository root
     bundle exec ruby verification/experiments/array_coercion/replay.rb
     bundle exec ruby verification/experiments/array_coercion/measure.rb
     bundle exec ruby verification/experiments/array_coercion/scan.rb
+
+## Selection before assignment
+
+The last theorem assumes an ordinary selection returns no row or an
+input row. Under this premise, checking the empty result and all rows
+suffices for a property of the result. Here the property of interest
+is absence of a user conversion during flat destructuring. Effects of
+the selector and block still need separate checks.
+
+The replay enumerates 121 lists of zero to four array rows with flags
+drawn from nil, false and true. After rejecting true flags, ordinary
+keys and block-local next preserve the selected row or nil in all 242
+runs. A break carrying a probe replaces the result and triggers to_ary
+in 116 cases. The five empty selections never enter the block.
