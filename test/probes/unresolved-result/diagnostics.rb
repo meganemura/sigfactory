@@ -5,5 +5,6 @@
 module UnresolvedResult
   NAMES = %w[Fog ::Fog Peel::Fog].freeze
   SHADOWED = %w[String Float Symbol].freeze
+  IMPORTS = ["use Fog as String", "use Fog as Float", "use Fog as Symbol", "use Mist::Fog as String"].freeze
   CALL = "box.at(given).zestify"
 end

@@ -156,14 +156,16 @@ class KeptRefusalsTest < Minitest::Test
   def test_an_absent_method_needs_no_second_checker_until_a_signature_supplies_it
     app do |dir|
       Probe.write(dir, "app/probe.rb", RUBY.sub("upcase", "upcsae"))
+      absolute = BOX.gsub(/-> (Integer|String)/) { "-> ::#{Regexp.last_match(1)}" }
+      Probe.write(dir, "sig/box.rbs", absolute)
       project = Sigfactory::Project.open(dir, refusals: File.join(dir, REFUSALS))
       assert_equal ["Ruby::NoMethod"], project.diagnostics.map { |row, _| row.id }
       refute File.exist?(File.join(dir, REFUSALS))
 
-      Probe.write(dir, "sig/box.rbs", BOX + "class String\n  alias upcsae upcase\nend\n")
+      Probe.write(dir, "sig/box.rbs", absolute + "class String\n  alias upcsae upcase\nend\n")
       assert_empty project.diagnostics
       assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
-      Probe.write(dir, "sig/box.rbs", BOX)
+      Probe.write(dir, "sig/box.rbs", absolute)
       assert_equal ["Ruby::NoMethod"], project.diagnostics.map { |row, _| row.id }
     end
   end
@@ -187,6 +189,23 @@ class KeptRefusalsTest < Minitest::Test
         Probe.write(dir, "sig/box.rbs", signature + "class Box::#{name} = Fog\n")
         assert_equal ["sig/box.rbs:3 RBS::UnknownTypeName", "sig/box.rbs:5 RBS::UnknownTypeName"], check(dir), name
       end
+    end
+  end
+
+  def test_an_import_or_compact_alias_can_shadow_a_core_type
+    UnresolvedResult::IMPORTS.each do |directive|
+      app do |dir|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", UnresolvedResult::CALL))
+        signature = BOX.sub("(String) -> String", "(::String) -> #{directive.split.last}")
+        Probe.write(dir, "sig/box.rbs", "#{directive}\n#{signature}")
+        assert_equal ["sig/box.rbs:4 RBS::UnknownTypeName"], check(dir), directive
+      end
+    end
+    app do |dir|
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", UnresolvedResult::CALL))
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String)", "(::String)"))
+      Probe.write(dir, "sig/side.rbs", "class::Box::String = Fog\n")
+      assert_equal ["sig/box.rbs:3 RBS::UnknownTypeName", "sig/side.rbs:1 RBS::UnknownTypeName"], check(dir)
     end
   end
 
