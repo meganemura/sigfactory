@@ -387,6 +387,18 @@ module Sigfactory
     #: (Prism::CallNode) -> bool
     def custom_unpack?(call)
       return true if @defines.call("unpack1") || @defines.call("method_missing")
+      # A feature check may skip the call, or a rescue may handle it.
+      return true if nodes(scope_of(@program, call.location.start_line)).any? do |node|
+        next true if node.is_a?(Prism::ReturnNode) && node.location.end_offset < call.location.start_offset
+        next false unless node.location.start_offset <= call.location.start_offset && call.location.end_offset <= node.location.end_offset
+
+        case node
+        when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::AndNode, Prism::OrNode,
+             Prism::RescueModifierNode, Prism::DefinedNode, Prism::BlockNode, Prism::WhileNode, Prism::UntilNode then true
+        when Prism::BeginNode then !node.rescue_clause.nil?
+        else false
+        end
+      end
 
       nodes(@program).any? do |node|
         next false unless node.is_a?(Prism::CallNode) && node.location.start_offset < call.location.start_offset

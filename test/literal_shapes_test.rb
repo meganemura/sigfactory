@@ -8,6 +8,9 @@ require "securerandom"
 # REFUSED raises there or stands for a mistake.
 class LiteralShapesTest < Minitest::Test
   RUNS = <<~'RUBY'
+    (return "41" unless [65].respond_to?(:unpack1); ["A".unpack1("H*"), [65].unpack1("H*")])
+    [65].respond_to?(:unpack1) ? [65].unpack1("H*") : [65].pack("C*").unpack1("H*")
+    (begin; [65].unpack1("H*"); rescue NoMethodError; "A".unpack1("H*"); end)
     (x = 2; 1.times { x = "a" }; ["x".unpack1("m"), x.unpack1("m")])
     ["x".unpack1("m"), (true ? "a" : 2).unpack1("m")]
     ["x".unpack1("m"), "x"[0].unpack1("m")]
