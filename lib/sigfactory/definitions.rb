@@ -139,6 +139,13 @@ module Sigfactory
       end
       target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
+      # Response initializes @headers through its local alias of Rack::Headers.
+      if key == "ActionDispatch::Response#initialize@0"
+        headers = constant("Rack::Headers")
+        unless headers && BasicObject.instance_method(:equal?).bind_call(headers, constant("ActionDispatch::Response::Headers"))
+          return ["displaced", "the response no longer uses Rack::Headers"]
+        end
+      end
       # The factory names both constructors without a leading ::. A
       # constant on the factory itself wins over its enclosing module.
       if key == "RSpec::Expectations::ExpectationTarget.for@0"
@@ -444,14 +451,18 @@ module Sigfactory
     end
 
     # Who holds Ruby's own `new` for the class whose own object is given:
-    # Class, or String's own object for a subclass of String, since String
-    # defines a new of its own in C. Any other core class with one, as IO,
-    # keeps Class here, so its own new reads as one that stands ahead.
+    # String and Hash define their own new in C, inherited by SafeBuffer
+    # and Rack::Headers respectively. Other core constructors stay untrusted.
     # @rbs holder: Module?
     #: (Module?) -> Module
     def self.maker(holder)
-      string = Kernel.instance_method(:singleton_class).bind_call(String)
-      holder && Module.instance_method(:<=).bind_call(holder, string) ? string : Class
+      return Class unless holder
+
+      [String, Hash].each do |base|
+        factory = Kernel.instance_method(:singleton_class).bind_call(base)
+        return factory if Module.instance_method(:<=).bind_call(holder, factory)
+      end
+      Class
     end
 
     # The instance variable a method reads when it is Ruby's own attribute

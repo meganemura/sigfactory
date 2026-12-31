@@ -61,11 +61,13 @@ module Contracts
     # A response makes its headers once, when it is made, and a
     # controller's headers are its response's. The gate says that no class
     # of the app is a response that makes itself another way.
+    # initialize uses the local name. Either spelling can reopen the class.
+    HEADER_CLASSES = %w[Rack::Headers ActionDispatch::Response::Headers].freeze
     HEADERS = "() -> ::Rack::Headers"
-    gives "ActionDispatch::Response#headers", HEADERS, reads: "@headers", by: ["ActionDispatch::Response#initialize"], expands: "whole_responses"
+    gives "ActionDispatch::Response#headers", HEADERS, reads: "@headers", by: ["ActionDispatch::Response#initialize"], expands: "whole_responses", makes: HEADER_CLASSES
     gives "ActionController::Metal#headers", HEADERS, defined_by: %(delegate :headers, to: "@_response"), shape: "(*untyped, **untyped)",
       by: ["Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActionDispatch::Response#initialize", "ActionDispatch::Response#headers"],
-      through: "ActionController::Metal#response", expands: "whole_responses"
+      through: "ActionController::Metal#response", expands: "whole_responses", makes: HEADER_CLASSES
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
       "request and response are there; in a class body, in initialize, or on a controller made with new they are nil"
     at_run_time "the env hash", free: "a value read from the env or from a header is untyped, so the types say nothing of what " \

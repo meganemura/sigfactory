@@ -1,0 +1,1 @@
+- Response and controller `headers` keep their Rack type only when the response uses the expected headers class and constructor.
