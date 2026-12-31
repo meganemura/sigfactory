@@ -36,6 +36,43 @@ the type from the extension. `typing-list` then shows the singleton slots
 as untyped. An explicit `private def self.label` states the type for the
 singleton copy when the source contract justifies it.
 
+## The same body can return two types
+
+Run this example on its own (Ruby 4.1.0).
+
+```ruby
+module Box
+  module_function
+  def value = "1"
+  def label = value
+end
+
+item = Object.new.extend(Box)
+read = -> { [Box.label, item.send(:label)] }
+p read.call
+
+module Box
+  private
+  def value = 1
+end
+
+p read.call
+p Box.method(:label).source_location == item.method(:label).source_location
+p [Box.respond_to?(:label), item.private_methods.include?(:label)]
+```
+
+The pairs are `["1", "1"]` and `["1", 1]`. The last two lines print
+`true` and `[true, true]`. Only the instance helper changed. Inside
+`label`, Ruby sends `value` to the receiver of that call. The module
+still has the original singleton helper.
+
+A type inferred from the instance result alone would put `Integer`
+on a singleton call that returns a string. Tracking every definition
+and visibility change of `label` alone misses this case. Before sharing
+a result, check that the proposed type covers the helper results on
+both receivers, or keep the two results separate. This example tests
+Ruby dispatch only.
+
 ## Size
 
 There are two places on each side. Without a direct singleton member,
