@@ -204,6 +204,32 @@ class DefinitionsTest < Minitest::Test
     end
   end
 
+  def test_local_uses_the_outer_active_support
+    source = <<~RUBY
+      module ActiveSupport
+        class TimeZone
+          def local(*) = ActiveSupport::TimeWithZone.new
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    outer = scope.const_get(:ActiveSupport)
+    zone = outer.const_get(:TimeZone)
+    extra = Module.new
+    zone.include(extra)
+    check = -> { definitions.running("ActiveSupport::TimeZone#local@0", @file, source, @dir) }
+    [zone, outer, extra].each do |owner|
+      assert_equal ["active", nil], check.call
+      owner.const_set(:ActiveSupport, Module.new)
+      assert_equal "displaced", check.call.first
+      owner.send(:remove_const, :ActiveSupport)
+    end
+    assert_equal ["active", nil], check.call
+  end
+
   def test_page_requires_the_outer_session_provider
     source = <<~RUBY
       module Capybara

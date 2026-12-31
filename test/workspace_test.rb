@@ -5,6 +5,27 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_a_late_time_zone_namespace_changes_the_constructor_used_by_local
+    Dir.mktmpdir do |dir|
+      path = "app/services/alternate_zone.rb"
+      FileUtils.mkdir_p(File.join(dir, "app/services"))
+      workspace = Sigfactory::Workspace.new(dir)
+      key = "ActiveSupport::TimeZone#local"
+      File.write(File.join(dir, path), "module ActiveSupport; class TestCase; end; end")
+      refute workspace.written_variables([path], Shop.facts).key?(key)
+      File.write(File.join(dir, path), <<~RUBY)
+        class ActiveSupport::TimeZone
+          module ActiveSupport
+            class TimeWithZone
+              def self.new(*) = 42
+            end
+          end
+        end
+      RUBY
+      assert_equal path, workspace.written_variables([path], Shop.facts).fetch(key)
+    end
+  end
+
   def test_body_signatures_reuse_only_parses_and_resolve_names_again_in_each_round
     Dir.mktmpdir do |dir|
       root = Pathname(dir)

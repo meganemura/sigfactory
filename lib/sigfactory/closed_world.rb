@@ -1250,6 +1250,41 @@ module Sigfactory
       names.select { found.include?(_1) }
     end
 
+    # A nested class or module can shadow the first constant of a path.
+    # Opening a top-level namespace to extend it, as a Rails test helper
+    # often opens ActiveSupport, leaves that first lookup alone.
+    #: (String, String) -> bool
+    def self.shadows_namespace?(text, name)
+      return false unless text.include?(name) || text.match?(/\b(?:const_set|autoload|stub_const)\b/)
+      return true if constants_given([text], [name], beside: true).any?
+
+      root = Trees.of(text).value
+      top = root.statements.body
+      nodes = [root] #: Array[Prism::Node]
+      nodes.each do |node|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          path = node.constant_path
+          if (path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode)) && path.name.to_s == name
+            return true unless path.slice == "::#{name}" || (top.include?(node) && path.slice == name)
+          end
+        when Prism::CallNode
+          if node.name == :autoload || node.name == :stub_const
+            args = node.arguments&.arguments
+            key = args&.first
+            # Rails takes the scope and name separately, RSpec takes a path.
+            if node.name == :stub_const && args && args.size >= 3 && !key.is_a?(Prism::StringNode)
+              key = args[1]
+            end
+            return true unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+            return true if key.unescaped.scrub.split("::").last == name
+          end
+        end
+        nodes.concat(node.compact_child_nodes)
+      end
+      false
+    end
+
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name
     # of Ruby's library, which `require` or a Steepfile's `library` takes,

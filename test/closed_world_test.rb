@@ -8,6 +8,30 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_a_nested_constant_can_shadow_an_outer_namespace
+    shadow = ->(source) { Sigfactory::ClosedWorld.shadows_namespace?(source, "ActiveSupport") }
+    [
+      "module ActiveSupport; module ActiveSupport; end; end",
+      "class ActiveSupport::TimeZone; module ActiveSupport; end; end",
+      "module ActiveSupport::TimeZone::ActiveSupport; end",
+      "ActiveSupport::TimeZone::ActiveSupport = Other",
+      "scope.const_set(:ActiveSupport, Other)",
+      "scope.const_set(key, Other)",
+      "scope.autoload(:ActiveSupport, path)",
+      "stub_const(ActiveSupport::TimeZone, :ActiveSupport, Other)",
+      "stub_const('ActiveSupport::TimeZone::ActiveSupport', Other)"
+    ].each { |source| assert shadow.call(source), source }
+    [
+      "module ActiveSupport; class TestCase; end; end",
+      "module ::ActiveSupport; end",
+      "module ActiveSupport::Concern; end",
+      "ActiveSupport::TimeZone['UTC'].local(2024)",
+      "puts 'ActiveSupport'",
+      "stub_const(ActiveSupport::TimeZone, :Other, Other)",
+      "scope.const_set(:Other, ActiveSupport)"
+    ].each { |source| refute shadow.call(source), source }
+  end
+
   def test_definition_footprints_respect_the_side_owner_and_selector_read
     where = ->(owners, side, names) { Sigfactory::Redefined::Definition.new("order.rb", 0, 1, owners, side, names, "def", true, true) }
     read = where.(["Cart", "Order"], false, ["total"])

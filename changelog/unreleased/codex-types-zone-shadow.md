@@ -1,0 +1,1 @@
+- `ActiveSupport::TimeZone#local` stays untyped when a nested `ActiveSupport` can redirect its constructor.
