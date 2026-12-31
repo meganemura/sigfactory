@@ -87,6 +87,15 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_symbol_block_on_a_fixed_list_needs_no_second_checker
+    app do |dir|
+      Probe.write(dir, "sig/box.rbs", BOX.gsub(/-> (Integer|String)/, "-> Array[Integer]"))
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "box.at(given).map(&:upcase)"))
+      assert_equal ["app/probe.rb:3 Ruby::BlockTypeMismatch"], check(dir)
+      refute File.exist?(File.join(dir, REFUSALS))
+    end
+  end
+
   def test_a_block_pass_on_a_typed_list_can_need_another_overload
     app do |dir|
       Probe.write(dir, "sig/box.rbs", BOX.gsub(/-> (Integer|String)/) { "-> Array[#{Regexp.last_match(1)}]" })

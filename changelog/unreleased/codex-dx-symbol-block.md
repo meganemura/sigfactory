@@ -1,0 +1,1 @@
+- `sigfactory check` skips a second checker for a symbol block such as `map(&:upcase)` when every overload gives the receiver the same fixed type and the call takes no other arguments.

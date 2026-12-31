@@ -1954,7 +1954,16 @@ module Sigfactory
           next made_by_choice?(file, call, parents, Set.new.compare_by_identity)
         end
 
-        next false if one["code"] == "Ruby::BlockTypeMismatch" && node&.type == :block_pass && empty_list_receiver?(file, parents[node])
+        if one["code"] == "Ruby::BlockTypeMismatch" && node&.type == :block_pass
+          call = parents[node]
+          next false if empty_list_receiver?(file, call)
+
+          # For a lone &:name only another reading of the receiver can
+          # make the block fit. The symbol cannot choose an overload.
+          if node.children.first&.type == :sym && %i[send csend].include?(call&.type) && call.children.size == 3
+            next made_by_choice?(file, call.children[0], parents, Set.new.compare_by_identity, result: true)
+          end
+        end
 
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
         next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
