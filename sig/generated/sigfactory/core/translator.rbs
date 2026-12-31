@@ -370,9 +370,11 @@ module Sigfactory
 
       def collect_defined_methods: (untyped node, untyped nesting) -> untyped
 
-      def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped
+      # : [A] (untyped node, untyped name, A rhs) -> (A | Given)
+      def wrap_given: [A] (untyped node, untyped name, A rhs) -> (A | Given)
 
-      def record_havoc: (untyped reason, untyped node) -> untyped
+      # : (untyped reason, untyped node) -> Havoc
+      def record_havoc: (untyped reason, untyped node) -> Havoc
 
       # : (Prism::Node?) -> String?
       def constant_name: (Prism::Node?) -> String?
@@ -398,7 +400,8 @@ module Sigfactory
       # : (Prism::ModuleNode, Array[String]) -> Lit
       def translate_module: (Prism::ModuleNode, Array[String]) -> Lit
 
-      def translate_call: (untyped node, untyped nesting) -> untyped
+      # : (untyped node, untyped nesting) -> (Havoc | Ext | Lit | Seq | IvarWrite | Call)
+      def translate_call: (untyped node, untyped nesting) -> (Havoc | Ext | Lit | Seq | IvarWrite | Call)
 
       # Why a call outside the program is the app's own metaprogramming
       # rather than a library call a hypothesis covers, or nil.
