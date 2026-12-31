@@ -284,11 +284,16 @@ def self.check_scripts = @check_scripts
     # @rbs mod: untyped
     # @rbs question: Symbol
     # @rbs *given: untyped
+    #: (untyped, :name) -> String?
+    #: (untyped, :ancestors) -> Array[Module]
+    #: (untyped, :singleton_class?) -> bool
+    #: (untyped, :superclass) -> Class?
+    #: (untyped, :singleton_class) -> Class
     #: (untyped, Symbol, *untyped) -> untyped
     def self.ask(mod, question, *given) = (question == :superclass ? Class : Module).instance_method(question).bind_call(mod, *given)
 
     # @rbs mod: untyped
-    #: (untyped) -> Array[untyped]
+    #: (untyped) -> Array[Module]
     def self.ancestors_of(mod) = NilClass === mod ? [] : ask(mod, :ancestors)
 
     # The name a sentence gives a module, or what it is when it has none.

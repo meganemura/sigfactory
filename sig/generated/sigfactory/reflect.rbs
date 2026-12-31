@@ -211,12 +211,22 @@ module Sigfactory
     # @rbs mod: untyped
     # @rbs question: Symbol
     # @rbs *given: untyped
+    # : (untyped, :name) -> String?
+    # : (untyped, :ancestors) -> Array[Module]
+    # : (untyped, :singleton_class?) -> bool
+    # : (untyped, :superclass) -> Class?
+    # : (untyped, :singleton_class) -> Class
     # : (untyped, Symbol, *untyped) -> untyped
-    def self.ask: (untyped, Symbol, *untyped) -> untyped
+    def self.ask: (untyped, :name) -> String?
+                | (untyped, :ancestors) -> Array[Module]
+                | (untyped, :singleton_class?) -> bool
+                | (untyped, :superclass) -> Class?
+                | (untyped, :singleton_class) -> Class
+                | (untyped, Symbol, *untyped) -> untyped
 
     # @rbs mod: untyped
-    # : (untyped) -> Array[untyped]
-    def self.ancestors_of: (untyped) -> Array[untyped]
+    # : (untyped) -> Array[Module]
+    def self.ancestors_of: (untyped) -> Array[Module]
 
     # The name a sentence gives a module, or what it is when it has none.
     # @rbs value: untyped
