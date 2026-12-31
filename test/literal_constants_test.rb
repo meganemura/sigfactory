@@ -123,6 +123,17 @@ class LiteralConstantsTest < Minitest::Test
     assert_equal "::Array[::Integer]", held("[1].sort" + block, "Array", callback)
   end
 
+  def test_parentheses_around_a_literal_do_not_change_what_a_splat_supplies
+    ["[1].index_with", "{}.transform_keys"].each do |call|
+      ["*([{}])", "**({a: 1})", "*(([{}]))", "**({**({a: 1})})"].each do |arg|
+        assert_equal "::Hash[untyped, untyped]", held("#{call}(#{arg})", "Hash"), arg
+      end
+      ["*([])", "**({})", "*([*(args)])", "**({**(options)})", "*([{}]; [])"].each do |arg|
+        assert_nil held("#{call}(#{arg})", "Hash"), arg
+      end
+    end
+  end
+
   def test_a_splat_can_leave_a_call_without_the_argument_that_made_it_a_hash_at_boot
     ["[1].index_with", "{}.transform_keys"].each do |call|
       ["", "(*args)", "(**options)", "(**{})", "(**{**options})", "(*[*args])", "(*[{}].take(rand(2)))"].each do |args|
