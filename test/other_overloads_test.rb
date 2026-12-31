@@ -307,6 +307,7 @@ class OtherOverloadsTest < Minitest::Test
 
     rbs = <<~RBS
       class Basket
+        def self.keep: [A] (A) -> A
         def self.add: () { () -> Integer } -> Integer
         def self.cost: (Integer) -> String
                      | (String) -> Integer
@@ -327,13 +328,13 @@ class OtherOverloadsTest < Minitest::Test
         assert_equal [["app/choice01.rb", "Ruby::BlockBodyTypeMismatch"], ["app/choice11.rb", "Ruby::BlockBodyTypeMismatch"]], reports.sort
       end
 
-      expected = RootOverload::STEPS.each_with_index.map do |step, i|
+      expected = RootOverload::BODIES.each_with_index.map do |body, i|
         path = "app/guard#{i}.rb"
-        Probe.write(dir, path, "Basket.add { n = Basket.cost(Basket.input); #{step}; n }\n")
+        Probe.write(dir, path, "Basket.add { #{body} }\n")
         [path, "Ruby::BlockBodyTypeMismatch"]
       end
       reports = Sigfactory::ScarpProject.new(dir).diagnostics(expected.map(&:first))
-      assert_equal expected, reports.map { |found, _| [found.path.to_s, found.id] }.sort
+      assert_equal expected.sort, reports.map { |found, _| [found.path.to_s, found.id] }.sort
     end
   end
 

@@ -1942,14 +1942,28 @@ module Sigfactory
     #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
     def block_at(reported, root, parents)
       place = range_in(reported).take(2)
-      # Only extend the search to a root block returning a call directly.
-      # A guard or another call before a final local can rule out the
-      # overload that would have given that local the expected type.
-      if root && OtherOverloads::BLOCKS.include?(root.type) && root.children[2]&.type == :send
-        return root if root.location.begin.then { [_1.line, _1.column] } == place
+      if root && OtherOverloads::BLOCKS.include?(root.type) && root.location.begin.then { [_1.line, _1.column] } == place
+        return root if direct_choice?(root.children[2], parents)
       end
 
       parents.keys.find { |node| OtherOverloads::BLOCKS.include?(node.type) && node.location.begin.then { [_1.line, _1.column] } == place }
+    end
+
+    # At the root only follow a direct call such as Basket.cost(Basket.input).
+    # A guard inside a receiver or an argument can rule out the alternative
+    # overload, even if the last expression looks like an ordinary call.
+    # @rbs body: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> bool
+    def direct_choice?(body, parents)
+      return false unless body&.type == :send && body.children.size == 3
+
+      argument = body.children.last
+      return false unless argument.type == :send && argument.children.size == 2
+
+      parents.each_key.all? do |node|
+        node.type == :send ? node.children.first&.type == :const : %i[const cbase args].include?(node.type)
+      end
     end
 
     # The name of a type alias, which starts with a small letter.
