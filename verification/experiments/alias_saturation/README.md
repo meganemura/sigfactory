@@ -32,6 +32,12 @@ Full equality reaches all wild for every order here. This models a
 flow-insensitive set of possible aliases, without executing Ruby aliases
 or testing pattern overlap.
 
+A second check assigns each of four slots a source from the four slots
+or class_eval. This includes cycles and shared sources. Following source
+edges independently predicts which slots widen. The size test misses
+conflicts in 27 of 625 graphs. All agree after eight passes and remain
+unchanged on the next pass.
+
 Run from the repository root.
 
 ```sh
