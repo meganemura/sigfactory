@@ -24,6 +24,7 @@ class ClosedWorldTest < Minitest::Test
     [
       "module ActiveSupport; class TestCase; end; end",
       "module ::ActiveSupport; end",
+      "if defined?(ActiveSupport); module ActiveSupport; class TestCase; end; end; end",
       "module ActiveSupport::Concern; end",
       "ActiveSupport::TimeZone['UTC'].local(2024)",
       "puts 'ActiveSupport'",

@@ -1259,14 +1259,13 @@ module Sigfactory
       return true if constants_given([text], [name], beside: true).any?
 
       root = Trees.of(text).value
-      top = root.statements.body
-      nodes = [root] #: Array[Prism::Node]
-      nodes.each do |node|
+      nodes = [[root, false]] #: Array[[Prism::Node, bool]]
+      nodes.each do |node, nested|
         case node
         when Prism::ClassNode, Prism::ModuleNode
           path = node.constant_path
           if (path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode)) && path.name.to_s == name
-            return true unless path.slice == "::#{name}" || (top.include?(node) && path.slice == name)
+            return true unless path.slice == "::#{name}" || (!nested && path.slice == name)
           end
         when Prism::CallNode
           if node.name == :autoload || node.name == :stub_const
@@ -1280,7 +1279,8 @@ module Sigfactory
             return true if key.unescaped.scrub.split("::").last == name
           end
         end
-        nodes.concat(node.compact_child_nodes)
+        inside = nested || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
+        node.compact_child_nodes.each { nodes << [_1, inside] }
       end
       false
     end
