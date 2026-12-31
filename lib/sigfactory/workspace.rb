@@ -6176,7 +6176,7 @@ module Sigfactory
     # A file's text as the rounds read it.
     # @rbs path: String
     #: (String) -> String
-    def code_text(path) = @written_out.fetch(path) { Inputs.text(File.join(@root, path)) }
+    def code_text(path) = @written_out.fetch(path) { Project.conditional_locals(Inputs.text(File.join(@root, path))) }
 
     # @rbs project: Project
     # @rbs facts: Facts

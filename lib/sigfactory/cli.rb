@@ -1158,7 +1158,7 @@ module Sigfactory
       return page if page
 
       full = File.join(@workspace.root, path)
-      File.file?(full) ? Inputs.text(full) : nil
+      File.file?(full) ? Project.conditional_locals(Inputs.text(full)) : nil
     end
 
     # @rbs items: Array[String]

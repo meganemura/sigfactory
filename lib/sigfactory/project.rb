@@ -991,11 +991,47 @@ module Sigfactory
     def own_text(path)
       @said_anew.fetch(path) do
         @templates[path]&.text || @written_out[path] || begin
-          text = Inputs.text(File.join(@root, path))
+          text = Project.conditional_locals(Inputs.text(File.join(@root, path)))
           # One object while the file says the same: Trees knows a text by it.
           @read_texts[path] == text ? @read_texts.fetch(path) : @read_texts[path] = text
         end
       end
+    end
+
+    # Preserve the path that skips a local assignment on the right.
+    #: (String) -> String
+    def self.conditional_locals(text)
+      return text unless text.match?(/^[ \t]*@\w+[ \t]*(?:\|\||&&)=[ \t]*\(/)
+
+      tree = Trees.of(text)
+      return text unless tree.success?
+
+      copy = nil #: String?
+      # A defined? expression observes the original syntax. Work only
+      # on complete statements so that following columns do not move.
+      queue = [tree.value] #: Array[Prism::Node]
+      statements = [] #: Array[Prism::Node]
+      queue.each do |part|
+        next if part.is_a?(Prism::DefinedNode)
+
+        queue.concat(part.compact_child_nodes)
+        statements.concat(part.body) if part.is_a?(Prism::StatementsNode)
+      end
+      statements.sort_by { _1.location.start_offset }.reverse_each do |node|
+        next unless node.is_a?(Prism::InstanceVariableOrWriteNode) || node.is_a?(Prism::InstanceVariableAndWriteNode)
+        next unless node.location.start_line == node.location.end_line
+        next unless node.value.is_a?(Prism::ParenthesesNode)
+        body = node.value.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one? && body.body.first.is_a?(Prism::LocalVariableWriteNode)
+        next unless node.location.slice_lines.strip == node.slice
+
+        op = node.is_a?(Prism::InstanceVariableOrWriteNode) ? "||" : "&&"
+        (copy ||= text.b)[node.location.start_offset...node.location.end_offset] = "(#{node.name} #{op} (#{node.name} = #{node.value.slice}))".b
+      end
+      return text unless copy
+
+      copy.force_encoding(text.encoding)
+      Trees.of(copy).success? ? copy : text
     end
 
     # A literal receiver cannot short-circuit to nil. Replace only the

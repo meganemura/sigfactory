@@ -657,6 +657,10 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
+    # Preserve the path that skips a local assignment on the right.
+    # : (String) -> String
+    def self.conditional_locals: (String) -> String
+
     # A literal receiver cannot short-circuit to nil. Replace only the
     # ampersand so the checker sees a normal call at the same offsets.
     # @rbs text: String
