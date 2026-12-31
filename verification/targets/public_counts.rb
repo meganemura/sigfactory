@@ -33,7 +33,9 @@ module PublicCounts
   BY_ID = { DIAGNOSTIC => COUNT }.freeze
   CAUSES = [{ "cause" => ->(value) { SlotCauses::PUBLIC.include?(value) }, "untyped" => COUNT, "freed_alone" => COUNT }].freeze
   SLOTS = { "by_kind" => { WORD => COUNTS }, "gamma" => COUNTS, "causes" => CAUSES, "reasons" => REASONS, WORD => COUNT }.freeze
-  RENAMES = { "groups" => COUNTS, WORD => COUNT }.freeze
+  # Only switches used to collect calls, never an argument or a file name.
+  CALL_FLAGS = [/\A--(?:exact-joins|split-arguments|narrow-ivars|narrow-values|past-nil)\z/].freeze
+  RENAMES = { "groups" => COUNTS, "scarp_flags" => CALL_FLAGS, WORD => COUNT }.freeze
   CHECK = { "before" => COUNTS, WORD => COUNT }.freeze
 
   KPI = {
@@ -64,7 +66,7 @@ module PublicCounts
     "full_check" => COUNTS, "full_check_tests" => COUNTS, "kpi" => KPI,
     "counted" => { "check" => { "reasons" => REASONS, WORD => COUNT }, "check_tests" => { "reasons" => REASONS, WORD => COUNT },
                    "freed_if_one_kind_went_away" => { KIND => COUNT }, WORD => COUNT },
-    "comparison" => { /\A[a-z-]+\z/ => { "groups" => COUNTS, "check" => CHECK, "parameters" => COUNTS, WORD => COUNT } },
+    "comparison" => { /\A[a-z-]+\z/ => { **RENAMES, "check" => CHECK, "parameters" => COUNTS } },
     WORD => COUNT
   }.freeze
 
