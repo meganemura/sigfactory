@@ -216,7 +216,7 @@ module Renamable
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)
       # scarp exits 1 when it finds a diagnostic, so only a missing file is a failure.
-      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--exact-joins", *ScarpFlags.on, "--output=#{calls}", chdir: root)
+      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--exact-joins", *ScarpFlags.for_calls, "--output=#{calls}", chdir: root)
       abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
     end
     templates = compiled_templates(run_folder)

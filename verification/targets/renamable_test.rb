@@ -36,6 +36,24 @@ class RenamableTest < Minitest::Test
     end
   end
 
+  def test_rename_collects_calls_with_all_flags_and_no_saved_answers
+    previous = ENV["SIGFACTORY_SCARP_FLAGS"]
+    ENV["SIGFACTORY_SCARP_FLAGS"] = "all"
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, "checked")
+      output = File.join(dir, "results")
+      FileUtils.mkdir_p(File.join(root, "examples"))
+      File.write(File.join(root, "Steepfile"), "target :app do\n  check 'examples'\nend\n")
+      File.write(File.join(root, "examples/greeting.rb"), %("hello".upcase\n))
+      Renamable.run(dir, output, tydy: dir)
+      calls = JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files").first.fetch("calls")
+      assert_equal ["upcase"], calls.map { _1.fetch("method_name") }
+      assert_equal Sigfactory::ScarpProject.extensions - ["--untyped-answers"], ScarpFlags.for_calls
+    end
+  ensure
+    ENV["SIGFACTORY_SCARP_FLAGS"] = previous
+  end
+
   def test_calls_keep_an_unknown_receiver_on_either_branch
     Dir.mktmpdir do |dir|
       root = File.join(dir, "checked")

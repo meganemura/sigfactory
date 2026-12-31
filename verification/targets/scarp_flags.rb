@@ -5,11 +5,13 @@
 # are of one kind only where both agree. It loads sigfactory when asked,
 # since the tools that read numbers alone run with no bundle.
 module ScarpFlags
+  # The rename run has the checked sources and signatures, but no saved
+  # answers. Scarp accepts --untyped-answers only with a name:type list.
   #: () -> Array[String]
-  def self.on
+  def self.for_calls
     return [] if ENV["SIGFACTORY_SCARP_FLAGS"].to_s.empty?
 
-    project.extensions
+    project.extensions - [project::UNTYPED_ANSWERS]
   end
 
   # Nothing where no scarp is installed.
