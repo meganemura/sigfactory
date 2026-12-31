@@ -190,8 +190,8 @@ module Sigfactory
 
     # The arguments in a form that a library takes. The call has a type then,
     # so a nil behind it on a later line is a refusal of its own.
-    # : () -> Array[FilteredLists::place]
-    def handed: () -> Array[FilteredLists::place]
+    # : (Array[Parameters::Call]) -> Array[FilteredLists::place]
+    def handed: (Array[Parameters::Call]) -> Array[FilteredLists::place]
 
     # @rbs place: FilteredLists::place
     # : (FilteredLists::place) -> Edit

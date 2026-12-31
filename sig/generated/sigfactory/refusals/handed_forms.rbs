@@ -37,8 +37,8 @@ module Sigfactory
     # defines says whether a file of the project defines a method of a name.
     # @rbs call: Prism::CallNode
     # @rbs defines: ^(String) -> bool
-    # : (Prism::CallNode, ^(String) -> bool) -> Array[FilteredLists::place]
-    def self.edits: (Prism::CallNode, ^(String) -> bool) -> Array[FilteredLists::place]
+    # : (Prism::CallNode, ^(String) -> bool, ?web: bool) -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, ^(String) -> bool, ?web: bool) -> Array[FilteredLists::place]
 
     # The brackets of a list that starts with a text, or with a value that the
     # code does not show in front of others. A hash alone in a list is no
@@ -51,8 +51,8 @@ module Sigfactory
     # The parts that the hash leaves out, each written as nil, one of them in
     # the place of the scheme, which the signature does not know.
     # @rbs hash: Prism::Node
-    # : (Prism::Node, ^(String) -> bool) -> Array[FilteredLists::place]
-    def self.parts: (Prism::Node, ^(String) -> bool) -> Array[FilteredLists::place]
+    # : (Prism::Node, bool) -> Array[FilteredLists::place]
+    def self.parts: (Prism::Node, bool) -> Array[FilteredLists::place]
 
     # The scheme and host read from the same object.
     # : (Prism::Node, Prism::Node) -> bool

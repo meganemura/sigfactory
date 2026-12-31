@@ -164,7 +164,7 @@ module Sigfactory
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
       more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
       records = SavedRecords.handed(@program, saved, once) { reached_by(_1, reached) }
-      later = [*newer, handed].map { |kind| kind.map { placed(_1) } }
+      later = [*newer, handed(calls)].map { |kind| kind.map { placed(_1) } }
       @newer = [*later, records.map { placed(_1) }].reject(&:empty?)
       @edits = edits(reached, more + records) + later.flatten
     end
@@ -294,13 +294,21 @@ module Sigfactory
 
     # The arguments in a form that a library takes. The call has a type then,
     # so a nil behind it on a later line is a refusal of its own.
-    #: () -> Array[FilteredLists::place]
-    def handed
+    #: (Array[Parameters::Call]) -> Array[FilteredLists::place]
+    def handed(calls)
+      builders = calls.select { _1.name.to_s == "build" }.group_by(&:line)
       found = [] #: Array[FilteredLists::place]
       waiting = [@program] #: Array[Prism::Node]
       waiting.each do |node|
         waiting.concat(node.compact_child_nodes)
-        found.concat(HandedForms.edits(node, @defines)) if node.is_a?(Prism::CallNode)
+        next unless node.is_a?(Prism::CallNode)
+
+        # A local URI constant can have a different contract, even if
+        # method_missing supplies build. Overload errors still carry the
+        # receiver type. Every builder on the line must agree.
+        rows = builders[(node.message_loc || node.location).start_line]
+        web = rows && !rows.empty? && rows.all? { %w[singleton(::URI::HTTP) singleton(::URI::HTTPS)].include?(_1.receiver_type.to_s) }
+        found.concat(HandedForms.edits(node, @defines, web: !!web))
       end
       found
     end

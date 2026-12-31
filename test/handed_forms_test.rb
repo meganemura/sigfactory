@@ -84,15 +84,21 @@ class HandedFormsTest < Minitest::Test
   def test_http_keeps_the_expression_for_the_scheme
     %w[HTTP HTTPS].each do |kind|
       read = "URI::#{kind}.build({ scheme: request.scheme, host: request.host })"
-      result = written(read)
+      call = Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, line: 1, name: "build", reached: [], receiver_type: "singleton(::URI::#{kind})")
+      assert_nil written(read)
+      shadow = call.with(receiver_type: "singleton(::Local::URI::#{kind})")
+      assert_nil Sigfactory::LiteralShapes.new(read, [shadow]).written
+      assert_nil Sigfactory::LiteralShapes.new(read, [call, shadow]).written
+      check = ->(text) { Sigfactory::LiteralShapes.new(text, [call]).written }
+      result = check.call(read)
       assert_includes result, "request.scheme; nil)"
       assert_includes result, "host: request.host"
-      assert_nil written(read.sub("request.scheme", "request.schemme"))
-      assert_nil written(read.sub("request.host", "request.hots"))
-      assert_nil written(read.sub("request.host", '"bad host"'))
-      assert_nil written(read.sub("request.host", "other.host"))
-      assert_nil written(read.sub("request.host", "request.host, port: :bad"))
-      assert_nil written(read.sub("request.scheme", "request.scheme(:wrong)"))
+      assert_nil check.call(read.sub("request.scheme", "request.schemme"))
+      assert_nil check.call(read.sub("request.host", "request.hots"))
+      assert_nil check.call(read.sub("request.host", '"bad host"'))
+      assert_nil check.call(read.sub("request.host", "other.host"))
+      assert_nil check.call(read.sub("request.host", "request.host, port: :bad"))
+      assert_nil check.call(read.sub("request.scheme", "request.scheme(:wrong)"))
     end
   end
 
@@ -123,6 +129,12 @@ class HandedFormsTest < Minitest::Test
           end
         end
       RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+      assert_equal [7, 8], out.lines.filter_map { _1[/origins_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
+
+      file = File.join(dir, path)
+      dynamic = File.read(file).sub("def self.build(parts) = parts.fetch(:path)", "def self.method_missing(name, *args) = name == :build ? args.fetch(0).fetch(:path) : super")
+      File.write(file, dynamic)
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
       assert_equal [7, 8], out.lines.filter_map { _1[/origins_controller\.rb:(\d+):/, 1]&.to_i }.uniq, out + err
     end
