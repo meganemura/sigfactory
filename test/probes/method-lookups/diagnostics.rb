@@ -125,4 +125,46 @@ module MethodLookups
       assert_equal 0, lookup_installations(source)
     end
   end
+
+  def test_the_installer_and_its_body_must_be_available_at_the_lookup
+    first = "class Q; def get = 1; end\nclass Box; def self.log(*) = 0; end"
+    install = "class Box; define_singleton_method(:method) { |key| :define_method }; end"
+    delayed = "class Box; def self.enable; define_singleton_method(:method) { |key| :define_method }; end; end"
+    custom = "class Q; def self.define_method(name, body) = (@entries ||= {})[name] = body; end"
+    use = 'Box.method(:log).to_proc.call(Q, :get, proc { "pear" })'
+    same = use.sub('proc { "pear" }', "Q.instance_method(:get)")
+    [[delayed, use, "Box.enable"], [install, custom, use], [install, same]].each do |lines|
+      text = [first, *lines, "Q.new.get.upcase", "1.upcase"].join("\n")
+      assert_equal :upcase, assert_raises(NoMethodError) { Module.new.module_eval(text) }.name
+      assert_equal 0, lookup_installations(text)
+    end
+    assert_equal 1, lookup_installations([first, install, use].join("\n"))
+  end
+
+  def test_a_hook_can_run_after_the_callback_was_obtained
+    text = <<~RUBY
+      class Order
+        def total = 1
+      end
+      class Registry
+        @events = []
+        def self.register(*args) = @events << args
+        def self.enable
+          define_singleton_method(:method) { |key| :define_method }
+        end
+      end
+      callback = Registry.method(:register).to_proc
+      callback.call(Order, :total, proc { "pear" })
+      Registry.enable
+      Order.new.total.upcase
+      1.upcase
+    RUBY
+    early = text.sub("Registry.enable\n", "").sub("callback = ", "Registry.enable\ncallback = ")
+    [text, early].each do |source|
+      scope = Module.new
+      assert_equal :upcase, assert_raises(NoMethodError) { scope.module_eval(source) }.name
+      assert_equal(source == text ? 1 : "pear", scope.const_get(:Order).new.total)
+    end
+    assert_equal 0, lookup_installations(text)
+  end
 end

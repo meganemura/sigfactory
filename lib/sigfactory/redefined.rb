@@ -604,7 +604,15 @@ module Sigfactory
       bodies = {} #: Hash[[String, Integer], bool]
       copies = {} #: Hash[[String, Integer], String]
       trees.each do |path, tree|
-        Trees.nodes(tree).each do |node|
+        # A definition inside a hook can run after the lookup even if it
+        # appears earlier. Visit only statements in the file and open bodies.
+        pending = [tree] #: Array[Prism::Node]
+        pending.each do |node|
+          case node
+          when Prism::ProgramNode then pending << node.statements
+          when Prism::StatementsNode then pending.concat(node.body)
+          when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then pending << node.body if node.body
+          end
           next unless node.is_a?(Prism::AliasMethodNode) || node.is_a?(Prism::CallNode) || node.is_a?(Prism::DefNode)
 
           key = [path, node.location.start_offset] #: [String, Integer]
@@ -638,7 +646,13 @@ module Sigfactory
           source = sources.fetch(0)
           key = [source.path, source.offset]
         end
-        [entry, bodies.fetch(key)] if bodies.key?(key)
+        next unless bodies.key?(key)
+
+        side = bodies.fetch(key)
+        installer = side ? "define_singleton_method" : "define_method"
+        next if named.any? { _1.singleton && _1.names == [installer] }
+
+        [entry, side]
       end
     end
 
@@ -649,6 +663,11 @@ module Sigfactory
     def self.lookup_installation(path, call, previous, hierarchy, overrides)
       arguments = call.arguments&.arguments
       return unless arguments && arguments.size == 3
+
+      # Reinstalling an existing method need not change it.
+      body = arguments.last
+      return unless body.is_a?(Prism::LambdaNode) ||
+                    (body.is_a?(Prism::CallNode) && body.receiver.nil? && %i[proc lambda].include?(body.name) && body.block.is_a?(Prism::BlockNode))
 
       target = Outline.written(arguments.first) or return
       name = literal_name(arguments[1]) or return
