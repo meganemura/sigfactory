@@ -159,6 +159,20 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_a_block_body_with_a_fixed_result_needs_no_second_checker
+    app do |dir|
+      calls = BOX.sub("class Box", "class Box\n  def text: () { () -> String } -> String")
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given).upcase", "box.text { box.at(given) }"))
+      Probe.write(dir, "sig/box.rbs", calls.sub("(String) -> String", "(String) -> Integer"))
+      assert_equal ["app/probe.rb:3 Ruby::BlockBodyTypeMismatch"], check(dir)
+      refute File.exist?(File.join(dir, REFUSALS))
+
+      Probe.write(dir, "sig/box.rbs", calls)
+      assert_empty check(dir)
+      assert kept(dir).fetch("app/probe.rb").fetch("refusals").any?
+    end
+  end
+
   def test_a_local_with_competing_writes_still_asks_the_second_checker
     app do |dir|
       body = "value = box.at(given)\n    value = box.at(given) if given\n    value.upcase"
