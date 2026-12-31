@@ -38,10 +38,25 @@ singleton copy when the source contract justifies it.
 
 ## Size
 
-There are two places on each side. Without a direct singleton member,
-Steep uses the extension at singleton calls. With generated signatures,
-out of four. The command prints the two singleton places as missing in
-`typing-list`.
+Read on 2026-12-31, with Steep 2.2.0 and Ruby 3.4.8, on the example above and on two reopenings of it.
+
+With the extension alone, a call of `label(1)` inside the module is refused for the `Integer`.
+A call of `Box.label(1)` outside the module is refused as a missing method, because the instance declaration is private.
+Ruby raises `NoMethodError` for that outside call, since `private_class_method` made the copy private.
+An untyped `def self.label: (untyped value) -> untyped` beside the extension makes Steep report nothing, including the inside call of `label(1)`.
+A private `def self.label: (String value) -> String` makes Steep refuse `Integer` on both the inside call and the outside call.
+Ruby still raises `NoMethodError` for the outside call.
+
+After `module_function`, a second `def label` that returns its argument leaves the singleton copy in place.
+Ruby returns `"1"` for `Box.label(1)`, and an object that includes the module returns `1` for `label(1)`.
+With the extension alone and `def label: (String value) -> String`, Steep still refuses `Integer` on `Box.label(1)`.
+
+A later `def Box.label` that calls `upcase` replaces the copy.
+Ruby returns `"A"` for `Box.label("a")` and raises `NoMethodError` for `Box.label(1)`.
+With the extension alone and `def label: (untyped value) -> untyped`, Steep reports nothing for `Box.label(1)`.
+
+So the extension types a singleton call only while the signature has no direct singleton member, and that type is the instance declaration.
+A singleton definition that the instance declaration does not describe is not checked.
 
 ## What would settle it
 
