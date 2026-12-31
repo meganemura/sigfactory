@@ -266,7 +266,7 @@ module Sigfactory
 
       @own: Set[String]?
 
-      @asked: Set[String]
+      @element_types: Hash[String, Array[String]?]
 
       @def: Prism::DefNode?
 

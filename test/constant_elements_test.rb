@@ -139,8 +139,19 @@ class ConstantElementsTest < Minitest::Test
     assert_equal PLAIN, of("[Crate.build]", %w[Shop::Crate])
   end
 
-  # A constant that reads another has its elements only where the other keeps
-  # them.
+  def test_repeated_splats_resolve_the_source_once
+    code = "class Shop; class Crate; end; A = [Crate.new]; B = [*A, *A]; C = [*B, *B]; end"
+    names = %w[Shop::A Shop::B Shop::C]
+    checks = 0
+    answered = lambda do |name, *|
+      checks += 1 if name == "new"
+      false
+    end
+    types = Sigfactory::LiteralConstants.types({ "lib/shop.rb" => code }, answered:, readable: names, elements: { "Shop::A" => %w[Shop::Crate] })
+    assert_equal ["::Array[::Shop::Crate]"] * 3, types.values_at(*names)
+    assert_equal 1, checks
+  end
+
   def test_array_splats_copy_elements_only_from_known_lists
     more = "class Shop\n MORE = %w[a b].freeze\nend"
     assert_equal KEPT, type(more, value: '[*MORE, "c"]')
@@ -154,6 +165,8 @@ class ConstantElementsTest < Minitest::Test
     assert_equal PLAIN, type(more, "Shop::KINDS << 1", value: "[*MORE]")
   end
 
+  # A constant that reads another has its elements only where the other keeps
+  # them.
   def test_a_table_that_adds_to_another
     small = "class Shop\n  SMALL = { a: \"x\" }\n  MORE = SMALL.merge({ b: 1 })\nend\n"
     all = ->(*texts) { Sigfactory::LiteralConstants.types([small, *texts].each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }, answered: ->(*) { false }, readable: %w[Shop::SMALL Shop::MORE]) }

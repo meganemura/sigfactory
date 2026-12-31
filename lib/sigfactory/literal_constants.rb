@@ -301,10 +301,10 @@ module Sigfactory
       # @rbs @answered: ^(String, Array[String], bool) -> bool
       # The path of the constant whose value is read.
       # @rbs @around: String?
-      # The names whose lists and tables keep their elements, and those whose
-      # elements are asked for.
+      # The names whose lists and tables keep their elements, and their
+      # distinct element types. A nil entry also breaks cycles during lookup.
       # @rbs @kept: Set[String]
-      # @rbs @asked: Set[String]
+      # @rbs @element_types: Hash[String, Array[String]?]
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -345,7 +345,7 @@ module Sigfactory
         @answered = ->(_, _, _) { true }
         @around = nil
         @kept = Set.new
-        @asked = Set.new
+        @element_types = {}
         @spelled = Set.new(RUBYS)
         @defined = Set.new
         @writes = []
@@ -408,6 +408,7 @@ module Sigfactory
         @held = held
         @elements = elements
         @classes = Set.new #: Set[String]
+        @element_types.clear
         @answered = answered
         # A method given to an alias is on the value of the other name.
         @writes.each { |write| shared(write.value)&.then { @reopened << _1 if @reopened.include?(write.name) } }
@@ -1078,18 +1079,18 @@ module Sigfactory
       # where one is not known. A constant that reads its own name has none.
       #: (String) -> Array[String]?
       def elements_under(name)
-        return unless @kept.include?(name) && !@asked.include?(name)
+        return unless @kept.include?(name)
+        return @element_types[name] if @element_types.key?(name)
 
-        @asked << name
+        @element_types[name] = nil
         around = @around
         found = @named.fetch(name).map do |write|
           @around = write.path
           elements(write.value)&.map { of_class(_1, write.path) }
         end
         @around = around
-        @asked.delete(name)
         all = found.include?(nil) ? [nil] : found.flatten
-        all.include?(nil) ? nil : all.compact
+        @element_types[name] = all.include?(nil) ? nil : all.compact.uniq
       end
 
       #: (Prism::Node?) -> Array[String]?
