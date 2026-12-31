@@ -1259,6 +1259,7 @@ module Sigfactory
       return true if constants_given([text], [name], beside: true).any?
 
       root = Trees.of(text).value
+      invoked = {} #: Hash[Prism::Node, Prism::CallNode]
       nodes = [[root, false]] #: Array[[Prism::Node, bool]]
       nodes.each do |node, nested|
         case node
@@ -1268,11 +1269,34 @@ module Sigfactory
             return true unless path.slice == "::#{name}" || (!nested && path.slice == name)
           end
         when Prism::CallNode
-          if node.name == :autoload || node.name == :stub_const
-            args = node.arguments&.arguments
-            key = args&.first
+          receiver = node.receiver
+          invoked[receiver] = node if receiver.is_a?(Prism::CallNode) && %i[call [] bind_call].include?(node.name)
+          selector = node.name
+          next_args = node.arguments&.arguments || []
+          while SENDS.include?(selector)
+            target = next_args.first
+            break unless target.is_a?(Prism::SymbolNode) || target.is_a?(Prism::StringNode)
+
+            selector = target.unescaped.scrub.to_sym
+            next_args = next_args.drop(1)
+          end
+          # A captured writer can take any key unless called immediately.
+          if METHOD_OBJECTS.include?(selector)
+            writer = next_args.first
+            if writer.is_a?(Prism::SymbolNode) || writer.is_a?(Prism::StringNode)
+              if %w[const_set autoload stub_const].include?(writer.unescaped.scrub)
+                call = invoked[node] or return true
+                selector = writer.unescaped.scrub.to_sym
+                next_args = call.arguments&.arguments || []
+                next_args = next_args.drop(1) if call.name == :bind_call
+              end
+            end
+          end
+          if %i[const_set autoload stub_const].include?(selector)
+            args = next_args
+            key = args.first
             # Rails takes the scope and name separately, RSpec takes a path.
-            if node.name == :stub_const && args && args.size >= 3 && !key.is_a?(Prism::StringNode)
+            if selector == :stub_const && args.size >= 3 && !key.is_a?(Prism::StringNode)
               key = args[1]
             end
             return true unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)

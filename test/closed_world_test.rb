@@ -17,6 +17,11 @@ class ClosedWorldTest < Minitest::Test
       "ActiveSupport::TimeZone::ActiveSupport = Other",
       "scope.const_set(:ActiveSupport, Other)",
       "scope.const_set(key, Other)",
+      "scope.public_send(:const_set, key, Other)",
+      "scope.__send__(:send, :const_set, key, Other)",
+      "scope.method(:const_set).call(key, Other)",
+      "Module.instance_method(:const_set).bind_call(scope, key, Other)",
+      "scope.send(:autoload, key, path)",
       "scope.autoload(:ActiveSupport, path)",
       "stub_const(ActiveSupport::TimeZone, :ActiveSupport, Other)",
       "stub_const('ActiveSupport::TimeZone::ActiveSupport', Other)"
@@ -29,6 +34,10 @@ class ClosedWorldTest < Minitest::Test
       "ActiveSupport::TimeZone['UTC'].local(2024)",
       "puts 'ActiveSupport'",
       "stub_const(ActiveSupport::TimeZone, :Other, Other)",
+      "scope.public_send(:const_set, :Other, ActiveSupport)",
+      "scope.public_send(:const_get, key)",
+      "scope.method(:const_set).call(:Other, Other)",
+      "Module.instance_method(:const_set).bind_call(scope, :Other, Other)",
       "scope.const_set(:Other, ActiveSupport)"
     ].each { |source| refute shadow.call(source), source }
   end
