@@ -151,7 +151,11 @@ module Sigfactory
           one = @facts.namespace(name)
           record = @facts.model(name)
           methods = (one&.defined_methods || []) + (record&.generated_methods || []) + (one&.generated_methods || [])
-          dynamic = true if methods.any? { !_1.singleton && %w[method_missing attribute_writer_missing].include?(_1.name) }
+          dynamic = true if methods.any? do |method|
+            !method.singleton && %w[method_missing attribute_writer_missing assign_attributes attributes= _assign_attributes
+                                     _assign_attribute assign_nested_parameter_attributes assign_multiparameter_attributes
+                                     sanitize_for_mass_assignment].include?(method.name)
+          end
           methods.each do |method|
             next if method.singleton || !method.name.end_with?("=")
 
@@ -178,6 +182,7 @@ module Sigfactory
             end
           end
           owners.each do |name|
+            @facts.model(name)&.accessors&.each { |key| answered[key] = true }
             @facts.model(name)&.generated_methods&.each do |method|
               key = method.name[/\A(\w+)=\z/, 1]
               answered[key] = true if key
@@ -193,7 +198,7 @@ module Sigfactory
             next unless key.include?("(")
 
             stem = key.partition("(").first
-            answered[key] = true if dynamic || columns.key?(stem) || answered.key?(stem)
+            answered[key] = true if columns.key?(stem) || answered.key?(stem)
           end
         end
         answered.filter_map { |key, valid| key if valid }
