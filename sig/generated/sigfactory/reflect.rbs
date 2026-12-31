@@ -2290,6 +2290,11 @@ module Sigfactory
     # : (untyped, String, Set[String]) -> bool
     def self.library_model?: (untyped, String, Set[String]) -> bool
 
+    # A class may keep an old name after another class takes its constant.
+    # Check the name used in the model facts without triggering an autoload.
+    # : (String, Module) -> bool
+    def self.names_model?: (String, Module) -> bool
+
     # The nearest ancestor the signatures can name: ActiveRecord::Base, a
     # class of the app's own, or one a signature declares.
     # @rbs klass: untyped

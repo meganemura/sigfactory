@@ -26,10 +26,20 @@ class ReflectTest < Minitest::Test
       unrelated = Class.new
       def unrelated.==(other) = true
       puts Sigfactory::Reflect.superclass_of(child, [unrelated, Product])
+      Renamed = Product
+      Object.send(:remove_const, :Product)
+      class Product; end
+      def Renamed.name = "Renamed"
+      puts Sigfactory::Reflect.superclass_of(child, [Renamed])
+      autoload :PendingModel, "not_loaded_during_model_reflection"
+      def Renamed.name = "PendingModel"
+      puts Sigfactory::Reflect.superclass_of(child, [Renamed])
+      def Renamed.name = "Product"
+      puts Sigfactory::Reflect.superclass_of(child, [Renamed])
     RUBY
     out, err, status = Open3.capture3(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
     assert status.success?, err
-    assert_equal %w[Product ActiveRecord::Base Product Product], out.lines.map(&:chomp)
+    assert_equal %w[Product ActiveRecord::Base Product Product Renamed ActiveRecord::Base ActiveRecord::Base], out.lines.map(&:chomp)
   end
 
   def test_a_name_in_a_reopened_test_class_waits_for_that_class
