@@ -1,0 +1,1 @@
+- Skip a second check for a group ending in a call whose overloads all return the same type.

@@ -173,6 +173,21 @@ class KeptRefusalsTest < Minitest::Test
     end
   end
 
+  def test_only_a_final_call_supplies_the_result_of_a_group
+    app do |dir|
+      Probe.write(dir, "sig/box.rbs", BOX.sub("(String) -> String", "(String) -> Integer"))
+      ["(x = 1; box.at(given))", "begin x = 1; box.at(given) end"].each do |receiver|
+        Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given)", receiver))
+        assert_equal PLANTED, check(dir), receiver
+        refute File.exist?(File.join(dir, REFUSALS)), receiver
+      end
+
+      Probe.write(dir, "app/probe.rb", RUBY.sub("box.at(given)", "(box.at(given); 1)"))
+      assert_equal PLANTED, check(dir)
+      assert kept(dir).key?("app/probe.rb")
+    end
+  end
+
   def test_grouping_keeps_the_result_of_one_expression
     ["(box.at(given))", "begin box.at(given) end"].each do |receiver|
       app do |dir|

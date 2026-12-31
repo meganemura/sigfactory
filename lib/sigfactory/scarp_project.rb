@@ -2095,6 +2095,15 @@ module Sigfactory
         return made_by_choice?(file, node.children.first, parents, seen, result: true)
       end
 
+      # In a longer group only the last statement supplies the result.
+      # Search earlier statements in full, including writes to shared locals.
+      if result && %i[begin kwbegin].include?(node.type)
+        return node.children.each_with_index.any? do |child, index|
+          direct = index == node.children.size - 1 && %i[send csend].include?(child&.type)
+          made_by_choice?(file, child, parents, seen, result: direct)
+        end
+      end
+
       if %i[send csend].include?(node.type) && node.children.size > 2
         entry = entry_of(file, node) or return true
         types = [*entry["arguments"]&.map { _1["type"] }, *entry["keywords"]&.values]
