@@ -146,6 +146,14 @@ class RecallTest < Minitest::Test
     assert_equal "raises", outcome("#{old}#{new_error}2 runs, 1 assertions, 1 failures, 1 errors, 0 skips\n", usual:)
   end
 
+  def test_minitest_errors_keep_labels_that_look_like_locations
+    old = "Error:\nCartTest#test price [USD:1]:\nRuntimeError: unavailable\n    test/cart.rb:4\n"
+    other = old.sub("USD:1", "USD:2").sub("test/cart.rb", "app/cart.rb")
+    usual = Recall.failed(old).keys
+    assert_equal ["CartTest#test price [USD:1]"], usual
+    assert_equal "raises", outcome("#{old}#{other}2 runs, 0 assertions, 0 failures, 2 errors, 0 skips\n", usual:)
+  end
+
   def test_score_needs_a_completed_baseline_even_when_it_has_no_findings
     Dir.mktmpdir do |dir|
       plan = "#{dir}/plan.jsonl"
