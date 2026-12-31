@@ -62,6 +62,8 @@ module Compare
 
   def self.documents_lines(before, after)
     lines = ["#{before.fetch('target')}: #{label(before)} -> #{label(after)}"]
+    overrides = [before, after].select { _1.dig("scarp", "executable_override") }
+    overrides.each { lines << "  #{label(_1)} used SCARP_EXECUTABLE: the recorded version identifies the gem only" }
     if before["target_patch"] != after["target_patch"]
       patches = [before, after].map { _1["target_patch"] || "none" }
       lines << "  measured with another patch of the target (#{patches.join(' -> ')}), which moves the numbers by itself"

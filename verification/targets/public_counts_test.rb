@@ -11,6 +11,13 @@ require_relative "keep_runs"
 require_relative "run_folder"
 
 class PublicCountsTest < Minitest::Test
+  def test_only_the_marker_for_a_scarp_override_is_public
+    scarp = { "version" => "0.4.11", "flags" => [], "executable_override" => true }
+    assert_equal({ "scarp" => scarp }, PublicCounts.of("scarp" => scarp))
+    scarp["executable_override"] = "/private/zebra/scarp"
+    refute PublicCounts.of("scarp" => scarp).fetch("scarp").key?("executable_override")
+  end
+
   # Each name of the invented app starts with this word.
   APP = /zebra/i
   SCRIPT = File.join(__dir__, "numbers.rb")

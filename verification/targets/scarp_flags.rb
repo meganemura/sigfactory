@@ -19,7 +19,9 @@ module ScarpFlags
   def self.row
     return {} unless project.available?
 
-    { "scarp" => { "version" => Scarp::VERSION, "flags" => project.extensions } }
+    scarp = { "version" => Scarp::VERSION, "flags" => project.extensions }
+    scarp["executable_override"] = true unless ENV["SCARP_EXECUTABLE"].to_s.empty?
+    { "scarp" => scarp }
   rescue LoadError
     {}
   end
