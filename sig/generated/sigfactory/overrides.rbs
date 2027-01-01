@@ -254,8 +254,9 @@ module Sigfactory
     # @rbs settled: Set[String]
     # @rbs unread: Hash[String, String]
     # @rbs hooks: Array[String]
-    # : (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
-    def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
+    # @rbs pages: Hash[String, String] -- the Ruby of the templates, which may run a string as code too
+    # : (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String], ?pages: Hash[String, String]) -> void
+    def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String], ?pages: Hash[String, String]) -> void
 
     # The last names of the modules that the texts give to a class or module
     # where no outline says so, nil for any module: by a prepend, and by a

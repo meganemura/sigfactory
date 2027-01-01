@@ -212,8 +212,9 @@ module Sigfactory
     # @rbs settled: Set[String]
     # @rbs unread: Hash[String, String]
     # @rbs hooks: Array[String]
-    #: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
-    def initialize(texts, outlines, settled, unread: {}, hooks: [])
+    # @rbs pages: Hash[String, String] -- the Ruby of the templates, which may run a string as code too
+    #: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String], ?pages: Hash[String, String]) -> void
+    def initialize(texts, outlines, settled, unread: {}, hooks: [], pages: {})
       @definitions = Redefined.definitions(texts)
       # A module made inside a method has no owner to index. Its named
       # definitions still count where a class mixes in an unknown value.
@@ -248,7 +249,7 @@ module Sigfactory
       # One that no module's own body holds is in reach of each of them.
       @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
-      @hidden = coded(texts, written | stored)&.merge(@mixins.map(&:mixed))
+      @hidden = coded(pages.merge(texts), written | stored)&.merge(@mixins.map(&:mixed))
       @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
       trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
