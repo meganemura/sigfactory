@@ -20,6 +20,15 @@ SHOP = {
         enum :status, { pending: "pending", paid: "paid" }, default: Flag.new
       end
     CODE
+    "app/models/replaced_pass.rb" => <<~CODE,
+      class ReplacedPass < ApplicationRecord
+        self.table_name = "orders"
+        enum :status, { pending: "pending", paid: "paid" }, default: nil
+        attribute :status, default: Flag.new
+        def predicate = ReplacedPass.new.paid?
+        def value = ReplacedPass.new.status
+      end
+    CODE
     "app/models/plain_pass.rb" => <<~CODE
       class PlainPass < ApplicationRecord
         self.table_name = "orders"
@@ -35,6 +44,8 @@ CASES = [
   ["predicate inside a concern", nil, "43", "Display#shown"],
   ["predicate on a new record", nil, "43", "Pass#predicate"],
   ["object default", nil, "class Flag; def ==(other) = 43; end; Flag.new", "Pass#value"],
+  ["replaced predicate", nil, "43", "ReplacedPass#predicate"],
+  ["replaced default", nil, "class Flag; def ==(other) = 43; end; Flag.new", "ReplacedPass#value"],
   ["ordinary predicate", nil, "false", "PlainPass#predicate"],
   ["ordinary default", nil, '"pending"', "PlainPass#value"]
 ].freeze

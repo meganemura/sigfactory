@@ -7521,7 +7521,14 @@ def self.check_scripts = @check_scripts
         end
         # A new record can expose an object supplied as the default before
         # the enum has read any row. Never run a callable to guess its type.
-        default = options && options[:default]
+        # A later attribute declaration can replace the enum default.
+        # Reading value_before_type_cast would invoke a default proc.
+        attribute = klass._default_attributes[name]
+        default = if attribute.instance_variable_defined?(:@user_provided_value)
+          attribute.instance_variable_get(:@user_provided_value)
+        else
+          options && options[:default]
+        end
         unless enum_label_default?(default, labels)
           row[:untyped] = "its enum default is not known to be a label or nil"
           untyped << { subject: "enum default #{name}", reason: row[:untyped], fix: nil }
