@@ -99,9 +99,12 @@ module Sigfactory
       return if writes.empty?
 
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
-      uses = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) }.tally
+      # An element lookup does not let the caller replace a hash entry.
+      # Count aliases and other escapes, including writes through []=.
+      lookups = calls.filter_map { _1.receiver if %i[[] fetch dig].include?(_1.name) }.to_set
+      escapes = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) && !lookups.include?(_1) }.to_set
       hashes = assignments.group_by(&:name).filter_map do |local, entries|
-        local if entries.one? && uses[local] == 1 && literal_strings?(entries.fetch(0).value)
+        local if entries.one? && !escapes.include?(local) && literal_strings?(entries.fetch(0).value)
       end.to_set
 
       names.each do |name|
@@ -180,6 +183,9 @@ module Sigfactory
         return depth == 1 if reads.include?(node.name.to_s)
 
         args = node.arguments&.arguments || []
+        if node.name == :String && args.one? && (!node.receiver || %w[Kernel ::Kernel].include?(node.receiver.slice))
+          return depth.zero? && exposes?(args.first, reads, held, hashes, 0)
+        end
         return depth == 1 if node.name == :values_at && args.any? { key?(_1, column) }
 
         if %i[pick pluck].include?(node.name) && args.any? { key?(_1, column) }

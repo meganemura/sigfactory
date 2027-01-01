@@ -80,6 +80,7 @@ class MutableEnumsTest < Minitest::Test
       'row[:status][0].clear',
       'def labels; fields = { status: +"busy" }; fields[:status].clear; fields; end',
       'fields = { status: +"busy" }; fields[:status].clear; fields',
+      'fields = { status: +"busy" }; fields.fetch(:status).clear; fields[:status]',
       'fields = { status: +"busy" }; fields[:status].clear'
     ].each { |source| assert_empty changed(source), source }
   end
@@ -100,7 +101,7 @@ class MutableEnumsTest < Minitest::Test
   end
 
   def test_each_indirect_reader_can_expose_the_string_on_its_own
-    %w[row.status.to_s row.status.to_str (+row.status)].each do |read|
+    %w[row.status.to_s row.status.to_str (+row.status) String(row.status) Kernel.String(row.status)].each do |read|
       assert_equal 1, changed("#{read}.clear").size
       assert_empty changed("#{read}.dup.clear")
     end
