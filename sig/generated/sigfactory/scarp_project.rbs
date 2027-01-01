@@ -701,6 +701,16 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def enclosing_scope: (untyped, Hash[untyped, untyped]) -> untyped
 
+    # Re-read only the selected files. Use the original diagnostics and
+    # results throughout: a different overload can change the receiver
+    # and move a refusal from the call into its block.
+    # : (Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
+    def weighed_refusals: (Array[String]) -> Hash[String, Array[[ Integer, Integer, String ]]]
+
+    # A later write cannot supply the receiver here.
+    # : (untyped, Hash[untyped, untyped]) -> bool
+    def competing_writes?: (untyped, Hash[untyped, untyped]) -> bool
+
     # What Steep says of the refusals of each file, by path, from the kept
     # answers where one was given for the same inputs. Steep reads every
     # signature again before it says anything, so it is asked only about

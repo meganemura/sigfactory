@@ -1859,6 +1859,80 @@ module Sigfactory
       current || node
     end
 
+    # Re-read only the selected files. Use the original diagnostics and
+    # results throughout: a different overload can change the receiver
+    # and move a refusal from the call into its block.
+    #: (Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
+    def weighed_refusals(paths)
+      files = @files || raise
+      args = %w[check --format=json --validate=skip --every-overload]
+      document = JSON.parse(check_text(checked_inputs.first, args + paths.map { _1.start_with?("-") ? "./#{_1}" : _1 }))
+      after = document.fetch("files").to_h { |file| [file.fetch("path"), file] }
+      paths.to_h do |path|
+        file = files.fetch(path)
+        read = after[path]
+        next [path, []] unless read && read["status"] == "typed"
+
+        lines = lines_of_choice(file)
+        root, parents = tree(path)
+        left = read.fetch("diagnostics")
+        reports = file.fetch("diagnostics")
+        # Keep the pair when a method is refused both inside a block
+        # and on its result. The original check does not propagate a
+        # choice made in the body to the caller outside the block.
+        paired = {} #: Hash[untyped, bool]
+        methods = reports.select { _1["code"] == NO_METHOD }
+        methods.each do |call|
+          outer = node_of(call, root, parents)
+          next unless outer && %i[send csend].include?(outer.type)
+
+          receiver = outer.children.first
+          next unless receiver && OtherOverloads::BLOCKS.include?(receiver.type)
+
+          methods.each do |inner|
+            next unless inner["header"] == call["header"] && holds_place?(receiver, inner.dig("start", "line"), inner.dig("start", "column"))
+
+            paired[inner] = paired[call] = true
+          end
+        end
+        dropped = reports.filter_map do |report| #$ [Integer, Integer, String]
+          next if paired[report]
+
+          line = report.dig("start", "line")
+          column = report.dig("start", "column")
+          code = report.fetch("code")
+          next unless lines.include?(line) && OtherOverloads::IDS.include?(code)
+          next if left.any? { _1["start"] == report["start"] && _1["code"] == code }
+          # A bot element needs the separate check of the rewritten list.
+          next if report.fetch("header").match?(/\bbot\b/)
+
+          node = node_of(report, root, parents)
+          if !node
+            next if left.any? { _1.dig("start", "line") == line }
+          elsif node.type != :splat
+            next if competing_writes?(node, parents)
+            next if code == "Ruby::UnresolvedOverloading" && node.children.any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
+            parent = parents[node]
+            node = parent if parent && OtherOverloads::BLOCKS.include?(parent.type) && parent.children.first.equal?(node)
+            next if left.any? { holds_place?(node, _1.dig("start", "line"), _1.dig("start", "column")) }
+          end
+          [line, column, code]
+        end
+        [path, dropped]
+      end
+    end
+
+    # A later write cannot supply the receiver here.
+    #: (untyped, Hash[untyped, untyped]) -> bool
+    def competing_writes?(node, parents)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      if node.type == :lvar && (values = OtherOverloads.writes_of(node, parents, @scope_writes))
+        return true if values.first.count { _1.location.expression.begin_pos < node.location.expression.begin_pos } > 1
+      end
+      node.children.any? { competing_writes?(_1, parents) }
+    end
+
     # What Steep says of the refusals of each file, by path, from the kept
     # answers where one was given for the same inputs. Steep reads every
     # signature again before it says anything, so it is asked only about
@@ -1867,6 +1941,11 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Hash[String, String], Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
     def refusals_by_choice(texts, checked)
+      if ENV["SIGFACTORY_SCARP_OVERLOADS"] == "1" && ENV["SCARP_EXECUTABLE"].to_s.empty? &&
+          Gem::Version.new(Scarp::VERSION) >= Gem::Version.new("0.4.14") && self.class.flags.include?("--every-overload")
+        return weighed_refusals(texts.keys)
+      end
+
       ask = ->(left) { (@asked ||= Project.new(@root)).read_as(self).refused_by_choice(left) } #: ^(Hash[String, String]) -> Hash[String, Array[[Integer, Integer, String]]]
       return ask.(texts) unless @refusals.on?
 
