@@ -836,6 +836,11 @@ module Sigfactory
       own = Set.new #: Set[String]
       params = methods.to_h { [_1.node.name, _1.node.parameters] }
       exposing = Set.new #: Set[String]
+      # A literal handed straight to a parameter through a call has
+      # no local write to mark the parameter as a collection. Only the
+      # parameter needs this mark: each fresh result is independent.
+      returning = Set.new #: Set[String]
+      into_parameters = [] #: Array[[String, String]]
       flat = flat_literals(methods)
       gone, holding = let_go(methods)
       [arrays, changed].each { _1.merge(gone) }
@@ -970,7 +975,10 @@ module Sigfactory
                 bound << actual
                 next if flats.include?(actual)
 
-                references(fn.name, actual).each { edges << [_1, target] }
+                references(fn.name, actual).each do |source|
+                  edges << [source, target]
+                  into_parameters << [source, target]
+                end
                 if container?(actual)
                   arrays << target
                   reads << target
@@ -1069,12 +1077,11 @@ module Sigfactory
           given_out(fn, nodes).each { exposing.merge(handed(fn.name, _1, flat)) }
         end
         given_out(fn, nodes).each do |out|
-          # A literal returned directly has no local write to tell us
-          # that the name a caller takes it under holds a collection.
-          arrays << fn.name.to_s if container?(out)
+          returning << fn.name.to_s if container?(out)
           references(fn.name, out).each { edges << [fn.name.to_s, _1] }
         end
       end
+      into_parameters.each { |source, target| arrays << target if returning.include?(source) }
       # A name of no known type may be one of a set that another name holds.
       grow(sets, edges)
       changed.merge(merged.select { sets.include?(_1) })

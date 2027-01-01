@@ -36,6 +36,15 @@ sources = {
     end
   RUBY
 }
+fresh = <<~RUBY
+  class Q
+    def pair = [1, 2]
+    def get
+      [1].each_with_object(pair) { |i, (a, b)| return b }
+      1
+    end
+  end
+RUBY
 CASES = sources.flat_map do |name, text|
   [[name, text, "Q.new.get"], ["#{name} without a write", text.sub(/^ +poke\(p\)$/, ""), "Q.new.get"]]
-end.freeze
+end.push(["a fresh list passed straight to iteration", fresh, "Q.new.get"]).freeze
