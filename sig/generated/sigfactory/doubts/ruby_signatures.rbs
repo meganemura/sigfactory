@@ -66,6 +66,15 @@ module Sigfactory
     # A value that has no to_a: a literal, or an object of such a class.
     SINGLE: Regexp
 
+    # A class name such as String can include subclasses with their own
+    # order. A string literal cannot. Match both operands in the text,
+    # and leave out a line where two comparisons could share the row.
+    # : (Hash[String, String]) -> Set[[String, Integer]]
+    def self.literal_orders: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # : (Prism::ArrayNode) -> bool
+    def self.literal_list?: (Prism::ArrayNode) -> bool
+
     # The calls with the place and the reason. A class of the project below
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
@@ -77,10 +86,11 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
     # @rbs coerces: bool
+    # @rbs literals: Set[[String, Integer]]
     # @rbs compares: bool
     # @rbs written: Set[String]
-    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
-    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?written: Set[String]) -> Array[[ String, Integer, String ]]
+    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?literals: Set[[String, Integer]], ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?literals: Set[[ String, Integer ]], ?written: Set[String]) -> Array[[ String, Integer, String ]]
 
     # @rbs call: Parameters::Call
     # @rbs own: Array[String]

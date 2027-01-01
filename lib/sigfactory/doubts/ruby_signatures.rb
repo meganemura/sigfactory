@@ -6,6 +6,7 @@ require_relative "nil_readers"
 require_relative "../parameters"
 require_relative "../receivers"
 require_relative "../results"
+require_relative "../trees"
 
 module Sigfactory
   # The calls of Ruby's own methods whose signature in RBS says less than what
@@ -84,6 +85,47 @@ module Sigfactory
     # A value that has no to_a: a literal, or an object of such a class.
     SINGLE = /\A(?:"|:[a-z_"]|-?\d|(?:bool|true|false)\z|::(?:String|Symbol|Integer|Float|Rational|Complex|Regexp|TrueClass|FalseClass)\z)/ #: Regexp
 
+    # A class name such as String can include subclasses with their own
+    # order. A string literal cannot. Match both operands in the text,
+    # and leave out a line where two comparisons could share the row.
+    #: (Hash[String, String]) -> Set[[String, Integer]]
+    def self.literal_orders(texts)
+      found = Set.new #: Set[[String, Integer]]
+      texts.each do |path, text|
+        next unless text.include?("<=>")
+
+        seen = Set.new #: Set[Integer]
+        Trees.nodes(Trees.of(text).value).each do |node|
+          next unless node.is_a?(Prism::CallNode) && node.name == :<=>
+
+          line = node.location.start_line
+          unless seen.add?(line)
+            found.delete([path, line])
+            next
+          end
+          left = node.receiver
+          right = node.arguments&.arguments&.first
+          next unless left.is_a?(Prism::ArrayNode) && right.is_a?(Prism::ArrayNode)
+          next unless node.location.end_line == line && node.block.nil? && node.arguments&.arguments&.size == 1
+
+          found << [path, line] if literal_list?(left) && literal_list?(right)
+        end
+      end
+      found
+    end
+
+    #: (Prism::ArrayNode) -> bool
+    def self.literal_list?(array)
+      array.elements.all? do |item|
+        case item
+        when Prism::ArrayNode then literal_list?(item)
+        when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+        else false
+        end
+      end
+    end
+    private_class_method :literal_list?
+
     # The calls with the place and the reason. A class of the project below
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
@@ -95,15 +137,16 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
     # @rbs coerces: bool
+    # @rbs literals: Set[[String, Integer]]
     # @rbs compares: bool
     # @rbs written: Set[String]
-    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
-    def self.wrong(calls, hierarchy, lists: false, coerces: false, compares: false, written: Set.new)
+    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?literals: Set[[String, Integer]], ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong(calls, hierarchy, lists: false, coerces: false, compares: false, literals: Set.new, written: Set.new)
       own = hierarchy.parents.each_value.filter_map { _1&.delete_prefix("::") }.uniq.select { _1.start_with?("Enumerator") }
       readers = NilReaders.of(calls, hierarchy, written)
       found = [] #: Array[[String, Integer, String]]
       calls.each do |call|
-        why = why(call, own, lists, coerces, compares, readers)
+        why = why(call, own, lists, coerces, compares && !literals.include?([call.path, call.line]), readers)
         found << [call.path, call.line, "`#{call.name}` on line #{call.line} gives #{why}, which Ruby's signature does not say"] if why
       end
       found.uniq

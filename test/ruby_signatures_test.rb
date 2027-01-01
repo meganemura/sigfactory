@@ -16,6 +16,21 @@ class RubySignaturesTest < Minitest::Test
     Sigfactory::RubySignatures.wrong([call], hierarchy, coerces:, compares:).first&.last
   end
 
+  def test_literal_orders_require_both_lists_and_an_unambiguous_line
+    source = <<~'RUBY'
+      ["a"] <=> ["b"]
+      [:a] <=> [:b]
+      [[1]] <=> [[2]]
+      [Key.new] <=> [2]
+      ["a"] <=> make
+      [*keys] <=> []
+      [:a] <=> [:b]; [Key.new] <=> [2]
+      [1] <=> [1, Key.new]
+    RUBY
+    places = Sigfactory::RubySignatures.literal_orders("sample.rb" => source)
+    assert_equal [1, 2, 3].map { ["sample.rb", _1] }.to_set, places
+  end
+
   def test_the_comparison_of_two_arrays_can_give_an_element_result
     order = lambda do |left, right, owner = "Array", compares = true|
       reason("<=>", "::#{owner}#<=>", type: left, arguments: [["array", right]], compares:)
