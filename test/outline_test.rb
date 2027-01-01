@@ -1205,4 +1205,22 @@ end
     changed << "send(:open)\n"
     assert_equal ["open"], Sigfactory::Outline.spelled_in(changed, ["open"])
   end
+
+  def test_literal_interpolation_can_group_one_expression
+    read = ->(source) { Sigfactory::Outline.spelled(Prism.parse(source).value.statements.body.first) }
+    [
+      '"Hea#{("ders")}"',
+      ':"Hea#{begin "ders" end}"',
+      '"Hea#{(begin ("d" "ers") end)}"'
+    ].each do |source|
+      assert Sigfactory::Outline.hides_name?(source)
+      assert_equal "Headers", read.call(source)
+    end
+    [
+      '"Hea#{(suffix)}"',
+      '"Hea#{(log; "ders")}"',
+      '"Hea#{begin "ders" rescue fallback end}"',
+      '"Hea#{begin "ders" ensure log end}"'
+    ].each { |source| assert_nil read.call(source), source }
+  end
 end

@@ -306,6 +306,8 @@ class WorkspaceTest < Minitest::Test
         assert_equal ["def headers: () -> ::Rack::Headers"] * 2, headers.call(source), source
       end
       [
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{("ders")}", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{begin "ders" end}", Hash) { ActionDispatch::Response.new }',
         ':stub_const.to_proc.call(test, ActionDispatch::Response, "Head" "ers", Hash) { ActionDispatch::Response.new }',
         ':stub_const.to_proc.call(test, ActionDispatch::Response, :"Head\x65rs", Hash) { ActionDispatch::Response.new }',
         "class Rack::Headers; def self.new(*) = {}; end",

@@ -1,0 +1,1 @@
+- Recognize a literal inside parentheses or a plain `begin` block when checking interpolated names for library overrides.
