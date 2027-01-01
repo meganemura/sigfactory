@@ -46,7 +46,7 @@ class BlockTypesTest < Minitest::Test
   def types(yields, whole: true)
     names = yields.each_with_index.map { |places, index| places.each_index.map { "#{index}_#{_1}" } }
     given = yields.each_with_index.flat_map { |places, index| places.each_with_index.map { |types, place| ["#{index}_#{place}", [types].flatten] } }.to_h
-    B.types(B::Found.new(lines: 1..2, name: "each", yields: names, bound: {}), given) { whole }
+    B.types(B::Found.new(lines: 1..2, name: "each", yields: names, bound: {}, forward: nil), given) { whole }
   end
 
   def test_the_type_of_each_place
@@ -218,4 +218,37 @@ class BlockTypesTest < Minitest::Test
     sig = in_project(text) { written(_1) }
     ["def self.open: () ?{ (::Archive) -> untyped }", "private def add: (::Integer size) ?{ (?) -> untyped } -> ::Integer", "@total: ::Integer", "@first: ::Integer"].each { assert_includes sig, _1 }
   end
+  def test_forwarding_the_argument_of_a_class_method
+    assert_equal({ "forward" => "::Parcel" }, blocks_of(<<~APP))
+      class Parcel
+        def self.open = yield new
+        def self.pair = yield new, new
+      end
+      class Desk
+        def forward
+          Parcel.open do |item|
+            Parcel.open { yield it }
+          end
+        end
+        def two = Parcel.pair { yield it }
+        def other = Object.new.instance_exec { yield it }
+        def implicit = open { yield it }
+        def other_receiver(parcel) = parcel.open { yield it }
+        def changed = Parcel.open { yield self }
+      end
+    APP
+  end
+
+  def test_a_replaced_constant_cannot_supply_a_forwarded_block
+    refute blocks_of(<<~APP).key?("forward")
+      class Parcel
+        def self.open = yield new
+      end
+      class Desk
+        def forward = Parcel.open { yield it }
+      end
+      Object.public_send(:const_set, Parcel.name, Class.new)
+    APP
+  end
+
 end
