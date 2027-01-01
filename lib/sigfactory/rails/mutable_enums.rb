@@ -147,6 +147,8 @@ module Sigfactory
         return depth == 1 if reads.include?(node.name.to_s)
 
         args = node.arguments&.arguments || []
+        return depth == 1 if node.name == :values_at && args.any? { key?(_1, column) }
+
         if %i[pick pluck].include?(node.name) && args.any? { key?(_1, column) }
           return depth == (node.name == :pluck ? 1 : 0) + (args.size > 1 ? 1 : 0)
         end
@@ -157,6 +159,10 @@ module Sigfactory
           return depth.positive? && exposes?(source, reads, held, hashes, depth)
         end
         if %i[[] fetch read_attribute _read_attribute].include?(node.name) && key?(args.first, column)
+          if source.is_a?(Prism::CallNode) && source.name == :deep_dup
+            original = source.receiver
+            return false if original.is_a?(Prism::CallNode) && original.name == :attributes
+          end
           return false if literal_strings?(source) || (source.is_a?(Prism::LocalVariableReadNode) && hashes.include?(source.name))
 
           return depth.zero?

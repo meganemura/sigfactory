@@ -18,6 +18,15 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
   end
 
+  def test_values_at_shares_the_label_but_a_deep_copy_of_attributes_does_not
+    assert_equal 1, changed('s = o.values_at(:status).first; s.clear').size
+    assert_equal 1, changed('o.values_at(:id, "status").last.clear').size
+    assert_equal 1, changed("o.dup.status.clear").size
+    assert_empty changed('o.attributes.deep_dup["status"].clear')
+    assert_empty changed("o.values_at(:status).clear")
+    assert_empty changed("o.status.dup.clear")
+  end
+
   def test_shallow_query_copies_keep_references_to_the_labels
     ["rows.pluck(:id, :status).dup.first.last", "rows.pick(:id, :status).dup.last",
      "rows.pluck(:status).dup.first", "row.status_change.dup.last"].each do |read|
