@@ -101,9 +101,14 @@ module Sigfactory
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
       # Passing a looked-up string to a writer can give a record the
       # same object. Count those uses along with aliases of the hash.
-      passed = calls.flat_map { _1.arguments&.arguments || [] }.to_set
+      passed = Set.new #: Set[Prism::Node]
+      calls.each { |call| call.arguments&.arguments&.each { passed << _1 } }
       nodes.each { passed << _1.value if _1.is_a?(Prism::AssocNode) }
       assignments.each { passed << _1.value }
+      pending = passed.to_a
+      while (value = pending.pop)
+        alternatives(value).each { pending << _1 if passed.add?(_1) }
+      end
       lookups = calls.filter_map { _1.receiver if %i[[] fetch dig].include?(_1.name) && !passed.include?(_1) }.to_set
       escapes = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) && !lookups.include?(_1) }.to_set
       locals = assignments.group_by(&:name)
@@ -171,6 +176,25 @@ module Sigfactory
       end
     end
 
+    # Only follow expressions whose result can be the same object.
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.alternatives(node)
+      case node
+      when Prism::CallNode
+        %i[to_s to_str +@ itself].include?(node.name) ? [node.receiver].compact : []
+      when Prism::BeginNode then [node.statements, node.else_clause, node.rescue_clause].compact
+      when Prism::RescueModifierNode then [node.expression, node.rescue_expression]
+      when Prism::RescueNode then [node.statements, node.subsequent].compact
+      when Prism::ParenthesesNode then [node.body].compact
+      when Prism::StatementsNode then [node.body.last].compact
+      when Prism::AndNode, Prism::OrNode then [node.left, node.right]
+      when Prism::IfNode then [node.statements, node.subsequent].compact
+      when Prism::UnlessNode then [node.statements, node.else_clause].compact
+      when Prism::ElseNode then [node.statements].compact
+      else []
+      end
+    end
+
     # Depth counts the element reads between the value and the mutation.
     # Taking a character of a string copies it. Reading a string from a
     # change pair, or from a loaded query's result, can expose the original.
@@ -179,8 +203,10 @@ module Sigfactory
       return false if depth > 2
 
       case node
-      when Prism::ParenthesesNode then exposes?(node.body, reads, held, hashes, depth)
-      when Prism::StatementsNode then exposes?(node.body.last, reads, held, hashes, depth)
+      when Prism::BeginNode, Prism::RescueNode, Prism::RescueModifierNode, Prism::ParenthesesNode,
+           Prism::StatementsNode, Prism::AndNode, Prism::OrNode,
+           Prism::IfNode, Prism::UnlessNode, Prism::ElseNode
+        alternatives(node).any? { exposes?(_1, reads, held, hashes, depth) }
       when Prism::LocalVariableReadNode then held.include?([node.name, depth])
       when Prism::CallNode
         column = reads.fetch(0)

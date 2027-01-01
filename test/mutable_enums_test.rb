@@ -61,6 +61,17 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("; ", "; Order.new(status: labels[:status]); ")).size
   end
 
+  def test_hash_values_passed_through_expressions
+    source = 'h = {status: "paid"}; o.status = VALUE; h[:status].replace("other")'
+    ["(h.fetch(:status))", 'h[:status] || "pending"', 'true ? h[:status] : "pending"',
+     "h[:status].to_s", "begin h[:status] end", "begin other rescue h[:status] end",
+     'ok ? "pending" : h[:status]', "unless ok then h[:status] end"].each do |value|
+      assert_equal 1, changed(source.sub("VALUE", value)).size, value
+    end
+    assert_empty changed(source.sub("VALUE", "(h[:status]).dup"))
+    assert_equal 1, changed("(ok ? o.status : other).clear").size
+  end
+
   def test_query_elements_survive_array_operations
     [
       "r.pluck(:id, :status).dig(0, 1)", "r.pluck(:id, :status).flatten.last",
