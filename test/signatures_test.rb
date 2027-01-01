@@ -8,6 +8,30 @@ require "test_helper"
 # what the same shop gets with a collection, where the Rails signatures
 # declare those classes and sigfactory writes around them.
 class SignaturesTest < Minitest::Test
+  def test_view_includes_a_reopened_gem_helper_only_when_it_can_stand_alone
+    names = %w[BadgeHelper GenericHelper RestrictedHelper]
+    outside = names.map do |name|
+      mod = Shop.facts.namespace("MoneyHelper").with(name:, self_type: nil, includes: [])
+      Sigfactory::Facts::Outside.new(library: "badges", namespace: mod)
+    end
+    hand = <<~RBS
+      module BadgeHelper
+        def badge: () -> String
+      end
+      module GenericHelper[A]
+      end
+      module RestrictedHelper : String
+      end
+      module MoneyHelper : ActionView::Base
+      end
+    RBS
+    declared = Sigfactory::Declarations.new.add(RBS::Parser.parse_signature(hand).last, app: true)
+    facts = Shop.facts.with(outside: Shop.facts.outside + outside)
+    writer = Sigfactory::Signatures.reading(facts, declared, Shop.outlines, [])
+    text = writer.send(:view_class, "::CartView", [*names, "MoneyHelper"], [], [], [])
+    assert_equal ["  include ::MoneyHelper", "  include ::BadgeHelper"], text.lines.grep(/include/).map(&:chomp)
+  end
+
   def test_a_class_that_includes_a_module_cannot_be_its_self_type
     base = Sigfactory::Facts::Namespace.new(name: "LibraryBase", kind: "class", superclass: nil, includes: [], extends: [], self_type: nil, constants: [],
                                             record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [],

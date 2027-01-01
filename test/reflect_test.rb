@@ -52,6 +52,30 @@ class ReflectTest < Minitest::Test
     refute lookup.call("ActionDispatch::IntegrationTestHelper")
   end
 
+  module BadgeHelper; end
+  module PriceHelper; end
+  module GeneratedHelper; end
+
+  def test_a_handwritten_method_keeps_the_gem_helper_in_the_view
+    reader = Class.new(Sigfactory::Reflect::Namespaces) do
+      def initialize(partial)
+        @partial = partial
+      end
+
+      def helped = [Struct.new(:_helpers).new(GeneratedHelper)]
+      def library(*) = "shop"
+    end
+    modules = [BadgeHelper, GeneratedHelper, PriceHelper]
+    names = modules.map(&:name)
+    view = lambda do |partial, declared|
+      reader.new(partial).send(:view_row, "::Shop", modules, Set.new, Set.new, declared).fetch(:helpers)
+    end
+    assert_equal [BadgeHelper.name, PriceHelper.name], view.call(Set.new, Set.new)
+    assert_equal [BadgeHelper.name, PriceHelper.name], view.call(Set[BadgeHelper.name], Set[BadgeHelper.name])
+    assert_equal [BadgeHelper.name], view.call(Set[BadgeHelper.name, GeneratedHelper.name], names.to_set)
+    assert_empty view.call(Set.new, names.to_set)
+  end
+
   def test_late_test_helpers_keep_the_modules_prepended_to_them
     reader = Class.new(Sigfactory::Reflect::Namespaces) do
       def initialize

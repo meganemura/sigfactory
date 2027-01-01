@@ -1,0 +1,1 @@
+- Views keep a gem helper in Ruby lookup order when the app writes a signature for one of its methods.

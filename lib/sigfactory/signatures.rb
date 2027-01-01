@@ -7264,7 +7264,13 @@ module Sigfactory
           # the controllers that render it.
           *typed_variables(name.delete_prefix("::")).map { "#{_1.name}: #{_1.type}" },
           *routes.map { "include ::#{_1}" },
-          *helpers.reverse.map { "include ::#{_1}" },
+          *helpers.reverse.filter_map do |helper|
+            # A bare include cannot supply type arguments or a required self.
+            if @declared.declared?(helper) && (outside?(helper) || !@facts.namespace(helper))
+              next unless @declared.module?(helper) && @declared.type_params(helper).empty? && !@declared.self_type?(helper)
+            end
+            "include ::#{helper}"
+          end,
           *given.filter_map do |method|
             next if method.name.include?("`")
 
