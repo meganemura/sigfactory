@@ -6,6 +6,7 @@ require "open3"
 require "time"
 require_relative "declaration_coverage"
 require_relative "../metrics/test_call_counts"
+require_relative "../metrics/value_counts"
 
 module PagesSample
   # Every finished form of a type that is off unless a switch turns it on:
@@ -48,7 +49,8 @@ module PagesSample
     calls = stats.fetch("call_coverage")
     rows = read(app, "check", "--json", "--no-baseline", "--frozen", statuses: [0, 1], switches:)
     stopped = rows.each_line.any? { JSON.parse(_1).fetch("id") == "Sigfactory::NotChecked" }
-    slots.merge(calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
+    slots.merge(value_coverage: ValueCounts.from_stats(stats.fetch("value_coverage")),
+                calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
   end
 
   # Run last, so the test signatures never enter an application count.
@@ -62,6 +64,20 @@ module PagesSample
     raise "failed to measure tests" unless [0, 1].include?(status.exitstatus)
 
     TestCallCounts.extract(JSON.parse(text))
+  end
+
+  # Run after test_calls, which changes the copy's inference setting.
+  def self.with_tests(app)
+    paths = DeclarationCoverage.folders(app) | %w[test spec].select { File.directory?(File.join(app, _1)) }
+    expected = Dir.glob(paths.map { "#{_1}/**/*.rb" }, base: app).uniq.size
+    File.open("#{app}/config/sigfactory.rb", "a") do |file|
+      file.puts "\nSigfactory.infer_types = true", "Sigfactory.check_tests = true"
+    end
+    stats = JSON.parse(read(app, "stats", "--json", *paths))
+    values = ValueCounts.from_stats(stats.fetch("value_coverage"))
+    return { "reason" => "file_count_mismatch" } if values["files"] && values["files"] != expected
+
+    values
   end
 
   def self.save(output, report)
@@ -105,6 +121,15 @@ module PagesSample
 
     if Dir.glob("#{app}/{spec,test}/**/*.rb").any?
       report[:test_calls] = test_calls(app)
+      save(output, report)
+      report[:value_measured_at] = Time.now.utc.iso8601
+      begin
+        report[:value_coverage] = with_tests(app)
+      rescue StandardError
+        report[:value_coverage] = { "reason" => "stats_failed" }
+        save(output, report)
+        raise
+      end
       save(output, report)
     end
   end

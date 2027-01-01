@@ -33,6 +33,10 @@ Its `permitted_classes` name what the task's own dump holds, and `safe_load_stre
 - The kept numbers name the patch by a digest (`target_patch` in a document, `patch` in a row of `kpi.jsonl` and `generation.jsonl`). The page draws a vertical line where it came or changed: the step there is the patch's, and no gain of sigfactory.
 - To put it on a copy of your own: `ruby verification/targets/target_patch.rb apply verification/targets/lobsters <copy>`.
 
+## Measure value coverage
+
+Each row can also carry `value_coverage` from `stats` over the application folders and tests together, with inference and test checking enabled. Its `measured_at` is the start of that measurement in UTC. Within `off`, `on` and `forms`, the same key covers only application folders under that setting. Counts include `typed`, `total`, `files`, `unread` and `templates_left_out`. Only a complete, nonempty count has a `percentage`. A `reason` describes an unavailable result. An absent key means there is no sample.
+
 ## Measure calls in tests
 
 Samples measures tests after the application snapshots, with test checking on and inference off.
