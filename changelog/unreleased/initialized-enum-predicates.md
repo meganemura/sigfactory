@@ -1,0 +1,1 @@
+- An enum predicate such as `paid?` stays untyped when an initializer can install a separate `method_missing` on the new record. If the initializer hides the predicate, the handler can return any value.

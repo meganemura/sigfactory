@@ -5,6 +5,23 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_only_plain_enum_initializers_can_rule_out_a_new_handler
+    workspace = Sigfactory::Workspace.new(Dir.tmpdir)
+    model = Struct.new(:enums).new([Struct.new(:attribute, :values).new("code", ["paid"])])
+    callback = Struct.new(:path, :line).new("ticket.rb", 1)
+    checked = ->(text) { workspace.send(:plain_enum_initializer, callback, { callback.path => text }, model) }
+    assert_equal "", checked.call("after_initialize { nil }")
+    assert_equal "code=", checked.call("after_initialize { self.code = :paid }")
+    assert_nil checked.call("after_initialize { self.code = :unknown }")
+    assert_nil checked.call("after_initialize { self.code = install }")
+    assert_nil checked.call("after_initialize { self.code = :paid }; after_initialize { install }")
+    assert_nil checked.call("after_initialize { def self.method_missing(name, ...) = 52 }")
+    assert_nil checked.call("after_initialize :install")
+    assert_nil checked.call("after_initialize(if: -> { install }) { nil }")
+    assert_nil checked.call("after_initialize(unless: :install) { self.code = :paid }")
+    assert_nil checked.call("set_callback(:initialize, :after, if: :install) { nil }")
+  end
+
   def test_nil_in_an_interface_is_explicit_only_in_the_read_for_inference
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

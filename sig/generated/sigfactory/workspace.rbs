@@ -1337,6 +1337,12 @@ module Sigfactory
     # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
     def plain_name?: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
 
+    # A handler installed in another model cannot come from a literal
+    # callback or a direct assignment of a label to a generated writer.
+    # Leave named, missing and ambiguous callback bodies unresolved.
+    # : (Facts::Callback, Hash[String, String], Facts::Model) -> String?
+    def plain_enum_initializer: (Facts::Callback, Hash[String, String], Facts::Model) -> String?
+
     # The first place where some text of the app, or a library, may write
     # the locals of any frame by their names, nil where there is none.
     # @rbs texts: Hash[String, String]

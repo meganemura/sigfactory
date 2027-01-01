@@ -210,6 +210,8 @@ module Sigfactory
     # The type of a method that such code may give another body.
     LATE_CALL: String
 
+    PLAIN_INITIALIZERS: String
+
     # @rbs owner: String
     # @rbs name: String | Regexp
     # : (String, String | Regexp) -> String
@@ -1854,6 +1856,9 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # : (String) -> String?
+      def plain_initializers: (String) -> String?
 
       # The association cache can outlive a failed save or a build.
       # : (String, String) -> bool
@@ -4012,6 +4017,9 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # : (String) -> String?
+      def plain_initializers: (String) -> String?
 
       # : (String, String) -> bool
       def pending_association?: (String, String) -> bool
