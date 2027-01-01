@@ -13,6 +13,8 @@ models = {
   "ProcPass" => 'enum :status, { pending: "pending", paid: "paid" }, default: -> { Order.where(id: 1) }, validate: true',
   "CheckedPass" => 'enum :status, { pending: "pending", paid: "paid" }, validate: true',
   "AffixPass" => 'enum :status, { paid: "paid" }, prefix: :now, suffix: :ok',
+  "PrefixPass" => 'word = +"old"; enum :status, { paid: "paid" }, prefix: word, suffix: :ok; word.replace("now")',
+  "SuffixPass" => 'word = +"old"; enum :status, { paid: "paid" }, prefix: :now, suffix: word; word.replace("ok")',
   "TypedPass" => "attribute :status, Kind.new\n  enum :status, { pending: \"pending\", paid: \"paid\" }",
   "ReaderPass" => "enum :status, { pending: \"pending\", paid: \"paid\" }\n  def status_for_database = Order.all",
   "HookedPass" => "enum :status, { pending: \"pending\", paid: \"paid\" }, validate: true\n  after_initialize { self[:status] = Order.where(id: 1) }",
@@ -44,6 +46,14 @@ SHOP = {
         def shown = paid?
       end
     RUBY
+    "app/models/alias_pass.rb" => <<~RUBY,
+      class AliasPass < ApplicationRecord
+        self.table_name = "orders"
+        enum :status, { pending: "pending", paid: "paid" }
+        alias_method :pending?, :attributes
+        def sample = AliasPass.new.pending?
+      end
+    RUBY
     "app/models/ahead.rb" => "module Ahead\n  def paid? = 8\nend\n",
     "app/models/owed.rb" => "module Owed\n  def paid? = 5\nend\n",
     "app/models/later.rb" => "module Later\n  def paid? = 6\nend\n",
@@ -60,7 +70,7 @@ SHOP = {
           self.table_name = "orders"
           include #{%w[Late Own Ahead After Off Above].include?(name.delete_suffix("Pass")) ? "Owed" : "Payable"}
           #{body}
-          def sample = #{name}.#{made}.#{name == "AffixPass" ? "now_paid_ok?" : "paid?"}
+          def sample = #{name}.#{made}.#{%w[AffixPass PrefixPass SuffixPass].include?(name) ? "now_paid_ok?" : "paid?"}
         end
       RUBY
     end
@@ -75,6 +85,9 @@ CASES = [
   ["a default that a proc gives", nil, "nil", "ProcPass#sample"],
   ["a value that is only validated", nil, "false", "CheckedPass#sample"],
   ["a prefix and a suffix", nil, "false", "AffixPass#sample"],
+  ["another Rails method under the predicate name", nil, '{"id"=>nil,"customer_id"=>nil,"coupon_id"=>nil,"status"=>"pending","total"=>0,"placed_at"=>nil,"note"=>nil,"created_at"=>nil,"updated_at"=>nil}', "AliasPass#sample"],
+  ["a prefix changed after definition", nil, "9", "PrefixPass#sample"],
+  ["a suffix changed after definition", nil, "9", "SuffixPass#sample"],
   ["a type of the app's", nil, "nil", "TypedPass#sample"],
   ["a database reader of the app's", nil, "nil", "ReaderPass#sample"],
   ["a callback that writes a relation", nil, "nil", "HookedPass#sample"],

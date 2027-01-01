@@ -5828,7 +5828,7 @@ def self.check_scripts = @check_scripts
         unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root), copiers: copiers(klass) },
         untyped: untyped,
         supers: supers(klass, root),
-        replaced: replaced(klass, dirs),
+        replaced: replaced(klass, dirs, enums),
         takers: takers(klass),
         queries: replaced_queries(klass)
       }
@@ -5849,30 +5849,35 @@ def self.check_scripts = @check_scripts
     # itself is left out, since the model's namespace has it.
     # @rbs klass: untyped
     # @rbs dirs: Array[String]
-    #: (untyped, Array[String]) -> Hash[String, String]
-    def self.replaced(klass, dirs)
+    # @rbs enums: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
+    def self.replaced(klass, dirs, enums)
       names = attribute_method_names(klass)
       klass.reflect_on_all_associations.each do |association|
         ASSOCIATION_METHODS.each { names << format(_1, association.name) }
         names.merge(["#{association.name.to_s.singularize}_ids", "#{association.name.to_s.singularize}_ids="])
       end
-      # Each class with an enum has a module of its own, which a model below
-      # it inherits.
-      ancestors = Reflect.ask(klass, :ancestors)
-      ancestors.each do |above|
-        break if Reflect.same?(above, ActiveRecord::Base)
-        next unless Class === above
+      # Check the very names the signatures will use. A model may inherit
+      # the enum, or the prefix or suffix may have changed after Rails
+      # defined the methods. In either case a concern can answer first.
+      generated = Set.new #: Set[String]
+      enums.each do |enum|
+        next unless enum[:instance_methods]
 
-        made = Reflect.ask(above, :instance_variable_get, :@_enum_methods_module)
-        next unless Module === made && ancestors.any? { Reflect.same?(_1, made) }
-
-        names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s))
+        enum_names(enum).each { |base| generated.merge(["#{base}?", "#{base}!"]) }
       end
-      names.sort.filter_map do |name|
+      names.merge(generated).sort.filter_map do |name|
         next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
 
         method = Reflect.ask(klass, :instance_method, name)
-        next if records_own?(method) || (Reflect.same?(method.owner, klass) && !outside?(method, dirs))
+        # An alias of a different Rails method still has a Rails source
+        # location, but it does not run the predicate.
+        if records_own?(method)
+          next unless generated.include?(name)
+          next if method.original_name == method.name && method.source_location.first.end_with?("/active_record/enum.rb")
+        elsif Reflect.same?(method.owner, klass) && !outside?(method, dirs)
+          next
+        end
 
         [name, definer(method.owner)]
       end.to_h
@@ -9663,6 +9668,14 @@ def self.check_scripts = @check_scripts
       option == true ? name : option.to_s
     end
 
+    # @rbs enum: Hash[Symbol, untyped]
+    #: (Hash[Symbol, untyped]) -> Array[String]
+    def self.enum_names(enum)
+      prefix = enum[:prefix]&.then { "#{_1}_" }
+      suffix = enum[:suffix]&.then { "_#{_1}" }
+      enum[:values].map { |label| "#{prefix}#{label.gsub(/[\W&&[:ascii:]]+/, "_")}#{suffix}" }
+    end
+
     # Scopes are the class methods `scope` defined. An enum's own scopes are
     # the enum's, so they are left out.
     # @rbs klass: untyped
@@ -9675,10 +9688,7 @@ def self.check_scripts = @check_scripts
         file&.end_with?("active_record/scoping/named.rb") && method.owner.singleton_class?
       end
       enum_scopes = enums.select { _1[:scopes] }.flat_map do |enum|
-        enum[:values].flat_map do |label|
-          base = "#{enum[:prefix]&.then { "#{_1}_" }}#{label.gsub(/[\W&&[:ascii:]]+/, "_")}#{enum[:suffix]&.then { "_#{_1}" }}"
-          [base, "not_#{base}"]
-        end
+        enum_names(enum).flat_map { |base| [base, "not_#{base}"] }
       end
       (named.map(&:to_s) - enum_scopes).sort
     end

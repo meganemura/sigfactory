@@ -2327,8 +2327,9 @@ module Sigfactory
     # itself is left out, since the model's namespace has it.
     # @rbs klass: untyped
     # @rbs dirs: Array[String]
-    # : (untyped, Array[String]) -> Hash[String, String]
-    def self.replaced: (untyped, Array[String]) -> Hash[String, String]
+    # @rbs enums: Array[Hash[Symbol, untyped]]
+    # : (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
+    def self.replaced: (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
 
     # The methods that Active Record gives a relation, an association's
     # collection, or a model's class, and that something else answers here:
@@ -3992,6 +3993,10 @@ module Sigfactory
     # @rbs name: String
     # : (untyped, String) -> String?
     def self.affix: (untyped, String) -> String?
+
+    # @rbs enum: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> Array[String]
+    def self.enum_names: (Hash[Symbol, untyped]) -> Array[String]
 
     # Scopes are the class methods `scope` defined. An enum's own scopes are
     # the enum's, so they are left out.
