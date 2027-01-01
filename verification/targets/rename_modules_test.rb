@@ -51,7 +51,30 @@ class RenameModulesTest < Minitest::Test
       Tool::Nested.run
       External.run
     RUBY
-    assert_equal ["Tool"], RenameModules.called_classes(source)
+    assert_empty RenameModules.called_classes(source)
+    direct = "class Tool; def self.run = 7; end"
+    assert_equal ["Tool"], RenameModules.called_classes("#{direct}; Tool.run")
+    assert_equal ["Tool"], RenameModules.called_classes(<<~RUBY)
+      require File.expand_path("../config/environment", File.dirname(__FILE__))
+      class Tool
+        class << self
+          def run = prepare
+          private
+          def prepare = 7
+        end
+      end
+      Tool.run
+    RUBY
+    [
+      "#{direct}; load 'script/switch.ru'; Tool.run(42)",
+      "#{direct}; load 'script/switch.ru'; Tool.run",
+      "#{direct}; Tool.run(replace)",
+      "#{direct}; Tool.run; switch",
+      "class Tool; def self.run = 7; change; end; Tool.run",
+      "class Tool; class << self; private; def run = 7; end; end; Tool.run",
+      "class Tool; def self.run = 7; def self.run(n) = n; end; Tool.run",
+      "class Tool; def run = 7; end; Tool.run"
+    ].each { |command| assert_empty RenameModules.called_classes(command), command }
     assert_empty RenameModules.called_classes("class Tool; end; Tool.run(")
     assert_empty RenameModules.called_classes("class Tool; end; def run; Tool.run; end")
     Dir.mktmpdir do |dir|
@@ -63,7 +86,7 @@ class RenameModulesTest < Minitest::Test
 
   def test_other_scripts_may_define_the_name_without_calling_it
     first = "class Tool; end; Tool.run; module Hook; end; Tool.prepend Hook"
-    names = RenameModules.called_classes(first) + RenameModules.names(first)
+    names = %w[Tool Hook]
     remaining = lambda do |second|
       texts = [first, second]
       outlines = texts.flat_map { Sigfactory::Outline.of(_1) }
@@ -90,6 +113,8 @@ class RenameModulesTest < Minitest::Test
       "Module.instance_method(:const_set).bind_call(Object, key, replacement)",
       "Object.const_set(*arguments)",
       "Object.then(&:method)",
+      'swap(Object, key, replacement, &"const_set".to_sym)',
+      'swap(Object, key, replacement, &writer)',
       "Object.class_eval { public_send(selector, key, replacement) }",
       "Object.class_eval(source)",
       "class Module; alias swap const_set; end"

@@ -26,23 +26,50 @@ module RenameModules
     defined & used
   end
 
-  # A command can declare a class and call it at top level. Only consider
-  # a simple constant receiver after its own direct class statement.
+  # A command can call a method immediately after defining it. No load,
+  # callback or argument expression may run between the two statements.
   def self.called_classes(text)
     parsed = Prism.parse(text)
     return [] unless parsed.success?
 
-    classes = []
-    used = []
-    parsed.value.statements.body.each do |node|
-      if node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode) && !node.superclass
-        classes << node.name.to_s
-      elsif node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::ConstantReadNode)
-        name = node.receiver.name.to_s
-        used << name if classes.include?(name)
-      end
+    body = parsed.value.statements.body
+    body = body.drop(1) if body.first && environment?(body.first)
+    return [] unless body.size == 2
+
+    klass, call = body
+    return [] unless klass.is_a?(Prism::ClassNode) && klass.constant_path.is_a?(Prism::ConstantReadNode) && !klass.superclass
+    return [] unless call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::ConstantReadNode) && call.receiver.name == klass.name
+    return [] if call.arguments || call.block
+
+    return [] unless klass.body.is_a?(Prism::StatementsNode)
+
+    definitions = klass.body.body
+    if definitions.one? && definitions.first.is_a?(Prism::SingletonClassNode)
+      singleton = definitions.first
+      return [] unless singleton.expression.is_a?(Prism::SelfNode)
+
+      return [] unless singleton.body.is_a?(Prism::StatementsNode)
+
+      definitions = singleton.body.body
+      public_part = definitions.take_while { !visibility?(_1) }
+      return [] unless definitions.all? { visibility?(_1) || (_1.is_a?(Prism::DefNode) && !_1.receiver) }
+    else
+      return [] unless definitions.all? { _1.is_a?(Prism::DefNode) && _1.receiver.is_a?(Prism::SelfNode) }
+
+      public_part = definitions
     end
-    used.uniq
+    return [] unless public_part.any? { _1.name == call.name }
+    return [] unless definitions.count { _1.is_a?(Prism::DefNode) && _1.name == call.name } == 1
+
+    [klass.name.to_s]
+  end
+
+  def self.visibility?(node)
+    node.is_a?(Prism::CallNode) && !node.receiver && !node.arguments && !node.block && %i[private protected].include?(node.name)
+  end
+
+  def self.environment?(node)
+    node.is_a?(Prism::CallNode) && node.slice.match?(%r{\Arequire File\.expand_path\(["'](?:\.\./)+config/environment["'], File\.dirname\(__FILE__\)\)\z})
   end
 
   # Scripts can compute both a selector and a constant name, or save a
@@ -58,6 +85,10 @@ module RenameModules
     return true unless parsed.success?
 
     parsed.value.breadth_first_search do |node|
+      # A block converted from a value can itself be a constant writer.
+      if node.is_a?(Prism::BlockArgumentNode)
+        next true unless node.expression.is_a?(Prism::SymbolNode)
+      end
       if node.is_a?(Prism::CallNode)
         args = node.arguments&.arguments || []
         # A visibility change names no writer. For a literal eval block,
@@ -106,7 +137,12 @@ module RenameModules
     scripts = project.only_read.select { _1.end_with?(".rake", ".rb") && !_1.start_with?("test/", "spec/") }
     commands = project.only_read.select { _1.start_with?("script/", "bin/") && File.extname(_1).empty? }
     modules = scripts.flat_map { names(File.read(_1)) }.uniq
-    classes = commands.flat_map { called_classes(File.read(_1)) }.uniq
+    inputs = project.only_read.to_h { |path| [path, File.read(path)] }
+    classes = commands.flat_map do |command|
+      called_classes(inputs.fetch(command)).reject do |name|
+        inputs.any? { |path, text| path != command && text.match?(/\b#{Regexp.escape(name)}\b/) }
+      end
+    end
     wanted = modules | classes
     return if wanted.empty?
 
@@ -116,7 +152,7 @@ module RenameModules
     return if wanted.empty?
 
     outlines = workspace.outlines(facts, project.checked_files)
-    wanted = unambiguous(wanted, outlines, (commands + scripts).map { File.read(_1) })
+    wanted = unambiguous(wanted, outlines, inputs.values)
     return if wanted.empty?
 
     files = Sigfactory::Signatures.of(facts, declared, outlines, workspace.contracts)
