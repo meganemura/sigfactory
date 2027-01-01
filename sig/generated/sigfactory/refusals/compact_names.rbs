@@ -6,6 +6,11 @@ module Sigfactory
   # top, since the body never opens Customer. The checker takes the module for
   # its own last name, and says that it has no CallJob.
   #
+  # It takes `Robot` alone for the module as well, so `Robot.start` in the body
+  # of `module Customer::Robot` is refused for a method of `::Robot`. `edits`
+  # writes `::Robot` there, and the checker says what is left (LiteralShapes):
+  # a method that `::Robot` has not stays refused.
+  #
   # Which constant Ruby finds there is the booted app's to say (`asked`, and
   # `Reflect.at_the_top`): one that is nearer may be private, or stand in a
   # module with no name, and the facts list neither. A body that the app did
@@ -30,6 +35,65 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[String]
     def self.asked: (String) -> Array[String]
+
+    # The calls in the body of a module that give it no constant, each with
+    # names or defs alone.
+    QUIET: Array[Symbol]
+
+    # What may give a module a constant from a def, or from a value.
+    CHANGERS: Array[Symbol]
+
+    # The nodes that open a body or write a constant.
+    WRITES: Array[singleton(Prism::Node)]
+
+    # Code of any text that may put a constant into a module `Robot` from
+    # outside its body.
+    # @rbs name: String
+    # : (String) -> Regexp
+    def self.from_outside: (String) -> Regexp
+
+    # A second body may write even a private constant, including from a
+    # block that the app has not run. Count nested openings as well.
+    # @rbs texts: Array[String]
+    # @rbs name: String
+    # : (Array[String], String) -> bool
+    def self.reopened?: (Array[String], String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> Integer
+    def self.openings: (Prism::Node, String) -> Integer
+
+    # The places where a module with a compact name, at the top of the file,
+    # reads its own last name alone, each as FilteredLists gives it. Only a body
+    # whose every statement is known to give the module no constant of the name
+    # counts, and the block says whether it has one from elsewhere.
+    # @rbs program: Prism::ProgramNode
+    # @rbs &held: (String, String) -> bool
+    # : (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
+    def self.edits: (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
+
+    # Whether each statement of the body gives it no constant of the name: a
+    # def, another constant, `class << self` with such a body, `extend self`, and
+    # the calls of QUIET. A module that the body extends itself with would bring
+    # its constants to `class << self`.
+    # @rbs body: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.plain?: (Prism::Node?, Symbol) -> bool
+
+    # Whether no code of the node, whenever it runs, may put a constant into the
+    # module around it: no call of CHANGERS, nothing that opens a body, and no
+    # write of a constant, as in `KIND = Robot = Stopper`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.still?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # @rbs reads: Array[Prism::ConstantReadNode]
+    # : (Prism::Node?, Symbol, Array[Prism::ConstantReadNode]) -> void
+    def self.read_alone: (Prism::Node?, Symbol, Array[Prism::ConstantReadNode]) -> void
 
     # Each name in a body whose own last name is its first one, with the
     # question.

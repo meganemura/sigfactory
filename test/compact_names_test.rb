@@ -85,4 +85,45 @@ class CompactNamesTest < Minitest::Test
                    out.lines.filter_map { |line| line.match(%r{models/([\w/]+\.rb:\d+):.*constant: `(\w+)`}) { "#{_1[1]} #{_1[2]}" } }.sort, out + err
     end
   end
+
+  # `Robot` alone in the body is the one at the top as well.
+  def test_a_body_reads_its_own_last_name_at_the_top
+    Shop.require!(self)
+    files = {
+      "app/models/robot.rb" => "module Robot\n  def self.start(name) = name\nend\n",
+      "app/models/customer/math.rb" => "module Customer::Math\n  def self.go = Math.sqrt(4)\n  class << self\n    def begin = Math.sqrt(4)\n    def misspelled = Math.srqt(4)\n  end\nend\n",
+      "app/models/order/robot.rb" => "module Order::Robot\n  module Robot\n  end\n  def self.go = Robot.start(\"a\")\nend\n",
+      "app/models/vendor/robot.rb" => "module Vendor::Robot\n  def self.go = Robot.start(\"a\")\nend\n",
+      "app/models/vendor.rb" => "module Vendor\nend\n",
+      "script/parts.rb" => "module Vendor\n  module Robot\n    class Robot\n    end\n  end\nend\n"
+    }
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", *files.keys.grep(%r{\Aapp/}))
+      assert_equal %w[customer/math.rb:5 order/robot.rb:4 vendor/robot.rb:2], out.lines.filter_map { _1[%r{models/([\w/]+\.rb:\d+):}, 1] }.sort, out + err
+    end
+  end
+
+  def test_a_body_that_may_hold_the_name_is_left
+    edits = ->(text, held: false) { Sigfactory::CompactNames.edits(Prism.parse(text).value) { |path, name| path == "Customer::Robot" && name == "Robot" && held }.size }
+    assert_equal 3, edits.("module Customer::Robot\n  extend self\n  def stop = Robot.go\n  def go = Robot.go(Robot::LIMIT.size)\nend\n")
+    ["Robot = 1", "class Robot; end", "module Robot; end", "include Later", "const_set(name, 1)", "Robot ||= 1", "self::Robot = 1", "class self::Robot; end", "extend Later", "send(:include, Later)", "module_eval(TEXT)", "autoload :Robot, TEXT", "X = include(Later)", "def self.fill = const_set(NAME, 1)", "class << self; extend Later; end", "class << self; Robot = 1; end", "go", "class << Other; end", "KIND = Robot = 1", "KIND = (Robot ||= 1)", "KIND = (self::Robot, other = 1, 2)", "Row = Struct.new(:a) do\n class Robot; end\n end", "class << self; KIND = Robot = 1; end", "included { 1 }"].each { assert_equal 0, edits.("module Customer::Robot\n  #{_1}\n  def go = Robot.go\nend\n"), _1 }
+    assert_equal 1, edits.("module Customer::Robot\n  LIST = [1, File.join(\"a\")].freeze\n  class << self\n    Row = Struct.new(:a)\n    attr_reader :a\n    alias b a\n    private def go = Robot.go\n  end\nend\n")
+    assert_equal 0, edits.("module Customer::Robot\n  def go = Robot.go\nend\n", held: true)
+    ["Customer::Robot::Robot = 1", "Customer::Robot.include Later", "Customer::Robot.const_set(:Robot, 1)", "Robot.extend(Later)"].each { assert_match Sigfactory::CompactNames.from_outside("Robot"), _1 }
+    ["Customer::Robot.go", "Robot::Row.extended?", "MyRobot.include Later"].each { refute_match Sigfactory::CompactNames.from_outside("Robot"), _1 }
+    assert_empty Sigfactory::CompactNames.edits(Prism.parse("module Robot\n  Robot.go\nend\nclass A::Robot\n  Robot.go\nend\n").value) { flunk }
+  end
+
+  def test_a_second_body_can_give_the_module_a_private_constant
+    first = "module Customer::Robot; def self.start = Robot.go; end"
+    other = "later do; class Customer; module Robot; Robot = Stopper; private_constant :Robot; end; end; end"
+    refute Sigfactory::CompactNames.reopened?([first], "Robot")
+    assert Sigfactory::CompactNames.reopened?([first, other], "Robot")
+    assert Sigfactory::CompactNames.reopened?([first, "Customer::Robot.const_set(:Robot, Stopper)"], "Robot")
+  end
 end
