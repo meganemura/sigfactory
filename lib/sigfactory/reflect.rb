@@ -5858,9 +5858,15 @@ def self.check_scripts = @check_scripts
       end
       # Each class with an enum has a module of its own, which a model below
       # it inherits.
-      Reflect.ask(klass, :ancestors).each do |above|
+      ancestors = Reflect.ask(klass, :ancestors)
+      ancestors.each do |above|
+        break if Reflect.same?(above, ActiveRecord::Base)
+        next unless Class === above
+
         made = Reflect.ask(above, :instance_variable_get, :@_enum_methods_module)
-        names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s)) if made
+        next unless Module === made && ancestors.any? { Reflect.same?(_1, made) }
+
+        names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s))
       end
       names.sort.filter_map do |name|
         next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)

@@ -37,6 +37,8 @@ SHOP = {
     RUBY
     "app/models/payable.rb" => <<~RUBY,
       module Payable
+        # A module's own state has nothing to do with the enum of its host.
+        @_enum_methods_module = :pending
         def paid? = 9
         def now_paid_ok? = 9
         def shown = paid?
