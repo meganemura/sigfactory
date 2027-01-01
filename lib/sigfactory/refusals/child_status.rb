@@ -38,6 +38,10 @@ module Sigfactory
     # The methods that run their block once before they come back, or raise.
     ONCE = %i[tap then yield_self chdir transaction synchronize silence].freeze #: Array[Symbol]
 
+    # `Timeout.timeout` runs its block in the thread that calls it, and raises
+    # where the block did not end.
+    TIMEOUT = %w[Timeout ::Timeout].freeze #: Array[String]
+
     # A block of these may run in another thread, whose `$?` is its own.
     THREADS = /\A(?:::)?(?:Thread|Ractor|Parallel|Async|Concurrent)\b/ #: Regexp
     LATER = %i[async defer post schedule spawn submit].freeze #: Array[Symbol]
@@ -152,7 +156,7 @@ module Sigfactory
       inside = step(block.body, given && !(THREADS.match?(node.receiver&.slice.to_s) || LATER.include?(node.name)))
       return asked if node.safe_navigation?
 
-      given || waited || runs?(node) || (ONCE.include?(node.name) && inside && !skips?(block.body))
+      given || waited || runs?(node) || ((ONCE.include?(node.name) || (node.name == :timeout && TIMEOUT.include?(node.receiver&.slice))) && inside && !skips?(block.body))
     end
 
     # Whether the call itself leaves a status behind, or never comes back.

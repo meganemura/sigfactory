@@ -34,6 +34,10 @@ module Sigfactory
 
     TIMES: Array[String]
 
+    # The writes of many rows that take `record_timestamps:` for that call
+    # alone, and run no callback.
+    BULK: Array[Symbol]
+
     # The superclasses that say of a class that it has no callback of another.
     TOP: Array[String]
 
@@ -87,6 +91,12 @@ module Sigfactory
     # @rbs texts: Array[String]
     # : (Array[String]) -> Set[String]?
     def untimed: (Array[String]) -> Set[String]?
+
+    # Where the word `record_timestamps` ends as an option of a write of many
+    # rows, unless the app has a method of that write's name.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[Integer]
+    def bulk_options: (Prism::Node) -> Array[Integer]
 
     # What every callback asks that may run the method of the class. A class
     # right below the top one runs its own callbacks alone.

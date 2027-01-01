@@ -1,0 +1,6 @@
+- `sigfactory check` no longer refuses right code of these forms. A misspelled name is still refused.
+  - `CSV.open` with a path, a mode, and options of CSV's that the code writes out.
+  - `Limits` beside `Limits = Struct.new("Limits", :low)` in a `class << self`, since the text names `Struct::Limits`.
+  - `$?` behind `Timeout.timeout(5) { Process.wait(pid) }`.
+  - `error.cause.backtrace` behind a test of `error.cause`.
+  - `created_at` in a method that only `after_create` runs, where another text writes rows with `insert_all(rows, record_timestamps: false)`.

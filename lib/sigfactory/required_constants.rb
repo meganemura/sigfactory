@@ -87,8 +87,11 @@ module Sigfactory
     # spells them: a string can write a letter as an escape.
     SPELLED = /remove_|const_|_const|private_|\\[xu0-7\n]/ #: Regexp
 
-    # A piece of a string that ends or starts as one of CHANGES does.
-    PIECE = /(?:\A|[\s.:(])(?:remove_?|const_|private_)\z|\A(?:_const|const|_set|_?constant)\b/ #: Regexp
+    STRUCTS = %w[Struct ::Struct].freeze #: Array[String]
+
+    # A piece of a string that ends or starts as one of CHANGES does. The word
+    # `remove` alone is none, since the piece behind it (`_const`, `const`) is.
+    PIECE = /(?:\A|[\s.:(])(?:remove_|const_|private_)\z|\A(?:_const|const|_set|_?constant)\b/ #: Regexp
 
     # The files a text requires by a literal name at its top, each with the
     # line of the first such require. A block or a condition around it may
@@ -246,6 +249,9 @@ module Sigfactory
           rest = [node.receiver, *(by_name ? given.drop(1) : given), node.block].compact
           return rest.each { changes(_1, found) }
         end
+        # `Struct.new("Limits", :low)` writes `Struct::Limits`, and no
+        # constant of another place.
+        return [*given.drop(1), node.block].compact.each { changes(_1, found) } if node.name == :new && STRUCTS.include?(node.receiver&.slice) && given.first.is_a?(Prism::StringNode)
       when Prism::DefNode
         found << REQUIRE if node.name.to_s == REQUIRE
       when Prism::AliasMethodNode

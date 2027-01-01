@@ -56,6 +56,8 @@ class AskedCallbacksTest < Minitest::Test
     end
     ["after_save :tidy", "before_create :tidy", "after_update :tidy", "after_commit :tidy", "after_create :tidy\n  before_save :tidy", "after_create { tidy }"].each { assert_nil head(_1, log), _1 }
     assert_nil head("after_create :tidy", "self.created_at = nil; #{log}")
+    ["Parcel.insert_all([{ note: 1 }], returning: nil, record_timestamps: false)\n", "class Crate < ApplicationRecord\n  def self.fill = insert_all(rows, record_timestamps: false)\nend\n", "Parcel.upsert({ note: 1 }, record_timestamps: false)\n"].each { assert_equal sure, head("after_create :tidy", log, others: [_1]), _1 }
+    ["Parcel.new(record_timestamps: false)", "Parcel.insert_all(rows, { record_timestamps: false })", "Parcel.insert_all([{ record_timestamps: false }])", "Parcel.insert_all(rows, record_timestamps: false).each { _1.record_timestamps = false }"].each { assert_nil head("after_create :tidy", log, others: [_1]), _1 }
     ["Parcel.record_timestamps = false", "ActiveRecord::Base.record_timestamps = false", "kind.record_timestamps = false", "config.active_record.record_timestamps = false", "class Parcel\n  self.record_timestamps = false\nend",
      "class Box < Parcel\n  before_save :tidy\nend", "module Tidies\n  included { before_save :tidy }\nend", "Parcel.before_save :tidy", "Parcel.first.send(:tidy)",
      "class ApplicationRecord < ActiveRecord::Base\n  before_save :tidy\nend", "module Stock\n  class ::Parcel < ApplicationRecord\n    before_save :tidy\n  end\nend", "class Box < Parcel\nend\nBox.record_timestamps = false"].each { assert_nil head("after_create :tidy", log, others: [_1]), _1 }

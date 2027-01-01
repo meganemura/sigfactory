@@ -359,6 +359,13 @@ class TestedValuesTest < Minitest::Test
     assert_equal (good.size...(good.size + bad.size)).to_a, refused(good + bad)
   end
 
+  # Ruby keeps the cause of an error, which nothing writes again.
+  def test_the_cause_of_an_error
+    good = ["given.cause ? given.cause.backtrace : []", "return unless given.cause\n  given.cause.message.size"]
+    bad = ["given.cause.message", "given.cause ? given.cause.mesage : 1", "given = IOError.new if given.cause\n  given.cause.message"]
+    assert_equal (good.size...(good.size + bad.size)).to_a, refused((good + bad).map { "given = StandardError.new(line)\n  #{_1}" })
+  end
+
   private
 
   # The places of the bodies that a check refuses, each with a String in line.
