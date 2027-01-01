@@ -42,6 +42,7 @@ class GroupedScopesTest < Minitest::Test
       "rows.merge!(group: :status)",
       "rows.merge!({ group: [:status] })",
       "rows.merge!(Hash[group: :status])",
+      "rows.merge!({}.merge({}, {group: :status}))",
       "rows.merge!({group: :status}.compact)",
       "rows.merge!({limit: 3}.merge(group: :status))",
       "options = { group: :status }; rows.public_send(:merge!, options)",
@@ -51,6 +52,9 @@ class GroupedScopesTest < Minitest::Test
       assert_equal "app/models/report.rb", runs(body), call
       assert_nil runs(body.sub("group:", "order:")), call
     end
+    assert runs("def a(rows); rows.merge!(Hash[:limit, 1, :group, :status]); end")
+    assert_nil runs("def a(rows); rows.merge!(Hash[:order, :status]); end")
+    assert_nil runs("def a(rows); rows.merge!({group: :status}.merge(group: [])); end")
     assert_nil runs("def a(rows); rows.merge!(group: []); end")
     assert_nil runs("def a(rows); rows.merge!(where: { group: :status }); end")
   end

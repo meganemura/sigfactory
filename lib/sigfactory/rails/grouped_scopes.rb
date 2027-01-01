@@ -75,9 +75,29 @@ module Sigfactory
       when Prism::ArrayNode
         list && node.elements.any? { grouped?(_1, names, methods, GROUPS) }
       when Prism::CallNode
-        if !list && (node.name == :merge || node.name == :compact || (node.name == :[] && node.receiver&.slice == "Hash"))
+        if !list && node.name == :[] && %w[Hash ::Hash].include?(node.receiver&.slice.to_s)
+          args = node.arguments&.arguments || []
+          return picked?(args.first, nodes, names, methods, false, seen) if args.size == 1
+
+          args.each_slice(2).any? do |pair|
+            key, value = pair
+            key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+          end
+        elsif !list && node.name == :merge
+          args = node.arguments&.arguments || []
+          # In a literal hash merge without a block the last value wins.
+          last = args.last
+          if !node.block && node.receiver.is_a?(Prism::HashNode) && (last.is_a?(Prism::HashNode) || last.is_a?(Prism::KeywordHashNode))
+            pair = last.elements.last
+            if pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group"
+              value = pair.value
+              return false if value.is_a?(Prism::ArrayNode) && value.elements.empty?
+            end
+          end
           picked?(node.receiver, nodes, names, methods, false, seen) ||
-            (node.name != :compact && picked?(node.arguments&.arguments&.first, nodes, names, methods, false, seen))
+            args.any? { picked?(_1, nodes, names, methods, false, seen) }
+        elsif !list && node.name == :compact
+          picked?(node.receiver, nodes, names, methods, false, seen)
         elsif !list && PICKS.include?(node.name)
           picked?(node.receiver, nodes, names, methods, true, seen)
         else
