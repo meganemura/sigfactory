@@ -170,9 +170,7 @@ module Sigfactory
     #: (String, String) -> bool
     def any?(member, name)
       sides(member).any? do |owner, singleton|
-        next false if !singleton && !TAG.match?(name) && below?(owner, XML)
-
-        takes?(owner, singleton) || OPERATED.include?(owner) || (singleton && states?(owner, name)) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
+        takes?(owner, name, singleton) || OPERATED.include?(owner) || (singleton && states?(owner, name)) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
       end
     end
 
@@ -236,22 +234,17 @@ module Sigfactory
       side.supers.any? { has?(_1, method, singleton, seen) } || (singleton ? side.extends : side.includes).any? { has?(_1, method, false, seen) }
     end
 
-    # Whether the class is the other one, or stands below it.
+    # Whether the class or one of its ancestors takes any name. The XML builder
+    # takes the names of tags alone, and a class below it may take others in a
+    # method_missing of its own.
     # @rbs name: String
-    # @rbs other: String
-    # @rbs seen: Array[String]
-    #: (String, String, ?Array[String]) -> bool
-    def below?(name, other, seen = [])
-      name == other || (!seen.include?(name) && (side(name)&.supers || []).any? { below?(_1, other, [*seen, name]) })
-    end
-
-    # Whether the class or one of its ancestors takes any name.
-    # @rbs name: String
+    # @rbs method: String
     # @rbs singleton: bool
     # @rbs seen: Array[[String, bool]]
-    #: (String, bool, ?Array[[String, bool]]) -> bool
-    def takes?(name, singleton, seen = [])
+    #: (String, String, bool, ?Array[[String, bool]]) -> bool
+    def takes?(name, method, singleton, seen = [])
       return false if seen.include?([name, singleton])
+      return TAG.match?(method) if !singleton && name == XML
       return true if !singleton && (DELEGATORS.include?(name) || BUILDERS.include?(name))
 
       side = side(name) or return false
@@ -260,9 +253,9 @@ module Sigfactory
       here = [name, singleton] #: [String, bool]
       seen += [here]
       return true if singleton ? side.singleton : side.instance
-      return true if side.supers.any? { takes?(_1, singleton, seen) }
+      return true if side.supers.any? { takes?(_1, method, singleton, seen) }
 
-      (singleton ? side.extends : side.includes).any? { takes?(_1, false, seen) }
+      (singleton ? side.extends : side.includes).any? { takes?(_1, method, false, seen) }
     end
 
     # @rbs name: String

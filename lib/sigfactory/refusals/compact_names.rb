@@ -63,6 +63,13 @@ module Sigfactory
       include prepend extend const_set autoload eval instance_eval class_eval module_eval instance_exec class_exec module_exec send __send__ public_send method public_method
     ].freeze #: Array[Symbol]
 
+    # The nodes that open a body or write a constant.
+    WRITES = [
+      Prism::SingletonClassNode, Prism::ClassNode, Prism::ModuleNode,
+      Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode,
+      Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathTargetNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
     # Code of any text that may put a constant into a module `Robot` from
     # outside its body.
     # @rbs name: String
@@ -119,11 +126,12 @@ module Sigfactory
     private_class_method :plain?
 
     # Whether no code of the node, whenever it runs, may put a constant into the
-    # module around it: no call of CHANGERS, and nothing that opens a body.
+    # module around it: no call of CHANGERS, nothing that opens a body, and no
+    # write of a constant, as in `KIND = Robot = Stopper`.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def self.still?(node)
-      return false if node.is_a?(Prism::SingletonClassNode) || (node.is_a?(Prism::CallNode) && CHANGERS.include?(node.name))
+      return false if WRITES.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && CHANGERS.include?(node.name))
 
       node.compact_child_nodes.all? { still?(_1) }
     end

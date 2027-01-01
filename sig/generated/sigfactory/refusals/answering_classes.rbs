@@ -194,19 +194,15 @@ module Sigfactory
     # : (String, String, bool, ?Array[[String, bool]]) -> bool
     def has?: (String, String, bool, ?Array[[ String, bool ]]) -> bool
 
-    # Whether the class is the other one, or stands below it.
+    # Whether the class or one of its ancestors takes any name. The XML builder
+    # takes the names of tags alone, and a class below it may take others in a
+    # method_missing of its own.
     # @rbs name: String
-    # @rbs other: String
-    # @rbs seen: Array[String]
-    # : (String, String, ?Array[String]) -> bool
-    def below?: (String, String, ?Array[String]) -> bool
-
-    # Whether the class or one of its ancestors takes any name.
-    # @rbs name: String
+    # @rbs method: String
     # @rbs singleton: bool
     # @rbs seen: Array[[String, bool]]
-    # : (String, bool, ?Array[[String, bool]]) -> bool
-    def takes?: (String, bool, ?Array[[ String, bool ]]) -> bool
+    # : (String, String, bool, ?Array[[String, bool]]) -> bool
+    def takes?: (String, String, bool, ?Array[[ String, bool ]]) -> bool
 
     # @rbs name: String
     # : (String) -> Side?

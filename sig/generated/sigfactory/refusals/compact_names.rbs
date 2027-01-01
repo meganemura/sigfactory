@@ -43,6 +43,9 @@ module Sigfactory
     # What may give a module a constant from a def, or from a value.
     CHANGERS: Array[Symbol]
 
+    # The nodes that open a body or write a constant.
+    WRITES: Array[singleton(Prism::Node)]
+
     # Code of any text that may put a constant into a module `Robot` from
     # outside its body.
     # @rbs name: String
@@ -68,7 +71,8 @@ module Sigfactory
     def self.plain?: (Prism::Node?, Symbol) -> bool
 
     # Whether no code of the node, whenever it runs, may put a constant into the
-    # module around it: no call of CHANGERS, and nothing that opens a body.
+    # module around it: no call of CHANGERS, nothing that opens a body, and no
+    # write of a constant, as in `KIND = Robot = Stopper`.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.still?: (Prism::Node) -> bool
