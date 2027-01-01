@@ -138,6 +138,16 @@ class ProbeToolTest < Minitest::Test
         assert_equal "ok", literal("Box#get", parts.join(" | "), expr.sub(":bad", "2"))
       end
     end
+    ["a", "h=Hash.new(1); h.define_singleton_method(:keys){a}; h"].each do |container|
+      type = container == "a" ? "::Array[::Integer]" : "::Hash[::Integer, ::Integer]"
+      ["undef_method :[]", "def [](i) = raise(IndexError)", "def [](i) = raise(ArgumentError)"].each do |body|
+        expr = "a=Class.new(Array){ #{body} }.new([:bad]); " + container
+        assert_equal "HOLE", literal("Box#get", type, expr)
+        assert_equal "unknown", literal("Box#get", type, expr.sub(":bad", "1"))
+      end
+      fallback = "undef_method :[]; def method_missing(name, *) = (name == :[] ? first : super)"
+      assert_equal "ok", literal("Box#get", type, "a=Class.new(Array){ #{fallback} }.new([1]); " + container)
+    end
     transient_array = "r=[[:start],:x]; def r.each; first.replace([1]); yield first; first.replace([:bad]); yield last; end; r"
     transient_hash = "r={x:[:start],y: :x}; def r.keys; fetch(:x).replace([1]); super; end; " \
                      "def r.[](k); fetch(:x).replace([:bad]) if k==:y; super; end; r"

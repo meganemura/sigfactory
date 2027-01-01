@@ -791,9 +791,10 @@ module ProbeTool
         true
       end
     rescue NoMethodError => error
-      raise unless items.equal?(error.receiver) && %i[size []].include?(error.name)
+      return true unless items.equal?(error.receiver) && %i[size []].include?(error.name)
       Array === items || (size && size > 100)
-    rescue RangeError, TypeError
+    rescue StandardError
+      # A failed optional view must not hide independent storage evidence.
       true
     end
 
@@ -801,6 +802,9 @@ module ProbeTool
     # the values that a caller observes through a custom collection API.
     def custom_method?(value, klass, name)
       Object.instance_method(:method).bind_call(value, name).owner != klass
+    rescue NameError
+      # Dispatch may still succeed through method_missing.
+      true
     end
 
     # A single yield can match as a scalar or as an argument tuple.
