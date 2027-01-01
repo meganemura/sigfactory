@@ -9720,7 +9720,13 @@ module Sigfactory
           record << "def dup: () -> (#{Signatures.unsaved(@model.name)})" unless own_dup
           record.concat(moved)
           copies = module_methods(record)
-          [kept, members, record.concat(copies), copies]
+          record.concat(copies)
+          # RBS looks for the method behind an alias in the interface alone,
+          # so an alias of a column that the app's own signature declares goes
+          # beside that line, in the class.
+          names = record.filter_map { _1[DECLARED, 1]&.delete("`") }.to_set
+          loose, record = record.partition { |line| line.start_with?("alias ") && !names.include?(line.split(" ").last.to_s.delete("`")) }
+          [kept + loose, members, record, copies]
         end
       end
 

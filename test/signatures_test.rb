@@ -515,6 +515,17 @@ class SignaturesTest < Minitest::Test
     assert_includes rbs.fetch("labelled.rbs"), "%a{implemented_by: ::Coupon, ::Customer}"
   end
 
+  # RBS looks for the method behind an alias in the interface alone.
+  def test_an_alias_of_a_column_that_the_app_declares_stands_in_the_class
+    body, record = order.split(/^(?=interface ::Order::_Record)/)
+    assert_includes record, "  alias remark note\n"
+    refute_includes body, "alias remark note"
+    rbs = written_with(Shop.app_signatures.merge("sig/note.rbs" => "class Order\n  def note: () -> untyped\nend\n")).fetch("order.rbs")
+    body, record = rbs.split(/^(?=interface ::Order::_Record)/)
+    assert_includes body, "  alias remark note\n"
+    refute_includes record, "alias remark note"
+  end
+
   def test_a_superclass_generic_in_rbs_takes_untyped_parameters
     assert_includes written.fetch("payments/declined.rbs"), "class ::Payments::Declined < ::KeyError[untyped, untyped]\n"
     assert_includes written.fetch("dimensions.rbs"), "class ::Dimensions < ::Struct[untyped]\n"
