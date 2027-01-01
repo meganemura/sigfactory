@@ -1,0 +1,64 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/array_index: Array#index_by",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#index_by@0",
+          "bodies": [
+            "41b6ed29f03710cc021bfe7dc3eb67aaf1ce97eeafbbda01b6621adbf3e88c70"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Array",
+          "name": "index_by",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "shape": "()",
+          "type": "() -> untyped | [K] () { (E) -> K } -> ::Hash[K, E]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "array_indexes",
+          "answered_by": "Enumerable",
+          "by": [
+            "Enumerable#index_by"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Array#each",
+            "Array#block_given?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "Ruby's Hash stores the element supplied to []= and the block's normal result is its key"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

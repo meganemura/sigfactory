@@ -32,4 +32,5 @@ class ::Array[unchecked out E]
   def without: (*untyped elements) ?{ (untyped) -> untyped } -> untyped
   def self.wrap: (untyped object) ?{ (untyped) -> untyped } -> untyped
   def compact_blank: () -> ::Array[untyped]
+  def index_by: () -> untyped | [K] () { (E) -> K } -> ::Hash[K, E]
 end

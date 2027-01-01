@@ -1400,6 +1400,7 @@ def self.check_scripts = @check_scripts
       "plain_strings" => [], #: Array[String]
       "current_instance_keys" => [], #: Array[String]
       "transliterated_strings" => [], #: Array[String]
+      "array_indexes" => [], #: Array[String]
       "plain_lists" => [], #: Array[String]
       "library_digests" => [], #: Array[String]
       "library_json" => [], #: Array[String]
@@ -1818,6 +1819,7 @@ def self.check_scripts = @check_scripts
       # read at run time (LibraryTexts). Each value is a gate.
       "plain_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? } },
       "transliterated_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? && LibraryTexts.transliterated? } },
+      "array_indexes" => -> { LibraryTexts.gate { LibraryTexts.answered_by?(Array, :index_by, [Enumerable]) && LibraryTexts.answered_by?(Array, :each, [Array]) && LibraryTexts.answered_by?(Array, :block_given?, [Kernel]) } },
       "plain_lists" => -> { LibraryTexts.gate { LibraryTexts.lists? } },
       "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
       "library_json" => -> { LibraryTexts.gate { LibraryTexts.json? } },

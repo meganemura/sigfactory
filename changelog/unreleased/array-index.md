@@ -1,0 +1,1 @@
+- Infer the keys and values of `Array#index_by` with a block when Array uses its standard iteration and block detection.
