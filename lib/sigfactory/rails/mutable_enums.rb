@@ -24,7 +24,7 @@ module Sigfactory
 
         tree = Trees.of(text).value
         all = Trees.nodes(tree)
-        defaults(all, texts, models, found) if text.include?("default")
+        defaults(all, path, texts, models, found) if text.include?("default")
         parts = [tree, *all.select { _1.is_a?(Prism::DefNode) }]
         # A helper can have its own status method that returns a fresh
         # string. In its sibling methods, status.clear changes that copy.
@@ -134,32 +134,40 @@ module Sigfactory
       WRITES.include?(name) || (name != :! && name.end_with?("!"))
     end
 
-    # Look for writes to the constant or an alias within one method.
-    #: (Prism::ProgramNode, Symbol) -> bool
-    def self.default_changed?(tree, constant)
-      parts = [tree, *Trees.nodes(tree).select { _1.is_a?(Prism::DefNode) }]
-      parts.any? do |part|
-        nodes = part.compact_child_nodes
-        nodes.each { nodes.concat(_1.compact_child_nodes) unless _1.is_a?(Prism::DefNode) }
-        aliases = Set.new #: Set[Symbol]
-        shared = ->(source) do
-          ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name == constant) ||
-            (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name))
-        end #: ^(Prism::Node?) -> bool
-        assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
-        loop do
-          before = aliases.size
-          assignments.each { aliases << _1.name if shared.call(unwrapped_result(_1.value)) }
-          break if before == aliases.size
-        end
-        nodes.any? { _1.is_a?(Prism::CallNode) && mutation?(_1.name) && shared.call(unwrapped_result(_1.receiver)) }
+    # Blocks can mutate locals from the surrounding class body. A method
+    # starts a new local scope but can still refer to the same constant.
+    #: (Prism::Node, Symbol?, ?Symbol?) -> bool
+    def self.default_changed?(part, constant, local = nil)
+      nodes = part.compact_child_nodes
+      nodes.each do |node|
+        next if node.is_a?(Prism::DefNode)
+        next if local && (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode))
+
+        nodes.concat(node.compact_child_nodes)
       end
+      aliases = Set.new #: Set[Symbol]
+      aliases << local if local
+      shared = ->(source) do
+        (!constant.nil? && (source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name == constant) ||
+          (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name))
+      end #: ^(Prism::Node?) -> bool
+      assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
+      loop do
+        before = aliases.size
+        assignments.each do |write|
+          source = unwrapped_result(write.value)
+          aliases << write.name if shared.call(source)
+          aliases << source.name if local && aliases.include?(write.name) && source.is_a?(Prism::LocalVariableReadNode)
+        end
+        break if before == aliases.size
+      end
+      nodes.any? { _1.is_a?(Prism::CallNode) && mutation?(_1.name) && shared.call(unwrapped_result(_1.receiver)) }
     end
 
     # Rails retains a mutable default for future instances. The constant
     # can be changed by a different method or file before the next new.
-    #: (Array[Prism::Node], Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
-    def self.defaults(nodes, texts, models, found)
+    #: (Array[Prism::Node], String, Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
+    def self.defaults(nodes, file, texts, models, found)
       nodes.each do |owner|
         next unless owner.is_a?(Prism::ClassNode)
 
@@ -178,26 +186,34 @@ module Sigfactory
           pair = options.elements.find { _1.is_a?(Prism::AssocNode) && key?(_1.key, "default") }
           next unless pair.is_a?(Prism::AssocNode)
 
-          value = unwrapped_result(pair.value)
-          next unless value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantWriteNode) || value.is_a?(Prism::ConstantPathNode)
-
-          constant = value.name
-          next unless constant
-
-          targets = models.select { _1.name.split("::").last == owner.name.to_s }.map(&:name).to_set
+          targets = models.select do |model|
+            model.name.split("::").last == owner.name.to_s && model.enums.any? { _1.attribute == key.unescaped }
+          end.map(&:name).to_set
           next if targets.empty?
+
+          value = unwrapped_result(pair.value)
+          changed = if value.is_a?(Prism::LocalVariableReadNode)
+            file if default_changed?(owner, nil, value.name)
+          elsif value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantWriteNode) || value.is_a?(Prism::ConstantPathNode)
+            constant = value.name
+            next unless constant
+
+            texts.each_key.find do |path|
+              text = texts.fetch(path)
+              next false unless text.include?(constant.to_s) && (text.include?("[") || text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
+
+              tree = Trees.of(text).value
+              default_changed?(tree, constant) || Trees.nodes(tree).any? { _1.is_a?(Prism::DefNode) && default_changed?(_1, constant) }
+            end
+          end
+          next unless changed
 
           loop do
             before = targets.size
             models.each { targets << _1.name if targets.include?(_1.superclass) }
             break if before == targets.size
           end
-          texts.each do |path, text|
-            next unless text.include?(constant.to_s) && (text.include?("[") || text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
-            next unless default_changed?(Trees.of(text).value, constant)
-
-            targets.each { found[KEY + _1 + "#" + key.unescaped] ||= path }
-          end
+          targets.each { found[KEY + _1 + "#" + key.unescaped] ||= changed }
         end
       end
     end

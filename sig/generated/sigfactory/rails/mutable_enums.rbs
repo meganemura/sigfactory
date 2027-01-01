@@ -16,14 +16,15 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.mutation?: (Symbol) -> bool
 
-    # Look for writes to the constant or an alias within one method.
-    # : (Prism::ProgramNode, Symbol) -> bool
-    def self.default_changed?: (Prism::ProgramNode, Symbol) -> bool
+    # Blocks can mutate locals from the surrounding class body. A method
+    # starts a new local scope but can still refer to the same constant.
+    # : (Prism::Node, Symbol?, ?Symbol?) -> bool
+    def self.default_changed?: (Prism::Node, Symbol?, ?Symbol?) -> bool
 
     # Rails retains a mutable default for future instances. The constant
     # can be changed by a different method or file before the next new.
-    # : (Array[Prism::Node], Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
-    def self.defaults: (Array[Prism::Node], Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
+    # : (Array[Prism::Node], String, Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
+    def self.defaults: (Array[Prism::Node], String, Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
 
     # : (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
     def self.collect: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void

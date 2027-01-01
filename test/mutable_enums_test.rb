@@ -40,6 +40,17 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
   end
 
+  def test_a_block_can_change_a_local_default
+    model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
+    code = 'class Ticket; d = +"paid"; enum :status, {paid: "P"}, default: d; CHANGE = -> { d.replace("other") }; end'
+    check = ->(source) { Sigfactory::MutableEnums.found({"ticket.rb" => source}, [model]) }
+    assert_equal 1, check.call(code).size
+    assert_equal 1, check.call(code.sub('+"paid"', '+"P"')).size
+    assert_equal 1, check.call(code.sub("d.replace", "copy = d; copy.replace")).size
+    assert_empty check.call(code.sub("default: d", "default: d.dup"))
+    assert_empty check.call(code.sub("CHANGE = -> { d.replace(\"other\") }", "def write(d); d.clear; end"))
+  end
+
   def test_negation_is_not_a_mutation
     assert_empty changed("!Order.first!.status")
     assert_empty changed("not Order.first!.status")
