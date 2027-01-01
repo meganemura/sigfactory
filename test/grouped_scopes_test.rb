@@ -50,6 +50,13 @@ class GroupedScopesTest < Minitest::Test
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)
     assert runs(source.sub("x[:group] << :status", "h[:group].push(:status)"))
+    %w[concat([:status]) replace([:status]) append(:status) insert(0,:status)].each do |update|
+      changed = source.sub("x[:group] << :status", "x.fetch(:group).#{update}")
+      assert runs(changed), update
+      assert runs(changed.sub("r.merge!(h)", "r.merge!(x)")), update
+      assert_nil runs(changed.sub("h.dup", "h.deep_dup")), update
+    end
+    assert_nil runs(source.sub("x[:group] << :status", "x.fetch(:group).concat([])"))
     assert_nil runs(source.sub("h.dup", "h.deep_dup"))
     assert_nil runs(source.sub("x[:group] << :status", "x[:group] = [:status]"))
     assert_nil runs(source.sub("x[:group] << :status", "x[:group].push"))

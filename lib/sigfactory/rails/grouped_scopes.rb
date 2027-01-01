@@ -46,8 +46,11 @@ module Sigfactory
     #: (Symbol, Array[Prism::Node]) -> bool
     def self.group_appended?(local, nodes)
       nodes.any? do |call|
-        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend].include?(call.name)
-        next false unless call.arguments
+        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend concat replace insert].include?(call.name)
+        args = call.arguments&.arguments
+        next false unless args
+        next false if call.name == :insert && args.size < 2
+        next false if %i[concat replace].include?(call.name) && args.all? { _1.is_a?(Prism::ArrayNode) && _1.elements.empty? }
 
         read = call.receiver
         next false unless read.is_a?(Prism::CallNode) && %i[[] fetch].include?(read.name)
