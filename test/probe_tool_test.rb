@@ -145,6 +145,11 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", type, expr)
         assert_equal "unknown", literal("Box#get", type, expr.sub(":bad", "1"))
       end
+      ["clear", "fill(1); super", "raise"].each do |body|
+        expr = "a=Class.new(Array){ def each; #{body}; end }.new(101,:bad); " + container
+        assert_equal "HOLE", literal("Box#get", type, expr)
+        assert_equal(body == "raise" ? "unknown" : "ok", literal("Box#get", type, expr.sub(":bad", "1")))
+      end
       fallback = "undef_method :[]; def method_missing(name, *) = (name == :[] ? first : super)"
       assert_equal "ok", literal("Box#get", type, "a=Class.new(Array){ #{fallback} }.new([1]); " + container)
     end

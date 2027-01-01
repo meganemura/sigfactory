@@ -613,13 +613,14 @@ module ProbeTool
       saved = observe(value, [operation, results.keys], @reads) do
         begin
           yield
-        rescue StandardError => error
-          @failure ||= error
-          results.transform_values! { |answer| answer == false ? false : nil }
+        rescue StandardError
+          incomplete_results(results)
         end
         results.dup
       end
-      results.replace(saved)
+      saved.each do |type, answer|
+        results[type] = answer if answer == false || results[type] == true
+      end
     end
 
     def incomplete_results(results)
@@ -692,13 +693,13 @@ module ProbeTool
             if Array === value
               return collection(type, value) do |results|
                 views = collection_views(results, value)
+                partial = indexed_view(value, &views.call)
                 if custom_method?(value, Array, :each)
                   read = views.call
                   traversal(value, :each, results) do
                     value.each { |item| read.call(item) }
                   end
                 end
-                partial = indexed_view(value, &views.call)
                 read = views.call(true)
                 Array.instance_method(:each).bind_call(value) { |item| read.call(item) }
                 incomplete_results(results) if partial
@@ -719,12 +720,12 @@ module ProbeTool
                   end
                 end
                 keys = observe(value, :keys, @reads) { value.keys }
+                partial = indexed_view(keys, &public_view.call)
                 if !(Array === keys) || custom_method?(keys, Array, :each)
                   traversal(value, :each_key, results) do
                     keys.each(&public_view.call)
                   end
                 end
-                partial = indexed_view(keys, &public_view.call)
                 Array.instance_method(:each).bind_call(keys, &public_view.call) if Array === keys
                 read = views.call(true)
                 Hash.instance_method(:each).bind_call(value) do |key, item|
@@ -774,7 +775,11 @@ module ProbeTool
     # inheriting an empty each. Bound work for very large virtual views.
     def indexed_view(items)
       if Array === items
-        return false unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+        unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+          # A custom traversal may clear or replace the original entries.
+          Array.instance_method(:each).bind_call(items) { |item| yield item } if custom_method?(items, Array, :each)
+          return false
+        end
       end
       raw = observe(items, :size, @reads) { items.size }
       return false if raw.nil? && !(Array === items)
