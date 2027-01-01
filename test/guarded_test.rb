@@ -350,6 +350,16 @@ class GuardedTest < Minitest::Test
     assert_equal 0, noted.(named.sub("@parcel = Parcel.new", "@parcel = Parcel.find_by(id: 1)"))
   end
 
+  def test_an_edit_to_the_same_text_can_expose_a_callback_and_undo_it
+    text = CHAINED.dup
+    assert_equal ["refuse_heavy"], chained(text)
+    text.sub!("def index = nil", "def index = refuse_heavy")
+    assert_empty chained(text)
+    assert_equal ["refuse_heavy"], chained(CHAINED)
+    text.replace(CHAINED)
+    assert_equal ["refuse_heavy"], chained(text)
+  end
+
   def test_a_callback_that_other_code_names_or_calls_is_not
     ["  before_action :weigh, if: :refuse_heavy", "  after_action :refuse_heavy", "  helper_method :refuse_heavy"].each do |line|
       assert_empty chained(CHAINED.sub("  def show = nil\n", "#{line}\n\n  def show = nil\n")), line

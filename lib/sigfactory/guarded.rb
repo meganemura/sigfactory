@@ -382,9 +382,9 @@ module Sigfactory
     def self.callback_names(texts, macros = CALLBACKS)
       given = Set.new #: Set[Symbol]
       beside = Set.new #: Set[Symbol]
-      texts.each { spelled(Trees.parse(_1).value, given, Set.new, macros) if _1.include?(macros.first.to_s) }
+      texts.each { spelled(Trees.of(_1).value, given, Set.new, macros) if _1.include?(macros.first.to_s) }
       word = Regexp.union(given.map(&:to_s))
-      texts.each { spelled(Trees.parse(_1).value, Set.new, beside, macros) if given.any? && _1.match?(word) }
+      texts.each { spelled(Trees.of(_1).value, Set.new, beside, macros) if given.any? && _1.match?(word) }
       given - beside
     end
 
@@ -394,7 +394,7 @@ module Sigfactory
     #: (Array[String]) -> Set[Symbol]
     def self.after_names(texts)
       given = Set.new #: Set[Symbol]
-      texts.each { spelled(Trees.parse(_1).value, given, Set.new, [*AFTERWARDS, :set_callback]) if _1.match?(/after_action|set_callback/) }
+      texts.each { spelled(Trees.of(_1).value, given, Set.new, [*AFTERWARDS, :set_callback]) if _1.match?(/after_action|set_callback/) }
       given
     end
 
@@ -408,7 +408,7 @@ module Sigfactory
       files.each do |path, text|
         next unless text.include?("after_action")
 
-        pending = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        pending = [[Trees.of(text).value, ""]] #: Array[[Prism::Node, String]]
         while (node, around = pending.shift)
           case node
           when Prism::ClassNode, Prism::ModuleNode
@@ -488,7 +488,7 @@ module Sigfactory
     def self.module_defs(files)
       found = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[[String, Prism::DefNode]]]
       files.each do |path, text|
-        pending = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+        pending = [[Trees.of(text).value, false]] #: Array[[Prism::Node, bool]]
         until pending.empty?
           pair = pending.pop or break
           node, in_class = pair
@@ -521,7 +521,7 @@ module Sigfactory
       files.each do |path, text|
         next unless text.include?(name)
 
-        pending = [Trees.parse(text).value] #: Array[Prism::Node]
+        pending = [Trees.of(text).value] #: Array[Prism::Node]
         while (node = pending.pop)
           next if node.is_a?(Prism::DefNode)
 
@@ -567,7 +567,7 @@ module Sigfactory
       modules.each_value { |rows| rows.each { |path, node| known << [path, node.location.start_offset] } }
       defs = {} #: Hash[Symbol, Array[Prism::DefNode]]
       aliases = {} #: Hash[Symbol?, Array[Symbol]]
-      trees = files.merge(Assigned.run(others)).transform_values { Trees.parse(_1).value } #: Hash[String, Prism::Node]
+      trees = files.merge(Assigned.run(others)).transform_values { Trees.of(_1).value } #: Hash[String, Prism::Node]
       known.merge(ForeignDefs.places(trees, hosts))
       trees.each do |path, tree|
         pending = [tree] #: Array[Prism::Node]
@@ -583,7 +583,7 @@ module Sigfactory
           pending.concat(node.compact_child_nodes)
         end
       end
-      Strays.new(defs:, aliases:, blocks: files.reject { |path, _| HelperSelf.test?(path) }.each_value.with_object(Set.new) { |text, found| in_blocks(Trees.parse(text).value, found, above) }, called: called_elsewhere(Assigned.run(others)))
+      Strays.new(defs:, aliases:, blocks: files.reject { |path, _| HelperSelf.test?(path) }.each_value.with_object(Set.new) { |text, found| in_blocks(Trees.of(text).value, found, above) }, called: called_elsewhere(Assigned.run(others)))
     end
 
     # The names that the defs of the texts call on another object, by a call, a
@@ -689,7 +689,7 @@ module Sigfactory
     #: (Array[String]) -> Set[Symbol?]
     def self.nameless(texts)
       found = Set.new #: Set[Symbol?]
-      pending = texts.select { _1.match?(/_action\b|\bset_callback\b/) }.map { Trees.parse(_1).value } #: Array[Prism::Node]
+      pending = texts.select { _1.match?(/_action\b|\bset_callback\b/) }.map { Trees.of(_1).value } #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || node.name == :set_callback) && !node.name.start_with?("skip_")
@@ -780,8 +780,8 @@ module Sigfactory
     #: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
     def self.unwalked(files, others = {}, controllers: [])
       found = Set.new #: Set[Symbol?]
-      apart = Assigned.run(others).values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
-      trees = files.values.map { Trees.parse(_1).value } #: Array[Prism::Node]
+      apart = Assigned.run(others).values.map { Trees.of(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees = files.values.map { Trees.of(_1).value } #: Array[Prism::Node]
       away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
       takers = takers(trees + apart)
       # No other reader sees the classes of a file the check leaves out, so
@@ -1013,7 +1013,7 @@ module Sigfactory
 
       spelled = Set.new #: Set[String]
       # What does not parse among the others is no Ruby, such as a shell script.
-      trees = files.values.map { Trees.parse(_1).value } + others.values.map { Trees.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
+      trees = files.values.map { Trees.of(_1).value } + others.values.map { Trees.of(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
       trees.each do |tree|
         pending = [tree]
         while (node = pending.pop)
