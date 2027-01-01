@@ -119,6 +119,18 @@ class GroupedScopesTest < Minitest::Test
     end
   end
 
+  def test_extending_or_clearing_an_empty_group
+    report = "def report; h = {group: []}; a = h[:group]; BODY; r.merge!(h); r.count; end"
+    ["a.fill(:status, 0, 1)", "a.fill(:status, 0..1)", "a.fill(0, 1) { :status }",
+     "a.push(:status); a.clear if ok", "a = [] if ok; a << :status"].each do |body|
+      assert runs(report.sub("BODY", body)), body
+    end
+    ["a.fill(:status)", "a.fill(:status, 0)", "a.fill(:status, 0, 0)",
+     "a = []; a << :status", "a.push(:status); a.clear"].each do |body|
+      assert_nil runs(report.sub("BODY", body)), body
+    end
+  end
+
   def test_a_shallow_copy_shares_the_group_array
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)

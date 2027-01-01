@@ -41,6 +41,11 @@ module Sigfactory
     # : (Symbol, Array[Prism::Node]) -> bool
     def self.group_appended?: (Symbol, Array[Prism::Node]) -> bool
 
+    # A separate empty literal cannot share an earlier group. A clear
+    # immediately after a simple append removes it before a merge.
+    # : (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+    def self.discarded_append?: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+
     # : (Prism::Node?, Symbol, Array[Prism::Node]) -> bool
     def self.group_array?: (Prism::Node?, Symbol, Array[Prism::Node]) -> bool
 

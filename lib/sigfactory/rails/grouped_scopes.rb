@@ -46,14 +46,22 @@ module Sigfactory
     #: (Symbol, Array[Prism::Node]) -> bool
     def self.group_appended?(local, nodes)
       nodes.any? do |call|
-        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend concat replace insert []=].include?(call.name)
+        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend concat replace insert []= fill].include?(call.name)
         args = call.arguments&.arguments
         next false unless args
         next false if call.name == :insert && args.size < 2
+        if call.name == :fill
+          # A length or a range can extend even an empty array.
+          bounds = call.block ? args : args.drop(1)
+          next false if bounds.empty? || (bounds.one? && bounds.first.is_a?(Prism::IntegerNode))
+          next false if bounds.size == 2 && bounds.all? { _1.is_a?(Prism::IntegerNode) && _1.value.zero? }
+        end
         next false if %i[concat replace].include?(call.name) && args.all? { _1.is_a?(Prism::ArrayNode) && _1.elements.empty? }
 
         read = call.receiver
         if read.is_a?(Prism::LocalVariableReadNode)
+          next false if discarded_append?(call, read.name, nodes)
+
           aliases = local_aliases(read.name, nodes)
           next nodes.any? do |write|
             write.is_a?(Prism::LocalVariableWriteNode) && aliases.include?(write.name) &&
@@ -61,6 +69,32 @@ module Sigfactory
           end
         end
         group_array?(read, local, nodes)
+      end
+    end
+
+    # A separate empty literal cannot share an earlier group. A clear
+    # immediately after a simple append removes it before a merge.
+    #: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+    def self.discarded_append?(call, name, nodes)
+      return false unless !call.block && %i[<< push append prepend unshift].include?(call.name)
+      return false unless call.arguments&.arguments&.all? { _1.is_a?(Prism::SymbolNode) }
+
+      nodes.any? do |node|
+        next false unless node.is_a?(Prism::StatementsNode)
+
+        index = node.body.index(call)
+        next false unless index
+
+        before = node.body[index - 1] if index.positive?
+        if before.is_a?(Prism::LocalVariableWriteNode) && before.name == name
+          value = before.value
+          next true if value.is_a?(Prism::ArrayNode) && value.elements.empty?
+        end
+        after = node.body[index + 1]
+        next false unless after.is_a?(Prism::CallNode) && after.name == :clear && !after.arguments && !after.block
+
+        receiver = after.receiver
+        receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name
       end
     end
 
