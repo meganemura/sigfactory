@@ -533,7 +533,9 @@ module ProbeTool
       nil
     end
 
-    def evaluate(types, value, reads = nil)
+    def evaluate(types, value, reads = nil, wrapped_answers: nil)
+      previous_answers = @wrapped_answers
+      @wrapped_answers = wrapped_answers
       previous_reads = @reads
       @reads = reads || {}.compare_by_identity
       previous = @peers
@@ -542,6 +544,7 @@ module ProbeTool
       @peers = types.flat_map { |type| members(type) }.uniq
       types.uniq.to_h { |type| [type, attempt(type, value)] }
     ensure
+      @wrapped_answers = previous_answers
       @reads = previous_reads
       @observations = outer
       @peers = previous
@@ -570,7 +573,7 @@ module ProbeTool
     def accumulate(results, item, position, reads = nil)
       return if results.empty?
       types = results.keys.map { |type| type.args.fetch(position) }
-      answers = evaluate(types, item, reads)
+      answers = @wrapped_answers || evaluate(types, item, reads)
       results.each_key do |type|
         answer = answers.fetch(type.args.fetch(position))
         results[type] = answer if answer == false || results[type] == true
@@ -606,7 +609,7 @@ module ProbeTool
           answers = observe(value, [:tuple, i]) do
             variants = @peers.grep(RBS::Types::Tuple).select { |peer| peer.types.size == type.types.size }
             reads = (@reads[value] ||= {})[[:tuple, i]] ||= {}.compare_by_identity
-            evaluate(variants.map { |peer| peer.types[i] }, lookup(value, i), reads)
+            @wrapped_answers || evaluate(variants.map { |peer| peer.types[i] }, lookup(value, i), reads)
           end
           answers.fetch(type.types[i])
         end
@@ -693,7 +696,7 @@ module ProbeTool
             end
           end
         end
-        return @check.call(value, type) if type.free_variables.empty?
+        return !!@check.call(value, type) if type.free_variables.empty?
 
         variables = type.free_variables.to_a
         any = RBS::Types::Bases::Any.new(location: nil)
@@ -762,8 +765,21 @@ module ProbeTool
       limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
       elements = results.keys.map { |type| type.args.first }
       returned = value.each do |*args|
-        wrapped = evaluate(elements, args)
-        scalar = evaluate(elements, args.first) if args.length == 1
+        scalar = nil
+        if args.length == 1
+          # An array or one-tuple matches the wrapper by examining the
+          # same argument as the scalar arm. Batch those inner types too.
+          projected = elements.flat_map { |element| members(element) }.filter_map do |member|
+            case member
+            when RBS::Types::Tuple
+              member.types.first if member.types.one?
+            when RBS::Types::ClassInstance
+              member.args.first if member.name.to_s.delete_prefix("::") == "Array"
+            end
+          end
+          scalar = evaluate(elements + projected, args.first)
+        end
+        wrapped = evaluate(elements, args, wrapped_answers: scalar)
         results.each_key do |type|
           element = type.args.first
           answer = wrapped.fetch(element)
