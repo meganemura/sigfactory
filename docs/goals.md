@@ -57,10 +57,11 @@ On Writebook and on Campfire:
 
 - every place has a type, derived or promised;
 - the application's own tests pass as they did before any check was added;
-- at most 20 premises about the application itself are left for a person to read;
-- every fact about a gem or Ruby that the types rest on is checked against the source of the locked version, with the lines that show it. One that is not checked counts among the 20.
+- the premises about the application itself that are left for a person to read are at most 1% of its places that can take a type;
+- every fact about a gem or Ruby that the types rest on is checked against the source of the locked version, with the lines that show it. One that is not checked counts among those premises.
 
-The 20 is a placeholder, per application. It leaves out the checked facts about gems and Ruby, since their number says how many libraries an application uses and not how much its own code leaves open. The number is set again once the premises of both applications have been counted. Until then it says the direction, and no work is refused or accepted by it.
+The 1% is per application, since a larger one leaves more for a person to read. It is the premises left for a person, divided by the places that can take a type: every method result, parameter, and instance variable that the last line of `sigfactory check` counts, in any form, the `untyped` ones included. Both counts are taken of the same code with the same signatures, and both are shown beside the share with the day they were taken, as in `6 of 900 (0.7%)`.
+The share leaves out the checked facts about gems and Ruby, since their number says how many libraries an application uses and not how much its own code leaves open.
 
 ## What a type says
 
@@ -158,7 +159,7 @@ Five measures say how far an application is. A missing result is unknown and nev
 | --- | --- | --- |
 | Places with a derived type | Together with the promised ones, every place | Yes, on all four targets |
 | Places with a promised type | As above, always shown apart | Not yet. The targets are measured with no promises, and the last line of `sigfactory check` adds the two kinds up |
-| Leaks open, and premises left for a person to read | No leak that a check or a type could close, at most 20 premises about the application (provisional), and every fact about a gem or Ruby checked against its source | Not yet. `sigfactory assumed` lists premises and the promises that a value with no type reaches, and no run counts the leaks of an application |
+| Leaks open, and premises left for a person to read | No leak that a check or a type could close, premises about the application for at most 1% of its places, and every fact about a gem or Ruby checked against its source | Not yet. `sigfactory assumed` lists premises and the promises that a value with no type reaches, and no run counts the leaks of an application |
 | False findings | 0 | Yes, on CodeTriage, Lobsters, and Writebook |
 | Names that can be renamed safely | 90% of the free names | Yes, on the same three |
 
@@ -182,7 +183,7 @@ A place that loses its type because the type was wrong is progress.
 ### Leaks and premises
 
 Count, for each application, the leaks that are open, by line, and the premises that they and the derived types come down to. Give for each premise how many places rest on it, and whether it speaks of the application, a library, or Ruby.
-Give two numbers: the premises about the application, with every unchecked fact about a gem or Ruby among them, and the facts about gems and Ruby that are checked. Only the first is held to the 20, and the second is always shown beside it.
+Give two numbers: the premises about the application, with every unchecked fact about a gem or Ruby among them, and the facts about gems and Ruby that are checked. Only the first is held to [the 1%](#the-first-milestone-provisional), and the second is always shown beside it.
 A premise is counted once, however many places rest on it. Joining two different premises into one sentence does not make the list shorter.
 A premise that a check in the application settles, such as `raise TypeError unless User === user`, is no longer one and is not counted.
 A promise with no leak of its own can still lean on one that leaks, so the two are counted together ([why](../verification/promises/README.md#a-line-with-no-leak-of-its-own-is-not-yet-true)).
