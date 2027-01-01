@@ -119,6 +119,18 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "::Hash[::Symbol, ::Integer]", lookup.sub("[1]", "[:bad]"))
     broken = "r=[]; def r.each; yield :bad; raise; end; r"
     assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", broken)
+    outer = "r=[h]; def r.each(&b) = super; def r.[](i) = super; r"
+    assert_equal "ok", literal("Box#get", "::Array[::Range[#{enum}?]]", single + "h=(e..); " + outer)
+    [
+      ["{ x: ::Integer }", "h={x:1}; h.define_singleton_method(:[]) { |k| q.shift || raise }"],
+      ["[::Integer]", "h=[1]; h.define_singleton_method(:[]) { |i| q.shift || raise }"],
+      ["::Array[::Integer]", "h=[1]; h.define_singleton_method(:[]) { |i| q.shift || raise }"],
+      ["::Array[::Integer]", "h=[1]; h.define_singleton_method(:each) { |&b| b.call(q.shift || raise) }"],
+      ["::Hash[::Symbol, ::Integer]", "h={x:1}; h.define_singleton_method(:keys) { q.shift || raise; [:x] }"],
+      ["::Range[::Integer]", "h=(1..2).dup; h.define_singleton_method(:begin) { q.shift || raise }"]
+    ].each do |inner, setup|
+      assert_equal "ok", literal("Box#get", "::Array[#{inner}]", "q=[1]; #{setup}; " + outer)
+    end
     callback = "r=[1]; k=Object.new; k.define_singleton_method(:hash){r.replace([:bad]); 42}; h={k=>r}; r.replace([1]); h"
     assert_equal "HOLE", literal("Box#get", "::Hash[::Object, ::Array[::Integer]]", callback)
     assert_equal "ok", literal("Box#get", "::Hash[::Object, ::Array[::Integer]]", callback.sub(":bad", "1"))
