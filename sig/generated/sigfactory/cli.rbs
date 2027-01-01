@@ -1053,6 +1053,11 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_condition_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # Check config separately. A newly visible error on a setting must
+    # neither excuse its config call nor change a load hook on the same line.
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_application_config: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the calls that a class with no name, or a value
     # with a method of its own, answers (UnnamedClass). The checker reads the
     # files again where such a class has one above it.

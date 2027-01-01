@@ -2454,6 +2454,7 @@ module Sigfactory
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
+      found = without_application_config(project, facts, found)
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
       if found.any? { |diagnostic,| DurationSums.speaks?(diagnostic) }
@@ -3101,6 +3102,28 @@ module Sigfactory
 
       texts, after = read_again(project, texts, checked)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }, checked.map(&:first).select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # Check config separately. A newly visible error on a setting must
+    # neither excuse its config call nor change a load hook on the same line.
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_application_config(project, facts, checked)
+      return checked if facts.read_from == "text"
+
+      rows = checked.map(&:first).select { _1.id == "Ruby::NoMethod" && _1.message == "Type `::Object` does not have method `config`" }
+      return checked if rows.empty? || writers(facts).call("configure", nil)
+
+      edits = rows.group_by(&:path).filter_map do |path, found|
+        text = text_of(path)
+        rewrite = text && ConditionSelf.configured(text, found)
+        [path, rewrite] if rewrite
+      end.to_h
+      return checked if edits.empty?
+
+      texts, after = read_again(project, edits.transform_values(&:first), checked)
+      left = after.to_set { [_1.path, _1.line] }
+      gone = texts.keys.flat_map { edits.fetch(_1).last }.reject { left.include?([_1.path, _1.line]) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

@@ -18,6 +18,45 @@ class ConditionSelfTest < Minitest::Test
     [Sigfactory::ConditionSelf.new(plain, rows), rows]
   end
 
+  def test_config_is_only_qualified_on_a_direct_receiver_chain
+    [
+      "config.hosts",
+      "Rails.application.configure { |app| config.hosts }",
+      "Rails.application.configure { Object.new.instance_eval { config.hosts } }",
+      "Other.application.configure { config.hosts }",
+      "Rails.application.configure { config(:a) }",
+      "Rails.application.configure { config.\n  hosts }"
+    ].each { |source| assert_nil configured(source), source }
+
+    source = '::Rails.application.configure { "é"; config.active_job.queue_adapter = :test }'
+    assert_equal source.sub("config.active_job", "::Rails.application.config.active_job"), configured(source).first
+  end
+
+  def configured(text)
+    line = text.lines.index { _1.include?("config.") || _1.include?("config(") }
+    column = text.lines.fetch(line).index(/config[.(]/)
+    row = Sigfactory::Diagnostic.new("a.rb", line + 1, column, "error", "Ruby::NoMethod", "Type `::Object` does not have method `config`", nil, nil, nil, nil, nil)
+    Sigfactory::ConditionSelf.configured(text, [row])
+  end
+
+  def test_configure_does_not_change_what_the_checker_sees_in_a_nested_hook
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
+      File.write(File.join(dir, "db/seeds.rb"), <<~RUBY)
+        Rails.application.configure do
+          config.active_job.queue_adapter = :async
+          confgi.active_job.queue_adapter = :async
+        end
+        config.hosts
+        Rails.application.configure { config.shop_name = "b"; ActiveSupport.on_load(:active_record) { include Comparable } }
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[3 5 6], out.lines.filter_map { _1[%r{db/seeds\.rb:(\d+):}, 1] }, out + err
+      refute_includes out, "method `include`"
+    end
+  end
+
   def test_the_condition_runs_on_a_controller
     assert_equal "class Pages\n  keeps :a, if: -> { #{on("::Pages")}.instance_exec do  params[:a]  end }\nend\n", condition("class Pages\n  keeps :a, if: -> { «params»[:a] }\nend\n").first.written
     assert_equal "class Pages\n  def self.keeps(*) = super(*, unless: proc do #{on("::Pages")}.instance_exec do  params  end end)\nend\n",
