@@ -122,7 +122,16 @@ module Sigfactory
 
       args = read.arguments&.arguments || []
       source = read.receiver
-      if source.is_a?(Prism::CallNode) && source.name == :values_at
+      if source.is_a?(Prism::CallNode) && source.name == :values && !source.block && args.empty? && %i[first last].include?(read.name)
+        hash = source.receiver
+        literal = source_of(hash, nodes)
+        return false unless literal.is_a?(Prism::HashNode)
+
+        pair = read.name == :first ? literal.elements.first : literal.elements.last
+        return false unless pair.is_a?(Prism::AssocNode)
+
+        key = pair.key
+      elsif source.is_a?(Prism::CallNode) && source.name == :values_at
         keys = source.arguments&.arguments || []
         key = case read.name
               when :first, :last
@@ -213,6 +222,18 @@ module Sigfactory
     # A string key can reach a relation as a symbol after symbolize_keys.
     #: (Prism::Node?) -> bool
     def self.group_key?(key)
+      if key.is_a?(Prism::CallNode) && key.name == :to_sym
+        sum = key.receiver
+        if sum.is_a?(Prism::ParenthesesNode) && sum.body.is_a?(Prism::StatementsNode)
+          sum = sum.body.body.last
+        end
+        if sum.is_a?(Prism::CallNode) && sum.name == :+
+          left = sum.receiver
+          right = sum.arguments&.arguments&.first
+          return left.is_a?(Prism::StringNode) && right.is_a?(Prism::StringNode) && left.unescaped + right.unescaped == "group"
+        end
+        key = sum
+      end
       (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && key.unescaped == "group"
     end
 
@@ -260,6 +281,10 @@ module Sigfactory
           else false
           end
         end
+      when Prism::IfNode
+        (!node.predicate.is_a?(Prism::FalseNode) && picked?(node.statements, nodes, names, methods, list, seen)) ||
+          (!node.predicate.is_a?(Prism::TrueNode) && picked?(node.subsequent, nodes, names, methods, list, seen))
+      when Prism::ElseNode then picked?(node.statements, nodes, names, methods, list, seen)
       when Prism::ParenthesesNode then picked?(node.body, nodes, names, methods, list, seen)
       when Prism::StatementsNode then picked?(node.body.last, nodes, names, methods, list, seen)
       when Prism::ArgumentsNode then node.arguments.one? && picked?(node.arguments.first, nodes, names, methods, list, seen)
@@ -316,6 +341,16 @@ module Sigfactory
           picked?(node.receiver, nodes, names, methods, false, seen) ||
             args.any? { picked?(_1, nodes, names, methods, false, seen) }
         elsif !list && HASH_METHODS.include?(node.name)
+          pairs = source_of(node.receiver, nodes)
+          if node.name == :to_h && !node.block && pairs.is_a?(Prism::ArrayNode)
+            pairs.elements.reverse_each do |pair|
+              next unless pair.is_a?(Prism::ArrayNode) && group_key?(pair.elements.first)
+
+              value = pair.elements.last
+              return !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+            end
+            return false
+          end
           return false if %i[to_h to_hash].include?(node.name) && !hash_options?(node.receiver, nodes)
 
           picked?(node.receiver, nodes, names, methods, false, seen)
@@ -395,6 +430,12 @@ module Sigfactory
         return false if current.block || !seen.add?(current)
 
         source = source_of(current.receiver, nodes, hashes: true)
+        return true if current.name == :to_h && source.is_a?(Prism::ArrayNode)
+      end
+      if source.is_a?(Prism::IfNode)
+        alternative = source.subsequent
+        return source.statements&.body&.last.is_a?(Prism::HashNode) && alternative.is_a?(Prism::ElseNode) &&
+               alternative.statements&.body&.last.is_a?(Prism::HashNode)
       end
       return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode)
 
@@ -507,7 +548,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String], ?Array[Facts::Model], ?Hash[String, String]) -> String?
     def self.found(texts, models = [], affected = {})
-      return nil unless texts.each_value.any? { |text| GROUPS.any? { text.include?(_1) } }
+      return nil unless texts.each_value.any? { |text| text.include?("group") || text.include?("to_sym") }
 
       trees = texts.transform_values { Trees.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
@@ -535,6 +576,9 @@ module Sigfactory
           # still matter if a relation subsequently merges that hash.
           if hash_options?(receiver, nodes)
             # An application constant named Hash can construct a relation.
+            constructor = source_of(receiver, nodes)
+            next if constructor.is_a?(Prism::CallNode) && constructor.receiver&.slice == "::Hash"
+
             return path if shadowed_hash && nodes.any? { _1.is_a?(Prism::ConstantReadNode) && _1.name == :Hash }
 
             next

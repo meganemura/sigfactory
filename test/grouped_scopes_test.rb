@@ -61,7 +61,7 @@ class GroupedScopesTest < Minitest::Test
     assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => copy }, models, affected)
     assert_equal({ "a grouped scope:Order" => "report.rb" }, affected)
     ["{}.merge(group: :status)", "{group: :status}.freeze", "{group: :status}.compact",
-     "Hash.new.merge!(group: :status).freeze"].each do |options|
+     "[[:group, :status]].to_h", "ok ? {group: :status} : {}", "Hash.new.merge!(group: :status).freeze"].each do |options|
       affected.clear
       report = source.sub("group: :status", options)
       assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => report }, models, affected), options
@@ -122,7 +122,25 @@ class GroupedScopesTest < Minitest::Test
   def test_a_local_hash_constant_can_return_a_relation
     code = "Hash = ->(model) { model.all }; def tally; rows = Hash[Order]; rows.merge!([Order.group(:status)].first); rows.count; end"
     assert runs(code)
+    assert_nil runs("module N; class Hash; end; r = ::Hash.new; r.merge!(group: :status); end")
+    assert runs("module N; class Hash; def self.new = Order.all; end; r = Hash.new; r.merge!(group: :status); end")
     assert_nil runs("Hash = ->(model) { model.all }; def tally; h = {}; h.merge!(group: :status); end")
+  end
+
+  def test_a_computed_key_can_be_the_only_group_in_the_application
+    code = "def report; r = Order.all; r.merge!({('gr' + 'oup').to_sym => :id}); r.count; end"
+    assert Sigfactory::GroupedScopes.found({"report.rb" => code})
+  end
+
+  def test_options_from_branches_pairs_and_value_arrays
+    ["h = true ? {group: :id} : {}", "h = ok ? {} : {group: :id}", "h = [[:group, :id]].to_h",
+     "h = {('gr' + 'oup').to_sym => :id}", "h = {group: []}; h.values.first << :id"].each do |step|
+      assert runs("def report; r = Order.all; #{step}; r.merge!(h); r.count; end"), step
+    end
+    ["h = false ? {group: :id} : {}", "h = [[:group, :id], [:group, []]].to_h",
+     "h = {('or' + 'der').to_sym => :id}", "h = {order: [], group: []}; h.values.first << :id"].each do |step|
+      assert_nil runs("def report; r = Order.all; #{step}; r.merge!(h); r.count; end"), step
+    end
   end
 
   def test_negative_group_indexes_are_bounded_before_array_lookup
