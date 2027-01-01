@@ -117,6 +117,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @exposed: ^() -> bool
     # @rbs @defines: ^(String) -> bool
     # @rbs @newer: Array[Array[Edit]]
     # @rbs @queries: FilteredReaders::Queries
@@ -142,8 +143,9 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false })
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?exposed: ^() -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, exposed: -> { true })
+      @exposed = exposed
       @text = text
       @defines = defines
       @queries = queries
@@ -392,6 +394,11 @@ module Sigfactory
           receiver = use.receiver
           if use.name == :unpack1 && receiver.is_a?(Prism::LocalVariableReadNode) &&
               receiver.name == local.name && receiver.depth == local.depth
+            # A callback can change even a local between two statements.
+            scope = scope_of(@program, write.location.start_line)
+            break unless local.depth.zero? && nodes(scope).one? { FilteredLists.gives?(_1, local.name) }
+            break if @exposed.call
+
             found << use
           end
           break unless receiver.is_a?(Prism::CallNode)

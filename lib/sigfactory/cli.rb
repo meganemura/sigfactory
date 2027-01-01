@@ -2861,7 +2861,7 @@ module Sigfactory
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:, exposed: -> { frames_exposed?(facts) })]
       end
     end
 
@@ -3494,13 +3494,15 @@ module Sigfactory
     # A trace callback in another file may change a parameter between
     # its truth test and its read, even where the method has no block.
     # @rbs facts: Facts
+    #: (Facts) -> bool
+    def frames_exposed?(facts)
+      texts = @workspace.other_texts([])
+      texts.each_value.any? { BindingUses.traces?(_1) } || @workspace.binding_writer(texts, [], facts)&.blocks == false
+    end
+
     #: (Facts) -> SettledLocals
     def settled_locals(facts)
-      exposed = lambda do
-        texts = @workspace.other_texts([])
-        texts.each_value.any? { BindingUses.traces?(_1) } || @workspace.binding_writer(texts, [], facts)&.blocks == false
-      end
-      SettledLocals.new(writers(facts), exposed:) { text_of(_1) }
+      SettledLocals.new(writers(facts), exposed: -> { frames_exposed?(facts) }) { text_of(_1) }
     end
 
     # Whether the app may define a method of a name, on an object of the

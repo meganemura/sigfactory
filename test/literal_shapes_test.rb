@@ -182,4 +182,26 @@ class LiteralShapesTest < Minitest::Test
       assert_includes out, "lib/indirect.rb:7:", out
     end
   end
+
+  def test_a_trace_can_replace_the_local_between_statements
+    trace = <<~'RUBY'
+      trace = TracePoint.new(:line) do |event|
+        if event.path.end_with?("use.rb") && event.lineno == 3
+          event.binding.local_variable_set(:s, +"YQ==")
+        end
+      end
+      trace.enable
+    RUBY
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/trace.rb" => trace, "lib/use.rb" => LOCAL, "lib/reuse.rb" => LOCAL.sub("upcase", "even?") }.each { |path, text| Probe.write(root, path, text) }
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      refute_includes out, "lib/use.rb:3:", out
+      assert_includes out, "lib/reuse.rb:3:", out
+    end
+  end
 end
