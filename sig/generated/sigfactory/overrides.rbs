@@ -141,6 +141,9 @@ module Sigfactory
       def members: () -> [ :host, :mixed, :how, :direct ]
     end
 
+    # A text that may run a string as code.
+    CODED: Regexp
+
     # The calls that take a method as an object which `bind` can run on an
     # object without the module.
     TAKES: Set[Symbol]
@@ -185,13 +188,13 @@ module Sigfactory
 
     @unnamed: String?
 
+    @taken_any: String?
+
     @taken: Hash[String, String]
 
     @matchers: Set[Prism::Node]
 
     @spec_words: Set[String]
-
-    @taken_any: String?
 
     @spread: Hash[String?, String]
 
@@ -204,6 +207,8 @@ module Sigfactory
     @replaced: Array[Redefined::Definition]
 
     @main: bool
+
+    @hidden: Set[String]?
 
     @rspec_known: bool
 
@@ -251,6 +256,13 @@ module Sigfactory
     # @rbs hooks: Array[String]
     # : (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
     def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
+
+    # The last names of the modules that the texts give to a class or module
+    # where no outline says so, nil for any module: by a prepend, and by a
+    # string that runs as code. The calls that the checker reads show neither.
+    # Any constant that such a string names counts, since it may hand one on in
+    # a form of its own (`[Stamped].each { include _1 }`).
+    attr_reader hidden: Set[String]?
 
     # The place where a text takes a method of the name as an object, or takes
     # one whose name it does not spell. The method can then run on an object
@@ -394,6 +406,19 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[String]?
     def imported: (Hash[String, String]) -> Set[String]?
+
+    # The last names of the constants in the strings that the texts run as
+    # code, or nil where one mixes in what it does not name, or names by a
+    # constant that a text writes.
+    # @rbs texts: Hash[String, String]
+    # @rbs written: Set[String]
+    # : (Hash[String, String], Set[String]) -> Set[String]?
+    def coded: (Hash[String, String], Set[String]) -> Set[String]?
+
+    # Whether a call in the code mixes in what no constant names.
+    # @rbs code: Prism::Node
+    # : (Prism::Node) -> bool
+    def unnamed_in?: (Prism::Node) -> bool
 
     # The last names of the constants that a call mixes into what no constant
     # names, as `mods.each { |mod| Late.include(mod) }` does.

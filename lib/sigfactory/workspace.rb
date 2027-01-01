@@ -6418,7 +6418,8 @@ module Sigfactory
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: (booted_app(facts) unless plain?),
-                                    stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
+                                    stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN,
+                                    hidden: overrides.hidden)
       # A type is written for every object that runs a module's method, so
       # where one that no text shows may hold the module, the rounds read it
       # with no word of its known holders. The signatures that stay keep the
@@ -6426,7 +6427,8 @@ module Sigfactory
       held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.library_module?(name)) } #: ^(String) -> bool
       project.held_elsewhere(held_unseen)
       bare = facts.namespaces.map { _1.self_type && held_unseen.call(_1.name) ? _1.with(self_type: nil) : _1 }
-      reading = bare == facts.namespaces && judged.nil? ? writer : Signatures::Writer.new(facts.with(namespaces: bare), read_by_checker, outlines, @contracts, written: writes, calls:)
+      shared = facts.namespaces.select { _1.kind == "module" && (writer.held_by_library_too?(_1.name) || held_unseen.call(_1.name)) }.to_set(&:name)
+      reading = bare == facts.namespaces && shared.empty? && judged.nil? ? writer : Signatures::Writer.new(facts.with(namespaces: bare), read_by_checker, outlines, @contracts, written: writes, calls:, shared:)
       # What the rules say of a written line is for no file: it is there.
       unwritten = lambda do |tried|
         next tried unless judged

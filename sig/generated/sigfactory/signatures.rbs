@@ -1047,7 +1047,9 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @helper_views: Hash[String, Array[Facts::View]]
+      @facts: Facts
+
+      @models: Hash[String, Model]
 
       @shared: Hash[String, Array[String]]
 
@@ -1094,15 +1096,19 @@ module Sigfactory
 
       @test_lines: Raises::Lines?
 
-      @ahead_answers: Hash[[ Array[String], String ], String?]
+      @base_helpers: Array[String]
 
-      @late: Hash[String, Array[[ Regexp, String ]]]
+      @helper_views: Hash[String, Array[Facts::View]]
 
       @handed_parameters: Hash[[ String, String ], String]
 
       @handed: Hash[String, Array[[ [ String, String ], String ]]]?
 
       @mixing: Hash[String, Array[Facts::Namespace]]?
+
+      @shared_modules: Set[String]
+
+      @library_held: Hash[String, Set[String]]?
 
       @extending: Hash[String, Array[Facts::Namespace]]?
 
@@ -1141,10 +1147,6 @@ module Sigfactory
       @kept_models: Set[String]?
 
       @library: Hash[String, Facts::Outside]
-
-      @facts: Facts
-
-      @models: Hash[String, Model]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
 
@@ -1194,6 +1196,10 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
       @below: Hash[[ String, bool ], Hash[String?, String]]
 
       @module_calls: Hash[String, Array[String]?]?
@@ -1240,8 +1246,6 @@ module Sigfactory
 
       @view_helpers: Hash[Array[String], Set[String]]
 
-      @base_helpers: Array[String]
-
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -1283,9 +1287,12 @@ module Sigfactory
       # The callers that ask what the signatures know, which guards they
       # write, or what the contracts assume read none of the files, and
       # writing them took most of the time such a writer took.
+      # shared names the modules that more may hold than the one class the
+      # facts show, so that the rounds read no block of theirs as its own.
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
+      # @rbs shared: Set[String]
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String], ?shared: Set[String]) -> void
 
       # What a call of each method that a contract types here stands on, by
       # the name the checker gives the method it reached: the contract, and
@@ -2960,6 +2967,18 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def sole_class: (String) -> String?
+
+      # @rbs name: String
+      # : (String) -> bool
+      def shared_module?: (String) -> bool
+
+      # Whether a class or module of a library has the module named, itself or
+      # through another, beside something else that has it, as Set does after
+      # an initializer's `Set.include(Stamped)`. The facts list it among the
+      # patches, apart from what mixing and extending read.
+      # @rbs name: String
+      # : (String) -> bool
+      def held_by_library_too?: (String) -> bool
 
       # The classes of the app that extend the module named, sorted, when
       # there are several, no module does, and no library class is patched
