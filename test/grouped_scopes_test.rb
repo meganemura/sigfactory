@@ -63,6 +63,11 @@ class GroupedScopesTest < Minitest::Test
   end
 
   def test_hash_constructors_affect_only_the_relations_that_use_them
+    assert runs("def report(r); h = Hash.new; h.store(:group, :status); r.merge!(h); end")
+    assert_nil runs("def report(r); h = Hash.new([]); h[:group] << :status; r.merge!(h); end")
+    assert runs("def report(r); h = Hash.new([]); h[:group] = []; h[:group] << :status; r.merge!(h); end")
+    assert runs("def report(r); h = Hash.new { |hash, k| hash[k] = [] }; h[:group] << :status; r.merge!(h); end")
+    assert runs("def report(r); h = Hash.new; h[:group] ||= []; h[:group] << :status; r.merge!(h); end")
     ["Hash.new", "::Hash.new", "Hash[]", "Hash.new.dup"].each do |hash|
       assert_nil runs("def options; #{hash}.merge!(group: :status); end"), hash
       assert_nil runs("def options; h = #{hash}; h.merge!(group: :status); h; end"), hash

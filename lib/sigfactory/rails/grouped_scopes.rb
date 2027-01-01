@@ -59,7 +59,17 @@ module Sigfactory
         next false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
 
         hash = read.receiver
-        next true if hash.is_a?(Prism::LocalVariableReadNode) && hash.name == local
+        if hash.is_a?(Prism::LocalVariableReadNode) && hash.name == local
+          # Hash.new([]) returns its default array without storing a key.
+          # Only exclude the direct lookup and merge, with no other uses.
+          source = source_of(hash, nodes)
+          if source.is_a?(Prism::CallNode) && source.name == :new && !source.block &&
+             %w[Hash ::Hash].include?(source.receiver&.slice.to_s) && source.arguments&.arguments&.first.is_a?(Prism::ArrayNode) &&
+             nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == local } == 2
+            next false
+          end
+          next true
+        end
 
         copy = source_of(hash, nodes)
         next false unless copy.is_a?(Prism::CallNode) && copy.name == :dup
@@ -88,7 +98,7 @@ module Sigfactory
             next false unless !list && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == node.name
 
             args = write.arguments&.arguments || []
-            if write.name == :[]=
+            if %i[[]= store].include?(write.name)
               key, value = args
               key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
             else
