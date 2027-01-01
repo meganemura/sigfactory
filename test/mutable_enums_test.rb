@@ -9,6 +9,22 @@ class MutableEnumsTest < Minitest::Test
     Sigfactory::MutableEnums.found({ "report.rb" => source }, [model])
   end
 
+  def test_mutating_an_item_is_different_from_mutating_a_container
+    [
+      "fields = {}; fields[:status] = row.status; fields[:status].clear",
+      'xs = rows.pluck(:status); xs.first.clear',
+      'rows.pluck(:id, :status).first.last.clear',
+      'rows.pick(:id, :status).last.clear',
+      'pair = row.status_change; pair.last.clear'
+    ].each { |source| assert_equal({ "mutable enum status" => "report.rb" }, changed(source), source) }
+    [
+      'xs = rows.pluck(:status); xs.clear',
+      's = row.status; s[0].clear',
+      'row[:status][0].clear',
+      'fields = { status: +"busy" }; fields[:status].clear'
+    ].each { |source| assert_empty changed(source), source }
+  end
+
   def test_strings_held_by_records_and_dirty_tracking
     [
       'row.status&.replace("other")',

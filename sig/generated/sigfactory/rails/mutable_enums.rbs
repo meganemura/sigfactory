@@ -19,7 +19,13 @@ module Sigfactory
     # : (Prism::Node?, String) -> bool
     def self.key?: (Prism::Node?, String) -> bool
 
-    # : (Prism::Node?, Array[String], Set[Symbol]) -> bool
-    def self.exposes?: (Prism::Node?, Array[String], Set[Symbol]) -> bool
+    # : (Prism::Node?) -> bool
+    def self.literal_strings?: (Prism::Node?) -> bool
+
+    # Depth counts the element reads between the value and the mutation.
+    # Taking a character of a string copies it. Reading a string from a
+    # change pair, or from a loaded query's result, can expose the original.
+    # : (Prism::Node?, Array[String], Set[[Symbol, Integer]], Set[Symbol], Integer) -> bool
+    def self.exposes?: (Prism::Node?, Array[String], Set[[ Symbol, Integer ]], Set[Symbol], Integer) -> bool
   end
 end

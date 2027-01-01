@@ -39,9 +39,15 @@ module Sigfactory
       writes = calls.select { WRITES.include?(_1.name) || _1.name.end_with?("!") }
       return if writes.empty?
 
+      assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
+      uses = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) }.tally
+      hashes = assignments.group_by(&:name).filter_map do |local, entries|
+        local if entries.one? && uses[local] == 1 && literal_strings?(entries.fetch(0).value)
+      end.to_set
+
       names.each do |name|
         reads = [name, "#{name}_change", "#{name}_change_to_be_saved", "#{name}_previous_change", "saved_change_to_#{name}"]
-        held = Set.new #: Set[Symbol]
+        held = Set.new #: Set[[Symbol, Integer]]
         calls.each do |call|
           value = call.arguments&.arguments&.first
           if call.name == :[]= && key?(value, name)
@@ -49,7 +55,7 @@ module Sigfactory
           elsif call.name.to_s != "#{name}="
             next
           end
-          held << value.name if value.is_a?(Prism::LocalVariableReadNode)
+          held << [value.name, 0] if value.is_a?(Prism::LocalVariableReadNode)
         end
         calls.each do |call|
           next unless %i[new build create create! update update! assign_attributes attributes=].include?(call.name)
@@ -61,21 +67,24 @@ module Sigfactory
             next unless node.is_a?(Prism::AssocNode) && key?(node.key, name)
 
             value = node.value
-            held << value.name if value.is_a?(Prism::LocalVariableReadNode)
+            held << [value.name, 0] if value.is_a?(Prism::LocalVariableReadNode)
           end
         end
         loop do
           before = held.size
-          nodes.each do |write|
-            next unless write.is_a?(Prism::LocalVariableWriteNode)
-
-            held << write.name if exposes?(write.value, reads, held)
+          assignments.each do |write|
             value = write.value
-            held << value.name if held.include?(write.name) && value.is_a?(Prism::LocalVariableReadNode)
+            # A local may be a label, a change pair or a list of tuples.
+            3.times do |depth|
+              held << [write.name, depth] if exposes?(value, reads, held, hashes, depth)
+              if held.include?([write.name, depth]) && value.is_a?(Prism::LocalVariableReadNode)
+                held << [value.name, depth]
+              end
+            end
           end
           break if held.size == before
         end
-        found[KEY + name] ||= path if writes.any? { exposes?(_1.receiver, reads, held) }
+        found[KEY + name] ||= path if writes.any? { exposes?(_1.receiver, reads, held, hashes, 0) }
       end
     end
 
@@ -84,29 +93,44 @@ module Sigfactory
       (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == name
     end
 
-    #: (Prism::Node?, Array[String], Set[Symbol]) -> bool
-    def self.exposes?(node, reads, held)
-      case node
-      when Prism::LocalVariableReadNode then held.include?(node.name)
-      when Prism::CallNode
-        return true if reads.include?(node.name.to_s)
+    #: (Prism::Node?) -> bool
+    def self.literal_strings?(node)
+      node.is_a?(Prism::HashNode) && node.elements.all? do |pair|
+        next false unless pair.is_a?(Prism::AssocNode)
 
+        value = pair.value
+        value.is_a?(Prism::StringNode) ||
+          (value.is_a?(Prism::CallNode) && value.name == :+@ && value.receiver.is_a?(Prism::StringNode))
+      end
+    end
+
+    # Depth counts the element reads between the value and the mutation.
+    # Taking a character of a string copies it. Reading a string from a
+    # change pair, or from a loaded query's result, can expose the original.
+    #: (Prism::Node?, Array[String], Set[[Symbol, Integer]], Set[Symbol], Integer) -> bool
+    def self.exposes?(node, reads, held, hashes, depth)
+      return false if depth > 2
+
+      case node
+      when Prism::LocalVariableReadNode then held.include?([node.name, depth])
+      when Prism::CallNode
         column = reads.fetch(0)
-        if %i[[] fetch read_attribute _read_attribute pick].include?(node.name)
-          return true if key?(node.arguments&.arguments&.first, column)
+        return depth.zero? if node.name.to_s == column
+        return depth == 1 if reads.include?(node.name.to_s)
+
+        args = node.arguments&.arguments || []
+        if %i[pick pluck].include?(node.name) && args.any? { key?(_1, column) }
+          return depth == (node.name == :pluck ? 1 : 0) + (args.size > 1 ? 1 : 0)
+        end
+        source = node.receiver
+        if %i[[] fetch read_attribute _read_attribute].include?(node.name) && key?(args.first, column)
+          return false if literal_strings?(source) || (source.is_a?(Prism::LocalVariableReadNode) && hashes.include?(source.name))
+
+          return depth.zero?
         end
         return false unless %i[first last [] fetch at itself].include?(node.name)
 
-        source = node.receiver
-        # A slice of the label is a copy. A slot of a change pair can
-        # still be the string that the record holds.
-        return false if source.is_a?(Prism::CallNode) && source.name.to_s == column && node.name != :itself
-
-        # Changing the array itself does not change a string inside it.
-        if source.is_a?(Prism::CallNode) && source.name == :pluck && node.name != :itself
-          return key?(source.arguments&.arguments&.first, column)
-        end
-        exposes?(source, reads, held)
+        exposes?(source, reads, held, hashes, node.name == :itself ? depth : depth + 1)
       else false
       end
     end
