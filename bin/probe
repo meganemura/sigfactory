@@ -522,6 +522,13 @@ module ProbeTool
       return check.call(value, type) if type.free_variables.empty?
       if type.is_a?(RBS::Types::ClassInstance)
         case type.name.to_s.delete_prefix("::")
+        when "Range"
+          if Range === value
+            ends = %i[begin end].map { |name| Range.instance_method(name).bind_call(value) }
+            return match_all(ends) { |item| match_value(type.args.first, item, &check) }
+          end
+        when "Enumerator"
+          return match_enumerator(value, type, &check) if Enumerator === value && type.args.size == 2
         when "Array"
           return match_all(value) { |item| match_value(type.args.first, item, &check) } if Array === value
         when "Hash"
@@ -537,6 +544,34 @@ module ProbeTool
       outer = type.sub(RBS::Substitution.build(variables, variables.map { any }))
       false unless check.call(value, outer)
     end
+  end
+
+  # Check yields and the final return in one pass. RBS accepts a single
+  # yield either as the value itself or wrapped in an argument array.
+  def match_enumerator(value, type, &check)
+    element, result = type.args
+    size = value.size
+    infinite = size == Float::INFINITY
+    limit = infinite ? 10 : 10_000
+    unknown = false
+    returned = value.each do |*args|
+      holds = match_value(element, args, &check)
+      if args.one? && !holds
+        single = match_value(element, args.first, &check)
+        holds = single if single || holds == false
+      end
+      return false if holds == false
+      unknown = true if holds.nil?
+      limit -= 1
+      if limit.zero? && infinite
+        return true if !unknown && (result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom))
+        return nil
+      end
+      return nil if limit.zero? && size.nil?
+      nil
+    end
+    final = match_value(result, returned, &check)
+    final unless unknown && final
   end
 
   def match_all(values)
