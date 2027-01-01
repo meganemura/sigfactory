@@ -6220,7 +6220,7 @@ module Sigfactory
       # What the app may replace or call by name is read as in the files that
       # the check leaves out.
       own_names = by_own_names(sources)
-      overrides = Overrides.new(own_names, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
+      overrides = Overrides.new(own_names, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS, pages: page_code(project.checked_files, facts))
       mixing = {} #: Hash[String, Set[String]]
       # The outlines hold what a text mixes in from outside the body too.
       [*sources.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }, *outlines].each { |each| (mixing[each.name] ||= Set.new).merge([*each.includes, *each.extends].map { |one| one.path.split("::").last.to_s }) }
@@ -6418,7 +6418,8 @@ module Sigfactory
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: (booted_app(facts) unless plain?),
-                                    stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
+                                    stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN,
+                                    hidden: overrides.hidden, mixed: overrides.mixins.to_set(&:mixed))
       # A type is written for every object that runs a module's method, so
       # where one that no text shows may hold the module, the rounds read it
       # with no word of its known holders. The signatures that stay keep the
@@ -6426,7 +6427,8 @@ module Sigfactory
       held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.library_module?(name)) } #: ^(String) -> bool
       project.held_elsewhere(held_unseen)
       bare = facts.namespaces.map { _1.self_type && held_unseen.call(_1.name) ? _1.with(self_type: nil) : _1 }
-      reading = bare == facts.namespaces && judged.nil? ? writer : Signatures::Writer.new(facts.with(namespaces: bare), read_by_checker, outlines, @contracts, written: writes, calls:)
+      shared = facts.namespaces.select { _1.kind == "module" && (writer.held_by_library_too?(_1.name) || held_unseen.call(_1.name)) }.to_set(&:name)
+      reading = bare == facts.namespaces && shared.empty? && judged.nil? ? writer : Signatures::Writer.new(facts.with(namespaces: bare), read_by_checker, outlines, @contracts, written: writes, calls:, shared:)
       # What the rules say of a written line is for no file: it is there.
       unwritten = lambda do |tried|
         next tried unless judged
@@ -7202,7 +7204,7 @@ module Sigfactory
           if ahead_later && asking
             unbodied ||= decisions
             stripped = Workspace.unbodied(decisions, bodied)
-            read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, ahead_later)
+            read_now = read_from_bodies(stripped, methods, texts, apart, writer, project, facts, ahead_later, held_unseen)
             if read_now.to_set != bodied.to_set
               bodied = read_now
               last = rounds + ROUNDS
@@ -8546,12 +8548,20 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
     # @rbs late: Reading::Late
-    #: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
-    def read_from_bodies(decisions, methods, texts, apart, writer, project, facts, late)
+    # @rbs held_unseen: ^(String) -> bool -- whether one that the booted app does not show may hold the module
+    #: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late, ^(String) -> bool) -> Array[NewLines::Written]
+    def read_from_bodies(decisions, methods, texts, apart, writer, project, facts, late, held_unseen)
       waiting = ->(reason) { reason.to_s.match?(EXITS_UNTYPED) || reason.to_s.match?(VALUES_UNREAD) } #: ^(String?) -> bool
       # The rounds know more forms of a method that another may answer.
       held = decisions.methods.reject { _1.type || (waiting.(_1.reason) && !_1.reason.to_s.include?(ReplacedCalls::IN_PLACE)) }.to_set { [_1.owner.delete_prefix("::"), _1.singleton, _1.name.to_sym] } #: Set[[String, bool, Symbol]]
       kept = decisions.variables.reject { _1.type || _1.reason.to_s.match?(WRITTEN_UNTYPED) }.to_set { [_1.owner.delete_prefix("::"), _1.name.to_sym] } #: Set[[String, Symbol]]
+      # The reader knows the holders that the booted app shows, and a module
+      # that another may hold runs on an object that it does not know.
+      # Some are in no namespace of the facts, as one that an initializer writes.
+      classes = facts.namespaces.reject { _1.kind == "module" }.to_set { _1.name.delete_prefix("::") }
+      modules = (decisions.methods + decisions.variables).map { _1.owner.delete_prefix("::") }.uniq.select { !classes.include?(_1) && held_unseen.(_1) }.to_set
+      decisions.methods.each { |row| held << [row.owner.delete_prefix("::"), row.singleton, row.name.to_sym] if row.type.nil? && modules.include?(row.owner.delete_prefix("::")) }
+      decisions.variables.each { |row| kept << [row.owner.delete_prefix("::"), row.name.to_sym] if row.type.nil? && modules.include?(row.owner.delete_prefix("::")) }
       reader = bodies_reader(decisions, texts.merge(apart), writer, project, facts, held, kept, late) or return []
 
       alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }

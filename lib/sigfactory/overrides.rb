@@ -120,6 +120,9 @@ module Sigfactory
       :direct #: bool
     )
 
+    # A text that may run a string as code.
+    CODED = /\b(?:#{Redefined::EVALS.join("|")})\b/ #: Regexp
+
     # The calls that take a method as an object which `bind` can run on an
     # object without the module.
     TAKES = %i[instance_method public_instance_method].to_set.freeze #: Set[Symbol]
@@ -166,6 +169,7 @@ module Sigfactory
     # @rbs @hooked: Set[String]?
     # @rbs @replaced: Array[Redefined::Definition]
     # @rbs @main: bool
+    # @rbs @hidden: Set[String]?
     # @rbs @rspec_known: bool
     # @rbs @spread_first: Set[String?]
 
@@ -208,8 +212,9 @@ module Sigfactory
     # @rbs settled: Set[String]
     # @rbs unread: Hash[String, String]
     # @rbs hooks: Array[String]
-    #: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String]) -> void
-    def initialize(texts, outlines, settled, unread: {}, hooks: [])
+    # @rbs pages: Hash[String, String] -- the Ruby of the templates, which may run a string as code too
+    #: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String], ?pages: Hash[String, String]) -> void
+    def initialize(texts, outlines, settled, unread: {}, hooks: [], pages: {})
       @definitions = Redefined.definitions(texts)
       # A module made inside a method has no owner to index. Its named
       # definitions still count where a class mixes in an unknown value.
@@ -244,6 +249,7 @@ module Sigfactory
       # One that no module's own body holds is in reach of each of them.
       @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
+      @hidden = coded(pages.merge(texts), written | stored)
       @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
       trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
@@ -291,6 +297,13 @@ module Sigfactory
         take(path, root)
       end
     end
+
+    # The last names of the modules that a string which runs as code may give
+    # to a class or module, nil for any module. No outline and no call that
+    # the checker reads shows one.
+    # Any constant that such a string names counts, since it may hand one on in
+    # a form of its own (`[Stamped].each { include _1 }`).
+    attr_reader :hidden #: Set[String]?
 
     # The place where a text takes a method of the name as an object, or takes
     # one whose name it does not spell. The method can then run on an object
@@ -641,6 +654,50 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The last names of the constants in the strings that the texts run as
+    # code, or nil where one mixes in what it does not name, or names by a
+    # constant that a text writes.
+    # @rbs texts: Hash[String, String]
+    # @rbs written: Set[String]
+    #: (Hash[String, String], Set[String]) -> Set[String]?
+    def coded(texts, written)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        next unless text.match?(CODED)
+
+        nodes = [Trees.of(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
+
+          given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          # Whatever call takes the name of one may run it: `send`, `try`.
+          sent = given.index { Redefined::EVALS.include?(Outline.literal_name(_1)&.to_sym) }
+          next unless sent || Redefined::EVALS.include?(node.name)
+
+          code = given[sent ? sent + 1 : 0]
+          parts = code.is_a?(Prism::InterpolatedStringNode) ? code.parts : [code]
+          spelled = parts.filter_map { Outline.literal_name(_1) }.join
+          names = spelled.scan(/[A-Z]\w*/).to_set(&:to_s)
+          found.merge(names)
+          next unless spelled.match?(MIXES)
+          return if parts.any? { !_1.is_a?(Prism::StringNode) } || names.intersect?(written) || unnamed_in?(Trees.parse(spelled).value)
+        end
+      end
+      found
+    end
+
+    # Whether a call in the code mixes in what no constant names.
+    # @rbs code: Prism::Node
+    #: (Prism::Node) -> bool
+    def unnamed_in?(code)
+      nodes = [code] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        node.is_a?(Prism::CallNode) && (ClosedWorld.handed_modules(node) || []).any? { |each| !CONSTANT.match?(each&.slice.to_s) }
+      end
     end
 
     # The last names of the constants that a call mixes into what no constant

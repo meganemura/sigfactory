@@ -1065,6 +1065,11 @@ module Sigfactory
     #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool, ?written: ^() -> String?) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def self.known(facts, declared, outlines, contracts = [], checking: false, written: -> {})
       writer = reading(facts, declared, outlines, contracts)
+      # A type is written for every object that runs the module's methods,
+      # so the one class of the app that holds it speaks for none of a
+      # library's that holds it too. A check goes on reading it there.
+      sole = ->(name) { writer.sole_class(name) if checking || !writer.held_by_library_too?(name) } #: ^(String) -> String?
+      patched = ->(name, mixin) { writer.patched_into(name, mixin) if checking || !writer.held_by_library_too?(name) } #: ^(String, (:includes | :extends)) -> String?
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       several = lambda do |name|
         types = checking && facts.read_from == "text" && known.call(name) ? writer.runners(name) : [] #: Array[String]
@@ -1077,7 +1082,7 @@ module Sigfactory
         end
         concern = name.delete_suffix("::ClassMethods")
         if concern != name
-          model = writer.sole_class(concern) || writer.patched_into(name, :extends)
+          model = sole.call(concern) || patched.call(name, :extends)
           next known.call(model) ? "singleton(::#{model})" : nil if model
 
           # Several classes that the booted app saw extend the module run
@@ -1092,7 +1097,7 @@ module Sigfactory
           base = facts.namespace(concern)&.self_type
           next base && known.call(base) && known.call(name) ? "singleton(::#{base}) & ::#{name}" : several.call(name)
         end
-        model = writer.sole_class(name) || writer.patched_into(name)
+        model = sole.call(name) || patched.call(name, :includes)
         next writer.with_plain_params(model, name, written.call.to_s) if model && known.call(model)
 
         # A module that several models alone include runs on one of them.
@@ -1104,7 +1109,7 @@ module Sigfactory
 
         # A module the app extends one library class with, as with
         # `ActiveRecord::Base.singleton_class.prepend M`, runs on the class.
-        extended = writer.patched_into(name, :extends)
+        extended = patched.call(name, :extends)
         next "singleton(::#{extended})" if extended && known.call(extended)
 
         targets = facts.models.flat_map(&:associations).select { _1.extensions.include?(name) }.map(&:model).uniq
@@ -1153,7 +1158,7 @@ module Sigfactory
         end
         next writer.instance(name) if (facts.model(name) || facts.namespace(name)&.kind == "class") && known.call(name)
 
-        model = writer.sole_class(name) || writer.patched_into(name)
+        model = sole.call(name) || patched.call(name, :includes)
         next known.call(model) ? writer.instance(model) : nil if model
 
         base = facts.namespace(name)&.self_type
@@ -1669,6 +1674,8 @@ module Sigfactory
       # @rbs @handed_parameters: Hash[[String, String], String]
       # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
       # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
+      # @rbs @shared_modules: Set[String]
+      # @rbs @library_held: Hash[String, Set[String]]?
       # @rbs @extending: Hash[String, Array[Facts::Namespace]]?
       # @rbs @patched: Hash[String, String?]?
       # @rbs @library_runs: Hash[String, Array[Facts::LibraryRun]]?
@@ -1797,9 +1804,13 @@ module Sigfactory
       # The callers that ask what the signatures know, which guards they
       # write, or what the contracts assume read none of the files, and
       # writing them took most of the time such a writer took.
+      # shared names the modules that more may hold than the one class the
+      # facts show, so that the rounds read no block of theirs as its own.
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
-      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
+      # @rbs shared: Set[String]
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: [], shared: Set.new) #: void
+        @shared_modules = shared
         facts = Signatures.loaded(Signatures.unsettled(facts, written), contracts, written)
         @module_calls = calls
         @hypotheses = hypotheses
@@ -5218,6 +5229,30 @@ module Sigfactory
         includer.name
       end
 
+      # @rbs name: String
+      #: (String) -> bool
+      def shared_module?(name) = @shared_modules.include?(name)
+
+      # Whether a class or module of a library has the module named, itself or
+      # through another, beside something else that has it, as Set does after
+      # an initializer's `Set.include(Stamped)`. The facts list it among the
+      # patches, apart from what mixing and extending read.
+      # @rbs name: String
+      #: (String) -> bool
+      def held_by_library_too?(name)
+        held = @library_held ||= begin
+          found = {} #: Hash[String, Set[String]]
+          (@facts.patches + @facts.test_patches).each do |patch|
+            lineage(patch.includes + patch.prepends + patch.extends).each { (found[_1] ||= Set.new) << patch.name }
+          end
+          found
+        end
+        patched = held[name] or return false
+
+        own = (mixing(name) + extending(name)).to_set(&:name)
+        !patched.subset?(own) && (patched | own).size > 1
+      end
+
       # The classes of the app that extend the module named, sorted, when
       # there are several, no module does, and no library class is patched
       # with it; nil otherwise.
@@ -8062,7 +8097,8 @@ module Sigfactory
         # of one model calls that model's scopes and query methods there, and
         # one the app mixes into a library class calls that class's. A
         # concern's prepended block runs on the class that prepends it.
-        base = @writer.sole_class(@name) || @writer.patched_into(@name) || @namespace.self_type
+        base = @writer.sole_class(@name) || @writer.patched_into(@name) unless @writer.shared_module?(@name)
+        base ||= @namespace.self_type
         return [] unless @namespace.kind == "module" && base && @writer.known?(base)
         return [] unless @namespace.extends.include?("ActiveSupport::Concern") && !@writer.included_by_module?(@name)
 

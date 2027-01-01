@@ -3055,8 +3055,9 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
     # @rbs late: Reading::Late
-    # : (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
-    def read_from_bodies: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[NewLines::Written]
+    # @rbs held_unseen: ^(String) -> bool -- whether one that the booted app does not show may hold the module
+    # : (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late, ^(String) -> bool) -> Array[NewLines::Written]
+    def read_from_bodies: (Results::Decisions, Array[Results::Method], Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late, ^(String) -> bool) -> Array[NewLines::Written]
 
     # The type that its own body gives each method of a library that the texts
     # name and that nothing else types, whatever a call passes. It is read
