@@ -37,6 +37,14 @@ SHOP = {
         def value = StoredPass.new.status
       end
     CODE
+    "app/models/literal_pass.rb" => <<~CODE,
+      class LiteralPass < ApplicationRecord
+        self.table_name = "orders"
+        enum :status, { pending: "pending", paid: "paid" }, default: -> { :paid }
+        def predicate = LiteralPass.new.paid?
+        def value = LiteralPass.new.status
+      end
+    CODE
     "app/models/plain_pass.rb" => <<~CODE
       class PlainPass < ApplicationRecord
         self.table_name = "orders"
@@ -56,6 +64,8 @@ CASES = [
   ["replaced default", nil, "class Flag; def ==(other) = 43; end; Flag.new", "ReplacedPass#value"],
   ["stored predicate", nil, "false", "StoredPass#predicate"],
   ["stored default", nil, '"pending"', "StoredPass#value"],
+  ["literal proc predicate", nil, "true", "LiteralPass#predicate"],
+  ["literal proc default", nil, '"paid"', "LiteralPass#value"],
   ["ordinary predicate", nil, "false", "PlainPass#predicate"],
   ["ordinary default", nil, '"pending"', "PlainPass#value"]
 ].freeze

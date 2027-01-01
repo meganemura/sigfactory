@@ -7479,10 +7479,34 @@ def self.check_scripts = @check_scripts
         Kernel.instance_method(:singleton_methods).bind_call(value).empty?
     end
 
+    # Active Model calls a default proc on the new record. Recognize
+    # only a literal followed by return, without running application code.
+    # Unknown bytecode or an overridden call leaves the default unknown.
+    #: (Proc, Array[String]) -> bool
+    def self.literal_enum_proc?(value, labels)
+      return false unless defined?(RubyVM::InstructionSequence)
+      return false unless Proc.equal?(Kernel.instance_method(:class).bind_call(value))
+      return false unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+
+      code = RubyVM::InstructionSequence.of(value)
+      return false unless code && code.to_a.fetch(-2).empty?
+
+      steps = code.to_a.last.reject { _1.is_a?(Integer) || (_1.is_a?(Symbol) && _1.start_with?("RUBY_EVENT_")) } #: Array[untyped]
+      return false unless steps.size == 2 && steps.last == [:leave]
+
+      step = steps.first
+      return true if step == [:putnil]
+      return false unless step.is_a?(Array) && %i[putobject putstring putchilledstring dupchilledstring].include?(step.first)
+
+      label = step[1]
+      (Symbol === label || String === label) && labels.include?(label.to_s)
+    end
+
     #: (untyped, Array[String], Array[untyped]) -> bool
     def self.enum_label_default?(value, labels, stored)
       return true if NilClass === value
       return labels.include?(value.to_s) if Symbol === value
+      return literal_enum_proc?(value, labels) if Proc === value
 
       # EnumType#cast maps a stored value back to its label. Check the
       # declaration without asking an arbitrary default for equality.

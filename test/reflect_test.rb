@@ -8,6 +8,16 @@ require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  def test_literal_enum_procs_are_read_without_calling_them
+    labels = %w[pending paid]
+    custom = -> { :paid }
+    def custom.call = raise("must not call")
+    [-> { :paid }, -> { "paid" }, -> { nil }].each { assert Sigfactory::Reflect.enum_label_default?(_1, labels, []) }
+    [custom, -> { :missing }, -> { status }, -> { Object.new }, -> { raise "must not call" }].each do |value|
+      refute Sigfactory::Reflect.enum_label_default?(value, labels, [])
+    end
+  end
+
   def test_an_enum_default_must_be_a_plain_label_or_nil
     labels = %w[pending paid]
     stored = [0, "P"]
