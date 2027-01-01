@@ -230,6 +230,25 @@ class MutableEnumsTest < Minitest::Test
     end
   end
 
+  def test_only_direct_mutations_can_precede_an_escape
+    code = 'def clean; h = {status: +" busy "}; h[:status].strip!; RESULT; end'
+    ['h.to_json', 'return h', 'h.keys.join', 'dump(h)'].each do |result|
+      assert_empty changed(code.sub("RESULT", result))
+      assert_equal 1, changed(code.sub("RESULT", result).sub("h[:status]", "Order.new(h); h[:status]")).size
+    end
+    assert_equal 1, changed('def clean; h = {status: +"paid"}; f = -> { h[:status].clear }; Order.new(h).tap { f.call }; end').size
+    assert_equal 1, changed('def clean; h = {status: +"paid"}; Order.new(h); h[:status].clear; end').size
+  end
+
+  def test_inspecting_the_hash_after_a_mutation_does_not_share_its_values
+    %w[size length empty? keys values].each do |finish|
+      code = %(def clean; h = {status: +" busy "}; h.fetch(:status).strip!; h.#{finish}; end)
+      assert_empty changed(code)
+      assert_equal 1, changed(code.sub("h.fetch", "Order.new(h); h.fetch")).size
+      assert_equal 1, changed(code.sub('+" busy "', 'order.status')).size
+    end
+  end
+
   def test_a_frozen_result_does_not_escape_before_the_mutation
     %w[freeze dup clone to_h to_hash itself].each do |finish|
       code = %(def clean; h = {status: +" busy "}; h.fetch(:status).strip!; h.#{finish}; end)

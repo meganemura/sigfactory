@@ -125,16 +125,7 @@ module Sigfactory
         parts.each do |part|
           nodes = part.compact_child_nodes
           nodes.each { nodes.concat(_1.compact_child_nodes) unless _1.is_a?(Prism::DefNode) }
-          # Returning a local after the mutation cannot have changed the
-          # hash before the lookup. Keep earlier escapes in the use count.
           body = part.is_a?(Prism::DefNode) ? part.body : tree.statements
-          if body.is_a?(Prism::StatementsNode)
-            last = body.body.last
-            if last.is_a?(Prism::CallNode) && !last.arguments && !last.block && %i[freeze dup clone to_h to_hash itself].include?(last.name)
-              last = last.receiver
-            end
-            nodes.delete(last) if last.is_a?(Prism::LocalVariableReadNode)
-          end
           if (fresh = copies[part]) && nodes.none? { _1.is_a?(Prism::BlockNode) }
             nodes.reject! do |node|
               next false unless node.is_a?(Prism::CallNode)
@@ -455,7 +446,15 @@ module Sigfactory
       passed = Set.new #: Set[Prism::Node]
       calls.each { |call| call.arguments&.arguments&.each { passed << _1 } }
       nodes.each { passed << _1.value if _1.is_a?(Prism::AssocNode) }
-      used = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) }.to_set
+      # A final expression can return or serialize the hash without
+      # sharing a label before a previous mutation. Only use source
+      # order for direct statements, never for deferred block bodies.
+      final = statements.last
+      later = Set.new #: Set[Prism::Node]
+      if final && writes.all? { statements.include?(_1) && !final.equal?(_1) }
+        Trees.nodes(final).each { later << _1 if _1.is_a?(Prism::LocalVariableReadNode) }
+      end
+      used = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) && !later.include?(_1) }.to_set
       assignments.each do |write|
         # A temporary returned after the mutation has no earlier use
         # that can pass the looked-up string to an enum writer.
@@ -466,7 +465,7 @@ module Sigfactory
         alternatives(value).each { pending << _1 if passed.add?(_1) }
       end
       lookups = calls.filter_map { _1.receiver if %i[[] fetch dig].include?(_1.name) && !passed.include?(_1) }.to_set
-      escapes = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) && !lookups.include?(_1) }.to_set
+      escapes = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) && !lookups.include?(_1) && !later.include?(_1) }.to_set
       locals = assignments.group_by(&:name)
 
       names.each do |name|
