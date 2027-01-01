@@ -1,0 +1,1 @@
+- When nil answers every method in a hand-written interface, inference now keeps the nil branch of a method that takes that interface. This also covers a generated interface name copied into a signature.

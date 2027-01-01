@@ -2551,6 +2551,12 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [ String, String ]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # Nil can satisfy a structural interface. Without an explicit nil the
+    # checker discards a reachable branch such as "when nil" in the body.
+    # Read these parameters as optional only while inferring results.
+    # : (Hash[String, String], Facts, Declarations, Project) -> Hash[String, String]
+    def nullable_interfaces: (Hash[String, String], Facts, Declarations, Project) -> Hash[String, String]
+
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker
     # says that the block's call is Rails' own. A list or a hash that such a
