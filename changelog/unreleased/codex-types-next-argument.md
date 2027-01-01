@@ -1,0 +1,1 @@
+- Use the type just written to an instance variable when the next statement passes it alone to a method on self.
