@@ -801,8 +801,7 @@ module Sigfactory
 
     # What the checker says of the files, without the refusals of a call on an
     # element of `Array(value)` with an untyped value (WrappedLists), of a
-    # call that hands on a list or hash of unknown size (OpenSplats), of a key
-    # that is no Symbol where `**rest` takes it (RestKeyTypes), of a call on
+    # call that hands on a list or hash of unknown size (OpenSplats), of a call on
     # a value whose type the checker never found (UnsolvedValues), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
@@ -933,6 +932,15 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_given_paths: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a key that is no Symbol where the
+    # method keeps its `**rest` as a table (RestKeyTypes). The checker reads
+    # the files that hold one again, with a Symbol in its place, to say which
+    # method each call reaches.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_rest_key_types: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of what `scan` and `each_cons`
     # give where the literal they are called with says more than their

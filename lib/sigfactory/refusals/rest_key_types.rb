@@ -3,83 +3,109 @@
 
 require "prism"
 require_relative "../diagnosis"
+require_relative "../parameters"
 require_relative "../trees"
 
 module Sigfactory
-  # The refusals of a key that is no Symbol, where `**rest` takes it:
+  # The refusals of a key that is no Symbol, where a method keeps its `**rest`
+  # as a table of its own:
   #
   #     map "--version" => :version
   #     map %w[-v --version] => :version
   #
-  # Since Ruby 2.7 a method with a `**rest` takes a key of any class there. RBS
-  # has no word for the class of such a key, so the checker takes each for a
-  # Symbol, and refuses the class body of many a command line tool.
+  # Since Ruby 2.7 a `**rest` takes a key of any class. RBS has no word for the
+  # class of such a key, so the checker takes each for a Symbol, and refuses
+  # the class body of many a command line tool.
   #
-  # The refusal says which method it is about: the checker asks for `::Symbol`
-  # only where the signature has a `**rest`, and for the names alone
-  # (`:size`) where it has none. There Ruby raises, and the refusal stays. It
-  # stays as well
+  # Most methods hand their rest on to one with named keywords, as
+  # `CSV.foreach(path, "headers" => true)` does, and Ruby raises there. So a
+  # refusal goes only where the call reaches a method of the list below, whose
+  # body was read: it has no named keyword, and it stores or looks up the keys
+  # and hands the rest to nothing.
   #
-  # - for a String that spells a keyword of the method (`"size" => 1` for
-  #   `size:`), which Ruby hands to the rest and not to the keyword,
-  # - for a method that the app's code may define, since its body may take its
-  #   own keys for symbols, and
-  # - for a hash in braces, which is a positional argument.
+  # The checker names no method for a call it refused. So `written` gives the
+  # text with a Symbol in place of each such key, and the calls the checker
+  # finds in that text say which method each one reaches.
   #
-  # It is pure: a text, a diagnostic, and whether the app's code defines a
-  # method of a name in. It knows Prism and nothing of Steep or files.
+  # It is pure: a text, the diagnostics, and the calls the checker found in.
+  # It knows Prism and nothing of Steep or files.
   class RestKeyTypes
-    REFUSED = /\ACannot pass a value of type `(.+)` as an argument of type `(?:\((.+ \| )?::Symbol\)|::Symbol)`\z/m #: Regexp
+    REFUSED = /\ACannot pass a value of type `.+` as an argument of type `::Symbol`\z/m #: Regexp
 
-    # @rbs @text: ^(String) -> String?
-    # @rbs @defined: ^(String) -> bool
+    # Thor 1 keeps each key as another name of a command.
+    KEPT = %w[::Thor.map].freeze #: Array[String]
+    NAMES = KEPT.map { _1[/\w+\z/].to_s.to_sym }.freeze #: Array[Symbol]
 
-    # defined says whether the app's code may define a method of the name.
-    # @rbs defined: ^(String) -> bool
-    # @rbs &text: (String) -> String?
-    #: (^(String) -> bool) { (String) -> String? } -> void
-    def initialize(defined, &text)
-      @defined = defined
-      @text = text
-    end
+    # A refused key: the diagnostic, the call it is handed to, and the key.
+    Key = Data.define(
+      :row, #: Diagnostic
+      :call, #: Prism::CallNode
+      :node #: Prism::Node
+    )
 
-    # Whether the refusal is of such a key.
+    # @rbs @text: String
+    # @rbs @keys: Array[Key]
+
+    # Whether the checker refused a value where it asks for a Symbol.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def taken?(diagnostic)
-      return false unless diagnostic.id == "Ruby::ArgumentTypeMismatch" && (refused = REFUSED.match(diagnostic.message))
-      # A call without braces starts where its first key does, and a method
-      # that takes a Symbol there is refused the whole hash.
-      return false if refused[1].to_s.start_with?("::Hash[", "{")
+    def self.may?(diagnostic) = diagnostic.id == "Ruby::ArgumentTypeMismatch" && diagnostic.message.match?(REFUSED)
 
-      call, key = keyed(diagnostic)
-      return false unless call && key
-      return false if key.is_a?(Prism::StringNode) && refused[2].to_s.split(" | ").include?(key.unescaped.to_sym.inspect)
+    # The text of a file, and what the checker refused in it.
+    # @rbs text: String
+    # @rbs refused: Array[Diagnostic]
+    #: (String, Array[Diagnostic]) -> void
+    def initialize(text, refused)
+      @text = text
+      rows = refused.select { RestKeyTypes.may?(_1) }.to_h { [[_1.line, _1.column], _1] }
+      @keys = rows.empty? ? [] : keys(rows)
+    end
 
-      !@defined.call(call.name == :new ? "initialize" : call.name.to_s)
+    # The text the checker is to read, or nil where no call of a listed name
+    # has such a key.
+    #: () -> String?
+    def written
+      return if @keys.empty?
+
+      bytes = @text.b
+      @keys.map { _1.node.location }.sort_by { -_1.start_offset }.each { |location| bytes[location.start_offset...location.end_offset] = ":key" }
+      bytes.force_encoding(@text.encoding)
+    end
+
+    # The refusals of a key that the method keeps, by the calls of the
+    # written text.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Diagnostic]
+    def gone(calls)
+      # A call has no column, so all of a line with the name must agree.
+      reached = calls.group_by { [_1.line, _1.name] }.transform_values { |rows| rows.map(&:reached) }
+      @keys.filter_map do |key|
+        lines = [key.call.location.start_line, (key.call.message_loc || key.call.location).start_line].uniq
+        found = lines.flat_map { reached.fetch([_1, key.call.name.to_s], []) }
+        key.row if !found.empty? && found.all? { |names| !names.empty? && (names - KEPT).empty? }
+      end
     end
 
     private
 
-    # The call that holds a key at the place without braces, and the key.
-    # @rbs diagnostic: Diagnostic
-    #: (Diagnostic) -> [Prism::CallNode?, Prism::Node?]
-    def keyed(diagnostic)
-      Trees.nodes(Trees.of(@text.call(diagnostic.path) || "").value).each do |node|
-        next unless node.is_a?(Prism::CallNode)
+    # Each refused key that a call of a listed name has without braces.
+    # @rbs rows: Hash[Array[Integer], Diagnostic]
+    #: (Hash[Array[Integer], Diagnostic]) -> Array[Key]
+    def keys(rows)
+      Trees.nodes(Trees.of(@text).value).flat_map do |node|
+        next [] unless node.is_a?(Prism::CallNode) && NAMES.include?(node.name)
 
-        # `list["a" => 1]` has the keys in its last argument as well.
         last = node.arguments&.arguments&.last
-        next unless last.is_a?(Prism::KeywordHashNode)
+        next [] unless last.is_a?(Prism::KeywordHashNode)
 
-        last.elements.each do |pair|
+        last.elements.filter_map do |pair|
           next unless pair.is_a?(Prism::AssocNode)
 
           at = pair.key.location
-          return [node, pair.key] if at.start_line == diagnostic.line && at.start_character_column == diagnostic.column
+          row = rows[[at.start_line, at.start_character_column]]
+          Key.new(row: row, call: node, node: pair.key) if row
         end
       end
-      [nil, nil]
     end
   end
 end
