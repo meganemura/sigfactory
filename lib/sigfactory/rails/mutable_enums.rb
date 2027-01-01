@@ -248,13 +248,35 @@ module Sigfactory
       aliases = Set.new #: Set[Symbol]
       aliases << local if local
       constants << constant if constant
+      yielded = Set.new #: Set[Prism::Node]
       shared = ->(source) do
         ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name && constants.include?(source.name)) ||
-          (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name))
+          (source.is_a?(Prism::LocalVariableReadNode) && (aliases.include?(source.name) || yielded.include?(source)))
       end #: ^(Prism::Node?) -> bool
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::ConstantWriteNode) }
       loop do
-        before = aliases.size + constants.size
+        before = aliases.size + constants.size + yielded.size
+        nodes.each do |call|
+          next unless call.is_a?(Prism::CallNode) && call.block.is_a?(Prism::BlockNode)
+
+          receiver = unwrapped_result(call.receiver)
+          if %i[each map each_with_index].include?(call.name)
+            next unless receiver.is_a?(Prism::ArrayNode) && receiver.elements.any? { shared.call(_1) }
+          else
+            next unless %i[tap then yield_self].include?(call.name) && shared.call(receiver)
+          end
+          block = call.block
+          params = block.parameters
+          first = params.parameters&.requireds&.first if params.is_a?(Prism::BlockParametersNode)
+          parameter = first.name if first.is_a?(Prism::RequiredParameterNode)
+          parameter = :_1 if params.is_a?(Prism::NumberedParametersNode)
+          next unless parameter
+
+          # The same parameter name in a sibling block is independent.
+          Trees.nodes(block).each do |read|
+            yielded << read if read.is_a?(Prism::LocalVariableReadNode) && read.name == parameter
+          end
+        end
         assignments.each do |write|
           source = unwrapped_result(write.value)
           names = write.is_a?(Prism::ConstantWriteNode) ? constants : aliases
@@ -264,7 +286,7 @@ module Sigfactory
           aliases << source.name if source.is_a?(Prism::LocalVariableReadNode)
           constants << source.name if source.is_a?(Prism::ConstantReadNode)
         end
-        break if before == aliases.size + constants.size
+        break if before == aliases.size + constants.size + yielded.size
       end
       nodes.any? do |call|
         next false unless call.is_a?(Prism::CallNode) && mutation?(call.name)

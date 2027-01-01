@@ -70,6 +70,19 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, Sigfactory::MutableEnums.found(sources, [model]).size
   end
 
+  def test_mutating_a_yielded_default_keeps_the_identity_of_the_argument
+    model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
+    code = 'class Ticket; D = +"paid"; enum :status, {paid: "P"}, default: D; BODY; end'
+    check = ->(body) { Sigfactory::MutableEnums.found({"ticket.rb" => code.sub("BODY", body)}, [model]) }
+    ['[D].each', 'D.tap', 'D.then', 'D.yield_self'].each do |source|
+      assert_equal 1, check.call(source + ' { |x| x.replace("other") }').size
+      assert_empty check.call(source.sub("D", "D.dup") + ' { |x| x.replace("other") }')
+    end
+    assert_equal 1, check.call('D.tap { _1.clear }').size
+    assert_equal 1, check.call('D.tap { |x| y = x; y.clear }').size
+    assert_empty check.call('D.tap { |x| x.size }; D.dup.tap { |x| x.clear }')
+  end
+
   def test_a_constant_alias_can_be_rebound_or_shadowed
     model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
     code = 'class Ticket; D = +"paid"; enum :status, {paid: "P"}, default: D; x = D; BODY; end'
