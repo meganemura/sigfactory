@@ -8,6 +8,6 @@ module ::ActiveRecord::Validations
   private def raise_validation_error: () ?{ (untyped) -> untyped } -> untyped
   def save: (**untyped options) ?{ (untyped) -> untyped } -> untyped
   def save!: (**untyped options) ?{ (untyped) -> untyped } -> untyped
-  def valid?: (?untyped context) ?{ (untyped) -> untyped } -> untyped
+  def valid?: (?untyped context) -> bool?
   def validate: (?untyped context) ?{ (untyped) -> untyped } -> untyped
 end

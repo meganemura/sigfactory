@@ -7,11 +7,11 @@ module ::ActiveModel::Validations
   def freeze: () ?{ (untyped) -> untyped } -> untyped
   private def init_internals: () ?{ (untyped) -> untyped } -> untyped
   private def initialize_dup: (untyped other) ?{ (untyped) -> untyped } -> untyped
-  def invalid?: (?untyped context) ?{ (untyped) -> untyped } -> untyped
+  def invalid?: (?untyped context) -> bool
   private def raise_validation_error: () ?{ (untyped) -> untyped } -> untyped
   def read_attribute_for_validation: (untyped key) ?{ (untyped) -> untyped } -> untyped
   private def run_validations!: () ?{ (untyped) -> untyped } -> untyped
-  def valid?: (?untyped context) ?{ (untyped) -> untyped } -> untyped
+  def valid?: (?untyped context) -> bool?
   def validate: (?untyped context) ?{ (untyped) -> untyped } -> untyped
   def validate!: (?untyped context) ?{ (untyped) -> untyped } -> untyped
   def validates_with: (*untyped args) ?{ (untyped) -> untyped } -> untyped

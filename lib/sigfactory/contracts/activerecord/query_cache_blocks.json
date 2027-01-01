@@ -1,0 +1,146 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/query_cache_blocks: ActiveRecord::QueryCache::ClassMethods#cache",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/query_cache.rb",
+          "key": "ActiveRecord::QueryCache::ClassMethods#cache@0",
+          "bodies": [
+            "c2d8e911dbbfbea07955fe3bd285aec02173abc7689cecb1c7e30cf68859e473"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/query_cache.rb",
+          "key": "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#enable_query_cache@0",
+          "bodies": [
+            "484871065e9d21a012f28d6c0d579997d666f0756dedd248c619b07b1710462f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::QueryCache::ClassMethods",
+          "name": "cache",
+          "gem": "activerecord",
+          "path": "lib/active_record/query_cache.rb",
+          "shape": "()",
+          "type": "[A] () { () -> A } -> A | () ?{ () -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::QueryCache::ClassMethods#cache",
+            "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#enable_query_cache"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#enable_query_cache"
+          ],
+          "closed": false,
+          "kept_names": [
+            "connection_pool"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the pool of a model's connection is one of Active Record's own classes"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/query_cache_blocks: ActiveRecord::QueryCache::ClassMethods#uncached",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/query_cache.rb",
+          "key": "ActiveRecord::QueryCache::ClassMethods#uncached@0",
+          "bodies": [
+            "654462a8b33c73f71067d46634e3c27f367c9e7f936fd1043a797773a38182df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/query_cache.rb",
+          "key": "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#disable_query_cache@0",
+          "bodies": [
+            "aaa182aa9d428ceca062bda537da9b2b63b01727b073156732662d8ac734c3b6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::QueryCache::ClassMethods",
+          "name": "uncached",
+          "gem": "activerecord",
+          "path": "lib/active_record/query_cache.rb",
+          "shape": "(?dirties: untyped)",
+          "type": "[A] (?dirties: untyped) { () -> A } -> A | (?dirties: untyped) ?{ () -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::QueryCache::ClassMethods#uncached",
+            "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#disable_query_cache"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::ConnectionAdapters::QueryCache::ConnectionPoolConfiguration#disable_query_cache"
+          ],
+          "closed": false,
+          "kept_names": [
+            "connection_pool"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the pool of a model's connection is one of Active Record's own classes"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
