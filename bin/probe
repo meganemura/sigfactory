@@ -1051,8 +1051,11 @@ module ProbeTool
       prepare_peers(types, value) unless @peers
       if !@wrapped_answers && types.size > 1 && (Array === value || Hash === value)
         demands = types.map { |arm| stream_types(arm) }
-        if demands.count { |list| !list.empty? } >= 2
-          return structural_union(types, value, demands.flatten.uniq)
+        if demands.any? { |list| !list.empty? }
+          # A stream-free alternative can settle the union without
+          # spending an observation needed by another field.
+          ordered = types.zip(demands).partition { |_, list| list.empty? }.flatten(1).map(&:first)
+          return structural_union(ordered, value, demands.flatten.uniq)
         end
       end
       unknown = false
