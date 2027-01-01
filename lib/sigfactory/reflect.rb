@@ -5866,10 +5866,18 @@ def self.check_scripts = @check_scripts
 
         enum_names(enum).each { |base| generated.merge(["#{base}?", "#{base}!"]) }
       end
+      # An initializer can hide a predicate on a single record. Reflection
+      # on the class still sees a public method, but an outside call can
+      # then run the application's method_missing.
+      fallback = if !generated.empty? && (Reflect.ask(klass, :private_method_defined?, :method_missing) ||
+                                         Reflect.ask(klass, :method_defined?, :method_missing))
+                   !records_own?(Reflect.ask(klass, :instance_method, :method_missing))
+                 end
       names.merge(generated).sort.filter_map do |name|
         # Outside the model, a private, protected or undefined predicate
         # goes to method_missing even if Rails once defined it.
-        if generated.include?(name) && !Reflect.ask(klass, :public_method_defined?, name)
+        if generated.include?(name) &&
+           (!Reflect.ask(klass, :public_method_defined?, name) || (fallback && name.end_with?("?")))
           next [name, "method_missing"]
         end
         next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)

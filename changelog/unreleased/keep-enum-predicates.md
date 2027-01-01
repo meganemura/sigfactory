@@ -1,2 +1,3 @@
 - An enum predicate on a new record, such as `Order.new.paid?`, now has the type `bool?` where an included module defines a method of the same name below the enum. It was `untyped`. It stays `untyped` where a class of the app has an `==` that may give another value. This needs `Sigfactory.infer_types = true`.
 - An enum predicate that a model inherits is now `untyped` where a module of the model's own answers it first. It was `bool`.
+- An enum predicate now has an untyped result when the method is not public or the model has a custom `method_missing`. An initializer can hide a public predicate on one record and route a call to that handler.
