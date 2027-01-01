@@ -118,7 +118,7 @@ module Sigfactory
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
     # @rbs @kept: Set[[Integer, Integer]]
-    # @rbs @exposed: ^() -> bool
+    # @rbs @uncertain: ^() -> bool
     # @rbs @defines: ^(String) -> bool
     # @rbs @newer: Array[Array[Edit]]
     # @rbs @queries: FilteredReaders::Queries
@@ -144,10 +144,10 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?exposed: ^() -> bool) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, exposed: -> { true })
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?uncertain: ^() -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, uncertain: -> { true })
       @kept = Set.new
-      @exposed = exposed
+      @uncertain = uncertain
       @text = text
       @defines = defines
       @queries = queries
@@ -388,7 +388,7 @@ module Sigfactory
         end
         next unless body.body.one? && body.body.first.is_a?(Prism::IntegerNode)
 
-        next unless use.is_a?(Prism::CallNode) && (message = use.message_loc)
+        next unless use.is_a?(Prism::CallNode) && !use.arguments && !use.block && (message = use.message_loc)
         next if Integer.public_method_defined?(use.name) || @defines.call(use.name.to_s)
 
         call = use.receiver
@@ -401,7 +401,7 @@ module Sigfactory
         # A callback can change even a local between two statements.
         scope = scope_of(@program, write.location.start_line)
         next unless local.depth.zero? && nodes(scope).one? { FilteredLists.gives?(_1, local.name) }
-        next if @exposed.call
+        next if @uncertain.call
 
         @kept << [message.start_line, message.start_character_column]
       end

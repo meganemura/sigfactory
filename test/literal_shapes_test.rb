@@ -176,21 +176,13 @@ class LiteralShapesTest < Minitest::Test
     error = assert_raises(NoMethodError) { eval(LOCAL) } # rubocop:disable Security/Eval, Style/EvalWithLocation
     assert_equal :upcase, error.name
     assert_equal 42, error.receiver
-    Dir.mktmpdir do |dir|
-      root = File.realpath(dir)
-      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
-        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
-        "lib/other.rb" => OTHER_LINE,
-        "lib/indirect.rb" => INDIRECT, "lib/bad.rb" => LOCAL, "lib/good.rb" => NEIGHBORS }.each { |path, text| Probe.write(root, path, text) }
-      status, out, err = Shop.sigfactory(root, "rbs")
-      assert_equal 0, status, out + err
-      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
-      assert_empty out.lines.grep(%r{\Alib/good\.rb:}).reject { _1.include?("Method `::Unused#unpack1` is not declared in RBS") }, out
-      refute_includes out, "lib/other.rb:", out
-      assert_includes out, "lib/bad.rb:3:", out
-      assert_includes out, "lib/indirect.rb:4:", out
-      assert_includes out, "lib/indirect.rb:7:", out
-    end
+    out = checked("lib/other.rb" => OTHER_LINE, "lib/indirect.rb" => INDIRECT, "lib/bad.rb" => LOCAL, "lib/good.rb" => NEIGHBORS)
+    # The unused refinement already has a declaration warning on the base.
+    assert_empty out.lines.grep(%r{\Alib/good\.rb:}).reject { _1.include?("Method `::Unused#unpack1` is not declared in RBS") }, out
+    refute_includes out, "lib/other.rb:", out
+    assert_includes out, "lib/bad.rb:3:", out
+    assert_includes out, "lib/indirect.rb:4:", out
+    assert_includes out, "lib/indirect.rb:7:", out
   end
 
   def test_a_trace_can_replace_the_local_between_statements
@@ -202,16 +194,32 @@ class LiteralShapesTest < Minitest::Test
       end
       trace.enable
     RUBY
+    out = checked("lib/trace.rb" => trace, "lib/use.rb" => LOCAL, "lib/reuse.rb" => LOCAL.sub("upcase", "even?"))
+    refute_includes out, "lib/use.rb:3:", out
+    assert_includes out, "lib/reuse.rb:3:", out
+  end
+
+  def test_integer_can_answer_a_name_missing_from_the_library
+    ["def method_missing(name, *args) = name == :upcase ? 'A' : super",
+     "define_method(['up', 'case'].join) { 'A' }"].each do |method|
+      out = checked("lib/integer.rb" => "class Integer\n  #{method}\nend\n", "lib/use.rb" => LOCAL)
+      refute_includes out, "lib/use.rb:3:", out
+    end
+  end
+
+  private
+
+  def checked(files)
     Dir.mktmpdir do |dir|
       root = File.realpath(dir)
-      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
-        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
-        "lib/trace.rb" => trace, "lib/use.rb" => LOCAL, "lib/reuse.rb" => LOCAL.sub("upcase", "even?") }.each { |path, text| Probe.write(root, path, text) }
+      Probe.write(root, "labels.gemspec", "Gem::Specification.new { |s| s.name = %(labels) }")
+      Probe.write(root, "Steepfile", "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      files.each { |path, text| Probe.write(root, path, text) }
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
-      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
-      refute_includes out, "lib/use.rb:3:", out
-      assert_includes out, "lib/reuse.rb:3:", out
+      status, out, err = Shop.sigfactory(root, "check", "--no-baseline")
+      assert_includes [0, 1], status, out + err
+      out
     end
   end
 end
