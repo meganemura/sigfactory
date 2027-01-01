@@ -602,7 +602,7 @@ module ProbeTool
     # A tuple and Array (or a record and Hash) can demand different
     # types from one slot. Share stream reads across those demands,
     # but recompute verdicts when callbacks can mutate an earlier item.
-    def slot_answers(container, key, item, reads, occurrence = nil)
+    def slot_answers(container, key, item, reads, occurrence = nil, collection_view: false)
       return @wrapped_answers if @wrapped_answers
       array = Array === container
       name = array ? "Array" : "Hash"
@@ -612,14 +612,15 @@ module ProbeTool
         next unless RBS::Types::ClassInstance === peer && peer.name.to_s.delete_prefix("::") == name
         peer.args[array ? 0 : 1]
       end
-      # A delegated each may reorder elements. In that case an item's
-      # traversal index cannot identify its tuple field. Evaluate every
-      # prospective field in the same batch and share by occurrence.
-      reordered = !homogeneous.empty? && array && @peers.any? { |p| RBS::Types::Tuple === p } &&
+      # Scalar collection checks do not require any structural reads.
+      # Only batch across keys when the item itself is a stream that
+      # both views must read. Other fields can contain unrelated streams.
+      shared_read = homogeneous.any? { |field| traversal?(field, item) }
+      return if collection_view && !shared_read
+      stream = shared_read && Enumerator === item
+      reordered = stream && array && @peers.any? { |p| RBS::Types::Tuple === p } &&
         (custom_method?(container, Array, :each) || custom_method?(container, Array, :[]))
-      # Even a plain Hash can return a stored item for a different key
-      # through its default value or default block.
-      normalized = !homogeneous.empty? && !array && @peers.any? { |p| RBS::Types::Record === p }
+      normalized = stream && !array && @peers.any? { |p| RBS::Types::Record === p }
       fields = @peers.filter_map do |peer|
         if array && RBS::Types::Tuple === peer
           reordered ? peer.types : peer.types[key]
@@ -791,7 +792,7 @@ module ProbeTool
           occurrence = entries[count - 1] ||= {}
           children = occurrence[:children] ||= {}.compare_by_identity
           occurrence[:first] = count == 1
-          slot = slot_answers(value, key, item, children, count) if Array === value || position == 1
+          slot = slot_answers(value, key, item, children, count, collection_view: true) if Array === value || position == 1
           accumulate(results, item, position, children, slot)
           occurrence
         end
