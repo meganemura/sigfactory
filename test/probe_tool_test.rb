@@ -128,6 +128,16 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", parts.join(" | "), queue.sub("[1]", "['bad',1]") + expression)
       end
     end
+    transient_array = "r=[[:start],:x]; def r.each; first.replace([1]); yield first; first.replace([:bad]); yield last; end; r"
+    transient_hash = "r={x:[:start],y: :x}; def r.keys; fetch(:x).replace([1]); super; end; " \
+                     "def r.[](k); fetch(:x).replace([:bad]) if k==:y; super; end; r"
+    [
+      ["::Array[::Array[::Integer]]", "[::Array[::Integer], ::Symbol]", transient_array],
+      ["::Hash[::Symbol, ::Array[::Integer]]", "{ x: ::Array[::Integer], y: ::Symbol }", transient_hash]
+    ].each do |collection_type, structural, expression|
+      assert_equal "HOLE", literal("Box#get", "#{collection_type} | #{structural}", expression)
+      assert_equal "ok", literal("Box#get", "#{collection_type} | #{structural}", expression.sub(":bad", "2"))
+    end
     delegates = "r=[[e]]; def r.each(&b) = super; def r.[](i) = super; r"
     assert_equal "ok", literal("Box#get", "::Array[::Array[#{enum}]]", single + delegates)
     keys_view = "def h.keys = super.tap { |r| def r.each(&b) = super }; h"

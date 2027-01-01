@@ -582,7 +582,8 @@ module ProbeTool
     end
 
     # A tuple and Array (or a record and Hash) can demand different
-    # types from one slot. Inspect the item once for all those demands.
+    # types from one slot. Share stream reads across those demands,
+    # but recompute verdicts when callbacks can mutate an earlier item.
     def slot_answers(container, key, item, reads)
       return @wrapped_answers if @wrapped_answers
       array = Array === container
@@ -602,7 +603,8 @@ module ProbeTool
         fields << field if field
       end
       cache = observe(container, [:slot, key]) { {}.compare_by_identity }
-      cache.fetch(item) { cache[item] = evaluate(fields, item, reads) }
+      shared = cache.fetch(item) { cache[item] = reads }
+      evaluate(fields, item, shared)
     end
 
     def incomplete_results(results)
