@@ -6,6 +6,54 @@ require "test_helper"
 # signature holds. Each call that is reported no more has one beside it on a
 # class that has none, or on its other side.
 class AnsweringClassesTest < Minitest::Test
+  def test_xml_tags_with_attributes_or_a_block
+    text = <<~RUBY
+      xml.feed(lang: "en") do
+        attrs = { id: 1 }
+        xml.entry attrs
+      end
+      xml.items { xml.item({ id: 1 }) }
+    RUBY
+    %w[feed entry items item].each do |name|
+      assert xml_answer(text, name), name
+    end
+  end
+
+  def test_xml_keeps_object_methods_non_tags_and_text_with_a_block
+    %w[to_s inspect class raise format puts instruct target].each do |name|
+      refute xml_answer("xml.#{name}(id: 1)", name), name
+    end
+    [
+      'xml.entry("text") { child }',
+      'xml.entry("text", id: 1) { child }',
+      'xml.entry(id: 1, &block)',
+      'xml.entry',
+      'xml.entry { |key, value| key }',
+      'xml.entry { |x,| x }',
+      'xml.entry { |(x, y)| x }',
+      'xml.entry { |x, *rest| x }',
+      'xml.entry { _2 }',
+      'xml.entry { |id:| id }',
+      'xml.entry(lang: "en") { |key, value| value }',
+      'entry(id: 1)',
+      "attrs = { id: 1 }\nattrs = 3\nxml.entry attrs",
+      "attrs = { id: 1 }\nxml.entry attrs do end",
+      "attrs = { id: 1 }\nxml.entry other"
+    ].each { |text| refute xml_answer(text, "entry"), text }
+    refute xml_answer("xml.instuct!(id: 1)", "instuct!")
+    refute xml_answer("xml.entry(id: 1)", "entry", "singleton(::Builder::XmlMarkup)")
+    refute xml_answer("xml.entry(id: 1)", "entry", "(::Builder::XmlMarkup | nil)")
+    refute xml_answer("xml.entry(id: 1)", "entry", "::Object")
+  end
+
+  def xml_answer(text, name, type = "::Builder::XmlMarkup")
+    answers = Sigfactory::AnsweringClasses.new(Shop.facts, ->(_) { text }, declared: -> { Set.new }) { [] }
+    line = text.lines.index { _1.match?(/\b#{Regexp.escape(name)}(?!\w)/) }
+    column = text.lines.fetch(line).index(/\b#{Regexp.escape(name)}(?!\w)/)
+    message = "Type `#{type}` does not have method `#{name}`"
+    answers.answers?(Sigfactory::Diagnostic.new("feed.rb", line + 1, column, "error", "Ruby::NoMethod", message, nil, nil, nil, nil, nil))
+  end
+
   ROWS = <<~RUBY
     class DelegatingRow
       delegate_missing_to :order
