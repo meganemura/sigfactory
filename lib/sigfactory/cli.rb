@@ -491,6 +491,19 @@ module Sigfactory
     #: () -> Array[String]
     def generated_signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
 
+    # Which files the commit's Steepfile has the checker read. It may ask for
+    # a file or a gem that the change takes away, and then nothing says so.
+    # @rbs change: Change
+    # @rbs project: Project
+    #: (Change, Project) -> (^(String) -> bool)?
+    def checked_at(change, project)
+      text = change.texts_at(@workspace.root, ["Steepfile"])["Steepfile"]
+      text && project.checked_under(text)
+    rescue ScriptError, StandardError => e
+      @err.puts "sigfactory: the Steepfile of #{change.commit[0, 10]} does not run now (#{e.message.lines.first&.strip}), so a file that the change takes out of the check is not compared"
+      nil
+    end
+
     # Prints each place that had a type at the commit and is untyped now, and
     # says whether the change lost one. Where the change edits the gems and
     # no code, the code is the commit's, so what is gone went with the gems:
@@ -509,8 +522,10 @@ module Sigfactory
       # Every file of the app says which classes are its own. One that only
       # the commit's Steepfile has the checker read had its types there.
       own = @workspace.code_texts.first.merge(texts).reject { |path, _| path.start_with?(*NO_APP_CODE) }
-      checked = change.steepfile(@workspace.root)&.then { project.checked_under(_1) }
-      unread = own.keys.reject { texts.key?(_1) || checked&.call(change.moves.fetch(_1, _1)) }.to_set
+      checked = checked_at(change, project)
+      apart = own.keys.reject { texts.key?(_1) || checked&.call(_1) }
+      edited = apart & change.paths.to_a
+      unread = own.slice(*apart).merge(edited.to_h { [_1, ""] }, change.texts_at(@workspace.root, edited))
       generated = Signatures.table_names(facts.models)
       pages = facts.templates.to_h { [Templates.view_class(_1.owners, facts.views), _1.owners.map { |owner| "::#{owner.delete_prefix("::")}" }] }
       untyped = facts.infer_types ? decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } : nil #: Set[[String, String]]?

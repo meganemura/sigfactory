@@ -35,9 +35,6 @@ module Sigfactory
     # Every file that differs but what sigfactory writes, by its path.
     attr_reader :paths #: Set[String]
 
-    # Each file that the change moves, by its new path, with the one it had.
-    attr_reader :moves #: Hash[String, String]
-
     # The commit the change starts from.
     attr_reader :commit #: String
 
@@ -59,7 +56,6 @@ module Sigfactory
       status = git(root, "diff", "-M", "--relative", "--name-status", "-z", "--no-ext-diff", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
       deleted = [] #: Array[String]
       names = [] #: Array[String]
-      moves = {} #: Hash[String, String]
       fields = status.split("\0")
       while (kind = fields.shift)
         path = fields.shift or raise Unknown, "incomplete git diff"
@@ -69,7 +65,6 @@ module Sigfactory
 
         destination = fields.shift or raise Unknown, "incomplete git diff"
         names << destination
-        moves[destination] = path
         added[destination] = Set.new(1..File.foreach(File.join(root, destination)).count) if !Project.ruby?(path) && Project.ruby?(destination) && File.file?(File.join(root, destination))
       end
       texts = {} #: Hash[String, String]
@@ -97,22 +92,8 @@ module Sigfactory
           source = missing[File.read(File.join(root, path), encoding: "UTF-8")]&.shift
           next unless source
 
-          moves[path] = source
           removed.delete(source)
           added.fetch(path).clear
-        end
-        # A file that moves with an edit, as git pairs two with half of their
-        # lines alike. Its lines stay new code, as git would show them.
-        left = missing.flat_map { |text, sources| sources.map { [_1, text] } }.to_h
-        pending.each do |path|
-          next if left.empty? || moves.key?(path) || !added.key?(path) || !Project.ruby?(path)
-
-          text = File.read(File.join(root, path), encoding: "UTF-8")
-          source, before = left.max_by { |_, one| alike(one, text) }
-          next unless source && before && alike(before, text) >= 0.5
-
-          moves[path] = source
-          left.delete(source)
         end
       end
       moved = Set.new #: Set[String]
@@ -127,20 +108,8 @@ module Sigfactory
       hand = git(root, "diff", "--relative", "--name-only", "--no-renames", "-z", "--no-ext-diff", base, "--", "sig", ":(exclude)sig/sigfactory") or raise Unknown, "git diff #{base} failed"
       new_hand = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", "sig", ":(exclude)sig/sigfactory") || ""
       paths = Set[*names, *untracked.split("\0"), *hand.split("\0"), *new_hand.split("\0")] #: Set[String]
-      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml, paths, moves)
+      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml, paths)
     end
-
-    # The share of the lines that two texts have in common, of the longer one.
-    # @rbs one: String
-    # @rbs other: String
-    #: (String, String) -> Float
-    def self.alike(one, other)
-      here, there = [one, other].map { |text| text.scrub.lines.map(&:strip).reject(&:empty?).tally }
-      return 0.0 if here.nil? || there.nil? || here.empty? || there.empty?
-
-      here.sum { |line, times| [times, there.fetch(line, 0)].min }.fdiv([here.values.sum, there.values.sum].max || 1)
-    end
-    private_class_method :alike
 
     # @rbs root: String
     # @rbs *command: String
@@ -213,9 +182,8 @@ module Sigfactory
     # @rbs ruby: Array[String]
     # @rbs yaml: Set[String]
     # @rbs paths: Set[String]
-    # @rbs moves: Hash[String, String]
-    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String], ?Hash[String, String]) -> void
-    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new, paths = Set.new, moves = {})
+    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
+    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new, paths = Set.new)
       @commit = commit
       @added = added
       @signatures = signatures
@@ -223,13 +191,13 @@ module Sigfactory
       @ruby = ruby
       @yaml = yaml
       @paths = paths
-      @moves = moves
     end
 
-    # The Steepfile as the commit had it.
+    # What the commit held of some files, by path.
     # @rbs root: String
-    #: (String) -> String?
-    def steepfile(root) = self.class.contents(root, commit, ["Steepfile"])["Steepfile"]
+    # @rbs paths: Array[String]
+    #: (String, Array[String]) -> Hash[String, String]
+    def texts_at(root, paths) = paths.empty? ? {} : self.class.contents(root, commit, paths)
 
     #: (String) -> bool
     def handwritten?(root) = own_signatures(root).any?

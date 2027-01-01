@@ -193,7 +193,7 @@ interface, is in the diff and does not fail the run. `void` gives no value to
 a caller, so losing it does not count. Code under `test/`, `spec/`, `features/`
 and `db/` is not compared. A method whose `def` is still there does count where
 sigfactory writes no signature for it any more, as in a file that the change
-takes out of the check.
+takes out of the check, or one with no check that the method moves to.
 
 sigfactory reads the methods of a library only where the code names them, so
 such a type can go with the last call. The run says how many went and fails

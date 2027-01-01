@@ -149,6 +149,13 @@ module Sigfactory
     # : () -> Array[String]
     def generated_signatures: () -> Array[String]
 
+    # Which files the commit's Steepfile has the checker read. It may ask for
+    # a file or a gem that the change takes away, and then nothing says so.
+    # @rbs change: Change
+    # @rbs project: Project
+    # : (Change, Project) -> (^(String) -> bool)?
+    def checked_at: (Change, Project) -> (^(String) -> bool)?
+
     # Prints each place that had a type at the commit and is untyped now, and
     # says whether the change lost one. Where the change edits the gems and
     # no code, the code is the commit's, so what is gone went with the gems:

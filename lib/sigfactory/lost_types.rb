@@ -127,9 +127,9 @@ module Sigfactory
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
     # @rbs pages: Hash[String, Array[String]] -- the controllers and mailers that render each class of pages which several share
     # @rbs library: ^(String) -> bool -- whether a library defines the class, which the app may open too
-    # @rbs unread: Set[String] -- the files of the app that no check read, before the change or after it
-    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool, ?unread: Set[String]) -> [Array[Loss], Integer, Array[Loss]]
-    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {}, library: ->(_) { false }, unread: Set.new)
+    # @rbs unread: Hash[String, String] -- the files of the app that no check read, before the change or after it, each with its text at the commit
+    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool, ?unread: Hash[String, String]) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {}, library: ->(_) { false }, unread: {})
       old = held([before.generated + before.written])
       hand = held([after.written], after.generated)
       # A line that a person wrote is the type of its place, and sigfactory
@@ -137,8 +137,18 @@ module Sigfactory
       new = held([after.generated, after.written])
       places = places(after.texts)
       # What has no signature now lost a type only where its code stands in a
-      # file that gave it one.
-      read = unread.empty? ? places : places(after.texts.reject { |path, _| unread.include?(path) })
+      # file that a check read, or where the change put it.
+      read = places(after.texts.reject { |path, _| unread.key?(path) })
+      # A checked file shows a place better than another one of its name.
+      places = Places.new(defs: places.defs.merge(read.defs), spelled: places.spelled.merge(read.spelled), variables: places.variables.merge(read.variables),
+                          readers: places.readers, classes: places.classes.merge(read.classes))
+      unread.each do |path, text|
+        now, was = [after.texts.fetch(path), text].map { places({ path => _1 }) }
+        next unless now && was
+
+        now.defs.each { |key, place| read.defs[key] ||= place unless was.defs.key?(key) }
+        now.variables.each { |key, place| read.variables[key] ||= place unless was.variables.key?(key) }
+      end
       losses = [] #: Array[Loss]
       accepted = 0
 

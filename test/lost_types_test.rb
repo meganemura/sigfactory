@@ -352,10 +352,17 @@ class LostTypesTest < Minitest::Test
   def test_a_class_of_the_app_that_no_check_reads
     texts = { "app/order.rb" => "class Order\n  attribute :note, Shout.new\nend\n" }
     before = "class ::Order\n  def note: () -> ::String\nend\n"
-    found = ->(after) { LostTypes.between(before: side({}, before), after: side(texts, after), unread: Set["app/order.rb"]).then { |losses, _, out| [losses.map { [_1.name, _1.path] }, out] } }
+    at = "class Order\n  def note = 1\nend\n"
+    found = ->(after) { LostTypes.between(before: side({}, before), after: side(texts, after), unread: { "app/order.rb" => at }).then { |losses, _, out| [losses.map { [_1.name, _1.path] }, out] } }
     assert_equal [[["note", "app/order.rb"]], []], found.call(before.sub("::String", "untyped"))
     texts["app/order.rb"] = "class Order\n  def note = 1\nend\n"
     assert_equal [[], []], found.call("class ::Order\nend\n")
+    # The change moves the def there.
+    at = "class Order\nend\n"
+    assert_equal [[["note", "app/order.rb"]], []], found.call("class ::Order\nend\n")
+    # A checked file with the name shows the place.
+    texts["lib/order.rb"] = "class Order\n\n  def note = JSON.parse(\"1\")\nend\n"
+    assert_equal [[["note", "lib/order.rb"]], []], found.call(before.sub("::String", "untyped"))
   end
 
   # Each def becomes one of another form, or the class does.
@@ -397,12 +404,29 @@ class LostTypesTest < Minitest::Test
     end
   end
 
+  def test_a_steepfile_that_does_not_run_any_more
+    project("lib/shelf.rb" => "class Shelf\n  def name = \"shop\"\nend\n", "steep/level.rb" => "LEVEL = 1\n", "Steepfile" => "require_relative \"steep/level\"\ntarget :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n") do |root, write|
+      write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+      File.delete(File.join(root, "steep/level.rb"))
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 0, code, out + err
+      assert_includes err, "does not run now"
+    end
+  end
+
   # A file that no check ever read had no type to lose.
   def test_a_file_that_was_never_checked
     project("lib/shelf.rb" => "class Shelf\n  def name = \"shop\"\n  def size = 1\nend\n", "bench/shelf.rb" => "class Shelf\n  def name = \"bench\"\nend\n") do |root, write|
       write.call("lib/shelf.rb", "class Shelf\n  def size = 1\nend\n")
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 0, code, out + err
+      # The change moves the method there.
+      write.call("bench/shelf.rb", "class Shelf\n  def name = \"bench\"\n  def size = 1\nend\n")
+      write.call("lib/shelf.rb", "class Shelf\n  def name = \"shop\"\nend\n")
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 1, code, out + err
+      assert_includes out, "bench/shelf.rb:3: the result of Shelf#size was `Integer` and is untyped"
+      refute_includes out, "Shelf#name was"
     end
   end
 
