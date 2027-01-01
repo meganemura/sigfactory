@@ -49,6 +49,8 @@ module Sigfactory
 
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
+    # @rbs @keys: ^() -> bool
+    # @rbs @calls: ^(String) -> Array[Parameters::Call]
     # @rbs @ids: ^() -> bool
     # @rbs @programs: Hash[String, Prism::Node]
     # @rbs @writers: Hash[String, Array[String]]?
@@ -59,26 +61,66 @@ module Sigfactory
     # and none names a `primary_key`, but for the schema and the migrations,
     # since a model or an association may take another one later. The boot ran
     # an `attribute :id` in the body of a class, which types the key.
+    # A search by a checked foreign key already knows the key from boot.
+    # A literal setting in the model body has run by then. An accessor
+    # on an unrelated class that inherits directly from Object cannot
+    # change the id of a record.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> bool
-    def self.plain_ids?(texts)
-      return false if texts.any? { |path, text| !path.start_with?("db/") && text.include?("primary_key") }
+    # @rbs facts: Facts?
+    #: (Hash[String, String], ?facts: Facts?) -> bool
+    def self.plain_ids?(texts, facts: nil)
+      texts.each do |path, text|
+        next if path.start_with?("db/") || !text.include?("primary_key")
+        return false unless facts && settled_key?(text, facts)
+      end
 
       Redefined.definitions(texts).none? do |one|
+        owners = one.owners
+        if facts && owners && owners.any? && one.settled && one.label == "attr_accessor"
+          next false if owners.all? do |owner|
+            space = facts.namespace(owner)
+            space && space.kind == "class" && space.superclass.nil? && !facts.model(owner)
+          end
+        end
         next false if one.label == "attribute" && one.settled
 
         %w[id respond_to?].any? { ClosedWorld.gives?(one, _1) } || (one.names.nil? && Redefined::NAMED_DEFINERS.include?(one.label.to_sym))
       end
     end
 
+    # @rbs text: String
+    # @rbs facts: Facts
+    #: (String, Facts) -> bool
+    def self.settled_key?(text, facts)
+      return false unless text.scan("primary_key").one?
+
+      Trees.parse(text).value.statements.body.any? do |node|
+        next false unless node.is_a?(Prism::ClassNode) && (model = facts.model(node.constant_path.slice))
+        body = node.body
+        next false unless body.is_a?(Prism::StatementsNode)
+
+        body.body.any? do |call|
+          next false unless call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::SelfNode) && call.name == :primary_key=
+
+          value = call.arguments&.arguments&.first
+          (value.is_a?(Prism::StringNode) || value.is_a?(Prism::SymbolNode)) && value.unescaped == model.primary_key
+        end
+      end
+    end
+    private_class_method :settled_key?
+
     # text gives the text of a file by its path from the root, and ids says
     # whether `id` of each record is the value of its key, as Rails makes it.
     # @rbs facts: Facts
+    # @rbs keys: ^() -> bool
+    # @rbs calls: ^(String) -> Array[Parameters::Call]
     # @rbs ids: ^() -> bool
     # @rbs &text: (String) -> String?
-    #: (Facts, ?ids: ^() -> bool) { (String) -> String? } -> void
-    def initialize(facts, ids: -> { false }, &text)
+    #: (Facts, ?keys: ^() -> bool, ?calls: ^(String) -> Array[Parameters::Call], ?ids: ^() -> bool) { (String) -> String? } -> void
+    def initialize(facts, keys: -> { false }, calls: ->(_path) { [] }, ids: -> { false }, &text)
       @facts = facts
+      @keys = keys
+      @calls = calls
       @ids = ids
       @text = text
       @programs = {}
@@ -319,7 +361,44 @@ module Sigfactory
       accepted = taken[key.unescaped.to_s]
       return unless argument && accepted
 
+      return :wide if association_id?(diagnostic, call, key.unescaped, pair.value, argument)
+
       kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s, ASKING.include?(call.method)))
+    end
+
+    # In a search Rails accepts the associated record's key in its place.
+    # Keep a number alone, an id from another table and every assignment.
+    # Calls give the receiver type by line, so two reads on one line leave
+    # the finding in place.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # @rbs name: String
+    # @rbs value: Prism::Node
+    # @rbs argument: Argument
+    #: (Diagnostic, Call, String, Prism::Node, Argument) -> bool
+    def association_id?(diagnostic, call, name, value, argument)
+      return false unless %w[find_by find_by! where].include?(call.method)
+      return false unless value.is_a?(Prism::CallNode) && value.receiver.is_a?(Prism::LocalVariableReadNode) && value.name == :id && !value.arguments && !value.block && !value.safe_navigation?
+
+      model, = Diagnosis.receiver_of(call.receiver, @facts)
+      return false unless model && Signatures.queried(model).none? { _1.name == name }
+      return false unless call.arguments.one? { _1.keyword == name }
+
+      association = model.associations.find { _1.name == name }
+      return false unless association && association.macro == "belongs_to" && association.keyed && !association.polymorphic && !association.scoped
+      return false unless (other = association.model) && (target = @facts.model(other)) && target.primary_key == "id"
+      return false if Signatures.own_names(@facts, target).include?("id")
+
+      # The database checks the stored values. A type on the foreign key
+      # can still reject this record's id before the query reaches it.
+      key = association.foreign_key
+      return false unless key.is_a?(String) && (column = model.attributes.find { _1.name == key })
+      return false unless (writes = column.writes) && Diagnosis.members(writes).include?(argument.type)
+      return false unless column.reads == argument.type && target.attributes.find { _1.name == "id" }&.reads == argument.type
+
+      reads = @calls.call(diagnostic.path).select { _1.line == value.location.start_line && _1.name == "id" }
+      read = reads.first
+      reads.one? && !read.nil? && read.kind == "typed" && read.receiver_type == "::#{other}" && read.reached == ["::#{other}#id"] && read.gives == argument.type && @keys.call
     end
 
     # The model whose id each column of the model holds.

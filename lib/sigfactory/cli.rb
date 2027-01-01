@@ -3493,7 +3493,7 @@ module Sigfactory
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      wide = WideArguments.new(facts, ids: -> { WideArguments.plain_ids?(@workspace.other_texts([])) }) { text_of(_1) }
+      wide = WideArguments.new(facts, keys: -> { WideArguments.plain_ids?(@workspace.other_texts([]), facts:) }, calls: ->(path) { project.calls([path]) }, ids: -> { WideArguments.plain_ids?(@workspace.other_texts([])) }) { text_of(_1) }
       # A Steepfile may ask for the checker's own word on these: that one stays.
       hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)

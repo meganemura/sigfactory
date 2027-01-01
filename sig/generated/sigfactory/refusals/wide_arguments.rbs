@@ -46,6 +46,10 @@ module Sigfactory
 
     @ids: ^() -> bool
 
+    @calls: ^(String) -> Array[Parameters::Call]
+
+    @keys: ^() -> bool
+
     @text: ^(String) -> String?
 
     @facts: Facts
@@ -55,17 +59,29 @@ module Sigfactory
     # and none names a `primary_key`, but for the schema and the migrations,
     # since a model or an association may take another one later. The boot ran
     # an `attribute :id` in the body of a class, which types the key.
+    # A search by a checked foreign key already knows the key from boot.
+    # A literal setting in the model body has run by then. An accessor
+    # on an unrelated class that inherits directly from Object cannot
+    # change the id of a record.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> bool
-    def self.plain_ids?: (Hash[String, String]) -> bool
+    # @rbs facts: Facts?
+    # : (Hash[String, String], ?facts: Facts?) -> bool
+    def self.plain_ids?: (Hash[String, String], ?facts: Facts?) -> bool
+
+    # @rbs text: String
+    # @rbs facts: Facts
+    # : (String, Facts) -> bool
+    def self.settled_key?: (String, Facts) -> bool
 
     # text gives the text of a file by its path from the root, and ids says
     # whether `id` of each record is the value of its key, as Rails makes it.
     # @rbs facts: Facts
+    # @rbs keys: ^() -> bool
+    # @rbs calls: ^(String) -> Array[Parameters::Call]
     # @rbs ids: ^() -> bool
     # @rbs &text: (String) -> String?
-    # : (Facts, ?ids: ^() -> bool) { (String) -> String? } -> void
-    def initialize: (Facts, ?ids: ^() -> bool) { (String) -> String? } -> void
+    # : (Facts, ?keys: ^() -> bool, ?calls: ^(String) -> Array[Parameters::Call], ?ids: ^() -> bool) { (String) -> String? } -> void
+    def initialize: (Facts, ?keys: ^() -> bool, ?calls: ^(String) -> Array[Parameters::Call], ?ids: ^() -> bool) { (String) -> String? } -> void
 
     # The diagnostic with the call as it stands without the arguments that
     # are only wide, or nil where nothing else is wrong with it.
@@ -178,6 +194,18 @@ module Sigfactory
     # @rbs path: Array[Prism::Node]
     # : (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
     def pair: (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
+
+    # In a search Rails accepts the associated record's key in its place.
+    # Keep a number alone, an id from another table and every assignment.
+    # Calls give the receiver type by line, so two reads on one line leave
+    # the finding in place.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: Call
+    # @rbs name: String
+    # @rbs value: Prism::Node
+    # @rbs argument: Argument
+    # : (Diagnostic, Call, String, Prism::Node, Argument) -> bool
+    def association_id?: (Diagnostic, Call, String, Prism::Node, Argument) -> bool
 
     # The model whose id each column of the model holds.
     # @rbs model: Facts::Model

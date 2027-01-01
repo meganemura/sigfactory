@@ -93,6 +93,15 @@ class WideArgumentsTest < Minitest::Test
 
   # Rails reads the id of each record in a list.
   RECORDS = {
+    "saved = Order.first!; LineItem.find_by(order: saved.id)" => nil,
+    "saved = Customer.first!; LineItem.find_by(order: saved.id)" => "LineItem.order takes",
+    "Order.find_by(customer: 4)" => "Order.customer takes",
+    "saved = Order.first!; LineItem.where(order: saved.id)" => nil,
+    "saved = Order.first!; LineItem.find_by!(order: saved.id)" => nil,
+    "saved = Order.first!; LineItem.find_by(order: saved.id, sku: saved.id)" => "Cannot find compatible overloading",
+    "saved = Order.first!; LineItem.new(order: saved.id)" => "LineItem.order takes",
+    "saved = Order.first!; LineItem.find_by(order: saved.id, skk: 3)" => "LineItem has no column skk.",
+    "saved = Order.first!; LineItem.find_by(order: saved.id, sku: 5)" => "LineItem.sku takes",
     "Order.where(id: [Order.first!, Order.last!])" => nil,
     "first = Order.first!; Order.where(id: [first], note: text)" => nil,
     "Order.where(customer_id: [Customer.first!, Vip.new])" => nil,
@@ -171,6 +180,27 @@ class WideArgumentsTest < Minitest::Test
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/letter.rb")
       assert_equal [["6", "Letter.note takes String, not Integer."], ["7", "Letter has no column mmo."]], out.scan(/^app\S+?:(\d+):\d+: \[error\] (Letter[^(]+?\.)(?: \(|$)/), out + err
+    end
+  end
+
+  def test_a_foreign_key_can_serialize_a_different_id
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      model = File.join(dir, "app/models/line_item.rb")
+      File.write(model, File.read(model).sub("Order::Id.type", "Customer::Id.type"))
+      File.write(File.join(dir, "app/models/look.rb"), <<~RUBY)
+        class Look
+          def self.call
+            saved = Order.first!
+            LineItem.where(order: saved.id)
+            LineItem.find_by(order: saved.id)
+            LineItem.find_by!(order: saved.id)
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal [4, 5, 6], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }.sort, out + err
     end
   end
 
