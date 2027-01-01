@@ -89,7 +89,24 @@ module Sigfactory
       case node
       when Prism::LocalVariableReadNode then held.include?(node.name)
       when Prism::CallNode
-        reads.include?(node.name.to_s) || (%i[first last [] fetch itself].include?(node.name) && exposes?(node.receiver, reads, held))
+        return true if reads.include?(node.name.to_s)
+
+        column = reads.fetch(0)
+        if %i[[] fetch read_attribute _read_attribute pick].include?(node.name)
+          return true if key?(node.arguments&.arguments&.first, column)
+        end
+        return false unless %i[first last [] fetch at itself].include?(node.name)
+
+        source = node.receiver
+        # A slice of the label is a copy. A slot of a change pair can
+        # still be the string that the record holds.
+        return false if source.is_a?(Prism::CallNode) && source.name.to_s == column && node.name != :itself
+
+        # Changing the array itself does not change a string inside it.
+        if source.is_a?(Prism::CallNode) && source.name == :pluck && node.name != :itself
+          return key?(source.arguments&.arguments&.first, column)
+        end
+        exposes?(source, reads, held)
       else false
       end
     end

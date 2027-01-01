@@ -24,11 +24,23 @@ class MutableEnumsTest < Minitest::Test
     end
   end
 
+  def test_each_indirect_reader_can_expose_the_string_on_its_own
+    ['row[:status]', 'row.read_attribute(:status)', 'row.attributes["status"]',
+     'row.status_change.at(1)', 'rows.pick(:status)', 'rows.pluck(:status).first'].each do |read|
+      assert_equal({ "mutable enum status" => "report.rb" }, changed("#{read}.replace(\"other\")"), read)
+    end
+    assert_empty changed("rows.pluck(:status).clear")
+  end
+
   def test_a_local_in_another_method_is_a_different_string
     assert_empty changed("def a(row); value = row.status; end; def b(value); value.clear; end")
   end
 
   def test_copying_and_reading_do_not_change_the_enum
+    %w[row.status[0] row.status[0,2] row.status.first row.status.last].each do |slice|
+      assert_empty changed("#{slice}.clear"), slice
+    end
+    assert_equal({ "mutable enum status" => "report.rb" }, changed("row.status.itself.clear"))
     assert_empty changed('name = +"paid"; log(status: name); name.clear')
     ['row.status&.dup&.clear', 'row.status = "paid"', 'other.clear; row.status', 'row.status&.upcase'].each do |source|
       assert_empty changed(source), source
