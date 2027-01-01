@@ -1,0 +1,63 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/string_exclusion: String#exclude?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/exclude.rb",
+          "key": "String#exclude?@0",
+          "bodies": [
+            "d27f9a5a065591cca131595214eb8bc0ffe19c09bef80cb406f7a444f4f9f8df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "exclude?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/exclude.rb",
+          "shape": "(untyped string)",
+          "type": "(untyped string) ?{ (untyped) -> untyped } -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "string_inclusion",
+          "answered_by": null,
+          "by": [
+            "String#exclude?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#include?",
+            "TrueClass#!",
+            "FalseClass#!"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

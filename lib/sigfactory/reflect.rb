@@ -1398,6 +1398,7 @@ def self.check_scripts = @check_scripts
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
+      "string_inclusion" => [], #: Array[String]
       "current_instance_keys" => [], #: Array[String]
       "transliterated_strings" => [], #: Array[String]
       "plain_lists" => [], #: Array[String]
@@ -1817,6 +1818,7 @@ def self.check_scripts = @check_scripts
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.
       "plain_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? } },
+      "string_inclusion" => -> { LibraryTexts.gate { LibraryTexts.answered_by?(String, :include?, [String]) } },
       "transliterated_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? && LibraryTexts.transliterated? } },
       "plain_lists" => -> { LibraryTexts.gate { LibraryTexts.lists? } },
       "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
