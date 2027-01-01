@@ -70,11 +70,11 @@ class RequestCallsTest < Minitest::Test
       RUBY
       FileUtils.mkdir_p(File.join(dir, "app/controllers/concerns"))
       File.write(File.join(dir, "app/controllers/concerns/sized.rb"), "module Sized\n  def size? = params[:size].is_a?(String)\nend\n")
-      File.write(File.join(dir, "app/models/hamper.rb"), "class Hamper\n  attr_reader :params\n  def page = params[:page].to_i\nend\n")
+      File.write(File.join(dir, "app/models/hamper.rb"), "class Hamper\n  def page(params) = params[:page].to_i\nend\n")
       File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  get \"shelves/:code\", to: \"shelves#show\"\nend\n")
       status, out, err = Shop.sigfactory(dir, "check", "app/controllers/shelves_controller.rb", "app/models/hamper.rb")
       assert_equal 1, status, err
-      assert_equal ["3:33 params[:page]", "3:55 params[:q]"], out.scan(/shelves_controller\.rb:(\d+:\d+).*?(params\[:\w+\]) is an Array/).map { _1.join(" ") }
+      assert_equal ["3:33 params[:page]", "3:51 params[:q]"], out.scan(/shelves_controller\.rb:(\d+:\d+).*?(params\[:\w+\]) is an Array/).map { _1.join(" ") }
       refute_match(/hamper/, out)
 
       File.write(File.join(dir, "config/initializers/values.rb"), "class Array\n  def to_i = first.to_i\nend\n")

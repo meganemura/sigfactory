@@ -3518,6 +3518,29 @@ module Sigfactory
     # : (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [Hash[String, Hash[[Integer, String], RequestValues::Handed]], Hash[String, String], Set[[Symbol, String]]]
     def request_values: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> [ Hash[String, Hash[[ Integer, String ], RequestValues::Handed]], Hash[String, String], Set[[ Symbol, String ]] ]
 
+    # Whether Rails reads a request in this app as the contract on what a
+    # request holds says.
+    # @rbs facts: Facts
+    # : (Facts) -> bool
+    def request_read?: (Facts) -> bool
+
+    # Each of some keys that may hold a value of another class than a request
+    # gives, with why; nil where that is so of every key.
+    # @rbs keys: Set[String]
+    # @rbs pages: Hash[String, String]
+    # @rbs every_text: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Set[String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]?
+    def request_closed: (Set[String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]?
+
+    # The calls of a String's method on a value of a request that may be an
+    # Array (RequestCalls).
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs calls: Array[Parameters::Call]
+    # : (Hash[String, String], Facts, Array[Parameters::Call]) -> Array[RequestCalls::Found]
+    def request_calls: (Hash[String, String], Facts, Array[Parameters::Call]) -> Array[RequestCalls::Found]
+
     # The calls with the type of what they hand on from the parameters of a
     # request, where the checker read `params` there as Parameters.
     # @rbs reached: Array[Parameters::Call]
