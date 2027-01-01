@@ -2119,8 +2119,16 @@ module Sigfactory
           next unless entry.kind == "argument" && entry.type.start_with?("::")
 
           type = RBS::Parser.parse_type(entry.type, require_eof: true)
-          if type.is_a?(RBS::Types::Alias) && type.args.empty?
-            type = signatures.latest_builder.expand_alias2(type.name, [])
+          seen = Set.new #: Set[RBS::TypeName]
+          loop do
+            current = type
+            break unless current.is_a?(RBS::Types::Alias) && current.args.empty? && seen.add?(current.name)
+
+            env = signatures.latest_builder.env
+            decl = env.type_alias_decls[env.normalize_type_name(current.name)]&.decl
+            break unless decl && decl.type_params.empty?
+
+            type = decl.type
           end
           next unless type.is_a?(RBS::Types::Interface) && type.args.empty?
 
