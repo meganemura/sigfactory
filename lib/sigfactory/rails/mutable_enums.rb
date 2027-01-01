@@ -38,20 +38,34 @@ module Sigfactory
           next if body.body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
 
           defs = body.body.filter_map { _1 if _1.is_a?(Prism::DefNode) && !_1.receiver }
+          readers = body.body.filter_map do |entry|
+            entry if entry.is_a?(Prism::CallNode) && entry.name == :attr_reader && !entry.receiver && !entry.block
+          end
+          fields = {} #: Hash[Symbol, Symbol]
+          readers.each do |reader|
+            reader.arguments&.arguments&.each do |arg|
+              next unless arg.is_a?(Prism::SymbolNode) && defs.none? { _1.name == arg.unescaped.to_sym }
+
+              fields[arg.unescaped.to_sym] = :"@#{arg.unescaped}"
+            end
+          end
           fresh = defs.group_by(&:name).filter_map do |name, methods|
             statements = methods.first&.body
             next unless methods.one? && statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
             result = statements.body.first
             next name if own_string?(result)
-            next unless result.is_a?(Prism::InstanceVariableReadNode) && body.body.size == defs.size
+            fields[name] = result.name if result.is_a?(Prism::InstanceVariableReadNode) && readers.empty?
+            nil
+          end
+          fields.each do |name, field|
+            next unless body.body.size == defs.size + readers.size
             next if texts.any? { |file, contents| file != path && contents.include?(owner.name.to_s) }
             next if texts.values.any? { _1.include?("instance_variable_set") || _1.include?("instance_eval") }
 
             # A plain helper may store its own string in the constructor.
             # Any other write, including a destructuring target, can
             # instead install a label borrowed from a record.
-            field = result.name
             next unless all.one? { _1.is_a?(Prism::ClassNode) && _1.name == owner.name }
             writes = Trees.nodes(owner).select do |node|
               (node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableTargetNode) ||
@@ -61,7 +75,7 @@ module Sigfactory
             write = writes.first
             next unless writes.one? && write.is_a?(Prism::InstanceVariableWriteNode) && own_string?(write.value)
 
-            name if defs.any? { _1.name == :initialize && _1.body.is_a?(Prism::StatementsNode) && _1.body.body.first.equal?(write) }
+            fresh << name if defs.any? { _1.name == :initialize && _1.body.is_a?(Prism::StatementsNode) && _1.body.body.first.equal?(write) }
           end
           next unless fresh.any? { names.include?(_1.to_s) }
 
@@ -359,7 +373,12 @@ module Sigfactory
     #: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
     def self.collect(nodes, names, path, found)
       calls = nodes.filter_map { _1 if _1.is_a?(Prism::CallNode) }
-      writes = calls.select { mutation?(_1.name) }
+      writes = calls.select do |call|
+        next false unless mutation?(call.name)
+
+        receiver = call.receiver
+        !receiver.is_a?(Prism::LocalVariableReadNode) || !separate_string?(call, receiver.name, nodes)
+      end
       return if writes.empty?
 
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }

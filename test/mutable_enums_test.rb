@@ -82,10 +82,29 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, check.call('x.clear; x = +"paid"').size
   end
 
+  def test_only_a_mutation_of_the_original_local_changes_a_label
+    code = 'def label; s = Order.first!.status; s = +"waiting"; s.clear; end'
+    assert_empty changed(code)
+    assert_empty changed(code.sub('s = +"waiting"; s.clear', '[+"waiting"].each { |s| s.clear }'))
+    assert_equal 1, changed(code.sub('s = +"waiting";', 's = +"waiting" if ok;')).size
+    assert_equal 1, changed(code.sub('s = +"waiting";', 's = order.status;')).size
+    assert_equal 1, changed(code.sub('s = +"waiting"; s.clear', 't = s; s = +"waiting"; t.clear')).size
+  end
+
   def test_negation_is_not_a_mutation
     assert_empty changed("!Order.first!.status")
     assert_empty changed("not Order.first!.status")
     assert_equal 1, changed("Order.first!.status.upcase!").size
+  end
+
+  def test_a_helper_reader_can_expose_a_private_string
+    code = 'class Banner; attr_reader :status; def initialize; @status = +"busy"; end; def reset = status.clear; end'
+    assert_empty changed(code)
+    assert_equal 1, changed(code.sub('+"busy"', "Order.first!.status")).size
+    assert_equal 1, changed(code.sub("attr_reader", "attr_accessor")).size
+    assert_equal 1, changed(code.sub("def reset", "def status = Order.first!.status; def reset")).size
+    assert_equal 1, changed(code.sub("def reset", "def install(row); @status = row.status; end; def reset")).size
+    assert_equal 1, changed(code + "; class Child < Banner; def status = Order.first!.status; end").size
   end
 
   def test_a_helper_can_store_its_own_string
