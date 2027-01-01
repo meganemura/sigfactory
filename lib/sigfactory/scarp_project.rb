@@ -1484,6 +1484,9 @@ module Sigfactory
       # that enter the digest, after adding any explicit edits below.
       files = [] #: Array[String]
       Dir.glob("**/*", base: @root, sort: false) do |path|
+        # The glob skips the contents of directory links that scarp
+        # follows. A previous report could miss an edit below a link.
+        @inference_reports = nil if @inference_reports && File.symlink?(File.join(@root, path))
         files << path if path.end_with?(".rb") || RakeFiles.file?(path)
       end
       # A temporary project can link entire source directories. Globs skip

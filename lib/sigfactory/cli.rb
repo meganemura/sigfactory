@@ -581,11 +581,11 @@ module Sigfactory
       # Inference can return to earlier signatures. Restore the annotations
       # as usual and let each reader match the complete inputs it sees.
       project.inference_reports = {} if project.is_a?(ScarpProject)
-      plain_reports = {} #: ScarpProject::reports
       done = @workspace.settle(answering, facts, declared, sources, settled: settled, guards:, judged:) do |tried, plain, hints|
         say = lambda do
-          reader = plain_project ||= by_itself(facts)
-          reader.inference_reports = plain_reports if reader.is_a?(ScarpProject)
+          reader = plain_project ||= by_itself(facts).tap do |plain_reader|
+            plain_reader.inference_reports = {} if plain_reader.is_a?(ScarpProject)
+          end
           reader.reread
           reader.diagnostics(every: true, hints: hints || false).map(&:first)
         end #: ^() -> Array[Diagnostic]

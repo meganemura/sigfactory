@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
   require "test_helper"
+  require_relative "probes/linked-inputs/diagnostics"
   require "sigfactory/doubts/reassigned"
 
   # Project#results and Project#assignments answer with the types the checker
@@ -52,6 +53,27 @@
         project.reread
         assert_equal ["::Symbol"], project.results.map(&:body)
         assert_equal 3, runs.size
+      end
+    end
+
+    def test_an_edit_in_a_linked_directory_still_counts_when_other_signatures_revert
+      %w[app sig].each do |name|
+        Dir.mktmpdir do |dir|
+          Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n")
+          FileUtils.mkdir_p(File.join(dir, name))
+          other = File.join(dir, "elsewhere")
+          Dir.mkdir(other)
+          File.symlink(other, File.join(dir, name, "extra"))
+          project = Sigfactory::ScarpProject.new(dir)
+          project.inference_reports = {}
+          LinkedInputs.write(dir, *(name == "app" ? %w[Integer abs] : %w[String upcase]), 1)
+          assert_empty project.diagnostics(every: true)
+          [2, 1].each do |tag|
+            LinkedInputs.write(dir, "Integer", "upcase", tag)
+            project.reread
+            assert_equal ["Ruby::NoMethod"], project.diagnostics(every: true).map { |row, _| row.id }, name
+          end
+        end
       end
     end
 
