@@ -219,4 +219,25 @@ class LostTypesTest < Minitest::Test
       refute_includes own, "Store#older"
     end
   end
+
+  # A booted app, whose models the facts hold.
+  def test_a_rails_app_fails_where_a_type_is_gone
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      tally = File.join(dir, "app/services/tally.rb")
+      File.write(tally, "class Tally\n  def size = [1, 2].size\nend\n")
+      code, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, code, err
+      git(dir, "init", "-q")
+      git(dir, "add", "-A")
+      git(dir, "commit", "-qm", "base")
+      File.write(tally, "class Tally\n  def size = JSON.parse(\"2\")\nend\n")
+      code, out, err = Shop.sigfactory(dir, "rbs", "--since", "HEAD")
+      assert_equal 1, code, out + err
+      assert_includes out, "- app/services/tally.rb:2: the result of Tally#size was `Integer` and is untyped\n"
+      assert_includes err, "sigfactory: 1 place lost the type"
+    end
+  end
 end

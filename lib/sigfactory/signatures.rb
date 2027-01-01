@@ -371,6 +371,12 @@ module Sigfactory
     def self.attribute_names(model) = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
     private_class_method :attribute_names
 
+    # The names that the tables give the class of each model: what its
+    # columns and associations are called, each with no def in the app.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> Hash[String, Array[String]]
+    def self.table_names(models) = models.to_h { |model| ["::#{model.name}", attribute_names(model) + model.associations.map(&:name)] }
+
     # The key, among what the app's files write, of a column or an
     # association that code run after the boot may give another type.
     CHANGED = "changed " #: String

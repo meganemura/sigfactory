@@ -513,7 +513,7 @@ module Sigfactory
     #: (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
     def losses_since(change, facts, texts, signatures, rows, decisions)
       own = texts.reject { |path, _| path.start_with?(*NO_APP_CODE) }
-      generated = facts.models.to_h { |model| ["::#{model.name}", [*Signatures.attribute_names(model), *model.associations.map(&:name)]] }
+      generated = Signatures.table_names(facts.models)
       untyped = decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } #: Set[[String, String]]
       before = LostTypes::Side.new(texts: change.ruby_before(own), generated: change.signatures, written: change.handwritten(@workspace.root))
       after = LostTypes::Side.new(texts: own, generated: signatures, written: signature_texts.values)
