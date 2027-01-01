@@ -738,6 +738,23 @@ class DefinitionsTest < Minitest::Test
     assert_equal [{ name: "DefinitionsProbe::HeaderMap", kind: "singleton" }], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
   end
 
+  def test_an_inherited_constructor_must_be_public
+    script = <<~'RUBY'
+      require "sigfactory/definitions"
+      class HeaderMap < Hash
+        def self.method_missing(name, *args)
+          name == :new ? {} : super
+        end
+      end
+      Hash.private_class_method :new
+      asked = [{ "owner" => "HeaderMap::<<self", "name" => "new", "answered_by" => "Class" }]
+      puts Sigfactory::Definitions.typed(asked, Dir.pwd).first.fetch(:state)
+    RUBY
+    said, status = Open3.capture2(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert_predicate status, :success?
+    assert_equal "absent", said.strip
+  end
+
   # The singleton of a class or module is named by it, so the signatures
   # can say whether that one declares the method itself.
   def test_the_singleton_of_a_class_is_named_by_the_class
