@@ -6410,9 +6410,9 @@ module Sigfactory
       # A def on a module does not prove that the receiver includes it.
       # An edge written only in RBS can hide a forward to another method.
       declared.claims.relations.each do |relation|
-        next unless (mixed = relation.name)
+        next unless (declared_ancestor = relation.name)
 
-        parameter_defs["::#{mixed.delete_prefix("::")}"] = Set.new
+        parameter_defs["::#{declared_ancestor.delete_prefix("::")}"] = Set.new
       end
       definitions = Redefined.definitions(whole)
       changed_methods = Interfaces.replaced(definitions, whole, held_names)
