@@ -9634,7 +9634,10 @@ module Sigfactory
         given = lines.filter_map { _1[DECLARED, 1] }.to_set
         @skeleton.self_results(@model.name).each do |raw, kind|
           name = Signatures.method_name(raw)
-          kind = "() -> #{equality}" if predicates.include?(raw) && record.include?("def #{name}: () -> bool")
+          if predicates.include?(raw) &&
+             (record.include?("def #{name}: () -> bool") || record.include?("def #{name}: () -> #{equality}"))
+            kind = "() -> #{equality}"
+          end
           if kind.is_a?(String)
             lines << "def #{name}: #{kind}" if !@unsaved.key?(raw) && given.add?(name)
             next written << name
@@ -10079,12 +10082,15 @@ module Sigfactory
           names = enum.values.map { Signatures.enum_method(enum, _1) }.uniq
           methods = [define(enum.plural, ["() -> #{@skeleton.applied(MAPPING, ["::String", "untyped"])}"], singleton: true)]
           if enum.instance_methods
-            # The bang method is update! of the column, which gives nil
-            # when a callback raises ActiveRecord::Rollback: the
-            # transaction takes the raise, and the record is not saved.
-            # An object supplied as the default can implement equality
-            # with a result other than true or false.
-            result = @model.untyped.any? { _1.subject == "enum default #{enum.attribute}" } ? "untyped" : "bool"
+            # An application reader can return a relation, whose equality
+            # can return nil. Keep the result of equality when known.
+            custom = ["#{enum.attribute}_for_database", "attribute_for_database"].any? do |reader|
+              @model.replaced.key?(reader) || @skeleton.defines?(false, reader)
+            end
+            result = custom ? (@skeleton.equality || "untyped") : "bool"
+            # A default object can implement equality with a non-boolean result.
+            result = "untyped" if @model.untyped.any? { _1.subject == "enum default #{enum.attribute}" }
+            # The bang method uses update!, which can give nil on rollback.
             methods += names.flat_map { [define("#{_1}?", ["() -> #{result}"]), define("#{_1}!", ["() -> true?"])] }
           end
           methods

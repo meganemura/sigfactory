@@ -195,6 +195,10 @@ class RenamableTest < Minitest::Test
     counts = Renamable.count([*allowed, refused])
 
     assert_equal [6, 2, 1, 2, 1, 3], counts.values_at("asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "refused", "free_renamable")
+    assert_equal [1, 1], counts.values_at("free_renamable_without_assumptions", "free_renamable_with_runtime_names")
+    mixed = Renamable::Answer.new("::Shop#mixed", true, [], [other, run_time, run_time], {})
+    conditional = Renamable::Answer.new("::Shop#conditional", true, [], [gems, run_time], {})
+    assert_equal [0, 1], Renamable.count([mixed, conditional]).values_at("free_renamable_without_assumptions", "free_renamable_with_runtime_names")
     assert_equal 1, Renamable.free_refusals([refused], counts).fetch("groups").size
   end
 
