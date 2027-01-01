@@ -229,6 +229,18 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_the_application_can_replace_singleton_class
+    setup = <<~'RUBY'
+      class Box
+        def singleton_class = Integer
+      end
+      Box.new.singleton_class.include Enumerable
+      Integer.alias_method :each, :times
+    RUBY
+    out = checked("lib/mix.rb" => setup, "lib/use.rb" => LOCAL.sub("upcase", "sum"))
+    refute_includes out, "lib/use.rb:3:", out
+  end
+
   private
 
   def checked(files)

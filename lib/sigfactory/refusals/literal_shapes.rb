@@ -401,7 +401,7 @@ module Sigfactory
         # A callback can change even a local between two statements.
         scope = scope_of(@program, write.location.start_line)
         next unless local.depth.zero? && nodes(scope).one? { FilteredLists.gives?(_1, local.name) }
-        next if @uncertain.call
+        next if @defines.call("singleton_class") || @uncertain.call
 
         @kept << [message.start_line, message.start_character_column]
       end
