@@ -24,6 +24,7 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [28 — Why did one delegate suppress column readers?](2026-12/28.md)
 - [December](2026-12/) · [29 — What can templates and enum history tell us?](2026-12/29.md)
 - [December](2026-12/) · [30 — What did the checker, tests, and boot establish?](2026-12/30.md)
+- [December](2026-12/) · [31 — What can a successful call hide?](2026-12/31.md)
 
 ## How to add an entry
 
