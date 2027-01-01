@@ -101,7 +101,8 @@ class MutableEnumsTest < Minitest::Test
   end
 
   def test_each_indirect_reader_can_expose_the_string_on_its_own
-    %w[row.status.to_s row.status.to_str (+row.status) String(row.status) Kernel.String(row.status)].each do |read|
+    %w[row.status.to_s row.status.to_str (+row.status) String(row.status) Kernel.String(row.status)
+       String.try_convert(row.status) ::String.try_convert(row.status)].each do |read|
       assert_equal 1, changed("#{read}.clear").size
       assert_empty changed("#{read}.dup.clear")
     end

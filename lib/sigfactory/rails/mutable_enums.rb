@@ -183,7 +183,9 @@ module Sigfactory
         return depth == 1 if reads.include?(node.name.to_s)
 
         args = node.arguments&.arguments || []
-        if node.name == :String && args.one? && (!node.receiver || %w[Kernel ::Kernel].include?(node.receiver.slice))
+        conversion = node.name == :String && (!node.receiver || %w[Kernel ::Kernel].include?(node.receiver.slice))
+        conversion ||= node.name == :try_convert && %w[String ::String].include?(node.receiver&.slice.to_s)
+        if conversion && args.one?
           return depth.zero? && exposes?(args.first, reads, held, hashes, 0)
         end
         return depth == 1 if node.name == :values_at && args.any? { key?(_1, column) }
