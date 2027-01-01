@@ -162,6 +162,11 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + expr)
       end
     end
+    ["::Object | ::Array[#{enum}]", "::Array[#{enum}] | ::Object", "::Object | [#{enum}]"].each do |element|
+      shape = "[::Enumerator[#{element}, untyped], #{enum}]"
+      assert_equal "ok", literal("Box#get", shape, queue + "[[e].each,e]")
+      assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + "[[e].each,e]")
+    end
     separate = "q=[1]; e=-> { Enumerator.new { |y| y << (q.shift || raise) } }; "
     [["{ x: ::Array[::Object], ?y: ::Array[#{enum}] }", "::Hash[::Symbol, ::Integer]", "{x:[e.call],y:[e.call]}"],
      ["[::Array[::Object], ::Array[#{enum}]]", "::Array[::Integer]", "a=[[e.call],[e.call]]; def a.each(&b) = super; a"]].each do |shape, other, expr|

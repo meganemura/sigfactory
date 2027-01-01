@@ -591,7 +591,7 @@ module ProbeTool
       @excluded, @peers = all.partition { |type| all.size > 1 && impossible_shape?(type, value) }
     end
 
-    def evaluate(types, value, reads = nil, wrapped_answers: nil)
+    def evaluate(types, value, reads = nil, wrapped_answers: nil, peers: types)
       previous_answers = @wrapped_answers
       @wrapped_answers = wrapped_answers
       previous_reads = @reads
@@ -599,7 +599,7 @@ module ProbeTool
       previous, excluded = @peers, @excluded
       outer = @observations
       @observations = {}.compare_by_identity
-      prepare_peers(types, value)
+      prepare_peers(peers, value)
       types.uniq.to_h { |type| [type, attempt(type, value)] }
     ensure
       @wrapped_answers = previous_answers
@@ -939,6 +939,17 @@ module ProbeTool
       @stream_group = previous
     end
 
+    def wrapper_elements(elements)
+      elements.flat_map { |element| members(element) }.filter_map do |member|
+        case member
+        when RBS::Types::Tuple
+          member.types.first if member.types.one?
+        when RBS::Types::ClassInstance
+          member.args.first if member.name.to_s.delete_prefix("::") == "Array"
+        end
+      end
+    end
+
     def consume_enumerator(value, results)
       size = value.size
       limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
@@ -948,20 +959,22 @@ module ProbeTool
         if args.length == 1
           # An array or one-tuple matches the wrapper by examining the
           # same argument as the scalar arm. Batch those inner types too.
-          projected = elements.flat_map { |element| members(element) }.filter_map do |member|
-            case member
-            when RBS::Types::Tuple
-              member.types.first if member.types.one?
-            when RBS::Types::ClassInstance
-              member.args.first if member.name.to_s.delete_prefix("::") == "Array"
-            end
+          projected = wrapper_elements(elements)
+          reads = {}.compare_by_identity
+          peers = elements + projected
+          scalar = evaluate(elements, args.first, reads, peers: peers)
+          # A successful scalar needs no wrapper-only observation.
+          # Keep the same peer set and read cache if both views demand it.
+          pending = elements.reject { |element| scalar.fetch(element) }
+          unless pending.empty?
+            needed = wrapper_elements(pending)
+            scalar.merge!(evaluate(needed - scalar.keys, args.first, reads, peers: peers))
           end
-          scalar = evaluate(elements + projected, args.first)
         end
-        wrapped = evaluate(elements, args, wrapped_answers: scalar)
+        wrapped = evaluate(pending || elements, args, wrapped_answers: scalar)
         results.each_key do |type|
           element = type.args.first
-          answer = wrapped.fetch(element)
+          answer = wrapped.fetch(element) { scalar.fetch(element) }
           if scalar && !answer
             single = scalar.fetch(element)
             answer = single if single || answer == false
