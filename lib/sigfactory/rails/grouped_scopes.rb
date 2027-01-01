@@ -102,7 +102,7 @@ module Sigfactory
               key, value = args
               key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
             else
-              !merged_into(write).nil? && args.any? { picked?(_1, nodes, names, methods, false, seen | [node.name]) }
+              (%i[update replace].include?(write.name) || !merged_into(write).nil?) && args.any? { picked?(_1, nodes, names, methods, false, seen | [node.name]) }
             end
           else false
           end
@@ -147,7 +147,7 @@ module Sigfactory
             key, value = pair
             key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
           end
-        elsif !list && %i[merge merge!].include?(node.name)
+        elsif !list && %i[merge merge! update replace].include?(node.name)
           args = node.arguments&.arguments || []
           # In a literal hash merge without a block the last value wins.
           last = args.last
@@ -225,7 +225,7 @@ module Sigfactory
       seen = Set.new #: Set[Prism::Node]
       loop do
         current = source
-        break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! compact freeze].include?(current.name)
+        break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! update replace compact freeze].include?(current.name)
 
         return false if current.block || !seen.add?(current)
 
@@ -235,6 +235,37 @@ module Sigfactory
 
       source.is_a?(Prism::CallNode) && %i[new []].include?(source.name) &&
         %w[Hash ::Hash].include?(source.receiver&.slice.to_s)
+    end
+
+    # A reset immediately before a direct merge supersedes an earlier
+    # group. Do not look across branches or a computed receiver.
+    #: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool
+    def self.reset_before_merge?(call, options, nodes)
+      return false unless options.is_a?(Prism::LocalVariableReadNode) && call.name == :merge!
+      return false unless call.receiver.is_a?(Prism::LocalVariableReadNode) && call.arguments&.arguments&.one?
+      return false unless hash_options?(options, nodes)
+
+      nodes.any? do |node|
+        next false unless node.is_a?(Prism::StatementsNode)
+
+        index = node.body.index(call)
+        next false unless index && index.positive?
+
+        reset = node.body.fetch(index - 1)
+        next false unless reset.is_a?(Prism::CallNode) && !reset.block
+
+        receiver = reset.receiver
+        next false unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == options.name
+
+        args = reset.arguments&.arguments || []
+        next true if reset.name == :clear && args.empty?
+
+        key, value = args
+        next false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
+        next true if reset.name == :delete && args.one?
+
+        %i[store []=].include?(reset.name) && args.size == 2 && value.is_a?(Prism::ArrayNode) && value.elements.empty?
+      end
     end
 
     # The first path that calls a class method on a grouped relation, or
@@ -252,6 +283,8 @@ module Sigfactory
         next unless node.receiver
 
         merged = merged_into(node)
+        next if merged && reset_before_merge?(node, merged, nodes)
+
         if merged && picked?(merged, nodes, names, methods)
           # Only narrow a new literal options case. Array picks and aliases
           # may have hidden a second grouped receiver in the same app.

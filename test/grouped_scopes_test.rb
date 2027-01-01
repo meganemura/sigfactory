@@ -27,6 +27,17 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "app/models/report.rb", runs("def held\nif @few\n  Order.group(:status)\nend\nend\ndef a = held.total")
   end
 
+  def test_resetting_a_group_immediately_before_merge
+    start = "def report; r = Order.all; h = Hash.new; h.store(:group, [:status]); "
+    finish = "r.merge!(h); r.count; end"
+    ["h.clear", "h.delete(:group)", "h.store(:group, [])", "h[:group] = []"].each do |reset|
+      assert_nil runs(start + reset + "; " + finish)
+      assert runs(start + reset + " if condition; " + finish)
+      assert runs(start + reset + "; h.update(group: :status); " + finish)
+    end
+    assert runs(start + "h.delete(:other); " + finish)
+  end
+
   def test_a_single_local_assignment_names_the_affected_model
     models = %w[Customer Order].map { Struct.new(:name).new(_1) }
     affected = {}
@@ -70,6 +81,12 @@ class GroupedScopesTest < Minitest::Test
   end
 
   def test_hash_constructors_affect_only_the_relations_that_use_them
+    %w[update replace].each do |mutation|
+      start = "def report(r); h = Hash.new; h.#{mutation}(group: :status); "
+      assert runs(start + "r.merge!(h); end")
+      assert_nil runs(start + "r.count; end")
+      assert runs("def report(r); r.merge!(Hash.new.#{mutation}(group: :status)); end")
+    end
     assert runs("def report(r); h = Hash.new; h.store(:group, :status); r.merge!(h); end")
     assert_nil runs("def report(r); h = Hash.new([]); h[:group] << :status; r.merge!(h); end")
     assert runs("def report(r); h = Hash.new([]); h[:group] = []; h[:group] << :status; r.merge!(h); end")

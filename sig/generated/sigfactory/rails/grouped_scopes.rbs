@@ -56,6 +56,11 @@ module Sigfactory
     # : (Prism::Node?, Array[Prism::Node]) -> bool
     def self.hash_options?: (Prism::Node?, Array[Prism::Node]) -> bool
 
+    # A reset immediately before a direct merge supersedes an earlier
+    # group. Do not look across branches or a computed receiver.
+    # : (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool
+    def self.reset_before_merge?: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
