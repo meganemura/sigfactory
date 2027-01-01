@@ -575,7 +575,12 @@ module ProbeTool
               # Even ordinary Hash#[] can return the default after a key
               # changes. Preserve stored pairs before any default proc runs.
               stored = observe(value, :stored) { Hash.instance_method(:to_a).bind_call(value) }
-              exposed = observe(value, :keys) { value.keys }.map { |key| [key, lookup(value, key)] }
+              # A custom keys result can be lazy or implement its own each.
+              exposed = observe(value, :pairs) do
+                pairs = []
+                value.keys.each { |key| pairs << [key, lookup(value, key)] }
+                pairs
+              end
               return match_all([stored, exposed]) do |items|
                 match_all(items) do |key, item|
                   match_all([[key, type.args.first], [item, type.args.last]]) { |v, t| match_value(t, v) }

@@ -52,6 +52,15 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "Class.new(Array){ def each; yield :row; end }.new([1])")
     assert_equal "HOLE", literal("Box#get", "::Range[::Integer]", "Class.new(Range){ def begin = :row }.new(1,2)")
     assert_equal "HOLE", literal("Box#get", "::Range[::Integer]", "Class.new(Range){ def end = :row }.new(1,2)")
+    lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
+    integers = "::Hash[::Symbol, ::Integer]"
+    assert_equal "ok", literal("Box#get", integers, lazy_hash)
+    assert_equal "ok", literal("Box#get", integers, "#{lazy_hash}.merge!(x: 1)")
+    assert_equal "HOLE", literal("Box#get", integers, "#{lazy_hash}.merge!(x: :row)")
+    extra_key = "h = {x: 1}; def h.keys = super.tap { |keys| def keys.each; yield :missing; end }; h"
+    assert_equal "HOLE", literal("Box#get", integers, extra_key)
+    once_keys = "h = {x: 1}; def h.keys; raise if @read; @read = true; super.lazy; end; h"
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, Value] | #{integers}", once_keys)
     keyed = "::Hash[::Array[::Integer], ::Integer]"
     changed = "k = []; h = Hash.new(:row); h[k] = 1; k << 2; h"
     assert_equal "HOLE", literal("Box#get", keyed, changed)
