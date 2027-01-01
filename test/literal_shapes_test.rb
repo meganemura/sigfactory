@@ -176,11 +176,15 @@ class LiteralShapesTest < Minitest::Test
     error = assert_raises(NoMethodError) { eval(LOCAL) } # rubocop:disable Security/Eval, Style/EvalWithLocation
     assert_equal :upcase, error.name
     assert_equal 42, error.receiver
-    out = checked("lib/other.rb" => OTHER_LINE, "lib/indirect.rb" => INDIRECT, "lib/bad.rb" => LOCAL, "lib/good.rb" => NEIGHBORS)
-    # The unused refinement already has a declaration warning on the base.
-    assert_empty out.lines.grep(%r{\Alib/good\.rb:}).reject { _1.include?("Method `::Unused#unpack1` is not declared in RBS") }, out
+    out = checked("lib/other.rb" => OTHER_LINE, "lib/bad.rb" => LOCAL, "lib/neighbors.rb" => NEIGHBORS)
     refute_includes out, "lib/other.rb:", out
     assert_includes out, "lib/bad.rb:3:", out
+  end
+
+  def test_unrelated_definitions_and_indirect_results
+    out = checked("lib/indirect.rb" => INDIRECT, "lib/good.rb" => NEIGHBORS)
+    # The unused refinement already has a declaration warning on the base.
+    assert_empty out.lines.grep(%r{\Alib/good\.rb:}).reject { _1.include?("Method `::Unused#unpack1` is not declared in RBS") }, out
     assert_includes out, "lib/indirect.rb:4:", out
     assert_includes out, "lib/indirect.rb:7:", out
   end
@@ -201,8 +205,17 @@ class LiteralShapesTest < Minitest::Test
 
   def test_integer_can_answer_a_name_missing_from_the_library
     ["def method_missing(name, *args) = name == :upcase ? 'A' : super",
+     "method(:define_method).call(:upcase) { 'A' }",
      "define_method(['up', 'case'].join) { 'A' }"].each do |method|
       out = checked("lib/integer.rb" => "class Integer\n  #{method}\nend\n", "lib/use.rb" => LOCAL)
+      refute_includes out, "lib/use.rb:3:", out
+    end
+  end
+
+  def test_a_module_can_supply_the_integer_method
+    ["include Enumerable", "prepend Enumerable", "send(:include, Enumerable)"].each do |mixer|
+      out = checked("lib/integer.rb" => "class Integer\n  #{mixer}\n  alias each times\nend\n",
+        "lib/use.rb" => LOCAL.sub("upcase", "sum"))
       refute_includes out, "lib/use.rb:3:", out
     end
   end
@@ -214,11 +227,13 @@ class LiteralShapesTest < Minitest::Test
       root = File.realpath(dir)
       Probe.write(root, "labels.gemspec", "Gem::Specification.new { |s| s.name = %(labels) }")
       Probe.write(root, "Steepfile", "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      Probe.write(root, "lib/control.rb", ":plain.no_such_method\n")
       files.each { |path, text| Probe.write(root, path, text) }
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       status, out, err = Shop.sigfactory(root, "check", "--no-baseline")
-      assert_includes [0, 1], status, out + err
+      assert_equal 1, status, out + err
+      assert_includes out, "lib/control.rb:1:", out + err
       out
     end
   end

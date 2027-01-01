@@ -2858,11 +2858,14 @@ module Sigfactory
       taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
       asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
       once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
-      # A computed name or a fallback can make a method missing from
-      # Ruby's Integer available at run time.
+      # A computed name, a fallback or a library mixed into Integer can
+      # supply a method absent from the Integer running the checker.
       uncertain = lambda do
-        definitions.any? { |row| row.names.nil? && Redefined::DEFINERS.include?(row.label.to_sym) } ||
-          defines.call("method_missing") || frames_exposed?(facts)
+        unknown = definitions.any? do |row|
+          row.names.nil? && row.label != Redefined::EXTENDED && !row.label.start_with?("prepend of ")
+        end
+        unknown || defines.call("method_missing") || frames_exposed?(facts) ||
+          @workspace.other_texts([]).each_value.any? { integer_mixin?(_1) }
       end #: ^() -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
@@ -3495,6 +3498,25 @@ module Sigfactory
         (writer ||= Signatures::Writer.new(facts, declarations(project), outlines(project, facts), @workspace.contracts)).above(owner)
       end #: ^(String) -> Array[String]
       MissedNils.new(signature_texts, asked, above) { text_of(_1) }.findings(hints)
+    end
+
+    # Extending an individual object changes its singleton class, not
+    # the ancestors of the integers. A mixin on the class itself can add
+    # methods even when the application never defines their names.
+    #: (String) -> bool
+    def integer_mixin?(source)
+      return false unless source.match?(/\b(?:Integer|Numeric|Object|BasicObject|Kernel)\b/)
+
+      mixed = Trees.of(source).value.breadth_first_search do |node|
+        next false unless node.is_a?(Prism::CallNode)
+        next true if ClosedWorld::SENDS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
+        next false unless ClosedWorld::MIXERS.include?(node.name)
+        next false if node.name == :extend
+
+        target = node.receiver
+        !target.is_a?(Prism::CallNode) || target.name != :singleton_class
+      end
+      !mixed.nil?
     end
 
     # A trace callback in another file may change a parameter between
