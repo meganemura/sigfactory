@@ -22,7 +22,7 @@ module TypingOrigins
 
     private
 
-    def slots(key, shapes, mappings)
+    def slots(key, *)
       @places << [key, nil]
       super.tap { |places| places.each { |slot| @places << [key, slot] } }
     end
