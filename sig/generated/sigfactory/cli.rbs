@@ -933,6 +933,15 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_given_paths: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals of a key that is no Symbol where the
+    # method keeps its `**rest` as a table (RestKeyTypes). The checker reads
+    # the files that hold one again, with a Symbol in its place, to say which
+    # method each call reaches.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_rest_key_types: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the refusals of what `scan` and `each_cons`
     # give where the literal they are called with says more than their
     # signature (LiteralShapes). The checker reads the files that hold one
