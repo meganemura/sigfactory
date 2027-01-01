@@ -7473,12 +7473,19 @@ def self.check_scripts = @check_scripts
       (stored + attached).uniq.sort
     end
 
-    #: (untyped, Array[String]) -> bool
-    def self.enum_label_default?(value, labels)
+    #: (untyped, Array[String], Array[untyped]) -> bool
+    def self.enum_label_default?(value, labels, stored)
       return true if NilClass === value
       return labels.include?(value.to_s) if Symbol === value
 
-      String === value && String.equal?(Kernel.instance_method(:class).bind_call(value)) && labels.include?(value)
+      # EnumType#cast maps a stored value back to its label. Check the
+      # declaration without asking an arbitrary default for equality.
+      if Integer === value
+        return stored.any? { Integer === _1 && _1 == value }
+      end
+      return false unless String === value && String.equal?(Kernel.instance_method(:class).bind_call(value))
+
+      labels.include?(value) || stored.any? { String === _1 && String.equal?(Kernel.instance_method(:class).bind_call(_1)) && _1 == value }
     end
 
     # @rbs klass: untyped
@@ -7532,7 +7539,7 @@ def self.check_scripts = @check_scripts
         else
           options && options[:default]
         end
-        unless enum_label_default?(default, labels)
+        unless enum_label_default?(default, labels, klass.defined_enums.fetch(name).values)
           row[:untyped] = "its enum default is not known to be a label or nil"
           untyped << { subject: "enum default #{name}", reason: row[:untyped], fix: nil }
         end

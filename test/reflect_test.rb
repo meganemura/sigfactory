@@ -10,11 +10,12 @@ require "sigfactory/reflect"
 class ReflectTest < Minitest::Test
   def test_an_enum_default_must_be_a_plain_label_or_nil
     labels = %w[pending paid]
-    [nil, "pending", :paid].each { assert Sigfactory::Reflect.enum_label_default?(_1, labels) }
+    stored = [0, "P"]
+    [nil, "pending", :paid, 0, "P"].each { assert Sigfactory::Reflect.enum_label_default?(_1, labels, stored) }
     label = Class.new(String)
     def label.==(other) = true
-    [label.new("paid"), :other, "other", Object.new, -> { raise "must not run" }].each do |value|
-      refute Sigfactory::Reflect.enum_label_default?(value, labels)
+    [label.new("paid"), label.new("P"), 1, :other, "other", Object.new, -> { raise "must not run" }].each do |value|
+      refute Sigfactory::Reflect.enum_label_default?(value, labels, stored)
     end
   end
 
