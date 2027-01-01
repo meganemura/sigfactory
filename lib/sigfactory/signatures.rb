@@ -10068,10 +10068,17 @@ module Sigfactory
           names = enum.values.map { Signatures.enum_method(enum, _1) }.uniq
           methods = [define(enum.plural, ["() -> #{@skeleton.applied(MAPPING, ["::String", "untyped"])}"], singleton: true)]
           if enum.instance_methods
+            # Inside an initialization block, def self.method_missing can
+            # install a handler on the new record. If the block also hides
+            # a predicate, an outside call goes to that handler.
+            handler = @model.unsaved.callbacks.any? { _1.chain == "initialize" } &&
+                      @skeleton.late(@model.name, true, "method_missing")
+            predicate = handler ? LATE_CALL : "() -> bool"
+
             # The bang method is update! of the column, which gives nil
             # when a callback raises ActiveRecord::Rollback: the
             # transaction takes the raise, and the record is not saved.
-            methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true?"])] }
+            methods += names.flat_map { [define("#{_1}?", [predicate]), define("#{_1}!", ["() -> true?"])] }
           end
           methods
         end
