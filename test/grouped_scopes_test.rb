@@ -131,6 +131,35 @@ class GroupedScopesTest < Minitest::Test
     end
   end
 
+  def test_indifferent_options_can_reach_a_relation_as_symbols
+    start = "def report; h = {}.with_indifferent_access; h.merge!(group: :status); "
+    assert_nil runs(start + "Order.all.count; end")
+    assert runs(start + "r.merge!(h.symbolize_keys); end")
+    assert runs('def report; h = {"group" => :status}.with_indifferent_access; r.merge!(h.symbolize_keys); end')
+    assert runs("def report; h = Order.all; h.merge!(group: :status); h.count; end")
+  end
+
+  def test_only_an_unconditional_assignment_discards_the_group
+    source = "def report(r); h = {group: :status}; h = {} if true; r.merge!(h); end"
+    assert_nil runs(source)
+    assert_nil runs(source.sub("if true", "unless false"))
+    assert runs(source.sub("true", "false"))
+    assert runs(source.sub("true", "condition"))
+  end
+
+  def test_group_arrays_selected_through_hash_helpers
+    report = "def report; h = {group: [], other: []}; a = READ; a << :status; r.merge!(h); end"
+    ["h.dig(:group)", "h.values_at(:group).first", "h.values_at(:other, :group).last",
+     "h.values_at(:other, :group)[1]"].each do |read|
+      assert runs(report.sub("READ", read)), read
+      assert runs(report.sub("a = READ; a", read)), read
+    end
+    ["h.dig(:group).dup", "h.values_at(:other, :group).first", "h.values_at(:group).first(1)",
+     "h.values_at(:group, :other)[1]"].each do |read|
+      assert_nil runs(report.sub("READ", read)), read
+    end
+  end
+
   def test_a_shallow_copy_shares_the_group_array
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)

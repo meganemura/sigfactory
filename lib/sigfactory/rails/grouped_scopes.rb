@@ -100,12 +100,33 @@ module Sigfactory
 
     #: (Prism::Node?, Symbol, Array[Prism::Node]) -> bool
     def self.group_array?(read, local, nodes)
-      return false unless read.is_a?(Prism::CallNode) && %i[[] fetch].include?(read.name)
+      return false unless read.is_a?(Prism::CallNode)
 
-      key = read.arguments&.arguments&.first
-      return false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
+      args = read.arguments&.arguments || []
+      source = read.receiver
+      if source.is_a?(Prism::CallNode) && source.name == :values_at
+        keys = source.arguments&.arguments || []
+        key = case read.name
+              when :first, :last
+                return false unless args.empty?
 
-      hash = read.receiver
+                read.name == :first ? keys.first : keys.last
+              when :[], :fetch, :at, :dig
+                index = args.first
+                return false unless args.one? && index.is_a?(Prism::IntegerNode)
+
+                keys[index.value] if index.value < keys.size
+              end
+        hash = source.receiver
+      else
+        return false unless %i[[] fetch dig].include?(read.name)
+        return false if read.name == :dig && !args.one?
+
+        key = args.first
+        hash = source
+      end
+      return false unless group_key?(key)
+
       if hash.is_a?(Prism::LocalVariableReadNode) && hash.name == local
         # Hash.new([]) returns its default array without storing a key.
         # Only exclude the direct lookup and merge, with no other uses.
@@ -145,6 +166,12 @@ module Sigfactory
       end
     end
 
+    # A string key can reach a relation as a symbol after symbolize_keys.
+    #: (Prism::Node?) -> bool
+    def self.group_key?(key)
+      (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && key.unescaped == "group"
+    end
+
     # The value of a duplicate key comes from the block, not the hash.
     #: (Prism::CallNode) -> bool
     def self.combines_group?(call)
@@ -154,7 +181,7 @@ module Sigfactory
         next true unless arg.is_a?(Prism::HashNode) || arg.is_a?(Prism::KeywordHashNode)
 
         arg.elements.any? do |pair|
-          !pair.is_a?(Prism::AssocNode) || (pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group")
+          !pair.is_a?(Prism::AssocNode) || (group_key?(pair.key))
         end
       end
     end
@@ -182,7 +209,7 @@ module Sigfactory
             next true if combines_group?(write) && write.name != :merge
             if %i[[]= store].include?(write.name)
               key, value = args
-              key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+              group_key?(key) && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
             else
               (%i[update replace].include?(write.name) || !merged_into(write).nil?) && args.any? { picked?(_1, nodes, names, methods, false, seen | [node.name]) }
             end
@@ -199,7 +226,7 @@ module Sigfactory
           if pair.is_a?(Prism::AssocSplatNode)
             picked?(pair.value, nodes, names, methods, false, seen)
           else
-            next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group"
+            next false unless pair.is_a?(Prism::AssocNode) && group_key?(pair.key)
 
             value = pair.value
             !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
@@ -219,7 +246,7 @@ module Sigfactory
                 next false unless pair.is_a?(Prism::ArrayNode)
 
                 key, value = pair.elements
-                key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+                group_key?(key) && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
               end
             end
             return picked?(pairs, nodes, names, methods, false, seen)
@@ -227,7 +254,7 @@ module Sigfactory
 
           args.each_slice(2).any? do |pair|
             key, value = pair
-            key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+            group_key?(key) && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
           end
         elsif !list && %i[merge merge! update replace].include?(node.name)
           args = node.arguments&.arguments || []
@@ -244,7 +271,7 @@ module Sigfactory
           end
           picked?(node.receiver, nodes, names, methods, false, seen) ||
             args.any? { picked?(_1, nodes, names, methods, false, seen) }
-        elsif !list && %i[compact freeze dup].include?(node.name)
+        elsif !list && %i[compact freeze dup with_indifferent_access symbolize_keys deep_symbolize_keys].include?(node.name)
           picked?(node.receiver, nodes, names, methods, false, seen)
         elsif !list && PICKS.include?(node.name)
           picked?(node.receiver, nodes, names, methods, true, seen)
@@ -317,7 +344,7 @@ module Sigfactory
           source = source_of(current, nodes, hashes: true)
           next
         end
-        break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! update replace compact freeze].include?(current.name)
+        break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! update replace compact freeze with_indifferent_access symbolize_keys deep_symbolize_keys].include?(current.name)
 
         return false if current.block || !seen.add?(current)
 
@@ -341,7 +368,13 @@ module Sigfactory
     def self.empty_local?(statements, name)
       held = {} #: Hash[Symbol, Prism::HashNode]
       empty = Set.new #: Set[Prism::HashNode]
-      statements.each do |statement|
+      statements.each do |entry|
+        statement = entry
+        if (entry.is_a?(Prism::IfNode) && entry.predicate.is_a?(Prism::TrueNode)) ||
+           (entry.is_a?(Prism::UnlessNode) && entry.predicate.is_a?(Prism::FalseNode))
+          body = entry.statements
+          statement = body.body.fetch(0) if body && body.body.one?
+        end
         if statement.is_a?(Prism::LocalVariableWriteNode)
           value = statement.value
           if value.is_a?(Prism::HashNode) && symbol_pairs?(value)

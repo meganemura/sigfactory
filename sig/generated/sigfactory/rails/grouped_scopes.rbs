@@ -54,6 +54,10 @@ module Sigfactory
     # : (Symbol, Array[Prism::Node]) -> Set[Symbol]
     def self.local_aliases: (Symbol, Array[Prism::Node]) -> Set[Symbol]
 
+    # A string key can reach a relation as a symbol after symbolize_keys.
+    # : (Prism::Node?) -> bool
+    def self.group_key?: (Prism::Node?) -> bool
+
     # The value of a duplicate key comes from the block, not the hash.
     # : (Prism::CallNode) -> bool
     def self.combines_group?: (Prism::CallNode) -> bool
