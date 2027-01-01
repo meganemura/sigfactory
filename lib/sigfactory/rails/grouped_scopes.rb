@@ -41,6 +41,31 @@ module Sigfactory
 
     PICKS = %i[first last take sample fetch [] at shift pop dig].freeze #: Array[Symbol]
 
+    # Hash#dup shares its values. Appending to a group array through
+    # either hash can make a formerly empty group effective.
+    #: (Symbol, Array[Prism::Node]) -> bool
+    def self.group_appended?(local, nodes)
+      nodes.any? do |call|
+        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend].include?(call.name)
+        next false unless call.arguments
+
+        read = call.receiver
+        next false unless read.is_a?(Prism::CallNode) && %i[[] fetch].include?(read.name)
+
+        key = read.arguments&.arguments&.first
+        next false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
+
+        hash = read.receiver
+        next true if hash.is_a?(Prism::LocalVariableReadNode) && hash.name == local
+
+        copy = source_of(hash, nodes)
+        next false unless copy.is_a?(Prism::CallNode) && copy.name == :dup
+
+        original = copy.receiver
+        original.is_a?(Prism::LocalVariableReadNode) && original.name == local
+      end
+    end
+
     # A merge into a proxy's cached scope affects the receiving association,
     # which need not belong to the model on the argument side of merge!.
     # Follow literal arrays and local aliases within this def only.
@@ -49,6 +74,7 @@ module Sigfactory
       case node
       when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
         return false if seen.include?(node.name)
+        return true if !list && node.is_a?(Prism::LocalVariableReadNode) && group_appended?(node.name, nodes)
 
         nodes.any? do |write|
           case write
