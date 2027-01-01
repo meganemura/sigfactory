@@ -29,6 +29,7 @@ require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
+require_relative "refusals/rest_key_types"
 require_relative "refusals/empty_literals"
 require_relative "helper_self"
 require_relative "test_helper_self"
@@ -2449,7 +2450,7 @@ module Sigfactory
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.found?(diagnostic) || (asks && asked.answered?(diagnostic)) }
       found = without_ranged_rand(project, found, paths)
-      found = without_given_paths(project, found)
+      found = without_rest_key_types(project, without_given_paths(project, found))
       found = without_literal_shapes(project, facts, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
@@ -2770,6 +2771,36 @@ module Sigfactory
       read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, GivenPaths.new(text, refused.fetch(path))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
+
+      calls = [] #: Array[Parameters::Call]
+      project.telling({}, in_place: texts) do
+        calls = project.calls(texts.keys)
+        []
+      end
+      found = calls.group_by(&:path)
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(found.fetch(path, [])) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of a key that is no Symbol where the
+    # method keeps its `**rest` as a table (RestKeyTypes). The checker reads
+    # the files that hold one again, with a Symbol in its place, to say which
+    # method each call reaches.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_rest_key_types(project, checked)
+      refused = checked.map(&:first).select { RestKeyTypes.may?(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, RestKeyTypes.new(text, refused.fetch(path))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      # A definition of the app's under the name may stand in place of the
+      # library's. One that no text names (`define_method(name)`) says nothing.
+      definitions = Redefined.definitions(@workspace.other_texts([]))
+      return checked if definitions.any? { |one| RestKeyTypes::NAMES.any? { ClosedWorld.gives?(one, _1.to_s) } }
 
       calls = [] #: Array[Parameters::Call]
       project.telling({}, in_place: texts) do
