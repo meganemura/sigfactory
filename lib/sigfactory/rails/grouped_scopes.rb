@@ -46,37 +46,49 @@ module Sigfactory
     #: (Symbol, Array[Prism::Node]) -> bool
     def self.group_appended?(local, nodes)
       nodes.any? do |call|
-        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend concat replace insert].include?(call.name)
+        next false unless call.is_a?(Prism::CallNode) && %i[<< push append unshift prepend concat replace insert []=].include?(call.name)
         args = call.arguments&.arguments
         next false unless args
         next false if call.name == :insert && args.size < 2
         next false if %i[concat replace].include?(call.name) && args.all? { _1.is_a?(Prism::ArrayNode) && _1.elements.empty? }
 
         read = call.receiver
-        next false unless read.is_a?(Prism::CallNode) && %i[[] fetch].include?(read.name)
-
-        key = read.arguments&.arguments&.first
-        next false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
-
-        hash = read.receiver
-        if hash.is_a?(Prism::LocalVariableReadNode) && hash.name == local
-          # Hash.new([]) returns its default array without storing a key.
-          # Only exclude the direct lookup and merge, with no other uses.
-          source = source_of(hash, nodes)
-          if source.is_a?(Prism::CallNode) && source.name == :new && !source.block &&
-             %w[Hash ::Hash].include?(source.receiver&.slice.to_s) && source.arguments&.arguments&.first.is_a?(Prism::ArrayNode) &&
-             nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == local } == 2
-            next false
+        if read.is_a?(Prism::LocalVariableReadNode)
+          aliases = local_aliases(read.name, nodes)
+          next nodes.any? do |write|
+            write.is_a?(Prism::LocalVariableWriteNode) && aliases.include?(write.name) &&
+              group_array?(write.value, local, nodes)
           end
-          next true
         end
-
-        copy = source_of(hash, nodes)
-        next false unless copy.is_a?(Prism::CallNode) && copy.name == :dup
-
-        original = copy.receiver
-        original.is_a?(Prism::LocalVariableReadNode) && original.name == local
+        group_array?(read, local, nodes)
       end
+    end
+
+    #: (Prism::Node?, Symbol, Array[Prism::Node]) -> bool
+    def self.group_array?(read, local, nodes)
+      return false unless read.is_a?(Prism::CallNode) && %i[[] fetch].include?(read.name)
+
+      key = read.arguments&.arguments&.first
+      return false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
+
+      hash = read.receiver
+      if hash.is_a?(Prism::LocalVariableReadNode) && hash.name == local
+        # Hash.new([]) returns its default array without storing a key.
+        # Only exclude the direct lookup and merge, with no other uses.
+        source = source_of(hash, nodes)
+        if source.is_a?(Prism::CallNode) && source.name == :new && !source.block &&
+           %w[Hash ::Hash].include?(source.receiver&.slice.to_s) && source.arguments&.arguments&.first.is_a?(Prism::ArrayNode) &&
+           nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == local } == 2
+          return false
+        end
+        return true
+      end
+
+      copy = source_of(hash, nodes)
+      return false unless copy.is_a?(Prism::CallNode) && copy.name == :dup
+
+      original = copy.receiver
+      original.is_a?(Prism::LocalVariableReadNode) && original.name == local
     end
 
     # Mutating an alias changes the original hash as well. A dup has

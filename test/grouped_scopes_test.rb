@@ -107,6 +107,18 @@ class GroupedScopesTest < Minitest::Test
     end
   end
 
+  def test_a_local_can_hold_the_group_array
+    report = "def report; h = {group: []}; BODY; r.merge!(h); r.count; end"
+    ["a = h[:group]; a << :status", "a = h.fetch(:group); b = a; b.push(:status)",
+     "a = h[:group]; b = a; a = []; b << :status", "a = h[:group]; a[0] = :status"].each do |body|
+      assert runs(report.sub("BODY", body)), body
+    end
+    ["a = h[:group].dup; a << :status", "a = h[:group]; b = a.dup; b << :status",
+     "a = h[:group]; a.concat([])"].each do |body|
+      assert_nil runs(report.sub("BODY", body)), body
+    end
+  end
+
   def test_a_shallow_copy_shares_the_group_array
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)
