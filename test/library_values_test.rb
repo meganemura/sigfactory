@@ -103,6 +103,8 @@ class LibraryValuesTest < Minitest::Test
                     "def swap(request) = request.env[\"action_dispatch\" \".cookies\"] = {}", "def swap(request) = request.env[\"action_dispatch\\x2ecookies\"] = {}",
                     %q{def swap(request) = request.env["action_dis#{("patch.coo")}kies"] = {}},
                     %q{def swap(request) = request.send(:"coo#{:kie}_jar=", {})},
+                    %q{def swap(request) = request.send(:"coo#{nil}kie_jar=", {})},
+                    %q{def swap(request) = request.send(:"coo#{}kie_jar=", {})},
                     "def swap(request) = allow(request).to(receive_messages(cookie_jar: {}))",
                     "def swap(controller) = controller.define_singleton_method(:cookies) { {} }",
                     "def swap(controller) = controller.singleton_class.send(:define_method, :cookies) { {} }",

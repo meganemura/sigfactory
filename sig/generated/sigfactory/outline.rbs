@@ -377,9 +377,11 @@ module Sigfactory
 
     # The text of a symbol or a string that its literal parts give whole, or
     # nil: `"req" "uest="` and `"req#{"uest="}"` give one name.
+    # Only checks that withhold a type may assume that nil contributes
+    # nothing inside interpolation. An app can redefine NilClass#to_s.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> String?
-    def self.spelled: (Prism::Node?) -> String?
+    # : (Prism::Node?, ?nil_as_empty: bool) -> String?
+    def self.spelled: (Prism::Node?, ?nil_as_empty: bool) -> String?
 
     # Whether a text may give a name that a search of it does not find, by
     # an escape (`"to_\x69"`) or in parts. A reader that looks for a word

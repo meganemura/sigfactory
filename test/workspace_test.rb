@@ -307,6 +307,10 @@ class WorkspaceTest < Minitest::Test
       end
       [
         ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{("ders")}", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{nil}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{()}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{begin end}ders", Hash) { ActionDispatch::Response.new }',
         ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{begin "ders" end}", Hash) { ActionDispatch::Response.new }',
         ':stub_const.to_proc.call(test, ActionDispatch::Response, "Head" "ers", Hash) { ActionDispatch::Response.new }',
         ':stub_const.to_proc.call(test, ActionDispatch::Response, :"Head\x65rs", Hash) { ActionDispatch::Response.new }',

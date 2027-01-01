@@ -43,7 +43,7 @@ module Sigfactory
     def self.written?(node)
       case node
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
-        name = Outline.spelled(node)
+        name = Outline.spelled(node, nil_as_empty: true)
         !name.nil? && NAMES.include?(name.scrub)
       when Prism::DefNode then NAMES.include?(node.name.to_s)
       when Prism::CallNode, Prism::CallTargetNode then node.name == :cookie_jar=
