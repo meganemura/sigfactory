@@ -190,7 +190,8 @@ tested() { # FILE
   # Rails locates the application's services from its root. Business Shop
   # also needs Grape and PostgreSQL, absent from the SQLite fixture.
   if [[ $1 == business_shop/test/* ]]; then
-    (cd business_shop && SHOP_DATABASE=shop_test BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby "${1#business_shop/}")
+    (cd business_shop && PATH="${BUSINESS_SHOP_BIN:+$BUSINESS_SHOP_BIN:}$PATH" \
+      SHOP_DATABASE=shop_test BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby "${1#business_shop/}")
   elif grep -q '^require "active_record"' "$1"; then
     BUNDLE_GEMFILE="$shop" bundle exec ruby "$1"
   elif grep -q '^require "action_controller"' "$1"; then
