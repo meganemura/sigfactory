@@ -60,6 +60,10 @@ module Sigfactory
     # reports. The merge base is read in a separate workspace.
     attr_writer :round_checks #: reports?
 
+    # Private to one reader during signature inference. The plain and
+    # annotated checks run in parallel and must not share a mutable cache.
+    attr_writer :inference_reports #: reports?
+
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER = "SIGFACTORY_CHECKER" #: String
@@ -1386,8 +1390,9 @@ module Sigfactory
       # The rounds for handwritten types can ask the same question again.
       # Match the source and signature digest, Steepfile and checker flags.
       # Keep the raw text because marking changes the parsed document.
-      reports = @round_checks
-      if reports && @exact_joins && results && !signatures
+      reports = @round_checks if @exact_joins && results && !signatures
+      reports ||= @inference_reports
+      if reports
         query = [@root, key, @steepfile, args] #: [String, String, String, Array[String]]
         raw = reports.delete(query) || check_text(changed, args)
         reports[query] = raw

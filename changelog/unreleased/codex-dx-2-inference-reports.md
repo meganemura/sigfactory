@@ -1,0 +1,1 @@
+- Reuse scarp reports when signature inference returns to the same source texts, signatures and checker options.

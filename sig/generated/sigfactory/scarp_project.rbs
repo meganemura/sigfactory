@@ -58,6 +58,10 @@ module Sigfactory
     # reports. The merge base is read in a separate workspace.
     attr_writer round_checks: reports?
 
+    # Private to one reader during signature inference. The plain and
+    # annotated checks run in parallel and must not share a mutable cache.
+    attr_writer inference_reports: reports?
+
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER: String

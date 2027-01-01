@@ -55,6 +55,36 @@
       end
     end
 
+    def test_inference_reuses_a_report_after_other_signatures_and_restores_the_errors
+      Dir.mktmpdir do |dir|
+        Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n")
+        Probe.write(dir, "app/till.rb", "class Till\n  def count = price.upcase\nend\n")
+        signature = "class Till\n  def count: () -> untyped\n  def price: () -> Integer\nend\n"
+        project = Sigfactory::ScarpProject.new(dir)
+        project.inference_reports = {}
+        runs = []
+        project.define_singleton_method(:check_text) { |changed, args| super(changed, args).tap { runs << true } }
+        read = lambda do |type|
+          Probe.write(dir, "sig/till.rbs", signature.sub("Integer", type))
+          project.reread
+          project.diagnostics.map { |row, _| row.id }
+        end
+        assert_equal ["Ruby::NoMethod"], read.call("Integer")
+        assert_empty read.call("String")
+        assert_equal ["Ruby::NoMethod"], read.call("Integer")
+        assert_equal 2, runs.size
+        project.inference_reports = nil
+        assert_empty read.call("String")
+        assert_equal 3, runs.size
+        project.inference_reports = {}
+        assert_equal ["Ruby::NoMethod"], read.call("Integer")
+        assert_empty read.call("String")
+        Probe.write(dir, "app/till.rb", "class Till\n  def count = price.abs\nend\n")
+        assert_empty read.call("Integer")
+        assert_equal 6, runs.size
+      end
+    end
+
     def test_repeated_rounds_match_the_source_signatures_and_steepfile
       skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.skipping_supported?
       Dir.mktmpdir do |dir|

@@ -578,9 +578,14 @@ module Sigfactory
         notes, = guarding ||= guard_notes(project, facts, declared, sources, unsaved)
         held_lines(answering, facts, tried, taken_lines(unsaved, notes).merge(lines) { |_, one, other| one | other }, declared, sources, typing: true).first
       end #: ^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]]
+      # Inference can return to earlier signatures. Restore the annotations
+      # as usual and let each reader match the complete inputs it sees.
+      project.inference_reports = {} if project.is_a?(ScarpProject)
+      plain_reports = {} #: ScarpProject::reports
       done = @workspace.settle(answering, facts, declared, sources, settled: settled, guards:, judged:) do |tried, plain, hints|
         say = lambda do
           reader = plain_project ||= by_itself(facts)
+          reader.inference_reports = plain_reports if reader.is_a?(ScarpProject)
           reader.reread
           reader.diagnostics(every: true, hints: hints || false).map(&:first)
         end #: ^() -> Array[Diagnostic]
@@ -645,7 +650,9 @@ module Sigfactory
         said << "the types still changed after #{done.rounds} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
-      [done.touched, done.decisions, said]
+      return [done.touched, done.decisions, said]
+    ensure
+      project.inference_reports = nil if project.is_a?(ScarpProject)
     end
 
     # The project and the declarations with the libraries the Steepfile
