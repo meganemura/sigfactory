@@ -145,6 +145,11 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", type, expr)
         assert_equal "unknown", literal("Box#get", type, expr.sub(":bad", "1"))
       end
+      ["clear; 1", "fill(1); 1"].product([1, 100]).each do |body, size|
+        expr = "a=Class.new(Array){ def [](i); #{body}; end }.new(#{size},:bad); " + container
+        assert_equal "HOLE", literal("Box#get", type, expr)
+        assert_equal "ok", literal("Box#get", type, expr.sub(":bad", "1"))
+      end
       ["clear", "fill(1); super", "raise"].each do |body|
         expr = "a=Class.new(Array){ def each; #{body}; end }.new(101,:bad); " + container
         assert_equal "HOLE", literal("Box#get", type, expr)

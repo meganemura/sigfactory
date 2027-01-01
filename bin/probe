@@ -693,13 +693,7 @@ module ProbeTool
             if Array === value
               return collection(type, value) do |results|
                 views = collection_views(results, value)
-                partial = indexed_view(value, &views.call)
-                if custom_method?(value, Array, :each)
-                  read = views.call
-                  traversal(value, :each, results) do
-                    value.each { |item| read.call(item) }
-                  end
-                end
+                partial = ordered_views(value, value, :each, results, views)
                 read = views.call(true)
                 Array.instance_method(:each).bind_call(value) { |item| read.call(item) }
                 incomplete_results(results) if partial
@@ -720,12 +714,7 @@ module ProbeTool
                   end
                 end
                 keys = observe(value, :keys, @reads) { value.keys }
-                partial = indexed_view(keys, &public_view.call)
-                if !(Array === keys) || custom_method?(keys, Array, :each)
-                  traversal(value, :each_key, results) do
-                    keys.each(&public_view.call)
-                  end
-                end
+                partial = ordered_views(keys, value, :each_key, results, public_view)
                 Array.instance_method(:each).bind_call(keys, &public_view.call) if Array === keys
                 read = views.call(true)
                 Hash.instance_method(:each).bind_call(value) do |key, item|
@@ -769,6 +758,29 @@ module ProbeTool
           occurrence
         end
       end
+    end
+
+    # RBS traverses small collections and samples large ones by index.
+    # Check that view before invoking a callback that can change its data.
+    def ordered_views(items, owner, operation, results, views)
+      custom = !(Array === items) || custom_method?(items, Array, :each)
+      indexed = !(Array === items) || custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+      return false unless custom || indexed
+
+      size = begin
+        observe(items, :size, @reads) { items.size }
+      rescue StandardError
+        nil
+      end
+      walk = lambda do
+        read = views.call
+        traversal(owner, operation, results) { items.each { |item| read.call(item) } }
+      end
+      first = Numeric === size && size > 100
+      walk.call unless first
+      partial = indexed_view(items, &views.call)
+      walk.call if first && custom
+      partial
     end
 
     # A view can delegate size and indexed reads to a backing array while
