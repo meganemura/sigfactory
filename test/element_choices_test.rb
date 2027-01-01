@@ -29,6 +29,15 @@ class ElementChoicesTest < Minitest::Test
     [*choices.affected(calls), asked]
   end
 
+  def test_missing_super_arguments_use_the_explicit_list_even_when_the_row_names_the_parent
+    text = "def pick(x)\n  super(x, 1)\nend\ndef other\n  super(1)\nend\n"
+    shapes = []
+    choices = Sigfactory::ElementChoices.new({ "a.rb" => text }, ->(row, block) { shapes << [row.arguments.size, block]; true })
+    reasons, = choices.affected([call("pick", 2, nil), call("other", 5, nil)])
+    assert_equal [["a.rb", 1]], reasons.keys
+    assert_equal [[2, nil]], shapes
+  end
+
   def test_an_untyped_element_holds_the_def_and_its_lines
     reasons, lines, asked = affected(call("pick", 3, "::Array[untyped]"))
 

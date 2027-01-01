@@ -16,6 +16,8 @@ module Sigfactory
   class ElementChoices
     @stores: Set[[ String, Integer, String ]]
 
+    @supers: Hash[[ String, Integer ], Array[Integer?]]
+
     @called: Set[[ String, Integer, String ]]
 
     @answers: Hash[untyped, bool]
@@ -47,6 +49,12 @@ module Sigfactory
 
     private
 
+    # A super row may name the parent method without reporting any of
+    # the arguments. Recover arity from the source. A block can travel
+    # implicitly, so ask about both shapes.
+    # : (Parameters::Call) -> bool
+    def missing_super?: (Parameters::Call) -> bool
+
     # Whether an argument is typed with an untyped part, or is a hash in
     # braces, whose type leaves an untyped value out, or the call passes a
     # block, whose result the row does not hold, or spreads a hash whose keys
@@ -70,6 +78,9 @@ module Sigfactory
 
     # : (Parameters::Call) -> bool
     def chosen?: (Parameters::Call) -> bool
+
+    # : (Parameters::Call, bool?) -> bool
+    def answer?: (Parameters::Call, bool?) -> bool
 
     # : (String, Prism::Node) -> void
     def scan: (String, Prism::Node) -> void
