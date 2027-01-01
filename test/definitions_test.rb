@@ -716,6 +716,27 @@ class DefinitionsTest < Minitest::Test
     DefinitionsProbe::Heavy.remove_method(:crease)
   end
 
+  def test_a_constructor_outside_the_app_or_under_another_name_is_not_rubys_new
+    script = <<~'RUBY'
+      require "sigfactory/definitions"
+      class HeaderMap < Hash; end
+      asked = [{ "owner" => "HeaderMap::<<self", "name" => "new", "answered_by" => "Class" }]
+      check = -> { puts Sigfactory::Definitions.typed(asked, Dir.pwd).first.fetch(:state) }
+      check.call
+      def Hash.new(*args, **kw, &block)
+        self == HeaderMap ? {} : super
+      end
+      puts HeaderMap.new.class
+      check.call
+      Hash.singleton_class.alias_method(:new, :name)
+      puts HeaderMap.new.class
+      check.call
+    RUBY
+    said, status = Open3.capture2(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert_predicate status, :success?
+    assert_equal %w[defined Hash absent String absent], said.lines.map(&:strip)
+  end
+
   # String defines a `new` of its own, which a subclass answers with, as
   # Active Support's SafeBuffer does. That is Ruby's own new and nothing
   # ahead of it, where a new of the app's on String or on the subclass is.
