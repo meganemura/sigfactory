@@ -2,6 +2,22 @@
 require "test_helper"
 
 class CollectionFlowTest < Minitest::Test
+  def test_a_parameter_can_hold_a_literal_returned_by_another_method
+    texts = { "a.rb" => <<~RUBY }
+      class Shelf
+        def pair = [1, 2]
+        def get = one(pair)
+        private def one(p)
+          poke(p)
+          p[1]
+        end
+        def poke(p) = p[1] = "x"
+      end
+    RUBY
+    flow = Sigfactory::CollectionFlow.new(Sigfactory::Assigned::Code.new(texts), texts:)
+    assert_includes flow.defs, ["a.rb", 4]
+  end
+
   def test_a_write_in_a_parent_without_a_collection_literal_reaches_the_child
     texts = { "a.rb" => <<~RUBY }
       class Desk

@@ -1,0 +1,1 @@
+- Avoid inferring stale element types after a returned list, a list assigned in a condition or a block accumulator changes.

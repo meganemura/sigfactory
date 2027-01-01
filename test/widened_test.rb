@@ -63,6 +63,17 @@ class WidenedTest < Minitest::Test
     refute read("x = [1] # @type var z: untyped\nx << f\nx", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]")])[1]
   end
 
+  def test_a_condition_can_restore_the_type_of_the_right_side
+    refute read("if (x = [1])\n  change(x)\n  x[1]\nend", ["go:x"], INTS)[1]
+  end
+
+  def test_a_note_on_an_accumulator_does_not_type_the_parts_a_block_binds
+    take = "(1..1).each_with_object(x) { |i, (a, b)| return b }"
+    refute read("x = [1]\nchange(x)\n#{take}", ["go:x"], INTS)[1]
+    refute read("y = x = [1]\nchange(y)\n#{take}", ["go:x", "go:y"], INTS)[1]
+    assert read("x = [1]\n#{take}", ["go:x"], INTS)[1]
+  end
+
   def test_a_local_that_some_way_does_not_write_may_be_nil
     assert_equal [["x", "::Array[untyped] | nil"]], read("if f\n  x = [1]\nend\nx", ["go:x"], INTS).first.map { |name, type| [name, type.delete("()")] }
   end

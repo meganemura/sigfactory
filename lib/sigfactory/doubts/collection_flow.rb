@@ -1068,7 +1068,12 @@ module Sigfactory
         if (entry.visibility != :private || @named.include?(fn.name.to_s) || @named.include?(ANY_NAME)) && fn.name != :initialize
           given_out(fn, nodes).each { exposing.merge(handed(fn.name, _1, flat)) }
         end
-        given_out(fn, nodes).each { |out| references(fn.name, out).each { edges << [fn.name.to_s, _1] } }
+        given_out(fn, nodes).each do |out|
+          # A literal returned directly has no local write to tell us
+          # that the name a caller takes it under holds a collection.
+          arrays << fn.name.to_s if container?(out)
+          references(fn.name, out).each { edges << [fn.name.to_s, _1] }
+        end
       end
       # A name of no known type may be one of a set that another name holds.
       grow(sets, edges)

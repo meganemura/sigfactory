@@ -403,6 +403,25 @@ module Sigfactory
       unnoted = targets(nodes).select { held.unsafe.include?("#{fn.name}:#{_1}") }.to_set
       return false if reread?(held, nodes, above, rows, writes)
 
+      # A note on an accumulator does not reach the separate names
+      # bound by |item, (first, second)|. The checker may still give
+      # second the type nil after another call has added an element.
+      nodes.each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name == :each_with_object
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+        next unless block.parameters.parameters&.requireds&.at(1).is_a?(Prism::MultiTargetNode)
+
+        value = node.arguments&.arguments&.first
+        next if value.is_a?(Prism::ArrayNode)
+        return false unless value.is_a?(Prism::LocalVariableReadNode)
+
+        # A literal with this one read cannot have been handed out.
+        return false unless first_written?(fn, nodes, value.name)
+        refs = nodes.select { named(_1) == value.name }
+        return false unless refs.size == 2 && refs.any? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.value.is_a?(Prism::ArrayNode) }
+      end
+
       fed = fed(nodes, above, rows)
       # The value of a write has the type of its right side, whatever the
       # note says of the name.
@@ -712,6 +731,7 @@ module Sigfactory
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
     #: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]]) -> bool
     def used_wide?(node, above, rows)
+      write = node.is_a?(Prism::LocalVariableWriteNode)
       while (outer = above[node])
         case outer
         when Prism::CallNode
@@ -728,7 +748,8 @@ module Sigfactory
         when Prism::StatementsNode
           return true unless outer.body.last.equal?(node)
         when Prism::IfNode, Prism::UnlessNode
-          return true if outer.predicate.equal?(node)
+          # A test of the assignment can narrow the name back to the right side.
+          return !write if outer.predicate.equal?(node)
         when Prism::EmbeddedStatementsNode, Prism::DefNode, Prism::WhileNode, Prism::UntilNode, Prism::EnsureNode then return true
         when Prism::CaseNode
           return false if outer.predicate.equal?(node)
