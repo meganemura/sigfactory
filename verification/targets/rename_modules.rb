@@ -45,9 +45,40 @@ module RenameModules
     used.uniq
   end
 
+  # Scripts can compute both a selector and a constant name, or save a
+  # writer to invoke elsewhere. A direct assignment check cannot rule
+  # those out. Skip the extra declarations for the entire set of scripts.
+  INDIRECT = %i[
+    send __send__ public_send method public_method instance_method public_instance_method
+    const_set remove_const autoload stub_const alias_method eval class_eval module_eval instance_eval
+  ].freeze
+
+  def self.indirect?(text)
+    parsed = Prism.parse(text)
+    return true unless parsed.success?
+
+    parsed.value.breadth_first_search do |node|
+      if node.is_a?(Prism::CallNode)
+        args = node.arguments&.arguments || []
+        # A visibility change names no writer. For a literal eval block,
+        # the traversal checks the body itself, including nested sends.
+        if %i[send __send__ public_send].include?(node.name)
+          first = args.first
+          next false if first.is_a?(Prism::SymbolNode) && %w[public private protected].include?(first.unescaped)
+        end
+        next false if %i[class_eval module_eval instance_eval].include?(node.name) && args.empty? && node.block.is_a?(Prism::BlockNode)
+      end
+      node.is_a?(Prism::AliasMethodNode) ||
+        (node.is_a?(Prism::CallNode) && INDIRECT.include?(node.name)) ||
+        (node.is_a?(Prism::SymbolNode) && INDIRECT.any? { _1.to_s == node.unescaped })
+    end
+  end
+
   # The writer combines openings of a name. Two commands may instead
   # define unrelated classes, even if only one calls its class by name.
   def self.unambiguous(names, outlines, texts)
+    return [] if texts.any? { indirect?(_1) }
+
     counts = outlines.map(&:name).tally
     unique = names.select { counts[_1] == 1 }
     unique - Sigfactory::ClosedWorld.constants_given(texts, unique, beside: true)

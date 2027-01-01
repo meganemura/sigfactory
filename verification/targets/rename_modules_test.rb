@@ -75,5 +75,28 @@ class RenameModulesTest < Minitest::Test
     assert_equal %w[Hook], remaining.call("Tool = Class.new")
     assert_equal %w[Tool], remaining.call("module Hook; end")
     assert_empty remaining.call("Object.const_set(dynamic_name, Class.new)")
+    assert_equal %w[Tool Hook], remaining.call("Other.send(:private, :run)")
+    assert_equal %w[Tool Hook], remaining.call("Other.class_eval { include Mix }")
   end
+  def test_an_indirect_writer_can_replace_a_script_class
+    script = "class Tool; def self.run = 7; end; key = Tool.name; replacement = Class.new"
+    [
+      "Object.public_send(:const_set, key, replacement)",
+      "Object.send(:const_set, key, replacement)",
+      "Object.__send__(selector, key, replacement)",
+      "Object.public_send(*arguments)",
+      "Object.method(:const_set).call(key, replacement)",
+      "Object.public_method(selector)[key, replacement]",
+      "Module.instance_method(:const_set).bind_call(Object, key, replacement)",
+      "Object.const_set(*arguments)",
+      "Object.then(&:method)",
+      "Object.class_eval { public_send(selector, key, replacement) }",
+      "Object.class_eval(source)",
+      "class Module; alias swap const_set; end"
+    ].each do |write|
+      texts = [script, write, "Tool.run(42)"]
+      assert_empty RenameModules.unambiguous(["Tool"], texts.flat_map { Sigfactory::Outline.of(_1) }, texts), write
+    end
+  end
+
 end
