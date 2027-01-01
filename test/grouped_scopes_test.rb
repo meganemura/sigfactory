@@ -56,6 +56,10 @@ class GroupedScopesTest < Minitest::Test
     source = "def count; rows = Order.all; rows.merge!(group: :status); end"
     assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => source }, models, affected)
     assert_equal({ "a grouped scope:Order" => "report.rb" }, affected)
+    affected.clear
+    helper = "def options = {group: :status}\n" + source.sub("group: :status", "options")
+    assert_nil Sigfactory::GroupedScopes.found({"report.rb" => helper}, models, affected)
+    assert_equal({"a grouped scope:Order" => "report.rb"}, affected)
     copy = "def count; rows = Order.all; h = {}; x = h.dup; x.merge!(group: :status); rows.merge!(x); end"
     affected.clear
     assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => copy }, models, affected)

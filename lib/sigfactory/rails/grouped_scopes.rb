@@ -582,7 +582,11 @@ module Sigfactory
 
             next
           end
-          return path unless proxy || hash_options?(merged, nodes)
+          # An options helper does not make unrelated models grouped.
+          # A method also known to return a relation remains ambiguous.
+          helper = merged.is_a?(Prism::CallNode) && !merged.receiver &&
+                   methods.include?("options:#{merged.name}") && !methods.include?(merged.name.to_s)
+          return path unless proxy || helper || hash_options?(merged, nodes)
 
           # Merging into a fresh copy cannot group the original. If the
           # copy only leaves as the result, check for callers before
