@@ -757,7 +757,7 @@ module Sigfactory
 
     # Two string literals side by side, or a literal in an interpolation,
     # which give one name in parts.
-    SPLIT_LITERAL = /\w["'][ \t]*["']\w|#\{\s*["':]/ #: Regexp
+    SPLIT_LITERAL = /\w["'][ \t]*["']\w|#\{\s*(?:["':(]|begin\b)/ #: Regexp
 
     # The text of a symbol or a string that its literal parts give whole, or
     # nil: `"req" "uest="` and `"req#{"uest="}"` give one name.
@@ -771,7 +771,24 @@ module Sigfactory
         parts.join if parts.none?(&:nil?)
       when Prism::EmbeddedStatementsNode
         body = node.statements&.body || []
-        body.one? ? spelled(body.first) : nil
+        # Parentheses and a plain begin can group one literal. Do not
+        # choose a branch or discard another statement to get a name.
+        while body.one?
+          part = body.first
+          case part
+          when Prism::ParenthesesNode
+            grouped = part.body
+            return unless grouped.is_a?(Prism::StatementsNode)
+
+            body = grouped.body
+          when Prism::BeginNode
+            return if part.rescue_clause || part.else_clause || part.ensure_clause
+
+            body = part.statements&.body || []
+          else return spelled(part)
+          end
+        end
+        nil
       end
     end
 
