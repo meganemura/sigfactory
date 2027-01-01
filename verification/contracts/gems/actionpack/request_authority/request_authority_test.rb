@@ -9,7 +9,7 @@ class RequestAuthorityTest < Minitest::Test
   include Contracts::ContractCase
 
   CONTRACT = Contracts::RequestAuthority
-  BEFORE = "module ::ActionDispatch\nend\nmodule ::ActionDispatch::Http\nend\nmodule ::ActionDispatch::Http::URL\nend\n"
+  BEFORE = ""
   SOURCES = { "lib/action_dispatch/http/url.rb" => { gem: "actionpack-0.0.0", sha256: "f" * 64 } }.freeze
 
   def test_calls_and_ignored_block
@@ -28,7 +28,7 @@ class RequestAuthorityTest < Minitest::Test
 
   def test_certificate
     assert_certificate("missing authority" => { authorities: CONTRACT::SEEN.take(1) }, "nullable" => { type: "::String?" }) do |authorities: CONTRACT::SEEN, type: "::String"|
-      signatures = BEFORE + "module ::ActionDispatch::Http::URL\n  def host_with_port: () -> #{type}\nend\n"
+      signatures = "module ::ActionDispatch\nend\nmodule ::ActionDispatch::Http\nend\nmodule ::ActionDispatch::Http::URL\n  def host_with_port: () -> #{type}\nend\n"
       certified("request_authority", report: { "observations" => { "authorities" => authorities } }, signatures:)
     end
   end

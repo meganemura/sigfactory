@@ -20,7 +20,7 @@ module Contracts
 
     def self.write(page)
       page.observed(authorities: SEEN)
-      page.add("module ::ActionDispatch::Http::URL\n  def host_with_port: #{TYPE}\nend\n")
+      page.add("module ::ActionDispatch\nend\nmodule ::ActionDispatch::Http\nend\nmodule ::ActionDispatch::Http::URL\n  def host_with_port: #{TYPE}\nend\n")
     end
 
     def self.certify(lean, report, signatures)
