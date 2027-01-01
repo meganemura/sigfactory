@@ -6,6 +6,11 @@ module Sigfactory
   # top, since the body never opens Customer. The checker takes the module for
   # its own last name, and says that it has no CallJob.
   #
+  # It takes `Robot` alone for the module as well, so `Robot.start` in the body
+  # of `module Customer::Robot` is refused for a method of `::Robot`. `edits`
+  # writes `::Robot` there, and the checker says what is left (LiteralShapes):
+  # a method that `::Robot` has not stays refused.
+  #
   # Which constant Ruby finds there is the booted app's to say (`asked`, and
   # `Reflect.at_the_top`): one that is nearer may be private, or stand in a
   # module with no name, and the facts list neither. A body that the app did
@@ -30,6 +35,28 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[String]
     def self.asked: (String) -> Array[String]
+
+    # What gives a body constants that it does not show.
+    MIXERS: Array[Symbol]
+
+    # The places where a module with a compact name, at the top of the file,
+    # reads its own last name alone, each as FilteredLists gives it. A body that
+    # may hold a constant of the name says nothing: one that writes it, opens a
+    # class or a module of it, or mixes a module in. The block says whether the
+    # module has such a constant from elsewhere.
+    # @rbs program: Prism::ProgramNode
+    # @rbs &held: (String, String) -> bool
+    # : (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
+    def self.edits: (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
+
+    # Gathers the reads of the name alone, and says whether nothing in the body
+    # may give the module a constant of it. A class or a module inside has
+    # constants of its own, so what it reads is left out.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs reads: Array[Prism::ConstantReadNode]
+    # : (Prism::Node, Symbol, Array[Prism::ConstantReadNode]) -> bool
+    def self.read_alone: (Prism::Node, Symbol, Array[Prism::ConstantReadNode]) -> bool
 
     # Each name in a body whose own last name is its first one, with the
     # question.

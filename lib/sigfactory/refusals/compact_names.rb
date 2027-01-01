@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../filtered_lists"
 require_relative "../trees"
 
 module Sigfactory
@@ -9,6 +10,11 @@ module Sigfactory
   # of `::Robot`: Ruby looks for Robot inside Customer::Robot, and then at the
   # top, since the body never opens Customer. The checker takes the module for
   # its own last name, and says that it has no CallJob.
+  #
+  # It takes `Robot` alone for the module as well, so `Robot.start` in the body
+  # of `module Customer::Robot` is refused for a method of `::Robot`. `edits`
+  # writes `::Robot` there, and the checker says what is left (LiteralShapes):
+  # a method that `::Robot` has not stays refused.
   #
   # Which constant Ruby finds there is the booted app's to say (`asked`, and
   # `Reflect.at_the_top`): one that is nearer may be private, or stand in a
@@ -47,6 +53,51 @@ module Sigfactory
       misread(text) { |_, question| found << question }
       found.uniq
     end
+
+    # What gives a body constants that it does not show.
+    MIXERS = %i[include prepend].freeze #: Array[Symbol]
+
+    # The places where a module with a compact name, at the top of the file,
+    # reads its own last name alone, each as FilteredLists gives it. A body that
+    # may hold a constant of the name says nothing: one that writes it, opens a
+    # class or a module of it, or mixes a module in. The block says whether the
+    # module has such a constant from elsewhere.
+    # @rbs program: Prism::ProgramNode
+    # @rbs &held: (String, String) -> bool
+    #: (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
+    def self.edits(program)
+      places = [] #: Array[FilteredLists::place]
+      program.statements.body.each do |node|
+        path = node.constant_path if node.is_a?(Prism::ModuleNode)
+        body = node.body if node.is_a?(Prism::ModuleNode)
+        next unless body && path.is_a?(Prism::ConstantPathNode) && path.parent && (name = path.name) && !yield(path.slice.delete_prefix("::"), name.to_s)
+
+        reads = [] #: Array[Prism::ConstantReadNode]
+        places.concat(reads.map { FilteredLists.over(_1.location, "::#{name}") }) if read_alone(body, name, reads)
+      end
+      places
+    end
+
+    # Gathers the reads of the name alone, and says whether nothing in the body
+    # may give the module a constant of it. A class or a module inside has
+    # constants of its own, so what it reads is left out.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs reads: Array[Prism::ConstantReadNode]
+    #: (Prism::Node, Symbol, Array[Prism::ConstantReadNode]) -> bool
+    def self.read_alone(node, name, reads)
+      case node
+      when Prism::ConstantReadNode
+        reads << node if node.name == name
+        return true
+      when Prism::ClassNode, Prism::ModuleNode then return node.constant_path.slice != name.to_s
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
+        return false if node.name == name
+      when Prism::CallNode then return false if MIXERS.include?(node.name) || node.name == :const_set
+      end
+      node.compact_child_nodes.map { read_alone(_1, name, reads) }.all?
+    end
+    private_class_method :read_alone
 
     # Each name in a body whose own last name is its first one, with the
     # question.

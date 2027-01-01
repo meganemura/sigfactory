@@ -2858,10 +2858,15 @@ module Sigfactory
       taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
       asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
       once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
+      spaces = facts.namespaces.to_h { [_1.name, _1] }
+      held = lambda do |path, name|
+        space = spaces[path]
+        spaces.key?("#{path}::#{name}") || (!space.nil? && (space.constants.include?(name) || (space.includes + space.prepends).any?))
+      end #: ^(String, String) -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], CompactNames::OPENED.match?(text) ? CompactNames.edits(Trees.parse(text).value, &held) : []], defines:, rewriting:, once:)]
       end
     end
 

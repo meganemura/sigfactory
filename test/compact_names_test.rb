@@ -85,4 +85,31 @@ class CompactNamesTest < Minitest::Test
                    out.lines.filter_map { |line| line.match(%r{models/([\w/]+\.rb:\d+):.*constant: `(\w+)`}) { "#{_1[1]} #{_1[2]}" } }.sort, out + err
     end
   end
+
+  # `Robot` alone in the body is the one at the top as well.
+  def test_a_body_reads_its_own_last_name_at_the_top
+    Shop.require!(self)
+    files = {
+      "app/models/robot.rb" => "module Robot\n  def self.start(name) = name\nend\n",
+      "app/models/customer/robot.rb" => "module Customer::Robot\n  def self.go = Robot.start(\"a\")\n  class << self\n    def begin = Robot.start(\"a\")\n    def misspelled = Robot.strat(\"a\")\n  end\nend\n",
+      "app/models/order/robot.rb" => "module Order::Robot\n  module Robot\n  end\n  def self.go = Robot.start(\"a\")\nend\n"
+    }
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", *files.keys)
+      assert_equal %w[customer/robot.rb:5 order/robot.rb:4], out.lines.filter_map { _1[%r{models/([\w/]+\.rb:\d+):}, 1] }.sort, out + err
+    end
+  end
+
+  def test_a_body_that_may_hold_the_name_is_left
+    edits = ->(text, held: false) { Sigfactory::CompactNames.edits(Prism.parse(text).value) { |path, name| path == "Customer::Robot" && name == "Robot" && held }.size }
+    assert_equal 3, edits.("module Customer::Robot\n  Robot.go\n  extend self\n  def go = Robot.go(Robot::LIMIT.size)\nend\n")
+    ["Robot = 1", "class Robot; end", "module Robot; end", "include Later", "const_set(name, 1)", "Robot ||= 1"].each { assert_equal 0, edits.("module Customer::Robot\n  #{_1}\n  Robot.go\nend\n"), _1 }
+    assert_equal 0, edits.("module Customer::Robot\n  Robot.go\nend\n", held: true)
+    assert_empty Sigfactory::CompactNames.edits(Prism.parse("module Robot\n  Robot.go\nend\nclass A::Robot\n  Robot.go\nend\n").value) { flunk }
+  end
 end
