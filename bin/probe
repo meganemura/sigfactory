@@ -614,6 +614,14 @@ module ProbeTool
         other.is_a?(RBS::Types::ClassInstance) && other.name.to_s.delete_prefix("::") == name && !other.args.empty?
       end
       scope = name == "Enumerator" ? @reads : @observations
+      if name == "Enumerator" && @stream_group
+        streams, shared, counts = @stream_group
+        occurrence = observe(value, :stream_number, @reads) do
+          counts[value] = counts.fetch(value, 0) + 1
+        end
+        scope = (shared[value] ||= [])[occurrence] ||= {}.compare_by_identity
+        peers = streams if streams.include?(type)
+      end
       seen = scope[value] ||= {}
       key = [:collection, peers]
       seen.fetch(key) do
@@ -924,6 +932,14 @@ module ProbeTool
 
     # A single yield can match as a scalar or as an argument tuple.
     def check_enumerator(value, results)
+      previous = @stream_group
+      @stream_group = nil
+      consume_enumerator(value, results)
+    ensure
+      @stream_group = previous
+    end
+
+    def consume_enumerator(value, results)
       size = value.size
       limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
       elements = results.keys.map { |type| type.args.first }
@@ -980,8 +996,48 @@ module ProbeTool
       true unless unknown
     end
 
+    # Structural alternatives can reach the same stream through
+    # different fields. Number actual traversals per arm, independently
+    # of field position. Check each occurrence while its yield is live.
+    def stream_types(type)
+      members(type).flat_map do |member|
+        case member
+        when RBS::Types::Tuple
+          member.types.flat_map { |child| stream_types(child) }
+        when RBS::Types::Record
+          member.fields.merge(member.optional_fields).values.flat_map { |child| stream_types(child) }
+        else
+          if member.name.to_s.delete_prefix("::") == "Enumerator"
+            member.args.empty? ? [] : [member]
+          else
+            member.args.flat_map { |child| stream_types(child) }
+          end
+        end
+      end
+    end
+
+    def structural_union(types, value, streams)
+      previous = @stream_group
+      observations = {}.compare_by_identity
+      unknown = false
+      types.each do |type|
+        @stream_group = [streams, observations, {}.compare_by_identity]
+        answer = evaluate([type], value).fetch(type)
+        return true if answer
+        unknown = true if answer.nil?
+      end
+      false unless unknown
+    ensure
+      @stream_group = previous
+    end
+
     def match_any(types, value)
       prepare_peers(types, value) unless @peers
+      if !@stream_group && !@wrapped_answers && types.size > 1 &&
+         types.all? { |t| RBS::Types::Tuple === t || RBS::Types::Record === t }
+        streams = types.flat_map { |arm| stream_types(arm) }.uniq
+        return structural_union(types, value, streams) unless streams.empty?
+      end
       unknown = false
       types.each do |type|
         result = attempt(type, value)

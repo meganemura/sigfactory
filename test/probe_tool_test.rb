@@ -142,6 +142,12 @@ class ProbeToolTest < Minitest::Test
     end
     tags = "{ z: :tag, x: #{nested_stream} } | { x: ::Array[::Object], y: #{nested_stream} }"
     assert_equal "HOLE", literal("Box#get", tags, queue.sub("[1]", "['bad',1]") + "{x:[e],y:[e]}")
+    ["[::Array[#{symbol_stream}], ::Object]", "[#{nested_stream}, :stop]"].each do |other|
+      ["[::Array[::Object], #{nested_stream}]", other].permutation.each do |parts|
+        assert_equal "ok", literal("Box#get", parts.join(" | "), queue + "[[e],[e]]")
+        assert_equal "HOLE", literal("Box#get", parts.join(" | "), queue.sub("[1]", "['bad',1]") + "[[e],[e]]")
+      end
+    end
     separate = "q=[1]; e=-> { Enumerator.new { |y| y << (q.shift || raise) } }; "
     [["{ x: ::Array[::Object], ?y: ::Array[#{enum}] }", "::Hash[::Symbol, ::Integer]", "{x:[e.call],y:[e.call]}"],
      ["[::Array[::Object], ::Array[#{enum}]]", "::Array[::Integer]", "a=[[e.call],[e.call]]; def a.each(&b) = super; a"]].each do |shape, other, expr|
