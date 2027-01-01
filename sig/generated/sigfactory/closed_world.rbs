@@ -572,6 +572,12 @@ module Sigfactory
     # : (String) -> bool
     def self.spec?: (String) -> bool
 
+    # An escape or adjacent literals can hide a complete name from a
+    # substring search. Keep the decoded names once per tree, since every
+    # constructor asks about the same files.
+    # : (Prism::Node) -> Set[String]
+    def self.literal_names: (Prism::Node) -> Set[String]
+
     # The first place ("path:line") where a text spells the name of a
     # library's constant or method for a call to write: a symbol or a string
     # of it, whoever takes it, since a list of the calls that write a name is
