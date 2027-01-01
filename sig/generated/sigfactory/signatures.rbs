@@ -1098,7 +1098,7 @@ module Sigfactory
 
       @test_lines: Raises::Lines?
 
-      @base_helpers: Array[String]
+      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @helper_views: Hash[String, Array[Facts::View]]
 
@@ -1152,6 +1152,8 @@ module Sigfactory
 
       @mixed_helper_holders: Hash[String, Array[String]]?
 
+      @direct_views: bool
+
       @tested: Hash[String, String]
 
       @read_fixtures: Set[String]?
@@ -1197,8 +1199,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
@@ -1247,6 +1247,8 @@ module Sigfactory
       @column_tags: Hash[bool, Hash[String, Integer]]
 
       @view_helpers: Hash[Array[String], Set[String]]
+
+      @base_helpers: Array[String]
 
       attr_reader files: Hash[String, String]
 

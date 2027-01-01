@@ -1747,6 +1747,7 @@ module Sigfactory
       # @rbs @view_helpers: Hash[Array[String], Set[String]]
       # @rbs @base_helpers: Array[String]
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
+      # @rbs @direct_views: bool
       # @rbs @tested: Hash[String, String]
       # @rbs @read_fixtures: Set[String]?
       # @rbs @mailer_forwards: bool
