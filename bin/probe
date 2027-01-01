@@ -592,14 +592,17 @@ module ProbeTool
       # prospective field in the same batch and share by occurrence.
       reordered = array && @peers.any? { |p| RBS::Types::Tuple === p } &&
         (custom_method?(container, Array, :each) || custom_method?(container, Array, :[]))
+      # A custom Hash lookup can normalize several keys to one entry.
+      normalized = !array && @peers.any? { |p| RBS::Types::Record === p } &&
+        custom_method?(container, Hash, :[])
       fields = @peers.filter_map do |peer|
         if array && RBS::Types::Tuple === peer
           reordered ? peer.types : peer.types[key]
         elsif !array && RBS::Types::Record === peer
-          peer.fields[key] || peer.optional_fields[key]
+          normalized ? peer.fields.values + peer.optional_fields.values : (peer.fields[key] || peer.optional_fields[key])
         end
       end
-      fields = fields.flatten(1) if reordered
+      fields = fields.flatten(1) if reordered || normalized
       return if fields.empty?
 
       name = array ? "Array" : "Hash"
@@ -608,7 +611,7 @@ module ProbeTool
         field = peer.args[array ? 0 : 1]
         fields << field if field
       end
-      identity = reordered ? [:occurrence, occurrence] : [:slot, key]
+      identity = (reordered || normalized) ? [:occurrence, occurrence] : [:slot, key]
       cache = observe(container, identity) { {}.compare_by_identity }
       shared = cache.fetch(item) { cache[item] = reads }
       evaluate(fields, item, shared)
@@ -667,12 +670,15 @@ module ProbeTool
       when RBS::Types::Record
         return false unless Hash === value
 
+        counts = {}.compare_by_identity
         match_all(type.fields.merge(type.optional_fields)) do |key, field|
           next true if type.optional_fields.key?(key) && !lookup(value, key, :key?)
 
-          answers = observe(value, [:record, key]) do
+          item = lookup(value, key)
+          count = counts[item] = counts.fetch(item, 0) + 1
+          answers = observe(value, [:record, key, count]) do
             reads = (@reads[value] ||= {})[[:record, key]] ||= {}.compare_by_identity
-            slot_answers(value, key, lookup(value, key), reads)
+            slot_answers(value, key, item, reads, count)
           end
           answers.fetch(field)
         end
@@ -767,7 +773,7 @@ module ProbeTool
           record_key = Symbol === key || Integer === key ||
             (String === key && !Hash.instance_method(:compare_by_identity?).bind_call(value))
           slot = nil
-          if first && (Array === value || (position == 1 && record_key))
+          if first && (Array === value || (position == 1 && (record_key || custom_method?(value, Hash, :[]))))
             slot = slot_answers(value, key, item, children, count)
           end
           accumulate(results, item, position, children, slot)
