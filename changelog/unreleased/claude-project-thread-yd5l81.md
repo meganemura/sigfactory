@@ -1,0 +1,1 @@
+- A parameter of a class method that a concern gives a model in `class_methods do` takes the calls on a relation, a scope, and a collection into account, as in `Order.where(note: nil).sift(7)`. Before, only the calls on the class itself counted, and the type could be narrower than what the method gets.
