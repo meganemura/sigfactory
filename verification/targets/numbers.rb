@@ -102,7 +102,7 @@ module Numbers
       document["renamable_tests"] = renamable_numbers(folder:, status: Integer(File.read(result))) if File.file?(result)
     end
     diagnostics = full_diagnostics(full_check)
-    document["full_check"] = full_numbers(full_check.fetch(:status), diagnostics) if full_check
+    document["full_check"] = full_numbers(full_check.fetch(:status), diagnostics).merge(times(full_check)) if full_check
     tests = full_diagnostics(full_check_tests)
     document["full_check_tests"] = full_numbers(full_check_tests.fetch(:status), tests).merge(seconds(full_check_tests)) if full_check_tests
     if full_check_tests && renamable && !document["renamable_tests"]
@@ -151,6 +151,12 @@ module Numbers
     file = full_check.fetch(:file)
     found = File.file?(file) ? JSON.parse(File.read(file))["seconds"] : nil
     found ? { "seconds" => found } : {}
+  end
+
+  # How long each of sigfactory's commands took there.
+  def self.times(full_check)
+    file = full_check.fetch(:file)
+    full_check.fetch(:status).zero? && File.file?(file) ? JSON.parse(File.read(file)).fetch("times", {}) : {}
   end
 
   def self.full_diagnostics(full_check)

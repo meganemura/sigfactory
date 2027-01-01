@@ -191,7 +191,10 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 
 | Key | Meaning |
 | --- | --- |
-| `rbs_cold_seconds`, `rbs_warm_seconds`, `check_seconds` | `null`: the run does not time sigfactory's own commands yet |
+| `facts_seconds` | `sigfactory facts` with no cache of an earlier run: the boot and the reading of the app. Like the three rows below, it is timed with `infer_types` and `check_templates` on and the checker scarp, on the runner of the gem's job |
+| `rbs_cold_seconds` | The first `sigfactory rbs` after that |
+| `rbs_warm_seconds` | `sigfactory rbs` again with nothing changed |
+| `check_seconds` | `sigfactory check --frozen` after that |
 | `stage_seconds` | The sum of the steps of `run.sh` (`stages.tsv`, without the job's own `job: ` lines after it). Steps that run side by side each count, so it can be more than `job_seconds` |
 | `job_seconds` | From the start of the run to the end of `numbers.rb` |
 
