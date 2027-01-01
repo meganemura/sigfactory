@@ -549,6 +549,7 @@ module Sigfactory
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
         if root
+          rows = with_creation_exits(file, rows, parents, unknown)
           original = rows
           rows = with_literal_exits(file, rows, root, parents, unknown)
           if literal_exits
@@ -726,6 +727,68 @@ module Sigfactory
       after_start = line > expression.line || (line == expression.line && column >= expression.column)
       before_end = line < expression.last_line || (line == expression.last_line && column <= expression.last_column)
       after_start && before_end
+    end
+
+    # A guard can select an overload on an untyped argument without
+    # choosing the successful result. Keep a factory's own model only
+    # when every overload creates that model and every other exit raises.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    #: (Hash[String, untyped], Array[Results::Result], Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_creation_exits(file, rows, parents, unknown)
+      rows.each_with_index.map do |row, i|
+        next row unless row.singleton && row.owner && row.body == "untyped" && row.returns.empty? && !row.built
+        next row if unknown.include?([row.line, row.name, true])
+        entry = file.fetch("results").fetch(i)
+        type = "(#{row.owner} & #{row.owner}::_Unsaved)"
+        next row unless entry["body_type"] == type && entry["chosen_by_untyped"] && !entry["untyped_branch"]
+
+        defs = parents.keys.select { %i[def defs].include?(_1.type) && _1.location.line == row.line }
+        next row unless defs.size == 1
+        definition = defs.first
+        next row if definition.type == :defs && definition.children.first.type != :self
+        next row unless definition.children[-3].to_s == row.name
+
+        body = definition.children.last
+        next row unless body
+        pending = [body] #: Array[untyped]
+        pending.each { |node| pending.concat(node.children.grep(::Parser::AST::Node)) }
+        next row if pending.any? { |node| %i[block numblock itblock ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
+
+        exits = creation_exits(body)
+        next row unless exits.size == 1
+        call = exits.first
+        next row unless call && call.type == :send && call.children[0].nil? && call.children[1] == :create!
+        attributes = call.children[2]
+        next row unless call.children.size == 3 && %i[hash kwargs].include?(attributes.type) && attributes.children.all? { _1.type == :pair && _1.children.first.type == :sym }
+        name = "#{row.owner}.create!"
+        at = call.location.expression
+        found = file.fetch("calls").select do |one|
+          one["method_name"] == "create!" && one.dig("start", "line") == at.line && one.dig("start", "column") == at.column
+        end
+        next row unless found.size == 1 && found.first["kind"] == "typed" && found.first["method_decls"] == [name] && found.first["return_type"] == type
+
+        choices = declared_overloads.of(name)
+        next row unless choices && choices.map(&:returns).uniq == [type[1...-1]]
+
+        row.with(body: type)
+      end
+    end
+
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def creation_exits(node)
+      case node&.type
+      when :begin then creation_exits(node.children.last)
+      when :if then node.children.drop(1).flat_map { creation_exits(_1) }
+      when :rescue
+        return [nil] if node.children.last
+        creation_exits(node.children.first) + node.children[1...-1].flat_map { creation_exits(_1.children.last) }
+      when :send then node.children[1] == :raise && raise_ends?(node) ? [] : [node]
+      else [node]
+      end
     end
 
     # An independent terminal literal survives an earlier overload choice, and
