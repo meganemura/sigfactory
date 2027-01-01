@@ -421,6 +421,7 @@ class ContractsTest < Minitest::Test
       activesupport/durations: Numeric#seconds
       activesupport/durations: Numeric#week
       activesupport/durations: Numeric#weeks
+      activesupport/file_fixtures: ActiveSupport::Testing::FileFixtures#file_fixture
       activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest
       activesupport/made_texts: ActiveSupport::JSON::<<self#encode
       activesupport/made_texts: ActiveSupport::MessageVerifier#generate
