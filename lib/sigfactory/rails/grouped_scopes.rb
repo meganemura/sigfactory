@@ -56,8 +56,15 @@ module Sigfactory
             write.name == node.name && picked?(write.value, nodes, names, methods, list, seen | [node.name])
           when Prism::CallNode
             receiver = write.receiver
-            !list && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == node.name &&
-              write.name == :merge! && (write.arguments&.arguments || []).any? { picked?(_1, nodes, names, methods, false, seen | [node.name]) }
+            next false unless !list && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == node.name
+
+            args = write.arguments&.arguments || []
+            if write.name == :[]=
+              key, value = args
+              key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+            else
+              !merged_into(write).nil? && args.any? { picked?(_1, nodes, names, methods, false, seen | [node.name]) }
+            end
           else false
           end
         end
@@ -98,7 +105,7 @@ module Sigfactory
             key, value = pair
             key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
           end
-        elsif !list && node.name == :merge
+        elsif !list && %i[merge merge!].include?(node.name)
           args = node.arguments&.arguments || []
           # In a literal hash merge without a block the last value wins.
           last = args.last
@@ -111,7 +118,7 @@ module Sigfactory
           end
           picked?(node.receiver, nodes, names, methods, false, seen) ||
             args.any? { picked?(_1, nodes, names, methods, false, seen) }
-        elsif !list && %i[compact freeze].include?(node.name)
+        elsif !list && %i[compact freeze dup].include?(node.name)
           picked?(node.receiver, nodes, names, methods, false, seen)
         elsif !list && PICKS.include?(node.name)
           picked?(node.receiver, nodes, names, methods, true, seen)
@@ -196,6 +203,11 @@ module Sigfactory
           # still matter if a relation subsequently merges that hash.
           source = source_of(receiver, nodes)
           next if source.is_a?(Prism::HashNode)
+          if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block
+            # Only the copy receives these options. picked? follows the
+            # updated copy when it is itself passed to a relation.
+            next if source_of(source.receiver, nodes).is_a?(Prism::HashNode)
+          end
 
           # Merging into a fresh copy cannot group the original. If the
           # copy only leaves as the result, check for callers before

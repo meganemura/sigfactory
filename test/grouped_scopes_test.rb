@@ -42,6 +42,20 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "report.rb", Sigfactory::GroupedScopes.found({ "report.rb" => ambiguous }, models)
   end
 
+  def test_only_the_hash_copy_receives_the_group
+    source = "def rows; r = Order.all; h = {}; x = h.dup; x.merge!(group: :status); r.merge!(h); r.count; end"
+    assert_nil runs(source)
+    assert runs(source.sub("r.merge!(h)", "r.merge!(x)"))
+    ["x.public_send(:merge!, group: :status)", "x[:group] = :status"].each do |update|
+      changed = source.sub("x.merge!(group: :status)", update)
+      assert_nil runs(changed)
+      assert runs(changed.sub("r.merge!(h)", "r.merge!(x)"))
+    end
+    assert_nil runs(source.sub("x = h.dup; x.merge!", "h.dup.merge!"))
+    assert runs("def rows(r); h = {}; r.merge!(h.dup.merge!(group: :status)); end")
+    assert runs("def rows(r); h = {group: :status}; r.merge!(h.dup); end")
+  end
+
   def test_a_copy_only_reaches_a_calculation_through_its_use
     copy = "def options(defaults); opts = defaults.dup; opts.merge!(group: :status); end"
     assert_nil runs(copy)
