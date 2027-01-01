@@ -5,7 +5,7 @@
 ## What the gem ships
 
 `uncached` and `cache` on a model class give what the block gives (`gives`), so a block that may give nil makes the result one that may be nil.
-For a block that the code hands on and that may not be there, the second overload says nothing of the value.
+The block is written as one that may be missing, so a method object (`&method(:one)`) and a block that the code hands on are taken, and their value stays untyped. A call with no block at all raises in Ruby and is not refused.
 
 ## What it stands on
 

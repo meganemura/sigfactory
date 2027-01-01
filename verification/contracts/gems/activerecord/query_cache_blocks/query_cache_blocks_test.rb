@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# What the contract gives the gem: the value of the block, and nothing for
-# a block that may not be there. It puts nothing on the pipeline's sheets.
+# What the contract gives the gem: the value of the block, which the type
+# lets be missing. It puts nothing on the pipeline's sheets.
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
@@ -15,8 +15,8 @@ class QueryCacheBlocksTest < Minitest::Test
 
   def test_the_gem_gets_the_value_of_the_block
     given = Contracts::QueryCacheBlocks.gives.to_h { _1.values_at(:method, :type) }
-    assert_equal "[A] (?dirties: untyped) { () -> A } -> A | (?dirties: untyped) ?{ () -> untyped } -> untyped", given.fetch("ActiveRecord::QueryCache::ClassMethods#uncached")
-    assert_equal "[A] () { () -> A } -> A | () ?{ () -> untyped } -> untyped", given.fetch("ActiveRecord::QueryCache::ClassMethods#cache")
+    assert_equal "[A] (?dirties: untyped) ?{ () -> A } -> A", given.fetch("ActiveRecord::QueryCache::ClassMethods#uncached")
+    assert_equal "[A] () ?{ () -> A } -> A", given.fetch("ActiveRecord::QueryCache::ClassMethods#cache")
   end
 
   def test_it_writes_nothing_on_the_sheets

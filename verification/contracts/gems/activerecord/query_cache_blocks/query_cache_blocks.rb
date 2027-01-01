@@ -34,11 +34,13 @@ module Contracts
     observed_by "query_cache_blocks_conformance"
     assumes "the pool of a model's connection is one of Active Record's own classes"
 
-    # A block handed on may be nil, which the second overload takes. It says
-    # nothing of the value, as the one of with_lock does.
-    gives "#{OWNER}#uncached", "[A] (?dirties: untyped) { () -> A } -> A | (?dirties: untyped) ?{ () -> untyped } -> untyped",
+    # The block is written as one that may be missing, though a call with none
+    # raises and gives nothing. The checkers type `&method(:one)` as a Proc and
+    # a block handed on as one that may be nil, and refuse both for a block
+    # that must be there. They say nothing of the value of either.
+    gives "#{OWNER}#uncached", "[A] (?dirties: untyped) ?{ () -> A } -> A",
       by: ["#{OWNER}#uncached", "#{POOL}#disable_query_cache"], calls: ["#{POOL}#disable_query_cache"], kept_names: ["connection_pool"]
-    gives "#{OWNER}#cache", "[A] () { () -> A } -> A | () ?{ () -> untyped } -> untyped",
+    gives "#{OWNER}#cache", "[A] () ?{ () -> A } -> A",
       by: ["#{OWNER}#cache", "#{POOL}#enable_query_cache"], calls: ["#{POOL}#enable_query_cache"], kept_names: ["connection_pool"]
 
     # Whether each call gave the very value of its block and ran it once
