@@ -92,6 +92,9 @@ module Sigfactory
     def spelled?: (Prism::ArgumentsNode?) -> bool
 
     # : (Prism::Node) -> bool
+    def literal_list?: (Prism::Node) -> bool
+
+    # : (Prism::Node) -> bool
     def literal?: (Prism::Node) -> bool
   end
 end

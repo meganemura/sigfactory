@@ -143,7 +143,7 @@ module Sigfactory
           (@blocks[at.(node)] ||= []) << [!node.block.nil?, count(node.arguments)]
           @spread << at.(node) unless spelled?(node.arguments)
         when Prism::SuperNode, Prism::ForwardingSuperNode
-          if node.is_a?(Prism::SuperNode) && node.arguments&.arguments&.any? { !literal?(_1) }
+          if node.is_a?(Prism::SuperNode) && node.arguments&.arguments&.any? { !literal?(_1) && !literal_list?(_1) }
             (@supers[[path, node.location.start_line]] ||= []) << count(node.arguments)
           end
           (@blocks[[path, node.location.start_line, "super"]] ||= []) << [!node.block.nil?, nil]
@@ -165,6 +165,12 @@ module Sigfactory
         hash = spread.value
         hash.is_a?(Prism::HashNode) && hash.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && literal?(pair.value) }
       end
+    end
+
+    #: (Prism::Node) -> bool
+    def literal_list?(node)
+      node.is_a?(Prism::ArrayNode) && !node.elements.empty? &&
+        node.elements.all? { literal?(_1) && _1.class == node.elements.first.class }
     end
 
     #: (Prism::Node) -> bool

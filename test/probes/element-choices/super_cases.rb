@@ -23,6 +23,8 @@ end
 
 CASES = [
   row("elements", "(Array[Integer]) -> Integer | (Array[String]) -> String", "super(list)"),
+  row("literal list", "(Array[Integer]) -> Integer | (Array[String]) -> String", "super(['bag'])"),
+  row("literal list reversed", "(Array[String]) -> String | (Array[Integer]) -> Integer", "super(['bag'])"),
   row("same answer", "(Array[String]) -> String | (Array[Symbol]) -> String", "super(list)"),
   row("different arity", "(Array[Integer], Integer) -> Integer | (Array[String]) -> String", "super(list)"),
   row("one signature", "(Array[String]) -> String", "super(list)")
