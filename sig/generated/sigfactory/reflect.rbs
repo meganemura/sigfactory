@@ -1011,6 +1011,13 @@ module Sigfactory
       # : (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
       def self.shared: (Hash[String, Hash[String, untyped]], String) -> Hash[String, Array[String]]
 
+      # RouteReach asks each concern only about the routes of controllers
+      # that include it. Two callbacks of the same name can therefore be
+      # read independently if no controller can reach both, and each runs
+      # the private method defined by its own concern.
+      # : (Array[String], Hash[String, untyped], Hash[String, Array[String]], Hash[String, untyped]) -> Hash[String, Integer]
+      def self.separate_callbacks: (Array[String], Hash[String, untyped], Hash[String, Array[String]], Hash[String, untyped]) -> Hash[String, Integer]
+
       # Where Ruby looks for a method after each of the app's controllers and
       # of the modules they share, among those. A module's code runs on a
       # controller, so the classes that all of its controllers have stand

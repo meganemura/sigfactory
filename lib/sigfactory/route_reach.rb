@@ -883,8 +883,29 @@ module Sigfactory
     # The macros above and the two of Active Support that they stand on.
     MACROS = [*CALLBACKS, :set_callback, :skip_callback].freeze #: Array[Symbol]
 
+    # A spelling count cannot exclude a second invocation through an
+    # alias, an escaped string passed to send, or a captured method.
+    # Keep the single-definition rule for controllers with such calls.
+    #: (String) -> bool
+    def self.indirect_callback?(text)
+      tree = Trees.parse(text)
+      return true unless tree.success?
+
+      nodes = [tree.value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::AliasMethodNode then true
+        when Prism::CallNode
+          SENDS.include?(node.name) || DISPATCH.include?(node.name) ||
+            %i[eval method instance_method define_method alias_method bind bind_call set_callback skip_callback].include?(node.name)
+        else false
+        end
+      end
+    end
+
     # Which of the names nothing but a callback runs: over all the texts, the
-    # word stands in the one def of the name and as a symbol straight among
+    # word stands only in its def and as a symbol straight among
     # the arguments of a macro of callbacks, and nowhere else, a comment or a
     # page included. The actions come from the booted app, which runs in one
     # environment, so each of those calls stands straight in the body of a
@@ -894,8 +915,10 @@ module Sigfactory
     # method. `others` are the texts of libraries and views, where the word is
     # asked for alone. A method that no callback names is not one of them: it
     # asks the routes of every action, as any other method does.
-    #: (Array[String], Array[String], ?Array[String]) -> Array[String]
-    def self.by_callback(names, own, others = [])
+    # Separate private callbacks may share their spelling. The caller
+    # checks their owners and supplies the number of disjoint definitions.
+    #: (Array[String], Array[String], ?Array[String], ?separate: Hash[String, Integer]) -> Array[String]
+    def self.by_callback(names, own, others = [], separate: {})
       return [] if names.none?
 
       macros = /\b(?:#{MACROS.join("|")})\b/
@@ -931,7 +954,7 @@ module Sigfactory
               count -= here
             end
           end
-          count.zero? && defs < 2
+          count.zero? && defs <= separate.fetch(name, 1)
         end && named.positive?
       end
     end
