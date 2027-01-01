@@ -304,6 +304,7 @@ class WorkspaceTest < Minitest::Test
         files.fetch("active_support/test_case.rbs").lines.grep(/def assert_equal:/).join
       end
       assert_includes signature.("def test_ok; other.stubs(:read); assert_equal 1, 1, :detail; end"), "-> true"
+      assert_includes signature.("def test_lazy; msg = -> { 'detail' }; assert_equal 1, 1, msg; end"), "^() -> ::String"
       [
         "def assert(*) = :other",
         "def assert_equal(*) = :other",

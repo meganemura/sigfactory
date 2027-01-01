@@ -25,10 +25,11 @@ theorem normal (comparison : Option Bool)
 
 def agrees (seen : List Result) : Bool :=
   decide (seen = [compare (some true) original, compare (some false) original,
-    compare (some true) original, compare (some true) (fun _ => .other)])
+    compare (some true) original, compare (some true) original,
+    compare (some false) original, compare (some true) (fun _ => .other)])
 
 theorem agrees_sound (seen : List Result) (h : agrees seen = true) :
-    seen = [.passed, .raised, .passed, .other] := by
+    seen = [.passed, .raised, .passed, .passed, .raised, .other] := by
   exact of_decide_eq_true h
 
 end Sigfactory.EqualityAssertions

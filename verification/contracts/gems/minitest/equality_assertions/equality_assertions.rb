@@ -17,10 +17,10 @@ module Contracts
     at_run_time "the comparison and the message", free: "they may raise or change whether the test passes, but assert ends in true"
     observed_by "equality_assertions_conformance"
 
-    gives "%{test_case}#assert_equal", "(top, top, ?(::String | ::Symbol | nil)) -> true",
+    gives "%{test_case}#assert_equal", "(top, top, ?(::String | ::Symbol | nil | ^() -> ::String)) -> true",
       expands: "equality_tests", answered_by: OWNER, closed: true, by: [EQUAL, ASSERT], calls: [ASSERT]
 
-    SEEN = { "equal" => "passed", "different" => "raised", "message" => "passed", "overridden" => "other" }.freeze
+    SEEN = { "equal" => "passed", "different" => "raised", "message" => "passed", "lazy_pass" => "passed", "lazy_fail" => "raised", "overridden" => "other" }.freeze
 
     def self.write(page)
       page.observed(ends: SEEN)

@@ -13,6 +13,14 @@ Contracts::Conformance.run("equality_assertions", application: false, plan: :req
     "raised"
   end
   ends = { "equal" => result.(1), "different" => result.(2, :detail), "message" => result.(1, :detail) }
+  calls = 0
+  message = -> { calls += 1; "details" }
+  ends["lazy_pass"] = result.(1, message)
+  raise "successful comparison evaluated its message" unless calls.zero?
+
+  ends["lazy_fail"] = result.(2, message)
+  raise "failure did not evaluate its message once" unless calls == 1
+
   def test.assert(*) = :other
   ends["overridden"] = result.(1)
   check.saw(ends:)

@@ -142,5 +142,5 @@ class ::ActiveSupport::TestCase < ::Minitest::Test
   def self.use_transactional_tests: () ?{ (untyped) -> untyped } -> untyped
   def self.use_transactional_tests=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.use_transactional_tests?: () ?{ (untyped) -> untyped } -> untyped
-  def assert_equal: (top, top, ?(::String | ::Symbol | nil)) -> true
+  def assert_equal: (top, top, ?(::String | ::Symbol | nil | ^() -> ::String)) -> true
 end

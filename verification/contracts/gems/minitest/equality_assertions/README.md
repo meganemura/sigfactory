@@ -2,8 +2,10 @@
 
 A test can compare two values of different classes. The two required
 arguments have type `top`. The optional message accepts a String, a
-Symbol or nil. The signature covers direct messages. Minitest also
-supports deferred messages, whose callable shape needs a separate check.
+Symbol, nil or a zero-argument callback returning a String. The conformance
+checks that equality skips a deferred message and failure calls it once.
+Steep can infer the wrong arity for an inline lambda from the expected
+type. The check leaves those calls and calls with blocks untyped.
 
 ## What it stands on
 
