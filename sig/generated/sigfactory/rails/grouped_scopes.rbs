@@ -65,6 +65,15 @@ module Sigfactory
     # : (Prism::Node?, Array[Prism::Node]) -> bool
     def self.hash_options?: (Prism::Node?, Array[Prism::Node]) -> bool
 
+    # : ((Prism::HashNode | Prism::KeywordHashNode)) -> bool
+    def self.symbol_pairs?: (Prism::HashNode | Prism::KeywordHashNode) -> bool
+
+    # In a straight run of local assignments, two variables can name
+    # one hash until either is rebound. A new empty literal is a distinct
+    # object. Forget the identities across arbitrary statements.
+    # : (Array[Prism::Node], Symbol) -> bool
+    def self.empty_local?: (Array[Prism::Node], Symbol) -> bool
+
     # A reset immediately before a direct merge supersedes an earlier
     # group. Do not look across branches or a computed receiver.
     # : (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool

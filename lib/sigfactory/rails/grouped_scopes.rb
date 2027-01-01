@@ -281,19 +281,66 @@ module Sigfactory
         %w[Hash ::Hash].include?(source.receiver&.slice.to_s)
     end
 
+    #: ((Prism::HashNode | Prism::KeywordHashNode)) -> bool
+    def self.symbol_pairs?(hash)
+      hash.elements.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.value.is_a?(Prism::SymbolNode) }
+    end
+
+    # In a straight run of local assignments, two variables can name
+    # one hash until either is rebound. A new empty literal is a distinct
+    # object. Forget the identities across arbitrary statements.
+    #: (Array[Prism::Node], Symbol) -> bool
+    def self.empty_local?(statements, name)
+      held = {} #: Hash[Symbol, Prism::HashNode]
+      empty = Set.new #: Set[Prism::HashNode]
+      statements.each do |statement|
+        if statement.is_a?(Prism::LocalVariableWriteNode)
+          value = statement.value
+          if value.is_a?(Prism::HashNode) && symbol_pairs?(value)
+            held[statement.name] = value
+            empty << value if value.elements.empty?
+            next
+          elsif value.is_a?(Prism::LocalVariableReadNode) && (source = held[value.name])
+            held[statement.name] = source
+            next
+          end
+        elsif statement.is_a?(Prism::CallNode) && !statement.block
+          receiver = statement.receiver
+          if receiver.is_a?(Prism::LocalVariableReadNode) && (hash = held[receiver.name])
+            args = statement.arguments&.arguments || []
+            options = args.first
+            if statement.name == :clear && args.empty?
+              empty << hash
+              next
+            elsif %i[store []=].include?(statement.name) && args.size == 2 && args.all? { _1.is_a?(Prism::SymbolNode) }
+              empty.delete(hash)
+              next
+            elsif statement.name == :update && args.one? && options.is_a?(Prism::KeywordHashNode) && symbol_pairs?(options)
+              empty.delete(hash)
+              next
+            end
+          end
+        end
+        held.clear
+      end
+      original = held[name]
+      !original.nil? && empty.include?(original)
+    end
+
     # A reset immediately before a direct merge supersedes an earlier
     # group. Do not look across branches or a computed receiver.
     #: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool
     def self.reset_before_merge?(call, options, nodes)
       return false unless options.is_a?(Prism::LocalVariableReadNode) && call.name == :merge!
       return false unless call.receiver.is_a?(Prism::LocalVariableReadNode) && call.arguments&.arguments&.one?
-      return false unless hash_options?(options, nodes)
-
       nodes.any? do |node|
         next false unless node.is_a?(Prism::StatementsNode)
 
         index = node.body.index(call)
         next false unless index && index.positive?
+
+        next true if empty_local?(node.body.take(index), options.name)
+        next false unless hash_options?(options, nodes)
 
         reset = node.body.fetch(index - 1)
         if index > 1 && reset.is_a?(Prism::LocalVariableWriteNode)

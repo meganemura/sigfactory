@@ -86,6 +86,18 @@ class GroupedScopesTest < Minitest::Test
     assert runs(start.sub("h = {}", "h = Order.all") + "h.count; end")
   end
 
+  def test_rebinding_an_alias_does_not_modify_the_previous_hash
+    report = "def report; r = Order.all; BODY; r.merge!(h); r.count; end"
+    ["h = {}; a = h; a = {}; a[:group] = :status", "h = {}; a = h; h = {}; a[:group] = :status",
+     "h = {}; a = h; a.update(group: :status); a.clear", "h = {group: :status}; a = h; a.clear"].each do |body|
+      assert_nil runs(report.sub("BODY", body)), body
+    end
+    ["h = {}; a = h; a = {} if ok; a[:group] = :status", "h = {}; a = h; a.update(group: :status); a.clear if ok",
+     "h = {group: :status}; a = h; a = {}; a.clear"].each do |body|
+      assert runs(report.sub("BODY", body)), body
+    end
+  end
+
   def test_a_shallow_copy_shares_the_group_array
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)
