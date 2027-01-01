@@ -96,12 +96,17 @@ modules() {
 # The file that an import in a Lean file names: the one of its own folder,
 # or else the one of another folder. Nothing where the import is Lean's own.
 imported() { # FILE NAME
-  local beside
+  local beside matches
   beside=$(dirname "$1")/$2.lean
   if [[ -e $beside ]]; then
     printf '%s' "$beside"
   else
-    grep -E "(^|/)$2\.lean$" <<< "$models" | head -1
+    matches=$(grep -E "(^|/)$2\.lean$" <<< "$models" || :)
+    if [[ $matches == *$'\n'* ]]; then
+      printf 'Ambiguous import %s in %s:\n%s\n' "$2" "$1" "$matches" >&2
+      return 1
+    fi
+    printf '%s' "$matches"
   fi
 }
 
@@ -111,7 +116,7 @@ compile() {
   local name needed
   [[ -e $(compiled "$1")/$(basename "$1" .lean).olean ]] && return 0
   for name in $(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' "$1"); do
-    needed=$(imported "$1" "$name")
+    needed=$(imported "$1" "$name") || return 1
     if [[ -n $needed ]]; then
       compile "$needed" || return 1
     fi
@@ -182,7 +187,11 @@ export shop=$PWD/../test/fixture/shop/Gemfile
 rails=$(BUNDLE_GEMFILE="$shop" bundle exec ruby -e 'puts Gem.loaded_specs.values.flat_map(&:full_require_paths).uniq.join(":")') || failed+=("the bundle of test/fixture/shop")
 export rails
 tested() { # FILE
-  if grep -q '^require "active_record"' "$1"; then
+  # Rails locates the application's services from its root. Business Shop
+  # also needs Grape and PostgreSQL, absent from the SQLite fixture.
+  if [[ $1 == business_shop/test/* ]]; then
+    (cd business_shop && SHOP_DATABASE=shop_test BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby "${1#business_shop/}")
+  elif grep -q '^require "active_record"' "$1"; then
     BUNDLE_GEMFILE="$shop" bundle exec ruby "$1"
   elif grep -q '^require "action_controller"' "$1"; then
     RUBYLIB="$rails" bundle exec ruby "$1"
@@ -207,10 +216,19 @@ models=$(own '*.lean')
 # model of a contract is compiled again only where a file left here reads it,
 # since a compile there cannot see what LeanBuild made.
 left=$(grep -vxF "$built" <<< "$models")
-needed=$(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' $left | sort -u)
+# Only put the selected files on LEAN_PATH. Compiling every file of a
+# matching basename can shadow even an import resolved beside its caller.
+needed=()
+while IFS=: read -r caller name; do
+  path=$(imported "$caller" "$name") || exit 1
+  if [[ -n $path ]]; then
+    needed+=("$path")
+  fi
+done < <(grep -HE '^import [A-Za-z0-9_]+ *$' $left | sed 's/:import /:/;s/ *$//' | sort -u)
+imports=$(printf '%s\n' "${needed[@]}" | sort -u)
 alone=()
 while IFS= read -r file; do
-  if grep -qsxF "$(basename "$file" .lean)" <<< "$needed"; then
+  if grep -qsxF "$file" <<< "$imports"; then
     step compile "$file"
   elif ! grep -qsxF "$file" <<< "$built"; then
     alone+=("$file")

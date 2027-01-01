@@ -9,7 +9,7 @@ The type at the check may differ from the type at the append. With
 nested disjunctions even a callback that returns false can change the
 value seen on another path.
 
-Flow.lean represents a guard as a tree of short-circuit joins. An atom
+GuardFlow.lean represents a guard as a tree of short-circuit joins. An atom
 returns a boolean and a new concrete state. Its abstract counterpart
 lists possible outcomes and facts. Given coverage for each atom, covers
 proves coverage for the whole expression. The accepted theorem applies
@@ -22,7 +22,7 @@ the atom contracts, dispatch, or stability after the guard.
 
 From the repository root run
 
-    (cd verification/lean && lean -E hasSorry ../experiments/guard_flow/Flow.lean)
+    (cd verification/lean && lean -E hasSorry ../experiments/guard_flow/GuardFlow.lean)
     bundle exec ruby verification/experiments/guard_flow/replay.rb
 
 The Ruby replay uses the two binary tree shapes, two operators at each

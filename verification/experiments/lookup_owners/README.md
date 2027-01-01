@@ -22,7 +22,7 @@ even though amount returns a string after update.
 
 ## What the model proves
 
-Lookup.lean fixes one method name. The first definition on an ordered
+LookupOwners.lean fixes one method name. The first definition on an ordered
 path determines the body. Changing definitions outside that path or
 after the first hit preserves the choice. The covered theorem requires
 an invariant check for every possible path and agreement with the actual
@@ -67,7 +67,7 @@ does not measure shipped signatures or classify those sites as errors.
 
 From the repository root run
 
-    (cd verification/lean && lean -E hasSorry ../experiments/lookup_owners/Lookup.lean)
+    (cd verification/lean && lean -E hasSorry ../experiments/lookup_owners/LookupOwners.lean)
     bundle exec ruby verification/experiments/lookup_owners/replay.rb
     bundle exec ruby verification/experiments/lookup_owners/measure.rb
     bundle exec ruby verification/experiments/lookup_owners/scan.rb

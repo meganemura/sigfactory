@@ -30,6 +30,14 @@ jobs:
           bundler-cache: true
       - name: Install the fixture's bundle
         uses: ./.github/actions/shop-bundle
+      - name: Install Business Shop's bundle
+        working-directory: verification/business_shop
+        env:
+          BUNDLE_GEMFILE: Gemfile
+        run: |
+          bundle config set --local path "$HOME/business-shop-bundle"
+          bundle config set --local frozen true
+          bundle install
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
