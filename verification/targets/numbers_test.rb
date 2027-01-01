@@ -146,6 +146,10 @@ class NumbersTest < Minitest::Test
       document["comparison"] = { "templates" => document["renamable"].merge("template_lines" => 7, "checked_templates" => 4, "compiled_templates" => 5) }
       KeepRuns.keep("#{dir}/kept", "2026-12-15T0400Z-abcdef1", [document])
       saved = JSON.parse(File.read("#{dir}/kept/index.json")).first.fetch("targets").fetch("parcels")
+      assert_equal 0, saved.fetch("renamable").fetch("tydy_failed")
+      refute saved.fetch("renamable_tests").key?("tydy_failed")
+      document.fetch("renamable_tests")["tydy_failed"] = 1
+      assert_equal 1, KeepRuns.row(document).fetch("renamable_tests").fetch("tydy_failed")
       keys = %w[free_renamable_without_assumptions free_renamable_with_runtime_names]
       assert_equal [3, 1], saved.fetch("renamable").values_at(*keys)
       assert_equal [0, 4], saved.fetch("renamable_tests").values_at(*keys)
