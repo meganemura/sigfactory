@@ -31,7 +31,33 @@ class RequestCallsTest < Minitest::Test
      "params.expect(:q)", "params.expect(:page, :q)", "params.expect(order: [:q])", "return unless params[:q].respond_to?(:strip)"].each do |text|
       assert_equal Set["q"], looked(text), text
     end
-    ["params[:q].strip", "return unless params[:page].is_a?(String)", "q.is_a?(String)", "params.expect(:page); params[:q]"].each { |text| assert_empty looked(text), text }
+    ["params[:q].strip", "return unless params[:page].is_a?(String)", "q.is_a?(String)", "params.expect(:page); params[:q].strip"].each { |text| assert_empty looked(text), text }
+  end
+
+  def test_a_question_about_the_value_keeps_the_key
+    ["params[:q].strip if params[:q].in?(%w[a b])", "params[:q].to_sym if LIST.include?(params[:q])", "params[:q].strip if params[:q] == \"a\"",
+     "params[:q].to_i if params[:q].to_s.match?(/\\A\\d+\\z/)", "q = params[:q]\nreturn if odd?(q)", "case params[:q]\nwhen \"a\" then 1\nend",
+     "params[:q].strip if LIST.include?(params[:q].presence)", "params.values_at(:q).each { |one| check(one) }", "params.slice(:q)", "params.delete(:q)"].each do |text|
+      assert_equal Set["q"], looked(text), text
+    end
+    ["params[:q].strip if params[:q].present?", "params[:q].strip unless params[:q].blank?", "params[:q].to_i if params[:q]", "params[:q] && params[:q].strip",
+     "params[:q].presence&.strip", "params[:q].strip if params.key?(:q)", "params[:q].strip if LIST.include?(params[:size])"].each do |text|
+      assert_empty looked(text), text
+    end
+    assert_empty C.looked_at({ "app/views/orders/index.html.erb" => "form.text_field(:q, value: params[:q])" }, Set["q"])
+  end
+
+  def test_a_text_that_tests_every_value_takes_them_all
+    ["def plain(key)\n  head 400 unless params[key].is_a?(String)\nend", "params.each { |_, one| head 400 if one.is_a?(Array) }",
+     "params.values.any?(Array) and head(400)", "request.params.any? { |_, one| one.is_a?(Array) }", "def flat(params) = params.none? { |_, one| one.is_a?(Hash) }",
+     "request.query_parameters.each_value { |one| raise unless one.is_a?(String) }"].each { |text| assert_nil looked(text), text }
+    ["params.each { |_, one| one.is_a?(Order) }", "one.is_a?(String) && params[:size]", "params = line.split\nparams.reject { |one| one.is_a?(Array) }"].each { |text| assert_empty looked(text), text }
+
+    plain = { "app/controllers/orders_controller.rb" => "Plain.check(params)" }
+    assert_nil C.looked_at(plain.merge("lib/plain.rb" => "module Plain\n  def self.check(values) = values.each { |_, one| raise if one.is_a?(Array) }\nend"), Set["q"])
+    assert_empty C.looked_at(plain.merge("lib/plain.rb" => "module Plain\n  def self.other(values) = values.is_a?(Array)\nend"), Set["q"])
+    made = { "app/controllers/orders_controller.rb" => "Plain.new(params)" }
+    assert_nil C.looked_at(made.merge("lib/plain.rb" => "class Plain\n  def initialize(values) = values.each { |_, one| raise if one.is_a?(Array) }\nend"), Set["q"])
   end
 
   def test_a_rescue_of_a_job_or_a_mailer_takes_nothing_from_an_action
