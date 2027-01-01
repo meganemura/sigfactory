@@ -28,6 +28,15 @@ class TestedViewsTest < Minitest::Test
     assert_empty direct("view.label", "def change(test, key, value) = test.instance_variable_set(key, value)")
   end
 
+  def test_only_followed_calls_on_the_test_can_precede_a_view_read
+    assert_empty direct("seed; view.label", "module ShelfHelper; def seed = other; end")
+    assert_empty direct("seed; view.label", 'module ShelfHelper; def seed = :method.to_proc.call(self, "instance_" + "variable_set").call("@vi" + "ew", fake); end')
+    test = "class ShelfHelperTest < ActionView::TestCase; def item = books(:one); test('label') { assert_equal item, view.label }; end"
+    texts = { "test/helper_test.rb" => test }
+    assert_empty Sigfactory::TestedViews.direct_tests(texts)
+    assert_equal({ "ShelfHelperTest" => "label" }, Sigfactory::TestedViews.direct_tests(texts, ["books"]))
+  end
+
   def test_another_helper_can_replace_the_memo_on_the_test
     ['obj = self; obj.public_send("met" + "hod", "instance_" + "variable_set").call("@vi" + "ew", fake)',
      'obj = self; obj.public_send(:public_method, key).call(name, fake)',
@@ -38,7 +47,7 @@ class TestedViewsTest < Minitest::Test
      "Object.send(name, writer).bind_call(self, key, value)",
      "method(:send).call(writer, key, value)"].each do |write|
       helper = "module ShelfHelper; def seed; #{write}; end; end"
-      assert_empty direct("seed; view.label", helper), helper
+      assert_empty direct("view.label", helper), helper
     end
   end
 
@@ -68,13 +77,13 @@ class TestedViewsTest < Minitest::Test
         def seed = pick(:first)
       end
     RUBY
-    assert_empty direct("seed; view.label", helper)
+    assert_empty direct("view.label", helper)
   end
 
   def test_a_writer_in_the_helper_also_changes_the_view_on_the_test
     ["attr_writer %s[view]", "attr_accessor *%i[view]", "attr :controller, true", "attr_writer name", "send(:attr_writer, name)",
      "attr_writer 'vi' + 'ew'", "alias store view=", "attr_writer *names", "attr_accessor *NAMES"].each do |writer|
-      assert_empty direct("seed; view.label", "module ShelfHelper; #{writer}; end"), writer
+      assert_empty direct("view.label", "module ShelfHelper; #{writer}; end"), writer
     end
     assert_equal({ "ShelfHelperTest" => "label" }, direct("view.label", "class Book; NAMES = %i[id title]; attr_accessor *NAMES; end"))
   end

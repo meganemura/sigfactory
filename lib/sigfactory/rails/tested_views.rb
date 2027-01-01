@@ -57,12 +57,17 @@ module Sigfactory
     STUBS = %i[allow expect allow_any_instance_of expect_any_instance_of].freeze #: Array[Symbol]
     RECEIVES = %i[receive receive_messages receive_message_chain].freeze #: Array[Symbol]
 
+    # The test itself is a receiver of helper methods. Calling one on
+    # implicit self can change @view even when the view never escapes.
+    TEST_CALLS = %i[test private protected public view skip file_fixture fixture_file_upload
+      assert assert_equal assert_match assert_no_match assert_includes assert_empty assert_no_queries_match].freeze #: Array[Symbol]
+
     # A test case gets its own helpers on the singleton class of its
     # view. Only describe the view where the test calls those helpers
     # directly. An escaped view could answer more names than that type.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def self.direct_tests(texts)
+    #: (Hash[String, String], ?Array[String]) -> Hash[String, String]
+    def self.direct_tests(texts, fixtures = [])
       found = {} #: Hash[String, String]
       texts.each do |path, text|
         next unless path.start_with?("test/") && text.include?("ActionView::TestCase") && text.include?("view")
@@ -75,7 +80,7 @@ module Sigfactory
           name = node.constant_path.slice
           next unless texts.values.sum { _1.scan(/\b#{Regexp.escape(name)}\b/).size } == 1
 
-          calls = direct_calls(node)
+          calls = direct_calls(node, fixtures)
           found[name] = calls.join(" ") if calls && !calls.empty?
         end
       end
@@ -99,7 +104,7 @@ module Sigfactory
     #: (String, Hash[String, String]) -> bool
     def self.reflective_write?(text, texts)
       # A method taken from a constant can be bound to the test later.
-      return false unless text.match?(/send|method|bind|attr|view|controller|alias/)
+      return false unless text.match?(/send|method|bind|attr|view|controller|alias|to_proc/)
 
       tree = Trees.of(text).value
       lists = Redefined.attribute_lists(tree)
@@ -109,6 +114,9 @@ module Sigfactory
         # instance variable. A name can also come through a splat or alias.
         if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
           next true if %w[view view= controller=].include?(node.unescaped)
+        end
+        if node.is_a?(Prism::SymbolNode) && node.closing != ":"
+          next true if %w[send public_send __send__ method public_method singleton_method].include?(node.unescaped)
         end
         next false unless node.is_a?(Prism::CallNode)
         next true if %i[view= controller=].include?(node.name)
@@ -126,6 +134,7 @@ module Sigfactory
             end
           end
         end
+        next true if node.name == :to_proc
         next true if %i[binding instance_method public_instance_method bind_call unbind].include?(node.name)
         next true if node.name == :bind && node.receiver
         next false unless %i[send __send__ public_send method public_method singleton_method].include?(node.name)
@@ -206,13 +215,15 @@ module Sigfactory
     private_class_method :fixed_selector?
 
     # @rbs test: Prism::ClassNode
-    #: (Prism::ClassNode) -> Array[String]?
-    def self.direct_calls(test)
+    #: (Prism::ClassNode, Array[String]) -> Array[String]?
+    def self.direct_calls(test, fixtures)
       reads = 0
       body = test.body
       return unless body.is_a?(Prism::StatementsNode)
 
       names = [] #: Array[String]
+      # The whole body of each local def is checked below as well.
+      local = body.body.filter_map { _1.name if _1.is_a?(Prism::DefNode) }
       body.body.each do |statement|
         case statement
         when Prism::DefNode
@@ -227,7 +238,9 @@ module Sigfactory
           node = nodes.pop or break
           nodes.concat(node.compact_child_nodes)
           return if node.is_a?(Prism::SelfNode)
+          return if node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
           next unless node.is_a?(Prism::CallNode)
+          return unless node.receiver || local.include?(node.name) || TEST_CALLS.include?(node.name) || fixtures.include?(node.name.to_s)
           return if ADDS.include?(node.name)
           return if %i[define_method prepend alias_method public_method singleton_method instance_method binding].include?(node.name)
           return if OPENS.include?(node.name) && !(node.name == :send && view?(node.receiver))

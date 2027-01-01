@@ -52,12 +52,16 @@ module Sigfactory
 
     RECEIVES: Array[Symbol]
 
+    # The test itself is a receiver of helper methods. Calling one on
+    # implicit self can change @view even when the view never escapes.
+    TEST_CALLS: Array[Symbol]
+
     # A test case gets its own helpers on the singleton class of its
     # view. Only describe the view where the test calls those helpers
     # directly. An escaped view could answer more names than that type.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def self.direct_tests: (Hash[String, String]) -> Hash[String, String]
+    # : (Hash[String, String], ?Array[String]) -> Hash[String, String]
+    def self.direct_tests: (Hash[String, String], ?Array[String]) -> Hash[String, String]
 
     # A helper also runs on the test itself. It can spell both the
     # writer and the variable at run time, even on an implicit self.
@@ -73,8 +77,8 @@ module Sigfactory
     def self.fixed_selector?: (Prism::CallNode, Prism::Node, Hash[String, String]) -> bool
 
     # @rbs test: Prism::ClassNode
-    # : (Prism::ClassNode) -> Array[String]?
-    def self.direct_calls: (Prism::ClassNode) -> Array[String]?
+    # : (Prism::ClassNode, Array[String]) -> Array[String]?
+    def self.direct_calls: (Prism::ClassNode, Array[String]) -> Array[String]?
 
     # The first place that may give the view another method, as "path:line",
     # nil where no text does. Only the specs count: `helper Badges` in a
