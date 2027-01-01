@@ -1,0 +1,1 @@
+- Leave controller, helper and test `flash` results untyped when application code can replace the request's flash object.

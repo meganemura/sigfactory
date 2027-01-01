@@ -1509,6 +1509,8 @@ module Sigfactory
     # not in a variable that their own defs read (JarWrites).
     JAR_READERS: Array[String]
 
+    FLASH_READERS: Array[String]
+
     # The writers that Ruby cannot run without an argument, as a mailer's
     # `process(method_name, *args)`: the def of each type's owner, as the
     # booted app reports it, asks for one. So `parser.process` writes no

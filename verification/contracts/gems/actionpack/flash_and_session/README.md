@@ -25,6 +25,7 @@ The two types are the ones the gem ships (`gives`), for `ActionController::Base#
 
 ## What it assumes
 
+- The request caches its flash under `action_dispatch.request.flash_hash`. A truthy replacement is returned unchanged. The generator withholds all three flash readers when it sees the request setter or the header key. It assumes middleware and dynamically computed keys do not replace the object.
 - Standard Rails request dispatch: the controller runs inside a request. `request` is nil before dispatch sets it, so `flash` and `session` raise in a class body, in `initialize`, and on a controller made with `new`.
 - No middleware and no code of the application replaces the session object with an object of another class.
 - A test that includes `ActionDispatch::TestProcess` holds the request it drives in `@request`, and a view or a helper that reads `flash` or `session` renders for an Action Controller controller.

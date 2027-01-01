@@ -143,6 +143,7 @@ require_relative "void_results"
 require_relative "written_first"
 require_relative "doubts/written_values"
 require_relative "rails/jar_writes"
+require_relative "rails/flash_writes"
 require_relative "request_values"
 require_relative "request_writes"
 require_relative "rails/tested_views"
@@ -2174,6 +2175,10 @@ module Sigfactory
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
         found[member.method_name] ||= place if place
       end
+      flash = typed.select { FLASH_READERS.include?(_1.method_name) }
+      if !flash.empty? && (place = FlashWrites.place(sources))
+        flash.each { |member| found[member.method_name] ||= place }
+      end
       typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
         place = JarWrites.place(sources)
         found[member.method_name] ||= place if place
@@ -3857,6 +3862,7 @@ module Sigfactory
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
     JAR_READERS = ["ActionController::Cookies#cookies", "ActionView::Helpers::ControllerHelper#cookies", "ActionController::Base::HelperMethods#cookies"].freeze #: Array[String]
+    FLASH_READERS = %w[ActionController::Base#flash ActionView::Helpers::ControllerHelper#flash ActionDispatch::TestProcess#flash].freeze #: Array[String]
 
     # The writers that Ruby cannot run without an argument, as a mailer's
     # `process(method_name, *args)`: the def of each type's owner, as the

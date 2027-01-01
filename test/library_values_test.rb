@@ -11,7 +11,7 @@ require "sigfactory/workspace"
 # hands Workspace#written_variables small texts and asks whether what the
 # texts do takes the type away.
 class LibraryValuesTest < Minitest::Test
-  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/cookies", "actionpack/sent_files", "railties/application_keys", "railties/application_routes", "actionpack/controller_helpers", "actionmailer/mailer_mail") }
+  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/flash_and_session", "actionpack/cookies", "actionpack/sent_files", "railties/application_keys", "railties/application_routes", "actionpack/controller_helpers", "actionmailer/mailer_mail") }
   MEMBERS = Sigfactory::Contracts.expand(SHIPPED, Shop.facts.expansions).flat_map(&:typed)
 
   # The keys under which the check finds a place that takes the member's
@@ -90,6 +90,24 @@ class LibraryValuesTest < Minitest::Test
   end
 
   JAR = "ActionController::Cookies#cookies"
+
+  def test_the_three_flash_readers_share_the_request_header
+    readers = %w[ActionController::Base#flash ActionView::Helpers::ControllerHelper#flash ActionDispatch::TestProcess#flash]
+    readers.each do |reader|
+      assert_kept(reader, "def show = flash.now[:notice]", "def save = flash[:notice] = 'ok'", "def inspect_request(request) = request.flash_hash", "def show = flash_hash = {}")
+      assert_withheld(reader,
+                      "def swap(request) = request.flash = {}",
+                      "def swap(request) = request.env['action_dispatch.request.flash_hash'] = {}",
+                      "def swap(request) = request.set_header(ActionDispatch::Flash::KEY, {})",
+                      %q{def swap(request) = request.send(:"fla#{:sh}=", {})},
+                      %q{def swap(request) = request.env["action_dis#{("patch.request.fla")}sh_hash"] = {}},
+                      "def swap(request) = request.public_send(:flash=, {})",
+                      "def swap(request) = request.flash &&= {}",
+                      "def swap(request) = request.env[\"action_dispatch.request.fla\" \"sh_hash\"] = {}",
+                      "def swap(request) = request.env[\"action_dispatch.request.fla\\x73h_hash\"] = {}")
+    end
+    assert_kept("ActionController::Metal#session", "def swap(request) = request.flash = {}")
+  end
 
   def test_the_private_cookies_of_a_controller
     assert_equal "() -> ::ActionDispatch::Cookies::CookieJar", MEMBERS.find { _1.method_name == JAR }&.type

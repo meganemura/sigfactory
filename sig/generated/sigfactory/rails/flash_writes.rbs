@@ -1,0 +1,22 @@
+# Generated from lib/sigfactory/rails/flash_writes.rb with RBS::Inline
+
+module Sigfactory
+  # RequestMethods#flash trusts a truthy value already stored under Flash::KEY.
+  # The controller, the view and TestProcess all read that same request.
+  module FlashWrites
+    HEADER: String
+
+    NAMES: Array[String]
+
+    HINT: Regexp
+
+    SPELLED: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.place: (Hash[String, String]) -> String?
+
+    # : (Prism::Node) -> bool
+    def self.written?: (Prism::Node) -> bool
+  end
+end
