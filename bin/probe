@@ -493,6 +493,7 @@ module ProbeTool
   end
 
   class ValueMatcher
+    attr_reader :incomplete
     def initialize(builder, &check)
       @builder = builder
       @check = check
@@ -561,10 +562,12 @@ module ProbeTool
                   exposed
                 end
               end
-              views << indexed_view(value)
-              return match_all(views) do |items|
+              indexed, partial = indexed_view(value)
+              views << indexed
+              matched = match_all(views) do |items|
                 match_all(items) { |item| match_value(type.args.first, item) }
               end
+              return partial && matched ? nil : matched
             end
           when "Hash"
             if Hash === value
@@ -572,18 +575,20 @@ module ProbeTool
               # changes. Preserve stored pairs before any default proc runs.
               stored = observe(value, :stored) { Hash.instance_method(:to_a).bind_call(value) }
               # A custom keys result can be lazy or implement its own each.
-              exposed = observe(value, :pairs) do
+              exposed, partial = observe(value, :pairs) do
                 pairs = []
                 keys = value.keys
                 keys.each { |key| pairs << [key, lookup(value, key)] }
-                indexed_view(keys).each { |key| pairs << [key, lookup(value, key)] }
-                pairs
+                indexed, truncated = indexed_view(keys)
+                indexed.each { |key| pairs << [key, lookup(value, key)] }
+                [pairs, truncated]
               end
-              return match_all([stored, exposed]) do |items|
+              matched = match_all([stored, exposed]) do |items|
                 match_all(items) do |key, item|
                   match_all([[key, type.args.first], [item, type.args.last]]) { |v, t| match_value(t, v) }
                 end
               end
+              return partial && matched ? nil : matched
             end
           end
         end
@@ -599,17 +604,22 @@ module ProbeTool
     # A view can delegate size and indexed reads to a backing array while
     # inheriting an empty each. Bound work for very large virtual views.
     def indexed_view(items)
-      return [] unless items.respond_to?(:size) && items.respond_to?(:[])
+      return [[], false] unless items.respond_to?(:size) && items.respond_to?(:[])
       if Array === items
-        return [] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+        return [[], false] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
       end
 
       observe(items, :indexed) do
         size = items.size
-        next [] unless Integer === size && size.positive?
+        next [[], false] unless Integer === size && size.positive?
+        next [Array.new(size) { |i| lookup(items, i) }, false] if size <= 10_000
 
-        count = [size, 10_000].min
-        Array.new(count) { |i| lookup(items, i * (size - 1) / [count - 1, 1].max) }
+        # Keep RBS's random sample plus contiguous windows at both ends.
+        # A fixed stride alone can miss every other value.
+        @incomplete = true
+        indices = Array.new(100) { rand(size) }
+        indices.concat((0...4950).to_a, ((size - 4950)...size).to_a)
+        [indices.uniq.map { |i| lookup(items, i) }, true]
       end
     end
 
@@ -688,9 +698,13 @@ module ProbeTool
       binding = RBS::Substitution.build([:Value], [given])
       types = types.map { |type| type.sub(binding) }
     end
-    holds = ValueMatcher.new(builder, &check).match_any(types, value)
+    matcher = ValueMatcher.new(builder, &check)
+    holds = matcher.match_any(types, value)
     shown = value.inspect[0, 60]
-    return emit("unknown", type: printed, value: shown, detail: "no binding for the type variable") if holds.nil?
+    if holds.nil?
+      detail = matcher.incomplete ? "incomplete indexed view" : "no binding for the type variable"
+      return emit("unknown", type: printed, value: shown, detail: detail)
+    end
 
     emit(holds ? "ok" : "HOLE", type: printed, value: shown)
   end
