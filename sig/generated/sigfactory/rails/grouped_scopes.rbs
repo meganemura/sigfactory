@@ -57,6 +57,9 @@ module Sigfactory
     # : (Hash[String, Prism::Node]) -> Array[[String, Prism::CallNode]]
     def self.merged: (Hash[String, Prism::Node]) -> Array[[ String, Prism::CallNode ]]
 
+    # : (Prism::Node) -> String?
+    def self.assigned_name: (Prism::Node) -> String?
+
     # What a call merges into its receiver.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Prism::Node?

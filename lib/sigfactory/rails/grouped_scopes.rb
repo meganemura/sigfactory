@@ -159,14 +159,30 @@ module Sigfactory
       trees = texts.transform_values { Trees.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
+      assigned = nil #: Set[String]?
       each_call(trees, GROUPS) do |path, node, names, methods, nodes|
         next unless node.receiver
 
         merged = merged_into(node)
         if merged && picked?(merged, nodes, names, methods)
+          # Only narrow a new literal options case. Array picks and aliases
+          # may have hidden a second grouped receiver in the same app.
+          receiver = node.receiver
+          proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
+          return path unless proxy || merged.is_a?(Prism::HashNode) || merged.is_a?(Prism::KeywordHashNode)
+
           owners = targets(node.receiver, nodes, models)
           return path if owners.empty?
 
+          unless proxy
+            # An unqualified constant can name a different model inside a
+            # namespace, including one reopened in another file.
+            return path if class_methods.include?("all")
+
+            constants = assigned || trees.values.flat_map { |tree| all(tree).filter_map { assigned_name(_1) } }.to_set
+            assigned = constants
+            return path if owners.any? { constants.include?(_1.split("::").last.to_s) }
+          end
           owners.each { affected[KEY + ":" + _1] ||= path }
         end
         return path if (class_methods.include?(node.name.to_s) && grouped?(node.receiver, names, methods, GROUPS)) ||
@@ -186,6 +202,19 @@ module Sigfactory
         found << [path, node] if merged && grouped?(merged, names, methods, SELECTS)
       end
       found
+    end
+
+    #: (Prism::Node) -> String?
+    def self.assigned_name(node)
+      case node
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
+        node.name.to_s
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+        node.target.name.to_s
+      when Prism::CallNode
+        key = node.arguments&.arguments&.first
+        key.unescaped if node.name == :const_set && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
+      end
     end
 
     # What a call merges into its receiver.
