@@ -91,11 +91,15 @@ module RenameModules
       end
       if node.is_a?(Prism::CallNode)
         args = node.arguments&.arguments || []
-        # A visibility change names no writer. For a literal eval block,
+        # A fixed zero-argument call names its method just like a direct
+        # call. Keep rejecting writers and dispatchers. For a literal eval block,
         # the traversal checks the body itself, including nested sends.
         if %i[send __send__ public_send].include?(node.name)
           first = args.first
-          next false if first.is_a?(Prism::SymbolNode) && %w[public private protected].include?(first.unescaped)
+          if first.is_a?(Prism::SymbolNode)
+            next false if %w[public private protected].include?(first.unescaped)
+            next false if args.one? && !node.block && first.unescaped.match?(/\A[a-z_]\w*[?!]?\z/) && !INDIRECT.include?(first.unescaped.to_sym)
+          end
         end
         next false if %i[class_eval module_eval instance_eval].include?(node.name) && args.empty? && node.block.is_a?(Prism::BlockNode)
       end

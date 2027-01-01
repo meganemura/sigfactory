@@ -124,4 +124,16 @@ class RenameModulesTest < Minitest::Test
     end
   end
 
+  def test_only_fixed_calls_without_arguments_or_a_block_are_like_direct_calls
+    %w[send __send__ public_send].each do |dispatch|
+      refute RenameModules.indirect?("other.#{dispatch}(:ready?)")
+      %w[selector :const_set :send :method :eval :remove_const].each do |selector|
+        assert RenameModules.indirect?("other.#{dispatch}(#{selector})")
+      end
+      assert RenameModules.indirect?("other.#{dispatch}(:run, *args)")
+      assert RenameModules.indirect?("other.#{dispatch}(:run) { |x| x }")
+      assert RenameModules.indirect?("other.#{dispatch}(:run, &block)")
+    end
+  end
+
 end
