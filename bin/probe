@@ -1018,11 +1018,14 @@ module ProbeTool
 
     def structural_union(types, value, streams)
       previous = @stream_group
-      observations = {}.compare_by_identity
+      streams, observations, parent_counts = previous if previous
+      observations ||= {}.compare_by_identity
       unknown = false
       types.each do |type|
-        @stream_group = [streams, observations, {}.compare_by_identity]
+        counts = parent_counts ? parent_counts.dup : {}.compare_by_identity
+        @stream_group = [streams, observations, counts]
         answer = evaluate([type], value).fetch(type)
+        parent_counts.replace(counts) if answer && parent_counts
         return true if answer
         unknown = true if answer.nil?
       end
@@ -1033,10 +1036,11 @@ module ProbeTool
 
     def match_any(types, value)
       prepare_peers(types, value) unless @peers
-      if !@stream_group && !@wrapped_answers && types.size > 1 &&
-         types.count { |t| members(t).any? { |m| RBS::Types::Tuple === m || RBS::Types::Record === m } } >= 2
-        streams = types.flat_map { |arm| stream_types(arm) }.uniq
-        return structural_union(types, value, streams) unless streams.empty?
+      if !@wrapped_answers && types.size > 1 && (Array === value || Hash === value)
+        demands = types.map { |arm| stream_types(arm) }
+        if demands.count { |list| !list.empty? } >= 2
+          return structural_union(types, value, demands.flatten.uniq)
+        end
       end
       unknown = false
       types.each do |type|
