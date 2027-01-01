@@ -33,6 +33,29 @@ class CoverageHistoryTest < Minitest::Test
     assert_includes japanese, "レビューが済んだ最新の計測"
   end
 
+  def test_value_counts_keep_the_setting_and_drop_paths_at_both_boundaries
+    input = sample("a", "2026-12-20T01:00:00Z")
+    raw = { "typed" => 2, "total" => 3, "files" => 2, "unread" => [], "templates_left_out" => 1 }
+    counts = ValueCounts.from_stats(raw)
+    assert_equal 66.66, counts["percentage"]
+    input["body"]["value_coverage"] = counts.merge("percentage" => 100, "extra" => "private")
+    input["value_coverage"] = counts.merge("extra" => "private")
+    input["value_measured_at"] = "2026-12-20T01:05:00Z"
+    row = KeepSamples.line("writebook", input)
+    refute row["off"].key?("value_coverage")
+    assert_equal counts.merge("infer_types" => true, "check_tests" => true, "measured_at" => input["value_measured_at"]), row["value_coverage"]
+    assert_equal counts, row["on"]["value_coverage"]
+
+    partial = ValueCounts.from_stats(raw.merge("unread" => ["private"]))
+    assert_equal "unread_files", partial["reason"]
+    refute partial.key?("percentage")
+    refute_includes partial.to_s, "private"
+    assert_equal "no_places", ValueCounts.from_stats(raw.merge("typed" => 0, "total" => 0))["reason"]
+    assert_equal({ "reason" => "unsupported" }, ValueCounts.from_stats("total" => nil, "reason" => "private"))
+    assert_raises(ArgumentError) { ValueCounts.extract(counts.merge("typed" => 4)) }
+    assert_raises(ArgumentError) { ValueCounts.extract(counts.merge("unread" => ["private"])) }
+  end
+
   def test_only_the_first_workflow_attempt_can_stamp_new_samples
     Dir.mktmpdir do |dir|
       input = sample("a", "2026-12-20T01:00:00Z").merge("sample_run" => "999")

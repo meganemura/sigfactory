@@ -19,6 +19,7 @@
 require "json"
 require "time"
 require_relative "test_call_counts"
+require_relative "value_counts"
 
 module KeepSamples
   HISTORY = "generation.jsonl"
@@ -64,10 +65,16 @@ module KeepSamples
     row["scarp_flags"] = sample["scarp_flags"].grep(FLAG).sort if sample["scarp_flags"]
     row["init_cost"] = cost(sample["init_cost"]) if sample["init_cost"]
     row["test_calls"] = TestCallCounts.extract(sample["test_calls"]) if sample["test_calls"]
+    if sample.key?("value_coverage")
+      row["value_coverage"] = ValueCounts.extract(sample.fetch("value_coverage")).merge(
+        "infer_types" => true, "check_tests" => true, "measured_at" => Time.iso8601(sample.fetch("value_measured_at")).utc.iso8601
+      )
+    end
     SETTINGS.each do |setting, key|
       found = sample[key] or next
       row[setting] = COUNTS.to_h { |name| [name, found.fetch(name).slice("typed", "interface", "void", "total").transform_values { |n| Integer(n) }] }
       row[setting]["partial"] = found["partial"] ? true : false
+      row[setting]["value_coverage"] = ValueCounts.extract(found.fetch("value_coverage")) if found.key?("value_coverage")
       row[setting]["stats_cost"] = cost(found["stats_cost"]) if found["stats_cost"]
     end
     row
