@@ -180,10 +180,13 @@ module Sigfactory
         end
       end
 
+      # Another definition can pass different arguments through super.
+      definitions = 0
       seen = false
       texts.each_value do |source|
         next unless source.include?(node.name.to_s) || source.include?("\\")
         Trees.nodes(Trees.of(source).value).each do |other|
+          definitions += 1 if other.is_a?(Prism::DefNode) && other.name == node.name
           if other.is_a?(Prism::SymbolNode) || other.is_a?(Prism::StringNode)
             return false if other.unescaped == node.name.to_s
           end
@@ -198,7 +201,7 @@ module Sigfactory
           seen = true
         end
       end
-      seen
+      seen && definitions == 1
     end
     private_class_method :fixed_selector?
 

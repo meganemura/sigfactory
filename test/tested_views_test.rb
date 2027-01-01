@@ -54,6 +54,23 @@ class TestedViewsTest < Minitest::Test
     end
   end
 
+  def test_a_second_definition_can_change_the_selector_through_super
+    helper = <<~RUBY
+      module ShelfOps
+        def target_record = self
+        def pick(op)
+          target_record.public_send(op, "instance_" + "variable_set").call("@vi" + "ew", fake)
+        end
+      end
+      module ShelfHelper
+        include ShelfOps
+        def pick(op) = super(:method)
+        def seed = pick(:first)
+      end
+    RUBY
+    assert_empty direct("seed; view.label", helper)
+  end
+
   def test_a_writer_in_the_helper_also_changes_the_view_on_the_test
     ["attr_writer %s[view]", "attr_accessor *%i[view]", "attr :controller, true", "attr_writer name", "send(:attr_writer, name)",
      "attr_writer 'vi' + 'ew'", "alias store view=", "attr_writer *names", "attr_accessor *NAMES"].each do |writer|
