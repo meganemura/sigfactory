@@ -46,6 +46,8 @@ class ProbeToolTest < Minitest::Test
     assert_equal "ok", literal("Box#get", "::Array[Value]", "[]")
     assert_equal "ok", literal("Box#size=", "::Array[Value]", "[1]")
     assert_equal "HOLE", literal("Box#size=", "::Array[Value]", "[:row]")
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Symbol, Value]", "{2=>3}.tap { |h| def h.each; end }")
+    assert_equal "unknown", literal("Box#get", "::Array[Value]", "[2].tap { |a| def a.each; end }")
     assert_equal "unknown", literal("Box#get", "::Hash[::Symbol, Value]", "{a: 1}")
     assert_equal "HOLE", literal("Box.café=", "Value", ":row")
     assert_equal "HOLE", literal("Box#accept(value)", "::Integer", ":row")

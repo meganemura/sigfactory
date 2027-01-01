@@ -525,7 +525,9 @@ module ProbeTool
 
   def match_all(values)
     unknown = false
-    values.each do |item|
+    # A case can replace each on its own object and hide entries.
+    collection = Hash === values ? Hash : Array
+    collection.instance_method(:each).bind_call(values) do |item|
       result = yield item
       return false if result == false
       unknown = true if result.nil?

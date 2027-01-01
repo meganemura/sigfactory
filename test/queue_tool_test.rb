@@ -285,6 +285,15 @@ class QueueToolTest < Minitest::Test
     assert_equal "high", kind
   end
 
+  def test_an_unknown_binding_still_has_a_written_type
+    gained = probe_row("untyped", "unknown", now_type: "Value")
+    lost = probe_row("unknown", "untyped", base_type: "Value")
+    same = probe_row("unknown", "ok", base_type: "Value", now_type: "Value")
+    assert_equal "high", WorkQueue.risk(probe_changes: [gained], signature_diff: "").first
+    assert_equal "medium", WorkQueue.risk(probe_changes: [lost], signature_diff: "").first
+    assert_nil WorkQueue.risk(probe_changes: [same], signature_diff: "").first
+  end
+
   def test_a_type_that_only_goes_away_is_medium_risk
     kind, gained, lost = WorkQueue.risk(probe_changes: [probe_row("ok", "untyped", base_type: "::Integer")], signature_diff: "")
     assert_equal ["medium", 0, 1], [kind, gained.size, lost.size]
