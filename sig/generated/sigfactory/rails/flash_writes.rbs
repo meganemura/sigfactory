@@ -17,6 +17,9 @@ module Sigfactory
     def self.place: (Hash[String, String]) -> String?
 
     # : (Prism::Node) -> bool
+    def self.header?: (Prism::Node) -> bool
+
+    # : (Prism::Node) -> bool
     def self.written?: (Prism::Node) -> bool
   end
 end

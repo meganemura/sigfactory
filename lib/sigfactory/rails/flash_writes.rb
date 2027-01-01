@@ -19,11 +19,21 @@ module Sigfactory
     def self.place(texts)
       texts.sort.each do |path, text|
         next unless text.match?(HINT)
-        return path if text.match?(SPELLED)
+        # A read passes the key too. Exempt just the argument node so
+        # another occurrence in the same expression still counts.
+        reads = {} #: Hash[Integer, bool]
 
         nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
-          return "#{path}:#{node.location.start_line}" if written?(node)
+          if node.is_a?(Prism::CallNode) && %i[get_header has_header? [] fetch key? == != eql? equal?].include?(node.name)
+            if %i[== != eql? equal?].include?(node.name)
+              receiver = node.receiver
+              reads[receiver.object_id] = true if receiver && header?(receiver)
+            end
+            key = node.arguments&.arguments&.first
+            reads[key.object_id] = true if key && header?(key)
+          end
+          return "#{path}:#{node.location.start_line}" if !reads[node.object_id] && written?(node)
 
           nodes.concat(node.compact_child_nodes)
         end
@@ -32,12 +42,26 @@ module Sigfactory
     end
 
     #: (Prism::Node) -> bool
+    def self.header?(node)
+      case node
+      when Prism::ConstantPathNode
+        parent = node.parent
+        node.name == :KEY && (parent.is_a?(Prism::ConstantReadNode) || parent.is_a?(Prism::ConstantPathNode)) && parent.name == :Flash
+      when Prism::StringNode, Prism::InterpolatedStringNode
+        Outline.spelled(node) == HEADER
+      else false
+      end
+    end
+    private_class_method :header?
+
+    #: (Prism::Node) -> bool
     def self.written?(node)
       case node
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
         name = Outline.spelled(node)
-        !name.nil? && NAMES.include?(name.scrub)
-      when Prism::DefNode then node.name == :flash_hash || node.name == :flash=
+        !name.nil? && (NAMES.include?(name.scrub) || name.scrub.match?(SPELLED))
+      when Prism::ConstantPathNode then header?(node)
+      when Prism::DefNode then node.name == :flash_hash && !node.receiver.nil?
       when Prism::CallNode, Prism::CallTargetNode then node.name == :flash=
       when Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then node.write_name == :flash=
       else false

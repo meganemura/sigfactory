@@ -95,7 +95,14 @@ class LibraryValuesTest < Minitest::Test
     readers = %w[ActionController::Base#flash ActionView::Helpers::ControllerHelper#flash ActionDispatch::TestProcess#flash]
     readers.each do |reader|
       assert_kept(reader, "def show = flash.now[:notice]", "def save = flash[:notice] = 'ok'", "def inspect_request(request) = request.flash_hash", "def show = flash_hash = {}")
+      assert_kept(reader, "def read(r) = r.get_header(ActionDispatch::Flash::KEY)",
+                  "def compare(key) = key == ActionDispatch::Flash::KEY", "def compare(key) = ActionDispatch::Flash::KEY == key",
+                  "def flash_hash = {}", "def flash=(value); @flash = value; end",
+                  "def read(r) = r.env['action_dispatch.request.flash_hash']",
+                  "def read(r) = r.env.fetch(ActionDispatch::Flash::KEY)", "# request.flash = {}")
       assert_withheld(reader,
+                      "def swap(r) = r.set_header(ActionDispatch::Flash::KEY, r.get_header(ActionDispatch::Flash::KEY) || {})",
+                      "def swap(r) = r.env[ActionDispatch::Flash::KEY] ||= {}",
                       "def swap(request) = request.flash = {}",
                       "def swap(request) = request.env['action_dispatch.request.flash_hash'] = {}",
                       "def swap(request) = request.set_header(ActionDispatch::Flash::KEY, {})",
