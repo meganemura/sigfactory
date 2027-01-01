@@ -1,0 +1,16 @@
+# Generated from lib/sigfactory/next_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # An instance variable can have a different value in another method.
+  # In `@item = build; display @item` the argument still holds what
+  # build gave. There is no receiver or earlier argument to run between
+  # the write and the read. Use only the writes the round still trusts.
+  module NextArguments
+    # By path, line and called name, the preceding write and enclosing def.
+    # : (Hash[String, String]) -> Hash[[String, Integer, String], [Integer, String, String]]
+    def self.of: (Hash[String, String]) -> Hash[[ String, Integer, String ], [ Integer, String, String ]]
+
+    # : (Array[Parameters::Call], Hash[[String, Integer, String], [Integer, String, String]], Array[Results::Assignment], Set[[String, Integer]]) -> Array[Parameters::Call]
+    def self.apply: (Array[Parameters::Call], Hash[[ String, Integer, String ], [ Integer, String, String ]], Array[Results::Assignment], Set[[ String, Integer ]]) -> Array[Parameters::Call]
+  end
+end

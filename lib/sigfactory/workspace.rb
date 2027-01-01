@@ -85,6 +85,7 @@ require_relative "class_checks"
 require_relative "stand_ins"
 require_relative "literal_constants"
 require_relative "literal_arguments"
+require_relative "next_arguments"
 require_relative "picked_values"
 require_relative "request_conversions"
 require_relative "placed_arguments"
@@ -6403,6 +6404,7 @@ module Sigfactory
       reassigned = checked.to_h { |path| [path, Reassigned.scan(checked_sources.fetch(path))] }
       reads = checked.flat_map { |path| Outline.variable_reads(checked_sources.fetch(path)).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = by_own_names(checked_sources)
+      next_arguments = NextArguments.of(texts)
       # A key that a call computes may be one it spells too.
       computed_keys = Hash.new { |found, path| found[path] = LiteralArguments.with_computed_keys(texts[path] || read_pages.find { _1.checked == path }&.text.to_s) } #: Hash[String, Set[[Integer, String]]]
       hierarchy = receivers(texts.values, facts)
@@ -7130,6 +7132,7 @@ module Sigfactory
 
           call.with(receiver_type: ForeignClasses.type(constant))
         end
+        reached = NextArguments.apply(reached, next_arguments, assignments, unfollowed_lines)
         reached = reached.map { collections.arguments(_1) }
         reached = requesting(reached, found_calls, requested, request_closed) unless requested.empty?
         refused_values.merge(RequestValues.refused(found_calls, decisions.parameters, texts)) unless requested.empty?
