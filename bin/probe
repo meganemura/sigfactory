@@ -504,6 +504,12 @@ module ProbeTool
       cache.fetch(key) { cache[key] = yield }
     end
 
+    # Equal keys can be distinct in a compare_by_identity hash.
+    def lookup(value, key, operation = :[])
+      cache = observe(value, operation) { {}.compare_by_identity }
+      cache.fetch(key) { cache[key] = operation == :[] ? value[key] : value.key?(key) }
+    end
+
     # A successful alternative settles a union even if another member needs
     # an unobserved binding. An empty collection needs no element binding.
     def match_value(type, value)
@@ -516,15 +522,15 @@ module ProbeTool
         return false unless Array === value && observe(value, :length) { value.length } == type.types.length
 
         match_all(type.types.each_index.to_a) do |i|
-          match_value(type.types[i], observe(value, [:index, i]) { value[i] })
+          match_value(type.types[i], lookup(value, i))
         end
       when RBS::Types::Record
         return false unless Hash === value
 
         match_all(type.fields.merge(type.optional_fields)) do |key, field|
-          next true if type.optional_fields.key?(key) && !observe(value, [:present, key]) { value.key?(key) }
+          next true if type.optional_fields.key?(key) && !lookup(value, key, :key?)
 
-          match_value(field, observe(value, [:index, key]) { value[key] })
+          match_value(field, lookup(value, key))
         end
       when RBS::Types::Intersection
         match_all(type.types) { |member| match_value(member, value) }
@@ -557,7 +563,7 @@ module ProbeTool
               end
               if custom_method?(value, Array, :[])
                 views << Array.new(Array.instance_method(:length).bind_call(value)) do |i|
-                  observe(value, [:index, i]) { value[i] }
+                  lookup(value, i)
                 end
               end
               return match_all(views) do |items|
@@ -566,13 +572,11 @@ module ProbeTool
             end
           when "Hash"
             if Hash === value
-              views = [value]
-              if custom_method?(value, Hash, :keys) || custom_method?(value, Hash, :[])
-                views << observe(value, :keys) { value.keys }.map do |key|
-                  [key, observe(value, [:index, key]) { value[key] }]
-                end
-              end
-              return match_all(views) do |items|
+              # Even ordinary Hash#[] can return the default after a key
+              # changes. Preserve stored pairs before any default proc runs.
+              stored = observe(value, :stored) { Hash.instance_method(:to_a).bind_call(value) }
+              exposed = observe(value, :keys) { value.keys }.map { |key| [key, lookup(value, key)] }
+              return match_all([stored, exposed]) do |items|
                 match_all(items) do |key, item|
                   match_all([[key, type.args.first], [item, type.args.last]]) { |v, t| match_value(t, v) }
                 end

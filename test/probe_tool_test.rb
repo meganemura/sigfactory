@@ -52,6 +52,13 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "Class.new(Array){ def each; yield :row; end }.new([1])")
     assert_equal "HOLE", literal("Box#get", "::Range[::Integer]", "Class.new(Range){ def begin = :row }.new(1,2)")
     assert_equal "HOLE", literal("Box#get", "::Range[::Integer]", "Class.new(Range){ def end = :row }.new(1,2)")
+    keyed = "::Hash[::Array[::Integer], ::Integer]"
+    changed = "k = []; h = Hash.new(:row); h[k] = 1; k << 2; h"
+    assert_equal "HOLE", literal("Box#get", keyed, changed)
+    assert_equal "ok", literal("Box#get", keyed, "#{changed}.rehash")
+    identical = "a = []; b = []; h = {}.compare_by_identity; h[a] = 1; h[b] = 2; h"
+    assert_equal "ok", literal("Box#get", keyed, identical)
+    assert_equal "HOLE", literal("Box#get", keyed, "#{identical}.define_singleton_method(:[]) { |k| k.equal?(b) ? :row : 1 }; h")
     assert_equal "ok", literal("Box#get", "::array[Value]", "[]")
     assert_equal "ok", literal("Box#get", "::hash[Value, Value]", "{}")
     assert_equal "ok", literal("Box#get", "::range[Value | ::Integer]", "1..2")
