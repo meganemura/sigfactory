@@ -251,11 +251,12 @@ class TemplatesTest < Minitest::Test
     assert_equal told.named, held.named
     # Another page of the view gets a new order, and this one a loaded one.
     loaded = Sigfactory::Templates.with_locals(read, [], [], { "@order" => "::Order" })
-    assert_includes loaded.text, "template(); # @type ivar @order: ::Order\norder_ = @order; x = 1; if order_; "
-    assert_equal [1, 0], Sigfactory::Templates.place(loaded, 2)
+    assert_includes loaded.text, "template(); order_ = @order; x = 1; if order_; "
+    assert loaded.text.end_with?("\n# @type ivar @order: ::Order\nend; end\n")
+    assert_equal [1, 0], Sigfactory::Templates.place(loaded, 1)
+    assert_equal [2, 0], Sigfactory::Templates.place(loaded, 2)
     assert_equal [2, 0], Sigfactory::Templates.place(loaded, 3)
-    assert_equal :line, Sigfactory::Templates.written(loaded, code, 3, 0)
-    assert_equal :handler, Sigfactory::Templates.written(loaded, code, 1, 0)
+    assert_equal :line, Sigfactory::Templates.written(loaded, code, 2, 0)
     writing = read.with(text: read.text.sub("x = 1", "@order = 1"))
     assert_same writing, Sigfactory::Templates.with_locals(writing, [], [], { "@order" => "::Order" })
   end
