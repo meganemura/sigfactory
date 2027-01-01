@@ -4,9 +4,7 @@
 # clock shows, for how long, and what the call gives. README.md beside
 # this file says what it stands on.
 #
-# Boundary: this file names the methods and their bodies, and nothing of
-# the application. It writes no signature and gives the gem no type. It
-# loads no gem; traveled_time_conformance.rb moves the clock.
+# Only travel_to gives the gem a type. The conformance moves the clock.
 
 require_relative "../../../contract"
 
@@ -29,6 +27,7 @@ module Contracts
       ]
     at_run_time "the clock", free: "the model counts days from the real time, so it holds for any"
     observed_by "traveled_time_conformance"
+    gives "ActiveSupport::Testing::TimeHelpers#travel_to", "[A] (untyped, ?with_usec: untyped) ?{ () -> A } -> A?", by: "ActiveSupport::Testing::TimeHelpers#travel_to"
 
     # By the clock at the start and the call: the clock inside the block,
     # the clock after the call, and what the call gave. The clock is "real"
@@ -67,7 +66,7 @@ module Contracts
           lean.tuple(*STARTS.fetch(start), CALLS.fetch(name), name != call, lean.tuple(inside ? "(some #{clock(inside)})" : "none", clock(after), gives))
         end
       end
-      lean.decide "agrees", lean.list(rows), about: "The clock stood where the model puts it, inside the block and after the call."
+      lean.decide "agrees", lean.list(rows), lean.string(gives.fetch(0).fetch(:type)), about: "The clock stood where the model puts it, inside the block and after the call."
     end
 
     def self.clock(seen) = seen == "real" ? ".real" : "(.stands #{Integer(seen)})"

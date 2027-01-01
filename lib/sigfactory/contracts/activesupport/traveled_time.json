@@ -1,0 +1,59 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/traveled_time: ActiveSupport::Testing::TimeHelpers#travel_to",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/testing/time_helpers.rb",
+          "key": "ActiveSupport::Testing::TimeHelpers#travel_to@0",
+          "bodies": [
+            "9f717227560db4c9fdf42efa4265edf9d8fbc8399dd99e05dbb0c06b88af318a",
+            "fd3bcebacd4d1b34669dacc90e7d5369f4dbcebef3d7a6619a57e12e7a5e3f18"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Testing::TimeHelpers",
+          "name": "travel_to",
+          "gem": "activesupport",
+          "path": "lib/active_support/testing/time_helpers.rb",
+          "shape": "(untyped date_or_time, ?with_usec: untyped)",
+          "type": "[A] (untyped, ?with_usec: untyped) ?{ () -> A } -> A?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Testing::TimeHelpers#travel_to"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

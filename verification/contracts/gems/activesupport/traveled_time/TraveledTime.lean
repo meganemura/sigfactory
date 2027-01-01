@@ -65,12 +65,13 @@ theorem travel_adds_up (clock : Clock) (first second : Int) :
 
 /-- What the conformance saw: the clock at the start, whether a block was
     running, the call, whether it had a block, and what came of it. -/
-def agrees (seen : List (Clock × Bool × Call × Bool × Option Clock × Clock × Gave)) : Bool :=
-  !seen.isEmpty && seen.all fun row => decide (row.2.2.2.2 = run row.1 row.2.1 row.2.2.1 row.2.2.2.1)
+def agrees (seen : List (Clock × Bool × Call × Bool × Option Clock × Clock × Gave)) (signature : String) : Bool :=
+  signature == "[A] (untyped, ?with_usec: untyped) ?{ () -> A } -> A?" &&
+  (!seen.isEmpty && seen.all fun row => decide (row.2.2.2.2 = run row.1 row.2.1 row.2.2.1 row.2.2.2.1))
 
-theorem agrees_sound (seen : List (Clock × Bool × Call × Bool × Option Clock × Clock × Gave)) (h : agrees seen = true) :
+theorem agrees_sound (seen : List (Clock × Bool × Call × Bool × Option Clock × Clock × Gave)) (signature : String) (h : agrees seen signature = true) :
     ∀ row ∈ seen, row.2.2.2.2 = run row.1 row.2.1 row.2.2.1 row.2.2.2.1 := by
   simp only [agrees, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  exact h.2
+  exact h.2.2
 
 end Sigfactory.TraveledTime
