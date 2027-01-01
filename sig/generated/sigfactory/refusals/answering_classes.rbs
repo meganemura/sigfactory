@@ -34,6 +34,12 @@ module Sigfactory
     # XML builder, which inherits from BasicObject. Jbuilder makes a key.
     BUILDERS: Array[String]
 
+    # The XML builder writes any name as a tag, and only such a one is XML: a
+    # misspelled `xml.instuct!` or `xml.title = 1` stays refused.
+    XML: String
+
+    TAG: Regexp
+
     # ruby-vips runs the operation of the name, on the class and on its
     # images: `Vips::Image.black(8, 8)`.
     OPERATED: Array[String]
@@ -187,6 +193,13 @@ module Sigfactory
     # @rbs seen: Array[[String, bool]]
     # : (String, String, bool, ?Array[[String, bool]]) -> bool
     def has?: (String, String, bool, ?Array[[ String, bool ]]) -> bool
+
+    # Whether the class is the other one, or stands below it.
+    # @rbs name: String
+    # @rbs other: String
+    # @rbs seen: Array[String]
+    # : (String, String, ?Array[String]) -> bool
+    def below?: (String, String, ?Array[String]) -> bool
 
     # Whether the class or one of its ancestors takes any name.
     # @rbs name: String

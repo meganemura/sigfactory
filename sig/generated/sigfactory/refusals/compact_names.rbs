@@ -36,27 +36,48 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.asked: (String) -> Array[String]
 
-    # What gives a body constants that it does not show.
-    MIXERS: Array[Symbol]
+    # The calls in the body of a module that give it no constant, each with
+    # names or defs alone.
+    QUIET: Array[Symbol]
+
+    # What may give a module a constant from a def, or from a value.
+    CHANGERS: Array[Symbol]
+
+    # Code of any text that may put a constant into a module `Robot` from
+    # outside its body.
+    # @rbs name: String
+    # : (String) -> Regexp
+    def self.from_outside: (String) -> Regexp
 
     # The places where a module with a compact name, at the top of the file,
-    # reads its own last name alone, each as FilteredLists gives it. A body that
-    # may hold a constant of the name says nothing: one that writes it, opens a
-    # class or a module of it, or mixes a module in. The block says whether the
-    # module has such a constant from elsewhere.
+    # reads its own last name alone, each as FilteredLists gives it. Only a body
+    # whose every statement is known to give the module no constant of the name
+    # counts, and the block says whether it has one from elsewhere.
     # @rbs program: Prism::ProgramNode
     # @rbs &held: (String, String) -> bool
     # : (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
     def self.edits: (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
 
-    # Gathers the reads of the name alone, and says whether nothing in the body
-    # may give the module a constant of it. A class or a module inside has
-    # constants of its own, so what it reads is left out.
+    # Whether each statement of the body gives it no constant of the name: a
+    # def, another constant, `class << self` with such a body, `extend self`, and
+    # the calls of QUIET. A module that the body extends itself with would bring
+    # its constants to `class << self`.
+    # @rbs body: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.plain?: (Prism::Node?, Symbol) -> bool
+
+    # Whether no code of the node, whenever it runs, may put a constant into the
+    # module around it: no call of CHANGERS, and nothing that opens a body.
     # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.still?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
     # @rbs name: Symbol
     # @rbs reads: Array[Prism::ConstantReadNode]
-    # : (Prism::Node, Symbol, Array[Prism::ConstantReadNode]) -> bool
-    def self.read_alone: (Prism::Node, Symbol, Array[Prism::ConstantReadNode]) -> bool
+    # : (Prism::Node?, Symbol, Array[Prism::ConstantReadNode]) -> void
+    def self.read_alone: (Prism::Node?, Symbol, Array[Prism::ConstantReadNode]) -> void
 
     # Each name in a body whose own last name is its first one, with the
     # question.

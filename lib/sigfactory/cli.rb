@@ -2875,10 +2875,13 @@ module Sigfactory
     # @rbs name: String
     #: (Project, Facts, String, String) -> bool
     def holds_constant?(project, facts, path, name)
-      opens = /\b(?:class|module)\s+[\w:]*\b#{Regexp.escape(name)}\b/
-      outlines = @workspace.other_texts([]).merge(ruby_texts(project)).each_value.select { _1.match?(opens) }.flat_map { Outline.of(_1, hooks: Workspace::HOOKS) }
-      [*facts.namespaces, *outlines].any? do |space|
-        space.name == "#{path}::#{name}" || (space.name == path && (space.constants.include?(name) || space.includes.any? || (space.is_a?(Facts::Namespace) && space.prepends.any?)))
+      opens = /\b(?:class|module)\s+[\w:]*\b#{name}\b/
+      texts = @workspace.other_texts([]).merge(ruby_texts(project)).values
+      return true if texts.any?(CompactNames.from_outside(name))
+
+      [*facts.namespaces, *texts.grep(opens).flat_map { Outline.of(_1, hooks: Workspace::HOOKS) }].any? do |space|
+        extends = space.extends.map { (_1.is_a?(String) ? _1 : _1.path).delete_prefix("::") }
+        space.name == "#{path}::#{name}" || (space.name == path && (space.constants.include?(name) || space.includes.any? || (extends - [path]).any? || (space.is_a?(Facts::Namespace) && space.prepends.any?)))
       end
     end
 

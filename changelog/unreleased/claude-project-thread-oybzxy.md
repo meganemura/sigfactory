@@ -1,4 +1,4 @@
-- `sigfactory check` no longer refuses right code of these forms. A misspelled name in each is still refused.
+- `sigfactory check` no longer refuses right code of these forms. A misspelled name is still refused, but for a tag of an XML builder, which may have any name.
   - A tag of any name on `Builder::XmlMarkup`, as `xml.feed(id: 1)`.
   - `CSV.open` with a path, a mode, and options of CSV's that the code writes out.
   - `Robot.start` in the body of `module Customer::Robot`, where Ruby finds the `Robot` at the top.

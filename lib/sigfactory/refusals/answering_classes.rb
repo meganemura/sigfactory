@@ -38,6 +38,11 @@ module Sigfactory
     # XML builder, which inherits from BasicObject. Jbuilder makes a key.
     BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Builder::XmlMarkup Jbuilder JbuilderTemplate].freeze #: Array[String]
 
+    # The XML builder writes any name as a tag, and only such a one is XML: a
+    # misspelled `xml.instuct!` or `xml.title = 1` stays refused.
+    XML = "Builder::XmlMarkup" #: String
+    TAG = /\A[A-Za-z_]\w*\z/ #: Regexp
+
     # ruby-vips runs the operation of the name, on the class and on its
     # images: `Vips::Image.black(8, 8)`.
     OPERATED = %w[Vips::Image].freeze #: Array[String]
@@ -165,6 +170,8 @@ module Sigfactory
     #: (String, String) -> bool
     def any?(member, name)
       sides(member).any? do |owner, singleton|
+        next false if !singleton && !TAG.match?(name) && below?(owner, XML)
+
         takes?(owner, singleton) || OPERATED.include?(owner) || (singleton && states?(owner, name)) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
       end
     end
@@ -227,6 +234,15 @@ module Sigfactory
       return true if (singleton ? side.own : side.methods).include?(method)
 
       side.supers.any? { has?(_1, method, singleton, seen) } || (singleton ? side.extends : side.includes).any? { has?(_1, method, false, seen) }
+    end
+
+    # Whether the class is the other one, or stands below it.
+    # @rbs name: String
+    # @rbs other: String
+    # @rbs seen: Array[String]
+    #: (String, String, ?Array[String]) -> bool
+    def below?(name, other, seen = [])
+      name == other || (!seen.include?(name) && (side(name)&.supers || []).any? { below?(_1, other, [*seen, name]) })
     end
 
     # Whether the class or one of its ancestors takes any name.

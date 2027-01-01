@@ -110,9 +110,12 @@ class CompactNamesTest < Minitest::Test
 
   def test_a_body_that_may_hold_the_name_is_left
     edits = ->(text, held: false) { Sigfactory::CompactNames.edits(Prism.parse(text).value) { |path, name| path == "Customer::Robot" && name == "Robot" && held }.size }
-    assert_equal 3, edits.("module Customer::Robot\n  Robot.go\n  extend self\n  def go = Robot.go(Robot::LIMIT.size)\nend\n")
-    ["Robot = 1", "class Robot; end", "module Robot; end", "include Later", "const_set(name, 1)", "Robot ||= 1"].each { assert_equal 0, edits.("module Customer::Robot\n  #{_1}\n  Robot.go\nend\n"), _1 }
-    assert_equal 0, edits.("module Customer::Robot\n  Robot.go\nend\n", held: true)
+    assert_equal 3, edits.("module Customer::Robot\n  extend self\n  def stop = Robot.go\n  def go = Robot.go(Robot::LIMIT.size)\nend\n")
+    ["Robot = 1", "class Robot; end", "module Robot; end", "include Later", "const_set(name, 1)", "Robot ||= 1", "self::Robot = 1", "class self::Robot; end", "extend Later", "send(:include, Later)", "module_eval(TEXT)", "autoload :Robot, TEXT", "X = include(Later)", "def self.fill = const_set(NAME, 1)", "class << self; extend Later; end", "class << self; Robot = 1; end", "go", "class << Other; end", "included { 1 }"].each { assert_equal 0, edits.("module Customer::Robot\n  #{_1}\n  def go = Robot.go\nend\n"), _1 }
+    assert_equal 1, edits.("module Customer::Robot\n  LIST = [1, File.join(\"a\")].freeze\n  class << self\n    Row = Struct.new(:a)\n    attr_reader :a\n    alias b a\n    private def go = Robot.go\n  end\nend\n")
+    assert_equal 0, edits.("module Customer::Robot\n  def go = Robot.go\nend\n", held: true)
+    ["Customer::Robot::Robot = 1", "Customer::Robot.include Later", "Customer::Robot.const_set(:Robot, 1)", "Robot.extend(Later)"].each { assert_match Sigfactory::CompactNames.from_outside("Robot"), _1 }
+    ["Customer::Robot.go", "Robot::Row.extended?", "MyRobot.include Later"].each { refute_match Sigfactory::CompactNames.from_outside("Robot"), _1 }
     assert_empty Sigfactory::CompactNames.edits(Prism.parse("module Robot\n  Robot.go\nend\nclass A::Robot\n  Robot.go\nend\n").value) { flunk }
   end
 end

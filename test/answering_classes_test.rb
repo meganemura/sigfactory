@@ -191,10 +191,11 @@ class AnsweringClassesTest < Minitest::Test
             xml.feed(id: 1) { xml.title("a") }
           end
           def self.misspelled = Builder::XmlMarkup.nwe
+          def self.odd = Builder::XmlMarkup.new.instuct!
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/feed.rb")
-      assert_equal %w[7], out.lines.filter_map { _1[/feed\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[7 8], out.lines.filter_map { _1[/feed\.rb:(\d+):/, 1] }, out + err
       assert_equal "<feed id=\"1\"/>", Builder::XmlMarkup.new.feed(id: 1).to_s if defined?(Builder::XmlMarkup)
     end
   end

@@ -54,48 +54,88 @@ module Sigfactory
       found.uniq
     end
 
-    # What gives a body constants that it does not show.
-    MIXERS = %i[include prepend].freeze #: Array[Symbol]
+    # The calls in the body of a module that give it no constant, each with
+    # names or defs alone.
+    QUIET = %i[private public protected module_function private_class_method public_class_method attr_reader attr_writer attr_accessor private_constant].freeze #: Array[Symbol]
+
+    # What may give a module a constant from a def, or from a value.
+    CHANGERS = %i[
+      include prepend extend const_set autoload eval instance_eval class_eval module_eval instance_exec class_exec module_exec send __send__ public_send method public_method
+    ].freeze #: Array[Symbol]
+
+    # Code of any text that may put a constant into a module `Robot` from
+    # outside its body.
+    # @rbs name: String
+    #: (String) -> Regexp
+    def self.from_outside(name) = /(?<!\w)#{name}::#{name}(?!\w)|(?<!\w)#{name}\s*(?:&\.|\.|::)\s*(?:#{Regexp.union(CHANGERS.map(&:to_s)).source})(?!\w)/
 
     # The places where a module with a compact name, at the top of the file,
-    # reads its own last name alone, each as FilteredLists gives it. A body that
-    # may hold a constant of the name says nothing: one that writes it, opens a
-    # class or a module of it, or mixes a module in. The block says whether the
-    # module has such a constant from elsewhere.
+    # reads its own last name alone, each as FilteredLists gives it. Only a body
+    # whose every statement is known to give the module no constant of the name
+    # counts, and the block says whether it has one from elsewhere.
     # @rbs program: Prism::ProgramNode
     # @rbs &held: (String, String) -> bool
     #: (Prism::ProgramNode) { (String, String) -> bool } -> Array[FilteredLists::place]
     def self.edits(program)
       places = [] #: Array[FilteredLists::place]
       program.statements.body.each do |node|
-        path = node.constant_path if node.is_a?(Prism::ModuleNode)
-        body = node.body if node.is_a?(Prism::ModuleNode)
-        next unless body && path.is_a?(Prism::ConstantPathNode) && path.parent && (name = path.name) && !yield(path.slice.delete_prefix("::"), name.to_s)
+        next unless node.is_a?(Prism::ModuleNode)
+
+        path = node.constant_path
+        next unless path.is_a?(Prism::ConstantPathNode) && path.parent && (name = path.name) && plain?(node.body, name)
 
         reads = [] #: Array[Prism::ConstantReadNode]
-        places.concat(reads.map { FilteredLists.over(_1.location, "::#{name}") }) if read_alone(body, name, reads)
+        read_alone(node.body, name, reads)
+        places.concat(reads.map { FilteredLists.over(_1.location, "::#{name}") }) if reads.any? && !yield(path.slice.delete_prefix("::"), name.to_s)
       end
       places
     end
 
-    # Gathers the reads of the name alone, and says whether nothing in the body
-    # may give the module a constant of it. A class or a module inside has
-    # constants of its own, so what it reads is left out.
+    # Whether each statement of the body gives it no constant of the name: a
+    # def, another constant, `class << self` with such a body, `extend self`, and
+    # the calls of QUIET. A module that the body extends itself with would bring
+    # its constants to `class << self`.
+    # @rbs body: Prism::Node?
+    # @rbs name: Symbol
+    #: (Prism::Node?, Symbol) -> bool
+    def self.plain?(body, name)
+      return body.nil? unless body.is_a?(Prism::StatementsNode)
+
+      body.body.all? do |one|
+        case one
+        when Prism::DefNode, Prism::AliasMethodNode then still?(one)
+        when Prism::ConstantWriteNode then one.name != name && still?(one.value)
+        when Prism::SingletonClassNode then one.expression.is_a?(Prism::SelfNode) && plain?(one.body, name)
+        when Prism::CallNode
+          given = one.arguments&.arguments || []
+          next false unless one.receiver.nil? && one.block.nil?
+          next given.one? && given.first.is_a?(Prism::SelfNode) if one.name == :extend
+
+          QUIET.include?(one.name) && given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) || (_1.is_a?(Prism::DefNode) && still?(_1)) }
+        else false
+        end
+      end
+    end
+    private_class_method :plain?
+
+    # Whether no code of the node, whenever it runs, may put a constant into the
+    # module around it: no call of CHANGERS, and nothing that opens a body.
     # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.still?(node)
+      return false if node.is_a?(Prism::SingletonClassNode) || (node.is_a?(Prism::CallNode) && CHANGERS.include?(node.name))
+
+      node.compact_child_nodes.all? { still?(_1) }
+    end
+    private_class_method :still?
+
+    # @rbs node: Prism::Node?
     # @rbs name: Symbol
     # @rbs reads: Array[Prism::ConstantReadNode]
-    #: (Prism::Node, Symbol, Array[Prism::ConstantReadNode]) -> bool
+    #: (Prism::Node?, Symbol, Array[Prism::ConstantReadNode]) -> void
     def self.read_alone(node, name, reads)
-      case node
-      when Prism::ConstantReadNode
-        reads << node if node.name == name
-        return true
-      when Prism::ClassNode, Prism::ModuleNode then return node.constant_path.slice != name.to_s
-      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
-        return false if node.name == name
-      when Prism::CallNode then return false if MIXERS.include?(node.name) || node.name == :const_set
-      end
-      node.compact_child_nodes.map { read_alone(_1, name, reads) }.all?
+      reads << node if node.is_a?(Prism::ConstantReadNode) && node.name == name
+      node&.compact_child_nodes&.each { read_alone(_1, name, reads) }
     end
     private_class_method :read_alone
 

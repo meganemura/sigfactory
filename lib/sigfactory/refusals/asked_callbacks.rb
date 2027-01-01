@@ -81,8 +81,8 @@ module Sigfactory
       @defines = defines
       # A normalizer may make a nil of what is written.
       @normalized = texts.any?(/\bnormalizes\b/)
-      @untimed = untimed(texts)
       @above = texts.flat_map { |text| text.scan(ABOVE).map { |name,| name.to_s.split("::").last.to_s } }.to_set << "ApplicationRecord"
+      @untimed = untimed(texts)
       some = {} #: Hash[Symbol, Array[[String?, Array[String]]]]
       texts.each { |text| callbacks(Trees.parse(text).value, nil, some) if CALLED.match?(text) }
       names = some.select { |_, rows| rows.any? { |_, asked| asked.any? } }.keys

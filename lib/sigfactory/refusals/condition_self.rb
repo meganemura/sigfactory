@@ -118,8 +118,12 @@ module Sigfactory
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
         [condition, ConditionSelf.object(owners.fetch(0)), rows] if owners.one?
       end
-      hooked(Trees.parse(text).value, loaded) do |condition, base|
-        rows = within.call(condition).select { _1.message.match?(ON_MAIN) }
+      hooks = [] #: Array[[Condition, String]]
+      hooked(Trees.parse(text).value, loaded) { |condition, base| hooks << [condition, base] }
+      hooks.each do |condition, base|
+        # A hook in the block of `configure` has a self of its own.
+        inner = hooks.filter_map { |one,| one if one.from > condition.from && one.to < condition.to }
+        rows = within.call(condition).select { _1.message.match?(ON_MAIN) } - inner.flat_map { within.call(_1) }
         @found << [condition, base, rows] if rows.any?
       end
       @listed = Set.new
@@ -145,11 +149,9 @@ module Sigfactory
       return if @found.empty?
 
       bytes = @text.b
-      @found.sort_by { |condition,| -condition.from }.each do |condition, target, _|
-        # A body may have a `rescue` of its own, which braces do not take.
-        bytes.insert(condition.to, " end ")
-        bytes.insert(condition.from, " #{target}.instance_exec do ")
-      end
+      # A body may have a `rescue` of its own, which braces do not take.
+      pieces = @found.flat_map { |condition, target, _| [[condition.from, " #{target}.instance_exec do "], [condition.to, " end "]] } #: Array[[Integer, String]]
+      pieces.sort_by { |at,| -at }.each { |at, piece| bytes.insert(at, piece) }
       text = bytes.force_encoding(@text.encoding)
       # The checker refuses nothing in a text that is no Ruby.
       text if Prism.parse_success?(text)
@@ -241,7 +243,7 @@ module Sigfactory
 
       if (base = loaded[CONFIGURE]) && node.is_a?(Prism::CallNode) && node.name == :configure && node.receiver&.slice&.delete_prefix("::") == "Rails.application"
         body = node.block
-        return yield(Condition.new(from: body.opening_loc.end_offset, to: body.closing_loc.start_offset), base) if body.is_a?(Prism::BlockNode) && body.parameters.nil? && node.arguments.nil?
+        yield Condition.new(from: body.opening_loc.end_offset, to: body.closing_loc.start_offset), base if body.is_a?(Prism::BlockNode) && body.parameters.nil? && node.arguments.nil?
       end
       if node.is_a?(Prism::CallNode) && node.name == :on_load && node.receiver&.slice&.delete_prefix("::") == "ActiveSupport"
         hook = node.arguments&.arguments || []
