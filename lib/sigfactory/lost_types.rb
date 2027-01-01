@@ -177,6 +177,10 @@ module Sigfactory
           next
         end
         from = beside(owner, places)
+        # The copy of a method that is gone went with it, and what has its
+        # name now is another method, as one in a controller's `helper do`.
+        next if from && originals(owner, from, name, old, pages).any? { old.methods.key?(_1) } && originals(owner, from, name, new, pages).none? { new.methods.key?(_1) || places.defs.key?(_1) }
+
         said = slots.reject { |slot, _| again?(key, slot, from, seen) }
         next if said.empty?
 
@@ -672,8 +676,9 @@ module Sigfactory
     # @rbs within: within -- what self is there: the class in its body, its singleton class, the class in a method, or an object
     # @rbs path: String
     # @rbs found: Places
-    #: (Prism::Node, String, within, String, Places) -> void
-    def self.walk(node, owner, within, path, found)
+    # @rbs apart: bool -- whether a block stands around it that may run on another object, so a def there may be another's
+    #: (Prism::Node, String, within, String, Places, ?apart: bool) -> void
+    def self.walk(node, owner, within, path, found, apart: false)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         inner = constant(node.constant_path, owner) or return
@@ -695,8 +700,9 @@ module Sigfactory
       when Prism::DefNode
         own = node.receiver || within == :meta ? :class : :object #: within
         # Ruby gives a def at the top of a file to Object.
-        found.defs[[owner.empty? ? "::Object" : owner, "#{"self." if own == :class}#{node.name}"]] ||= [path, node.location.start_line]
-        node.compact_child_nodes.each { walk(_1, owner, own, path, found) }
+        (apart ? found.spelled : found.defs)[[owner.empty? ? "::Object" : owner, "#{"self." if own == :class}#{node.name}"]] ||= [path, node.location.start_line]
+        # The variables of another object are none of this class's.
+        node.compact_child_nodes.each { walk(_1, owner, own, path, found) } unless apart
         return
       when Prism::AliasMethodNode
         name = node.new_name
@@ -711,6 +717,18 @@ module Sigfactory
             found.readers << [owner, "#{"self." if within == :meta}#{argument.unescaped}"] if %i[attr attr_reader attr_accessor].include?(node.name)
           end
         end
+        block = node.block
+        if block.is_a?(Prism::BlockNode)
+          [node.receiver, node.arguments].compact.each { walk(_1, owner, within, path, found, apart:) }
+          own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+          if own && node.name == :class_methods
+            # A concern's block of these is its module ClassMethods.
+            walk(block, "#{owner}::ClassMethods", :body, path, found, apart:)
+          else
+            walk(block, owner, within, path, found, apart: apart || !(own && %i[class_eval class_exec module_eval module_exec].include?(node.name)))
+          end
+          return
+        end
       when Prism::SymbolNode, Prism::StringNode
         # `instance_variable_set(:@title, text)`
         name = node.unescaped
@@ -719,7 +737,7 @@ module Sigfactory
            Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
         found.variables[[owner, "#{"self." if within == :body || within == :class}#{node.name}"]] ||= [path, node.location.start_line]
       end
-      node.compact_child_nodes.each { walk(_1, owner, within, path, found) }
+      node.compact_child_nodes.each { walk(_1, owner, within, path, found, apart:) }
     end
     private_class_method :walk
 

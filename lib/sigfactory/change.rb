@@ -35,6 +35,9 @@ module Sigfactory
     # Every file that differs but what sigfactory writes, by its path.
     attr_reader :paths #: Set[String]
 
+    # Each file that the change moves, by its new path, with the one it had.
+    attr_reader :moves #: Hash[String, String]
+
     # The commit the change starts from.
     attr_reader :commit #: String
 
@@ -56,6 +59,7 @@ module Sigfactory
       status = git(root, "diff", "-M", "--relative", "--name-status", "-z", "--no-ext-diff", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
       deleted = [] #: Array[String]
       names = [] #: Array[String]
+      moves = {} #: Hash[String, String]
       fields = status.split("\0")
       while (kind = fields.shift)
         path = fields.shift or raise Unknown, "incomplete git diff"
@@ -65,6 +69,7 @@ module Sigfactory
 
         destination = fields.shift or raise Unknown, "incomplete git diff"
         names << destination
+        moves[destination] = path
         added[destination] = Set.new(1..File.foreach(File.join(root, destination)).count) if !Project.ruby?(path) && Project.ruby?(destination) && File.file?(File.join(root, destination))
       end
       texts = {} #: Hash[String, String]
@@ -92,6 +97,7 @@ module Sigfactory
           source = missing[File.read(File.join(root, path), encoding: "UTF-8")]&.shift
           next unless source
 
+          moves[path] = source
           removed.delete(source)
           added.fetch(path).clear
         end
@@ -108,7 +114,7 @@ module Sigfactory
       hand = git(root, "diff", "--relative", "--name-only", "--no-renames", "-z", "--no-ext-diff", base, "--", "sig", ":(exclude)sig/sigfactory") or raise Unknown, "git diff #{base} failed"
       new_hand = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", "sig", ":(exclude)sig/sigfactory") || ""
       paths = Set[*names, *untracked.split("\0"), *hand.split("\0"), *new_hand.split("\0")] #: Set[String]
-      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml, paths)
+      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml, paths, moves)
     end
 
     # @rbs root: String
@@ -182,8 +188,9 @@ module Sigfactory
     # @rbs ruby: Array[String]
     # @rbs yaml: Set[String]
     # @rbs paths: Set[String]
-    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
-    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new, paths = Set.new)
+    # @rbs moves: Hash[String, String]
+    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String], ?Hash[String, String]) -> void
+    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new, paths = Set.new, moves = {})
       @commit = commit
       @added = added
       @signatures = signatures
@@ -191,7 +198,13 @@ module Sigfactory
       @ruby = ruby
       @yaml = yaml
       @paths = paths
+      @moves = moves
     end
+
+    # The Steepfile as the commit had it.
+    # @rbs root: String
+    #: (String) -> String?
+    def steepfile(root) = self.class.contents(root, commit, ["Steepfile"])["Steepfile"]
 
     #: (String) -> bool
     def handwritten?(root) = own_signatures(root).any?

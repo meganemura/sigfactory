@@ -458,7 +458,7 @@ module Sigfactory
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: no generated method signatures to show since #{ref}"
-        lost = losses_since(change, declared, facts, texts, signatures, rows, decisions)
+        lost = losses_since(change, project, declared, facts, texts, signatures, rows, decisions)
         status = leaks_since(change, facts, texts)
         return status.zero? && lost ? 1 : status
       end
@@ -477,7 +477,7 @@ module Sigfactory
       findings.each { @out.puts "", _1 }
       rest = unknown.size - findings.size
       @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
-      lost = losses_since(change, declared, facts, texts, signatures, rows, decisions)
+      lost = losses_since(change, project, declared, facts, texts, signatures, rows, decisions)
       status = leaks_since(change, facts, texts)
       status.zero? && (lost || !findings.empty?) ? 1 : status
     rescue Change::Unknown => e
@@ -497,16 +497,20 @@ module Sigfactory
     # it is shown and fails nothing. Beside an edit of the code nothing says
     # which of the two took a type, and a run that guessed would hide a loss.
     # @rbs change: Change
+    # @rbs project: Project
     # @rbs declared: Declarations
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs signatures: Array[String]
     # @rbs rows: Array[PatchedSignatures::Row]
     # @rbs decisions: Results::Decisions
-    #: (Change, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
-    def losses_since(change, declared, facts, texts, signatures, rows, decisions)
-      # A file that the change takes out of the check is the app's still.
-      own = @workspace.code_texts.first.merge(texts).reject { |path, _| path.start_with?(*NO_APP_CODE) }
+    #: (Change, Project, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    def losses_since(change, project, declared, facts, texts, signatures, rows, decisions)
+      # A file that the change takes out of the check had its types at the
+      # commit. One that no check ever read had none.
+      checked = change.steepfile(@workspace.root)&.then { project.checked_under(_1) }
+      out = checked ? @workspace.code_texts.first.select { |path, _| !texts.key?(path) && checked.call(change.moves.fetch(path, path)) } : {} #: Hash[String, String]
+      own = texts.merge(out).reject { |path, _| path.start_with?(*NO_APP_CODE) }
       generated = Signatures.table_names(facts.models)
       pages = facts.templates.to_h { [Templates.view_class(_1.owners, facts.views), _1.owners.map { |owner| "::#{owner.delete_prefix("::")}" }] }
       untyped = facts.infer_types ? decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } : nil #: Set[[String, String]]?

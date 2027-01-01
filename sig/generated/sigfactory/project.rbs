@@ -841,6 +841,12 @@ module Sigfactory
     # : (untyped) -> Array[String]
     def files_of: (untyped) -> Array[String]
 
+    # Which files another text of the Steepfile would have the checker read,
+    # with what the app's switches add today. A path needs no file there.
+    # @rbs text: String
+    # : (String) -> ^(String) -> bool
+    def checked_under: (String) -> ^(String) -> bool
+
     # Whether some target of the Steepfile reads the signature file.
     # @rbs path: String
     # : (String) -> bool

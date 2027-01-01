@@ -183,7 +183,7 @@ sigfactory cannot see it, there are two ways on.
 
 A new line, typed or `untyped`, speaks for its one place, with what Rails makes
 of a column and the copies that sigfactory writes of a method, as on a model's
-relations. Another method that only reads the value is a place of its own.
+relations or for a model below it in its table. Another method that only reads the value is a place of its own.
 
 Some changes look like a loss and are none. A method that is gone, has
 another name or moved to another class is not compared, and neither is a

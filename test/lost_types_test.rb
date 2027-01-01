@@ -180,6 +180,28 @@ class LostTypesTest < Minitest::Test
     assert_empty found.call(current, current.gsub("::String", "untyped"), "", "class Current\n  def greeting: () -> untyped\nend\n")
   end
 
+  # A def of the name in a block may be another object's, so it does not
+  # keep a method that the change takes out.
+  def test_a_def_in_a_block_is_no_method_of_the_class
+    before = "module ::Tag\n  @label: ::String\n  def heading: () -> ::String\nend\n"
+    block = ->(head, self_call = "") { { "lib/tag.rb" => "module Tag\n  #{head}\n    def heading = @label\n  end#{self_call}\nend\n" } }
+    ["class_methods do", "included do", "has_many :lines do", "refine String do", "Row = Class.new do", "def self.build = Class.new do"].each do |head|
+      assert_empty lost(before, "module ::Tag\nend\n", texts: block.call(head)).first, head
+    end
+    ["if ENV[\"TAG\"]", "class_eval do"].each do |head|
+      assert_equal ["@label", nil], lost(before, "module ::Tag\nend\n", texts: block.call(head)).first.map { _1[2] }, head
+    end
+    assert_equal 1, lost("module ::Tag::ClassMethods\n  def heading: () -> ::String\nend\n", "", texts: block.call("class_methods do")).first.size
+  end
+
+  def test_a_copy_goes_with_its_method
+    before = "class ::Till\n  def clerk: () -> ::String\nend\nmodule ::Till::HelperMethods\n  def clerk: () -> ::String\nend\n"
+    after = "module ::Till::HelperMethods\n  def clerk: () -> untyped\nend\n"
+    block = { "app/till.rb" => "class Till\n  helper do\n    def clerk = 1\n  end\nend\n" }
+    assert_empty lost(before, after, texts: block).first
+    assert_equal ["::Till"], lost(before, after, texts: { "app/till.rb" => "class Till\n  helper_method :clerk\n  def clerk = 1 if ENV[\"TILL\"]\nend\n" }).first.map(&:first)
+  end
+
   # The app's own methods on a class of a library are places of the app.
   def test_a_library_class_that_the_app_opens
     texts = { "config/initializers/zone.rb" => "class Zone\n  def shop_label = 1\nend\n" }
@@ -355,6 +377,22 @@ class LostTypesTest < Minitest::Test
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 1, code, out + err
       assert_includes out, "lib/shelf.rb:2: the result of Shelf#name was `String` and is untyped"
+      # The same where the file moves to a folder that no check reads.
+      write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+      FileUtils.mkdir_p(File.join(root, "old"))
+      FileUtils.mv(File.join(root, "lib/shelf.rb"), File.join(root, "old/shelf.rb"))
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 1, code, out + err
+      assert_includes out, "old/shelf.rb:2: the result of Shelf#name was `String` and is untyped"
+    end
+  end
+
+  # A file that no check ever read had no type to lose.
+  def test_a_file_that_was_never_checked
+    project("lib/shelf.rb" => "class Shelf\n  def name = \"shop\"\n  def size = 1\nend\n", "bench/shelf.rb" => "class Shelf\n  def name = \"bench\"\nend\n") do |root, write|
+      write.call("lib/shelf.rb", "class Shelf\n  def size = 1\nend\n")
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 0, code, out + err
     end
   end
 

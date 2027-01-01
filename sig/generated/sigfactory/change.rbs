@@ -31,6 +31,9 @@ module Sigfactory
     # Every file that differs but what sigfactory writes, by its path.
     attr_reader paths: Set[String]
 
+    # Each file that the change moves, by its new path, with the one it had.
+    attr_reader moves: Hash[String, String]
+
     # The commit the change starts from.
     attr_reader commit: String
 
@@ -68,8 +71,14 @@ module Sigfactory
     # @rbs ruby: Array[String]
     # @rbs yaml: Set[String]
     # @rbs paths: Set[String]
-    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
-    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
+    # @rbs moves: Hash[String, String]
+    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String], ?Hash[String, String]) -> void
+    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String], ?Hash[String, String]) -> void
+
+    # The Steepfile as the commit had it.
+    # @rbs root: String
+    # : (String) -> String?
+    def steepfile: (String) -> String?
 
     # : (String) -> bool
     def handwritten?: (String) -> bool

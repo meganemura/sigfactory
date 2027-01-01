@@ -370,8 +370,9 @@ module Sigfactory
     # @rbs within: within -- what self is there: the class in its body, its singleton class, the class in a method, or an object
     # @rbs path: String
     # @rbs found: Places
-    # : (Prism::Node, String, within, String, Places) -> void
-    def self.walk: (Prism::Node, String, within, String, Places) -> void
+    # @rbs apart: bool -- whether a block stands around it that may run on another object, so a def there may be another's
+    # : (Prism::Node, String, within, String, Places, ?apart: bool) -> void
+    def self.walk: (Prism::Node, String, within, String, Places, ?apart: bool) -> void
 
     # The full name of a class that a text opens or writes.
     # @rbs node: untyped
