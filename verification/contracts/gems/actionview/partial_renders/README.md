@@ -2,7 +2,7 @@
 
 Where a partial runs when Action View's own render renders it by a name written as a literal: `render "total"` and `render partial: "orders/total"` in a template, with or without `object:` and `collection:`, and `render partial: "orders/total"` in a controller or a mailer. Also a name a controller writes to an instance variable as a literal, which its template renders with `render @above` or `render partial: @above`.
 
-A view can also use `render layout: "shared/frame", locals: { label: label } do`. With a block, the helper uses the layout name as the partial. Reflect follows an explicit path with a slash, with only the layout key and optional locals. The conformance renders the frame and checks the identity of the view, the local value and the yielded content.
+A view can also use `render layout: "shared/frame", locals: { label: label } do`. With a block, the helper uses the layout name as the partial. Reflect follows an explicit path with a slash, with only the layout key and optional locals. Reflect reads a direct statement in the template or its assignment to the output buffer. A nested block can run on another view. When a template contains a layout key outside these forms, Reflect leaves this lookup off for the whole set, since another caller may use the same layout. The conformance renders the frame and checks the identity of the view, the local value and the yielded content.
 
 ## What it gives
 

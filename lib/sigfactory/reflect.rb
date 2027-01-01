@@ -6303,9 +6303,11 @@ def self.check_scripts = @check_scripts
       # then in application/, as Reflect read every name before it asked
       # the owners for their prefixes.
       pending = [] #: Array[[String, String?, String?, String]]
+      layouts = view_layouts(facts)
       facts.each do |fact|
         place = places.fetch(fact[:path])
         names = fact[:code] ? partial_names(template_tree(fact[:code]), bare: true, streams:) : [] #: Array[String]
+        names.concat(layouts.fetch(fact[:path], []))
         if place.respond_to?(:partial?) && place.partial?
           partials[place.virtual] << [fact[:path], names]
         else
@@ -6495,6 +6497,47 @@ def self.check_scripts = @check_scripts
       []
     end
 
+    # Only a statement in the template method itself has the rendering
+    # view as self. A surrounding block can run on another view. Even
+    # one such call can share a layout with an ordinary caller, so leave
+    # layout lookup off when any template has an unaccounted layout key.
+    #: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    def self.view_layouts(facts)
+      layouts = {} #: Hash[String, Array[String]]
+      facts.each do |fact|
+        code = fact[:code]
+        next unless code && code.include?("layout")
+
+        tree = template_tree(code) or return {}
+        statements = tree.dig(1, 0, 3, 1)
+        return {} unless statements.is_a?(Array)
+
+        names = statements.filter_map do |statement|
+          next unless statement.is_a?(Array)
+
+          call = statement[0] == :assign ? statement[2] : statement
+          block_layout(call[1]) if call.is_a?(Array) && call[0] == :method_add_block
+        end
+        return {} unless layout_keys(tree) == names.size
+
+        layouts[fact[:path]] = names
+      end
+      layouts
+    end
+
+    #: (untyped) -> Integer
+    def self.layout_keys(node)
+      return 0 unless node.is_a?(Array)
+
+      count = 0
+      if node[0] == :assoc_new
+        key = node[1]
+        count = 1 if option_name(key) == "layout" || (key[0] == :dyna_symbol && key.flatten.include?("layout"))
+      end
+      node.each { |child| count += layout_keys(child) }
+      count
+    end
+
     # With a block the view helper passes options[:layout] as the
     # partial. Read only a single options hash with explicit keys.
     #: (untyped) -> String?
@@ -6531,9 +6574,6 @@ def self.check_scripts = @check_scripts
     def self.partial_names(node, bare:, streams: false, found: [])
       return found unless node.is_a?(Array)
 
-      if bare && node[0] == :method_add_block && (layout = block_layout(node[1]))
-        found << layout
-      end
       # An action given a block renders the block's content: some versions
       # of Turbo leave `partial:` out then.
       if streams && node[0] == :method_add_block && stream_call?(node[1])

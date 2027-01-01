@@ -21,7 +21,8 @@ class TemplateTreeTest < Minitest::Test
       'render(locals: {}, layout: "shared/card") { render "body" }'
     ].each do |code|
       tree = reader.template_tree(code)
-      assert_equal ["shared/card", "body"], reader.partial_names(tree, bare: true)
+      assert_equal ["shared/card"], reader.view_layouts([{ path: "page", code: }]).fetch("page")
+      assert_equal ["body"], reader.partial_names(tree, bare: true)
       assert_empty reader.partial_names(tree, bare: false)
     end
     [
@@ -30,7 +31,19 @@ class TemplateTreeTest < Minitest::Test
       'render(layout: "shared/card", layout: name) {}', 'render(layout: "card") {}',
       'render(layout: "shared/card", partial: "other") {}', 'render {}'
     ].each do |code|
-      assert_empty reader.partial_names(reader.template_tree(code), bare: true) - ["other"]
+      assert_empty reader.view_layouts([{ path: "page", code: }]).fetch("page", [])
+    end
+  end
+
+  def test_another_view_can_render_the_same_layout
+    render = 'render layout: "shared/card" do; end'
+    page = { path: "page", code: "@output_buffer.append= #{render}" }
+    assert_equal ["shared/card"], Sigfactory::Reflect.view_layouts([page]).fetch("page")
+    quoted = { path: "other", code: '@other.instance_eval { render("layout": "shared/card") {} }' }
+    assert_empty Sigfactory::Reflect.view_layouts([page, quoted])
+    ["@other.instance_eval", "@other.instance_exec", "delegate", "->"].each do |outer|
+      nested = { path: "other", code: "#{outer} do; #{render}; end" }
+      assert_empty Sigfactory::Reflect.view_layouts([page, nested])
     end
   end
 

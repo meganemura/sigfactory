@@ -2556,6 +2556,16 @@ module Sigfactory
     # : (String, Array[String], Set[String]) -> Array[String]
     def self.partial_paths: (String, Array[String], Set[String]) -> Array[String]
 
+    # Only a statement in the template method itself has the rendering
+    # view as self. A surrounding block can run on another view. Even
+    # one such call can share a layout with an ordinary caller, so leave
+    # layout lookup off when any template has an unaccounted layout key.
+    # : (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    def self.view_layouts: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+
+    # : (untyped) -> Integer
+    def self.layout_keys: (untyped) -> Integer
+
     # With a block the view helper passes options[:layout] as the
     # partial. Read only a single options hash with explicit keys.
     # : (untyped) -> String?
