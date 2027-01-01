@@ -15,6 +15,8 @@ The constructor must still be Ruby's own. The reader checks for a nearer
 Pathname constant in the enclosing modules and for changes in checked
 source. TestCase and its loaded subclasses must use Kernel's original
 `raise`. Checked code that defines another `raise` can take the type away.
+A trace hook can write the local after the existence check. The signature
+requires the local to keep its value through the return.
 
 ## What the checks cover
 

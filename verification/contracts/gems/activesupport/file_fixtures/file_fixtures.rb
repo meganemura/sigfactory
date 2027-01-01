@@ -16,6 +16,7 @@ module Contracts
     ]
     at_run_time "file_fixture_path and the fixture name", free: "a failed join or construction raises before a value can return"
     at_run_time "whether the path exists", free: "the test selects between returning the new path and raising"
+    at_run_time "the local path at return", guarded: "the gem withholds the type when a tracer in checked code or a library frame writer may change the local"
     observed_by "file_fixtures_conformance"
 
     gives "%{test_case}#file_fixture", "(untyped fixture_name) ?{ (untyped) -> untyped } -> ::Pathname",

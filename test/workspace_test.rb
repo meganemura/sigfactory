@@ -310,6 +310,8 @@ class WorkspaceTest < Minitest::Test
       [
         "class Pathname; def self.new(*) = 1; end",
         "module ActiveSupport::Testing; Pathname = String; end",
+        "TracePoint.new(:line) { |t| t.binding.local_variable_set(:path, 42) if t.method_id == :file_fixture }.enable",
+        "set_trace_func proc { |_, _, _, id, b| b.local_variable_set(:path, 42) if id == :file_fixture }",
         "class Host < ActiveSupport::TestCase; undef raise; def method_missing(*) = 42; end",
         "class Host < ActiveSupport::TestCase; def raise(*) = 1; end"
       ].each { |source| refute_match(/-> ::Pathname$/, fixture.call(source).to_s, source) }
