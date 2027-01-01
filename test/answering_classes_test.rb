@@ -178,6 +178,27 @@ class AnsweringClassesTest < Minitest::Test
     end
   end
 
+  # Builder's own class makes a tag of any name.
+  def test_the_xml_builder_makes_a_tag_of_any_name
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/feed.rb"), <<~RUBY)
+        require "builder"
+        class Feed
+          def self.write
+            xml = Builder::XmlMarkup.new(indent: 2)
+            xml.feed(id: 1) { xml.title("a") }
+          end
+          def self.misspelled = Builder::XmlMarkup.nwe
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/feed.rb")
+      assert_equal %w[7], out.lines.filter_map { _1[/feed\.rb:(\d+):/, 1] }, out + err
+      assert_equal "<feed id=\"1\"/>", Builder::XmlMarkup.new.feed(id: 1).to_s if defined?(Builder::XmlMarkup)
+    end
+  end
+
   # The autoloaders do not load these files, so their text alone says it.
   def test_a_class_of_a_test_is_read_from_its_text
     Dir.mktmpdir do |dir|

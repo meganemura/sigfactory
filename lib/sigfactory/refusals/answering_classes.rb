@@ -34,9 +34,9 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS = %w[Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
 
-    # Action View's tag builder makes an element of any name, and Jbuilder a
-    # key.
-    BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Jbuilder JbuilderTemplate].freeze #: Array[String]
+    # Action View's tag builder makes an element of any name, and so does the
+    # XML builder, which inherits from BasicObject. Jbuilder makes a key.
+    BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Builder::XmlMarkup Jbuilder JbuilderTemplate].freeze #: Array[String]
 
     # ruby-vips runs the operation of the name, on the class and on its
     # images: `Vips::Image.black(8, 8)`.

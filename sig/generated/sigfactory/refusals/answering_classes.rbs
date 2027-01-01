@@ -30,8 +30,8 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS: Array[String]
 
-    # Action View's tag builder makes an element of any name, and Jbuilder a
-    # key.
+    # Action View's tag builder makes an element of any name, and so does the
+    # XML builder, which inherits from BasicObject. Jbuilder makes a key.
     BUILDERS: Array[String]
 
     # ruby-vips runs the operation of the name, on the class and on its
