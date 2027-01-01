@@ -1,0 +1,51 @@
+# Generated from lib/sigfactory/refusals/rest_key_types.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a key that is no Symbol, where `**rest` takes it:
+  #
+  #     map "--version" => :version
+  #     map %w[-v --version] => :version
+  #
+  # Since Ruby 2.7 a method with a `**rest` takes a key of any class there. RBS
+  # has no word for the class of such a key, so the checker takes each for a
+  # Symbol, and refuses the class body of many a command line tool.
+  #
+  # The refusal says which method it is about: the checker asks for `::Symbol`
+  # only where the signature has a `**rest`, and for the names alone
+  # (`:size`) where it has none. There Ruby raises, and the refusal stays. It
+  # stays as well
+  #
+  # - for a String that spells a keyword of the method (`"size" => 1` for
+  #   `size:`), which Ruby hands to the rest and not to the keyword,
+  # - for a method that the app's code may define, since its body may take its
+  #   own keys for symbols, and
+  # - for a hash in braces, which is a positional argument.
+  #
+  # It is pure: a text, a diagnostic, and whether the app's code defines a
+  # method of a name in. It knows Prism and nothing of Steep or files.
+  class RestKeyTypes
+    REFUSED: Regexp
+
+    @text: ^(String) -> String?
+
+    @defined: ^(String) -> bool
+
+    # defined says whether the app's code may define a method of the name.
+    # @rbs defined: ^(String) -> bool
+    # @rbs &text: (String) -> String?
+    # : (^(String) -> bool) { (String) -> String? } -> void
+    def initialize: (^(String) -> bool) { (String) -> String? } -> void
+
+    # Whether the refusal is of such a key.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def taken?: (Diagnostic) -> bool
+
+    private
+
+    # The call that holds a key at the place without braces, and the key.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> [Prism::CallNode?, Prism::Node?]
+    def keyed: (Diagnostic) -> [ Prism::CallNode?, Prism::Node? ]
+  end
+end

@@ -29,6 +29,7 @@ require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
+require_relative "refusals/rest_key_types"
 require_relative "refusals/empty_literals"
 require_relative "helper_self"
 require_relative "test_helper_self"
@@ -64,6 +65,7 @@ require_relative "set_up"
 require_relative "refusals/nil_given"
 require_relative "refusals/loaded_methods"
 require_relative "refusals/rescued_calls"
+require_relative "refusals/rest_key_types"
 require_relative "refusals/settled_locals"
 require_relative "refusals/factory_names"
 require_relative "refusals/test_blocks"
@@ -2325,7 +2327,8 @@ module Sigfactory
 
     # What the checker says of the files, without the refusals of a call on an
     # element of `Array(value)` with an untyped value (WrappedLists), of a
-    # call that hands on a list or hash of unknown size (OpenSplats), of a call on
+    # call that hands on a list or hash of unknown size (OpenSplats), of a key
+    # that is no Symbol where `**rest` takes it (RestKeyTypes), of a call on
     # a value whose type the checker never found (UnsolvedValues), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
@@ -2440,12 +2443,16 @@ module Sigfactory
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
       asked = AskedFirst.new { text_of(_1) }
+      definitions = nil #: Array[Redefined::Definition]?
+      # A name that no text gives (`define_method(name)`) says nothing of this one.
+      own = ->(name) { (definitions ||= Redefined.definitions(@workspace.other_texts([])).reject { _1.names.nil? }).any? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
+      keys = RestKeyTypes.new(own) { text_of(_1) }
       @said = project.with_missed_nils(!hints.nil?) { in_other_forms(project, untyped, paths) }
       if hints
         hinted, @said = @said.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
         hints.concat(hinted)
       end
-      found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
+      found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || keys.taken?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.found?(diagnostic) || (asks && asked.answered?(diagnostic)) }
       found = without_ranged_rand(project, found, paths)

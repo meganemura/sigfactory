@@ -1,0 +1,1 @@
+- `sigfactory check` takes a key of any class where a library's method has a `**rest`, as in `map "--version" => :version` of Thor, since Ruby does. A key for a method with named keywords alone is still refused, and so is a String that spells a keyword of the method.
