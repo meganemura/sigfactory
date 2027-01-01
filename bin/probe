@@ -533,21 +533,48 @@ module ProbeTool
       nil
     end
 
+    # Discard impossible structural alternatives before their fields
+    # can consume streams. Avoid speculative calls to custom accessors.
+    def impossible_shape?(type, value)
+      case type
+      when RBS::Types::Tuple
+        return true unless Array === value
+        return false if custom_method?(value, Array, :length)
+        return true unless value.length == type.types.length
+        return false if custom_method?(value, Array, :[])
+        type.types.each_with_index.any? { |field, i| scalar_mismatch?(field, value[i]) }
+      when RBS::Types::Record
+        return true unless Hash === value
+        return false if custom_method?(value, Hash, :[]) || custom_method?(value, Hash, :default)
+        return false if Hash.instance_method(:default_proc).bind_call(value)
+        type.fields.any? { |key, field| scalar_mismatch?(field, value[key]) }
+      end
+    end
+
+    def scalar_mismatch?(field, item)
+      RBS::Types::ClassInstance === field && field.args.empty? && attempt(field, item) == false
+    end
+
+    def prepare_peers(types, value)
+      all = types.flat_map { |type| members(type) }.uniq
+      @excluded, @peers = all.partition { |type| impossible_shape?(type, value) }
+    end
+
     def evaluate(types, value, reads = nil, wrapped_answers: nil)
       previous_answers = @wrapped_answers
       @wrapped_answers = wrapped_answers
       previous_reads = @reads
       @reads = reads || {}.compare_by_identity
-      previous = @peers
+      previous, excluded = @peers, @excluded
       outer = @observations
       @observations = {}.compare_by_identity
-      @peers = types.flat_map { |type| members(type) }.uniq
+      prepare_peers(types, value)
       types.uniq.to_h { |type| [type, attempt(type, value)] }
     ensure
       @wrapped_answers = previous_answers
       @reads = previous_reads
       @observations = outer
-      @peers = previous
+      @peers, @excluded = previous, excluded
     end
 
     def collection(type, value)
@@ -670,6 +697,7 @@ module ProbeTool
     # A successful alternative settles a union even if another member needs
     # an unobserved binding. An empty collection needs no element binding.
     def match_value(type, value)
+      return false if @excluded&.include?(type)
       case type
       when RBS::Types::Union
         match_any(type.types, value)
@@ -922,7 +950,7 @@ module ProbeTool
     end
 
     def match_any(types, value)
-      @peers ||= types.flat_map { |t| members(t) }.uniq
+      prepare_peers(types, value) unless @peers
       unknown = false
       types.each do |type|
         result = attempt(type, value)

@@ -124,6 +124,15 @@ class ProbeToolTest < Minitest::Test
       assert_equal "ok", literal("Box#get", shape, queue + expr)
       assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + expr)
     end
+    nested_stream = "::Array[#{enum}]"
+    [["[::Array[::Object], #{nested_stream}]", "[#{nested_stream}]", "[[e],[e]]"],
+     ["[::Array[::Object], #{nested_stream}]", "[#{nested_stream}, ::Symbol]", "[[e],[e]]"],
+     ["{ x: ::Array[::Object], y: #{nested_stream} }", "{ z: ::Symbol, x: #{nested_stream} }", "{x:[e],y:[e]}"]].each do |shape, other, expr|
+      [shape, other].permutation.each do |parts|
+        assert_equal "ok", literal("Box#get", parts.join(" | "), queue + expr)
+        assert_equal "HOLE", literal("Box#get", parts.join(" | "), queue.sub("[1]", "['bad',1]") + expr)
+      end
+    end
     separate = "q=[1]; e=-> { Enumerator.new { |y| y << (q.shift || raise) } }; "
     [["{ x: ::Array[::Object], ?y: ::Array[#{enum}] }", "::Hash[::Symbol, ::Integer]", "{x:[e.call],y:[e.call]}"],
      ["[::Array[::Object], ::Array[#{enum}]]", "::Array[::Integer]", "a=[[e.call],[e.call]]; def a.each(&b) = super; a"]].each do |shape, other, expr|
