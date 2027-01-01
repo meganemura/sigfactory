@@ -81,7 +81,7 @@ class PatchedSignaturesTest < Minitest::Test
                      .sub("  def gone = 1\n\n", "").sub("private\n", "private\n\n  def names_in(path)\n    text = JSON.parse(File.read(path))\n    text\n  end\n")
       write(root, "lib/desk.rb", changed)
       status, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
-      assert_equal 0, status, err
+      assert_equal 1, status, err
       assert_equal <<~TEXT, out
         ```diff
         # lib/desk.rb
@@ -108,6 +108,19 @@ class PatchedSignaturesTest < Minitest::Test
 
         `Desk#first_name` may now give `nil`, and these calls outside the change take it:
         - lib/clerk.rb:2 `def call_out = Desk.open.first_name.upcase`
+
+        Lost their type though the change does not edit them:
+
+        - lib/clerk.rb:2: the result of Clerk#call_out was `String` and is untyped
+          from `Desk.open.first_name.upcase` (lib/clerk.rb:2)
+
+        Give the value a type where it is made. Where that cannot be done, write the type in a file under sig/, and sigfactory holds the code to it:
+
+        ```rbs
+        class ::Clerk
+          def call_out: () ?{ (?) -> untyped } -> ::String
+        end
+        ```
       TEXT
     end
   end

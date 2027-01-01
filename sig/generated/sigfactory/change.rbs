@@ -69,6 +69,21 @@ module Sigfactory
     # : (String) -> bool
     def handwritten?: (String) -> bool
 
+    # The signature files of the app's own as the commit had them.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def handwritten: (String) -> Array[String]
+
+    # The files that say which gems and which Ruby run sigfactory. Another
+    # one there may take a type away with no change of the app's code.
+    GEMS: Array[String]
+
+    # The ones of those that differ from the commit's. One that git does not
+    # hold there says nothing of what ran then, so it counts.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def other_gems: (String) -> Array[String]
+
     # Use the commit's code, including scripts without a Ruby extension.
     # Ignored code belongs to the environment of both checks. An ordinary
     # untracked file, like a new tracked file, belongs only to today's app.
@@ -80,5 +95,11 @@ module Sigfactory
     # @rbs now: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def ruby_before: (Hash[String, String]) -> Hash[String, String]
+
+    private
+
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def own_signatures: (String) -> Array[String]
   end
 end

@@ -185,9 +185,27 @@ module Sigfactory
     end
 
     #: (String) -> bool
-    def handwritten?(root)
-      list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", "sig") or raise Unknown, "cannot list sig/ at #{commit}"
-      list.split("\0").any? { _1.end_with?(".rbs") && !_1.start_with?("sig/sigfactory/") }
+    def handwritten?(root) = own_signatures(root).any?
+
+    # The signature files of the app's own as the commit had them.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def handwritten(root) = self.class.contents(root, commit, own_signatures(root)).values
+
+    # The files that say which gems and which Ruby run sigfactory. Another
+    # one there may take a type away with no change of the app's code.
+    GEMS = %w[Gemfile.lock gems.locked rbs_collection.lock.yaml .ruby-version .tool-versions].freeze #: Array[String]
+
+    # The ones of those that differ from the commit's. One that git does not
+    # hold there says nothing of what ran then, so it counts.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def other_gems(root)
+      held = self.class.contents(root, commit, GEMS)
+      GEMS.reject do |name|
+        file = File.join(root, name)
+        held[name] == (File.read(file, encoding: "UTF-8").scrub if File.file?(file))
+      end
     end
 
     # Use the commit's code, including scripts without a Ruby extension.
@@ -235,5 +253,14 @@ module Sigfactory
     # @rbs now: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def ruby_before(now) = now.except(*@ruby).merge(@texts)
+
+    private
+
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def own_signatures(root)
+      list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", "sig") or raise Unknown, "cannot list sig/ at #{commit}"
+      list.split("\0").select { _1.end_with?(".rbs") && !_1.start_with?("sig/sigfactory/") }
+    end
   end
 end

@@ -106,11 +106,12 @@ example, changing how a price is displayed in the shop could give this diff.
 ```
 
 Read the callers listed below the diff. If a method can now return `nil`,
-check how those callers handle it. A changed type alone leaves the exit
-status at 0.
+check how those callers handle it. A type that only changed leaves the exit
+status at 0. A type that is gone does not, as
+[the next section](#places-that-lost-their-type) says.
 
-- **1** means a new leak was found or a new untyped result has a suggested
-  rewrite. For a leak without a rewrite, read the reason alongside the
+- **1** means that a place lost its type, a new leak was found or a new
+  untyped result has a suggested rewrite. For a leak without a rewrite, read the reason alongside the
   handwritten type. Fix the value at its source and rerun the command.
   For a suggested edit, check that the rewrite preserves
   the intended behavior. For a text query, `"#{params[:q]}"` calls
@@ -121,7 +122,8 @@ status at 0.
   resulting types as well as the exit status.
 - **2** means the comparison could not run. Check the ref, the generated
   signatures at the merge base and the app's setup.
-- **0** means the comparison found no new leaks and has no suggested edit.
+- **0** means the comparison found no lost type and no new leak, and has no
+  suggested edit.
   Existing leaks can remain. Review the count of new untyped results that
   have no known rewrite before opening the pull request.
 
@@ -146,6 +148,57 @@ promised type precise and handle invalid input at the boundary.
 If the app may redefine `raise`, the checker cannot confirm that a guard
 stops execution. The command reports the new leak, exits 1 and explains why it has
 withheld the guard.
+
+#### Places that lost their type
+
+A result, a parameter or an instance variable that had a type at the merge
+base and is `untyped` now fails the run, also where the change did not edit
+it. Suppose that the shop reads its name from a file instead of a literal.
+
+```text
+Lost their type in the code that the change edits:
+
+- lib/store.rb:9: the result of Store#read was `String` and is untyped
+  from `JSON.parse(text)` (lib/store.rb:9), on a line of this change
+
+Lost their type though the change does not edit them:
+
+- lib/store.rb:11: the result of Store#label was `String` and is untyped
+  from `JSON.parse(text)` (lib/store.rb:9), on a line of this change
+```
+
+The second line of each entry says where the value with no type comes from.
+It starts with `not known:` where sigfactory cannot follow the value to one
+line, and gives the reason that it stays untyped.
+
+Start with the line that most entries name, and give the value a type there.
+For a value that really can be anything, or where the code is right and
+sigfactory cannot see it, there are two ways on.
+
+- Copy the lines that the command prints at the end into a file under `sig/`.
+  They hold the earlier types. sigfactory then checks the code against them,
+  so a line that the code may break is a new leak and still exits 1.
+- Write the signature with `untyped` in a file under `sig/`, with a comment
+  that says why. The run passes, and prints how many such places there are.
+
+Some changes look like a loss and are none. A method that is gone, has
+another name or moved to another class is not compared, and neither is a
+place that had no type before. A type that became wider, such as
+`Array[String]` that is now `Array[untyped]`, is in the diff and does not
+fail the run. `void` gives no value to a caller, so losing it does not count.
+
+Another version of sigfactory, of a library's signatures or of Ruby can also
+take a type away. When `Gemfile.lock`, `gems.locked`,
+`rbs_collection.lock.yaml`, `.ruby-version` or `.tool-versions` differs from
+the merge base and a type is lost, the command types the earlier code again
+with today's gems. The places that are untyped there too are listed apart and
+do not fail the run. That takes about as long as a first `sigfactory rbs`.
+Both sides use the boot facts of today's app, so update gems in a change of
+their own where you can.
+
+The comparison trusts the files under `sig/sigfactory/` at the merge base.
+Commit them with each change. If they are older than their code, a loss of an
+earlier change shows up in yours.
 
 #### GitHub Actions
 

@@ -23,6 +23,7 @@ require_relative "change"
 require_relative "leaks"
 require_relative "patched_signatures"
 require_relative "patch_leaks"
+require_relative "lost_types"
 require_relative "permission"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
@@ -279,6 +280,15 @@ module Sigfactory
       PatchLeaks.entries(result[1]) { text_of(_1) }
     end
 
+    # The signatures that today's sigfactory and libraries give these texts.
+    #: (Facts) -> Array[String]
+    def signatures_of(facts)
+      project = open_project
+      read_as(project, facts)
+      write_signatures(project, facts, declarations(project), outlines(project, facts))
+      generated_signatures
+    end
+
     protected
 
     # Only the two passes of one roots report share checker answers.
@@ -438,7 +448,8 @@ module Sigfactory
 
     # Writes the signatures and prints the ones that the change since the ref
     # gave another form, with the calls outside the change that now take a
-    # value they did not take before. It is for an agent that has to put
+    # value they did not take before, and the places that lost their type,
+    # which fail the run. It is for an agent that has to put
     # those right before it hands its work on; the text also fits a pull
     # request as it is. What is no part of that goes to standard error.
     # Whether such a call breaks is the check's to say.
@@ -451,12 +462,14 @@ module Sigfactory
       _, decisions, = write_signatures(project, facts, declared, sources)
       # A test calls the app and is no part of it. A migration runs once.
       texts = ruby_texts(project, every: true)
-      signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
+      signatures = generated_signatures
       rows = PatchedSignatures.rows(before: change.ruby_before(texts), after: texts, signed_before: change.signatures, signed_after: signatures, added: change.added, decisions:)
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: no generated method signatures to show since #{ref}"
-        return leaks_since(change, facts, texts)
+        lost = losses_since(change, facts, texts, signatures, rows, decisions)
+        status = leaks_since(change, facts, texts)
+        return status.zero? && lost ? 1 : status
       end
 
       @out.puts PatchedSignatures.text(rows)
@@ -473,14 +486,106 @@ module Sigfactory
       findings.each { @out.puts "", _1 }
       rest = unknown.size - findings.size
       @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
+      lost = losses_since(change, facts, texts, signatures, rows, decisions)
       status = leaks_since(change, facts, texts)
-      status.zero? && !findings.empty? ? 1 : status
+      status.zero? && (lost || !findings.empty?) ? 1 : status
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
       2
     ensure
       @round_checks&.clear
       @round_checks = nil
+    end
+
+    #: () -> Array[String]
+    def generated_signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
+
+    # Prints each place that had a type at the commit and is untyped now, and
+    # says whether the change lost one. What another version of a gem lost is
+    # shown apart and fails nothing: the code of the commit is typed again
+    # with today's gems, and a place that is untyped there too is theirs.
+    # @rbs change: Change
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs signatures: Array[String]
+    # @rbs rows: Array[PatchedSignatures::Row]
+    # @rbs decisions: Results::Decisions
+    #: (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    def losses_since(change, facts, texts, signatures, rows, decisions)
+      own = texts.reject { |path, _| path.start_with?(*NO_APP_CODE) }
+      generated = facts.models.to_h { |model| ["::#{model.name}", [*Signatures.attribute_names(model), *model.associations.map(&:name)]] }
+      untyped = decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } #: Set[[String, String]]
+      before = LostTypes::Side.new(texts: change.ruby_before(own), generated: change.signatures, written: change.handwritten(@workspace.root))
+      after = LostTypes::Side.new(texts: own, generated: signatures, written: signature_texts.values)
+      losses, accepted = LostTypes.between(before:, after:, untyped:, generated:)
+      @err.puts "sigfactory: #{count(accepted, "place")} lost the type and #{accepted == 1 ? "is" : "are"} written untyped under sig/" if accepted.positive?
+      return false if losses.empty?
+
+      other = change.other_gems(@workspace.root)
+      unless other.empty?
+        @err.puts "sigfactory: #{other.join(", ")} changed too, so the earlier code is typed again with today's gems"
+        again = earlier(change) { _1.signatures_of(facts) }
+        theirs = LostTypes.between(before:, after: LostTypes::Side.new(texts: before.texts, generated: again, written: before.written), untyped: nil, generated:).first.to_set { [_1.owner, _1.name, _1.slot] }
+        gone, losses = losses.partition { theirs.include?([_1.owner, _1.name, _1.slot]) }
+        unless gone.empty?
+          @out.puts "", "Untyped with the earlier code too, so another version of a gem or of Ruby took these types, and not the change:", ""
+          gone.each { @out.puts "- #{LostTypes.said(_1)}" }
+        end
+        return false if losses.empty?
+      end
+
+      reasons = lost_reasons(facts, texts, decisions, losses)
+      edited = rows.select(&:touched).to_set { [_1.owner, _1.name] }
+      here, far = losses.partition { |loss| edited.include?([loss.owner, loss.name]) || (loss.path && loss.line && change.added.fetch(loss.path, Set.new).include?(loss.line)) }
+      { "Lost their type in the code that the change edits:" => here, "Lost their type though the change does not edit them:" => far }.each do |head, group|
+        next if group.empty?
+
+        @out.puts "", head, ""
+        group.each do |loss|
+          @out.puts "- #{LostTypes.said(loss)}"
+          reason = reasons.fetch(loss)
+          ours = reason.scan(/(\S+?):(\d+)/).any? { |path, line| change.added.fetch(path.to_s.delete_prefix("("), Set.new).include?(line.to_i) }
+          @out.puts "  #{reason}#{", on a line of this change" if ours}"
+        end
+      end
+      lines = LostTypes.signature(losses, LostTypes.modules(own))
+      @out.puts "", "Give the value a type where it is made. Where that cannot be done, write the type in a file under sig/, and sigfactory holds the code to it:", "", "```rbs", lines, "```" if lines
+      bare = losses.count { _1.repair.nil? }
+      @err.puts "sigfactory: #{count(bare, "lost type")} names what sigfactory alone writes, so no line is suggested for it" if bare.positive?
+      @err.puts "sigfactory: #{count(losses.size, "place")} lost the type; to accept one, write its signature with untyped under sig/"
+      true
+    end
+
+    # Why each place has no type now.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs decisions: Results::Decisions
+    # @rbs losses: Array[LostTypes::Loss]
+    #: (Facts, Hash[String, String], Results::Decisions, Array[LostTypes::Loss]) -> Hash[LostTypes::Loss, String]
+    def lost_reasons(facts, texts, decisions, losses)
+      origins = ValueOrigins.new(texts, decisions)
+      losses.to_h do |loss|
+        name, slot = loss.name, loss.slot
+        said = if name.nil? then origins.variable(loss.owner, slot.to_s)
+        elsif slot then origins.parameter(loss.owner, name, slot)
+        else origins.result(loss.owner, name)
+        end
+        said ||= facts.models.find { "::#{_1.name}" == loss.owner }&.untyped&.find { _1.subject.split(" ", 2).last == name }&.then { |entry| "not known: #{[entry.reason, entry.fix].compact.join("; ")}" }
+        [loss, said || "not known: run sigfactory untyped for what is known of the class"]
+      end
+    end
+
+    # A copy of the commit's code with today's libraries, for as long as the
+    # block runs. No config, runner, or executable of the commit runs there.
+    # @rbs [T] (Change) { (CLI) -> T } -> T
+    def earlier(change)
+      require "tmpdir"
+      Dir.mktmpdir do |dir|
+        change.copy_sources(@workspace.root, dir, context: @workspace.code_texts.first.keys)
+        Reading.copy_lookup(@workspace.root, dir, libraries: @workspace.local_gems)
+        File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain? && Dir.glob("*.gemspec", base: dir).empty?
+        yield CLI.new(root: dir, stdout: @out, stderr: @err, contracts: @workspace.contracts)
+      end
     end
 
     #: (Change, Facts, Hash[String, String]) -> Integer
@@ -492,13 +597,7 @@ module Sigfactory
       end
 
       @err.puts "sigfactory: comparing Ruby and RBS with the current app's boot facts and libraries on both sides"
-      require "tmpdir"
-      before = Dir.mktmpdir do |dir|
-        change.copy_sources(@workspace.root, dir, context: @workspace.code_texts.first.keys)
-        Reading.copy_lookup(@workspace.root, dir, libraries: @workspace.local_gems)
-        File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain? && Dir.glob("*.gemspec", base: dir).empty?
-        CLI.new(root: dir, stdout: @out, stderr: @err, contracts: @workspace.contracts).patch_entries(facts)
-      end
+      before = earlier(change) { _1.patch_entries(facts) }
       return 2 unless before
 
       after = patch_entries(facts) or return 2

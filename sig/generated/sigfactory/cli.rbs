@@ -87,6 +87,10 @@ module Sigfactory
     # : (Facts) -> Array[PatchLeaks::Entry]?
     def patch_entries: (Facts) -> Array[PatchLeaks::Entry]?
 
+    # The signatures that today's sigfactory and libraries give these texts.
+    # : (Facts) -> Array[String]
+    def signatures_of: (Facts) -> Array[String]
+
     # Only the two passes of one roots report share checker answers.
     attr_writer round_checks: ScarpProject::reports?
 
@@ -137,13 +141,43 @@ module Sigfactory
 
     # Writes the signatures and prints the ones that the change since the ref
     # gave another form, with the calls outside the change that now take a
-    # value they did not take before. It is for an agent that has to put
+    # value they did not take before, and the places that lost their type,
+    # which fail the run. It is for an agent that has to put
     # those right before it hands its work on; the text also fits a pull
     # request as it is. What is no part of that goes to standard error.
     # Whether such a call breaks is the check's to say.
     # @rbs ref: String
     # : (String) -> Integer
     def signatures_since: (String) -> Integer
+
+    # : () -> Array[String]
+    def generated_signatures: () -> Array[String]
+
+    # Prints each place that had a type at the commit and is untyped now, and
+    # says whether the change lost one. What another version of a gem lost is
+    # shown apart and fails nothing: the code of the commit is typed again
+    # with today's gems, and a place that is untyped there too is theirs.
+    # @rbs change: Change
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs signatures: Array[String]
+    # @rbs rows: Array[PatchedSignatures::Row]
+    # @rbs decisions: Results::Decisions
+    # : (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    def losses_since: (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+
+    # Why each place has no type now.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs decisions: Results::Decisions
+    # @rbs losses: Array[LostTypes::Loss]
+    # : (Facts, Hash[String, String], Results::Decisions, Array[LostTypes::Loss]) -> Hash[LostTypes::Loss, String]
+    def lost_reasons: (Facts, Hash[String, String], Results::Decisions, Array[LostTypes::Loss]) -> Hash[LostTypes::Loss, String]
+
+    # A copy of the commit's code with today's libraries, for as long as the
+    # block runs. No config, runner, or executable of the commit runs there.
+    # @rbs [T] (Change) { (CLI) -> T } -> T
+    def earlier: [T] (Change) { (CLI) -> T } -> T
 
     # : (Change, Facts, Hash[String, String]) -> Integer
     def leaks_since: (Change, Facts, Hash[String, String]) -> Integer

@@ -1,0 +1,211 @@
+# Generated from lib/sigfactory/lost_types.rb with RBS::Inline
+
+module Sigfactory
+  # The places of an app that had a type before a change and are untyped
+  # after it: a result, a parameter, or an instance variable. It is pure: the
+  # app's Ruby texts and the signatures of both sides in, the places out, and
+  # the lines of RBS that would give each its earlier type back. It knows
+  # Prism and RBS, and nothing of git, files, or the checker.
+  #
+  # A place counts only where both sides have it under one owner and one
+  # name. A method that is gone, has a new name, or moved to another class
+  # lost nothing: the code that called it changed with it, or the check
+  # refuses the call. Only a type that is untyped as a whole counts, and not
+  # an untyped element of a list, which the diff of the signatures shows.
+  module LostTypes
+    # The signatures of one side: what sigfactory wrote, and what a person did.
+    class Side < Data
+      attr_reader texts(): Hash[String, String]
+
+      attr_reader generated(): Array[String]
+
+      attr_reader written(): Array[String]
+
+      def self.new: (Hash[String, String] texts, Array[String] generated, Array[String] written) -> instance
+                  | (texts: Hash[String, String], generated: Array[String], written: Array[String]) -> instance
+
+      def self.members: () -> [ :texts, :generated, :written ]
+
+      def members: () -> [ :texts, :generated, :written ]
+    end
+
+    # slot is nil for a result, and the name of a parameter or an instance
+    # variable. name is nil for a variable, `self.` stands in front of the
+    # name of a method or a variable of the class itself. line is nil where
+    # no text shows the name, as for a column.
+    class Loss < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String?
+
+      attr_reader slot(): String?
+
+      attr_reader type(): String
+
+      attr_reader path(): String?
+
+      attr_reader line(): Integer?
+
+      attr_reader repair(): String?
+
+      def self.new: (String owner, String? name, String? slot, String type, String? path, Integer? line, String? repair) -> instance
+                  | (owner: String, name: String?, slot: String?, type: String, path: String?, line: Integer?, repair: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :slot, :type, :path, :line, :repair ]
+
+      def members: () -> [ :owner, :name, :slot, :type, :path, :line, :repair ]
+    end
+
+    type parameter = [ String, String?, untyped ]
+
+    type key = [ String, String ]
+
+    type place = [ String, Integer? ]
+
+    type within = :body | :meta | :class | :object
+
+    # Where a class of the app gives a name: its methods, the names that a
+    # call in its body spells, and its instance variables.
+    class Places < Data
+      attr_reader defs(): Hash[key, place]
+
+      attr_reader spelled(): Hash[key, place]
+
+      attr_reader variables(): Hash[key, place]
+
+      attr_reader classes(): Hash[String, place]
+
+      def self.new: (Hash[key, place] defs, Hash[key, place] spelled, Hash[key, place] variables, Hash[String, place] classes) -> instance
+                  | (defs: Hash[key, place], spelled: Hash[key, place], variables: Hash[key, place], classes: Hash[String, place]) -> instance
+
+      def self.members: () -> [ :defs, :spelled, :variables, :classes ]
+
+      def members: () -> [ :defs, :spelled, :variables, :classes ]
+    end
+
+    # The signatures of one side by place.
+    class Held < Data
+      attr_reader methods(): Hash[key, untyped]
+
+      attr_reader variables(): Hash[key, untyped]
+
+      def self.new: (Hash[key, untyped] methods, Hash[key, untyped] variables) -> instance
+                  | (methods: Hash[key, untyped], variables: Hash[key, untyped]) -> instance
+
+      def self.members: () -> [ :methods, :variables ]
+
+      def members: () -> [ :methods, :variables ]
+    end
+
+    # The types that say nothing of a value a caller could use.
+    NO_VALUE: Array[singleton(RBS::Types::Bases::Base)]
+
+    # The places that lost their type, and how many of the lost ones a person
+    # left untyped in a signature file, which says that they know.
+    # @rbs before: Side
+    # @rbs after: Side
+    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where every one that the files lack counts
+    # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
+    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]]) -> [Array[Loss], Integer]
+    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]]) -> [ Array[Loss], Integer ]
+
+    # A lost place in one line: where it stands, and the type it had.
+    # @rbs loss: Loss
+    # : (Loss) -> String
+    def self.said: (Loss) -> String
+
+    # The lines of RBS that give the lost places their earlier types, for a
+    # signature file of the app's own, and the places that have none because
+    # the earlier type names what sigfactory alone writes.
+    # @rbs losses: Array[Loss]
+    # @rbs modules: Set[String] -- the owners that are modules
+    # : (Array[Loss], Set[String]) -> String?
+    def self.signature: (Array[Loss], Set[String]) -> String?
+
+    # The modules that the texts open, by name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.modules: (Hash[String, String]) -> Set[String]
+
+    # Whether the place has a type that a caller can use. `void` and `bot`
+    # give no value, and `top` says as little as untyped does.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.typed?: (untyped) -> bool
+
+    # Each slot of a method that had a type in every overload and is untyped
+    # in one now, with the type it had.
+    # @rbs was: untyped
+    # @rbs now: untyped
+    # : (untyped, untyped) -> Array[[String?, untyped]]
+    def self.slots: (untyped, untyped) -> Array[[ String?, untyped ]]
+
+    # @rbs types: Array[untyped]
+    # : (Array[untyped]) -> untyped
+    def self.joined: (Array[untyped]) -> untyped
+
+    # The overloads that a caller can fit.
+    # @rbs member: untyped
+    # : (untyped) -> Array[untyped]
+    def self.functions: (untyped) -> Array[untyped]
+
+    # @rbs member: untyped
+    # : (untyped) -> Array[untyped]
+    def self.overloads: (untyped) -> Array[untyped]
+
+    # Each parameter with its place, its name, and its type: a number from
+    # the left, `*`, `**`, or the keyword behind a colon.
+    # @rbs function: untyped
+    # : (untyped) -> Array[parameter]
+    def self.parameters: (untyped) -> Array[parameter]
+
+    # The signature of today with the earlier types in the lost places.
+    # @rbs was: untyped
+    # @rbs now: untyped
+    # @rbs lost: Array[[String?, untyped]]
+    # : (untyped, untyped, Array[[String?, untyped]]) -> String?
+    def self.repaired: (untyped, untyped, Array[[ String?, untyped ]]) -> String?
+
+    # A name that sigfactory makes up for a run may mean nothing in the next.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.usable?: (untyped) -> bool
+
+    # @rbs key: key
+    # @rbs generated: Hash[String, Array[String]]
+    # @rbs places: Places
+    # : (key, Hash[String, Array[String]], Places) -> place?
+    def self.made: (key, Hash[String, Array[String]], Places) -> place?
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.absolute: (String) -> String
+
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Held
+    def self.held: (Array[String]) -> Held
+
+    # @rbs declaration: untyped
+    # @rbs outer: String
+    # @rbs held: Held
+    # : (untyped, String, Held) -> void
+    def self.read: (untyped, String, Held) -> void
+
+    # An attribute of a signature file as the method that reads it.
+    # @rbs member: untyped
+    # : (untyped) -> untyped
+    def self.reader: (untyped) -> untyped
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Places
+    def self.places: (Hash[String, String]) -> Places
+
+    # @rbs node: Prism::Node
+    # @rbs owner: String
+    # @rbs within: within -- what self is there: the class in its body, its singleton class, the class in a method, or an object
+    # @rbs path: String
+    # @rbs found: Places
+    # : (Prism::Node, String, within, String, Places) -> void
+    def self.walk: (Prism::Node, String, within, String, Places) -> void
+  end
+end
