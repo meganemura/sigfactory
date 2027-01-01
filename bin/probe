@@ -607,6 +607,21 @@ module ProbeTool
       evaluate(fields, item, shared)
     end
 
+    # A delegated traversal may be one-shot. Retain each alternative's
+    # contribution, then check the current backing storage separately.
+    def traversal(value, operation, results)
+      saved = observe(value, [operation, results.keys], @reads) do
+        begin
+          yield
+        rescue StandardError => error
+          @failure ||= error
+          results.transform_values! { |answer| answer == false ? false : nil }
+        end
+        results.dup
+      end
+      results.replace(saved)
+    end
+
     def incomplete_results(results)
       @incomplete = true
       results.transform_values! { |answer| answer == false ? false : nil }
@@ -679,9 +694,8 @@ module ProbeTool
                 views = collection_views(results, value)
                 if custom_method?(value, Array, :each)
                   read = views.call
-                  observe(value, :each, @reads) do
+                  traversal(value, :each, results) do
                     value.each { |item| read.call(item) }
-                    true
                   end
                 end
                 partial = indexed_view(value, &views.call)
@@ -706,9 +720,8 @@ module ProbeTool
                 end
                 keys = observe(value, :keys, @reads) { value.keys }
                 if !(Array === keys) || custom_method?(keys, Array, :each)
-                  observe(value, :each_key, @reads) do
+                  traversal(value, :each_key, results) do
                     keys.each(&public_view.call)
-                    true
                   end
                 end
                 partial = indexed_view(keys, &public_view.call)

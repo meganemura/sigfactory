@@ -128,6 +128,16 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", parts.join(" | "), queue.sub("[1]", "['bad',1]") + expression)
       end
     end
+    [
+      ["::Array[::Array[::String]]", "[::Array[::Integer]]", "[r]"],
+      ["::Hash[::Symbol, ::Array[::String]]", "{ x: ::Array[::Integer] }", "{x:r}"]
+    ].each do |collection_type, structural, container|
+      [collection_type, structural].permutation.each do |parts|
+        expr = "r=[]; def r.each; yield :bad; end; " + container
+        assert_equal "HOLE", literal("Box#get", parts.join(" | "), expr)
+        assert_equal "ok", literal("Box#get", parts.join(" | "), expr.sub(":bad", "2"))
+      end
+    end
     transient_array = "r=[[:start],:x]; def r.each; first.replace([1]); yield first; first.replace([:bad]); yield last; end; r"
     transient_hash = "r={x:[:start],y: :x}; def r.keys; fetch(:x).replace([1]); super; end; " \
                      "def r.[](k); fetch(:x).replace([:bad]) if k==:y; super; end; r"
