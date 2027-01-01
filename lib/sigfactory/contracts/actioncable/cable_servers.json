@@ -1,0 +1,63 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actioncable/cable_servers: ActionCable::<<self#server",
+      "premises": [
+        {
+          "gem": "actioncable",
+          "path": "lib/action_cable.rb",
+          "key": "ActionCable#server@0",
+          "bodies": [
+            "d2c4e1f2ca4eb43806668367a2df7b048dcc8c318a911e240dee7e13630b02d6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionCable::<<self",
+          "name": "server",
+          "gem": "actioncable",
+          "path": "lib/action_cable.rb",
+          "shape": "()",
+          "type": "() -> ::ActionCable::Server::Base",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@server",
+          "writers": [],
+          "generator": null,
+          "expands": "cable_servers",
+          "answered_by": null,
+          "by": [
+            "ActionCable#server"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActionCable::Server::Base"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+- Infer the server returned by `ActionCable.server` when the cached value and constructor are verified.

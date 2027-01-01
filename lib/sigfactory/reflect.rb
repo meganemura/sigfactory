@@ -1404,6 +1404,7 @@ def self.check_scripts = @check_scripts
       "library_digests" => [], #: Array[String]
       "library_json" => [], #: Array[String]
       "library_base64" => [], #: Array[String]
+      "cable_servers" => [], #: Array[String]
       "library_plain_text" => [], #: Array[String]
       "library_rich_text" => [], #: Array[String]
       "retried_requests" => [] #: Array[String]
@@ -1822,6 +1823,7 @@ def self.check_scripts = @check_scripts
       "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
       "library_json" => -> { LibraryTexts.gate { LibraryTexts.json? } },
       "library_base64" => -> { LibraryTexts.gate { LibraryTexts.base64? } },
+      "cable_servers" => -> { LibraryTexts.gate { LibraryTexts.cable_server? } },
       "library_plain_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? } },
       "library_rich_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? && LibraryTexts.rich_text? } },
       # A response makes its headers in initialize, which a subclass may
@@ -3180,6 +3182,21 @@ def self.check_scripts = @check_scripts
           Hash === i18n.t(:"i18n.transliterate.rule", locale: locale, resolve: false, default: none)
         end
         tables && Subclasses.unspelled?(Regexp.union(RULE, BACKEND, LOCALES))
+      end
+
+      # A temporary constructor can leave a different object behind even
+      # after Class#new has been restored. Read the slot without calling server.
+      #: () -> bool
+      def self.cable_server?
+        cable = Object.const_get(:ActionCable) #: untyped
+        server = Object.const_get("ActionCable::Server::Base") #: untyped
+        copy = Kernel.instance_method(:method).bind_call(cable, :server)
+        return false unless copy.owner.equal?(cable.singleton_class) && copy.source_location && copy.source_location == cable.instance_method(:server).source_location
+
+        cached = Kernel.instance_method(:instance_variable_get).bind_call(cable, :@server)
+        return false if cached && !Kernel.instance_method(:instance_of?).bind_call(cached, server)
+
+        Subclasses.unspelled?(/@server\b|\bActionCable\s*::\s*Server\s*::\s*Base\b|\bdef\s+(?:[\w:.]+\.)?server\b|:server\b|["']server["']/)
       end
 
       # Whether Base64 itself answers with the copy that module_function made
