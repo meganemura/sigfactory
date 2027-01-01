@@ -21,6 +21,19 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
   end
 
+  def test_a_new_helper_has_its_own_label
+    code = 'class Banner; def status = +"busy"; end; class Report; def reset = Banner.new.status.clear; end'
+    assert_empty changed(code)
+    assert_equal 1, changed(code.sub("Banner.new", "Order.new")).size
+    assert_equal 1, changed(code.sub("def status", "def self.new = Order.first!; def status")).size
+    assert_equal 1, changed(code.sub("def status", "def initialize; install; end; def status")).size
+    assert_equal 1, changed(code + "; class Banner; def status = order.status; end").size
+    assert_equal 1, changed(code.sub("class Report;", "class Report; Banner = Order;")).size
+    assert_equal 1, changed(code + "; Banner.define_singleton_method(:new) { order }").size
+    assert_equal 1, changed(code + "; ::Banner.define_singleton_method(:new) { order }").size
+    assert_equal 1, changed(code.sub("def reset", "def other = order.status.clear; def reset")).size
+  end
+
   def test_an_inherited_mutation_can_call_a_different_reader
     parent = 'class Presenter; def status = +"fresh"; def update_label = status.replace("other"); end'
     child = 'class Forwarding < ::Presenter; def status = @record.status; end'

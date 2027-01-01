@@ -28,6 +28,7 @@ module Sigfactory
         # A helper can have its own status method that returns a fresh
         # string. In its sibling methods, status.clear changes that copy.
         copies = {} #: Hash[Prism::Node, Array[Symbol]]
+        helpers = {} #: Hash[Symbol, Array[Symbol]]
         all.each do |owner|
           next unless owner.is_a?(Prism::ClassNode) && !owner.superclass
 
@@ -70,6 +71,25 @@ module Sigfactory
             end
           end
           defs.each { copies[_1] = fresh }
+          # A direct construction of a plain helper in this file cannot
+          # return a record when the class only defines instance methods.
+          next unless tree.statements.body.include?(owner) && owner.constant_path.is_a?(Prism::ConstantReadNode)
+          next unless defs.size == body.body.size && defs.none? { _1.name == :initialize }
+          next if texts.any? { |file, contents| file != path && contents.include?(key) }
+          constructors = all.filter_map do |call|
+            call.receiver if call.is_a?(Prism::CallNode) && call.name == :new
+          end.to_set
+          next if all.any? do |other|
+            (other.is_a?(Prism::ConstantReadNode) && other.name == owner.name &&
+              !other.equal?(owner.constant_path) && !constructors.include?(other)) ||
+              (other.is_a?(Prism::ConstantPathNode) && other.name == owner.name) ||
+              (other.is_a?(Prism::ClassNode) && other.name == owner.name && !other.equal?(owner)) ||
+              (other.is_a?(Prism::ConstantWriteNode) && other.name == owner.name) ||
+              (other.is_a?(Prism::ConstantPathWriteNode) && other.target.name == owner.name) ||
+              (other.is_a?(Prism::DefNode) && other.name == :new && other.receiver)
+          end
+
+          helpers[owner.name] = fresh
         end
         parts.each do |part|
           nodes = part.compact_child_nodes
@@ -86,6 +106,20 @@ module Sigfactory
 
               read = node.receiver
               read.is_a?(Prism::CallNode) && fresh.include?(read.name) && (!read.receiver || read.receiver.is_a?(Prism::SelfNode))
+            end
+          end
+          unless helpers.empty?
+            nodes.reject! do |node|
+              next false unless node.is_a?(Prism::CallNode)
+
+              read = node.receiver
+              next false unless read.is_a?(Prism::CallNode) && !read.block && !read.arguments
+
+              built = read.receiver
+              next false unless built.is_a?(Prism::CallNode) && built.name == :new && !built.arguments && !built.block
+
+              owner = built.receiver
+              owner.is_a?(Prism::ConstantReadNode) && helpers.fetch(owner.name, []).include?(read.name)
             end
           end
           collect(nodes, names, path, found)
