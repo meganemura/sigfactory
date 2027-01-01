@@ -7,7 +7,7 @@ module ::ActionDispatch::Http::URL
   def domain_extractor: () ?{ (untyped) -> untyped } -> untyped
   def domain_extractor=: (untyped val) ?{ (untyped) -> untyped } -> untyped
   def host: () ?{ (untyped) -> untyped } -> untyped
-  def host_with_port: () ?{ (untyped) -> untyped } -> untyped
+  def host_with_port: () ?{ (untyped) -> untyped } -> ::String
   def initialize: () ?{ (untyped) -> untyped } -> void
   def optional_port: () ?{ (untyped) -> untyped } -> untyped
   def port: () ?{ (untyped) -> untyped } -> untyped
