@@ -42,6 +42,7 @@ if [[ $mode != shipped-off && $mode != tests ]]; then
 fi
 
 checked=$run/checked
+rename_modules=$(cd "$(dirname "$0")" && pwd)/rename_modules.rb
 git clone --quiet --no-local "$pin" "$checked"
 git -C "$checked" checkout --quiet --detach "$(git -C "$pin" rev-parse HEAD)"
 # The app's own copy has the target's patch, and the texts it hands tydy are
@@ -67,6 +68,7 @@ cp -R "$app/sig" "$checked/sig"
   if [[ $mode == tests ]]; then
     SIGFACTORY_CHECKER=scarp bundle exec sigfactory checked --frozen "$run/compiled"
     cp "$run/compiled/Steepfile" "$checked/Steepfile"
+    SIGFACTORY_CHECKER=scarp bundle exec ruby "$rename_modules" "$checked"
   elif [[ $mode == templates* ]]; then
     bundle exec sigfactory templates "$run/compiled"
   elif [[ $mode == bare-* ]]; then

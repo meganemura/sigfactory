@@ -25,6 +25,11 @@ class RenameAppTest < Minitest::Test
       File.write("#{dir}/bundle", <<~'SH')
         #!/bin/sh
         for command do :; done
+        if [ "$2" = "ruby" ] && [ "${3##*/}" = rename_modules.rb ]; then
+          test "$SIGFACTORY_CHECKER" = scarp && test -f "$4/Steepfile" || exit 1
+          touch "$4/sig/rename_modules.rbs"
+          exit 0
+        fi
         if [ "$4" = "--frozen" ]; then
           mkdir -p "$command"
           echo 'check "test", "spec"' > "$command/Steepfile"
@@ -47,6 +52,8 @@ class RenameAppTest < Minitest::Test
       assert_equal ["#{dir}/tests/compiled scarp default"], File.readlines("#{app}/calls", chomp: true)
       assert_equal 'check "test", "spec"', File.read("#{dir}/tests/checked/Steepfile").chomp
       assert_empty File.read("#{app}/Steepfile")
+      assert File.file?("#{dir}/tests/checked/sig/rename_modules.rbs")
+      refute File.exist?("#{app}/sig/rename_modules.rbs")
 
       switches = { "shipped-on" => %w[infer_types], "bare-on" => %w[infer_types], "bare-off" => [],
                    "templates" => %w[check_templates], "templates-on" => %w[check_templates infer_types] }
