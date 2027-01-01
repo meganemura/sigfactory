@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../outline"
 require_relative "../trees"
 
 module Sigfactory
@@ -18,8 +19,8 @@ module Sigfactory
     # The same in a text that the tree does not show as code, such as a
     # string that is run.
     SPELLED = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
-    # A name can also be written with an escape, or as literals side by side.
-    HINT = /cookie|action_dispatch|\\|["']\s*["']/ #: Regexp
+    # A name can also be written with escapes, adjacent literals or interpolation.
+    HINT = /#\{|cookie|action_dispatch|\\|["']\s*["']/ #: Regexp
 
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
@@ -41,10 +42,9 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def self.written?(node)
       case node
-      when Prism::SymbolNode, Prism::StringNode then NAMES.include?(node.unescaped.scrub)
-      # Ruby joins literals that stand side by side.
-      when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
-        NAMES.include?(node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.scrub : "\0" }.join)
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        name = Outline.spelled(node)
+        !name.nil? && NAMES.include?(name.scrub)
       when Prism::DefNode then NAMES.include?(node.name.to_s)
       when Prism::CallNode, Prism::CallTargetNode then node.name == :cookie_jar=
       when Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then node.write_name == :cookie_jar=

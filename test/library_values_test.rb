@@ -95,11 +95,14 @@ class LibraryValuesTest < Minitest::Test
     assert_equal "() -> ::ActionDispatch::Cookies::CookieJar", MEMBERS.find { _1.method_name == JAR }&.type
     assert_match(/private def cookies: \(\) -> ::ActionDispatch::Cookies::CookieJar$/, File.read(File.join(Shop::DIR, "sig/sigfactory/action_controller/cookies.rbs")))
     assert_kept(JAR, "def label(jar) = jar.cookies", "def keep(request) = request.cookie_jar ||= {}", "def label(cookies) = cookies[:cookie_jar_name] = \"a\"")
+    assert_kept(JAR, %q{def label(request) = request.env["action_dis#{("patch.coo")}kies_extra"]})
     assert_withheld(JAR,
                     "def swap(request) = request.cookie_jar = {}", "def swap(request) = request.set_header(\"action_dispatch.cookies\", {})",
                     "def swap(request) = request.method(:cookie_jar=).call({})", "def swap(request) = request.env[\"action_dispatch.cookies\"] = {}",
                     "def swap(request, pair) = (request.cookie_jar, other = pair)", "def swap(request) = request.cookie_jar &&= {}",
                     "def swap(request) = request.env[\"action_dispatch\" \".cookies\"] = {}", "def swap(request) = request.env[\"action_dispatch\\x2ecookies\"] = {}",
+                    %q{def swap(request) = request.env["action_dis#{("patch.coo")}kies"] = {}},
+                    %q{def swap(request) = request.send(:"coo#{:kie}_jar=", {})},
                     "def swap(request) = allow(request).to(receive_messages(cookie_jar: {}))",
                     "def swap(controller) = controller.define_singleton_method(:cookies) { {} }",
                     "def swap(controller) = controller.singleton_class.send(:define_method, :cookies) { {} }",
