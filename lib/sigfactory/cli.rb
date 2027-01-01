@@ -3505,6 +3505,9 @@ module Sigfactory
     # methods even when the application never defines their names.
     #: (String) -> bool
     def integer_mixin?(source)
+      # A string of Ruby may install a module without a visible mixin call.
+      return true if source.match?(/\b(?:#{ClosedWorld::STRING_EVALS.join("|")})\b/o)
+
       # The receiver might be 1.class or an alias from another file.
       return false unless ClosedWorld::MIXING.match?(source)
 

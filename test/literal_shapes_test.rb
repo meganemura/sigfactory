@@ -241,6 +241,14 @@ class LiteralShapesTest < Minitest::Test
     refute_includes out, "lib/use.rb:3:", out
   end
 
+  def test_a_string_can_supply_the_mixin
+    %w[class_eval module_eval].each do |evaluator|
+      out = checked("lib/mix.rb" => "class Integer; alias each times; end\nInteger.#{evaluator}('include Enumerable')\n",
+        "lib/use.rb" => LOCAL.sub("upcase", "sum"))
+      refute_includes out, "lib/use.rb:3:", out
+    end
+  end
+
   private
 
   def checked(files)
