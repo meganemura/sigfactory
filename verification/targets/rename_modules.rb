@@ -45,6 +45,14 @@ module RenameModules
     used.uniq
   end
 
+  # The writer combines openings of a name. Two commands may instead
+  # define unrelated classes, even if only one calls its class by name.
+  def self.unambiguous(names, outlines, texts)
+    counts = outlines.map(&:name).tally
+    unique = names.select { counts[_1] == 1 }
+    unique - Sigfactory::ClosedWorld.constants_given(texts, unique, beside: true)
+  end
+
   def self.additional(names, files, existing, kind = RBS::AST::Declarations::Module)
     names.filter_map do |name|
       path = Sigfactory::Signatures.path_of(name)
@@ -77,6 +85,9 @@ module RenameModules
     return if wanted.empty?
 
     outlines = workspace.outlines(facts, project.checked_files)
+    wanted = unambiguous(wanted, outlines, (commands + scripts).map { File.read(_1) })
+    return if wanted.empty?
+
     files = Sigfactory::Signatures.of(facts, declared, outlines, workspace.contracts)
     existing = File.join(copy, "sig", "sigfactory")
     bodies = additional(wanted & modules, files, existing)

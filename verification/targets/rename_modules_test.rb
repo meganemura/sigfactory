@@ -60,4 +60,20 @@ class RenameModulesTest < Minitest::Test
       assert_empty RenameModules.additional(["Tool"], files, dir)
     end
   end
+
+  def test_other_scripts_may_define_the_name_without_calling_it
+    first = "class Tool; end; Tool.run; module Hook; end; Tool.prepend Hook"
+    names = RenameModules.called_classes(first) + RenameModules.names(first)
+    remaining = lambda do |second|
+      texts = [first, second]
+      outlines = texts.flat_map { Sigfactory::Outline.of(_1) }
+      RenameModules.unambiguous(names, outlines, texts)
+    end
+    assert_equal %w[Tool Hook], remaining.call("class Other; end; Tool.run")
+    assert_equal %w[Hook], remaining.call("class ::Tool; def self.run; end; end")
+    assert_equal %w[Hook], remaining.call("class Tool; end; Tool.run")
+    assert_equal %w[Hook], remaining.call("Tool = Class.new")
+    assert_equal %w[Tool], remaining.call("module Hook; end")
+    assert_empty remaining.call("Object.const_set(dynamic_name, Class.new)")
+  end
 end
