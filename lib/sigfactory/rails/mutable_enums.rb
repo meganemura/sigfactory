@@ -126,13 +126,39 @@ module Sigfactory
             end
           end
           unless helpers.empty?
+            # Resolve a local only for a direct assignment and its sole
+            # use. Another write or an escape could install a different
+            # reader before the mutation.
+            bindings = {} #: Hash[Prism::Node, Prism::Node]
+            if part.is_a?(Prism::DefNode) && body.is_a?(Prism::StatementsNode) && nodes.none? { _1.is_a?(Prism::BlockNode) }
+              body.body.each do |write|
+                next unless write.is_a?(Prism::LocalVariableWriteNode)
+
+                uses = nodes.select do |entry|
+                  case entry
+                  when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode,
+                       Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+                       Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::BlockLocalVariableNode
+                    entry.name == write.name
+                  else false
+                  end
+                end
+                next unless uses.size == 2
+
+                use = uses.find { _1.is_a?(Prism::LocalVariableReadNode) }
+                bindings[use] = write.value if use && use.location.start_offset > write.location.end_offset
+              end
+            end
             nodes.reject! do |node|
               next false unless node.is_a?(Prism::CallNode)
 
               read = node.receiver
               next false unless read.is_a?(Prism::CallNode) && !read.block && !read.arguments
 
-              built = read.receiver
+              target = read.receiver
+              next false unless target
+
+              built = bindings.fetch(target, target)
               next false unless built.is_a?(Prism::CallNode) && built.name == :new && !built.arguments && !built.block
 
               owner = built.receiver

@@ -85,6 +85,14 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(code + "; class Banner; def install(row); @status = row.status; end; end").size
   end
 
+  def test_a_single_use_helper_local_has_its_own_label
+    code = 'class Banner; def status = +"busy"; end; class Report; def reset; b = Banner.new; b.status.clear; end; end'
+    assert_empty changed(code)
+    assert_equal 1, changed(code.sub("Banner.new", "Order.first!")).size
+    assert_equal 1, changed(code.sub("b.status", "b = Order.first! if ok; b.status")).size
+    assert_equal 1, changed(code.sub("b.status", "install(b); b.status")).size
+  end
+
   def test_a_new_helper_has_its_own_label
     code = 'class Banner; def status = +"busy"; end; class Report; def reset = Banner.new.status.clear; end'
     assert_empty changed(code)
