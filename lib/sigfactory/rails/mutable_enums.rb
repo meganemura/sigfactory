@@ -181,7 +181,17 @@ module Sigfactory
     def self.alternatives(node)
       case node
       when Prism::CallNode
-        %i[to_s to_str +@ itself].include?(node.name) ? [node.receiver].compact : []
+        if %i[then yield_self].include?(node.name)
+          block = node.block
+          body = block.body if block.is_a?(Prism::BlockNode)
+          last = body.body.last if body.is_a?(Prism::StatementsNode)
+          return [] if last.is_a?(Prism::CallNode) && %i[dup clone].include?(last.name)
+
+          return [node.receiver, body].compact
+        end
+        %i[to_s to_str +@ itself tap].include?(node.name) ? [node.receiver].compact : []
+      when Prism::CaseNode, Prism::CaseMatchNode then [*node.conditions, node.else_clause].compact
+      when Prism::WhenNode, Prism::InNode then [node.statements].compact
       when Prism::BeginNode then [node.statements, node.else_clause, node.rescue_clause].compact
       when Prism::RescueModifierNode then [node.expression, node.rescue_expression]
       when Prism::RescueNode then [node.statements, node.subsequent].compact
@@ -204,6 +214,7 @@ module Sigfactory
 
       case node
       when Prism::BeginNode, Prism::RescueNode, Prism::RescueModifierNode, Prism::ParenthesesNode,
+           Prism::CaseNode, Prism::CaseMatchNode, Prism::WhenNode, Prism::InNode,
            Prism::StatementsNode, Prism::AndNode, Prism::OrNode,
            Prism::IfNode, Prism::UnlessNode, Prism::ElseNode
         alternatives(node).any? { exposes?(_1, reads, held, hashes, depth) }
@@ -245,7 +256,9 @@ module Sigfactory
         case node.name
         when :to_s, :to_str, :+@
           depth.zero? && exposes?(source, reads, held, hashes, 0)
-        when :itself, :compact
+        when :then, :yield_self
+          alternatives(node).any? { exposes?(_1, reads, held, hashes, depth) }
+        when :itself, :compact, :tap
           exposes?(source, reads, held, hashes, depth)
         when :flatten
           return false unless depth == 1

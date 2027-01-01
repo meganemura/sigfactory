@@ -64,11 +64,14 @@ class MutableEnumsTest < Minitest::Test
   def test_hash_values_passed_through_expressions
     source = 'h = {status: "paid"}; o.status = VALUE; h[:status].replace("other")'
     ["(h.fetch(:status))", 'h[:status] || "pending"', 'true ? h[:status] : "pending"',
+     "case x; when 1 then h[:status]; end", "case x; in 1 then h[:status]; end",
+     "h[:status].tap {}", "h[:status].then { |v| v }", "h[:status].yield_self { _1 }",
      "h[:status].to_s", "begin h[:status] end", "begin other rescue h[:status] end",
      'ok ? "pending" : h[:status]', "unless ok then h[:status] end"].each do |value|
       assert_equal 1, changed(source.sub("VALUE", value)).size, value
     end
     assert_empty changed(source.sub("VALUE", "(h[:status]).dup"))
+    assert_empty changed(source.sub("VALUE", "h[:status].then { |v| v.dup }"))
     assert_equal 1, changed("(ok ? o.status : other).clear").size
   end
 
