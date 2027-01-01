@@ -6409,10 +6409,19 @@ module Sigfactory
       end
       # A def on a module does not prove that the receiver includes it.
       # An edge written only in RBS can hide a forward to another method.
-      declared.claims.relations.each do |relation|
-        next unless (declared_ancestor = relation.name)
+      # The checker can name a def further up the module's own chain.
+      # Follow extensions too, since a declared superclass can supply
+      # singleton methods through them.
+      ancestry = Signatures.above_each(facts)
+      facts.namespaces.each { |space| ancestry.fetch(space.name).concat(space.extends) }
+      pending_ancestors = declared.claims.relations.filter_map(&:name)
+      visited_ancestors = Set.new #: Set[String]
+      while (ancestor_name = pending_ancestors.pop)
+        ancestor_name = ancestor_name.delete_prefix("::")
+        next unless visited_ancestors.add?(ancestor_name)
 
-        parameter_defs["::#{declared_ancestor.delete_prefix("::")}"] = Set.new
+        parameter_defs["::#{ancestor_name}"] = Set.new if parameter_defs.key?("::#{ancestor_name}")
+        pending_ancestors.concat(ancestry.fetch(ancestor_name, []))
       end
       definitions = Redefined.definitions(whole)
       changed_methods = Interfaces.replaced(definitions, whole, held_names)
