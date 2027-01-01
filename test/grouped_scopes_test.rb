@@ -27,10 +27,23 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "app/models/report.rb", runs("def held\nif @few\n  Order.group(:status)\nend\nend\ndef a = held.total")
   end
 
+  def test_a_single_local_assignment_names_the_affected_model
+    models = %w[Customer Order].map { Struct.new(:name).new(_1) }
+    affected = {}
+    source = "def count; rows = Order.all; rows.merge!(group: :status); end"
+    assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => source }, models, affected)
+    assert_equal({ "a grouped scope:Order" => "report.rb" }, affected)
+    ambiguous = source.sub("rows =", "rows = Customer.all; rows =")
+    assert_equal "report.rb", Sigfactory::GroupedScopes.found({ "report.rb" => ambiguous }, models)
+  end
+
   def test_merge_options_can_group_the_receiving_relation
     [
       "rows.merge!(group: :status)",
       "rows.merge!({ group: [:status] })",
+      "rows.merge!(Hash[group: :status])",
+      "rows.merge!({group: :status}.compact)",
+      "rows.merge!({limit: 3}.merge(group: :status))",
       "options = { group: :status }; rows.public_send(:merge!, options)",
       "options = { group: :status }; rows.merge!(**options)"
     ].each do |call|
@@ -38,6 +51,7 @@ class GroupedScopesTest < Minitest::Test
       assert_equal "app/models/report.rb", runs(body), call
       assert_nil runs(body.sub("group:", "order:")), call
     end
+    assert_nil runs("def a(rows); rows.merge!(group: []); end")
     assert_nil runs("def a(rows); rows.merge!(where: { group: :status }); end")
   end
 

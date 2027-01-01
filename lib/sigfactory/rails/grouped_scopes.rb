@@ -66,13 +66,19 @@ module Sigfactory
           if pair.is_a?(Prism::AssocSplatNode)
             picked?(pair.value, nodes, names, methods, false, seen)
           else
-            pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group"
+            next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group"
+
+            value = pair.value
+            !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
           end
         end
       when Prism::ArrayNode
         list && node.elements.any? { grouped?(_1, names, methods, GROUPS) }
       when Prism::CallNode
-        if !list && PICKS.include?(node.name)
+        if !list && (node.name == :merge || node.name == :compact || (node.name == :[] && node.receiver&.slice == "Hash"))
+          picked?(node.receiver, nodes, names, methods, false, seen) ||
+            (node.name != :compact && picked?(node.arguments&.arguments&.first, nodes, names, methods, false, seen))
+        elsif !list && PICKS.include?(node.name)
           picked?(node.receiver, nodes, names, methods, true, seen)
         else
           KEEPS.include?(node.name.to_s) && picked?(node.receiver, nodes, names, methods, list, seen)
@@ -83,7 +89,31 @@ module Sigfactory
 
     #: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
     def self.targets(scope, nodes, models)
-      return [] unless scope.is_a?(Prism::CallNode) && scope.name == :scope
+      # A single assignment from Model.all names the receiving model.
+      # Leave ambiguous sources and namespaced alternatives unrestricted.
+      if scope.is_a?(Prism::LocalVariableReadNode)
+        local = scope.name
+        writes = nodes.filter_map { _1.value if _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == local }
+        return [] unless writes.one?
+        return [] if nodes.any? do |node|
+          case node
+          when Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+               Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+            node.name == local
+          else false
+          end
+        end
+
+        scope = writes.first
+      end
+      return [] unless scope.is_a?(Prism::CallNode)
+
+      source = scope.receiver
+      if scope.name == :all && source.is_a?(Prism::ConstantReadNode)
+        name = source.name.to_s
+        return models.map(&:name).select { _1.split("::").last == name }
+      end
+      return [] unless scope.name == :scope
 
       proxy = scope.receiver
       if proxy.is_a?(Prism::LocalVariableReadNode)
