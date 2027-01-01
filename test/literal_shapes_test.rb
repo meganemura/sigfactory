@@ -73,4 +73,34 @@ class LiteralShapesTest < Minitest::Test
     # CSV is no part of a plain Ruby 4.0.
     RUNS.lines.grep_v(/CSV/).each { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
   end
+
+  # Each text with a method of its own in front of Ruby's. The last line
+  # raises, and the line of the literal said that it gives a String.
+  REPLACED = {
+    "def on the object" => "text = +\"YQ==\"\ndef text.unpack1(format, offset: 0) = 42\ntext.unpack1(\"m\").upcase\n",
+    "define_singleton_method" => "text = +\"YQ==\"\ntext.define_singleton_method(:unpack1) { |_| 42 }\ntext.unpack1(\"m\").upcase\n",
+    "a module" => "module Coded\n  def unpack1(format, offset: 0) = 42\nend\ntext = +\"YQ==\"\ntext.extend(Coded)\ntext.unpack1(\"m\").upcase\n"
+  }.freeze
+  KEPT = "class Reader\n  def unpack1(format) = 42\n  def self.scan(pattern) = 42\nend\n\"YQ==\".unpack1(\"m\").upcase\n\"red\".scan(/\\w+/).map(&:upcase)\n"
+
+  def test_a_method_in_front_of_rubys_own_keeps_the_refusal
+    REPLACED.each do |name, text|
+      assert_raises(NoMethodError, name) { Module.new.module_eval(text) }
+      assert_includes checked(text), "lib/labels.rb:#{text.lines.size}:", name
+    end
+  end
+
+  def test_a_method_of_another_class_changes_nothing
+    assert_empty checked(KEPT).lines.grep(/\Alib/)
+  end
+
+  def checked(text)
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n", "lib/labels.rb" => text }.each { |path, one| Probe.write(root, path, one) }
+      Shop.sigfactory(root, "rbs")
+      Shop.sigfactory(root, "check", "--no-baseline")[1]
+    end
+  end
 end

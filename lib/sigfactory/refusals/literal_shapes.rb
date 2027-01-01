@@ -118,10 +118,34 @@ module Sigfactory
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
     # @rbs @defines: ^(String) -> bool
+    # @rbs @replaced: ^(String) -> bool
     # @rbs @newer: Array[Array[Edit]]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
     # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
+
+    # What gives the methods of OWN, and the classes below that hold them too.
+    OWNERS = %w[String Array Hash Set Struct Data Range Enumerator Enumerable Numeric Integer Float Rational Complex CSV Object BasicObject Kernel Comparable].freeze #: Array[String]
+
+    # Whether the definition may stand in front of a method of OWN on an object
+    # that the checker takes for Ruby's own: a def on one object
+    # (`def text.unpack1`), one in a class of Ruby's, in a class below one, or
+    # in a module, which code may mix into any object. A def of another class
+    # is found by the checker itself. above gives the class above a class of
+    # the project, "" where it has none, and nil for a name that is no class.
+    # @rbs definition: Redefined::Definition
+    # @rbs above: Hash[String, String?]
+    #: (Redefined::Definition, Hash[String, String?]) -> bool
+    def self.in_front?(definition, above)
+      owners = definition.owners || [] #: Array[String]
+      return true unless definition.label == "def" && owners.any?
+
+      owners.any? do |owner|
+        line = [owner.delete_prefix("::")]
+        line << above[line.last].to_s.delete_prefix("::") while above[line.last] && !line.include?(above[line.last].to_s.delete_prefix("::"))
+        line.intersect?(OWNERS) || (!definition.singleton && !above.key?(line.first))
+      end
+    end
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
@@ -142,10 +166,12 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false })
+    # @rbs replaced: ^(String) -> bool -- whether an object of Ruby's own may answer the name with a method of the project
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?replaced: ^(String) -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, replaced: ->(_) { false })
       @text = text
       @defines = defines
+      @replaced = replaced
       @queries = queries
       @saved = saved
       @rewriting = rewriting
@@ -279,7 +305,7 @@ module Sigfactory
         # The question stands ahead of what the block then gives.
         places += FilteredReaders.edits(node, @queries) { reached_by(_1, reached) }
         places.each { found << placed(_1) }
-        next unless OWN.key?(node.name)
+        next unless OWN.key?(node.name) && !@replaced.call(node.name.to_s)
 
         text = shape(node) or next
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
