@@ -188,6 +188,11 @@ class RouteParametersTest < Minitest::Test
     ["alias other lookup", "def index = send(name)", "def index = method(key).call", "def index = other.instance_exec {}", "def incomplete"].each do |text|
       assert reach.indirect_callback?(text), text
     end
+    %w[to_enum enum_for send_action].each do |sender|
+      text = %Q{def index = #{sender}(("look" + "up").to_sym).each {}}
+      assert reach.indirect_callback?(text), text
+    end
+    assert reach.indirect_callback?("def index = [self, 1].reduce(key)")
     first = "module A; included { before_action :lookup, only: :show }; private; def lookup = params[:id]; end"
     both = [first, first.sub("module A", "module B")]
     assert_empty reach.by_callback(["lookup"], both)

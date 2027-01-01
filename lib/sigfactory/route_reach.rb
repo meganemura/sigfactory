@@ -884,7 +884,9 @@ module Sigfactory
     MACROS = [*CALLBACKS, :set_callback, :skip_callback].freeze #: Array[Symbol]
 
     # A spelling count cannot exclude a second invocation through an
-    # alias, an escaped string passed to send, or a captured method.
+    # alias, an escaped string passed to send, a captured method, or a
+    # deferred send. Consuming an enumerator can call a private method
+    # even when that method never yields.
     # Keep the single-definition rule for controllers with such calls.
     #: (String) -> bool
     def self.indirect_callback?(text)
@@ -898,7 +900,9 @@ module Sigfactory
         when Prism::AliasMethodNode then true
         when Prism::CallNode
           SENDS.include?(node.name) || DISPATCH.include?(node.name) ||
-            %i[eval method instance_method define_method alias_method bind bind_call set_callback skip_callback].include?(node.name)
+            %i[send_action to_enum enum_for inject reduce eval binding module_eval module_exec
+               method instance_method singleton_method define_method define_singleton_method alias_method
+               bind bind_call set_callback skip_callback run_callbacks].include?(node.name)
         else false
         end
       end
