@@ -3760,13 +3760,17 @@ module Sigfactory
       # : (String, Array[Facts::View]) -> String
       def common_view: (String, Array[Facts::View]) -> String
 
-      # The parameters of a method of helper_method's in the views: those
-      # that its module is written with, where the same module is the first
-      # to answer the name in each of them, else what the app shows.
+      # The first module answering a forwarded method in every view, where
+      # the checks for forwarding its arguments held.
       # @rbs method: Facts::Method
       # @rbs views: Array[Facts::View]
-      # : (Facts::Method, Array[Facts::View]) -> String
-      def helper_parameters: (Facts::Method, Array[Facts::View]) -> String
+      # : (Facts::Method, Array[Facts::View]) -> String?
+      def forwarding_helper: (Facts::Method, Array[Facts::View]) -> String?
+
+      # @rbs method: Facts::Method
+      # @rbs holder: String?
+      # : (Facts::Method, String?) -> String
+      def helper_parameters: (Facts::Method, String?) -> String
 
       # The route helper modules the owner of a view includes: a
       # controller has the path and url helpers, a mailer the url ones.
