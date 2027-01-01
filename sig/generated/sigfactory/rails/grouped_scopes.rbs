@@ -56,6 +56,9 @@ module Sigfactory
     # : (Prism::Node?, Symbol, Array[Prism::Node]) -> bool
     def self.group_array?: (Prism::Node?, Symbol, Array[Prism::Node]) -> bool
 
+    # : (Prism::Node) -> bool
+    def self.keeps_value?: (Prism::Node) -> bool
+
     # Mutating an alias changes the original hash as well. A dup has
     # its own keys, so only connect direct local assignments.
     # : (Symbol, Array[Prism::Node]) -> Set[Symbol]

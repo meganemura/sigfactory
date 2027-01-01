@@ -174,7 +174,25 @@ class GroupedScopesTest < Minitest::Test
     assert_nil runs('def report; h = {group: []}; h.deep_dup[:group] << :status; r.merge!(h); end')
   end
 
+  def test_only_merging_helper_options_into_a_relation_can_group_it
+    start = "def opts = {group: :status}\ndef report; h = {}; h.merge!(opts); "
+    assert_nil runs(start + "Order.all.count; end")
+    assert runs(start + "r.merge!(h); r.count; end")
+  end
+
+  def test_hash_conversions_can_keep_the_group_array
+
+    report = 'def report; h = {group: []}; b = h.COPY; b[:group] << :status; r.merge!(h); end'
+    ['dup.to_h', 'to_h.dup', 'to_h { |k,v| [k,v] }'].each do |copy|
+      assert runs(report.sub('COPY', copy)), copy
+    end
+    ['deep_dup.to_h', 'to_h { |k,v| [k,v.dup] }'].each do |copy|
+      assert_nil runs(report.sub('COPY', copy)), copy
+    end
+  end
+
   def test_a_shallow_copy_shares_the_group_array
+
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)
     assert runs(source.sub("x[:group] << :status", "h[:group].push(:status)"))

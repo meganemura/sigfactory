@@ -157,11 +157,37 @@ module Sigfactory
         return true
       end
 
+      # A chain of shallow copies preserves the array, even though
+      # adding a key to the last hash would leave the first unchanged.
       copy = source_of(hash, nodes)
-      return false unless copy.is_a?(Prism::CallNode) && %i[dup clone compact symbolize_keys stringify_keys].include?(copy.name)
+      loop do
+        step = copy
+        break unless step.is_a?(Prism::CallNode)
 
-      original = copy.receiver
-      original.is_a?(Prism::LocalVariableReadNode) && original.name == local
+        return false unless %i[dup clone compact symbolize_keys stringify_keys to_h to_hash itself].include?(step.name)
+        return false if step.name == :to_h && step.block && !keeps_value?(step.block)
+
+        copy = step.receiver
+      end
+      copy.is_a?(Prism::LocalVariableReadNode) && copy.name == local
+    end
+
+    #: (Prism::Node) -> bool
+    def self.keeps_value?(block)
+      return false unless block.is_a?(Prism::BlockNode)
+
+      params = block.parameters
+      return false unless params.is_a?(Prism::BlockParametersNode)
+
+      value = params.parameters&.requireds&.at(1)
+      body = block.body
+      return false unless value.is_a?(Prism::RequiredParameterNode) && body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      pair = body.body.first
+      return false unless pair.is_a?(Prism::ArrayNode) && pair.elements.size == 2
+
+      result = pair.elements.last
+      result.is_a?(Prism::LocalVariableReadNode) && result.name == value.name
     end
 
     # Mutating an alias changes the original hash as well. A dup has
@@ -498,11 +524,11 @@ module Sigfactory
           # may have hidden a second grouped receiver in the same app.
           receiver = node.receiver
           proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
-          return path unless proxy || hash_options?(merged, nodes)
 
           # A hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
           next if hash_options?(receiver, nodes)
+          return path unless proxy || hash_options?(merged, nodes)
 
           # Merging into a fresh copy cannot group the original. If the
           # copy only leaves as the result, check for callers before
