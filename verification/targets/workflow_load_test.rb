@@ -50,6 +50,16 @@ class WorkflowLoadTest < Minitest::Test
     dir
   end
 
+  def test_every_target_that_loads_ruby_vips_has_the_shared_library_before_boot
+    measure = YAML.safe_load_file(File.join(ROOT, ".github/workflows/target.yml")).fetch("jobs").fetch("measure")
+    steps = measure.fetch("steps")
+    install = steps.index { _1["run"]&.match?(/apt-get install .*\blibvips\b/) }
+    refute_nil install
+    targets = %w[lobsters writebook campfire]
+    assert_equal targets.map { "inputs.target == '#{_1}'" }.join(" || "), steps.fetch(install).fetch("if")
+    assert_operator install, :<, steps.index { _1["run"]&.include?("bash verification/targets/run.sh") }
+  end
+
   def test_only_the_two_sqlite_targets_skip_postgres_in_every_mode_and_part
     measure = YAML.safe_load_file(File.join(ROOT, ".github/workflows/target.yml")).fetch("jobs").fetch("measure")
     # Services start before any step. The choice must not depend on a
