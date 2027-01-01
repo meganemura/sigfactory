@@ -110,6 +110,15 @@ class ProbeToolTest < Minitest::Test
     ["h={x:e}; def h.keys = super; h", "h={x:e}; def h.[](k) = super; h"].each do |view|
       assert_equal "ok", literal("Box#get", "::Hash[::Symbol, #{enum}]", single + view)
     end
+    delegates = "r=[[e]]; def r.each(&b) = super; def r.[](i) = super; r"
+    assert_equal "ok", literal("Box#get", "::Array[::Array[#{enum}]]", single + delegates)
+    keys_view = "def h.keys = super.tap { |r| def r.each(&b) = super }; h"
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, ::Array[#{enum}]]", single + "h={x:[e]}; " + keys_view)
+    lookup = "q=[1]; h={x:1}; h.define_singleton_method(:[]){|k| q.shift || raise}; " + keys_view
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, ::Integer]", lookup)
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Symbol, ::Integer]", lookup.sub("[1]", "[:bad]"))
+    broken = "r=[]; def r.each; yield :bad; raise; end; r"
+    assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", broken)
     callback = "r=[1]; k=Object.new; k.define_singleton_method(:hash){r.replace([:bad]); 42}; h={k=>r}; r.replace([1]); h"
     assert_equal "HOLE", literal("Box#get", "::Hash[::Object, ::Array[::Integer]]", callback)
     assert_equal "ok", literal("Box#get", "::Hash[::Object, ::Array[::Integer]]", callback.sub(":bad", "1"))

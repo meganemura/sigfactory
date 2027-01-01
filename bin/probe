@@ -497,6 +497,7 @@ module ProbeTool
     def initialize(builder, &check)
       @builder = builder
       @check = check
+      @reads = {}.compare_by_identity
       @observations = {}.compare_by_identity
     end
 
@@ -532,13 +533,16 @@ module ProbeTool
       nil
     end
 
-    def evaluate(types, value)
+    def evaluate(types, value, reads = nil)
+      previous_reads = @reads
+      @reads = reads || {}.compare_by_identity
       previous = @peers
       outer = @observations
       @observations = {}.compare_by_identity
       @peers = types.flat_map { |type| members(type) }.uniq
       types.uniq.to_h { |type| [type, attempt(type, value)] }
     ensure
+      @reads = previous_reads
       @observations = outer
       @peers = previous
     end
@@ -548,19 +552,25 @@ module ProbeTool
       peers = (@peers + [type]).uniq.select do |other|
         other.is_a?(RBS::Types::ClassInstance) && other.name.to_s.delete_prefix("::") == name && !other.args.empty?
       end
-      seen = @observations[value] ||= {}
+      scope = name == "Enumerator" ? @reads : @observations
+      seen = scope[value] ||= {}
       key = [:collection, peers]
       seen.fetch(key) do
         results = peers.to_h { |peer| [peer, true] }
-        yield results
+        begin
+          yield results
+        rescue StandardError => error
+          @failure ||= error
+          results.transform_values! { |answer| answer == false ? false : nil }
+        end
         seen[key] = results
       end.fetch(type)
     end
 
-    def accumulate(results, item, position)
+    def accumulate(results, item, position, reads = nil)
       return if results.empty?
       types = results.keys.map { |type| type.args.fetch(position) }
-      answers = evaluate(types, item)
+      answers = evaluate(types, item, reads)
       results.each_key do |type|
         answer = answers.fetch(type.args.fetch(position))
         results[type] = answer if answer == false || results[type] == true
@@ -593,7 +603,8 @@ module ProbeTool
         match_all(type.types.each_index.to_a) do |i|
           answers = observe(value, [:tuple, i]) do
             variants = @peers.grep(RBS::Types::Tuple).select { |peer| peer.types.size == type.types.size }
-            evaluate(variants.map { |peer| peer.types[i] }, lookup(value, i))
+            reads = (@reads[value] ||= {})[[:tuple, i]] ||= {}.compare_by_identity
+            evaluate(variants.map { |peer| peer.types[i] }, lookup(value, i), reads)
           end
           answers.fetch(type.types[i])
         end
@@ -605,7 +616,8 @@ module ProbeTool
 
           answers = observe(value, [:record, key]) do
             variants = @peers.grep(RBS::Types::Record).filter_map { |peer| peer.fields[key] || peer.optional_fields[key] }
-            evaluate(variants, lookup(value, key))
+            reads = (@reads[value] ||= {})[[:record, key]] ||= {}.compare_by_identity
+            evaluate(variants, lookup(value, key), reads)
           end
           answers.fetch(field)
         end
@@ -632,7 +644,7 @@ module ProbeTool
           when "Array"
             if Array === value
               return collection(type, value) do |results|
-                views = collection_views(results)
+                views = collection_views(results, value)
                 if custom_method?(value, Array, :each)
                   read = views.call
                   value.each { |item| read.call(item) }
@@ -646,12 +658,12 @@ module ProbeTool
           when "Hash"
             if Hash === value
               return collection(type, value) do |results|
-                views = collection_views(results)
+                views = collection_views(results, value)
                 public_view = lambda do
                   read = views.call
                   proc do |key|
-                    read.call(key, 0)
-                    read.call(value[key], 1)
+                    occurrence = read.call(key, 0)
+                    read.call(occurrence.fetch(:lookup) { occurrence[:lookup] = value[key] }, 1)
                   end
                 end
                 keys = value.keys
@@ -679,18 +691,21 @@ module ProbeTool
 
     # Ordinary hash lookups can run user code. Recheck mutable values,
     # but consume each stream only once per occurrence across views.
-    def collection_views(results)
+    def collection_views(results, value)
+      scope = @reads[value] ||= {}
+      slots = scope[:slots] ||= Array.new(2) { {}.compare_by_identity }
       consumed = Array.new(2) { {}.compare_by_identity }
       lambda do |storage = false|
         counts = Array.new(2) { {}.compare_by_identity }
         lambda do |item, position = 0|
           count = counts[position][item] = counts[position].fetch(item, 0) + 1
-          if count <= consumed[position].fetch(item, 0)
-            next if storage || Enumerator === item
-          else
-            consumed[position][item] = count
-          end
-          accumulate(results, item, position)
+          next if storage && count <= consumed[position].fetch(item, 0)
+          consumed[position][item] = count if count > consumed[position].fetch(item, 0)
+          entries = slots[position][item] ||= []
+          occurrence = entries[count - 1] ||= {}
+          children = occurrence[:children] ||= {}.compare_by_identity
+          accumulate(results, item, position, children)
+          occurrence
         end
       end
     end
