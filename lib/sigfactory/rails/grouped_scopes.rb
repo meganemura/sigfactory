@@ -189,6 +189,9 @@ module Sigfactory
           # Only narrow a new literal options case. Array picks and aliases
           # may have hidden a second grouped receiver in the same app.
           receiver = node.receiver
+          proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
+          return path unless proxy || merged.is_a?(Prism::HashNode) || merged.is_a?(Prism::KeywordHashNode)
+
           # A literal hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
           source = source_of(receiver, nodes)
@@ -198,6 +201,7 @@ module Sigfactory
           # copy only leaves as the result, check for callers before
           # attributing a grouped calculation to the rest of the app.
           if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block &&
+             source.receiver.is_a?(Prism::LocalVariableReadNode) &&
              receiver.is_a?(Prism::LocalVariableReadNode) && part.is_a?(Prism::DefNode) &&
              part.body.is_a?(Prism::StatementsNode) && part.body.body.last.equal?(node) &&
              nodes.one? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == receiver.name }
@@ -209,9 +213,6 @@ module Sigfactory
               end
             end
           end
-
-          proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
-          return path unless proxy || merged.is_a?(Prism::HashNode) || merged.is_a?(Prism::KeywordHashNode)
 
           owners = targets(node.receiver, nodes, models)
           return path if owners.empty?
