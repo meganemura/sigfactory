@@ -6041,12 +6041,52 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
-      # What the texts are written out as stands on the same definitions.
-      Redefined.from_bodies do
-        writing_out(project, facts) do
-          knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
+      previous = project.signed
+      begin
+        project.signing(nullable_interfaces(previous, facts, declared))
+        # What the texts are written out as stands on the same definitions.
+        Redefined.from_bodies do
+          writing_out(project, facts) do
+            knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
+          end
         end
+      ensure
+        project.signing(previous)
       end
+    end
+
+    # Nil can satisfy a structural interface. Without an explicit nil the
+    # checker discards a reachable branch such as "when nil" in the body.
+    # Read these parameters as optional only while inferring results.
+    #: (Hash[String, String], Facts, Declarations) -> Hash[String, String]
+    def nullable_interfaces(previous, facts, declared)
+      texts = Declarations.app_files(@root).to_h { |path| [path, previous.fetch(path) { code_text(path) }] }
+      return previous unless texts.each_value.any? { _1.match?(/\binterface\s/) } || declared.held_interfaces.any?
+
+      claims = HandLines.claims(texts)
+      interfaces = claims.select { _1.parameter == "interface member" && _1.kind == "relation" }
+                         .group_by(&:owner).transform_values { _1.map(&:name) }
+      declared.held_interfaces.each { |names, name| interfaces["Sigfactory::#{name}"] = names }
+      answered = nil_answers(facts, declared, interfaces.values.flatten.uniq)
+      changes = previous.dup
+      claims.select { _1.kind == "argument" }.group_by(&:path).each do |path, entries|
+        lines = texts.fetch(path).lines
+        entries.uniq { [_1.line, _1.column] }.sort_by { [_1.line, _1.column] }.reverse_each do |entry|
+          next unless entry.type.match?(/\A(?:::)?(?:[A-Z]\w*::)*_[A-Z]\w*\z/)
+
+          parts = entry.type.start_with?("::") ? [] : entry.owner.split("::") #: Array[String]
+          name = entry.type.delete_prefix("::")
+          key = parts.length.downto(0).map { |n| [*parts.take(n), name].join("::") }.find { interfaces.key?(_1) }
+          next unless key && interfaces.fetch(key).all? { answered.include?(_1) }
+
+          line = lines.fetch(entry.line - 1)
+          next unless line[entry.column, entry.type.size] == entry.type
+
+          line.insert(entry.column + entry.type.size, "?")
+        end
+        changes[path] = lines.join if lines.join != texts[path]
+      end
+      changes
     end
 
     # The writes with each one in a block that Rails runs on the test told as
