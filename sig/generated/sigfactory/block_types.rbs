@@ -29,6 +29,8 @@ module Sigfactory
     # name, and nil for a lambda: `other.instance_exec { yield self, 1 }`
     # gives the other object.
     class Found < Data
+      attr_reader target(): [ String, bool ]?
+
       attr_reader lines(): Range[Integer]
 
       attr_reader name(): String
@@ -39,12 +41,12 @@ module Sigfactory
 
       attr_reader forward(): [ Integer, String, String ]?
 
-      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound, [ Integer, String, String ]? forward) -> instance
-                  | (lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]], forward: [ Integer, String, String ]?) -> instance
+      def self.new: ([ String, bool ]? target, Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound, [ Integer, String, String ]? forward) -> instance
+                  | (target: [ String, bool ]?, lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]], forward: [ Integer, String, String ]?) -> instance
 
-      def self.members: () -> [ :lines, :name, :yields, :bound, :forward ]
+      def self.members: () -> [ :target, :lines, :name, :yields, :bound, :forward ]
 
-      def members: () -> [ :lines, :name, :yields, :bound, :forward ]
+      def members: () -> [ :target, :lines, :name, :yields, :bound, :forward ]
     end
 
     # The calls that may take or run the block of the frame they stand in

@@ -18,6 +18,29 @@ class BlockTypesTest < Minitest::Test
     assert_equal 1, found("yield 1", "(&block)").size, "a block with a name that nothing reads"
   end
 
+  def test_the_receiver_of_a_nested_def_runs_with_the_outer_block
+    assert_empty found("def (yield 1).stamp; end")
+    entries = found("def (yield 1).stamp(x = (yield 2, 3)); yield 3, 4; end\nyield 4")
+    assert_equal [["each", [1, 1]], ["stamp", [2, 2]]], entries.map { |entry| [entry.name, entry.yields.map(&:size)] }
+    assert_empty found("def (yield 1, 2).stamp; end\nyield 3")
+    assert_empty found("def (out.call(1)).stamp; end\nyield 2", "(&out)")
+  end
+
+  def test_same_line_owners_include_defs_without_a_visible_yield
+    text = "class P; def walk; end; end; class Q; def self.walk; yield 1; end; end"
+    assert_equal [["Q", true]], B.read(text).first.map(&:target)
+    assert_empty B.read(text.sub("walk;", "walk; yield 2;")).first
+  end
+
+  def test_same_line_direct_self_keeps_its_own_owner
+    text = "class Box; def offer; yield self; end; end; class Tin; def offer; yield self; end; end"
+    assert_equal [["Box", false], ["Tin", false]], B.read(text).first.map(&:target)
+    assert_empty B.read(text.sub("Tin", "Box")).first
+    assert_empty B.read(text + "; class Box; def offer; 0; end; end").first
+    assert_empty B.read(text.sub("yield self", "yield 1")).first
+    assert_empty B.read(text.sub("yield self", "other.instance_exec { yield self }")).first
+  end
+
   def test_a_block_that_other_code_may_get
     [
       "yield\nyield 1", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",
@@ -46,7 +69,7 @@ class BlockTypesTest < Minitest::Test
   def types(yields, whole: true)
     names = yields.each_with_index.map { |places, index| places.each_index.map { "#{index}_#{_1}" } }
     given = yields.each_with_index.flat_map { |places, index| places.each_with_index.map { |types, place| ["#{index}_#{place}", [types].flatten] } }.to_h
-    B.types(B::Found.new(lines: 1..2, name: "each", yields: names, bound: {}, forward: nil), given) { whole }
+    B.types(B::Found.new(target: nil, lines: 1..2, name: "each", yields: names, bound: {}, forward: nil), given) { whole }
   end
 
   def test_the_type_of_each_place

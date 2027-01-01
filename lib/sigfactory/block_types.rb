@@ -35,6 +35,7 @@ module Sigfactory
     # name, and nil for a lambda: `other.instance_exec { yield self, 1 }`
     # gives the other object.
     Found = Data.define(
+      :target, #: [String, bool]?
       :lines, #: Range[Integer]
       :name, #: String
       :yields, #: Array[Array[String]]
@@ -63,11 +64,38 @@ module Sigfactory
       return [[], text] unless parsed.success?
 
       found = [] #: Array[Found]
+      direct = Set.new #: Set[Found]
       edits = [] #: Array[[Integer, String]]
+      # Two owners can define the same name on one line. Count even
+      # defs without a usable yield, so a neighbor cannot supply theirs.
+      targets = {} #: Hash[Integer, [String, bool]]
+      parsed.value.statements.body.each do |scope|
+        next unless scope.is_a?(Prism::ClassNode) || scope.is_a?(Prism::ModuleNode)
+        next unless scope.constant_path.is_a?(Prism::ConstantReadNode)
+
+        body = scope.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |member|
+          next unless member.is_a?(Prism::DefNode)
+          next unless member.receiver.nil? || member.receiver.is_a?(Prism::SelfNode)
+
+          targets[member.location.start_offset] = [scope.name.to_s, !member.receiver.nil?]
+        end
+      end
+      counts = Hash.new(0) #: Hash[[Integer, Symbol], Integer]
       queue = [parsed.value] #: Array[Prism::Node]
-      while (node = queue.shift)
+      queue.each do |node|
         queue.concat(node.compact_child_nodes)
+        counts[[node.location.start_line, node.name]] += 1 if node.is_a?(Prism::DefNode)
+      end
+      queue.each do |node|
         next unless node.is_a?(Prism::DefNode) && (yields = yields_of(node))
+
+        target = nil #: [String, bool]?
+        if counts[[node.location.start_line, node.name]] > 1
+          target = targets[node.location.start_offset] or next
+        end
 
         around = blocks_around(node)
         bound = {} #: Hash[String, Array[[Integer, String]?]]
@@ -80,9 +108,26 @@ module Sigfactory
             name
           end
         end
-        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound, forward: forwarded(node, yields))
+        entry = Found.new(target: target, lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound, forward: forwarded(node, yields))
+        found << entry
+        body = node.body
+        if target && !target.last && body.is_a?(Prism::StatementsNode) && body.body.one? && body.body.first.equal?(yields.first) && yields.one?
+          args = yields.first.arguments
+          direct << entry if args && args.arguments.one? && args.arguments.first.is_a?(Prism::SelfNode)
+        end
       end
-      [found.sort_by { _1.lines.first }, written(text, edits)]
+      # Only keep a same-line group when each distinct owner gives
+      # exactly its own self. Each keeps its own local and to_ary check.
+      unique = found.group_by { [_1.lines.first, _1.name] }.values.flat_map do |group|
+        next group if group.one?
+        first = group.fetch(0)
+        next [] unless group.size == counts[[first.lines.first, first.name.to_sym]]
+        next [] unless group.map(&:target).uniq.size == group.size
+        next [] unless group.all? { direct.include?(_1) }
+
+        group
+      end
+      [unique.sort_by { _1.lines.first }, written(text, edits)]
     end
 
     # In Constant.open { yield it }, the argument comes straight from
@@ -155,11 +200,21 @@ module Sigfactory
 
       yields = [] #: Array[Prism::YieldNode]
       queue = [node.parameters, node.body].compact #: Array[Prism::Node]
-      while (each = queue.shift)
+      receivers = [] #: Array[Prism::Node]
+      while (each = queue.shift || (!yields.empty? ? receivers.shift : nil))
         return nil if hands?(each, name)
 
         yields << each if each.is_a?(Prism::YieldNode)
-        queue.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode)
+        # A singleton method's receiver runs here. Its parameters and
+        # body belong to the new method and have their own block.
+        # Complete an existing yield list only. A receiver alone does
+        # not establish that the block takes these values (to_ary).
+        if each.is_a?(Prism::DefNode)
+          receiver = each.receiver
+          receivers << receiver if receiver
+        else
+          queue.concat(each.compact_child_nodes)
+        end
       end
       sizes = yields.map { |each| (each.arguments&.arguments || []).size }.uniq
       return nil unless sizes.one? && yields.all? { |each| each.arguments&.arguments.to_a.all? { plain?(_1) } }
