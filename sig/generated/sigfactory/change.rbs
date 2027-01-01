@@ -44,6 +44,12 @@ module Sigfactory
     # : (String, String) -> Change
     def self.since: (String, String) -> Change
 
+    # The share of the lines that two texts have in common, of the longer one.
+    # @rbs one: String
+    # @rbs other: String
+    # : (String, String) -> Float
+    def self.alike: (String, String) -> Float
+
     # @rbs root: String
     # @rbs *command: String
     # @rbs input: String

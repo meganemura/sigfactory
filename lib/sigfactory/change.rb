@@ -101,6 +101,19 @@ module Sigfactory
           removed.delete(source)
           added.fetch(path).clear
         end
+        # A file that moves with an edit, as git pairs two with half of their
+        # lines alike. Its lines stay new code, as git would show them.
+        left = missing.flat_map { |text, sources| sources.map { [_1, text] } }.to_h
+        pending.each do |path|
+          next if left.empty? || moves.key?(path) || !added.key?(path) || !Project.ruby?(path)
+
+          text = File.read(File.join(root, path), encoding: "UTF-8")
+          source, before = left.max_by { |_, one| alike(one, text) }
+          next unless source && before && alike(before, text) >= 0.5
+
+          moves[path] = source
+          left.delete(source)
+        end
       end
       moved = Set.new #: Set[String]
       removed.each_value { moved.merge(_1) }
@@ -116,6 +129,18 @@ module Sigfactory
       paths = Set[*names, *untracked.split("\0"), *hand.split("\0"), *new_hand.split("\0")] #: Set[String]
       new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml, paths, moves)
     end
+
+    # The share of the lines that two texts have in common, of the longer one.
+    # @rbs one: String
+    # @rbs other: String
+    #: (String, String) -> Float
+    def self.alike(one, other)
+      here, there = [one, other].map { |text| text.scrub.lines.map(&:strip).reject(&:empty?).tally }
+      return 0.0 if here.nil? || there.nil? || here.empty? || there.empty?
+
+      here.sum { |line, times| [times, there.fetch(line, 0)].min }.fdiv([here.values.sum, there.values.sum].max || 1)
+    end
+    private_class_method :alike
 
     # @rbs root: String
     # @rbs *command: String

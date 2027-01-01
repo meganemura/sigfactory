@@ -348,6 +348,16 @@ class LostTypesTest < Minitest::Test
     end
   end
 
+  # An app that runs has signatures for a class that no check reads, too.
+  def test_a_class_of_the_app_that_no_check_reads
+    texts = { "app/order.rb" => "class Order\n  attribute :note, Shout.new\nend\n" }
+    before = "class ::Order\n  def note: () -> ::String\nend\n"
+    found = ->(after) { LostTypes.between(before: side({}, before), after: side(texts, after), unread: Set["app/order.rb"]).then { |losses, _, out| [losses.map { [_1.name, _1.path] }, out] } }
+    assert_equal [[["note", "app/order.rb"]], []], found.call(before.sub("::String", "untyped"))
+    texts["app/order.rb"] = "class Order\n  def note = 1\nend\n"
+    assert_equal [[], []], found.call("class ::Order\nend\n")
+  end
+
   # Each def becomes one of another form, or the class does.
   def test_other_forms_of_a_class_and_a_method
     head = "require \"json\"\n"
@@ -379,8 +389,8 @@ class LostTypesTest < Minitest::Test
       assert_includes out, "lib/shelf.rb:2: the result of Shelf#name was `String` and is untyped"
       # The same where the file moves to a folder that no check reads.
       write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
-      FileUtils.mkdir_p(File.join(root, "old"))
-      FileUtils.mv(File.join(root, "lib/shelf.rb"), File.join(root, "old/shelf.rb"))
+      write.call("old/shelf.rb", "class Shelf\n  def name = \"shop\"\n  def size = 2\nend\n")
+      File.delete(File.join(root, "lib/shelf.rb"))
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 1, code, out + err
       assert_includes out, "old/shelf.rb:2: the result of Shelf#name was `String` and is untyped"

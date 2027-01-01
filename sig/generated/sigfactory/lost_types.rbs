@@ -179,8 +179,9 @@ module Sigfactory
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
     # @rbs pages: Hash[String, Array[String]] -- the controllers and mailers that render each class of pages which several share
     # @rbs library: ^(String) -> bool -- whether a library defines the class, which the app may open too
-    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool) -> [Array[Loss], Integer, Array[Loss]]
-    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool) -> [ Array[Loss], Integer, Array[Loss] ]
+    # @rbs unread: Set[String] -- the files of the app that no check read, before the change or after it
+    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool, ?unread: Set[String]) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool, ?unread: Set[String]) -> [ Array[Loss], Integer, Array[Loss] ]
 
     # The places whose line by hand is new in this change, or says another
     # thing than before.

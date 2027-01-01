@@ -506,11 +506,11 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     #: (Change, Project, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
     def losses_since(change, project, declared, facts, texts, signatures, rows, decisions)
-      # A file that the change takes out of the check had its types at the
-      # commit. One that no check ever read had none.
+      # Every file of the app says which classes are its own. One that only
+      # the commit's Steepfile has the checker read had its types there.
+      own = @workspace.code_texts.first.merge(texts).reject { |path, _| path.start_with?(*NO_APP_CODE) }
       checked = change.steepfile(@workspace.root)&.then { project.checked_under(_1) }
-      out = checked ? @workspace.code_texts.first.select { |path, _| !texts.key?(path) && checked.call(change.moves.fetch(path, path)) } : {} #: Hash[String, String]
-      own = texts.merge(out).reject { |path, _| path.start_with?(*NO_APP_CODE) }
+      unread = own.keys.reject { texts.key?(_1) || checked&.call(change.moves.fetch(_1, _1)) }.to_set
       generated = Signatures.table_names(facts.models)
       pages = facts.templates.to_h { [Templates.view_class(_1.owners, facts.views), _1.owners.map { |owner| "::#{owner.delete_prefix("::")}" }] }
       untyped = facts.infer_types ? decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } : nil #: Set[[String, String]]?
@@ -518,7 +518,7 @@ module Sigfactory
       library = ->(owner) { declared.library?(owner.delete_prefix("::")) || outside.include?(owner.delete_prefix("::")) } #: ^(String) -> bool
       before = LostTypes::Side.new(texts: change.ruby_before(own), generated: change.signatures, written: change.handwritten(@workspace.root))
       after = LostTypes::Side.new(texts: own, generated: signatures, written: signature_texts.values)
-      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:, pages:, library:)
+      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:, pages:, library:, unread:)
       @err.puts "sigfactory: #{count(accepted, "place")} lost the type and #{accepted == 1 ? "is" : "are"} written untyped under sig/" if accepted.positive?
       unless libraries.empty?
         named = libraries.map { "#{_1.owner.delete_prefix("::")}##{_1.name}".sub("#self.", ".") }.uniq

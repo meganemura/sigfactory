@@ -127,14 +127,18 @@ module Sigfactory
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
     # @rbs pages: Hash[String, Array[String]] -- the controllers and mailers that render each class of pages which several share
     # @rbs library: ^(String) -> bool -- whether a library defines the class, which the app may open too
-    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool) -> [Array[Loss], Integer, Array[Loss]]
-    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {}, library: ->(_) { false })
+    # @rbs unread: Set[String] -- the files of the app that no check read, before the change or after it
+    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool, ?unread: Set[String]) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {}, library: ->(_) { false }, unread: Set.new)
       old = held([before.generated + before.written])
       hand = held([after.written], after.generated)
       # A line that a person wrote is the type of its place, and sigfactory
       # leaves that place out of its own files.
       new = held([after.generated, after.written])
       places = places(after.texts)
+      # What has no signature now lost a type only where its code stands in a
+      # file that gave it one.
+      read = unread.empty? ? places : places(after.texts.reject { |path, _| unread.include?(path) })
       losses = [] #: Array[Loss]
       accepted = 0
 
@@ -142,14 +146,14 @@ module Sigfactory
         next false unless typed?(type)
 
         owner, name = key
-        now = declared(new, owner, name) or next (untyped || Set.new).include?(key) || still?(new, owner, name, places)
+        now = declared(new, owner, name) or next (untyped || Set.new).include?(key) || still?(new, owner, name, read)
         OpenType.untyped?(now)
       end
       lost = old.methods.filter_map do |key, was|
         # A def that the code still has and no signature names, as in a file
         # that the change takes out of the check, has no type either.
         now = new.methods[key]
-        next if now.nil? && !places.defs.key?(key)
+        next if now.nil? && !read.defs.key?(key)
 
         slots = now ? slots(was, now) : typed(was)
         [key, slots] unless slots.empty?
@@ -179,7 +183,7 @@ module Sigfactory
         from = beside(owner, places)
         # The copy of a method that is gone went with it, and what has its
         # name now is another method, as one in a controller's `helper do`.
-        next if from && originals(owner, from, name, old, pages).any? { old.methods.key?(_1) } && originals(owner, from, name, new, pages).none? { new.methods.key?(_1) || places.defs.key?(_1) }
+        next if from && originals(owner, from, name, old, pages).any? { old.methods.key?(_1) } && originals(owner, from, name, new, pages).none? { new.methods.key?(_1) || read.defs.key?(_1) }
 
         said = slots.reject { |slot, _| again?(key, slot, from, seen) }
         next if said.empty?
