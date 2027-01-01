@@ -92,6 +92,8 @@ class DelegateParametersTest < Minitest::Test
       [File.read(File.join(dir, "sig/sigfactory/desk_mailer/helper_methods.rbs")), views].each do |text|
         assert_equal HELPERS, HELPERS.keys.to_h { |name| [name, text[/def #{Regexp.escape(name)}: (\([^{]*\)) \?\{/, 1]] }
       end
+      assert_match(/def open\?: .* -> bool$/, views)
+      %w[tone plain mark].each { |name| assert_match(/def #{name}: .* -> untyped$/, views) }
       rows = JSON.parse(File.read(File.join(dir, ".sigfactory/results.json"))).fetch("parameters").select { _1["owner"] == "::Order" }
       assert_empty rows.map { _1.values_at("method", "parameter") }.tally.select { _2 > 1 }
       kept = LINES.select { _2.start_with?("(*") }.keys
