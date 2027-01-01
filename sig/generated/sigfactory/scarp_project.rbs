@@ -305,6 +305,20 @@ module Sigfactory
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
 
+    # A guard can select an overload on an untyped argument without
+    # choosing the successful result. Keep a factory's own model only
+    # when every overload creates that model and every other exit raises.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    # : (Hash[String, untyped], Array[Results::Result], Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_creation_exits: (Hash[String, untyped], Array[Results::Result], Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def creation_exits: (untyped) -> Array[untyped]
+
     # An independent terminal literal survives an earlier overload choice, and
     # so do the literals of one class that every branch at the end gives.
     # @rbs file: Hash[String, untyped]

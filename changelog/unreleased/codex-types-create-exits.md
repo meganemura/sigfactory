@@ -1,0 +1,1 @@
+- Keep the model type of a factory that either raises or returns a single `create!` result when every overload returns that model.

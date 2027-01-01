@@ -7,6 +7,47 @@
   # gave each checked def body, each return value, and each write to an
   # instance variable, from Steep and from scarp alike.
   class ProjectResultsTest < Minitest::Test
+    def test_scarp_creation_after_an_untyped_guard
+      skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported?
+      Dir.mktmpdir do |dir|
+        Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n")
+        path = "app/till.rb"
+        Probe.write(dir, path, <<~RUBY)
+          class Till
+            class << self
+              def open(value)
+                if Array(value).empty?
+                  raise ArgumentError
+                else
+                  create!(name: value)
+                end
+              rescue TypeError
+                raise ArgumentError
+              end
+            end
+          end
+        RUBY
+        Probe.write(dir, "sig/till.rbs", <<~RBS)
+          class Till
+            interface _Unsaved
+            end
+            def self.open: (untyped) -> untyped
+            def self.create!: (name: String) -> (::Till & ::Till::_Unsaved)
+          end
+        RBS
+        project = Sigfactory::ScarpProject.new(dir)
+        project.exact_joins(true)
+        project.raise_ends([[path, 5, 8]].to_set)
+        assert_equal ["untyped"], project.results.map(&:body)
+        project.raise_ends([[path, 5, 8], [path, 10, 6]].to_set)
+        assert_equal ["(::Till & ::Till::_Unsaved)"], project.results.map(&:body)
+        rbs = File.join(dir, "sig/till.rbs")
+        File.write(rbs, File.read(rbs).sub("\nend", "\n                   | (name: Integer) -> Integer\nend"))
+        project.reread
+        assert_equal ["untyped"], project.results.map(&:body)
+      end
+    end
+
     def test_scarp_filters_each_request_in_file_order
       skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported?
       Dir.mktmpdir do |dir|
