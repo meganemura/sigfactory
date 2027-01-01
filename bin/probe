@@ -494,24 +494,24 @@ module ProbeTool
 
   # A successful alternative settles a union even if another member needs
   # an unobserved binding. An empty collection needs no element binding.
-  def match_value(type, value, writer, &check)
+  def match_value(type, value, &check)
     case type
     when RBS::Types::Union
-      match_any(type.types, value, writer, &check)
+      match_any(type.types, value, &check)
     when RBS::Types::Optional
-      value.nil? || match_value(type.type, value, writer, &check)
+      nil.equal?(value) || match_value(type.type, value, &check)
     when RBS::Types::Variable
-      GIVEN.equal?(value) if writer && type.name == :Value
+      nil
     else
       return check.call(value, type) if type.free_variables.empty?
       if type.is_a?(RBS::Types::ClassInstance)
         case type.name.to_s.delete_prefix("::")
         when "Array"
-          return match_all(value) { |item| match_value(type.args.first, item, writer, &check) } if Array === value
+          return match_all(value) { |item| match_value(type.args.first, item, &check) } if Array === value
         when "Hash"
           if Hash === value
             return match_all(value) do |key, item|
-              match_all([[key, type.args.first], [item, type.args.last]]) { |v, t| match_value(t, v, writer, &check) }
+              match_all([[key, type.args.first], [item, type.args.last]]) { |v, t| match_value(t, v, &check) }
             end
           end
         end
@@ -533,10 +533,10 @@ module ProbeTool
     true unless unknown
   end
 
-  def match_any(types, value, writer, &check)
+  def match_any(types, value, &check)
     unknown = false
     types.each do |type|
-      result = match_value(type, value, writer, &check)
+      result = match_value(type, value, &check)
       return true if result
       unknown = true if result.nil?
     end
@@ -544,7 +544,13 @@ module ProbeTool
   end
 
   def judge(types, target, value, printed: nil, &check)
-    holds = match_any(types, value, writer_result?(target), &check)
+    if writer_result?(target)
+      # RBS compares a literal with ==, which also accepts 1.0 for 1.
+      given = RBS::Parser.parse_type("#{GIVEN} & ::Integer")
+      binding = RBS::Substitution.build([:Value], [given])
+      types = types.map { |type| type.sub(binding) }
+    end
+    holds = match_any(types, value, &check)
     shown = value.inspect[0, 60]
     return emit("unknown", type: printed, value: shown, detail: "no binding for the type variable") if holds.nil?
 
