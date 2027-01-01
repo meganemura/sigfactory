@@ -83,6 +83,20 @@ module Sigfactory
       :recorded #: Set[key]
     )
 
+    # What a place is asked against: the lost slots of the methods and the lost
+    # variables, the places with a line that this change writes by hand, the
+    # signatures and the texts, and what the facts say of models and pages.
+    Seen = Data.define(
+      :lost, #: Hash[key, Array[[String?, untyped]]]
+      :gone, #: Hash[key, untyped]
+      :fresh, #: Set[key]
+      :old, #: Held
+      :new, #: Held
+      :places, #: Places
+      :generated, #: Hash[String, Array[String]]
+      :pages #: Hash[String, Array[String]]
+    )
+
     # A record answers the readers of this interface as its class's own.
     RECORD = "::_Record" #: String
 
@@ -112,8 +126,9 @@ module Sigfactory
     # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where it decided none
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
     # @rbs pages: Hash[String, Array[String]] -- the controllers and mailers that render each class of pages which several share
-    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]]) -> [Array[Loss], Integer, Array[Loss]]
-    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {})
+    # @rbs library: ^(String) -> bool -- whether a library defines the class, which the app may open too
+    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]], ?library: ^(String) -> bool) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {}, library: ->(_) { false })
       old = held([before.generated + before.written])
       hand = held([after.written], after.generated)
       # A line that a person wrote is the type of its place, and sigfactory
@@ -130,12 +145,22 @@ module Sigfactory
         now = declared(new, owner, name) or next (untyped || Set.new).include?(key) || still?(new, owner, name, places)
         OpenType.untyped?(now)
       end
+      lost = old.methods.filter_map do |key, was|
+        # A def that the code still has and no signature names, as in a file
+        # that the change takes out of the check, has no type either.
+        now = new.methods[key]
+        next if now.nil? && !places.defs.key?(key)
+
+        slots = now ? slots(was, now) : typed(was)
+        [key, slots] unless slots.empty?
+      end.to_h
+      seen = Seen.new(lost:, gone:, fresh: fresh(held([before.written], before.generated), hand), old:, new:, places:, generated:, pages:)
       gone.each do |key, type|
         if hand.variables.key?(key)
           accepted += 1
         elsif (shown = page(key[0], pages))
           # A page's variable is that of the controllers that render it.
-          next if shown.any? { |owner| above(old, owner).any? { gone.key?([_1, key[1]]) && !_1.start_with?(OWN) } }
+          next if shown.any? { |owner| above(old, owner).any? { !_1.start_with?(OWN) && (gone.key?([_1, key[1]]) || seen.fresh.include?([_1, key[1]])) } }
 
           losses << Loss.new(owner: key[0], name: nil, slot: key[1], type: type.to_s, path: nil, line: nil, repair: nil)
         else
@@ -144,11 +169,6 @@ module Sigfactory
         end
       end
 
-      lost = old.methods.filter_map do |key, was|
-        now = new.methods[key] or next
-        slots = slots(was, now)
-        [key, slots] unless slots.empty?
-      end.to_h
       libraries = [] #: Array[Loss]
       lost.each do |key, slots|
         owner, name = key
@@ -157,17 +177,33 @@ module Sigfactory
           next
         end
         from = beside(owner, places)
-        said = slots.reject { |slot, _| again?(key, slot, from, lost, gone, old, new, places, generated, pages) }
+        said = slots.reject { |slot, _| again?(key, slot, from, seen) }
         next if said.empty?
 
-        place = places.defs[key] || places.spelled[key] || places.classes[owner] || places.classes[from.to_s] #: place?
-        repair = from ? nil : repaired(old.methods.fetch(key), new.methods.fetch(key), said)
+        # A class of a library that the app opens gives a place to the
+        # methods that the app's code names there, and to no other.
+        opened = places.classes[owner] || places.classes[from.to_s] unless library.call(from || owner)
+        place = places.defs[key] || places.spelled[key] || opened #: place?
+        was = old.methods.fetch(key)
+        repair = from ? nil : repaired(was, new.methods.fetch(key, was), said)
         found = said.map { |slot, type| Loss.new(owner:, name:, slot:, type: type.to_s, path: place&.first, line: place&.last, repair:) }
-        (place || from ? losses : libraries).concat(found)
+        (place || owner.start_with?(OWN) ? losses : libraries).concat(found)
       end
       [losses, libraries].each { |list| list.sort_by! { [_1.path.to_s, _1.line || 0, _1.owner, _1.name.to_s, _1.slot.to_s] } }
       [losses, accepted, libraries]
     end
+
+    # The places whose line by hand is new in this change, or says another
+    # thing than before.
+    # @rbs before: Held
+    # @rbs after: Held
+    #: (Held, Held) -> Set[key]
+    def self.fresh(before, after)
+      said = ->(member) { member && overloads(member).map { _1.method_type.to_s } }
+      after.methods.reject { |key, member| said.call(before.methods[key]) == said.call(member) }.keys.to_set +
+        after.variables.reject { |key, type| before.variables[key].to_s == type.to_s }.keys
+    end
+    private_class_method :fresh
 
     # The type that a class or one above it declares for a variable.
     # @rbs held: Held
@@ -191,44 +227,73 @@ module Sigfactory
     end
     private_class_method :still?
 
-    # Whether the slot repeats another lost one, which is listed or accepted
-    # itself. Each way names the place that it repeats, by its class and its
-    # slot: two places that only share a name say nothing of each other.
+    # Whether the slot repeats another place, which is listed or accepted
+    # itself, or has a line by hand that this change writes: such a line
+    # speaks for the copies too. Each way names the place that it repeats, by
+    # its class and its slot: two places that only share a name say nothing
+    # of each other.
     # @rbs key: key
     # @rbs slot: String?
     # @rbs from: String?
-    # @rbs lost: Hash[key, Array[[String?, untyped]]]
-    # @rbs gone: Hash[key, untyped]
-    # @rbs old: Held
-    # @rbs new: Held
-    # @rbs places: Places
-    # @rbs generated: Hash[String, Array[String]]
-    # @rbs pages: Hash[String, Array[String]]
-    #: (key, String?, String?, Hash[key, Array[[String?, untyped]]], Hash[key, untyped], Held, Held, Places, Hash[String, Array[String]], Hash[String, Array[String]]) -> bool
-    def self.again?(key, slot, from, lost, gone, old, new, places, generated, pages)
+    # @rbs seen: Seen
+    #: (key, String?, String?, Seen) -> bool
+    def self.again?(key, slot, from, seen)
       owner, name = key
-      also = ->(other, at) { lost.fetch(other, []).any? { _1.first == at } }
+      old, places = seen.old, seen.places
+      also = ->(other, at) { seen.fresh.include?(other) || seen.lost.fetch(other, []).any? { _1.first == at } }
       # Another name for the same method, on both sides.
       target = old.aliases[key]
-      return true if target && new.aliases[key] == target && also.call([owner, target], slot)
-      # The reader that Ruby makes for a variable.
-      return true if slot.nil? && places.readers.include?(key) && !places.defs.key?(key) && gone.key?([owner, name.start_with?("self.") ? "self.@#{name.delete_prefix("self.")}" : "@#{name}"])
+      return true if target && seen.new.aliases[key] == target && also.call([owner, target], slot)
 
-      origins = from ? originals(owner, from, name, old, pages) : [] #: Array[key]
+      # The reader that Ruby makes for a variable.
+      variable = [owner, name.start_with?("self.") ? "self.@#{name.delete_prefix("self.")}" : "@#{name}"] #: key
+      return true if slot.nil? && places.readers.include?(key) && !places.defs.key?(key) && (seen.gone.key?(variable) || seen.fresh.include?(variable))
+
+      origins = from ? originals(owner, from, name, old, seen.pages) : [] #: Array[key]
       # A record's interface also holds what its class takes from a module.
       above(old, owner).drop(1).each { origins << [_1, name] } if old.recorded.include?(key) && !written?(key, places)
+      # The class of CurrentAttributes answers what its one object does.
+      current = name.start_with?("self.") && !places.defs.key?(key) && above(old, owner).include?("::ActiveSupport::CurrentAttributes")
+      above(old, owner).each { origins << [_1, name.delete_prefix("self.")] } if current
       return true if origins.any? { also.call(_1, slot) }
       return false if [key, *origins].any? { written?(_1, places) }
 
-      # What Rails makes of a column or an association: `note_was`, `note=`,
-      # and `where(note:)` for the reader `note`.
-      model = from || owner
-      names = generated.fetch(model, [])
-      names += old.aliases.filter_map { |(one, other), called| other if one == model && names.include?(called) }
-      column = names.include?(name) ? nil : names.find { |one| MADE.any? { |form| form.sub("%s", one) == name } }
-      [column, (slot if names.include?(slot))].compact.any? { |one| also.call([model, old.aliases.fetch([model, one], one)], nil) }
+      column?(key, slot, from || owner, seen, also)
     end
     private_class_method :again?
+
+    # Whether the slot is one that Rails makes of a column or an association,
+    # as `note_was`, `note=`, and `where(note:)` are for `note`, and another
+    # place speaks for it: the reader, or, where the reader kept its type,
+    # the first of these methods that lost one.
+    # @rbs key: key
+    # @rbs slot: String?
+    # @rbs model: String
+    # @rbs seen: Seen
+    # @rbs also: ^(key, String?) -> bool
+    #: (key, String?, String, Seen, ^(key, String?) -> bool) -> bool
+    def self.column?(key, slot, model, seen, also)
+      old = seen.old
+      names = seen.generated.fetch(model, [])
+      names += old.aliases.filter_map { |(one, other), called| other if one == model && names.include?(called) }
+      if names.include?(key[1])
+        # A model below another one in its table has the same columns.
+        return above(old, model).drop(1).any? { |one| seen.generated.fetch(one, []).include?(key[1]) && also.call([one, key[1]], slot) }
+      end
+
+      made = names.find { |one| MADE.any? { |form| form.sub("%s", one) == key[1] } }
+      [made, (slot if names.include?(slot))].compact.any? do |one|
+        column = old.aliases.fetch([model, one], one)
+        next true if also.call([model, column], nil)
+
+        methods = MADE.map { |form| [model, form.sub("%s", column)] } #: Array[key]
+        next true if methods.any? { seen.fresh.include?(_1) }
+
+        first = methods.find { seen.lost.key?(_1) && !written?(_1, seen.places) }
+        first && (first != key || seen.lost.fetch(first).first&.first != slot)
+      end
+    end
+    private_class_method :column?
 
     # The methods that a copy beside a class may repeat.
     # @rbs owner: String
@@ -372,6 +437,18 @@ module Sigfactory
       lost
     end
     private_class_method :slots
+
+    # Each slot of a method that has a type in every overload.
+    # @rbs member: untyped
+    #: (untyped) -> Array[[String?, untyped]]
+    def self.typed(member)
+      functions = functions(member)
+      return [] if functions.empty?
+
+      slots = functions.map { |one| [[nil, one.return_type], *parameters(one).map { |at, name, type| [name || at, type] }] } #: Array[Array[[String?, untyped]]]
+      slots.flatten(1).group_by(&:first).filter_map { |slot, all| [slot, joined(all.map(&:last))] if all.all? { typed?(_1.last) } }
+    end
+    private_class_method :typed
 
     # @rbs types: Array[untyped]
     #: (Array[untyped]) -> untyped

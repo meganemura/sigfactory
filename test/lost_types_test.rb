@@ -47,7 +47,9 @@ class LostTypesTest < Minitest::Test
   def test_what_lost_nothing
     typed = "class ::Desk\n  def title: (::String text) -> ::String\nend\n"
     # The method is gone, or has another name.
-    assert_empty lost(typed, "class ::Desk\nend\n").first
+    assert_empty lost(typed, "class ::Desk\nend\n", texts: { "lib/desk.rb" => "class Desk\nend\n" }).first
+    # A def that is still there and has no signature has no type.
+    assert_equal [["::Desk", "title", nil, "::String"], ["::Desk", "title", "text", "::String"]], lost(typed, "class ::Desk\nend\n").first
     assert_empty lost("class ::Desk\n  def label: () -> ::String\nend\n", "class ::Desk\n  def title: () -> untyped\nend\n").first
     # It had no value that a caller could use, or its type still names a list.
     %w[void bot top].each { |type| assert_empty lost(typed.sub("-> ::String", "-> #{type}"), typed.sub("-> ::String", "-> untyped")).first, type }
@@ -150,6 +152,40 @@ class LostTypesTest < Minitest::Test
     # A reader that reads no variable of its name.
     till = "class ::Till\n  @owner: ::String\n  def owner: () -> ::String\n  @title: ::String\n  def title: () -> ::String\nend\n"
     assert_equal [["::Till owner"], 2], found.call(till, "class Till\n  @owner: untyped\n  @title: untyped\nend\n")
+  end
+
+  # A new line gives the one place its type back, and sigfactory goes on
+  # writing the copies with none.
+  def test_a_new_line_by_hand_speaks_for_the_copies
+    texts = { "app/models/order.rb" => "class Order\n  def self.open = 1\nend\n", "app/models/current.rb" => "class Current\n  def greeting = 1\nend\n" }
+    found = lambda do |was, now, before, after|
+      LostTypes.between(before: side(texts, was, before), after: side(texts, now, after), generated: { "::Order" => ["note"], "::Gift" => ["note"] }).first.map { [_1.owner, _1.name, _1.slot].compact.join(" ") }
+    end
+    reader = "  def note: () -> ::String\n"
+    was = "class ::Order\n#{reader}  def note_was: () -> ::String\n  def note=: (::String) -> ::String\n  def update: (?note: ::String) -> bool\nend\nclass ::Gift < ::Order\n#{reader}  def note_was: () -> ::String\nend\n"
+    now = was.gsub("::String", "untyped")
+    assert_equal ["::Order note"], found.call(was, now, "", "")
+    own = now.sub("  def note: () -> untyped\n", "")
+    ["::String", "untyped"].each { |type| assert_empty found.call(was, own, "", "class Order\n  def note: () -> #{type}\nend\n") }
+    # The line was there before and says nothing of this change, so the first
+    # of these methods stands for them all, until a line names one.
+    hand = "class Order\n  def note: () -> ::String\nend\n"
+    assert_equal ["::Order note="], found.call(was.sub(reader, ""), own, hand, hand) - ["::Gift note"]
+    assert_empty found.call(was.sub(reader, ""), own, hand, hand.sub("end", "  def note=: (untyped) -> untyped\nend")) - ["::Gift note"]
+
+    relation = "class ::Order::ActiveRecord_Relation\n  def open: () -> ::String\nend\n"
+    assert_empty found.call("class ::Order\n  def self.open: () -> ::String\nend\n#{relation}", relation.sub("::String", "untyped"), "", "class Order\n  def self.open: () -> ::String\nend\n")
+    current = "class ::Current < ::ActiveSupport::CurrentAttributes\n  def greeting: () -> ::String\n  def self.greeting: () -> ::String\nend\n"
+    assert_equal ["::Current greeting"], found.call(current, current.gsub("::String", "untyped"), "", "")
+    assert_empty found.call(current, current.gsub("::String", "untyped"), "", "class Current\n  def greeting: () -> untyped\nend\n")
+  end
+
+  # The app's own methods on a class of a library are places of the app.
+  def test_a_library_class_that_the_app_opens
+    texts = { "config/initializers/zone.rb" => "class Zone\n  def shop_label = 1\nend\n" }
+    before = "class ::Zone\n  def parse: () -> ::String\n  def shop_label: () -> ::String\nend\n"
+    losses, _, libraries = LostTypes.between(before: side(texts, before), after: side(texts, before.gsub("::String", "untyped")), library: ->(name) { name == "::Zone" })
+    assert_equal [["shop_label"], ["parse"]], [losses, libraries].map { |list| list.map(&:name) }
   end
 
   def test_another_name_of_a_method
@@ -313,6 +349,15 @@ class LostTypesTest < Minitest::Test
     end
   end
 
+  def test_a_file_that_the_change_takes_out_of_the_check
+    project("lib/store.rb" => "class Store\n  def read = Shelf.new.name\nend\n", "lib/shelf.rb" => "class Shelf\n  def name = \"shop\"\nend\n") do |root, write|
+      write.call("Steepfile", "target :lib do\n  check \"lib\"\n  ignore \"lib/shelf.rb\"\n  signature \"sig\"\nend\n")
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 1, code, out + err
+      assert_includes out, "lib/shelf.rb:2: the result of Shelf#name was `String` and is untyped"
+    end
+  end
+
   def test_untyped_by_hand_is_accepted
     project("lib/store.rb" => "require \"json\"\nclass Store\n  def read = \"shop\"\nend\n") do |root, write|
       write.call("lib/store.rb", "require \"json\"\nclass Store\n  def read = JSON.parse(\"{}\")\nend\n")
@@ -376,6 +421,11 @@ class LostTypesTest < Minitest::Test
       File.write(order, File.read(order).sub(/^class Order.*\n/) { "#{_1}  def note_label = note&.strip\n\n" })
       tally = File.join(dir, "app/services/tally.rb")
       File.write(tally, "class Tally\n  def size = [1, 2].size\nend\n")
+      # The app opens a class of a library, and only the change stops to call
+      # a method of it.
+      File.write(File.join(dir, "config/initializers/zone.rb"), "class ActiveSupport::TimeZone\n  def shop_label = \"shop\"\nend\n")
+      clock = File.join(dir, "app/services/clock.rb")
+      File.write(clock, "class Clock\n  def at(text) = Time.zone.parse(text)\nend\n")
       code, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, code, err
       git(dir, "init", "-q")
@@ -387,8 +437,10 @@ class LostTypesTest < Minitest::Test
         File.write(path, File.read(path).sub(/^class .*\n/) { "#{_1}  serialize :#{column}, coder: JSON\n" })
       end
       File.write(File.join(dir, "sig/open.rbs"), "class Order\n  def note: () -> untyped\nend\n")
+      File.write(clock, "class Clock\n  def at(text) = text\nend\n")
       code, out, err = Shop.sigfactory(dir, "rbs", "--since", "HEAD")
       assert_equal 1, code, out + err
+      refute_includes out, "TimeZone"
       assert_includes out, "- app/services/tally.rb:2: the result of Tally#size was `Integer` and is untyped\n"
       assert_match(/app\/models\/customer.rb:\d+: the result of Customer#email was `String\??` and is untyped/, out)
       # The line by hand accepts the column with what Rails makes of it and

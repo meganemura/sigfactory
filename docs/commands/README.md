@@ -180,9 +180,10 @@ sigfactory cannot see it, there are two ways on.
   so a line that the code may break is a new leak and still exits 1.
 - Write the signature with `untyped` in a file under `sig/`, with a comment
   that says why. The run passes, and prints how many such places there are.
-  The line accepts that one place, with what Rails makes of a column and the
-  copies that sigfactory writes of a method, as on a model's relations. Another
-  method that only reads the value is a place of its own.
+
+A new line, typed or `untyped`, speaks for its one place, with what Rails makes
+of a column and the copies that sigfactory writes of a method, as on a model's
+relations. Another method that only reads the value is a place of its own.
 
 Some changes look like a loss and are none. A method that is gone, has
 another name or moved to another class is not compared, and neither is a
@@ -190,8 +191,9 @@ place that had no type before. A type that became wider, such as
 `Array[String]` that is now `Array[untyped]`, or a class that is now an
 interface, is in the diff and does not fail the run. `void` gives no value to
 a caller, so losing it does not count. Code under `test/`, `spec/`, `features/`
-and `db/` is not compared, and neither is a method that the signatures no longer
-name, as one whose `def` now stands under a condition.
+and `db/` is not compared. A method whose `def` is still there does count where
+sigfactory writes no signature for it any more, as in a file that the change
+takes out of the check.
 
 sigfactory reads the methods of a library only where the code names them, so
 such a type can go with the last call. The run says how many went and fails

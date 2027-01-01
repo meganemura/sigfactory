@@ -155,13 +155,14 @@ module Sigfactory
     # it is shown and fails nothing. Beside an edit of the code nothing says
     # which of the two took a type, and a run that guessed would hide a loss.
     # @rbs change: Change
+    # @rbs declared: Declarations
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs signatures: Array[String]
     # @rbs rows: Array[PatchedSignatures::Row]
     # @rbs decisions: Results::Decisions
-    # : (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
-    def losses_since: (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    # : (Change, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    def losses_since: (Change, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
 
     # Why each place has no type now.
     # @rbs facts: Facts

@@ -458,7 +458,7 @@ module Sigfactory
       rows = rows.reject { _1.path.start_with?(*NO_APP_CODE) }
       if rows.empty?
         @err.puts "sigfactory: no generated method signatures to show since #{ref}"
-        lost = losses_since(change, facts, texts, signatures, rows, decisions)
+        lost = losses_since(change, declared, facts, texts, signatures, rows, decisions)
         status = leaks_since(change, facts, texts)
         return status.zero? && lost ? 1 : status
       end
@@ -477,7 +477,7 @@ module Sigfactory
       findings.each { @out.puts "", _1 }
       rest = unknown.size - findings.size
       @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
-      lost = losses_since(change, facts, texts, signatures, rows, decisions)
+      lost = losses_since(change, declared, facts, texts, signatures, rows, decisions)
       status = leaks_since(change, facts, texts)
       status.zero? && (lost || !findings.empty?) ? 1 : status
     rescue Change::Unknown => e
@@ -497,20 +497,24 @@ module Sigfactory
     # it is shown and fails nothing. Beside an edit of the code nothing says
     # which of the two took a type, and a run that guessed would hide a loss.
     # @rbs change: Change
+    # @rbs declared: Declarations
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs signatures: Array[String]
     # @rbs rows: Array[PatchedSignatures::Row]
     # @rbs decisions: Results::Decisions
-    #: (Change, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
-    def losses_since(change, facts, texts, signatures, rows, decisions)
-      own = texts.reject { |path, _| path.start_with?(*NO_APP_CODE) }
+    #: (Change, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    def losses_since(change, declared, facts, texts, signatures, rows, decisions)
+      # A file that the change takes out of the check is the app's still.
+      own = @workspace.code_texts.first.merge(texts).reject { |path, _| path.start_with?(*NO_APP_CODE) }
       generated = Signatures.table_names(facts.models)
       pages = facts.templates.to_h { [Templates.view_class(_1.owners, facts.views), _1.owners.map { |owner| "::#{owner.delete_prefix("::")}" }] }
       untyped = facts.infer_types ? decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } : nil #: Set[[String, String]]?
+      outside = ((facts.outside || []).map { _1.namespace.name } + facts.patches.map(&:name)).to_set
+      library = ->(owner) { declared.library?(owner.delete_prefix("::")) || outside.include?(owner.delete_prefix("::")) } #: ^(String) -> bool
       before = LostTypes::Side.new(texts: change.ruby_before(own), generated: change.signatures, written: change.handwritten(@workspace.root))
       after = LostTypes::Side.new(texts: own, generated: signatures, written: signature_texts.values)
-      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:, pages:)
+      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:, pages:, library:)
       @err.puts "sigfactory: #{count(accepted, "place")} lost the type and #{accepted == 1 ? "is" : "are"} written untyped under sig/" if accepted.positive?
       unless libraries.empty?
         named = libraries.map { "#{_1.owner.delete_prefix("::")}##{_1.name}".sub("#self.", ".") }.uniq
@@ -543,7 +547,7 @@ module Sigfactory
       lines = LostTypes.signature(losses, [before, after])
       @out.puts "", "Give the value a type where it is made. Where that cannot be done, write the type in a file under sig/, and sigfactory holds the code to it:", "", "```rbs", lines, "```" if lines
       bare = losses.count { _1.repair.nil? }
-      @err.puts "sigfactory: #{count(bare, "lost type")} names what sigfactory alone writes, so no line is suggested for it" if bare.positive?
+      @err.puts "sigfactory: no line is suggested for #{count(bare, "lost type")} on a name that sigfactory alone writes" if bare.positive?
       @err.puts "sigfactory: #{count(losses.size, "place")} lost the type; to accept one, write its signature with untyped under sig/"
       true
     end
