@@ -34,14 +34,9 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS = %w[Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
 
-    # Action View's tag builder makes an element of any name, and so does the
-    # XML builder, which inherits from BasicObject. Jbuilder makes a key.
-    BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Builder::XmlMarkup Jbuilder JbuilderTemplate].freeze #: Array[String]
-
-    # The XML builder writes any name as a tag, and only such a one is XML: a
-    # misspelled `xml.instuct!` or `xml.title = 1` stays refused.
-    XML = "Builder::XmlMarkup" #: String
-    TAG = /\A[A-Za-z_]\w*\z/ #: Regexp
+    # Action View's tag builder makes an element of any name, and Jbuilder a
+    # key.
+    BUILDERS = %w[ActionView::Helpers::TagHelper::TagBuilder Jbuilder JbuilderTemplate].freeze #: Array[String]
 
     # ruby-vips runs the operation of the name, on the class and on its
     # images: `Vips::Image.black(8, 8)`.
@@ -170,7 +165,7 @@ module Sigfactory
     #: (String, String) -> bool
     def any?(member, name)
       sides(member).any? do |owner, singleton|
-        takes?(owner, name, singleton) || OPERATED.include?(owner) || (singleton && states?(owner, name)) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
+        takes?(owner, singleton) || OPERATED.include?(owner) || (singleton && states?(owner, name)) || (!singleton && ((name.end_with?("=") && SETTINGS.include?(owner)) || (name.end_with?("?") && INQUIRERS.include?(owner)) || (SESSION.include?(name) && integration?(owner))))
       end
     end
 
@@ -234,17 +229,13 @@ module Sigfactory
       side.supers.any? { has?(_1, method, singleton, seen) } || (singleton ? side.extends : side.includes).any? { has?(_1, method, false, seen) }
     end
 
-    # Whether the class or one of its ancestors takes any name. The XML builder
-    # takes the names of tags alone, and a class below it may take others in a
-    # method_missing of its own.
+    # Whether the class or one of its ancestors takes any name.
     # @rbs name: String
-    # @rbs method: String
     # @rbs singleton: bool
     # @rbs seen: Array[[String, bool]]
-    #: (String, String, bool, ?Array[[String, bool]]) -> bool
-    def takes?(name, method, singleton, seen = [])
+    #: (String, bool, ?Array[[String, bool]]) -> bool
+    def takes?(name, singleton, seen = [])
       return false if seen.include?([name, singleton])
-      return TAG.match?(method) if !singleton && name == XML
       return true if !singleton && (DELEGATORS.include?(name) || BUILDERS.include?(name))
 
       side = side(name) or return false
@@ -253,9 +244,9 @@ module Sigfactory
       here = [name, singleton] #: [String, bool]
       seen += [here]
       return true if singleton ? side.singleton : side.instance
-      return true if side.supers.any? { takes?(_1, method, singleton, seen) }
+      return true if side.supers.any? { takes?(_1, singleton, seen) }
 
-      (singleton ? side.extends : side.includes).any? { takes?(_1, method, false, seen) }
+      (singleton ? side.extends : side.includes).any? { takes?(_1, false, seen) }
     end
 
     # @rbs name: String

@@ -1,5 +1,4 @@
-- `sigfactory check` no longer refuses right code of these forms. A misspelled name is still refused, but for a tag of an XML builder, which may have any name.
-  - A tag of any name on `Builder::XmlMarkup`, as `xml.feed(id: 1)`.
+- `sigfactory check` no longer refuses right code of these forms. A misspelled name is still refused.
   - `CSV.open` with a path, a mode, and options of CSV's that the code writes out.
   - `Limits` beside `Limits = Struct.new("Limits", :low)` in a `class << self`, since the text names `Struct::Limits`.
   - `$?` behind `Timeout.timeout(5) { Process.wait(pid) }`.
