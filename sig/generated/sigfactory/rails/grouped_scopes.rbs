@@ -41,6 +41,15 @@ module Sigfactory
     # : (Symbol, Array[Prism::Node]) -> bool
     def self.group_appended?: (Symbol, Array[Prism::Node]) -> bool
 
+    # Mutating an alias changes the original hash as well. A dup has
+    # its own keys, so only connect direct local assignments.
+    # : (Symbol, Array[Prism::Node]) -> Set[Symbol]
+    def self.local_aliases: (Symbol, Array[Prism::Node]) -> Set[Symbol]
+
+    # The value of a duplicate key comes from the block, not the hash.
+    # : (Prism::CallNode) -> bool
+    def self.combines_group?: (Prism::CallNode) -> bool
+
     # A merge into a proxy's cached scope affects the receiving association,
     # which need not belong to the model on the argument side of merge!.
     # Follow literal arrays and local aliases within this def only.

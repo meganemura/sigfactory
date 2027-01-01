@@ -38,6 +38,18 @@ class GroupedScopesTest < Minitest::Test
     assert runs(start + "h.delete(:other); " + finish)
   end
 
+  def test_hash_updates_with_a_conflict_block_or_an_explicit_reset
+    start = "def report; r = Order.all; h = {group: :status}; "
+    finish = "; r.merge!(h); r.count; end"
+    ["h.replace({})", "h.update(group: [])", "h.update({group: :status}, {group: []})",
+     "h.clear; n = h.size", "h.delete(:group); n = h.size"].each do |reset|
+      assert_nil runs(start + reset + finish), reset
+    end
+    assert runs(start + "h.update({group: []}, {group: :status})" + finish)
+    assert runs(start.sub(":status", "[]") + "h.update(group: []) { [:status] }" + finish)
+    assert runs(start + "h.update(group: []) { |key, old, new_value| old }" + finish)
+  end
+
   def test_a_single_local_assignment_names_the_affected_model
     models = %w[Customer Order].map { Struct.new(:name).new(_1) }
     affected = {}
@@ -62,6 +74,16 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "report.rb", Sigfactory::GroupedScopes.found({ "report.rb" => picked }, models)
     ambiguous = source.sub("rows =", "rows = Customer.all; rows =")
     assert_equal "report.rb", Sigfactory::GroupedScopes.found({ "report.rb" => ambiguous }, models)
+  end
+
+  def test_options_mutated_through_a_local_alias
+    start = "def report; h = {}; x = h; y = x; y.merge!(group: :status); "
+    assert_nil runs(start + "Order.all.count; end")
+    %w[h x y].each do |name|
+      assert runs(start + "r.merge!(#{name}); r.count; end"), name
+    end
+    assert_nil runs(start.sub("x = h", "x = h.dup") + "r.merge!(h); r.count; end")
+    assert runs(start.sub("h = {}", "h = Order.all") + "h.count; end")
   end
 
   def test_a_shallow_copy_shares_the_group_array

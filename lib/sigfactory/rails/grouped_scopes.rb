@@ -79,6 +79,40 @@ module Sigfactory
       end
     end
 
+    # Mutating an alias changes the original hash as well. A dup has
+    # its own keys, so only connect direct local assignments.
+    #: (Symbol, Array[Prism::Node]) -> Set[Symbol]
+    def self.local_aliases(name, nodes)
+      aliases = Set[name]
+      loop do
+        size = aliases.size
+        nodes.each do |node|
+          next unless node.is_a?(Prism::LocalVariableWriteNode)
+
+          source = node.value
+          next unless source.is_a?(Prism::LocalVariableReadNode)
+          next unless aliases.include?(node.name) || aliases.include?(source.name)
+
+          aliases << node.name << source.name
+        end
+        return aliases if size == aliases.size
+      end
+    end
+
+    # The value of a duplicate key comes from the block, not the hash.
+    #: (Prism::CallNode) -> bool
+    def self.combines_group?(call)
+      return false unless call.block && %i[merge merge! update].include?(call.name)
+
+      (call.arguments&.arguments || []).any? do |arg|
+        next true unless arg.is_a?(Prism::HashNode) || arg.is_a?(Prism::KeywordHashNode)
+
+        arg.elements.any? do |pair|
+          !pair.is_a?(Prism::AssocNode) || (pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group")
+        end
+      end
+    end
+
     # A merge into a proxy's cached scope affects the receiving association,
     # which need not belong to the model on the argument side of merge!.
     # Follow literal arrays and local aliases within this def only.
@@ -87,7 +121,8 @@ module Sigfactory
       case node
       when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
         return false if seen.include?(node.name)
-        return true if !list && node.is_a?(Prism::LocalVariableReadNode) && group_appended?(node.name, nodes)
+        aliases = local_aliases(node.name, nodes)
+        return true if !list && aliases.any? { group_appended?(_1, nodes) }
 
         nodes.any? do |write|
           case write
@@ -95,9 +130,10 @@ module Sigfactory
             write.name == node.name && picked?(write.value, nodes, names, methods, list, seen | [node.name])
           when Prism::CallNode
             receiver = write.receiver
-            next false unless !list && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == node.name
+            next false unless !list && receiver.is_a?(Prism::LocalVariableReadNode) && aliases.include?(receiver.name)
 
             args = write.arguments&.arguments || []
+            next true if combines_group?(write) && write.name != :merge
             if %i[[]= store].include?(write.name)
               key, value = args
               key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
@@ -149,6 +185,8 @@ module Sigfactory
           end
         elsif !list && %i[merge merge! update replace].include?(node.name)
           args = node.arguments&.arguments || []
+          return true if combines_group?(node)
+
           # In a literal hash merge without a block the last value wins.
           last = args.last
           if !node.block && node.receiver.is_a?(Prism::HashNode) && (last.is_a?(Prism::HashNode) || last.is_a?(Prism::KeywordHashNode))
@@ -225,6 +263,12 @@ module Sigfactory
       seen = Set.new #: Set[Prism::Node]
       loop do
         current = source
+        if current.is_a?(Prism::LocalVariableReadNode)
+          return false unless seen.add?(current)
+
+          source = source_of(current, nodes)
+          next
+        end
         break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! update replace compact freeze].include?(current.name)
 
         return false if current.block || !seen.add?(current)
@@ -252,6 +296,13 @@ module Sigfactory
         next false unless index && index.positive?
 
         reset = node.body.fetch(index - 1)
+        if index > 1 && reset.is_a?(Prism::LocalVariableWriteNode)
+          read = reset.value
+          if read.is_a?(Prism::CallNode) && read.name == :size && !read.arguments && !read.block &&
+             read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == options.name
+            reset = node.body.fetch(index - 2)
+          end
+        end
         next false unless reset.is_a?(Prism::CallNode) && !reset.block
 
         receiver = reset.receiver
@@ -259,6 +310,15 @@ module Sigfactory
 
         args = reset.arguments&.arguments || []
         next true if reset.name == :clear && args.empty?
+        last = args.last
+        if %i[replace update merge!].include?(reset.name) && (last.is_a?(Prism::HashNode) || last.is_a?(Prism::KeywordHashNode))
+          next true if reset.name == :replace && last.elements.empty?
+
+          pair = last.elements.last
+          next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group"
+
+          next pair.value.is_a?(Prism::ArrayNode) && pair.value.elements.empty?
+        end
 
         key, value = args
         next false unless key.is_a?(Prism::SymbolNode) && key.unescaped == "group"
