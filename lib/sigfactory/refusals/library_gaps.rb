@@ -45,6 +45,10 @@ module Sigfactory
   # `caller_locations(1, 1).first.path`: a place has no path only where no
   # Ruby code runs below it, and a def is called from some.
   #
+  # `CSV.open(path, "r", col_sep: "\t")`: the signatures of CSV have `read` and
+  # `foreach` and leave out `open`, which takes a path, a mode, and the same
+  # options.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -55,6 +59,16 @@ module Sigfactory
     PARAMETERS = /\AThe method parameter is incompatible with the declaration `\(\*untyped|\AMethod parameters are incompatible with declaration `\(\*untyped/ #: Regexp
 
     REFUSED = /\A(?:Unexpected positional argument\z|Cannot pass a value of type `|Cannot find compatible overloading of method `(?:open|(?:tc|ud)p_server_(?:sockets|loop))` )/ #: Regexp
+
+    OPENED = "Type `singleton(::CSV)` does not have method `open`" #: String
+
+    # The options of `CSV.open`: those of `CSV.new`, and those it hands on to
+    # `File.open`. Any other name raises.
+    CSV_OPTIONS = %w[
+      col_sep row_sep quote_char field_size_limit max_field_size converters unconverted_fields headers return_headers write_headers header_converters skip_blanks force_quotes
+      skip_lines liberal_parsing internal_encoding external_encoding encoding nil_value empty_value strip quote_empty write_converters write_nil_value write_empty_value
+      universal_newline invalid undef replace
+    ].freeze #: Array[String]
 
     # How many arguments the class takes to make a socket.
     SOCKETS = { "TCPServer" => 1..2, "TCPSocket" => 2..4, "UNIXServer" => 1..1, "UNIXSocket" => 1..1, "UDPSocket" => 0..1 }.freeze #: Hash[String, Range[Integer]]
@@ -107,9 +121,10 @@ module Sigfactory
     #: (Diagnostic) -> bool
     def known?(diagnostic)
       return true if KEY.match?(diagnostic.message)
-      return false unless [OPEN3, MAYBE, NUMBER, PARAMETERS, REFUSED].any? { _1.match?(diagnostic.message) }
+      return false unless diagnostic.message == OPENED || [OPEN3, MAYBE, NUMBER, PARAMETERS, REFUSED].any? { _1.match?(diagnostic.message) }
 
       program = @trees[diagnostic.path] ||= Trees.parse(@text.call(diagnostic.path) || "").value
+      return opens?(program, diagnostic) && !@defines.call("open", "CSV") if diagnostic.message == OPENED
       return last_required?(program, diagnostic) if PARAMETERS.match?(diagnostic.message)
       return true if REFUSED.match?(diagnostic.message) && socket?(program, diagnostic)
 
@@ -233,6 +248,38 @@ module Sigfactory
       way = down(program) { |node| node.is_a?(Prism::DefNode) && node.location.start_line <= diagnostic.line && (node.rparen_loc || node.name_loc).end_line >= diagnostic.line }
       made = way&.last
       made.is_a?(Prism::DefNode) && !(made.parameters&.posts || []).empty?
+    end
+
+    # Whether the call opens a CSV file in a form that the library takes: a
+    # path, a mode, and options that are all written out with names it knows.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    #: (Prism::Node, Diagnostic) -> bool
+    def opens?(program, diagnostic)
+      way = down(program) { |node| node.is_a?(Prism::CallNode) && node.name == :open && at?(node.message_loc, diagnostic) }
+      call = way&.last
+      return false unless call.is_a?(Prism::CallNode)
+
+      path, *rest = call.arguments&.arguments || [] #: Array[Prism::Node]
+      options = rest.pop if rest.last.is_a?(Prism::KeywordHashNode)
+      return false if path.nil? || ODD.include?(path.class) || path.is_a?(Prism::NilNode) || rest.size > 1 || rest.any? { ODD.include?(_1.class) }
+
+      options.nil? || options?(options)
+    end
+
+    # Whether each pair is an option of `CSV.open`, also in a hash that is
+    # written behind `**`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def options?(node)
+      return false unless node.is_a?(Prism::KeywordHashNode) || node.is_a?(Prism::HashNode)
+
+      node.elements.all? do |pair|
+        next options?(pair.value) if pair.is_a?(Prism::AssocSplatNode)
+
+        key = pair.key
+        key.is_a?(Prism::SymbolNode) && CSV_OPTIONS.include?(key.unescaped)
+      end
     end
 
     # Whether the call makes a socket of as many values as Ruby takes for one.

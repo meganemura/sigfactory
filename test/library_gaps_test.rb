@@ -35,6 +35,35 @@ class LibraryGapsTest < Minitest::Test
      "env = { \"A\" => \"1\" }\nenv = 1\n«Open3».capture2e(env, \"git\")\n", "def a(env) = «Open3».capture2e(env, \"git\")\n"].each { refute known?(_1, RUN), _1 }
   end
 
+  # Ruby is the measure: a form that is known opens the file, and one that
+  # raises keeps its refusal.
+  def test_a_csv_file_is_opened
+    require "csv"
+    whole = "Type `singleton(::CSV)` does not have method `open`"
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "a.csv")
+      File.write(path, "a\tb\n")
+      good = ["CSV.«open»(path, \"r\", col_sep: \"\\t\") { |csv| csv.shift }", "CSV.«open»(path)", "::CSV.«open»(path, \"rb\", **{ col_sep: \"\\t\", \"headers\": true })", "CSV.«open»(path, mode, encoding: \"UTF-8\", write_headers: true).shift"]
+      good += Sigfactory::LibraryGaps::CSV_OPTIONS.map { "CSV.«open»(path, \"r\", #{_1}: nil)" }
+      bad = ["CSV.«open»", "CSV.«open»(nil)", "CSV.«open»(path, \"r\", col_spe: 1)", "CSV.«open»(path, \"r\", **{ col_spe: 1 })", "CSV.«open»(path, \"r\", 0o644, 1)", "CSV.«open»(col_sep: \",\")"]
+      mode = "r"
+      bad.each do |text|
+        refute known?(text, whole), text
+        assert_raises(ArgumentError, TypeError, text) { binding.eval(text.delete("«»"), __FILE__, __LINE__) }
+      end
+      good.each do |text|
+        assert known?(text, whole), text
+        binding.eval(text.delete("«»"), __FILE__, __LINE__)
+      rescue ArgumentError, TypeError, NoMethodError => error
+        refute_match(/unknown keyword|wrong number|undefined method/, error.message, text) unless text.include?(": nil)") && !error.message.include?("unknown keyword")
+      end
+      assert_equal "r", mode
+    end
+    ["CSV.«open»(*paths)", "CSV.«open»(path, \"r\", **options)", "CSV.«open»(path, \"r\", key => 1)", "CSV.«opne»(path)"].each { refute known?(_1, whole), _1 }
+    refute known?("CSV.«open»(path)", whole, defines: true), "the app has an open of its own"
+    refute known?("File.«open»(path)", "Type `singleton(::Files)` does not have method `open`")
+  end
+
   def test_a_socket_is_made_of_a_host_and_a_port
     more = "Unexpected positional argument"
     ["TCPServer.new(\"127.0.0.1\", «80»)\n", "::TCPServer.new(host, «port»)\n", "TCPServer.new(host, «0») { |server| server }\n"].each { assert known?(_1, more), _1 }

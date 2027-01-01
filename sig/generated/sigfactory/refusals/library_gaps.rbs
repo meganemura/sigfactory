@@ -39,6 +39,10 @@ module Sigfactory
   # `caller_locations(1, 1).first.path`: a place has no path only where no
   # Ruby code runs below it, and a def is called from some.
   #
+  # `CSV.open(path, "r", col_sep: "\t")`: the signatures of CSV have `read` and
+  # `foreach` and leave out `open`, which takes a path, a mode, and the same
+  # options.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -51,6 +55,12 @@ module Sigfactory
     PARAMETERS: Regexp
 
     REFUSED: Regexp
+
+    OPENED: String
+
+    # The options of `CSV.open`: those of `CSV.new`, and those it hands on to
+    # `File.open`. Any other name raises.
+    CSV_OPTIONS: Array[String]
 
     # How many arguments the class takes to make a socket.
     SOCKETS: Hash[String, Range[Integer]]
@@ -157,6 +167,19 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     # : (Prism::Node, Diagnostic) -> bool
     def last_required?: (Prism::Node, Diagnostic) -> bool
+
+    # Whether the call opens a CSV file in a form that the library takes: a
+    # path, a mode, and options that are all written out with names it knows.
+    # @rbs program: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> bool
+    def opens?: (Prism::Node, Diagnostic) -> bool
+
+    # Whether each pair is an option of `CSV.open`, also in a hash that is
+    # written behind `**`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def options?: (Prism::Node?) -> bool
 
     # Whether the call makes a socket of as many values as Ruby takes for one.
     # @rbs program: Prism::Node
