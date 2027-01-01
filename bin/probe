@@ -556,18 +556,21 @@ module ProbeTool
     unknown = false
     returned = value.each do |*args|
       holds = match_value(element, args, &check)
-      if args.one? && !holds
+      if args.length == 1 && !holds
         single = match_value(element, args.first, &check)
         holds = single if single || holds == false
       end
       return false if holds == false
       unknown = true if holds.nil?
       limit -= 1
-      if limit.zero? && infinite
-        return true if !unknown && (result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom))
+      if limit.zero? && (infinite || size.nil?)
+        # RBS treats a truncated iteration as having no return value.
+        return nil unless result.free_variables.empty?
+        return false unless result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
+
+        return true unless unknown
         return nil
       end
-      return nil if limit.zero? && size.nil?
       nil
     end
     final = match_value(result, returned, &check)
