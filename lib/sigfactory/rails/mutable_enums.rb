@@ -241,8 +241,8 @@ module Sigfactory
 
     # Blocks can mutate locals from the surrounding class body. A method
     # starts a new local scope but can still refer to the same constant.
-    #: (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol]) -> bool
-    def self.default_changed?(part, constant, local = nil, constants = Set.new)
+    #: (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol], ?independent: Set[String]) -> bool
+    def self.default_changed?(part, constant, local = nil, constants = Set.new, independent: Set.new)
       nodes = part.compact_child_nodes
       nodes.each do |node|
         next if node.is_a?(Prism::DefNode)
@@ -255,7 +255,7 @@ module Sigfactory
       constants << constant if constant
       yielded = Set.new #: Set[Prism::Node]
       shared = ->(source) do
-        ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name && constants.include?(source.name)) ||
+        ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name && constants.include?(source.name) && !independent.include?(source.slice)) ||
           (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name)) || (!source.nil? && yielded.include?(source))
       end #: ^(Prism::Node?) -> bool
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::ConstantWriteNode) }
@@ -386,7 +386,26 @@ module Sigfactory
           next unless local || constant
 
           constants = Set.new #: Set[Symbol]
-          changed = if default_changed?(owner, constant, local, constants)
+          # An explicitly qualified constant can have the same name as
+          # the default without sharing its string. Require both literals.
+          independent = Set.new #: Set[String]
+          if value.is_a?(Prism::ConstantReadNode) && body.body.any? { _1.is_a?(Prism::ConstantWriteNode) && _1.name == constant && own_string?(_1.value) }
+            top = Trees.of(texts.fetch(file)).value.statements.body
+            top.each do |other|
+              next unless other.is_a?(Prism::ModuleNode) && other.constant_path.is_a?(Prism::ConstantReadNode)
+              next unless other.body.is_a?(Prism::StatementsNode) && other.body.body.one?
+
+              declaration = other.body.body.first
+              next unless declaration.is_a?(Prism::ConstantWriteNode) && declaration.name == constant && own_string?(declaration.value)
+
+              next if nodes.any? { _1.is_a?(Prism::ConstantPathWriteNode) && _1.target.name == constant }
+              next if texts.values.any? { _1.include?("const_set") || _1.include?("remove_const") }
+              next unless nodes.one? { _1.is_a?(Prism::ModuleNode) && _1.name == other.name }
+
+              independent << "#{other.name}::#{constant}"
+            end
+          end
+          changed = if default_changed?(owner, constant, local, constants, independent: independent)
             file
           else
             texts.each_key.find do |path|
@@ -398,12 +417,12 @@ module Sigfactory
                 # A different class can declare an unrelated default
                 # under the same short constant name.
                 other = tree.statements.body.first
-                if tree.statements.body.one? && other.is_a?(Prism::ClassNode) && other.name != owner.name &&
+                if !value.is_a?(Prism::ConstantPathNode) && tree.statements.body.one? && other.is_a?(Prism::ClassNode) && other.name != owner.name &&
                    other.body.is_a?(Prism::StatementsNode) && !text.include?("::#{name}")
                   next false if other.body.body.any? { _1.is_a?(Prism::ConstantWriteNode) && _1.name == name }
                 end
 
-                default_changed?(tree, name) || Trees.nodes(tree).any? { _1.is_a?(Prism::DefNode) && default_changed?(_1, name) }
+                default_changed?(tree, name, independent: independent) || Trees.nodes(tree).any? { _1.is_a?(Prism::DefNode) && default_changed?(_1, name, independent: independent) }
               end
             end
           end

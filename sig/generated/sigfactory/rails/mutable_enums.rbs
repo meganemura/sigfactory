@@ -26,8 +26,8 @@ module Sigfactory
 
     # Blocks can mutate locals from the surrounding class body. A method
     # starts a new local scope but can still refer to the same constant.
-    # : (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol]) -> bool
-    def self.default_changed?: (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol]) -> bool
+    # : (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol], ?independent: Set[String]) -> bool
+    def self.default_changed?: (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol], ?independent: Set[String]) -> bool
 
     # A name can refer to a new object at the point of mutation. Require
     # an immediate assignment or a block argument with known fresh values.

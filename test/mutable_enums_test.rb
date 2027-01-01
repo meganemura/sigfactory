@@ -61,6 +61,18 @@ class MutableEnumsTest < Minitest::Test
     end
   end
 
+  def test_namespaced_strings_must_be_distinct_before_ignoring_a_write
+    model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
+    code = 'module Other; D = +"paid"; end; class Ticket; D = +"paid"; enum :status, {paid: "P"}, default: D; Other::D.clear; end'
+    check = ->(text) { Sigfactory::MutableEnums.found({"ticket.rb" => text}, [model]) }
+    assert_empty check.call(code)
+    assert_equal 1, check.call(code.sub("Other::D.clear", "D.clear")).size
+    assert_equal 1, check.call(code.sub("default: D", "default: Other::D")).size
+    assert_equal 1, check.call(code.sub('Ticket; D = +"paid"', "Ticket; D = Other::D")).size
+    assert_equal 1, check.call(code.sub("Other::D.clear", "Ticket::D.clear")).size
+    assert_equal 1, check.call(code.sub("Other::D.clear", "Other::D = D; Other::D.clear")).size
+  end
+
   def test_independent_classes_can_name_their_defaults_alike
     model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
     sources = {"a.rb" => 'class Ticket; D = +"paid"; enum :status, {paid: "P"}, default: D; end',
