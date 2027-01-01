@@ -1,0 +1,1 @@
+- `sigfactory templates` and `sigfactory checked` keep every line of a template whose text says the type of an instance variable. Before, each such note moved the lines below it, so a rename tool refused a name that the template calls.

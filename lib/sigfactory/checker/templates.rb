@@ -27,6 +27,9 @@ module Sigfactory
     # untyped.
     METHOD = "template" #: String
 
+    # What closes the method and the class behind a template's code.
+    ENDS = "end; end\n" #: String
+
     # One template as the checker reads it: the template's path, the path
     # the checker reads it at, its text, and how many lines the template's
     # code has. view is its view class, start the byte where the code begins,
@@ -129,7 +132,7 @@ module Sigfactory
         code = template.code or next
         view = view_class(template.owners, facts.views)
         header = "class #{view}; def #{METHOD}(#{parameters(template.locals, code)}); #{undeclared(template.undeclared_locals)}"
-        Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max, view:, start: header.bytesize, named: {})
+        Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\n#{ENDS}", lines: [code.lines.size, 1].max, view:, start: header.bytesize, named: {})
       end
     end
 
@@ -166,10 +169,13 @@ module Sigfactory
         local = locals[node.name.to_s] or next
         text[node.location.start_offset, node.location.length] = local.b
       end
+      # A note needs a line of its own. Behind the code it moves no line, and
+      # the checker reads it for the whole method there too.
       annotations = loaded.filter_map { |name, type| "# @type ivar #{name}: #{type}\n" if locals.key?(name) }.join
       assignments = found.map { |local, name| "#{local} = #{name}#{" || ::Kernel.raise" if held.include?(name) && !loaded.key?(name)}; " }.join
-      text.insert(read.start, annotations.b + assignments.b)
-      read.with(text: text.force_encoding(read.text.encoding), named: found, start: read.start + annotations.bytesize)
+      text.insert(read.start, assignments.b)
+      text.insert(-ENDS.bytesize - 1, annotations.b)
+      read.with(text: text.force_encoding(read.text.encoding), named: found)
     end
 
     # The local that stands for the variable in the code of a template, nil
@@ -258,13 +264,10 @@ module Sigfactory
     def self.written(read, source, line, column, argument: false)
       return :line if read.checked.start_with?(ROUTES)
 
-      original = line - extra_lines(read)
-      return :handler if original < 1
-
       name = read.text.lines[line - 1]&.[](column..)&.[](NAME) || (caller_of(read.text, line, column) if argument) or return :handler
       name = read.named.fetch(name, name)
       word = /(?<![A-Za-z0-9_@$])#{Regexp.escape(name)}(?![A-Za-z0-9_])/
-      return :line if source.lines[original - 1]&.match?(word)
+      return :line if source.lines[line - 1]&.match?(word)
 
       source.match?(word) ? :file : :handler
     end
@@ -308,12 +311,7 @@ module Sigfactory
     # @rbs line: Integer
     #: (Read, Integer) -> [Integer, Integer]
     def self.place(read, line)
-      [(line - extra_lines(read)).clamp(1, read.lines), 0]
+      [line.clamp(1, read.lines), 0]
     end
-
-    # Only the notes for loaded records add lines before the template.
-    #: (Read) -> Integer
-    def self.extra_lines(read) = read.text.byteslice(0, read.start).to_s.count("\n")
-    private_class_method :extra_lines
   end
 end
