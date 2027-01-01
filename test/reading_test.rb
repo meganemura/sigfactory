@@ -510,6 +510,50 @@ class ReadingTest < Minitest::Test
     assert_equal [nil, "Integer", "Integer"], [%w[Quiet told], %w[Quiet more], %w[Cart calm]].map { |owner, name| names(read.result(owner, false, name.to_sym))&.first }
   end
 
+  # A library may extend an object with a module that is written inside its
+  # class and that nothing has yet, as Capybara extends its driver with the
+  # module of the browser.
+  def test_a_module_inside_a_class_that_an_object_may_get_later
+    driver = ->(body, rest = "") do
+      <<~RUBY
+        module Shelf
+          class Base
+            def reset! = nil
+          end
+          class Driver < Base
+            def reset! = nil
+            def size = 1
+            def told = reset!
+            #{body}
+          end
+          class Plain < Base
+            def told = reset!
+          end
+          #{rest}
+        end
+      RUBY
+    end
+    table = "module Chrome\n def reset! = {}\n end\n TABLE = { chrome: Chrome }\n def specialize(name) = extend(TABLE.fetch(name))"
+    app = "class Cart\n  def reset = Shelf::Driver.new.reset!\n  def size = Shelf::Driver.new.size\n  def plain = Shelf::Plain.new.told\n  def told = Shelf::Driver.new.told\nend\n"
+    nils = ["NilClass"]
+    either = %w[Hash NilClass]
+    {
+      table => [either, ["Integer"], nils, either],
+      # The same type from both bodies, and a name that the class lacks.
+      "module Chrome\n def reset! = nil\n def other = 1\n end" => [nils, ["Integer"], nils, nils],
+      # A module that a class has already answers there as the boot showed.
+      "module Chrome\n def reset! = {}\n end\n class Fast < Driver\n include Chrome\n end" => [nils, ["Integer"], nils, nils],
+      # A module that names no class is one that stays with the premise.
+      "" => [nils, ["Integer"], nils, nils]
+    }.each do |body, wanted|
+      @dir = Dir.mktmpdir
+      read = reader(app_text: app, library: driver.call(body))
+      assert_equal wanted, %i[reset size plain told].map { names(read.result("Cart", false, _1)) }, body
+      FileUtils.remove_entry(@dir)
+      @dir = nil
+    end
+  end
+
   # A write by a name that comes from elsewhere: on an object that the app
   # hands on, and on self in a block that some method runs.
   def test_a_variable_that_a_computed_name_may_write

@@ -40,7 +40,9 @@ The places in the texts that a booted application has loaded, its gems and Ruby'
 | A script that includes a module that the application does not hold | 0 | 0 | 0 | 0 | |
 | A `method_missing` that runs a block on another object, or whose text is not read | 9 | 7 | 7 | 8 | Nokogiri's builder is the only one that runs it on another object where an application could call it with a block. |
 
-No place was found where a type that is written today is wrong. A look at a text is no proof, so the premises stay premises.
+One place was found where a type that was written was wrong: Capybara extends its Selenium driver with a module written inside the class, `Driver::ChromeDriver`, once it knows the browser, and the `reset!` of that module gives another value than the one of the class.
+The reader now joins the body of each module that is written inside a class and that nothing has yet with the body of the class.
+No other place was found. A look at a text is no proof, so the premises stay premises.
 
 ## What the code does now
 

@@ -74,7 +74,7 @@ module Sigfactory
       # @rbs compiled: Array[String] -- the compiled files of the libraries
       #: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [String, String, bool]], loaded: Array[String], compiled: Array[String]) -> void
       def initialize(rows, constants:, later:, others:, values:, loaded:, compiled:)
-        @rows = rows
+        @rows = rows.dup
         @constants = constants
         @later = later
         @others = others
@@ -91,6 +91,10 @@ module Sigfactory
           end
           row.objects.each { (@below[_1] ||= []) << name if _1 != name && row.kind == :class }
           row.itself.each { (@extended[_1] ||= []) << name if rows[_1]&.kind == :module }
+        end
+        lent.each do |name, row|
+          @rows[name] = row
+          row.objects.each { (@singles[_1] ||= []) << name if class?(_1) }
         end
       end
 
@@ -129,6 +133,30 @@ module Sigfactory
         @extended.fetch(atom.name, []).each { found << [_1, true] } if !atom.itself && !class?(atom.name)
         found + singles
       end
+
+      # The objects that a library may extend after the boot with a module that
+      # is written inside their class and that no class and no object has yet,
+      # as Capybara extends its driver with Driver::ChromeDriver once it knows
+      # the browser. The name of such a module comes from a table or a setting,
+      # so no text says which object gets it. Any other module that nothing has
+      # stays with the premise on single objects.
+      #: () -> Hash[String, Row]
+      def lent
+        held = Set.new #: Set[String]
+        @rows.each_value do |row|
+          held.merge(row.objects) unless row.kind == :module
+          held.merge(row.itself)
+        end
+        @rows.each_with_object({}) do |(name, row), found| #$ Hash[String, Row]
+          next if row.kind != :module || held.include?(name)
+
+          inside = name.rpartition("::").first
+          next if !class?(inside) || row.objects.none? { |owner| @rows[owner]&.methods&.any? { |method, _| answer(inside, false, method) } }
+
+          found["#{name} on #{inside}"] = Row.new(kind: :single, objects: row.objects | ancestors(inside, false), itself: [], methods: {}, own: {}, writers: Set.new, own_writers: Set.new)
+        end
+      end
+      private :lent
 
       # Whether an attribute writer of the class or module writes the
       # variable. A name in angle brackets is the module itself.
