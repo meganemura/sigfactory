@@ -218,6 +218,15 @@ class MutableEnumsTest < Minitest::Test
     end
   end
 
+  def test_a_frozen_result_does_not_escape_before_the_mutation
+    %w[freeze dup clone to_h to_hash itself].each do |finish|
+      code = %(def clean; h = {status: +" busy "}; h.fetch(:status).strip!; h.#{finish}; end)
+      assert_empty changed(code)
+      assert_equal 1, changed(code.sub("h.fetch", "Order.new(h); h.fetch")).size
+      assert_equal 1, changed(code.sub('+" busy "', 'order.status')).size
+    end
+  end
+
   def test_a_mixed_hash_can_share_its_string_with_a_record
     source = 'labels = {status: +"paid", code: 200}; labels[:status].clear'
     assert_empty changed(source)

@@ -128,8 +128,12 @@ module Sigfactory
           # Returning a local after the mutation cannot have changed the
           # hash before the lookup. Keep earlier escapes in the use count.
           body = part.is_a?(Prism::DefNode) ? part.body : tree.statements
-          if body.is_a?(Prism::StatementsNode) && (last = body.body.last).is_a?(Prism::LocalVariableReadNode)
-            nodes.delete(last)
+          if body.is_a?(Prism::StatementsNode)
+            last = body.body.last
+            if last.is_a?(Prism::CallNode) && !last.arguments && !last.block && %i[freeze dup clone to_h to_hash itself].include?(last.name)
+              last = last.receiver
+            end
+            nodes.delete(last) if last.is_a?(Prism::LocalVariableReadNode)
           end
           if (fresh = copies[part]) && nodes.none? { _1.is_a?(Prism::BlockNode) }
             nodes.reject! do |node|
