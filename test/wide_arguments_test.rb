@@ -197,11 +197,12 @@ class WideArgumentsTest < Minitest::Test
             saved = Order.first!
             LineItem.find_by(order: saved.id)
             LineItem.find_by(order: saved)
+            LineItem.find_by!(order: saved.id)
           end
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
-      assert_equal [4], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }, out + err
+      assert_equal [4, 6], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }, out + err
     end
   end
 
