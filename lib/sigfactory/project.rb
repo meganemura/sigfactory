@@ -2118,7 +2118,21 @@ module Sigfactory
         HandLines.claims(sources).each do |entry|
           next unless entry.kind == "argument" && entry.type.start_with?("::")
 
-          name = entry.type.delete_prefix("::")
+          type = RBS::Parser.parse_type(entry.type, require_eof: true)
+          seen = Set.new #: Set[RBS::TypeName]
+          loop do
+            current = type
+            break unless current.is_a?(RBS::Types::Alias) && current.args.empty? && seen.add?(current.name)
+
+            env = signatures.latest_builder.env
+            decl = env.type_alias_decls[env.normalize_type_name(current.name)]&.decl
+            break unless decl && decl.type_params.empty?
+
+            type = decl.type
+          end
+          next unless type.is_a?(RBS::Types::Interface) && type.args.empty?
+
+          name = type.name.to_s.delete_prefix("::")
           here[[entry.path, entry.line, entry.column]] = name if fitting.include?(name)
         end
         found = found ? found.select { |key, value| here[key] == value } : here

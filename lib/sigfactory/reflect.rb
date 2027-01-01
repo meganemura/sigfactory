@@ -5868,6 +5868,9 @@ def self.check_scripts = @check_scripts
 
         enum_names(enum).each { |base| generated.merge(["#{base}?", "#{base}!"]) }
       end
+      # The generated column reader delegates to this method. A module
+      # can replace it without replacing the column reader itself.
+      names << "attribute_for_database" unless generated.empty?
       # An initializer can hide a predicate on a single record. Reflection
       # on the class still sees a public method, but an outside call can
       # then run the application's method_missing.
