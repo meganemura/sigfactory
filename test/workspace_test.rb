@@ -292,6 +292,36 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  def test_assert_equal_depends_on_the_final_assert
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "test"))
+      workspace = Sigfactory::Workspace.new(dir)
+      path = "test/example_test.rb"
+      signature = lambda do |body|
+        File.write(File.join(dir, path), "class ExampleTest < ActiveSupport::TestCase\n  #{body}\nend")
+        written = workspace.written_variables([path], Shop.facts)
+        files = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
+        files.fetch("active_support/test_case.rbs").lines.grep(/def assert_equal:/).join
+      end
+      assert_includes signature.("def test_ok; other.stubs(:read); assert_equal 1, 1, :detail; end"), "-> true"
+      [
+        "def assert(*) = :other",
+        "def assert_equal(*) = :other",
+        "def test_x; assert_equal(1, 1, -> { 'note' }); end",
+        "def test_x; assert_equal(1, 1, &nil); end",
+        "def test_x; assert_equal(1, 1) { |a, b| a }; end",
+        "def test_x; stubs(:assert).returns(:other); end",
+        "def test_x; expects(:assert_equal).returns(:other); end",
+        "def test_x; send(:stubs, :assert).returns(:other); end",
+        "def test_x; method(:expects).call(:assert).returns(:other); end",
+        'def test_x; :"stubs".to_proc.call(self, :assert).returns(:other); end',
+        "def test_x; self.stubs(assert: :other); end",
+        "def test_x; stub(:assert, :other) { assert_equal 1, 1 }; end",
+        "def test_x; allow(self).to receive(:assert).and_return(:other); end"
+      ].each { |source| refute_includes signature.(source), "-> true", source }
+    end
+  end
+
   def test_response_and_controller_headers_depend_on_the_rack_constructor
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

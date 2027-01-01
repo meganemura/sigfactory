@@ -554,6 +554,7 @@ module Sigfactory
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "test_case" => /\AActiveSupport::TestCase\z/,
       "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
       "beside" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/,

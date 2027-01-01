@@ -1346,6 +1346,7 @@ def self.check_scripts = @check_scripts
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "test_case" => /\AActiveSupport::TestCase\z/,
       "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "beside" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
       "apart" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/, "hooked" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/
@@ -1385,6 +1386,7 @@ def self.check_scripts = @check_scripts
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
+      "equality_tests" => %w[test_case],
       "controller_helpers" => %w[controller],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
@@ -1873,6 +1875,12 @@ def self.check_scripts = @check_scripts
         (added & RENDER_KEYS).empty? ? PlainTemplates.controllers : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # Only Rails test cases have the assertion in this contract.
+      "equality_tests" => lambda do
+        next [] unless Object.const_defined?("ActiveSupport::TestCase")
+
+        [{ "test_case" => "ActiveSupport::TestCase" }]
       end,
       # The controllers whose `helpers` gives a view of their own class
       # (ControllerHelpers.names).

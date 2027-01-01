@@ -34,6 +34,7 @@ require_relative "names/listed_loads"
 require_relative "names/loaded_blocks"
 require_relative "names/loaded_files"
 require_relative "names/foreign_classes"
+require_relative "set_up"
 require_relative "steady_results"
 require_relative "inputs"
 require_relative "needed_files"
@@ -2173,6 +2174,19 @@ module Sigfactory
       typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
         found[member.method_name] ||= place if place
+      end
+      # A test double can replace either end of the final call to assert.
+      # Such a replacement need not define a method in the application.
+      typed.select { _1.method_name == "ActiveSupport::TestCase#assert_equal" }.each do |member|
+        rspec = facts.test_libraries.nil? || !!facts.test_libraries&.any? { _1.feature.include?("rspec") }
+        %w[assert_equal assert].each do |name|
+          place = sources.find do |_, text|
+            matcher = rspec || text.match?(/\b(?:allow|expect|allow_any_instance_of|expect_any_instance_of|RSpec|should_receive)\b/)
+            (name == "assert_equal" && ClosedWorld.other_equality_call?(text)) || ClosedWorld.indirect_stub?(text) ||
+              SetUp.helper_stubbed?([text], name, member.owner, rspec: matcher, constructor: false)
+          end&.first
+          found[Signatures.call_key(member, name)] ||= place if place
+        end
       end
       typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
         place = JarWrites.place(sources)

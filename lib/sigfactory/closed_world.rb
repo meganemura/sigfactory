@@ -1297,6 +1297,32 @@ module Sigfactory
     end
     private_class_method :literal_names
 
+    # The direct message signature does not describe a deferred message
+    # or an ignored block. A block pass can itself be nil.
+    #: (String) -> bool
+    def self.other_equality_call?(text)
+      return false unless text.include?("assert_equal")
+
+      Trees.nodes(Trees.of(text).value).any? do |node|
+        next false unless node.is_a?(Prism::CallNode) && node.name == :assert_equal
+        next true if node.block
+
+        message = node.arguments&.arguments&.at(2)
+        message.is_a?(Prism::LambdaNode) || (message.is_a?(Prism::CallNode) && %i[proc lambda to_proc].include?(message.name))
+      end
+    end
+
+    # A test can pass the stubbing method itself to send, take a Method
+    # or turn its symbol into a Proc. Its arguments can be in another file.
+    STUBS = %w[stub stubs expects receive receive_messages receive_message_chain should_receive].to_set.freeze #: Set[String]
+
+    #: (String) -> bool
+    def self.indirect_stub?(text)
+      return false unless text.match?(/stub|expect|receive/) || Outline.hides_name?(text)
+
+      literal_names(Trees.of(text).value).intersect?(STUBS)
+    end
+
     # The first place ("path:line") where a text spells the name of a
     # library's constant or method for a call to write: a symbol or a string
     # of it, whoever takes it, since a list of the calls that write a name is

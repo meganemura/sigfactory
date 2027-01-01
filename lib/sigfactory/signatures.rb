@@ -3043,7 +3043,7 @@ module Sigfactory
       # booted app's value alone, though a library's module or class answers it.
       # @rbs owner: String
       #: (String) -> bool
-      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner) || controller_helpers?(owner)
+      def expanded_owner?(owner) = owner == TEST_CASE || configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner) || controller_helpers?(owner)
 
       # A controller can have route parameters without a view class.
       # Its instance helpers needs the same view as its class method.

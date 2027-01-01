@@ -1,0 +1,71 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "minitest/equality_assertions: %{test_case}#assert_equal",
+      "premises": [
+        {
+          "gem": "minitest",
+          "path": "lib/minitest/assertions.rb",
+          "key": "Minitest::Assertions#assert_equal@0",
+          "bodies": [
+            "e61a9dc297cbc17a01330ab826e4217852e303b677ada6fb98b5d0f5cb490e84"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "minitest",
+          "path": "lib/minitest/assertions.rb",
+          "key": "Minitest::Assertions#assert@0",
+          "bodies": [
+            "c1f689f99593c4e6f985bc9fae8b2ec84d9c302ca7601f2f9150e03c5472968c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{test_case}",
+          "name": "assert_equal",
+          "gem": "minitest",
+          "path": "lib/minitest/assertions.rb",
+          "shape": "(untyped exp, untyped act, ?untyped msg)",
+          "type": "(top, top, ?(::String | ::Symbol | nil)) -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "equality_tests",
+          "answered_by": "Minitest::Assertions",
+          "by": [
+            "Minitest::Assertions#assert_equal",
+            "Minitest::Assertions#assert"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Minitest::Assertions#assert"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
