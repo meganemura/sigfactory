@@ -6414,7 +6414,12 @@ module Sigfactory
       # singleton methods through them.
       ancestry = Signatures.above_each(facts)
       facts.namespaces.each { |space| ancestry.fetch(space.name).concat(space.extends) }
-      pending_ancestors = declared.claims.relations.filter_map(&:name)
+      # Generated signatures can supply a name missing from handwritten
+      # declarations. With an unresolved import or alias we cannot exclude
+      # any application definition on the strength of its owner alone.
+      relationships = declared.claims(->(name) { ancestry.key?(name) }).relations
+      pending_ancestors = relationships.filter_map(&:name)
+      parameter_defs.each_value(&:clear) if pending_ancestors.size < relationships.size
       visited_ancestors = Set.new #: Set[String]
       while (ancestor_name = pending_ancestors.pop)
         ancestor_name = ancestor_name.delete_prefix("::")
