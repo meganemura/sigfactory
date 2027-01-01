@@ -26,9 +26,16 @@ class RubySignaturesTest < Minitest::Test
       [*keys] <=> []
       [:a] <=> [:b]; [Key.new] <=> [2]
       [1] <=> [1, Key.new]
+      ["a"] <=>
+        ["b"]
+      [
+        "a"
+      ] <=> ["b"]
+      ["a"] <=>
+        ["b"]; [Key.new] <=> [2]
     RUBY
     places = Sigfactory::RubySignatures.literal_orders("sample.rb" => source)
-    assert_equal [1, 2, 3].map { ["sample.rb", _1] }.to_set, places
+    assert_equal [1, 2, 3, 9, 11, 13].map { ["sample.rb", _1] }.to_set, places
   end
 
   def test_the_comparison_of_two_arrays_can_give_an_element_result

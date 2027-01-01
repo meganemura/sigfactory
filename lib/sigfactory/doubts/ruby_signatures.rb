@@ -94,21 +94,24 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.include?("<=>")
 
-        seen = Set.new #: Set[Integer]
-        Trees.nodes(Trees.of(text).value).each do |node|
-          next unless node.is_a?(Prism::CallNode) && node.name == :<=>
+        orders = Trees.nodes(Trees.of(text).value).filter_map { _1 if _1.is_a?(Prism::CallNode) && _1.name == :<=> }
+        counts = Hash.new(0) #: Hash[Integer, Integer]
+        orders.each do |node|
+          (node.location.start_line..node.location.end_line).each { |line| counts[line] += 1 }
+        end
+        orders.each do |node|
+          next unless (node.location.start_line..node.location.end_line).all? { |line| counts[line] == 1 }
 
-          line = node.location.start_line
-          unless seen.add?(line)
-            found.delete([path, line])
-            next
-          end
           left = node.receiver
           right = node.arguments&.arguments&.first
           next unless left.is_a?(Prism::ArrayNode) && right.is_a?(Prism::ArrayNode)
-          next unless node.location.end_line == line && node.block.nil? && node.arguments&.arguments&.size == 1
+          next unless node.block.nil? && node.arguments&.arguments&.size == 1
 
-          found << [path, line] if literal_list?(left) && literal_list?(right)
+          next unless literal_list?(left) && literal_list?(right)
+
+          found << [path, node.location.start_line]
+          selector = node.message_loc
+          found << [path, selector.start_line] if selector
         end
       end
       found
