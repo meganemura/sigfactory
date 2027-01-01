@@ -39,6 +39,19 @@ class TemplateTreeTest < Minitest::Test
     render = 'render layout: "shared/card" do; end'
     page = { path: "page", code: "@output_buffer.append= #{render}" }
     assert_equal ["shared/card"], Sigfactory::Reflect.view_layouts([page]).fetch("page")
+    [
+      '@other.instance_eval { render(@opts) { body } }',
+      '@other.render(@opts) { body }',
+      'render(@opts, &content)', 'render @opts, &content',
+      'render(**opts) do; body; end'
+    ].each do |code|
+      assert_empty Sigfactory::Reflect.view_layouts([page, { path: "unknown", code: }])
+    end
+    Dir.mktmpdir do |root|
+      assert_equal ["shared/card"], Sigfactory::Reflect.view_layouts([page], root).fetch("page")
+      File.write(File.join(root, "helper.rb"), "def frame; render(@opts) { body }; end")
+      assert_empty Sigfactory::Reflect.view_layouts([page], root)
+    end
     quoted = { path: "other", code: '@other.instance_eval { render("layout": "shared/card") {} }' }
     assert_empty Sigfactory::Reflect.view_layouts([page, quoted])
     ["@other.instance_eval", "@other.instance_exec", "delegate", "->"].each do |outer|

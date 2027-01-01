@@ -2559,9 +2559,18 @@ module Sigfactory
     # Only a statement in the template method itself has the rendering
     # view as self. A surrounding block can run on another view. Even
     # one such call can share a layout with an ordinary caller, so leave
-    # layout lookup off when any template has an unaccounted layout key.
-    # : (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
-    def self.view_layouts: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    # layout lookup off for any other render with a block, including a
+    # block passed separately with & or argument forwarding.
+    # : (Array[Hash[Symbol, untyped]], ?String?) -> Hash[String, Array[String]]
+    def self.view_layouts: (Array[Hash[Symbol, untyped]], ?String?) -> Hash[String, Array[String]]
+
+    # Count explicit blocks even when the options are an opaque hash,
+    # and reject a possible block pass. The call may have a receiver.
+    # : (untyped) -> Integer
+    def self.render_blocks: (untyped) -> Integer
+
+    # : (untyped) -> bool
+    def self.block_pass?: (untyped) -> bool
 
     # : (untyped) -> Integer
     def self.layout_keys: (untyped) -> Integer

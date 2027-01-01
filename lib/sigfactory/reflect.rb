@@ -6303,7 +6303,7 @@ def self.check_scripts = @check_scripts
       # then in application/, as Reflect read every name before it asked
       # the owners for their prefixes.
       pending = [] #: Array[[String, String?, String?, String]]
-      layouts = view_layouts(facts)
+      layouts = view_layouts(facts, root)
       facts.each do |fact|
         place = places.fetch(fact[:path])
         names = fact[:code] ? partial_names(template_tree(fact[:code]), bare: true, streams:) : [] #: Array[String]
@@ -6500,13 +6500,14 @@ def self.check_scripts = @check_scripts
     # Only a statement in the template method itself has the rendering
     # view as self. A surrounding block can run on another view. Even
     # one such call can share a layout with an ordinary caller, so leave
-    # layout lookup off when any template has an unaccounted layout key.
-    #: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
-    def self.view_layouts(facts)
+    # layout lookup off for any other render with a block, including a
+    # block passed separately with & or argument forwarding.
+    #: (Array[Hash[Symbol, untyped]], ?String?) -> Hash[String, Array[String]]
+    def self.view_layouts(facts, root = nil)
       layouts = {} #: Hash[String, Array[String]]
       facts.each do |fact|
         code = fact[:code]
-        next unless code && code.include?("layout")
+        next unless code && (code.include?("layout") || code.include?("render"))
 
         tree = template_tree(code) or return {}
         statements = tree.dig(1, 0, 3, 1)
@@ -6518,11 +6519,49 @@ def self.check_scripts = @check_scripts
           call = statement[0] == :assign ? statement[2] : statement
           block_layout(call[1]) if call.is_a?(Array) && call[0] == :method_add_block
         end
-        return {} unless layout_keys(tree) == names.size
+        return {} unless layout_keys(tree) == names.size && render_blocks(tree) == names.size
 
-        layouts[fact[:path]] = names
+        layouts[fact[:path]] = names unless names.empty?
+      end
+      # An application helper can render an options hash with a block
+      # in a different view too. Its body has no single template owner.
+      if root && !layouts.empty?
+        Inputs.code(root).each do |path|
+          text = Inputs.text(File.join(root, path))
+          next unless text.include?("render")
+
+          source = Ripper.sexp(text) or return {}
+          return {} if render_blocks(source).positive?
+        end
       end
       layouts
+    end
+
+    # Count explicit blocks even when the options are an opaque hash,
+    # and reject a possible block pass. The call may have a receiver.
+    #: (untyped) -> Integer
+    def self.render_blocks(node)
+      return 0 unless node.is_a?(Array)
+
+      count = 0
+      if node[0] == :method_add_block && node[1].flatten.include?("render")
+        count = 1
+      elsif %i[command command_call method_add_arg].include?(node[0])
+        parts = node.flatten
+        if parts.include?("render") && (parts.include?(:args_forward) || block_pass?(node.last))
+          count = 1
+        end
+      end
+      node.each { |child| count += render_blocks(child) }
+      count
+    end
+
+    #: (untyped) -> bool
+    def self.block_pass?(args)
+      return false unless args.is_a?(Array)
+      return block_pass?(args[1]) if args[0] == :arg_paren
+
+      args[0] == :args_add_block && args[2] != false
     end
 
     #: (untyped) -> Integer
