@@ -42,7 +42,22 @@ module Sigfactory
             result = statements.body.first
             name if result.is_a?(Prism::CallNode) && result.name == :+@ && result.receiver.is_a?(Prism::StringNode)
           end
-          defs.each { copies[_1] = fresh } unless fresh.empty?
+          next unless fresh.any? { names.include?(_1.to_s) }
+
+          # A subclass can return a record's label from the same method,
+          # even when the mutation is inherited from this class.
+          key = owner.name.to_s
+          next if texts.any? do |file, contents|
+            next false unless contents.include?(key)
+
+            nodes = file == path ? all : Trees.nodes(Trees.of(contents).value)
+            nodes.any? do |node|
+              next false unless node.is_a?(Prism::ClassNode) && !node.equal?(owner)
+
+              node.name == owner.name || node.superclass&.slice&.split("::")&.last == key
+            end
+          end
+          defs.each { copies[_1] = fresh }
         end
         parts.each do |part|
           nodes = part.compact_child_nodes

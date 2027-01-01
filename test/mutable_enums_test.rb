@@ -18,6 +18,16 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
   end
 
+  def test_an_inherited_mutation_can_call_a_different_reader
+    parent = 'class Presenter; def status = +"fresh"; def update_label = status.replace("other"); end'
+    child = 'class Forwarding < ::Presenter; def status = @record.status; end'
+    model = Struct.new(:enums).new([Struct.new(:attribute).new("status")])
+    assert_empty changed(parent)
+    assert_equal 1, changed(parent + "\n" + child).size
+    files = { "presenter.rb" => parent, "forwarding.rb" => child }
+    assert_equal({ "mutable enum status" => "presenter.rb" }, Sigfactory::MutableEnums.found(files, [model]))
+  end
+
   def test_values_at_shares_the_label_but_a_deep_copy_of_attributes_does_not
     assert_equal 1, changed('s = o.values_at(:status).first; s.clear').size
     assert_equal 1, changed('o.values_at(:id, "status").last.clear').size
