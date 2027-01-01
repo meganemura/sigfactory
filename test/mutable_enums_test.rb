@@ -70,6 +70,18 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, Sigfactory::MutableEnums.found(sources, [model]).size
   end
 
+  def test_a_constant_alias_can_be_rebound_or_shadowed
+    model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
+    code = 'class Ticket; D = +"paid"; enum :status, {paid: "P"}, default: D; x = D; BODY; end'
+    check = ->(body) { Sigfactory::MutableEnums.found({"ticket.rb" => code.sub("BODY", body)}, [model]) }
+    assert_empty check.call('x = +"paid"; x.clear')
+    assert_empty check.call('[+"paid"].each { |x| x.clear }')
+    assert_equal 1, check.call('[+"paid"].each { |y| x.clear }').size
+    assert_equal 1, check.call('[D].each { |x| x.clear }').size
+    assert_equal 1, check.call('x = +"paid" if ok; x.clear').size
+    assert_equal 1, check.call('x.clear; x = +"paid"').size
+  end
+
   def test_negation_is_not_a_mutation
     assert_empty changed("!Order.first!.status")
     assert_empty changed("not Order.first!.status")
@@ -91,6 +103,17 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(code.sub("Banner.new", "Order.first!")).size
     assert_equal 1, changed(code.sub("b.status", "b = Order.first! if ok; b.status")).size
     assert_equal 1, changed(code.sub("b.status", "install(b); b.status")).size
+  end
+
+  def test_anonymous_struct_readers_keep_their_own_strings
+    code = 'def reset; message = Struct.new(:id, :status).new(1, +"busy"); message.status.clear; end'
+    assert_empty changed(code)
+    assert_empty changed('Struct.new(:status).new(+"busy").status.clear')
+    assert_equal 1, changed(code.sub('+"busy"', 'order.status')).size
+    assert_equal 1, changed(code.sub('1, +"busy"', '*values, +"busy"')).size
+    assert_equal 1, changed(code.sub(').new', ') { def status = order.status }.new')).size
+    assert_equal 1, changed("Struct = Other; " + code).size
+    assert_equal 1, changed(code.sub("message.status", "publish(message); message.status")).size
   end
 
   def test_a_new_helper_has_its_own_label

@@ -125,7 +125,10 @@ module Sigfactory
               read.is_a?(Prism::CallNode) && fresh.include?(read.name) && (!read.receiver || read.receiver.is_a?(Prism::SelfNode))
             end
           end
-          unless helpers.empty?
+          structs = text.include?("Struct.new") && texts.values.none? do |contents|
+            contents.match?(/\b(?:(?:class|module)\s+Struct\b|Struct\s*(?:=|\|\|=|,)|const_set\s*\(?\s*[:'"]Struct\b)/)
+          end
+          if structs || !helpers.empty?
             # Resolve a local only for a direct assignment and its sole
             # use. Another write or an escape could install a different
             # reader before the mutation.
@@ -159,7 +162,9 @@ module Sigfactory
               next false unless target
 
               built = bindings.fetch(target, target)
-              next false unless built.is_a?(Prism::CallNode) && built.name == :new && !built.arguments && !built.block
+              next false unless built.is_a?(Prism::CallNode) && built.name == :new && !built.block
+              next true if structs && struct_string?(built, read.name)
+              next false if built.arguments
 
               owner = built.receiver
               owner.is_a?(Prism::ConstantReadNode) && helpers.fetch(owner.name, []).include?(read.name)
@@ -174,6 +179,24 @@ module Sigfactory
     #: (Symbol) -> bool
     def self.mutation?(name)
       WRITES.include?(name) || (name != :! && name.end_with?("!"))
+    end
+
+    # An anonymous Struct without a block reads the positional argument
+    # for the matching member. A value supplied by a record can still alias it.
+    #: (Prism::CallNode, Symbol) -> bool
+    def self.struct_string?(built, name)
+      factory = built.receiver
+      return false unless factory.is_a?(Prism::CallNode) && factory.name == :new && !factory.block
+      return false unless %w[Struct ::Struct].include?(factory.receiver&.slice.to_s)
+
+      members = factory.arguments&.arguments || []
+      return false unless members.all? { _1.is_a?(Prism::SymbolNode) }
+
+      index = members.index { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name.to_s }
+      args = built.arguments&.arguments || []
+      return false unless index && args.none? { _1.is_a?(Prism::SplatNode) }
+
+      own_string?(args[index])
     end
 
     #: (Prism::Node?) -> bool
@@ -215,7 +238,42 @@ module Sigfactory
         end
         break if before == aliases.size + constants.size
       end
-      nodes.any? { _1.is_a?(Prism::CallNode) && mutation?(_1.name) && shared.call(unwrapped_result(_1.receiver)) }
+      nodes.any? do |call|
+        next false unless call.is_a?(Prism::CallNode) && mutation?(call.name)
+
+        receiver = unwrapped_result(call.receiver)
+        next false unless shared.call(receiver)
+        next true unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name != local
+
+        !separate_string?(call, receiver.name, nodes)
+      end
+    end
+
+    # A name can refer to a new object at the point of mutation. Require
+    # an immediate assignment or a block argument with known fresh values.
+    #: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+    def self.separate_string?(call, name, nodes)
+      nodes.any? do |node|
+        if node.is_a?(Prism::StatementsNode)
+          index = node.body.index(call)
+          next false unless index && index.positive?
+
+          previous = node.body[index - 1]
+          next previous.is_a?(Prism::LocalVariableWriteNode) && previous.name == name && own_string?(previous.value)
+        end
+        next false unless node.is_a?(Prism::CallNode) && node.name == :each
+
+        values = node.receiver
+        block = node.block
+        next false unless values.is_a?(Prism::ArrayNode) && values.elements.all? { own_string?(_1) }
+        next false unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode) && block.body.body.first.equal?(call)
+
+        params = block.parameters
+        next false unless params.is_a?(Prism::BlockParametersNode)
+
+        first = params.parameters&.requireds&.first
+        first.is_a?(Prism::RequiredParameterNode) && first.name == name
+      end
     end
 
     # Rails retains a mutable default for future instances. The constant

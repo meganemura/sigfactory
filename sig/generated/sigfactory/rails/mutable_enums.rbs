@@ -16,6 +16,11 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.mutation?: (Symbol) -> bool
 
+    # An anonymous Struct without a block reads the positional argument
+    # for the matching member. A value supplied by a record can still alias it.
+    # : (Prism::CallNode, Symbol) -> bool
+    def self.struct_string?: (Prism::CallNode, Symbol) -> bool
+
     # : (Prism::Node?) -> bool
     def self.own_string?: (Prism::Node?) -> bool
 
@@ -23,6 +28,11 @@ module Sigfactory
     # starts a new local scope but can still refer to the same constant.
     # : (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol]) -> bool
     def self.default_changed?: (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol]) -> bool
+
+    # A name can refer to a new object at the point of mutation. Require
+    # an immediate assignment or a block argument with known fresh values.
+    # : (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+    def self.separate_string?: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
 
     # Rails retains a mutable default for future instances. The constant
     # can be changed by a different method or file before the next new.
