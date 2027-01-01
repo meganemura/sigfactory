@@ -533,31 +533,62 @@ module ProbeTool
       nil
     end
 
-    # Discard impossible structural alternatives before their fields
-    # can consume streams. Avoid speculative calls to custom accessors.
+    # A failed sibling must not spend a stream observation. Look for
+    # contradictions in ordinary storage first. Leave streams, custom
+    # accessors and uncertain types to the full check.
     def impossible_shape?(type, value)
+      return false if Array === value && custom_method?(value, Array, :each)
+      return false if Hash === value && custom_method?(value, Hash, :keys)
       case type
+      when RBS::Types::Union
+        type.types.all? { |arm| impossible_shape?(arm, value) }
+      when RBS::Types::Intersection
+        type.types.any? { |arm| impossible_shape?(arm, value) }
+      when RBS::Types::Optional
+        !nil.equal?(value) && impossible_shape?(type.type, value)
       when RBS::Types::Tuple
         return true unless Array === value
         return false if custom_method?(value, Array, :length)
         return true unless value.length == type.types.length
         return false if custom_method?(value, Array, :[])
-        type.types.each_with_index.any? { |field, i| scalar_mismatch?(field, value[i]) }
+        type.types.each_with_index.any? { |field, i| impossible_shape?(field, value[i]) }
       when RBS::Types::Record
         return true unless Hash === value
         return false if custom_method?(value, Hash, :[]) || custom_method?(value, Hash, :default)
         return false if Hash.instance_method(:default_proc).bind_call(value)
-        type.fields.any? { |key, field| scalar_mismatch?(field, value[key]) }
+        type.fields.any? { |key, field| impossible_shape?(field, value[key]) }
+      when RBS::Types::ClassInstance
+        return @check.call(value, type) == false if type.args.empty?
+        case type.name.to_s.delete_prefix("::")
+        when "Array"
+          return true unless Array === value
+          return false if [:each, :[], :size].any? { |op| custom_method?(value, Array, op) }
+          Array.instance_method(:each).bind_call(value) do |item|
+            return true if impossible_shape?(type.args.first, item)
+          end
+          false
+        when "Hash"
+          return true unless Hash === value
+          return false if [:keys, :[], :each_key].any? { |op| custom_method?(value, Hash, op) }
+          Hash.instance_method(:each).bind_call(value) do |key, item|
+            return true if impossible_shape?(type.args.first, key) || impossible_shape?(type.args.last, item)
+          end
+          false
+        when "Enumerator" then !(Enumerator === value)
+        when "Range" then !(Range === value)
+        end
+      when RBS::Types::Bases::Nil
+        !nil.equal?(value)
+      when RBS::Types::Literal
+        nil.equal?(value) && !nil.equal?(type.literal)
       end
-    end
-
-    def scalar_mismatch?(field, item)
-      RBS::Types::ClassInstance === field && field.args.empty? && attempt(field, item) == false
+    rescue StandardError
+      false
     end
 
     def prepare_peers(types, value)
       all = types.flat_map { |type| members(type) }.uniq
-      @excluded, @peers = all.partition { |type| impossible_shape?(type, value) }
+      @excluded, @peers = all.partition { |type| all.size > 1 && impossible_shape?(type, value) }
     end
 
     def evaluate(types, value, reads = nil, wrapped_answers: nil)
