@@ -27,6 +27,7 @@ module Steep
 
     class SignatureService
       def self.load_from: (RBS::EnvironmentLoader, implicitly_returns_nil: bool) -> SignatureService
+      def latest_source: (Pathname) -> untyped
       def current_subtyping: () -> untyped
     end
 

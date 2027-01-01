@@ -12,6 +12,7 @@ require_relative "picked_values"
 require_relative "request_conversions"
 require_relative "checker/implements"
 require_relative "interfaces"
+require_relative "hand_lines"
 require_relative "parameters"
 require_relative "passed_blocks"
 require_relative "diagnosis"
@@ -2094,27 +2095,37 @@ module Sigfactory
     # A name alone does not say that nil takes the declared arguments or
     # gives the declared result. Widening an incompatible interface could
     # select a different overload at a call of the method.
-    #: (Array[String], Array[String]) -> Set[String]
+    # Use the resolved type at the argument itself. Imports and compact
+    # class declarations can give the same spelling different meanings.
+    #: (Array[String], Array[String]) -> Hash[[String, Integer, Integer], String]
     def nil_interfaces(names, paths)
-      return Set.new if names.empty?
+      return {} if names.empty?
 
-      loaders = libraries(paths.first || "sig/x.rbs")
-      return Set.new if loaders.empty?
+      files = paths.to_h { |path| [path, Pathname(@root).join(path)] }
+      found = nil #: Hash[[String, Integer, Integer], String]?
+      libraries(paths.first || "sig/x.rbs").each do |loader|
+        files.each_value { loader.add(path: _1) }
+        signatures = Steep::Services::SignatureService.load_from(loader, implicitly_returns_nil: false)
+        check = signatures.current_subtyping or return {}
+        sources = files.transform_values { signatures.latest_source(_1) }
+        return {} if sources.value?(nil)
 
-      fitting = names.to_set
-      loaders.each do |loader|
-        paths.each { loader.add(path: Pathname(@root).join(_1)) }
-        check = Steep::Services::SignatureService.load_from(loader, implicitly_returns_nil: false).current_subtyping
-        return Set.new unless check
-
-        fitting.keep_if do |name|
+        fitting = names.select do |name|
           type = RBS::Parser.parse_type("::#{name}", require_eof: true)
           type && fits_parameter?("nil", type, check, true)
+        end.to_set
+        here = {} #: Hash[[String, Integer, Integer], String]
+        HandLines.claims(sources).each do |entry|
+          next unless entry.kind == "argument" && entry.type.start_with?("::")
+
+          name = entry.type.delete_prefix("::")
+          here[[entry.path, entry.line, entry.column]] = name if fitting.include?(name)
         end
+        found = found ? found.select { |key, value| here[key] == value } : here
       end
-      fitting
+      found || {}
     rescue RBS::BaseError
-      Set.new
+      {}
     end
 
     # What keeps the libraries' signatures from loading together, as a

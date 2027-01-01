@@ -1177,8 +1177,10 @@ module Sigfactory
     # A name alone does not say that nil takes the declared arguments or
     # gives the declared result. Widening an incompatible interface could
     # select a different overload at a call of the method.
-    # : (Array[String], Array[String]) -> Set[String]
-    def nil_interfaces: (Array[String], Array[String]) -> Set[String]
+    # Use the resolved type at the argument itself. Imports and compact
+    # class declarations can give the same spelling different meanings.
+    # : (Array[String], Array[String]) -> Hash[[String, Integer, Integer], String]
+    def nil_interfaces: (Array[String], Array[String]) -> Hash[[ String, Integer, Integer ], String]
 
     # What keeps the libraries' signatures from loading together, as a
     # sentence, or nil. It loads them as Steep does, which takes seconds, so

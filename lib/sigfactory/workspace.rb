@@ -6069,22 +6069,17 @@ module Sigfactory
       arguments = claims.select { _1.kind == "argument" && _1.type.match?(/\A(?:::)?(?:[A-Z]\w*::)*_[A-Z]\w*\z/) }
       return previous if arguments.empty?
 
-      used = arguments.to_set { _1.type.split("::").last }
-      compatible = project.nil_interfaces(interfaces.keys.select { used.include?(_1.split("::").last) }, texts.keys)
-      declared.held_interfaces.each do |names, name|
-        key = "Sigfactory::#{name}"
-        interfaces[key] = names
-        compatible << key
-      end
+      compatible = project.nil_interfaces(interfaces.keys, texts.keys)
+      held = declared.held_interfaces.to_h { |names, name| ["::Sigfactory::#{name}", names] }
+      interfaces.merge!(held)
       answered = nil_answers(facts, declared, interfaces.values.flatten.uniq)
       changes = previous.dup
       arguments.group_by(&:path).each do |path, entries|
         lines = texts.fetch(path).lines
         entries.uniq { [_1.line, _1.column] }.sort_by { [_1.line, _1.column] }.reverse_each do |entry|
-          parts = entry.type.start_with?("::") ? [] : entry.owner.split("::") #: Array[String]
-          name = entry.type.delete_prefix("::")
-          key = parts.length.downto(0).map { |n| [*parts.take(n), name].join("::") }.find { interfaces.key?(_1) }
-          next unless key && compatible.include?(key) && interfaces.fetch(key).all? { answered.include?(_1) }
+          key = compatible[[entry.path, entry.line, entry.column]]
+          key = entry.type if held.key?(entry.type)
+          next unless key && interfaces.fetch(key).all? { answered.include?(_1) }
 
           line = lines.fetch(entry.line - 1)
           next unless line[entry.column, entry.type.size] == entry.type
