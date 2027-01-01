@@ -34,7 +34,7 @@ module Kpi
   TESTS_RENAME_FAILED = "the rename after the check with check_tests on failed"
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
-  NOT_TIMED = "the run does not time sigfactory's own commands yet"
+  NOT_TIMED = "the run did not time sigfactory's own commands"
   NO_CHECKOUT = "the kept document has no checkout of the target to read"
   NO_GAMMA = "the run did not split the typed methods by their hypotheses (gamma_split.rb)"
   NO_SLOTS = "the run did not count the typed slots (method results, parameters, instance variables) by kind and by cause"
@@ -267,17 +267,21 @@ module Kpi
   # for one of its own steps after run.sh.
   JOB_STEP = "job: "
 
-  # H: how long the run took. sigfactory's own commands are not timed yet.
+  # The commands that full_check.rb times.
+  COMMANDS = %w[facts_seconds rbs_cold_seconds rbs_warm_seconds check_seconds].freeze
+
+  # H: how long the run took, and each of sigfactory's own commands.
   def self.speed(document, finished)
     started = document["started"] && Time.iso8601(document["started"])
     # The job's steps after run.sh (gem_app, rename, renamable, ...) are in
     # stages.tsv as "job: <step>" lines; the KPI stays the sum of run.sh's
     # steps, as docs/metrics.md defines it, so its history keeps one meaning.
     stages = Array(document["stages"]).reject { _1.first.start_with?(JOB_STEP) }
-    { "rbs_cold_seconds" => nil, "rbs_warm_seconds" => nil, "check_seconds" => nil,
+    times = COMMANDS.to_h { [_1, document.dig("full_check", _1)] }
+    { **times,
       "stage_seconds" => stages.empty? ? nil : stages.sum { _2 }.round(1),
       "job_seconds" => started ? (finished - started).round : nil,
-      "reasons" => { "rbs_cold_seconds" => NOT_TIMED, "rbs_warm_seconds" => NOT_TIMED, "check_seconds" => NOT_TIMED }
+      "reasons" => times.select { _2.nil? }.transform_values { NOT_TIMED }
         .merge(stages.empty? ? { "stage_seconds" => "run.sh wrote no stages.tsv" } : {})
         .merge(started ? {} : { "job_seconds" => "the run says no start time" }) }
   end

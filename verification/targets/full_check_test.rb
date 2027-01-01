@@ -3,6 +3,7 @@
 # An invented shop checks the command boundary and the artifact. The
 # tests control the exit code without running an application.
 require "minitest/autorun"
+require "fileutils"
 require "tmpdir"
 require_relative "full_check"
 
@@ -10,7 +11,8 @@ class FullCheckTest < Minitest::Test
   def shop(status, templates: true, tests: false)
     Dir.mktmpdir do |dir|
       Dir.mkdir("#{dir}/config")
-      Dir.mkdir("#{dir}/.sigfactory")
+      FileUtils.mkdir_p("#{dir}/.sigfactory/cache")
+      File.write("#{dir}/.sigfactory/cache/old", "")
       File.write("#{dir}/config/sigfactory.rb", "Sigfactory.check_templates = #{templates}\n")
       File.write("#{dir}/bundle", <<~'SH')
         #!/bin/sh
@@ -22,7 +24,7 @@ class FullCheckTest < Minitest::Test
             grep -q "^Sigfactory.check_templates = true" config/sigfactory.rb
             if grep -q "^Sigfactory.check_tests = true" config/sigfactory.rb; then tests=true; else tests=false; fi
             echo "{\"check_templates\":$TEMPLATES,\"infer_types\":true,\"check_tests\":$tests}" > .sigfactory/facts.json ;;
-          rbs) touch generated ;;
+          rbs) test ! -e .sigfactory/cache/old || test "$TESTS" = true; touch generated ;;
           check)
             test -f generated
             test "$*" = "exec sigfactory check --json --no-baseline --frozen"
@@ -39,7 +41,7 @@ class FullCheckTest < Minitest::Test
       SH
       File.chmod(0o755, "#{dir}/bundle")
       path = "#{dir}/full_check.json"
-      env = { "PATH" => "#{dir}:#{ENV.fetch("PATH")}", "TEMPLATES" => templates.to_s, "STATUS" => status.to_s }
+      env = { "PATH" => "#{dir}:#{ENV.fetch("PATH")}", "TEMPLATES" => templates.to_s, "STATUS" => status.to_s, "TESTS" => tests.to_s }
       ok = system(env, RbConfig.ruby, File.join(__dir__, "full_check.rb"), dir, "shop", path, *("--tests" if tests), err: File::NULL)
       yield ok, File.exist?(path) && JSON.parse(File.read(path))
     end
@@ -53,6 +55,8 @@ class FullCheckTest < Minitest::Test
       assert_equal 2, report.dig("check", "lines")
       assert_kind_of Integer, report.fetch("seconds")
       refute report.key?("check_tests")
+      assert_equal %w[facts_seconds rbs_cold_seconds rbs_warm_seconds check_seconds], report.fetch("times").keys
+      assert(report.fetch("times").values.all? { _1.is_a?(Float) })
     end
   end
 
@@ -63,6 +67,7 @@ class FullCheckTest < Minitest::Test
     shop(1, tests: true) do |ok, report|
       assert ok
       assert report.fetch("check_tests")
+      refute report.key?("times"), "the app's own run has the times"
       assert_equal [6, 8, 3], report.fetch("diagnostics").map { _1.fetch("line") }
       assert_equal ["a", nil, "b"], report.fetch("diagnostics").map { _1["finding_id"] }
       assert_equal({ "places" => 3, "lines" => 2, "groups" => 2 }, report.fetch("check"))
