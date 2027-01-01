@@ -578,7 +578,13 @@ module ProbeTool
               exposed, partial = observe(value, :pairs) do
                 pairs = []
                 keys = value.keys
-                keys.each { |key| pairs << [key, lookup(value, key)] }
+                # Public iteration can hide keys that RBS reads by index.
+                if Array === keys
+                  Array.instance_method(:each).bind_call(keys) { |key| pairs << [key, lookup(value, key)] }
+                end
+                if !(Array === keys) || custom_method?(keys, Array, :each)
+                  keys.each { |key| pairs << [key, lookup(value, key)] }
+                end
                 indexed, truncated = indexed_view(keys)
                 indexed.each { |key| pairs << [key, lookup(value, key)] }
                 [pairs, truncated]
@@ -604,9 +610,10 @@ module ProbeTool
     # A view can delegate size and indexed reads to a backing array while
     # inheriting an empty each. Bound work for very large virtual views.
     def indexed_view(items)
-      return [[], false] unless items.respond_to?(:size) && items.respond_to?(:[])
       if Array === items
         return [[], false] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+      elsif !items.respond_to?(:size) || !items.respond_to?(:[])
+        return [[], false]
       end
 
       observe(items, :indexed) do

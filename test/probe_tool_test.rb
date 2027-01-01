@@ -64,6 +64,12 @@ class ProbeToolTest < Minitest::Test
     keys = "keys = #{large}; h = Hash.new(1); h.define_singleton_method(:keys) { keys }; h"
     assert_equal "HOLE", literal("Box#get", "::Hash[::Integer, ::Integer]", keys)
     assert_equal "unknown", literal("Box#get", "::Hash[::Integer, ::Integer]", keys.sub(":row", "1"))
+    hidden = "h = (1..101).to_h { |i| [i, 1] }; def h.keys = super.tap { |a| def a.each; end }; h"
+    assert_equal "ok", literal("Box#get", "::Hash[::Integer, ::Integer]", hidden)
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Integer, ::Integer]", "#{hidden}; def h.[](k) = :row; h")
+    masked = view.sub("def size", "def respond_to?(*) = false; def size")
+    assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "#{masked}.new(:row)")
+    assert_equal "ok", literal("Box#get", "::Array[::Integer]", "#{masked}.new(1)")
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)
