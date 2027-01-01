@@ -70,6 +70,13 @@ class ProbeToolTest < Minitest::Test
     masked = view.sub("def size", "def respond_to?(*) = false; def size")
     assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "#{masked}.new(:row)")
     assert_equal "ok", literal("Box#get", "::Array[::Integer]", "#{masked}.new(1)")
+    keys_object = "Class.new { def size = 101; def [](i) = :x; def each; end; def respond_to?(*) = false }.new"
+    masked_keys = "h = Hash.new(:row); def h.keys = #{keys_object}; h"
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Symbol, ::Integer]", masked_keys)
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, ::Integer]", masked_keys.sub(":row", "1"))
+    assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "#{view.sub('101', '101.0')}.new(:row)")
+    assert_equal "ok", literal("Box#get", "::Array[::Integer]", "#{view.sub('101', '101.0')}.new(1)")
+    assert_equal "unknown", literal("Box#get", "::Array[::Integer]", "#{view.sub('101', 'Float::INFINITY')}.new(1)")
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)

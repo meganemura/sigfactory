@@ -612,13 +612,18 @@ module ProbeTool
     def indexed_view(items)
       if Array === items
         return [[], false] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
-      elsif !items.respond_to?(:size) || !items.respond_to?(:[])
-        return [[], false]
       end
 
       observe(items, :indexed) do
-        size = items.size
-        next [[], false] unless Integer === size && size.positive?
+        # Custom key lists may deny respond_to? even for public methods.
+        # Try the same reads as the checker, including integral Float sizes.
+        raw = items.size
+        next [[], false] if raw.nil? && !(Array === items)
+        size = Integer.try_convert(raw)
+        unless size && size >= 0 && size == raw
+          @incomplete = true
+          next [[], true]
+        end
         next [Array.new(size) { |i| lookup(items, i) }, false] if size <= 10_000
 
         # Keep RBS's random sample plus contiguous windows at both ends.
@@ -627,6 +632,15 @@ module ProbeTool
         indices = Array.new(100) { rand(size) }
         indices.concat((0...4950).to_a, ((size - 4950)...size).to_a)
         [indices.uniq.map { |i| lookup(items, i) }, true]
+      rescue NoMethodError => error
+        raise unless items.equal?(error.receiver) && %i[size []].include?(error.name)
+        # Small non-indexed key lists were already observed through each.
+        partial = Array === items || (size && size > 100)
+        @incomplete = true if partial
+        [[], partial]
+      rescue RangeError, TypeError
+        @incomplete = true
+        [[], true]
       end
     end
 
