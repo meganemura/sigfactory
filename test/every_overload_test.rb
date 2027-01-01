@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require_relative "probes/overload-uses/diagnostics"
 
 # Keep the original location and wording even when another overload
 # moves a refusal from the call to an operation inside its block.
@@ -48,7 +49,7 @@ class EveryOverloadTest < Minitest::Test
           "16 NoMethod", "17 NoMethod", "19 NoMethod"].freeze
   CALLS = ["8 UnresolvedOverloading", "9 UnresolvedOverloading", "13 UnresolvedOverloading"].freeze
 
-  def refused(dir, mode)
+  def refused(dir, mode, direct: false)
     before = ENV["SIGFACTORY_SCARP_OVERLOADS"]
     ENV["SIGFACTORY_SCARP_OVERLOADS"] = mode
     project = Sigfactory::ScarpProject.new(dir)
@@ -58,9 +59,9 @@ class EveryOverloadTest < Minitest::Test
       super(changed, args)
     end
     rows = project.diagnostics.map { |row, _| [row.line, row.column, row.id, row.message] }
-    if mode == "1" && ENV["SCARP_EXECUTABLE"].to_s.empty?
+    if direct && mode == "1" && ENV["SCARP_EXECUTABLE"].to_s.empty?
       assert_equal 1, rounds.length
-      assert_includes rounds.first, "app/desk.rb"
+      assert_includes rounds.first, Dir.children(File.join(dir, "app")).map { "app/#{_1}" }.first
       refute_includes rounds.first, "--results"
     else
       assert_empty rounds
@@ -68,6 +69,47 @@ class EveryOverloadTest < Minitest::Test
     rows
   ensure
     ENV["SIGFACTORY_SCARP_OVERLOADS"] = before
+  end
+
+  def test_direct_calls_with_and_without_an_answer
+    skip "requires scarp" unless Sigfactory::ScarpProject.available?
+
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "Steepfile", Probe::STEEPFILE)
+      Probe.write(dir, "app/box.rb", "class Box\n  def a(d,x) = d.part(x).upcase\n  def b(d,x) = d.part(x).tyop\nend\n")
+      Probe.write(dir, "sig/box.rbs", <<~RBS)
+        class Box
+          def part: (Integer) -> Integer | (String) -> String
+          def a: (Box, untyped) -> untyped
+          def b: (Box, untyped) -> untyped
+        end
+      RBS
+      original = refused(dir, nil)
+      assert_equal [3], original.map(&:first)
+      assert_equal original, refused(dir, "1", direct: true)
+    end
+  end
+
+  def test_a_second_use_or_a_later_write_can_rule_out_an_overload
+    skip "requires scarp" unless Sigfactory::ScarpProject.available?
+
+    Dir.mktmpdir do |dir|
+      bodies = OverloadUses::BODIES
+      methods = bodies.each_with_index.map { |body, i| "  def f#{i}(d, x) = (#{body})\n" }.join
+      signatures = bodies.each_index.map { |i| "  def f#{i}: (Box, untyped) -> untyped\n" }.join
+      Probe.write(dir, "Steepfile", Probe::STEEPFILE)
+      Probe.write(dir, "app/box.rb", "class Box\n#{methods}end\n")
+      Probe.write(dir, "sig/box.rbs", <<~RBS)
+        class Box
+          def part: (Integer) -> Integer | (String) -> String
+          def run: (Integer) { (Integer) -> untyped } -> Integer | (String) { (String) -> untyped } -> String
+        #{signatures}end
+      RBS
+      original = refused(dir, nil)
+      loop_line = bodies.index { _1.include?("[1, 2].each") } or raise
+      assert original.any? { |line, _, code, _| line == loop_line + 2 && code == "Ruby::NoMethod" }
+      assert_equal original, refused(dir, "1")
+    end
   end
 
   def test_what_steep_keeps_stays_and_what_it_leaves_out_goes

@@ -701,15 +701,17 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def enclosing_scope: (untyped, Hash[untyped, untyped]) -> untyped
 
-    # Re-read only the selected files. Use the original diagnostics and
-    # results throughout: a different overload can change the receiver
-    # and move a refusal from the call into its block.
-    # : (Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]
-    def weighed_refusals: (Array[String]) -> Hash[String, Array[[ Integer, Integer, String ]]]
+    # Steep checks the whole batch if any refusal depends on another use.
+    # A later write can reach an earlier read on the next iteration. A
+    # block and a call on its result can constrain the same choice.
+    # : (Hash[String, untyped]) -> bool
+    def direct_refusals?: (Hash[String, untyped]) -> bool
 
-    # A later write cannot supply the receiver here.
-    # : (untyped, Hash[untyped, untyped]) -> bool
-    def competing_writes?: (untyped, Hash[untyped, untyped]) -> bool
+    # Use the original report for the location and message. A second
+    # reading that still refuses anything in the expression cannot
+    # establish that the call is valid.
+    # : (Array[String]) -> Hash[String, Array[[Integer, Integer, String]]]?
+    def weighed_refusals: (Array[String]) -> Hash[String, Array[[ Integer, Integer, String ]]]?
 
     # What Steep says of the refusals of each file, by path, from the kept
     # answers where one was given for the same inputs. Steep reads every
