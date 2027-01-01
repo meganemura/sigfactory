@@ -8,6 +8,16 @@ require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  def test_an_enum_default_must_be_a_plain_label_or_nil
+    labels = %w[pending paid]
+    [nil, "pending", :paid].each { assert Sigfactory::Reflect.enum_label_default?(_1, labels) }
+    label = Class.new(String)
+    def label.==(other) = true
+    [label.new("paid"), :other, "other", Object.new, -> { raise "must not run" }].each do |value|
+      refute Sigfactory::Reflect.enum_label_default?(value, labels)
+    end
+  end
+
   def test_a_model_finds_its_parent_by_identity_even_when_classes_override_equality
     script = <<~'RUBY'
       require "sigfactory/reflect"

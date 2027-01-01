@@ -7470,6 +7470,14 @@ def self.check_scripts = @check_scripts
       (stored + attached).uniq.sort
     end
 
+    #: (untyped, Array[String]) -> bool
+    def self.enum_label_default?(value, labels)
+      return true if NilClass === value
+      return labels.include?(value.to_s) if Symbol === value
+
+      String === value && String.equal?(Kernel.instance_method(:class).bind_call(value)) && labels.include?(value)
+    end
+
     # @rbs klass: untyped
     # @rbs column: untyped
     # @rbs keys: Array[String]
@@ -7510,6 +7518,13 @@ def self.check_scripts = @check_scripts
         if type.instance_variable_defined?(:@_raise_on_invalid_values) && !type.instance_variable_get(:@_raise_on_invalid_values)
           row[:untyped] = "its enum has `validate:`, so it keeps any value that a caller assigns"
           untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: nil }
+        end
+        # A new record can expose an object supplied as the default before
+        # the enum has read any row. Never run a callable to guess its type.
+        default = options && options[:default]
+        unless enum_label_default?(default, labels)
+          row[:untyped] = "its enum default is not known to be a label or nil"
+          untyped << { subject: "enum default #{name}", reason: row[:untyped], fix: nil }
         end
         # What the column of a row reads as, whatever a caller assigns.
         row[:reads] = labels.map(&:inspect).join(" | ")

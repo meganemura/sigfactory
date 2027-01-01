@@ -3033,6 +3033,9 @@ module Sigfactory
     # : (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
     def self.accessors: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
 
+    # : (untyped, Array[String]) -> bool
+    def self.enum_label_default?: (untyped, Array[String]) -> bool
+
     # @rbs klass: untyped
     # @rbs column: untyped
     # @rbs keys: Array[String]

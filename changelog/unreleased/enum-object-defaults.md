@@ -1,0 +1,1 @@
+- Leave an enum reader and its predicates untyped when the default can supply an object outside the declared labels.

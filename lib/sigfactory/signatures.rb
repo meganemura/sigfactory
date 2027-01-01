@@ -10082,7 +10082,10 @@ module Sigfactory
             # The bang method is update! of the column, which gives nil
             # when a callback raises ActiveRecord::Rollback: the
             # transaction takes the raise, and the record is not saved.
-            methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true?"])] }
+            # An object supplied as the default can implement equality
+            # with a result other than true or false.
+            result = @model.untyped.any? { _1.subject == "enum default #{enum.attribute}" } ? "untyped" : "bool"
+            methods += names.flat_map { [define("#{_1}?", ["() -> #{result}"]), define("#{_1}!", ["() -> true?"])] }
           end
           methods
         end
