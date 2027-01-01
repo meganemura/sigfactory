@@ -59,6 +59,16 @@ class GroupedScopesTest < Minitest::Test
     assert Sigfactory::GroupedScopes.found({"a.rb" => "Hash = Factory; " + code})
   end
 
+  def test_a_helper_only_called_with_literal_hashes_can_return_options
+    helper = "def tag(labels); labels.merge!(group: :staff); labels; end; "
+    assert_nil runs(helper + "def labels = tag({})")
+    assert runs(helper + "def labels = Order.all.merge!(tag({}))")
+    assert runs(helper + "def labels = tag(Order.all)")
+    assert runs(helper + "def labels = tag({}); def more = send(:tag, Order.all)")
+    assert runs(helper + "def labels = tag({}); def more = tag(other)")
+    assert runs(helper)
+  end
+
   def test_keyword_rest_updates_are_hash_updates_until_a_relation_uses_them
     assert_nil runs("def tags(**h); h.merge!(group: :staff); end")
     assert_nil runs("def tags(**h); x = h; x.merge!(group: :staff); end")

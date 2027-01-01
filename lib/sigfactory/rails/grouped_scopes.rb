@@ -546,6 +546,46 @@ module Sigfactory
       end
     end
 
+    # A helper that only updates and returns its argument can still pass
+    # options into a later merge. Suppress the update itself only when
+    # every visible call passes a literal hash, with no indirect references.
+    #: (Prism::Node, Prism::CallNode, Hash[String, Prism::Node]) -> bool
+    def self.hash_argument?(part, call, trees)
+      return false unless part.is_a?(Prism::DefNode) && !part.receiver
+      receiver = call.receiver
+      return false unless receiver.is_a?(Prism::LocalVariableReadNode)
+
+      params = part.parameters
+      return false unless params && params.compact_child_nodes.one?
+
+      argument = params.requireds.first
+      return false unless argument.is_a?(Prism::RequiredParameterNode) && argument.name == receiver.name
+
+      body = part.body
+      return false unless body.is_a?(Prism::StatementsNode) && body.body.first.equal?(call)
+
+      last = body.body.last
+      return false unless body.body.one? || (body.body.size == 2 && last.is_a?(Prism::LocalVariableReadNode) && last.name == receiver.name)
+      return false if call.block || !call.arguments || !call.arguments.arguments.one?
+      options = call.arguments.arguments.first
+      return false unless options.is_a?(Prism::KeywordHashNode) || options.is_a?(Prism::HashNode)
+      return false if all(options).any? { _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::LocalVariableTargetNode) }
+
+      seen = false
+      trees.each_value do |tree|
+        all(tree).each do |use|
+          return false if (use.is_a?(Prism::SymbolNode) || use.is_a?(Prism::StringNode)) && use.unescaped == part.name.to_s
+          next unless use.is_a?(Prism::CallNode) && use.name == part.name
+
+          args = use.arguments&.arguments
+          return false unless args && args.one? && args.first.is_a?(Prism::HashNode)
+
+          seen = true
+        end
+      end
+      seen
+    end
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
@@ -583,6 +623,7 @@ module Sigfactory
 
           # A hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
+          next if hash_argument?(part, node, trees)
           if hash_options?(receiver, nodes)
             # An application constant named Hash can construct a relation.
             constructor = source_of(receiver, nodes)

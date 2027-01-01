@@ -101,6 +101,12 @@ module Sigfactory
     # : (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool
     def self.reset_before_merge?: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> bool
 
+    # A helper that only updates and returns its argument can still pass
+    # options into a later merge. Suppress the update itself only when
+    # every visible call passes a literal hash, with no indirect references.
+    # : (Prism::Node, Prism::CallNode, Hash[String, Prism::Node]) -> bool
+    def self.hash_argument?: (Prism::Node, Prism::CallNode, Hash[String, Prism::Node]) -> bool
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
