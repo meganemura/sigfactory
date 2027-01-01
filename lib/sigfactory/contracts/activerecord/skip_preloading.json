@@ -1,0 +1,58 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/skip_preloading: ActiveRecord::QueryMethods#skip_preloading!",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "key": "ActiveRecord::QueryMethods#skip_preloading!@0",
+          "bodies": [
+            "f12dbdbf362f953318bdc2b9d68c1d6c5df0685e89a5d44333ad948bfc925ce0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::QueryMethods",
+          "name": "skip_preloading!",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/query_methods.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::QueryMethods#skip_preloading!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

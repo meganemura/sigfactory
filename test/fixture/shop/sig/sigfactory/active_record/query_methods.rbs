@@ -163,7 +163,7 @@ module ::ActiveRecord::QueryMethods
   private def select_named_joins: (untyped join_names, ?untyped stashed_joins) ?{ (untyped) -> untyped } -> untyped
   def select_values: () ?{ (untyped) -> untyped } -> untyped
   def select_values=: (untyped value) ?{ (untyped) -> untyped } -> untyped
-  def skip_preloading!: () ?{ (untyped) -> untyped } -> untyped
+  def skip_preloading!: () ?{ (untyped) -> untyped } -> self
   def skip_query_cache!: (?untyped value) ?{ (untyped) -> untyped } -> untyped
   def skip_query_cache_value: () ?{ (untyped) -> untyped } -> untyped
   def skip_query_cache_value=: (untyped value) ?{ (untyped) -> untyped } -> untyped
