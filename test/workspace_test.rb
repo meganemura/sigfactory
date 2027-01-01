@@ -18,8 +18,14 @@ class WorkspaceTest < Minitest::Test
         interface _Magnitude
           def abs: () -> Integer
         end
+        interface _Nested
+          include _BoxToInteger
+        end
+        type accepts = _Nested
+        type refuses = _Magnitude
         class Box
           def initialize: (_BoxToInteger a, _BoxToInteger b, _Magnitude c, _BoxToInteger? d) -> void
+          def more: (accepts a, refuses b, _Nested c) -> void
         end
       RBS
       FileUtils.mkdir_p(File.join(dir, "sig"))
@@ -27,6 +33,7 @@ class WorkspaceTest < Minitest::Test
       previous = { "sig/other.rbs" => "class Other\nend\n" }.freeze
       changed = workspace.nullable_interfaces(previous, Shop.facts, Shop.declarations, project)
       expected = signature.sub("_BoxToInteger a, _BoxToInteger b", "_BoxToInteger? a, _BoxToInteger? b")
+      expected.sub!("accepts a, refuses b, _Nested c", "accepts? a, refuses b, _Nested? c")
       assert_equal previous.merge(path => expected), changed
       assert_equal signature, File.read(File.join(dir, path))
       assert_equal changed, workspace.nullable_interfaces(changed, Shop.facts, Shop.declarations, project)

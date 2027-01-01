@@ -1,0 +1,1 @@
+- Inference keeps the nil branch when a parameter takes an interface through an include or a type alias and nil satisfies that interface.
