@@ -157,6 +157,23 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 | `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
 | `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), where removing that cause may reveal another one. A published cause names nothing of the app: every library method with no type counts as one cause, and so does every reason of no known kind. The full table is in `slots.tsv` of a run by hand |
 
+### Where the slot types came from
+
+Use the same Ruby sources (including any edits), target revision, lock, tool revision, checker and inference settings in two fresh copies. Generate once without the agent's RBS and again with it. Record both revisions and the source digest with the result. The [comparison](../verification/metrics/slot_origins.rb) takes one source inventory and three lists of RBS texts. Pass the first run's generated signatures as `rules`, and the second run's generated and agent-written signatures separately as `generated` and `hand`.
+
+Count application declarations by owner, method and parameter position, by method for a return, or by owner and name for an instance variable. Count an interface and a `void` result as having a type. Divide each of the following counts by the number of slots in the second run. They exhaust that inventory.
+
+| Count | Condition |
+| --- | --- |
+| `untyped` | The second run has no type here |
+| `rules` | Both runs have a type here, even if the agent wrote one too |
+| `direct` | Only the second run has a type here and the agent's RBS alone supplies one |
+| `indirect` | Only the second run has a type here and the agent's RBS alone supplies none |
+
+The comparison measures presence. It does not establish that the two types agree or which individual signature caused an indirect gain. Report overlap, slots that lost a type, and positions unique to either inventory separately. For instance, a delegate can expose different parameter positions in the two runs.
+
+The daily `generation.jsonl` sample already measures the rules alone with inference in `on`. Add `on.total.typed` and `on.total.interface` once, since `typed` includes `void`. This gives a standalone baseline. A paired breakdown needs the matching second run and the slot identities. These declaration shares are separate from Value coverage.
+
 ## E. Refusals (`refusals`)
 
 | Key | Meaning |
