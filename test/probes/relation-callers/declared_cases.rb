@@ -14,7 +14,9 @@ FORMS = {
   "the class and a hand line, beside another model" => ["Coupon.%s(\"gift\")", "Order.%s(7)", "Twice::ClassMethods"],
   "the model's class, by hand, beside a model with none" => ["Coupon.all.%s(\"gift\")", "Order.%s(7)", "Twice::ClassMethods"],
   "a module included only in RBS" => ["Order.all.%s(\"gift\")", "Basket.new.%s(7)", C],
-  "a module extended only in RBS" => ["Order.all.%s(\"gift\")", "Order.%s(7)", C]
+  "a module extended only in RBS" => ["Order.all.%s(\"gift\")", "Order.%s(7)", C],
+  "a module defined in Ruby but extended only in RBS" => ["Order.all.%s(\"gift\")", "Order.%s(7)", C],
+  "a module defined in Ruby but included only in RBS" => ["Order.all.%s(\"gift\")", "Basket.new.%s(7)", C]
 }.freeze
 NAMES = FORMS.size.times.map { "sifted#{_1}" }.freeze
 HAND = [0, 1, 6, 7].freeze
@@ -25,16 +27,23 @@ SHOP = {
     "app/models/concerns/twice.rb" => "module Twice\n  extend ActiveSupport::Concern\n\n  class_methods do\n#{defs("Twice::ClassMethods")}  end\nend\n",
     "app/models/concerns/shared.rb" => "module Shared\n#{defs("Shared")}end\n",
     "app/models/basket.rb" => "class Basket\n  delegate_missing_to :rows\n\n  def rows = Order.all\nend\n",
+    "app/models/concerns/other_sifting.rb" => "module OtherSifting\n  def sifted10(terms) = [terms.to_s]\n  def sifted11(terms) = [terms.to_s]\nend\n",
     "sig/hand.rbs" => <<~RBS,
       module Sifting
         def sifted8: (untyped) -> ::Array[::String]
         def sifted9: (untyped) -> ::Array[::String]
       end
+      module OtherSifting
+        def sifted10: (untyped) -> ::Array[::String]
+        def sifted11: (untyped) -> ::Array[::String]
+      end
       class Order
+        extend OtherSifting
         extend Sifting
       #{HAND.map { "  def self.sifted#{_1}: (untyped) -> ::Array[::String]" }.join("\n")}
       end
       class Basket
+        include OtherSifting
         include Sifting
         def sifted2: (untyped) -> ::Array[::String]
       end

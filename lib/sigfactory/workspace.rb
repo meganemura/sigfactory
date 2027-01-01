@@ -6407,6 +6407,13 @@ module Sigfactory
       declared.names.each do |name|
         parameter_defs["::#{name.delete_prefix("::")}"] ||= Set.new if declared.own?(name)
       end
+      # A def on a module does not prove that the receiver includes it.
+      # An edge written only in RBS can hide a forward to another method.
+      declared.claims.relations.each do |relation|
+        next unless (mixed = relation.name)
+
+        parameter_defs["::#{mixed.delete_prefix("::")}"] = Set.new
+      end
       definitions = Redefined.definitions(whole)
       changed_methods = Interfaces.replaced(definitions, whole, held_names)
       class_tests = ClassTests.new(whole, facts.stand_ins, changed_methods)
