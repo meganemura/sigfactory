@@ -119,6 +119,18 @@ class GroupedScopesTest < Minitest::Test
     end
   end
 
+  def test_a_local_hash_constant_can_return_a_relation
+    code = "Hash = ->(model) { model.all }; def tally; rows = Hash[Order]; rows.merge!([Order.group(:status)].first); rows.count; end"
+    assert runs(code)
+    assert_nil runs("Hash = ->(model) { model.all }; def tally; h = {}; h.merge!(group: :status); end")
+  end
+
+  def test_negative_group_indexes_are_bounded_before_array_lookup
+    report = "def report; h = {group: []}; h.values_at(:group)[INDEX] << :status; r.merge!(h); end"
+    assert runs(report.sub("INDEX", "-1"))
+    assert_nil runs(report.sub("INDEX", "-999999999999999999999999"))
+  end
+
   def test_extending_or_clearing_an_empty_group
     report = "def report; h = {group: []}; a = h[:group]; BODY; r.merge!(h); r.count; end"
     ["a.fill(:status, 0, 1)", "a.fill(:status, 0..1)", "a.fill(0, 1) { :status }",

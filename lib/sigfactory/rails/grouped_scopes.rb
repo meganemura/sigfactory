@@ -133,7 +133,7 @@ module Sigfactory
                 index = args.first
                 return false unless args.one? && index.is_a?(Prism::IntegerNode)
 
-                keys[index.value] if index.value < keys.size
+                keys[index.value] if index.value >= -keys.size && index.value < keys.size
               end
         hash = source.receiver
       else
@@ -512,6 +512,12 @@ module Sigfactory
       trees = texts.transform_values { Trees.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
+      shadowed_hash = trees.values.any? do |tree|
+        all(tree).any? do |entry|
+          ((entry.is_a?(Prism::ConstantWriteNode) || entry.is_a?(Prism::ClassNode) || entry.is_a?(Prism::ModuleNode)) && entry.name == :Hash) ||
+            (entry.is_a?(Prism::ConstantPathWriteNode) && entry.target.name == :Hash)
+        end
+      end
       assigned = nil #: Set[String]?
       each_call(trees, GROUPS) do |path, node, names, methods, nodes, part|
         next unless node.receiver
@@ -527,7 +533,12 @@ module Sigfactory
 
           # A hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
-          next if hash_options?(receiver, nodes)
+          if hash_options?(receiver, nodes)
+            # An application constant named Hash can construct a relation.
+            return path if shadowed_hash && nodes.any? { _1.is_a?(Prism::ConstantReadNode) && _1.name == :Hash }
+
+            next
+          end
           return path unless proxy || hash_options?(merged, nodes)
 
           # Merging into a fresh copy cannot group the original. If the
