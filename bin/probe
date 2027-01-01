@@ -493,7 +493,7 @@ module ProbeTool
   end
 
   class ValueMatcher
-    attr_reader :incomplete, :failure
+    attr_reader :incomplete, :failure, :deferred
     def initialize(builder, &check)
       @builder = builder
       @check = check
@@ -842,6 +842,10 @@ module ProbeTool
             end
           when "Enumerator"
             if Enumerator === value && (1..2).cover?(type.args.size)
+              if @defer_nested_stream
+                @deferred = true
+                return nil
+              end
               return collection(type, value) { |results| check_enumerator(value, results) }
             end
           when "Array"
@@ -983,8 +987,15 @@ module ProbeTool
     def check_enumerator(value, results)
       previous = @stream_group
       @stream_group = nil
+      previous_defer = @defer_nested_stream
+      # A peer may accept the producer without reading its yielded
+      # streams. Its return type is only known after the last yield.
+      # A skipped read cannot be reconstructed from a later traversal.
+      shallow = results.keys.select { |peer| peer.args.all? { |arg| stream_types(arg).empty? } }
+      @defer_nested_stream = shallow.any? && shallow.size < results.size
       consume_enumerator(value, results)
     ensure
+      @defer_nested_stream = previous_defer
       @stream_group = previous
     end
 
@@ -1130,7 +1141,13 @@ module ProbeTool
     shown = value.inspect[0, 60]
     if holds.nil?
       raise matcher.failure if matcher.failure
-      detail = matcher.incomplete ? "incomplete indexed view" : "no binding for the type variable"
+      detail = if matcher.deferred
+                 "nested stream observation deferred"
+               elsif matcher.incomplete
+                 "incomplete indexed view"
+               else
+                 "no binding for the type variable"
+               end
       return emit("unknown", type: printed, value: shown, detail: detail)
     end
 

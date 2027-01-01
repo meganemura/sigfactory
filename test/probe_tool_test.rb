@@ -194,6 +194,17 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + expr)
       end
     end
+    ["::Object", "::Kernel", "::Enumerable[untyped]", "::Object & ::Object"].each do |broad|
+      a = "::Enumerator[#{broad}, ::Array[::Object]]"
+      b = "::Enumerator[#{enum}, ::String]"
+      [a, b].permutation.each do |parts|
+        shape = "[#{parts.join(' | ')}, #{enum}]"
+        assert_equal "ok", literal("Box#get", shape, queue + "[[e].each,e]")
+        assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + "[[e].each,e]")
+      end
+    end
+    uncertain = "::Enumerator[::Object, ::String] | ::Enumerator[#{enum}, untyped]"
+    assert_equal "unknown", literal("Box#get", uncertain, queue + "[e].each")
     separate = "q=[1]; e=-> { Enumerator.new { |y| y << (q.shift || raise) } }; "
     [["{ x: ::Array[::Object], ?y: ::Array[#{enum}] }", "::Hash[::Symbol, ::Integer]", "{x:[e.call],y:[e.call]}"],
      ["[::Array[::Object], ::Array[#{enum}]]", "::Array[::Integer]", "a=[[e.call],[e.call]]; def a.each(&b) = super; a"]].each do |shape, other, expr|
