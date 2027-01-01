@@ -1,9 +1,7 @@
 - `sigfactory check` no longer refuses right code of these forms. A misspelled name is still refused, but for a tag of an XML builder, which may have any name.
   - A tag of any name on `Builder::XmlMarkup`, as `xml.feed(id: 1)`.
   - `CSV.open` with a path, a mode, and options of CSV's that the code writes out.
-  - `Robot.start` in the body of `module Customer::Robot`, where Ruby finds the `Robot` at the top.
   - `Limits` beside `Limits = Struct.new("Limits", :low)` in a `class << self`, since the text names `Struct::Limits`.
-  - `config` in the block of `Rails.application.configure` outside `config/`, which runs on the application.
   - `$?` behind `Timeout.timeout(5) { Process.wait(pid) }`.
   - `error.cause.backtrace` behind a test of `error.cause`.
   - `created_at` in a method that only `after_create` runs, where another text writes rows with `insert_all(rows, record_timestamps: false)`.

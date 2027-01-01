@@ -962,16 +962,6 @@ module Sigfactory
     # : (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
     def literal_shapes: (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
 
-    # Whether the module may have a constant of the name: the booted app holds
-    # one, or a text that the app did not load writes one, and a module that
-    # either shows mixed in may bring one.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs path: String
-    # @rbs name: String
-    # : (Project, Facts, String, String) -> bool
-    def holds_constant?: (Project, Facts, String, String) -> bool
-
     # What FilteredReaders asks of the models. A class method that a module or
     # a class of the app defines may stand in front of Active Record's own of
     # the name.

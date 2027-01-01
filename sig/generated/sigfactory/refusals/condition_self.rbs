@@ -36,10 +36,6 @@ module Sigfactory
   # app shows. Implements says so in a note where the lines of the block have
   # room for one, and a block of one line has none.
   #
-  # The block of `Rails.application.configure` runs on the application, as the
-  # body of `Rails::Railtie#configure` is `instance_eval(&block)`. The checker
-  # reads one at the top of a file on Ruby's main object.
-  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
@@ -59,9 +55,6 @@ module Sigfactory
 
     # The iterators of a list that run their block as it is written.
     ITERATORS: Array[Symbol]
-
-    # The key that `loaded` holds the application under, which no hook has.
-    CONFIGURE: String
 
     # A lambda: where its body starts and ends.
     class Condition < Data

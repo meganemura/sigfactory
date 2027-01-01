@@ -2858,30 +2858,10 @@ module Sigfactory
       taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
       asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
       once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
-      held = ->(path, name) { holds_constant?(project, facts, path, name) } #: ^(String, String) -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : [], CompactNames::OPENED.match?(text) ? CompactNames.edits(Trees.parse(text).value, &held) : []], defines:, rewriting:, once:)]
-      end
-    end
-
-    # Whether the module may have a constant of the name: the booted app holds
-    # one, or a text that the app did not load writes one, and a module that
-    # either shows mixed in may bring one.
-    # @rbs project: Project
-    # @rbs facts: Facts
-    # @rbs path: String
-    # @rbs name: String
-    #: (Project, Facts, String, String) -> bool
-    def holds_constant?(project, facts, path, name)
-      opens = /\b(?:class|module)\s+[\w:]*\b#{name}\b/
-      texts = @workspace.other_texts([]).merge(ruby_texts(project)).values
-      return true if texts.any?(CompactNames.from_outside(name))
-
-      [*facts.namespaces, *texts.grep(opens).flat_map { Outline.of(_1, hooks: Workspace::HOOKS) }].any? do |space|
-        extends = space.extends.map { (_1.is_a?(String) ? _1 : _1.path).delete_prefix("::") }
-        space.name == "#{path}::#{name}" || (space.name == path && (space.constants.include?(name) || space.includes.any? || (extends - [path]).any? || (space.is_a?(Facts::Namespace) && space.prepends.any?)))
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:)]
       end
     end
 
@@ -3075,7 +3055,6 @@ module Sigfactory
 
       extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
       loaded = facts.load_hooks.filter_map { |hook| (base = hook.base) && [hook.name, "::#{base}"] }.to_h #: Hash[String, String]
-      loaded[ConditionSelf::CONFIGURE] = "::Rails.application" unless facts.read_from == "text" || writers(facts).call("configure", nil)
       read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, loaded:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?

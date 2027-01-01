@@ -42,10 +42,6 @@ module Sigfactory
   # app shows. Implements says so in a note where the lines of the block have
   # room for one, and a block of one line has none.
   #
-  # The block of `Rails.application.configure` runs on the application, as the
-  # body of `Rails::Railtie#configure` is `instance_eval(&block)`. The checker
-  # reads one at the top of a file on Ruby's main object.
-  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
@@ -62,9 +58,6 @@ module Sigfactory
 
     # The iterators of a list that run their block as it is written.
     ITERATORS = %i[each each_key each_pair each_value each_with_index].freeze #: Array[Symbol]
-
-    # The key that `loaded` holds the application under, which no hook has.
-    CONFIGURE = "Rails.application.configure" #: String
 
     # A lambda: where its body starts and ends.
     Condition = Data.define(
@@ -118,12 +111,8 @@ module Sigfactory
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
         [condition, ConditionSelf.object(owners.fetch(0)), rows] if owners.one?
       end
-      hooks = [] #: Array[[Condition, String]]
-      hooked(Trees.parse(text).value, loaded) { |condition, base| hooks << [condition, base] }
-      hooks.each do |condition, base|
-        # A hook in the block of `configure` has a self of its own.
-        inner = hooks.filter_map { |one,| one if one.from > condition.from && one.to < condition.to }
-        rows = within.call(condition).select { _1.message.match?(ON_MAIN) } - inner.flat_map { within.call(_1) }
+      hooked(Trees.parse(text).value, loaded) do |condition, base|
+        rows = within.call(condition).select { _1.message.match?(ON_MAIN) }
         @found << [condition, base, rows] if rows.any?
       end
       @listed = Set.new
@@ -149,9 +138,11 @@ module Sigfactory
       return if @found.empty?
 
       bytes = @text.b
-      # A body may have a `rescue` of its own, which braces do not take.
-      pieces = @found.flat_map { |condition, target, _| [[condition.from, " #{target}.instance_exec do "], [condition.to, " end "]] } #: Array[[Integer, String]]
-      pieces.sort_by { |at,| -at }.each { |at, piece| bytes.insert(at, piece) }
+      @found.sort_by { |condition,| -condition.from }.each do |condition, target, _|
+        # A body may have a `rescue` of its own, which braces do not take.
+        bytes.insert(condition.to, " end ")
+        bytes.insert(condition.from, " #{target}.instance_exec do ")
+      end
       text = bytes.force_encoding(@text.encoding)
       # The checker refuses nothing in a text that is no Ruby.
       text if Prism.parse_success?(text)
@@ -241,10 +232,6 @@ module Sigfactory
     def hooked(node, loaded, &block)
       return if loaded.empty? || node.is_a?(Prism::DefNode)
 
-      if (base = loaded[CONFIGURE]) && node.is_a?(Prism::CallNode) && node.name == :configure && node.receiver&.slice&.delete_prefix("::") == "Rails.application"
-        body = node.block
-        yield Condition.new(from: body.opening_loc.end_offset, to: body.closing_loc.start_offset), base if body.is_a?(Prism::BlockNode) && body.parameters.nil? && node.arguments.nil?
-      end
       if node.is_a?(Prism::CallNode) && node.name == :on_load && node.receiver&.slice&.delete_prefix("::") == "ActiveSupport"
         hook = node.arguments&.arguments || []
         name = hook.first

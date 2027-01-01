@@ -130,44 +130,6 @@ class ConditionSelfTest < Minitest::Test
     assert_equal rows, one.gone([])
   end
 
-  def test_the_block_of_configure_runs_on_the_application
-    written = ->(text, loaded: { Sigfactory::ConditionSelf::CONFIGURE => "::Rails.application" }) do
-      row = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: text.index("config."), severity: "error", id: "Ruby::NoMethod",
-                                       message: "Type `::Object` does not have method `config`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-      Sigfactory::ConditionSelf.new(text, [row], loaded:).written
-    end
-    assert_equal "Rails.application.configure { ::Rails.application.instance_exec do  config.hosts.clear  end }\n", written.("Rails.application.configure { config.hosts.clear }\n")
-    ["Later.configure { config.hosts.clear }\n", "Rails.application.configure { |app| config.hosts.clear }\n", "Rails.application.configure(1) { config.hosts.clear }\n",
-     "def a = Rails.application.configure { config.hosts.clear }\n", "Rails.application.configure { 1 }; config.hosts.clear\n"].each { |text| assert_nil written.(text), text }
-    assert_nil written.("Rails.application.configure { config.hosts.clear }\n", loaded: {}), "the app has a configure of its own"
-  end
-
-  # A hook in the block runs on its own base.
-  def test_a_load_hook_in_a_block_of_configure
-    text = "Rails.application.configure do\n  config.hosts.clear\n  ActiveSupport.on_load(:active_record) { include Audited }\nend\n"
-    row = ->(name) do
-      line = text.lines.index { _1.match?(/\b#{name}\b/) }
-      Sigfactory::Diagnostic.new(path: "a.rb", line: line + 1, column: text.lines[line].index(name), severity: "error", id: "Ruby::NoMethod",
-                                 message: "Type `::Object` does not have method `#{name}`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    end
-    loaded = { Sigfactory::ConditionSelf::CONFIGURE => "::Rails.application", "active_record" => "::ActiveRecord::Base" }
-    hook = text.sub("{ include Audited }", "{ ::ActiveRecord::Base.instance_exec do  include Audited  end }")
-    assert_equal hook, Sigfactory::ConditionSelf.new(text, [row.("include")], loaded:).written
-    both = Sigfactory::ConditionSelf.new(text, [row.("include"), row.("config")], loaded:)
-    assert_equal hook.sub("configure do\n", "configure do ::Rails.application.instance_exec do \n").sub(/end\n\z/, " end end\n"), both.written
-    assert_equal 2, both.gone([]).size
-  end
-
-  def test_the_check_reads_a_block_of_configure
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
-      File.write(File.join(dir, "db/seeds.rb"), "Rails.application.configure do\n  config.active_job.queue_adapter = :async\nend\nRails.application.configure do\n  confgi.active_job.queue_adapter = :async\nend\nconfig.hosts\nRails.application.configure do\n  config.hosts\n  ActiveSupport.on_load(:active_record) { include Comparable }\nend\n")
-      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal %w[5 7], out.lines.filter_map { _1[%r{db/seeds\.rb:(\d+):}, 1] }, out + err
-    end
-  end
-
   def test_the_check_reads_a_condition_on_the_controller
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
