@@ -111,7 +111,10 @@ module Sigfactory
       return if handed?(texts)
 
       kept = Set.new #: Set[String]
+      # A page runs after the action, and a script such as bin/bundle never
+      # runs around one.
       texts.each do |path, text|
+        next unless path.end_with?(".rb")
         return if text.match?(/\brescue_from\b|\byield\b/) && takes?(text)
         return if text.match?(READS) && text.match?(TELLS) && whole?(text)
         next unless text.match?(/\bparams\b/)
@@ -120,8 +123,7 @@ module Sigfactory
         next if spelled.empty?
 
         kept.merge(spelled) if text.match?(LOOKS)
-        # A page runs after the action, so it keeps nothing away.
-        kept.merge(spelled & asked(text)) if path.end_with?(".rb")
+        kept.merge(spelled & asked(text))
         next unless text.match?(/\bexpect\b/)
 
         Trees.nodes(Trees.parse(text).value).each do |node|

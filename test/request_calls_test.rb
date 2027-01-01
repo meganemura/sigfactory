@@ -44,6 +44,7 @@ class RequestCallsTest < Minitest::Test
      "params[:q].presence&.strip", "params[:q].strip if params.key?(:q)", "params[:q].strip if LIST.include?(params[:size])"].each do |text|
       assert_empty looked(text), text
     end
+    assert_empty C.looked_at({ "bin/bundle" => "def quietly\n  yield\nrescue StandardError\n  nil\nend" }, Set["q"])
     assert_empty C.looked_at({ "app/views/orders/index.html.erb" => "form.text_field(:q, value: params[:q])" }, Set["q"])
   end
 
