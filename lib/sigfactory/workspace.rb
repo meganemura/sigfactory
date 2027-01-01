@@ -145,6 +145,7 @@ require_relative "written_first"
 require_relative "doubts/written_values"
 require_relative "rails/jar_writes"
 require_relative "request_values"
+require_relative "refusals/request_calls"
 require_relative "request_writes"
 require_relative "rails/tested_views"
 require_relative "rails/view_writes"
@@ -9889,11 +9890,7 @@ module Sigfactory
       none = {} #: Hash[String, Hash[[Integer, String], RequestValues::Handed]]
       shut = {} #: Hash[String, String]
       bare = Set.new #: Set[[Symbol, String]]
-      return [none, shut, bare] if plain? || Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) || facts.other_holders.include?("::#{RequestValues::METHOD}")
-      return [none, shut, bare] if written.key?(RequestValues::METHOD) || facts.odd_defaults.nil? || facts.library_writes.nil?
-
-      library = RequestWrites.beside(facts.library_writes, every_text)
-      return [none, shut, bare] if library.key?(RequestWrites::ANY)
+      return [none, shut, bare] if written.key?(RequestValues::METHOD) || !request_read?(facts)
 
       ruby = texts.select { |path, _| Project.ruby?(path) }
       handed = ruby.transform_values { RequestValues.of(_1) }.reject { |_, rows| rows.empty? }
@@ -9902,16 +9899,68 @@ module Sigfactory
       return [none, shut, bare] if handed.empty? && conversions.empty?
 
       pages = every_text.merge(page_code(texts.keys, facts))
-      return [none, shut, bare] if RequestValues.opened(pages)
-
       keys = handed.each_value.flat_map { |rows| rows.each_value.flat_map(&:values) }.to_set(&:key) | conversions.map { |_, key| key }
-      listed = facts.models.any? { _1.primary_key.is_a?(Array) }
-      odd = keys.intersection(facts.odd_defaults).to_h { [_1, "a default of a route"] }
-      closed = RequestWrites.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
-      closed = library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)
+      closed = request_closed(keys, pages, every_text, facts) or return [none, shut, bare]
       own = RequestConversions::GIVES.keys.reject { |name| facts.other_holders.any? { _1.end_with?("##{name}") } || RequestConversions.asked(name).any? { |called, kinds| answered?(pages, facts, called, kinds, false) } }
       conversions.select! { |name, key| own.include?(name) && !closed.key?(key) }
       [handed, closed, conversions]
+    end
+
+    # Whether Rails reads a request in this app as the contract on what a
+    # request holds says.
+    # @rbs facts: Facts
+    #: (Facts) -> bool
+    def request_read?(facts)
+      !plain? && !Contracts.unforwarded(@contracts, facts.bodies, RequestValues::METHOD) && !facts.other_holders.include?("::#{RequestValues::METHOD}") &&
+        !facts.odd_defaults.nil? && !facts.library_writes.nil?
+    end
+
+    # Each of some keys that may hold a value of another class than a request
+    # gives, with why; nil where that is so of every key.
+    # @rbs keys: Set[String]
+    # @rbs pages: Hash[String, String]
+    # @rbs every_text: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Set[String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]?
+    def request_closed(keys, pages, every_text, facts)
+      library = RequestWrites.beside(facts.library_writes || {}, every_text)
+      return if library.key?(RequestWrites::ANY) || RequestValues.opened(pages)
+
+      listed = facts.models.any? { _1.primary_key.is_a?(Array) }
+      odd = keys.intersection(facts.odd_defaults || []).to_h { [_1, "a default of a route"] }
+      closed = RequestWrites.closed(keys) { |some| RequestWrites.places(pages, some, listed: listed) }
+      library.slice(*keys.to_a).merge(odd, RequestValues.routed(every_text, keys), closed)
+    end
+
+    # The calls of a String's method on a value of a request that may be an
+    # Array (RequestCalls).
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs calls: Array[Parameters::Call]
+    #: (Hash[String, String], Facts, Array[Parameters::Call]) -> Array[RequestCalls::Found]
+    def request_calls(texts, facts, calls)
+      found = texts.select { |path, _| path.start_with?("app/") }.flat_map { |path, text| RequestCalls.of(path, text) }
+      return [] if found.empty? || !request_read?(facts)
+
+      read = calls.select { _1.name == "[]" && shaped_receiver?(_1.receiver_type) }.to_set { [_1.path, _1.line] }
+      found.select! { read.include?([_1.path, _1.read]) }
+      return [] if found.empty?
+
+      every_text = other_texts(texts.keys).merge(texts)
+      keys = found.to_set(&:key)
+      looked = RequestCalls.looked_at(every_text, keys) or return []
+      found.reject! { looked.include?(_1.key) }
+      routed = RequestCalls.routed(every_text, keys)
+      found.reject! { routed.include?(_1.key) }
+      return [] if found.empty?
+
+      pages = every_text.merge(page_code(texts.keys, facts))
+      closed = request_closed(found.to_set(&:key), pages, every_text, facts) or return []
+      found.reject! { closed.key?(_1.key) }
+      owners = ["Array", SHAPED_TYPE.delete_prefix("::")]
+      patched = facts.patches.select { owners.include?(_1.name.delete_prefix("::")) }.flat_map(&:defined_methods).to_set(&:name)
+      given = found.map(&:name).uniq.select { |name| patched.include?(name.to_s) || ["method_missing", name.to_s].any? { answered?(pages, facts, _1, owners, false) } }
+      found.reject { given.include?(_1.name) }
     end
 
     # The calls with the type of what they hand on from the parameters of a

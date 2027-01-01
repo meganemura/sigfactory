@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require "open3"
+require "fileutils"
+require_relative "test_helper"
+
+class RequestCallsTest < Minitest::Test
+  C = Sigfactory::RequestCalls
+
+  def found(text) = C.of("app/controllers/orders_controller.rb", text).map { "#{_1.line}:#{_1.column} #{_1.key} #{_1.name}" }
+
+  def test_a_call_of_a_strings_method_on_a_value_is_found
+    assert_equal ["1:14 page to_i"], found("params[:page].to_i")
+    assert_equal ["1:12 q gsub"], found("params[:q]&.gsub(/x/, \"\")")
+    assert_equal ["1:21 q strip"], found("params[\"q\"].presence.strip")
+    assert_equal ["2:13 q strip"], found("def note\n  params[:q].strip.downcase\nend")
+  end
+
+  def test_no_other_call_is
+    ["params[:q].to_s.strip", "params[:q].present?", "params[:q] == \"a\"", "params[:q].split", "params[:q].size", "params[:q].reverse", "params[:order][:note].strip",
+     "params.require(:order).permit(:note)", "params.expect(:q).strip", "order[:q].strip", "params[key].strip", "(params[:q] || \"\").strip",
+     "params[:q].strip rescue nil", "begin\n  params[:q].strip\nrescue NoMethodError\n  nil\nend", "def note\n  params[:q].strip\nrescue\n  nil\nend"].each do |text|
+      assert_empty found(text), text
+    end
+  end
+
+  def looked(text) = C.looked_at({ "app/controllers/a.rb" => text }, Set["q"])
+
+  def test_a_text_that_may_look_at_the_value_first_keeps_the_key
+    ["return unless params[:q].is_a?(String)", "q = params[:q]\nhead :bad_request if Array === q", "case params[:q]\nwhen String then 1\nend",
+     "params.expect(:q)", "params.expect(:page, :q)", "params.expect(order: [:q])", "return unless params[:q].respond_to?(:strip)"].each do |text|
+      assert_equal Set["q"], looked(text), text
+    end
+    ["params[:q].strip", "return unless params[:page].is_a?(String)", "q.is_a?(String)", "params.expect(:page); params[:q]"].each { |text| assert_empty looked(text), text }
+  end
+
+  def test_a_rescue_around_every_action_takes_them_all
+    ["rescue_from NoMethodError, with: :bad", "rescue_from StandardError", "rescue_from ::Exception do\nend", "rescue_from(*ERRORS)",
+     "def guard\n  yield\nrescue\n  head 400\nend", "def guard\n  yield\nrescue ActiveRecord::RecordNotFound, StandardError\n  head 400\nend"].each { |text| assert_nil looked(text), text }
+    ["rescue_from ActiveRecord::RecordNotFound, with: :missing", "def guard\n  yield\nrescue ActiveRecord::RecordNotFound\n  head 404\nend"].each { |text| assert_empty looked(text), text }
+  end
+
+  def test_a_key_that_a_path_may_hold_is_kept
+    routes = { "config/routes.rb" => "get \"orders/:code\", to: \"orders#show\"" }
+    assert_equal Set["id", "order_id", "code"], C.routed(routes, Set["id", "order_id", "code", "q"])
+  end
+
+  # What the finding says: a String answers each name, an Array and the
+  # parameters do not, with Active Support loaded.
+  def test_an_array_and_the_parameters_answer_none_of_the_names
+    Shop.require!(self)
+    code = "require \"action_controller\"; require \"active_support/all\"; names = #{C::NAMES.to_a.inspect}; " \
+           "p names.reject { \"\".respond_to?(_1) }, names.select { [].respond_to?(_1) || ActionController::Parameters.new.respond_to?(_1) }"
+    out, status = Bundler.with_unbundled_env { Open3.capture2e({ "BUNDLE_GEMFILE" => File.join(Shop.dir, "Gemfile") }, "bundle", "exec", "ruby", "-e", code, chdir: Shop.dir) }
+    assert status.success?, out
+    assert_equal "[]\n[]\n", out
+  end
+
+  def test_check_names_the_calls_that_a_list_fails
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      File.write(File.join(dir, "app/controllers/shelves_controller.rb"), <<~RUBY)
+        class ShelvesController < ActionController::Base
+          def show
+            render plain: [params[:page].to_i, params[:q]&.strip, params[:id].to_i, params[:code].upcase, params[:size].to_i].inspect
+          end
+        end
+      RUBY
+      FileUtils.mkdir_p(File.join(dir, "app/controllers/concerns"))
+      File.write(File.join(dir, "app/controllers/concerns/sized.rb"), "module Sized\n  def size? = params[:size].is_a?(String)\nend\n")
+      File.write(File.join(dir, "app/models/hamper.rb"), "class Hamper\n  attr_reader :params\n  def page = params[:page].to_i\nend\n")
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  get \"shelves/:code\", to: \"shelves#show\"\nend\n")
+      status, out, err = Shop.sigfactory(dir, "check", "app/controllers/shelves_controller.rb", "app/models/hamper.rb")
+      assert_equal 1, status, err
+      assert_equal ["3:33 params[:page]", "3:55 params[:q]"], out.scan(/shelves_controller\.rb:(\d+:\d+).*?(params\[:\w+\]) is an Array/).map { _1.join(" ") }
+      refute_match(/hamper/, out)
+
+      File.write(File.join(dir, "config/initializers/values.rb"), "class Array\n  def to_i = first.to_i\nend\n")
+      _, out, = Shop.sigfactory(dir, "check", "app/controllers/shelves_controller.rb")
+      assert_equal %w[params[:q]], out.scan(/(params\[:\w+\]) is an Array/).flatten
+    end
+  end
+end

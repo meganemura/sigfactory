@@ -284,6 +284,15 @@ Ruby のシグネチャは `DateTime` を非推奨としますが、Rails の `D
   Steep はこれらを hint として扱うか出力しないため、実際には検査されていないのに問題なしと見えるのを防ぐためです。
   構文エラーのあるファイル、誤った `@type` 注釈などで Steep が途中で検査を止めたファイル、Steep が内部エラーを起こしたノードが該当します。
   メッセージには実際に使われたチェッカー（`scarp` または `Steep`）の名前が出ます。
+- **リクエストの値（`Sigfactory::RequestValue`）**
+  コントローラーの `params[:page].to_i` は、`?page[]=1` を開かれると 500 になります。
+  値が Array になり、Array に `to_i` はないからです。
+  `check` は、String のメソッドをこのように直接呼ぶ所をエラーとして報告します。
+  `params[:page].to_s.to_i` と書くか、400 を返す `params.expect(:page)` を使ってください。
+  Array が届かないかもしれない所は報告しません。
+  キーがパスから来ることがある場合、そのキーを読むファイルに `is_a?` などのクラスの検査や `expect` がある場合、`rescue` が例外を受ける場合です。
+  `params.require(:order).permit(:note)` も `?order=1` で同じように落ちますが、ほとんどのコントローラーにある書き方なので報告しません。
+  こちらは RuboCop の `Rails/StrongParametersExpect` が書き換えます。
 - **アプリ自身の RBS の誤り（`Sigfactory::FalseSignature`）**
   アプリ自身の RBS ファイルの宣言が起動したアプリの実態と食い違っている場合、RBS の該当箇所にエラーを出力します。
   検査内容の詳細は [アプリ自身の RBS の誤り](../diagnostics/README.ja.md#アプリ自身の-rbs-の誤り) を参照してください。

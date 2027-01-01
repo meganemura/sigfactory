@@ -3504,7 +3504,19 @@ module Sigfactory
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
       found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts), named: NamedWrites.new(texts, ChangedReads.places(calls)))
-      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic) + CalendarWrites.of(files, calls, facts)
+      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic) + CalendarWrites.of(files, calls, facts) + requested(texts, facts, calls, paths)
+    end
+
+    # The calls that fail where a request sends an Array (RequestCalls), in
+    # the files asked for. Every text of the app may keep one from it.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs paths: Array[String]
+    #: (Hash[String, String], Facts, Array[Parameters::Call], Array[String]) -> Array[Diagnostic]
+    def requested(texts, facts, calls, paths)
+      found = @workspace.request_calls(texts.except(*@page_texts.keys), facts, calls)
+      found.select { paths.empty? || paths.include?(_1.path) }.map(&:diagnostic)
     end
 
     # The checker's calls, where a method of a model's record that a file of
