@@ -12,6 +12,11 @@ class ReflectTest < Minitest::Test
     labels = %w[pending paid]
     stored = [0, "P"]
     [nil, "pending", :paid, 0, "P"].each { assert Sigfactory::Reflect.enum_label_default?(_1, labels, stored) }
+    custom = +"paid"
+    def custom.to_s = raise("must not convert")
+    def custom.==(other) = raise("must not compare")
+    refute Sigfactory::Reflect.enum_label_default?(custom, labels, stored)
+    refute Sigfactory::Reflect.enum_label_default?("paid", [], [custom])
     label = Class.new(String)
     def label.==(other) = true
     [label.new("paid"), label.new("P"), 1, :other, "other", Object.new, -> { raise "must not run" }].each do |value|

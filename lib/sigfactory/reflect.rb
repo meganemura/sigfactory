@@ -7473,6 +7473,12 @@ def self.check_scripts = @check_scripts
       (stored + attached).uniq.sort
     end
 
+    #: (untyped) -> bool
+    def self.plain_enum_string?(value)
+      String === value && String.equal?(Kernel.instance_method(:class).bind_call(value)) &&
+        Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+    end
+
     #: (untyped, Array[String], Array[untyped]) -> bool
     def self.enum_label_default?(value, labels, stored)
       return true if NilClass === value
@@ -7483,9 +7489,10 @@ def self.check_scripts = @check_scripts
       if Integer === value
         return stored.any? { Integer === _1 && _1 == value }
       end
-      return false unless String === value && String.equal?(Kernel.instance_method(:class).bind_call(value))
+      return false unless plain_enum_string?(value)
 
-      labels.include?(value) || stored.any? { String === _1 && String.equal?(Kernel.instance_method(:class).bind_call(_1)) && _1 == value }
+      equal = String.instance_method(:==)
+      (labels + stored).any? { plain_enum_string?(_1) && equal.bind_call(_1, value) }
     end
 
     # @rbs klass: untyped
