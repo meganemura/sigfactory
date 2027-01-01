@@ -1,0 +1,60 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/request_authority: ActionDispatch::Http::URL#host_with_port",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/url.rb",
+          "key": "ActionDispatch::Http::URL#host_with_port@0",
+          "bodies": [
+            "644358d7b0109c084a2598cc3c5b278121b3506d0d58c763958a92addd0bf1be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Http::URL",
+          "name": "host_with_port",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/url.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Http::URL#host_with_port"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "dispatch reaches the reviewed Action Dispatch method"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

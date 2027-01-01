@@ -1,0 +1,1 @@
+- Type `request.host_with_port` as a String when Action Dispatch handles the call.
