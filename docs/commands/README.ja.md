@@ -99,6 +99,67 @@ git add .sigfactory/.gitignore
 
 facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成します。
 
+### プルリクエストの前に
+
+アプリのルートで `bundle exec sigfactory rbs --since origin/main` を実行すると、ブランチの変更が型をどう変えたかを確認できます。
+比較するのは、`origin/main` と HEAD のマージベースの内容と、今のディスク上のファイルです。
+マージベースに `sig/sigfactory/` がコミットされている必要があります。
+メソッドの本体から型を推論するため、`config/sigfactory.rb` で `Sigfactory.infer_types = true` を設定しておきます。
+
+最初に、編集したメソッドのシグネチャの差分を表示します。
+続いて、編集していないのにシグネチャが変わったメソッドと、新しい戻り値を受け取る呼び出し元を表示します。
+
+終了コードの意味は次のとおりです。
+
+- **0**: 失われた型も新しい漏れもなく、提案する書き換えもありません。
+- **1**: 型が失われた場所がある、手書きの型を破りうる場所（漏れ）が増えた、または型のない戻り値に書き換えの提案があります。
+- **2**: 比較を実行できませんでした。ref、マージベースのシグネチャ、アプリの設定を確認してください。
+
+#### 型が失われた場所
+
+マージベースでは型があり、今は `untyped` になった戻り値、引数、インスタンス変数があると失敗します。
+変更が編集していない場所も対象です。
+たとえば、店の名前をリテラルではなくファイルから読むように変えると、次のように表示します。
+
+```text
+Lost their type in the code that the change edits:
+
+- lib/store.rb:9: the result of Store#read was `String` and is untyped
+  from `JSON.parse(text)` (lib/store.rb:9), on a line of this change
+
+Lost their type though the change does not edit them:
+
+- lib/store.rb:11: the result of Store#label was `String` and is untyped
+  from `JSON.parse(text)` (lib/store.rb:9), on a line of this change
+```
+
+各項目の 2 行目は、型のない値がどこから来たかを示します。
+値を 1 つの行までたどれないときは `not known:` で始まり、型が付かない理由を表示します。
+
+まず、多くの項目が示している行を見て、そこで値に型を付けます。
+どんな値もありうる場合や、コードは正しいのに sigfactory が型を読み取れない場合は、次のどちらかを選びます。
+
+- 最後に表示される RBS を `sig/` 以下のファイルに写します。
+  以前の型が書かれており、sigfactory はコードがその型を守るかを確認します。
+  コードが破りうる行は新しい漏れになり、終了コードは 1 のままです。
+- `sig/` 以下のファイルに `untyped` と書き、理由をコメントに残します。
+  実行は成功し、そのような場所の数を表示します。
+
+なくなったメソッド、名前が変わったメソッド、別のクラスに移ったメソッドは比較しません。
+以前から型がなかった場所も対象外です。
+`Array[String]` が `Array[untyped]` になるような変化は差分に表示しますが、失敗にはしません。
+`void` は呼び出し元に値を渡さないため、失われても数えません。
+
+sigfactory、ライブラリの型定義、Ruby のバージョンが変わっても、型が失われることがあります。
+`Gemfile.lock`、`gems.locked`、`rbs_collection.lock.yaml`、`.ruby-version`、`.tool-versions` のどれかがマージベースと違い、型が失われていると、以前のコードを今の gem でもう一度型付けします。
+そこでも `untyped` になる場所は別に表示し、失敗にはしません。
+この処理には、初回の `sigfactory rbs` と同じくらいの時間がかかります。
+どちらの側にも今のアプリを起動して得た facts を使うため、できれば gem の更新は別の変更に分けてください。
+
+比較は、マージベースの `sig/sigfactory/` が正しいものとして進めます。
+変更ごとにコミットしてください。
+コードより古いままだと、前の変更で失われた型が自分の変更に表示されます。
+
 ### アプリを再起動する条件
 
 アプリを再起動して facts を更新するのは、前回の生成以降に facts の入力ファイルが変更されたときだけです。

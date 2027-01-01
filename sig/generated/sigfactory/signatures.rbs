@@ -257,6 +257,12 @@ module Sigfactory
     # : (Facts::Model) -> Array[String]
     def self.attribute_names: (Facts::Model) -> Array[String]
 
+    # The names that the tables give the class of each model: what its
+    # columns and associations are called, each with no def in the app.
+    # @rbs models: Array[Facts::Model]
+    # : (Array[Facts::Model]) -> Hash[String, Array[String]]
+    def self.table_names: (Array[Facts::Model]) -> Hash[String, Array[String]]
+
     # The key, among what the app's files write, of a column or an
     # association that code run after the boot may give another type.
     CHANGED: String

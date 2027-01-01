@@ -137,13 +137,53 @@ module Sigfactory
 
     # Writes the signatures and prints the ones that the change since the ref
     # gave another form, with the calls outside the change that now take a
-    # value they did not take before. It is for an agent that has to put
+    # value they did not take before, and the places that lost their type,
+    # which fail the run. It is for an agent that has to put
     # those right before it hands its work on; the text also fits a pull
     # request as it is. What is no part of that goes to standard error.
     # Whether such a call breaks is the check's to say.
     # @rbs ref: String
     # : (String) -> Integer
     def signatures_since: (String) -> Integer
+
+    # : () -> Array[String]
+    def generated_signatures: () -> Array[String]
+
+    # Which files the commit's Steepfile has the checker read. It may ask for
+    # a file or a gem that the change takes away, and then nothing says so.
+    # @rbs change: Change
+    # @rbs project: Project
+    # : (Change, Project) -> (^(String) -> bool)?
+    def checked_at: (Change, Project) -> (^(String) -> bool)?
+
+    # Prints each place that had a type at the commit and is untyped now, and
+    # says whether the change lost one. Where the change edits the gems and
+    # no code, the code is the commit's, so what is gone went with the gems:
+    # it is shown and fails nothing. Beside an edit of the code nothing says
+    # which of the two took a type, and a run that guessed would hide a loss.
+    # @rbs change: Change
+    # @rbs project: Project
+    # @rbs declared: Declarations
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs signatures: Array[String]
+    # @rbs rows: Array[PatchedSignatures::Row]
+    # @rbs decisions: Results::Decisions
+    # : (Change, Project, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+    def losses_since: (Change, Project, Declarations, Facts, Hash[String, String], Array[String], Array[PatchedSignatures::Row], Results::Decisions) -> bool
+
+    # Why each place has no type now.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs decisions: Results::Decisions
+    # @rbs losses: Array[LostTypes::Loss]
+    # : (Facts, Hash[String, String], Results::Decisions, Array[LostTypes::Loss]) -> Hash[LostTypes::Loss, String]
+    def lost_reasons: (Facts, Hash[String, String], Results::Decisions, Array[LostTypes::Loss]) -> Hash[LostTypes::Loss, String]
+
+    # A copy of the commit's code with today's libraries, for as long as the
+    # block runs. No config, runner, or executable of the commit runs there.
+    # @rbs [T] (Change) { (CLI) -> T } -> T
+    def earlier: [T] (Change) { (CLI) -> T } -> T
 
     # : (Change, Facts, Hash[String, String]) -> Integer
     def leaks_since: (Change, Facts, Hash[String, String]) -> Integer

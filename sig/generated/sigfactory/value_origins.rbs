@@ -55,6 +55,11 @@ module Sigfactory
     # : (String, String) -> String?
     def result: (String, String) -> String?
 
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String) -> String?
+    def variable: (String, String) -> String?
+
     private
 
     type place = [ Symbol, String, String, String ]

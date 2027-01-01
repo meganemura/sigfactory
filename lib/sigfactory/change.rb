@@ -32,6 +32,9 @@ module Sigfactory
     # The signature files of the commit, each as its text.
     attr_reader :signatures #: Array[String]
 
+    # Every file that differs but what sigfactory writes, by its path.
+    attr_reader :paths #: Set[String]
+
     # The commit the change starts from.
     attr_reader :commit #: String
 
@@ -102,7 +105,10 @@ module Sigfactory
         numbers.delete_if { moved.include?(rows[_1 - 1].to_s.scrub.strip) }
       end
       yaml = names.select { _1.end_with?(".yml", ".yaml") }.to_set
-      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml)
+      hand = git(root, "diff", "--relative", "--name-only", "--no-renames", "-z", "--no-ext-diff", base, "--", "sig", ":(exclude)sig/sigfactory") or raise Unknown, "git diff #{base} failed"
+      new_hand = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", "sig", ":(exclude)sig/sigfactory") || ""
+      paths = Set[*names, *untracked.split("\0"), *hand.split("\0"), *new_hand.split("\0")] #: Set[String]
+      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml, paths)
     end
 
     # @rbs root: String
@@ -174,21 +180,45 @@ module Sigfactory
     # @rbs signatures: Array[String]
     # @rbs texts: Hash[String, String]
     # @rbs ruby: Array[String]
-    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String]) -> void
-    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new)
+    # @rbs yaml: Set[String]
+    # @rbs paths: Set[String]
+    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
+    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new, paths = Set.new)
       @commit = commit
       @added = added
       @signatures = signatures
       @texts = texts
       @ruby = ruby
       @yaml = yaml
+      @paths = paths
     end
 
+    # What the commit held of some files, by path.
+    # @rbs root: String
+    # @rbs paths: Array[String]
+    #: (String, Array[String]) -> Hash[String, String]
+    def texts_at(root, paths) = paths.empty? ? {} : self.class.contents(root, commit, paths)
+
     #: (String) -> bool
-    def handwritten?(root)
-      list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", "sig") or raise Unknown, "cannot list sig/ at #{commit}"
-      list.split("\0").any? { _1.end_with?(".rbs") && !_1.start_with?("sig/sigfactory/") }
-    end
+    def handwritten?(root) = own_signatures(root).any?
+
+    # The signature files of the app's own as the commit had them.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def handwritten(root) = self.class.contents(root, commit, own_signatures(root)).values
+
+    # The files that say which gems and which Ruby run sigfactory. Another
+    # one there may take a type away with no change of the app's code.
+    GEMS = %w[Gemfile Gemfile.lock gems.rb gems.locked rbs_collection.yaml rbs_collection.lock.yaml .ruby-version .tool-versions].freeze #: Array[String]
+
+    # The ones of those that the change edits.
+    #: () -> Array[String]
+    def gems = GEMS & paths.to_a
+
+    # Whether the change edits those and nothing else that could say what a
+    # value is. Documents are text that no program reads.
+    #: () -> bool
+    def only_gems? = !gems.empty? && paths.all? { GEMS.include?(_1) || _1.end_with?(".md") }
 
     # Use the commit's code, including scripts without a Ruby extension.
     # Ignored code belongs to the environment of both checks. An ordinary
@@ -235,5 +265,14 @@ module Sigfactory
     # @rbs now: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def ruby_before(now) = now.except(*@ruby).merge(@texts)
+
+    private
+
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def own_signatures(root)
+      list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", "sig") or raise Unknown, "cannot list sig/ at #{commit}"
+      list.split("\0").select { _1.end_with?(".rbs") && !_1.start_with?("sig/sigfactory/") }
+    end
   end
 end

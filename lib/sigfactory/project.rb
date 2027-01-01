@@ -1470,6 +1470,15 @@ module Sigfactory
       found.select { |path| steep.targets.any? { _1.possible_source_file?(path) } }.map(&:to_s).uniq.sort
     end
 
+    # Which files another text of the Steepfile would have the checker read,
+    # with what the app's switches add today. A path needs no file there.
+    # @rbs text: String
+    #: (String) -> ^(String) -> bool
+    def checked_under(text)
+      targets = steep_of(widen(text, tests: @tests, db: @db, scripts: @scripts, beside: @beside).first).targets
+      ->(path) { targets.any? { _1.possible_source_file?(Pathname(path)) } }
+    end
+
     # Whether some target of the Steepfile reads the signature file.
     # @rbs path: String
     #: (String) -> bool

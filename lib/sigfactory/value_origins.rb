@@ -62,6 +62,13 @@ module Sigfactory
       reason = @methods[[owner, method]] and said(reason, [:method, owner, method, ""], [])
     end
 
+    # @rbs owner: String
+    # @rbs name: String
+    #: (String, String) -> String?
+    def variable(owner, name)
+      reason = @variables[[owner, name]] and said(reason, [:variable, owner, name, ""], [])
+    end
+
     private
 
     # @rbs!

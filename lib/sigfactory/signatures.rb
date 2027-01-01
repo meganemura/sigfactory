@@ -371,6 +371,12 @@ module Sigfactory
     def self.attribute_names(model) = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
     private_class_method :attribute_names
 
+    # The names that the tables give the class of each model: what its
+    # columns and associations are called, each with no def in the app.
+    # @rbs models: Array[Facts::Model]
+    #: (Array[Facts::Model]) -> Hash[String, Array[String]]
+    def self.table_names(models) = models.to_h { |model| ["::#{model.name}", attribute_names(model) + model.associations.map(&:name)] }
+
     # The key, among what the app's files write, of a column or an
     # association that code run after the boot may give another type.
     CHANGED = "changed " #: String
@@ -9724,7 +9730,13 @@ module Sigfactory
           record << "def dup: () -> (#{Signatures.unsaved(@model.name)})" unless own_dup
           record.concat(moved)
           copies = module_methods(record)
-          [kept, members, record.concat(copies), copies]
+          record.concat(copies)
+          # RBS looks for the method behind an alias in the interface alone,
+          # so an alias of a column that the app's own signature declares goes
+          # beside that line, in the class.
+          names = record.filter_map { _1[DECLARED, 1]&.delete("`") }.to_set
+          loose, record = record.partition { |line| line.start_with?("alias ") && !names.include?(line.split(" ").last.to_s.delete("`")) }
+          [kept + loose, members, record, copies]
         end
       end
 
