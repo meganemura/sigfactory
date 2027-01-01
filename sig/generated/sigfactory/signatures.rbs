@@ -1301,6 +1301,10 @@ module Sigfactory
       # : () -> Hash[String, Array[String]]
       def hypotheses: () -> Hash[String, Array[String]]
 
+      # What == gives on any value of the app, nil where a body of it may give
+      # something that the rounds do not know (EveryValue).
+      attr_reader equality: String?
+
       # Rewrites the signature files for new body and parameter decisions,
       # reusing everything initialize computed from facts, declarations,
       # outlines, and contracts. Model memoizes its rendered parts, so
@@ -3953,6 +3957,10 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> Hash[String, String?]
       def self_overloads: (String) -> Hash[String, String?]
+
+      # What == gives on any value of the app (Writer#equality).
+      # : () -> String?
+      def equality: () -> String?
 
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).

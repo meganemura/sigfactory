@@ -1970,6 +1970,7 @@ module Sigfactory
         guarded(standing, merged.typed_methods)
         unfilled(contracts, expansions)
         @results = (decisions.library + decisions.methods).to_h { [[_1.owner, _1.singleton, _1.name], _1] } #: Hash[[String, bool, String], Results::Decision]
+        @equality = decisions.untyped_answers["=="] #: String?
         @variables = decisions.variables.group_by(&:owner) #: Hash[String, Array[Results::Variable]]
         @parameters = {} #: Hash[[String, String], Hash[String, String]]
         needs = decisions.interfaces.to_h { [[_1.owner, _1.method, _1.parameter], _1] } #: Hash[[String, String, String], Interfaces::Decision]
@@ -2009,6 +2010,10 @@ module Sigfactory
         end
       end
 
+      # What == gives on any value of the app, nil where a body of it may give
+      # something that the rounds do not know (EveryValue).
+      attr_reader :equality #: String?
+
       # Rewrites the signature files for new body and parameter decisions,
       # reusing everything initialize computed from facts, declarations,
       # outlines, and contracts. Model memoizes its rendered parts, so
@@ -2021,6 +2026,7 @@ module Sigfactory
       def files_for(decisions, hypotheses: [])
         @hypotheses = hypotheses
         @results = (decisions.library + decisions.methods).to_h { [[_1.owner, _1.singleton, _1.name], _1] }
+        @equality = decisions.untyped_answers["=="]
         @variables = decisions.variables.group_by(&:owner)
         @parameters = {}
         decisions.parameters.each do |decision|
@@ -7691,6 +7697,10 @@ module Sigfactory
       #: (String) -> Hash[String, String?]
       def self_overloads(model) = @writer.self_overloads(model)
 
+      # What == gives on any value of the app (Writer#equality).
+      #: () -> String?
+      def equality = @writer.equality
+
       # What the modules that take this model's record interface as self
       # can call on it (Writer#record_calls).
       #: () -> Set[String]?
@@ -9601,9 +9611,19 @@ module Sigfactory
         # signature writes in one piece keeps its overloads, with the
         # receiver read as the record. Any other takes anything.
         overloads = @skeleton.self_overloads(@model.name)
+        # A method of an ancestor with the name of an enum's predicate does
+        # not answer: the module of the enum stands in front of it. Rails'
+        # body ends with `status_for_database == value`, and on a record from
+        # `new` a default, a type, or a writer may put any object there. So
+        # the predicate has what == gives for every value of the app, nil
+        # included, and stays untyped where that is not known.
+        equality = @skeleton.equality
+        predicates = Set.new #: Set[String]
+        @model.enums.each { |enum| predicates.merge(enum.values.map { "#{Signatures.enum_method(enum, _1)}?" }) if enum.instance_methods } if equality
         given = lines.filter_map { _1[DECLARED, 1] }.to_set
         @skeleton.self_results(@model.name).each do |raw, kind|
           name = Signatures.method_name(raw)
+          kind = "() -> #{equality}" if predicates.include?(raw) && record.include?("def #{name}: () -> bool")
           if kind.is_a?(String)
             lines << "def #{name}: #{kind}" if !@unsaved.key?(raw) && given.add?(name)
             next written << name
