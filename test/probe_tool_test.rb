@@ -77,6 +77,16 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "#{view.sub('101', '101.0')}.new(:row)")
     assert_equal "ok", literal("Box#get", "::Array[::Integer]", "#{view.sub('101', '101.0')}.new(1)")
     assert_equal "unknown", literal("Box#get", "::Array[::Integer]", "#{view.sub('101', 'Float::INFINITY')}.new(1)")
+    stream = "Class.new(Array){ def each; row = [:bad]; yield row; row.clear; end }.new"
+    nested = "::Array[::Array[::Integer]]"
+    assert_equal "HOLE", literal("Box#get", nested, stream)
+    assert_equal "ok", literal("Box#get", nested, stream.sub(":bad", "1"))
+    assert_equal "ok", literal("Box#get", "#{nested} | ::Array[::Array[::Symbol]]", stream)
+    window = "Class.new(Array){ def size = 101; def [](i); @row&.clear; @row = i == 100 ? [1] : [:bad]; end }.new"
+    assert_equal "HOLE", literal("Box#get", nested, window)
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Array[::Integer], ::Integer]", "h = Hash.new(1); def h.keys = #{stream}; h")
+    shared = "keys = #{view}.new(:x); [Hash.new(1), Hash.new(:row)].each { |h| h.define_singleton_method(:keys) { keys } }"
+    assert_equal "HOLE", literal("Box#get", "::Array[::Hash[::Symbol, ::Integer]]", shared)
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)

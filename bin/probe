@@ -505,6 +505,37 @@ module ProbeTool
       cache.fetch(key) { cache[key] = yield }
     end
 
+    # A producer may reuse a mutable buffer as soon as each resumes or
+    # the next index is read. Preserve ordinary data at observation time.
+    # Keep objects with custom dispatch intact and never call copy hooks.
+    def capture(item, seen = nil)
+      return item unless Array === item || Hash === item || String === item
+      klass = Object.instance_method(:class).bind_call(item)
+      return item unless [Array, Hash, String].include?(klass)
+      return item unless Object.instance_method(:singleton_methods).bind_call(item).empty?
+
+      seen ||= {}.compare_by_identity
+      return seen[item] if seen.key?(item)
+
+      case item
+      when Array
+        copy = seen[item] = []
+        item.each { |child| copy << capture(child, seen) }
+      when Hash
+        copy = seen[item] = Hash.new
+        copy.compare_by_identity if item.compare_by_identity?
+        item.each { |key, child| copy[key] = capture(child, seen) }
+        if item.default_proc
+          copy.default_proc = item.default_proc
+        else
+          copy.default = capture(item.default, seen)
+        end
+      when String
+        copy = seen[item] = String.new(item)
+      end
+      copy
+    end
+
     # Equal keys can be distinct in a compare_by_identity hash.
     def lookup(value, key, operation = :[])
       cache = observe(value, operation) { {}.compare_by_identity }
@@ -558,7 +589,7 @@ module ProbeTool
               if custom_method?(value, Array, :each)
                 views << observe(value, :each) do
                   exposed = []
-                  value.each { |item| exposed << item }
+                  value.each { |item| exposed << capture(item) }
                   exposed
                 end
               end
@@ -573,20 +604,21 @@ module ProbeTool
             if Hash === value
               # Even ordinary Hash#[] can return the default after a key
               # changes. Preserve stored pairs before any default proc runs.
-              stored = observe(value, :stored) { Hash.instance_method(:to_a).bind_call(value) }
+              stored = observe(value, :stored) { capture(Hash.instance_method(:to_a).bind_call(value)) }
               # A custom keys result can be lazy or implement its own each.
               exposed, partial = observe(value, :pairs) do
                 pairs = []
                 keys = value.keys
                 # Public iteration can hide keys that RBS reads by index.
                 if Array === keys
-                  Array.instance_method(:each).bind_call(keys) { |key| pairs << [key, lookup(value, key)] }
+                  Array.instance_method(:each).bind_call(keys) { |key| pairs << [capture(key), capture(lookup(value, key))] }
                 end
                 if !(Array === keys) || custom_method?(keys, Array, :each)
-                  keys.each { |key| pairs << [key, lookup(value, key)] }
+                  keys.each { |key| pairs << [capture(key), capture(lookup(value, key))] }
                 end
-                indexed, truncated = indexed_view(keys)
-                indexed.each { |key| pairs << [key, lookup(value, key)] }
+                _, truncated = indexed_view(keys, value) do |key|
+                  pairs << [capture(key), capture(lookup(value, key))]
+                end
                 [pairs, truncated]
               end
               matched = match_all([stored, exposed]) do |items|
@@ -609,12 +641,21 @@ module ProbeTool
 
     # A view can delegate size and indexed reads to a backing array while
     # inheriting an empty each. Bound work for very large virtual views.
-    def indexed_view(items)
+    def indexed_view(items, owner = nil)
       if Array === items
         return [[], false] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
       end
 
-      observe(items, :indexed) do
+      observe(owner || items, owner ? :key_indices : :indexed) do
+        read = lambda do |i|
+          item = lookup(items, i)
+          if block_given?
+            yield item
+            nil
+          else
+            capture(item)
+          end
+        end
         # Custom key lists may deny respond_to? even for public methods.
         # Try the same reads as the checker, including integral Float sizes.
         raw = items.size
@@ -624,14 +665,14 @@ module ProbeTool
           @incomplete = true
           next [[], true]
         end
-        next [Array.new(size) { |i| lookup(items, i) }, false] if size <= 10_000
+        next [Array.new(size, &read), false] if size <= 10_000
 
         # Keep RBS's random sample plus contiguous windows at both ends.
         # A fixed stride alone can miss every other value.
         @incomplete = true
         indices = Array.new(100) { rand(size) }
         indices.concat((0...4950).to_a, ((size - 4950)...size).to_a)
-        [indices.uniq.map { |i| lookup(items, i) }, true]
+        [indices.uniq.map(&read), true]
       rescue NoMethodError => error
         raise unless items.equal?(error.receiver) && %i[size []].include?(error.name)
         # Small non-indexed key lists were already observed through each.
@@ -656,7 +697,7 @@ module ProbeTool
       limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
       yields = []
       returned = value.each do |*args|
-        yields << args
+        yields << capture(args)
         return [yields, nil, true] if yields.length == limit
 
         nil
