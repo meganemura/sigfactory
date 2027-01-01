@@ -126,7 +126,21 @@ module Sigfactory
             end
           end
           structs = text.include?("Struct.new") && texts.values.none? do |contents|
-            contents.match?(/\b(?:(?:class|module)\s+Struct\b|Struct\s*(?:=|\|\|=|,)|const_set\s*\(?\s*[:'"]Struct\b)/)
+            next false unless contents.include?("Struct")
+
+            Trees.nodes(Trees.of(contents).value).any? do |entry|
+              case entry
+              when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode,
+                   Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode
+                entry.name == :Struct
+              when Prism::ConstantPathWriteNode
+                entry.target.name == :Struct
+              when Prism::CallNode
+                key = entry.arguments&.arguments&.first
+                entry.name == :const_set && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && key.unescaped == "Struct"
+              else false
+              end
+            end
           end
           if structs || !helpers.empty?
             # Resolve a local only for a direct assignment and its sole

@@ -113,6 +113,8 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(code.sub('1, +"busy"', '*values, +"busy"')).size
     assert_equal 1, changed(code.sub(').new', ') { def status = order.status }.new')).size
     assert_equal 1, changed("Struct = Other; " + code).size
+    assert_equal 1, changed("const_set(:Struct, Other); " + code).size
+    assert_empty changed("# A Struct, built with positions\n" + code)
     assert_equal 1, changed(code.sub("message.status", "publish(message); message.status")).size
   end
 
