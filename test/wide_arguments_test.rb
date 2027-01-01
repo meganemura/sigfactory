@@ -183,6 +183,28 @@ class WideArgumentsTest < Minitest::Test
     end
   end
 
+  def test_an_application_can_require_the_record_in_its_finder
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "app/models/line_item.rb"), "a") do |file|
+        file.puts "\nclass LineItem\n  def self.find_by(order:) = super(order_id: order.id)\nend"
+      end
+      File.write(File.join(dir, "sig/custom.rbs"), "class LineItem\n  def self.find_by: (order: Order) -> LineItem?\nend\n")
+      File.write(File.join(dir, "app/models/look.rb"), <<~RUBY)
+        class Look
+          def self.call
+            saved = Order.first!
+            LineItem.find_by(order: saved.id)
+            LineItem.find_by(order: saved)
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal [4], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }, out + err
+    end
+  end
+
   def test_a_foreign_key_can_serialize_a_different_id
     Shop.require!(self)
     Dir.mktmpdir do |dir|

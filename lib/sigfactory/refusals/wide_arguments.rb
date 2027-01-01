@@ -49,7 +49,7 @@ module Sigfactory
 
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
-    # @rbs @keys: ^() -> bool
+    # @rbs @keys: ^(String) -> bool
     # @rbs @calls: ^(String) -> Array[Parameters::Call]
     # @rbs @ids: ^() -> bool
     # @rbs @programs: Hash[String, Prism::Node]
@@ -67,14 +67,17 @@ module Sigfactory
     # change the id of a record.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts?
-    #: (Hash[String, String], ?facts: Facts?) -> bool
-    def self.plain_ids?(texts, facts: nil)
+    # @rbs finder: String?
+    #: (Hash[String, String], ?facts: Facts?, ?finder: String?) -> bool
+    def self.plain_ids?(texts, facts: nil, finder: nil)
       texts.each do |path, text|
         next if path.start_with?("db/") || !text.include?("primary_key")
         return false unless facts && settled_key?(text, facts)
       end
 
       Redefined.definitions(texts).none? do |one|
+        next true if finder && ClosedWorld.gives?(one, finder)
+
         owners = one.owners
         if facts && owners && owners.any? && one.settled && one.label == "attr_accessor"
           next false if owners.all? do |owner|
@@ -112,12 +115,12 @@ module Sigfactory
     # text gives the text of a file by its path from the root, and ids says
     # whether `id` of each record is the value of its key, as Rails makes it.
     # @rbs facts: Facts
-    # @rbs keys: ^() -> bool
+    # @rbs keys: ^(String) -> bool
     # @rbs calls: ^(String) -> Array[Parameters::Call]
     # @rbs ids: ^() -> bool
     # @rbs &text: (String) -> String?
-    #: (Facts, ?keys: ^() -> bool, ?calls: ^(String) -> Array[Parameters::Call], ?ids: ^() -> bool) { (String) -> String? } -> void
-    def initialize(facts, keys: -> { false }, calls: ->(_path) { [] }, ids: -> { false }, &text)
+    #: (Facts, ?keys: ^(String) -> bool, ?calls: ^(String) -> Array[Parameters::Call], ?ids: ^() -> bool) { (String) -> String? } -> void
+    def initialize(facts, keys: ->(_name) { false }, calls: ->(_path) { [] }, ids: -> { false }, &text)
       @facts = facts
       @keys = keys
       @calls = calls
@@ -381,7 +384,7 @@ module Sigfactory
       return false unless value.is_a?(Prism::CallNode) && value.receiver.is_a?(Prism::LocalVariableReadNode) && value.name == :id && !value.arguments && !value.block && !value.safe_navigation?
 
       model, = Diagnosis.receiver_of(call.receiver, @facts)
-      return false unless model && Signatures.queried(model).none? { _1.name == name }
+      return false unless model && call.receiver == "singleton(::#{model.name})" && Signatures.queried(model).none? { _1.name == name }
       return false unless call.arguments.one? { _1.keyword == name }
 
       association = model.associations.find { _1.name == name }
@@ -398,7 +401,7 @@ module Sigfactory
 
       reads = @calls.call(diagnostic.path).select { _1.line == value.location.start_line && _1.name == "id" }
       read = reads.first
-      reads.one? && !read.nil? && read.kind == "typed" && read.receiver_type == "::#{other}" && read.reached == ["::#{other}#id"] && read.gives == argument.type && @keys.call
+      reads.one? && !read.nil? && read.kind == "typed" && read.receiver_type == "::#{other}" && read.reached == ["::#{other}#id"] && read.gives == argument.type && @keys.call(call.method)
     end
 
     # The model whose id each column of the model holds.
