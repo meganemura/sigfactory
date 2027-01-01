@@ -251,7 +251,7 @@ module Sigfactory
       yielded = Set.new #: Set[Prism::Node]
       shared = ->(source) do
         ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name && constants.include?(source.name)) ||
-          (source.is_a?(Prism::LocalVariableReadNode) && (aliases.include?(source.name) || yielded.include?(source)))
+          (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name)) || (!source.nil? && yielded.include?(source))
       end #: ^(Prism::Node?) -> bool
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::ConstantWriteNode) }
       loop do
@@ -267,6 +267,17 @@ module Sigfactory
           end
           block = call.block
           params = block.parameters
+          if params.is_a?(Prism::ItParametersNode)
+            # An inner block binds its own implicit argument.
+            pending = block.compact_child_nodes
+            pending.each do |entry|
+              next if entry.is_a?(Prism::BlockNode) || entry.is_a?(Prism::LambdaNode) || entry.is_a?(Prism::DefNode)
+
+              yielded << entry if entry.is_a?(Prism::ItLocalVariableReadNode)
+              pending.concat(entry.compact_child_nodes)
+            end
+            next
+          end
           first = params.parameters&.requireds&.first if params.is_a?(Prism::BlockParametersNode)
           parameter = first.name if first.is_a?(Prism::RequiredParameterNode)
           parameter = :_1 if params.is_a?(Prism::NumberedParametersNode)

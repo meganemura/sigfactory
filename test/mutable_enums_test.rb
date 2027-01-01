@@ -79,6 +79,12 @@ class MutableEnumsTest < Minitest::Test
       assert_empty check.call(source.sub("D", "D.dup") + ' { |x| x.replace("other") }')
     end
     assert_equal 1, check.call('D.tap { _1.clear }').size
+    ['[D].each', 'D.tap', 'D.then'].each do |source|
+      assert_equal 1, check.call(source + ' { it.replace("other") }').size
+      assert_empty check.call(source.sub("D", "D.dup") + ' { it.replace("other") }')
+    end
+    assert_empty check.call('D.tap { D.dup.then { it.clear } }')
+    assert_equal 1, check.call('D.dup.tap { D.then { it.clear } }').size
     assert_equal 1, check.call('D.tap { |x| y = x; y.clear }').size
     assert_empty check.call('D.tap { |x| x.size }; D.dup.tap { |x| x.clear }')
   end
