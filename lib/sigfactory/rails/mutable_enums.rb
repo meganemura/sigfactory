@@ -171,6 +171,8 @@ module Sigfactory
       return false if depth > 2
 
       case node
+      when Prism::ParenthesesNode then exposes?(node.body, reads, held, hashes, depth)
+      when Prism::StatementsNode then exposes?(node.body.last, reads, held, hashes, depth)
       when Prism::LocalVariableReadNode then held.include?([node.name, depth])
       when Prism::CallNode
         column = reads.fetch(0)
@@ -202,6 +204,8 @@ module Sigfactory
         # Array slices and filters keep elements. A scalar index removes
         # one level, while dig can remove both the list and its tuple.
         case node.name
+        when :to_s, :to_str, :+@
+          depth.zero? && exposes?(source, reads, held, hashes, 0)
         when :itself, :compact
           exposes?(source, reads, held, hashes, depth)
         when :flatten

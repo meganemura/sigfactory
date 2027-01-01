@@ -100,6 +100,10 @@ class MutableEnumsTest < Minitest::Test
   end
 
   def test_each_indirect_reader_can_expose_the_string_on_its_own
+    %w[row.status.to_s row.status.to_str (+row.status)].each do |read|
+      assert_equal 1, changed("#{read}.clear").size
+      assert_empty changed("#{read}.dup.clear")
+    end
     ['row[:status]', 'row.read_attribute(:status)', 'row.attributes["status"]',
      'row.status_change.at(1)', 'rows.pick(:status)', 'rows.pluck(:status).first'].each do |read|
       assert_equal({ "mutable enum status" => "report.rb" }, changed("#{read}.replace(\"other\")"), read)
