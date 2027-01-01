@@ -4392,7 +4392,7 @@ module Sigfactory
 
       arguments = node.type == :super ? node.children : node.children.drop(2)
       return true if %i[send csend super].include?(node.type) && solved_without?(arguments, typing, holder || node)
-      if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
+      if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) || (node.type == :super && SteepJoins.open?(type_of(_1, typing))) }
         call = begin
           typing.call_of(node: holder || node)
         rescue StandardError

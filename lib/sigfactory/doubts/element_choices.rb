@@ -27,6 +27,7 @@ module Sigfactory
     # @rbs @spread: Set[[String, Integer, String]]
     # @rbs @answers: Hash[untyped, bool]
     # @rbs @called: Set[[String, Integer, String]]
+    # @rbs @supers: Hash[[String, Integer], Array[Integer?]]
     # @rbs @stores: Set[[String, Integer, String]]
 
     # The word a type uses for a part that nothing is known of.
@@ -39,6 +40,7 @@ module Sigfactory
     #: (Hash[String, String], ^(Parameters::Call, bool?) -> bool) -> void
     def initialize(texts, choice)
       @choice = choice
+      @supers = {}
       @blocks = {}
       @answers = {}
       @spread = Set.new
@@ -60,7 +62,8 @@ module Sigfactory
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       calls.each do |call|
-        next unless call.kind == "typed" && open?(call) && !@stores.include?([call.path, call.line, call.name]) && chosen?(call)
+        next unless call.kind == "typed"
+        next unless missing_super?(call) || (open?(call) && !@stores.include?([call.path, call.line, call.name]) && chosen?(call))
 
         @held.hold(call.path, call.line, lines).each do |from|
           reasons[[call.path, from]] ||= "the elements of an argument choose what `#{call.name}` on line #{call.line} returns"
@@ -70,6 +73,20 @@ module Sigfactory
     end
 
     private
+
+    # A super row may name the parent method without reporting any of
+    # the arguments. Recover arity from the source. A block can travel
+    # implicitly, so ask about both shapes.
+    #: (Parameters::Call) -> bool
+    def missing_super?(call)
+      return false unless call.receiver.nil? && call.arguments.empty? && call.keywords.empty?
+
+      counts = @supers[[call.path, call.line]] or return false
+      counts.any? do |size|
+        given = Array.new(size || 0) { ["unknown", "untyped"] } #: Array[[String, String]]
+        answer?(call.with(arguments: given, spread: size ? nil : "super"), nil)
+      end
+    end
 
     # Whether an argument is typed with an untyped part, or is a hash in
     # braces, whose type leaves an untyped value out, or the call passes a
@@ -103,7 +120,11 @@ module Sigfactory
     #: (Parameters::Call) -> bool
     def chosen?(call)
       blocks = blocks(call).uniq
-      block = blocks.size == 1 ? blocks.first : nil
+      answer?(call, blocks.size == 1 ? blocks.first : nil)
+    end
+
+    #: (Parameters::Call, bool?) -> bool
+    def answer?(call, block)
       key = [call.name, call.reached, call.arguments, call.keywords, call.spread, block]
       return @answers.fetch(key) if @answers.key?(key)
 
@@ -122,6 +143,9 @@ module Sigfactory
           (@blocks[at.(node)] ||= []) << [!node.block.nil?, count(node.arguments)]
           @spread << at.(node) unless spelled?(node.arguments)
         when Prism::SuperNode, Prism::ForwardingSuperNode
+          if node.is_a?(Prism::SuperNode) && node.arguments&.arguments&.any? { !literal?(_1) && !literal_list?(_1) }
+            (@supers[[path, node.location.start_line]] ||= []) << count(node.arguments)
+          end
           (@blocks[[path, node.location.start_line, "super"]] ||= []) << [!node.block.nil?, nil]
           @spread << [path, node.location.start_line, "super"]
         end
@@ -141,6 +165,12 @@ module Sigfactory
         hash = spread.value
         hash.is_a?(Prism::HashNode) && hash.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && literal?(pair.value) }
       end
+    end
+
+    #: (Prism::Node) -> bool
+    def literal_list?(node)
+      node.is_a?(Prism::ArrayNode) && !node.elements.empty? &&
+        node.elements.all? { literal?(_1) && _1.class == node.elements.first.class }
     end
 
     #: (Prism::Node) -> bool

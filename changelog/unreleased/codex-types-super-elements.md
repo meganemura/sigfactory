@@ -1,0 +1,1 @@
+- A call to super with a list whose elements are unknown no longer takes the first return type when the parent method has multiple signatures distinguished by those elements.
