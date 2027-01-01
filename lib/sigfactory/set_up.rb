@@ -665,13 +665,26 @@ module Sigfactory
       written = wrote.map(&:first).uniq
       later = later_calls(name, body)
       valued = {} #: Hash[Symbol, bool]
-      # An alias or a macro in this class can replace a test assertion or a
-      # helper that yields. Its replacement can run the block on another self.
-      names = body.reject { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) || _1.is_a?(Prism::SingletonClassNode) }
-                  .flat_map { Assigned::Code.defined_names(_1) }.tally
-      @runs = KEEPS - names.keys
-      body.filter_map { definition(_1) }.each do |method|
-        @runs << method.name if names[method.name] == 1 && !KEEPS.include?(method.name) && calls_block?(method)
+      # Only instance methods enter a call on the test. A class method with
+      # the same name cannot replace one, and a later def can restore one.
+      @runs = KEEPS.dup
+      methods = body.filter_map { definition(_1) }.group_by(&:name)
+      body.each do |node|
+        if (method = definition(node))
+          next if method.receiver
+
+          @runs.delete(method.name)
+          @runs << method.name if methods.fetch(method.name).one? && !KEEPS.include?(method.name) && calls_block?(method)
+        elsif node.is_a?(Prism::AliasMethodNode)
+          replaced = Assigned::Code.literal_name(node.new_name)
+          @runs.delete(replaced) if replaced && replaced != Assigned::Code.literal_name(node.old_name)
+        elsif node.is_a?(Prism::CallNode) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && %i[alias_method define_method].include?(node.name)
+          args = node.arguments&.arguments || []
+          replaced = Assigned::Code.literal_name(args.first)
+          next if node.name == :alias_method && replaced == Assigned::Code.literal_name(args[1])
+
+          @runs.delete(replaced) if replaced
+        end
       end
       body.map { definition(_1) || _1 }.filter_map do |node|
         first = node.is_a?(Prism::DefNode) ? later[node.name] : nil

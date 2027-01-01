@@ -435,6 +435,30 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_setup_uses_the_instance_method_still_in_effect
+    controls = [
+      "alias twice to_s\ndef twice = yield",
+      "def twice = yield\ndefine_singleton_method(:twice) { 1 }",
+      "def twice = yield\nalias_method :twice, :twice",
+      "def twice = yield\nclass Inner\n  alias twice to_s\nend"
+    ]
+    controls.each do |helper|
+      text = in_class(WRITE + <<~CODE)
+        #{helper}
+        define_singleton_method(:assert_raises) { 1 }
+        def test_read
+          twice { @order.total }
+          assert_raises { @order.save }
+        end
+      CODE
+      setup = Sigfactory::SetUp.new(text, ->(_, _) { true })
+      [setup.written, setup.narrowed({ ["OrderTest", "@order"] => "::Order" })&.text].each do |edit|
+        assert_includes edit, "twice { _order.total }", helper
+        assert_includes edit, "assert_raises { _order.save }", helper
+      end
+    end
+  end
+
   def test_a_block_that_ruby_runs_itself
     body = ->(name) { "    2.times { #{name}.pay }\n    Thread.new { #{name}.pay }\n    lines.each do |line|\n      #{name}.add(line)\n    end\n" }
     others = "    other.new { @order.pay }\n    each { @order.pay }\n    lines.instance_exec { @order.pay }\n"
