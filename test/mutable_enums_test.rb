@@ -83,6 +83,18 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed("(ok ? o.status : other).clear").size
   end
 
+  def test_block_exits_can_return_a_different_string
+    source = 'h = {status: "paid"}; o.status = "pending".VALUE; h[:status].clear'
+    ["tap { break h[:status] }", "tap { break h[:status] if ok }",
+     "then { next h[:status] }", "then { break h[:status] }",
+     "then { next h[:status] if ok; other }"].each do |call|
+      assert_equal 1, changed(source.sub("VALUE", call)).size, call
+    end
+    ["tap { next h[:status] }", "tap { loop { break h[:status] } }"].each do |call|
+      assert_empty changed(source.sub("VALUE", call)), call
+    end
+  end
+
   def test_query_elements_survive_array_operations
     [
       "r.pluck(:id, :status).dig(0, 1)", "r.pluck(:id, :status).flatten.last",

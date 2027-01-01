@@ -186,6 +186,27 @@ module Sigfactory
       unwrapped_result(body.body.first) if body.is_a?(Prism::StatementsNode) && body.body.one?
     end
 
+    # A break can return a different object even from tap. A next only
+    # changes the result of a method that returns the block value.
+    #: (Prism::Node?, bool) -> Array[Prism::Node]
+    def self.block_exits(body, tap)
+      values = [] #: Array[Prism::Node]
+      return values unless body
+
+      pending = [body] #: Array[Prism::Node]
+      while (node = pending.pop)
+        next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode)
+        next if node.is_a?(Prism::WhileNode) || node.is_a?(Prism::UntilNode) || node.is_a?(Prism::ForNode)
+
+        if node.is_a?(Prism::BreakNode) || (!tap && node.is_a?(Prism::NextNode))
+          args = node.arguments&.arguments
+          values << args.fetch(0) if args && args.one?
+        end
+        pending.concat(node.compact_child_nodes)
+      end
+      values
+    end
+
     # Only follow expressions whose result can be the same object.
     #: (Prism::Node) -> Array[Prism::Node]
     def self.alternatives(node)
@@ -205,14 +226,14 @@ module Sigfactory
             args = result.arguments&.arguments
             result = args&.first if args&.one?
           elsif tap
-            return [node.receiver].compact
+            return block_exits(body, tap) + [node.receiver].compact
           end
           result = unwrapped_result(result)
           return [] if result.is_a?(Prism::StringNode)
           return [] if result.is_a?(Prism::CallNode) && %i[dup clone].include?(result.name) &&
                        result.receiver.is_a?(Prism::LocalVariableReadNode) && !result.arguments && !result.block
 
-          return [node.receiver, body].compact
+          return block_exits(body, tap) + [node.receiver, body].compact
         end
         %i[to_s to_str +@ itself].include?(node.name) ? [node.receiver].compact : []
       when Prism::CaseNode, Prism::CaseMatchNode then [*node.conditions, node.else_clause].compact

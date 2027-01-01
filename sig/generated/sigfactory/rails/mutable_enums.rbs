@@ -25,6 +25,11 @@ module Sigfactory
     # : (Prism::Node?) -> Prism::Node?
     def self.unwrapped_result: (Prism::Node?) -> Prism::Node?
 
+    # A break can return a different object even from tap. A next only
+    # changes the result of a method that returns the block value.
+    # : (Prism::Node?, bool) -> Array[Prism::Node]
+    def self.block_exits: (Prism::Node?, bool) -> Array[Prism::Node]
+
     # Only follow expressions whose result can be the same object.
     # : (Prism::Node) -> Array[Prism::Node]
     def self.alternatives: (Prism::Node) -> Array[Prism::Node]
