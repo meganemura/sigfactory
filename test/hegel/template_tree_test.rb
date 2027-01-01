@@ -14,6 +14,26 @@ class TemplateTreeTest < Minitest::Test
     node == token || (node.is_a?(Array) && node.any? { contains?(_1, token) })
   end
 
+  def test_a_view_block_uses_the_literal_layout_as_its_partial
+    reader = Sigfactory::Reflect
+    [
+      'render layout: "shared/card", locals: { title: "x" } do; render "body"; end',
+      'render(locals: {}, layout: "shared/card") { render "body" }'
+    ].each do |code|
+      tree = reader.template_tree(code)
+      assert_equal ["shared/card", "body"], reader.partial_names(tree, bare: true)
+      assert_empty reader.partial_names(tree, bare: false)
+    end
+    [
+      'render layout: "shared/card"', 'render(layout: "shared/card", **options) {}',
+      'render(layout: "shared/#{card}") {}', 'other.render(layout: "shared/card") {}',
+      'render(layout: "shared/card", layout: name) {}', 'render(layout: "card") {}',
+      'render(layout: "shared/card", partial: "other") {}', 'render {}'
+    ].each do |code|
+      assert_empty reader.partial_names(reader.template_tree(code), bare: true) - ["other"]
+    end
+  end
+
   def test_the_first_prefix_with_a_partial_wins
     Hegel.test(test_cases: 40, seed: 9) do |tc|
       folders = %w[orders store application]

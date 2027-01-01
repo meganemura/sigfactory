@@ -1,0 +1,1 @@
+- The checker follows a literal layout path in a view render with a block, so it can read helpers in that partial in the calling views.

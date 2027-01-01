@@ -2556,6 +2556,11 @@ module Sigfactory
     # : (String, Array[String], Set[String]) -> Array[String]
     def self.partial_paths: (String, Array[String], Set[String]) -> Array[String]
 
+    # With a block the view helper passes options[:layout] as the
+    # partial. Read only a single options hash with explicit keys.
+    # : (untyped) -> String?
+    def self.block_layout: (untyped) -> String?
+
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
     # string, which a template renders as a partial. With streams, also

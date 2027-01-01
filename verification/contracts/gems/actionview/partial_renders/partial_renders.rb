@@ -94,13 +94,13 @@ module Contracts
       "lib/action_controller/metal/streaming.rb" => ["ActionController::Streaming#_render_template: super"]
     at_run_time "the view that renders", free: "a template renders with its own view, and the gem reads the partial in the views of each template that renders it"
     at_run_time "the controller's view context", free: "a controller or a mailer renders with the view its view_context makes, an instance of its view_context_class, and the gem reads the partial in that owner's view"
-    at_run_time "the options of the render", assumed: "the name is written as a literal, with no layout: and no block, so the partial is the one the name finds"
+    at_run_time "the options of the render", assumed: "the name is written as a literal, including a layout: literal in a template with a block, so the partial is the one the name finds"
     # It renders a partial through each form from a view and from a
     # controller of its own, in a child Ruby on the locked archives.
     observed_by "partial_renders_conformance", on: :archives
     assumes "the name of the partial is a literal the code writes, so Reflect reads the partial it renders",
       "a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set",
-      "a render given a layout: or a block renders the partial in the same view, which the conformance does not see",
+      "other combinations of layout options and blocks render in the same view",
       "no file of the application defines render, render_to_body, or view_context again"
 
     BY = ["ActionView::Helpers::RenderingHelper#render", "ActionView::Base#initialize", "ActionView::Base#assign", "ActionView::Base#in_rendering_context",
@@ -129,7 +129,7 @@ module Contracts
     # controller's view class when a controller rendered it; and the
     # prefixes a bare name is looked for in.
     SEEN = {
-      "view" => FORMS.to_h { [_1, true] },
+      "view" => FORMS.to_h { [_1, true] }.merge("layout" => true),
       "controller" => FORMS.to_h { [_1, true] },
       "assigned" => true,
       "prefixes" => %w[boards application]
@@ -144,8 +144,8 @@ module Contracts
     # for in the prefixes the model gives for its controllers.
     def self.certify(lean, report, _signatures)
       seen = report.fetch("observations")
-      forms = ->(key) { lean.list(FORMS.map { seen.fetch(key).fetch(_1) == true ? "true" : "false" }) }
-      lean.decide "agrees", forms.("view"), forms.("controller"), seen.fetch("assigned") == true ? "true" : "false",
+      forms = ->(key, names) { lean.list(names.map { seen.fetch(key).fetch(_1) == true ? "true" : "false" }) }
+      lean.decide "agrees", forms.("view", FORMS + ["layout"]), forms.("controller", FORMS), seen.fetch("assigned") == true ? "true" : "false",
         lean.list(seen.fetch("prefixes").map { lean.string(_1) }),
         about: "Each form ran the partial with the view that rendered it, in the controller's prefixes."
     end

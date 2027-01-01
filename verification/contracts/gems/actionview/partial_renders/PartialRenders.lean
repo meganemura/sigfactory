@@ -23,6 +23,7 @@ inductive Form where
   | bare
   | «partial»
   | object
+  | blockLayout
   | collection
   deriving DecidableEq
 
@@ -105,9 +106,9 @@ def boards : List (String × Bool) := [("boards", false), ("application", false)
     that rendered it, from a view and from a controller, a template read
     the names its controller wrote, and a bare name was looked for in
     the prefixes the model gives. Ruby hands the forms in the order
-    bare, partial, object, collection. -/
+    bare, partial, object, collection, and a block layout for views only. -/
 def agrees (view controller : List Bool) (assigned : Bool) (seen : List String) : Bool :=
-  view.length = 4 && view.all id && controller.length = 4 && controller.all id && assigned &&
+  view.length = 5 && view.all id && controller.length = 4 && controller.all id && assigned &&
     decide (seen = prefixes boards)
 
 theorem agrees_sound (view controller : List Bool) (assigned : Bool) (seen : List String)

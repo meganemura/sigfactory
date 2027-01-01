@@ -2,6 +2,8 @@
 
 Where a partial runs when Action View's own render renders it by a name written as a literal: `render "total"` and `render partial: "orders/total"` in a template, with or without `object:` and `collection:`, and `render partial: "orders/total"` in a controller or a mailer. Also a name a controller writes to an instance variable as a literal, which its template renders with `render @above` or `render partial: @above`.
 
+A view can also use `render layout: "shared/frame", locals: { label: label } do`. With a block, the helper uses the layout name as the partial. Reflect follows an explicit path with a slash, with only the layout key and optional locals. The conformance renders the frame and checks the identity of the view, the local value and the yielded content.
+
 ## What it gives
 
 - In a view, `render` passes the view itself to the renderer: a String as `partial:`, and a Hash as it is. The renderer picks the partial, object, or collection renderer for a String partial, and each one renders the template with the view it was given. So the partial runs in the view of the template that renders it.
@@ -25,7 +27,7 @@ With types from bodies on, the gem also types an instance variable a template re
 ## What it assumes
 
 - The name of the partial is a literal the code writes, so the partial is the one the name finds.
-- A render given a `layout:` or a block renders the partial in the same view, which the conformance does not see.
+- Other combinations of layouts and blocks render in the same view.
 - No file of the app defines `render`, `render_to_body`, or `view_context` again.
 - A variable a template renders holds a name its controller wrote as a literal, and nothing else sets it, as `instance_variable_set` would. Reflect gives the variable no partial when any write of it is not a literal, is outside a controller that owns templates, or is in a controller another owner inherits from.
 

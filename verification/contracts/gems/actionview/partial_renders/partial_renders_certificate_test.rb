@@ -23,6 +23,7 @@ class PartialRendersCertificateTest < Minitest::Test
 
   def test_lean_holds_the_renders_to_the_model_and_each_change_is_refused
     assert_certificate(
+      "a block layout rendered by another view" => { view: SEEN["view"].merge("layout" => false) },
       "a collection item that ran in another view" => { view: SEEN["view"].merge("collection" => false) },
       "a controller render that ran outside its view context" => { controller: SEEN["controller"].merge("object" => false) },
       "a template that read something else than the controller wrote" => { assigned: false },

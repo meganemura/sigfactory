@@ -6495,6 +6495,28 @@ def self.check_scripts = @check_scripts
       []
     end
 
+    # With a block the view helper passes options[:layout] as the
+    # partial. Read only a single options hash with explicit keys.
+    #: (untyped) -> String?
+    def self.block_layout(call)
+      args = nil #: untyped
+      if call[0] == :command && render_name?(call[1])
+        args = call[2]
+      elsif call[0] == :method_add_arg && call.dig(1, 0) == :fcall && render_name?(call[1][1]) && call.dig(2, 0) == :arg_paren
+        args = call[2][1]
+      end
+      return unless args && args[0] == :args_add_block && args[1].size == 1
+
+      hash = args[1].first
+      return unless hash[0] == :bare_assoc_hash
+
+      keys = hash[1].map { |pair| option_name(pair[1]) if pair[0] == :assoc_new }
+      return unless [%w[layout], %w[layout locals], %w[locals layout]].include?(keys)
+
+      name = string_literal(hash[1][keys.first == "layout" ? 0 : 1][2])
+      name if name&.match?(%r{\A\w+(?:/\w+)+\z})
+    end
+
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
     # string, which a template renders as a partial. With streams, also
@@ -6509,6 +6531,9 @@ def self.check_scripts = @check_scripts
     def self.partial_names(node, bare:, streams: false, found: [])
       return found unless node.is_a?(Array)
 
+      if bare && node[0] == :method_add_block && (layout = block_layout(node[1]))
+        found << layout
+      end
       # An action given a block renders the block's content: some versions
       # of Turbo leave `partial:` out then.
       if streams && node[0] == :method_add_block && stream_call?(node[1])

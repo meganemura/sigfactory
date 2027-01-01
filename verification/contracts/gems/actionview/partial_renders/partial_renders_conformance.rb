@@ -28,6 +28,7 @@ Contracts::Conformance.run("partial_renders", on: :archives, dependencies_of: %w
   # views and the controller read their own resolvers.
   files = { "boards/_seen.html.erb" => seen, "application/_seen.html.erb" => "application", "application/_fallback.html.erb" => "fallback",
             "boards/assigned.html.erb" => "<%= render @above %><%= render partial: @below %>" }
+  files["shared/_frame.html.erb"] = "<%= object_id %>|<%= label %>|<%= yield %>"
   resolver = ActionView::FixtureResolver.new(files)
   view_class = ActionView::Base.with_empty_template_cache
   new_view = -> { view_class.new(ActionView::LookupContext.new([resolver], {}, %w[boards application]), {}, nil) }
@@ -51,6 +52,11 @@ Contracts::Conformance.run("partial_renders", on: :archives, dependencies_of: %w
       pages = view.render(*args).to_s.split(";")
       [form, !pages.empty? && pages.all? { _1.start_with?("#{view.object_id}|") }]
     end
+  end
+  from_view["layout"] = check.observing do
+    view = new_view.()
+    frame = view.render(layout: "shared/frame", locals: { label: "tag" }) { "body" }
+    frame == "#{view.object_id}|tag|body"
   end
   from_controller = check.observing do
     forms.to_h do |form, args|
