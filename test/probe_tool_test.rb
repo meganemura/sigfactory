@@ -103,6 +103,16 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "[#{enum}, #{enum}]", repeated + "[e,e]")
     assert_equal "HOLE", literal("Box#get", "{ x: #{enum}, y: #{enum} }", repeated + "{x: e, y: e}")
     assert_equal "ok", literal("Box#get", "::Hash[::Symbol, #{enum}]", repeated + "{x: e}")
+    single = "n=0; e=Enumerator.new { |y| n+=1; raise if n>1; y << 1 }; "
+    ["r=[e]; def r.each(&b) = super; r", "r=[e]; def r.[](i) = super; r"].each do |view|
+      assert_equal "ok", literal("Box#get", "::Array[#{enum}]", single + view)
+    end
+    ["h={x:e}; def h.keys = super; h", "h={x:e}; def h.[](k) = super; h"].each do |view|
+      assert_equal "ok", literal("Box#get", "::Hash[::Symbol, #{enum}]", single + view)
+    end
+    callback = "r=[1]; k=Object.new; k.define_singleton_method(:hash){r.replace([:bad]); 42}; h={k=>r}; r.replace([1]); h"
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Object, ::Array[::Integer]]", callback)
+    assert_equal "ok", literal("Box#get", "::Hash[::Object, ::Array[::Integer]]", callback.sub(":bad", "1"))
     changing_index = "n = 0; r = [1]; r.define_singleton_method(:[]) { |i| n += 1; n == 1 ? 1 : :bad }; [r,r]"
     assert_equal "HOLE", literal("Box#get", "[[::Integer], [::Integer]]", changing_index)
     raised = "[Enumerator.new { raise 'unused' }]"

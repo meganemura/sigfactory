@@ -632,41 +632,38 @@ module ProbeTool
           when "Array"
             if Array === value
               return collection(type, value) do |results|
-                Array.instance_method(:each).bind_call(value) { |item| accumulate(results, item, 0) }
+                views = collection_views(results)
                 if custom_method?(value, Array, :each)
-                  value.each { |item| accumulate(results, item, 0) }
+                  read = views.call
+                  value.each { |item| read.call(item) }
                 end
-                partial = indexed_view(value) { |item| accumulate(results, item, 0) }
+                partial = indexed_view(value, &views.call)
+                read = views.call(true)
+                Array.instance_method(:each).bind_call(value) { |item| read.call(item) }
                 incomplete_results(results) if partial
               end
             end
           when "Hash"
             if Hash === value
               return collection(type, value) do |results|
-                stored = {}.compare_by_identity
-                Hash.instance_method(:each).bind_call(value) do |key, item|
-                  stored[key] = item
-                  accumulate(results, key, 0)
-                  accumulate(results, item, 1)
-                end
-                # A custom lookup can mutate and return the very same
-                # object. Check every occurrence in the public sequence.
-                ordinary = !custom_method?(value, Hash, :keys) && !custom_method?(value, Hash, :[])
-                check_key = lambda do |key|
-                  if ordinary && stored.key?(key)
-                    item = value[key]
-                    accumulate(results, item, 1) unless stored[key].equal?(item)
-                  else
-                    accumulate(results, key, 0)
-                    accumulate(results, value[key], 1)
+                views = collection_views(results)
+                public_view = lambda do
+                  read = views.call
+                  proc do |key|
+                    read.call(key, 0)
+                    read.call(value[key], 1)
                   end
                 end
                 keys = value.keys
-                if Array === keys
-                  Array.instance_method(:each).bind_call(keys, &check_key)
+                keys.each(&public_view.call) if !(Array === keys) || custom_method?(keys, Array, :each)
+                partial = indexed_view(keys, &public_view.call)
+                Array.instance_method(:each).bind_call(keys, &public_view.call) if Array === keys
+                read = views.call(true)
+                Hash.instance_method(:each).bind_call(value) do |key, item|
+                  read.call(key, 0)
+                  read.call(item, 1)
                 end
-                keys.each(&check_key) if !(Array === keys) || custom_method?(keys, Array, :each)
-                incomplete_results(results) if indexed_view(keys, &check_key)
+                incomplete_results(results) if partial
               end
             end
           end
@@ -677,6 +674,24 @@ module ProbeTool
         any = RBS::Types::Bases::Any.new(location: nil)
         outer = type.sub(RBS::Substitution.build(variables, variables.map { any }))
         false unless @check.call(value, outer)
+      end
+    end
+
+    # Ordinary hash lookups can run user code. Recheck mutable values,
+    # but consume each stream only once per occurrence across views.
+    def collection_views(results)
+      consumed = Array.new(2) { {}.compare_by_identity }
+      lambda do |storage = false|
+        counts = Array.new(2) { {}.compare_by_identity }
+        lambda do |item, position = 0|
+          count = counts[position][item] = counts[position].fetch(item, 0) + 1
+          if count <= consumed[position].fetch(item, 0)
+            next if storage || Enumerator === item
+          else
+            consumed[position][item] = count
+          end
+          accumulate(results, item, position)
+        end
       end
     end
 
