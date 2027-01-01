@@ -205,6 +205,20 @@ class ProbeToolTest < Minitest::Test
     end
     uncertain = "::Enumerator[::Object, ::String] | ::Enumerator[#{enum}, untyped]"
     assert_equal "unknown", literal("Box#get", uncertain, queue + "[e].each")
+    ["{ ?x: #{enum} }", "::Hash[::Symbol, #{enum}]"].each do |wide|
+      a = "::Enumerator[#{wide}, ::Object]"
+      ["untyped", "::Integer"].each do |first|
+        shape = "[#{a} | ::Enumerator[#{first}, #{enum}], #{enum}]"
+        expr = "[Enumerator.new { |y| y << {}; e },e]"
+        assert_equal "ok", literal("Box#get", shape, queue + expr)
+        assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + expr)
+      end
+    end
+    ["::Object | #{enum}", "::Object | [#{enum}]"].each do |wide|
+      shape = "[::Enumerator[#{wide}, ::Array[::Object]] | ::Enumerator[#{enum}, ::String], #{enum}]"
+      assert_equal "ok", literal("Box#get", shape, queue + "[[e].each,e]")
+      assert_equal "HOLE", literal("Box#get", shape, queue.sub("[1]", "['bad',1]") + "[[e].each,e]")
+    end
     separate = "q=[1]; e=-> { Enumerator.new { |y| y << (q.shift || raise) } }; "
     [["{ x: ::Array[::Object], ?y: ::Array[#{enum}] }", "::Hash[::Symbol, ::Integer]", "{x:[e.call],y:[e.call]}"],
      ["[::Array[::Object], ::Array[#{enum}]]", "::Array[::Integer]", "a=[[e.call],[e.call]]; def a.each(&b) = super; a"]].each do |shape, other, expr|

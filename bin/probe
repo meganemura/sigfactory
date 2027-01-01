@@ -988,11 +988,6 @@ module ProbeTool
       previous = @stream_group
       @stream_group = nil
       previous_defer = @defer_nested_stream
-      # A peer may accept the producer without reading its yielded
-      # streams. Its return type is only known after the last yield.
-      # A skipped read cannot be reconstructed from a later traversal.
-      shallow = results.keys.select { |peer| peer.args.all? { |arg| stream_types(arg).empty? } }
-      @defer_nested_stream = shallow.any? && shallow.size < results.size
       consume_enumerator(value, results)
     ensure
       @defer_nested_stream = previous_defer
@@ -1013,8 +1008,13 @@ module ProbeTool
     def consume_enumerator(value, results)
       size = value.size
       limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
-      elements = results.keys.map { |type| type.args.first }
       returned = value.each do |*args|
+        # Empty containers and skipped fields can satisfy an arm
+        # without a stream read. Defer competing demands until the
+        # producer has ruled out all but one element interpretation.
+        active = results.reject { |_, answer| answer == false }
+        elements = active.keys.map { |type| type.args.first }.uniq
+        @defer_nested_stream = elements.size > 1
         scalar = nil
         if args.length == 1
           # An array or one-tuple matches the wrapper by examining the
@@ -1032,7 +1032,7 @@ module ProbeTool
           end
         end
         wrapped = evaluate(pending || elements, args, wrapped_answers: scalar)
-        results.each_key do |type|
+        active.each_key do |type|
           element = type.args.first
           answer = wrapped.fetch(element) { scalar.fetch(element) }
           if scalar && !answer
@@ -1052,7 +1052,9 @@ module ProbeTool
         nil
       end
       # Core Enumerator[E, R = void] permits an omitted return type.
-      explicit = results.select { |type, _| type.args.length == 2 }
+      active = results.reject { |_, answer| answer == false }
+      explicit = active.select { |type, _| type.args.length == 2 }
+      @defer_nested_stream = active.keys.map { |type| type.args[1] }.uniq.size > 1
       accumulate(explicit, returned, 1)
       results.merge!(explicit)
     end
