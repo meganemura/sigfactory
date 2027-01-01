@@ -1,0 +1,1 @@
+- Give `String#exclude?` a boolean result where String uses standard inclusion and negation.
