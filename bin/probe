@@ -498,6 +498,7 @@ module ProbeTool
       @builder = builder
       @check = check
       @observations = {}.compare_by_identity
+      @enumerations = {}.compare_by_identity
     end
 
     def observe(value, key)
@@ -505,35 +506,64 @@ module ProbeTool
       cache.fetch(key) { cache[key] = yield }
     end
 
-    # A producer may reuse a mutable buffer as soon as each resumes or
-    # the next index is read. Preserve ordinary data at observation time.
-    # Keep objects with custom dispatch intact and never call copy hooks.
-    def capture(item, seen = nil)
-      return item unless Array === item || Hash === item || String === item
-      klass = Object.instance_method(:class).bind_call(item)
-      return item unless [Array, Hash, String].include?(klass)
-      return item unless Object.instance_method(:singleton_methods).bind_call(item).empty?
-
-      seen ||= {}.compare_by_identity
-      return seen[item] if seen.key?(item)
-
-      case item
-      when Array
-        copy = seen[item] = []
-        item.each { |child| copy << capture(child, seen) }
-      when Hash
-        copy = seen[item] = Hash.new
-        copy.compare_by_identity if item.compare_by_identity?
-        item.each { |key, child| copy[key] = capture(child, seen) }
-        if item.default_proc
-          copy.default_proc = item.default_proc
-        else
-          copy.default = capture(item.default, seen)
-        end
-      when String
-        copy = seen[item] = String.new(item)
+    # Evaluate every applicable element type while the producer is paused.
+    # Store verdicts, never copies of the yielded objects. A copy can lose
+    # singleton behavior or silently rehash a mutated key.
+    def members(type)
+      case type
+      when RBS::Types::Union, RBS::Types::Intersection
+        type.types.flat_map { |part| members(part) }
+      when RBS::Types::Optional
+        members(type.type)
+      when RBS::Types::Alias
+        members(@builder.expand_alias2(type.name.absolute!, type.args))
+      when RBS::Types::ClassInstance
+        [type]
+      else
+        []
       end
-      copy
+    end
+
+    def evaluate(types, value)
+      previous = @peers
+      outer = @observations
+      @observations = {}.compare_by_identity
+      @peers = types.flat_map { |type| members(type) }.uniq
+      types.uniq.to_h { |type| [type, match_value(type, value)] }
+    ensure
+      @observations = outer
+      @peers = previous
+    end
+
+    def collection(type, value)
+      name = type.name.to_s.delete_prefix("::")
+      peers = (@peers + [type]).uniq.select do |other|
+        other.name.to_s.delete_prefix("::") == name && !other.args.empty?
+      end
+      cache = name == "Enumerator" ? @enumerations : @observations
+      seen = cache[value] ||= {}
+      key = [:collection, peers]
+      seen.fetch(key) do
+        results = peers.to_h { |peer| [peer, true] }
+        yield results
+        seen[key] = results
+      end.fetch(type)
+    end
+
+    def accumulate(results, item, position)
+      return if results.empty?
+      types = results.keys.map { |type| type.args.fetch(position) }
+      answers = evaluate(types, item)
+      results.each_key do |type|
+        answer = answers.fetch(type.args.fetch(position))
+        results[type] = answer if answer == false || results[type] == true
+      end
+      nil
+    end
+
+    def incomplete_results(results)
+      @incomplete = true
+      results.transform_values! { |answer| answer == false ? false : nil }
     end
 
     # Equal keys can be distinct in a compare_by_identity hash.
@@ -575,58 +605,42 @@ module ProbeTool
           case type.name.to_s.delete_prefix("::")
           when "Range"
             if Range === value
-              ends = observe(value, :ends) { [value.begin, value.end] }
-              return match_all(ends) { |item| match_value(type.args.first, item) }
+              return collection(type, value) do |results|
+                accumulate(results, value.begin, 0)
+                accumulate(results, value.end, 0)
+              end
             end
           when "Enumerator"
             if Enumerator === value && (1..2).cover?(type.args.size)
-              observation = observe(value, :enumeration) { observe_enumerator(value) }
-              return match_enumerator(observation, type)
+              return collection(type, value) { |results| check_enumerator(value, results) }
             end
           when "Array"
             if Array === value
-              views = [value]
-              if custom_method?(value, Array, :each)
-                views << observe(value, :each) do
-                  exposed = []
-                  value.each { |item| exposed << capture(item) }
-                  exposed
+              return collection(type, value) do |results|
+                Array.instance_method(:each).bind_call(value) { |item| accumulate(results, item, 0) }
+                if custom_method?(value, Array, :each)
+                  value.each { |item| accumulate(results, item, 0) }
                 end
+                partial = indexed_view(value) { |item| accumulate(results, item, 0) }
+                incomplete_results(results) if partial
               end
-              indexed, partial = indexed_view(value)
-              views << indexed
-              matched = match_all(views) do |items|
-                match_all(items) { |item| match_value(type.args.first, item) }
-              end
-              return partial && matched ? nil : matched
             end
           when "Hash"
             if Hash === value
-              # Even ordinary Hash#[] can return the default after a key
-              # changes. Preserve stored pairs before any default proc runs.
-              stored = observe(value, :stored) { capture(Hash.instance_method(:to_a).bind_call(value)) }
-              # A custom keys result can be lazy or implement its own each.
-              exposed, partial = observe(value, :pairs) do
-                pairs = []
+              return collection(type, value) do |results|
+                Hash.instance_method(:each).bind_call(value) do |key, item|
+                  accumulate(results, key, 0)
+                  accumulate(results, item, 1)
+                end
+                check_key = lambda do |key|
+                  accumulate(results, key, 0)
+                  accumulate(results, lookup(value, key), 1)
+                end
                 keys = value.keys
-                # Public iteration can hide keys that RBS reads by index.
-                if Array === keys
-                  Array.instance_method(:each).bind_call(keys) { |key| pairs << [capture(key), capture(lookup(value, key))] }
-                end
-                if !(Array === keys) || custom_method?(keys, Array, :each)
-                  keys.each { |key| pairs << [capture(key), capture(lookup(value, key))] }
-                end
-                _, truncated = indexed_view(keys, value) do |key|
-                  pairs << [capture(key), capture(lookup(value, key))]
-                end
-                [pairs, truncated]
+                Array.instance_method(:each).bind_call(keys, &check_key) if Array === keys
+                keys.each(&check_key) if !(Array === keys) || custom_method?(keys, Array, :each)
+                incomplete_results(results) if indexed_view(keys, &check_key)
               end
-              matched = match_all([stored, exposed]) do |items|
-                match_all(items) do |key, item|
-                  match_all([[key, type.args.first], [item, type.args.last]]) { |v, t| match_value(t, v) }
-                end
-              end
-              return partial && matched ? nil : matched
             end
           end
         end
@@ -641,48 +655,29 @@ module ProbeTool
 
     # A view can delegate size and indexed reads to a backing array while
     # inheriting an empty each. Bound work for very large virtual views.
-    def indexed_view(items, owner = nil)
+    def indexed_view(items)
       if Array === items
-        return [[], false] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+        return false unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
       end
+      raw = items.size
+      return false if raw.nil? && !(Array === items)
+      size = Integer.try_convert(raw)
+      return true unless size && size >= 0 && size == raw
 
-      observe(owner || items, owner ? :key_indices : :indexed) do
-        read = lambda do |i|
-          item = lookup(items, i)
-          if block_given?
-            yield item
-            nil
-          else
-            capture(item)
-          end
-        end
-        # Custom key lists may deny respond_to? even for public methods.
-        # Try the same reads as the checker, including integral Float sizes.
-        raw = items.size
-        next [[], false] if raw.nil? && !(Array === items)
-        size = Integer.try_convert(raw)
-        unless size && size >= 0 && size == raw
-          @incomplete = true
-          next [[], true]
-        end
-        next [Array.new(size, &read), false] if size <= 10_000
-
-        # Keep RBS's random sample plus contiguous windows at both ends.
-        # A fixed stride alone can miss every other value.
-        @incomplete = true
+      if size <= 10_000
+        size.times { |i| yield lookup(items, i) }
+        false
+      else
         indices = Array.new(100) { rand(size) }
         indices.concat((0...4950).to_a, ((size - 4950)...size).to_a)
-        [indices.uniq.map(&read), true]
-      rescue NoMethodError => error
-        raise unless items.equal?(error.receiver) && %i[size []].include?(error.name)
-        # Small non-indexed key lists were already observed through each.
-        partial = Array === items || (size && size > 100)
-        @incomplete = true if partial
-        [[], partial]
-      rescue RangeError, TypeError
-        @incomplete = true
-        [[], true]
+        indices.uniq.each { |i| yield lookup(items, i) }
+        true
       end
+    rescue NoMethodError => error
+      raise unless items.equal?(error.receiver) && %i[size []].include?(error.name)
+      Array === items || (size && size > 100)
+    rescue RangeError, TypeError
+      true
     end
 
     # Inspect storage even when an override hides entries, and also check
@@ -691,43 +686,37 @@ module ProbeTool
       Object.instance_method(:method).bind_call(value, name).owner != klass
     end
 
-    # Each alternative must see the same yields, even for a stateful source.
-    def observe_enumerator(value)
+    # A single yield can match as a scalar or as an argument tuple.
+    def check_enumerator(value, results)
       size = value.size
       limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
-      yields = []
+      elements = results.keys.map { |type| type.args.first }
       returned = value.each do |*args|
-        yields << capture(args)
-        return [yields, nil, true] if yields.length == limit
-
+        wrapped = evaluate(elements, args)
+        scalar = evaluate(elements, args.first) if args.length == 1
+        results.each_key do |type|
+          element = type.args.first
+          answer = wrapped.fetch(element)
+          if scalar && !answer
+            single = scalar.fetch(element)
+            answer = single if single || answer == false
+          end
+          results[type] = answer if answer == false || results[type] == true
+        end
+        if limit && (limit -= 1).zero?
+          results.each_key do |type|
+            result = type.args[1]
+            next if result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
+            results[type] = result.is_a?(RBS::Types::Variable) && results[type] != false ? nil : false
+          end
+          return
+        end
         nil
       end
-      [yields, returned, false]
-    end
-
-    def match_enumerator(observation, type)
-      yields, returned, truncated = observation
-      element, result = type.args
       # Core Enumerator[E, R = void] permits an omitted return type.
-      result ||= RBS::Types::Bases::Void.new(location: nil)
-      unknown = false
-      yields.each do |args|
-        holds = match_value(element, args)
-        if args.length == 1 && !holds
-          single = match_value(element, args.first)
-          holds = single if single || holds == false
-        end
-        return false if holds == false
-        unknown = true if holds.nil?
-      end
-      if truncated
-        return nil if result.is_a?(RBS::Types::Variable)
-        return false unless result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
-
-        return !unknown || nil
-      end
-      final = match_value(result, returned)
-      final unless unknown && final
+      explicit = results.select { |type, _| type.args.length == 2 }
+      accumulate(explicit, returned, 1)
+      results.merge!(explicit)
     end
 
     def match_all(values)
@@ -743,6 +732,7 @@ module ProbeTool
     end
 
     def match_any(types, value)
+      @peers ||= types.flat_map { |t| members(t) }.uniq
       unknown = false
       types.each do |type|
         result = match_value(type, value)

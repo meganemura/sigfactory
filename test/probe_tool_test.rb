@@ -87,6 +87,16 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "::Hash[::Array[::Integer], ::Integer]", "h = Hash.new(1); def h.keys = #{stream}; h")
     shared = "keys = #{view}.new(:x); [Hash.new(1), Hash.new(:row)].each { |h| h.define_singleton_method(:keys) { keys } }"
     assert_equal "HOLE", literal("Box#get", "::Array[::Hash[::Symbol, ::Integer]]", shared)
+    subclass = stream.sub("row = [:bad]", "row = Class.new(Array).new([:bad])")
+    assert_equal "HOLE", literal("Box#get", nested, subclass)
+    assert_equal "ok", literal("Box#get", nested, subclass.sub(":bad", "1"))
+    assert_equal "HOLE", literal("Box#get", nested, stream.sub("yield row", "def row.label = :x; yield row"))
+    recycled = "Class.new(Array){ def each; row = [1]; yield row; row[0] = :bad; yield row; row.clear; end }.new"
+    assert_equal "HOLE", literal("Box#get", nested, recycled)
+    changing = "Class.new(Array){ def each; k = []; h = Hash.new(:bad); h[k] = 1; k << 1; yield h; end }.new"
+    wrapped = "::Array[::Hash[::Array[::Integer], ::Integer]]"
+    assert_equal "HOLE", literal("Box#get", wrapped, changing)
+    assert_equal "ok", literal("Box#get", wrapped, changing.sub("yield h", "yield h.rehash"))
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)
