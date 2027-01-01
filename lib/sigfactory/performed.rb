@@ -279,6 +279,8 @@ module Sigfactory
     # @rbs @lent_job: String?
     # @rbs @free: Set[Parameters::Method]
     # @rbs @actions: Set[String]
+    # @rbs @indexed: Hash[String, String]
+    # @rbs @late_classes: Set[String]
     # @rbs @record_unions: bool
     # @rbs @records: Hash[String, Set[String]]
     # @rbs @selves: Hash[String, String?]
@@ -317,9 +319,12 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Hash[String, String]
     # @rbs spoken: Hash[String, String]
+    # @rbs model_count: Integer
+    # @rbs indexed: Hash[String, String]
     # @rbs wrapped: Hash[String, Array[String]]
-    #: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
-    def initialize(jobs:, mailers:, jobs_of:, mailers_of:, lent:, selves:, records:, texts:, unread:, spoken:, wrapped: {})
+    #: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], model_count: Integer, ?indexed: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
+    def initialize(jobs:, mailers:, jobs_of:, mailers_of:, lent:, selves:, records:, texts:, unread:, spoken:, model_count:, indexed: {}, wrapped: {})
+      @indexed = indexed
       @wrapped = wrapped
       @jobs = jobs
       @mailers = mailers
@@ -332,6 +337,7 @@ module Sigfactory
       @mixed_names = selves.filter_map { |name, type| last(name) if type != name }.to_set #: Set[String]
       @home_names = @homes.values.flat_map(&:to_a).to_set { last(_1) } #: Set[String]
       @records = records
+      @late_classes = Set.new #: Set[String]
       @performs = jobs.flat_map { |job| job.callers.filter_map { |name| [name, job] if @below.key?(name) } }.to_h
       @last = @family.keys.group_by { _1.split("::").last.to_s }
       # A page whose Ruby is not known, as one that no render names, is read by
@@ -364,7 +370,12 @@ module Sigfactory
       # An inherited method can enqueue an instance of a subclass. A
       # change to any known record invalidates that evidence. A subclass
       # introduced after boot may not appear in records at all.
-      @record_unions = @records.size == records.size && every.none? do |path, text|
+      models = records.values.flat_map(&:to_a).to_set
+      models.merge(spread(held, models | Set["?"]))
+      # A subclass with its own locator may already be missing from
+      # found_records before any of the later changes are considered.
+      complete = @records.size == model_count && @late_classes.disjoint?(models) && !@late_classes.include?("?")
+      @record_unions = complete && every.none? do |path, text|
         source = (texts[path] || unread[path]).to_s
         source.include?("to_global_id") ||
           (!text.opened.empty? && text.defines.any? { |name| name == :class || FINDS.include?(name.to_s) })
@@ -1231,6 +1242,23 @@ module Sigfactory
         name = node.constant_path.slice
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : frame.nesting + [name]
         inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: [])
+        # Opening an existing model or inheriting from one after boot can
+        # redirect lookup by an alias or a generated method with no def.
+        unless boot?(path, frame)
+          @late_classes << last(name)
+          if node.is_a?(Prism::ClassNode) && (base = node.superclass)
+            if constant?(base)
+              @late_classes << last(base.slice)
+            else
+              # Only a versioned migration that the boot resolved to a
+              # Rails migration class has a known non-record superclass.
+              indexed = frame.nesting.empty? ? Outline.indexed(base) : nil
+              resolved = indexed ? @indexed[indexed] : nil
+              @late_classes << "?" unless indexed && indexed.match?(/\AActiveRecord::Migration\[\d+\.\d+\]\z/) &&
+                resolved && resolved.match?(/\AActiveRecord::Migration::(?:Current|Compatibility::V\d+_\d+)\z/)
+            end
+          end
+        end
         if HOLDERS.match?(nesting.join("::")) && !boot?(path, frame) && node.body
           found.uses << late(path, line)
         end
@@ -1779,6 +1807,7 @@ module Sigfactory
       # A class below one of the app's that no name shows may hand on another
       # value with super.
       if run == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class" && (above = (sent ? rest : given).to_a.first)
+        @late_classes << "?"
         if !constant?(above) then found.opened << ["?", line]
         elsif @last.key?(last(above.slice)) then found.opened << [last(above.slice), line]
         end

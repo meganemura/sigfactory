@@ -380,11 +380,24 @@ class PerformedLateTest < Minitest::Test
   def test_a_subclass_can_change_the_global_id_of_self_after_boot
     source = format(SENDER, "").sub("class Sender", "class Crate").sub("PackJob.perform_later(1)", "item = any ? self : Other.first!; PackJob.perform_later(item)")
     records = { "::Gift" => Set["Gift", "Crate", "ApplicationRecord"], "::Other" => Set["Other", "ApplicationRecord"] }
-    infer = lambda do |late|
-      types({ "app/models/sender.rb" => source, "test/extra.rb" => late }, selves: %w[Crate Gift], records:, passes: "(self | ::Other)").fetch("PackJob")
+    infer = lambda do |late, indexed = {}|
+      types({ "app/models/sender.rb" => source, "test/extra.rb" => late }, selves: %w[Crate Gift], records:, indexed:, passes: "(self | ::Other)").fetch("PackJob")
     end
+    missing = types({ "app/models/sender.rb" => source }, selves: %w[Crate Gift], records: records.except("::Gift"), model_count: 3, passes: "(self | ::Other)")
+    assert_nil missing.fetch("PackJob")
     assert_equal "::Crate | ::Other", infer.call("")
     assert_equal "::Crate | ::Other", infer.call("class Printer; def initialize; end; end")
+    assert_nil infer.call("class Surprise < Crate; class << self; def alternate(*) = Tag.first!; alias find alternate; end; end")
+    assert_nil infer.call('class Surprise < Crate; define_method("to_global_" + "id") { |*| Tag.first!.to_gid }; end')
+    assert_nil infer.call("class Surprise < Crate; class << self; alias_method :find, :alternate; end; end")
+    assert_nil infer.call("class Gift; class << self; alias find alternate; end; end")
+    assert_nil infer.call("Parent = Crate; class Surprise < Parent; end")
+    migration = "class AddShelf < ActiveRecord::Migration[8.1]; end"
+    assert_nil infer.call(migration)
+    assert_nil infer.call(migration, "ActiveRecord::Migration[8.1]" => "Crate")
+    assert_equal "::Crate | ::Other", infer.call(migration, "ActiveRecord::Migration[8.1]" => "ActiveRecord::Migration::Current")
+    assert_nil infer.call("class Surprise < choose_parent; end")
+    assert_nil infer.call("Surprise = Class.new(Crate)")
     assert_nil infer.call("class Gift; def self.find(*) = Tag.first!; end")
     assert_nil infer.call("class Surprise < Crate; def self.find(*) = Tag.first!; end")
     assert_nil infer.call("class Gift; alias to_global_id special_id; end")
@@ -412,7 +425,7 @@ class PerformedLateTest < Minitest::Test
   end
 
   # The type of the parameter of each job and mailer, nil where it has none.
-  def types(texts, more = [], wrapped: {}, selves: [], records: {}, passes: "::Integer")
+  def types(texts, more = [], wrapped: {}, selves: [], records: {}, model_count: records.size + 1, indexed: {}, passes: "::Integer")
     size = [Sigfactory::Facts::Parameter.new(kind: "req", name: "size")]
     runs = ->(name) { P::Method.new(owner: "::#{name}", name: "perform", parameters: size, callers: ["::#{name}"], open: nil) }
     mailer = P::Method.new(owner: "::PackMailer", name: "packed", parameters: size, callers: ["::PackMailer"], open: nil, forwarders: ["::PackMailer.packed"])
@@ -422,7 +435,7 @@ class PerformedLateTest < Minitest::Test
     names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods ClassMethods Low Wide Between Outer Class Kernel] + selves
     wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\nmodule Outer\n  include Between\nend\n"
     performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
-      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }.merge(records), texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {}, wrapped:)
+      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }.merge(records), model_count:, indexed:, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {}, wrapped:)
     calls = [named(3, "perform_later", "PackJob", passes, "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
              named(5, "perform_later", "CrateJob", "::Crate", "::CrateJob.perform_later"), *more]
     performed.decide(calls, [], {}, {}, {}).to_h { [_1.owner.delete_prefix("::"), _1.type] }

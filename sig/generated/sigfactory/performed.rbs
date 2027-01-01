@@ -312,23 +312,25 @@ module Sigfactory
       def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines, :reruns ]
     end
 
-    @gem_paths: bool
+    @alone: Set[[ String, Integer ]]
 
-    @defines: Set[Symbol]
+    @late_classes: Set[String]
 
-    @loose: String?
-
-    @run: String?
-
-    @lent_job: String?
-
-    @free: Set[Parameters::Method]
+    @indexed: Hash[String, String]
 
     @actions: Set[String]
 
-    @record_unions: bool
+    @free: Set[Parameters::Method]
 
-    @alone: Set[[ String, Integer ]]
+    @lent_job: String?
+
+    @run: String?
+
+    @loose: String?
+
+    @defines: Set[Symbol]
+
+    @gem_paths: bool
 
     @booted: Set[String]
 
@@ -378,6 +380,8 @@ module Sigfactory
 
     @records: Hash[String, Set[String]]
 
+    @record_unions: bool
+
     # jobs_of and mailers_of say which classes are jobs and mailers, lent why a
     # library may run a mailer's action once it holds the class, by owner
     # and name, selves the type of self in a def of each class and module of
@@ -397,9 +401,11 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs unread: Hash[String, String]
     # @rbs spoken: Hash[String, String]
+    # @rbs model_count: Integer
+    # @rbs indexed: Hash[String, String]
     # @rbs wrapped: Hash[String, Array[String]]
-    # : (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
-    def initialize: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[ String, String ], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
+    # : (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], model_count: Integer, ?indexed: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
+    def initialize: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[ String, String ], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String], model_count: Integer, ?indexed: Hash[String, String], ?wrapped: Hash[String, Array[String]]) -> void
 
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]

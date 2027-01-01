@@ -6749,7 +6749,7 @@ module Sigfactory
       # What runs a job or a mailer's action is written on its class
       # (Performed), in a page as in a file.
       if deliveries && !(deliveries[:jobs] + deliveries[:mailers]).empty?
-        performed = Performed.new(**deliveries, jobs: Workspace.following(bodies, deliveries[:jobs]).map { _1.with(stops:) }, mailers: Workspace.following(bodies, deliveries[:mailers]).map { _1.with(stops:) }, selves: writer.own_selves, records: Workspace.found_records(facts),
+        performed = Performed.new(**deliveries, jobs: Workspace.following(bodies, deliveries[:jobs]).map { _1.with(stops:) }, mailers: Workspace.following(bodies, deliveries[:mailers]).map { _1.with(stops:) }, selves: writer.own_selves, records: Workspace.found_records(facts), model_count: facts.models.size, indexed: facts.indexed,
           texts: texts.merge(read_pages.to_h { [_1.checked, _1.text] }), unread: unseen, spoken: spoken_files.except(*checked, *facts.templates.map(&:path)))
       end
       # A variable an attribute reader hands out, or one the texts read by
