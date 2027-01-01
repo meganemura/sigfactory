@@ -31,11 +31,11 @@ class ControllerRendersTest < Minitest::Test
     assert_equal 2, Contracts::ControllerRenders.probe(text, report.merge(written: true))
   end
 
-  # Reflect's gate asks whether a renderer holds a key of the first
-  # overload, so it must name exactly those keys.
-  def test_the_gate_names_the_keys_of_the_first_overload
+  # A positional name with a slash becomes template: before Rails
+  # dispatches renderers. The gate must keep checking that key too.
+  def test_the_gate_names_the_keys_after_normalization
     keys = Contracts::ControllerRenders::OPTIONS.scan(/\?(\w+):/).flatten
-    assert_equal keys.sort, Sigfactory::Reflect::RENDER_KEYS.sort
+    assert_equal (keys + ["template"]).sort, Sigfactory::Reflect::RENDER_KEYS.sort
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

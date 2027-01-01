@@ -108,7 +108,7 @@ module Contracts
     # gives untyped. plain:, html:, and body: take a String, so
     # the body render_to_body gives back is that String; body: nil gives
     # " ".
-    OPTIONS = "?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, " \
+    OPTIONS = "?action: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, " \
               "?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped"
     TYPE = "(?(::String | ::Symbol) template, #{OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
 
@@ -184,6 +184,8 @@ module Contracts
       probe.refuses "desk.render(:show, status: 422)", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.render(json: {}, stream: true)", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.render(body: 1)", desk: "::Desk", as: "::Integer"
+      # A template object controls its own render result, even on a String subclass.
+      probe.accepts "desk.render(template: name, layout: false)", desk: "::Desk", name: "::String", as: "::Integer"
       # inline: compiles its text as a template, which `return` can end.
       probe.accepts "desk.render(inline: \"<% return 5 %>\")", desk: "::Desk", as: "::Integer"
       probe.refuses "desk.render(plain: \"ok\").nothing", desk: "::Desk", because: "Ruby::NoMethod"

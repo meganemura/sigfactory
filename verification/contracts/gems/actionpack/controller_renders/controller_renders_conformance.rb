@@ -35,6 +35,17 @@ Contracts::Conformance.run("controller_renders", plan: :required) do |check|
   end
 
   seen = check.observing do
+    # TemplateRenderer calls a supplied template directly, even a String
+    # with its own render method. Its body need not be a String.
+    custom = Class.new(String) do
+      def format = :html
+      def identifier = "parcel"
+      def render(*) = ["parcel"]
+    end
+    check.holds("a template object can give an Array") do
+      named.(template: custom.new, layout: false).first == "Array"
+    end
+
     found = {
       "plain" => run.(plain: "ok"), "html" => run.(html: "<b>ok</b>".html_safe), "json" => run.(json: { "a" => 1 }),
       "inline" => run.(inline: "<%= 1 + 1 %>"), "nothing" => run.(body: nil)
