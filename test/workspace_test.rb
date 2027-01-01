@@ -17,6 +17,9 @@ class WorkspaceTest < Minitest::Test
     assert_nil checked.call("after_initialize { self.code = :paid }; after_initialize { install }")
     assert_nil checked.call("after_initialize { def self.method_missing(name, ...) = 52 }")
     assert_nil checked.call("after_initialize :install")
+    assert_nil checked.call("after_initialize(if: -> { install }) { nil }")
+    assert_nil checked.call("after_initialize(unless: :install) { self.code = :paid }")
+    assert_nil checked.call("set_callback(:initialize, :after, if: :install) { nil }")
   end
 
   def test_nil_in_an_interface_is_explicit_only_in_the_read_for_inference

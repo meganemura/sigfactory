@@ -3448,13 +3448,18 @@ module Sigfactory
       path = callback.path
       return unless path && (text = texts[path])
 
-      blocks = Trees.nodes(Trees.of(text).value).filter_map do |node|
+      nodes = Trees.nodes(Trees.of(text).value).to_a
+      blocks = nodes.filter_map do |node|
         node if node.is_a?(Prism::BlockNode) && node.location.start_line == callback.line
       end
       return unless blocks.one?
 
       block = blocks.fetch(0)
       return if block.parameters
+      # Conditions can install a handler before the block runs.
+      return unless nodes.any? do |node|
+        node.is_a?(Prism::CallNode) && node.name == :after_initialize && !node.arguments && node.block.equal?(block)
+      end
 
       body = block.body
       return "" if body.nil?
