@@ -86,6 +86,9 @@ module Sigfactory
     PAIRS = "to_h{|_s|[_s,_s]}.to_a.each" #: String
     SLICES = "to_h{|_s|[_s,[_s].find{true}]}.to_a.each" #: String
 
+    # The reads that name the object a call stands on.
+    NAMED = [Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::GlobalVariableReadNode].freeze #: Array[singleton(Prism::Node)]
+
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
 
@@ -118,10 +121,30 @@ module Sigfactory
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
     # @rbs @defines: ^(String) -> bool
+    # @rbs @replaced: ^(String) -> bool
     # @rbs @newer: Array[Array[Edit]]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
     # @rbs @rewriting: ^(Symbol) -> Set[Symbol]?
+
+    # The classes of Ruby's own whose objects answer each method of OWN.
+    HOLDERS = {
+      scan: ["String"], unpack1: ["String"], combination: ["Array"], permutation: ["Array"], parse: ["CSV"],
+      step: %w[Range Numeric Integer Float], each_cons: %w[Enumerable Array Hash Set Range Struct], each_slice: %w[Enumerable Array Hash Set Range Struct]
+    }.freeze #: Hash[Symbol, Array[String]]
+
+    # Whether the definition opens a class of HOLDERS and gives it the method.
+    # One on any other class or module says nothing: it may have no such
+    # object, and would bring back each refusal that the literal answers.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    #: (Redefined::Definition, String) -> bool
+    def self.reopened?(definition, name)
+      holders = HOLDERS[name.to_sym] or return false
+
+      (definition.names || []).include?(name) && definition.singleton != (name != "parse") &&
+        (definition.owners || []).any? { holders.include?(_1.delete_prefix("::")) }
+    end
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
@@ -142,10 +165,12 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false })
+    # @rbs replaced: ^(String) -> bool -- whether the project gives the name to the class of Ruby's own that holds it
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?replaced: ^(String) -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, replaced: ->(_) { false })
       @text = text
       @defines = defines
+      @replaced = replaced
       @queries = queries
       @saved = saved
       @rewriting = rewriting
@@ -279,7 +304,7 @@ module Sigfactory
         # The question stands ahead of what the block then gives.
         places += FilteredReaders.edits(node, @queries) { reached_by(_1, reached) }
         places.each { found << placed(_1) }
-        next unless OWN.key?(node.name)
+        next unless OWN.key?(node.name) && !@replaced.call(node.name.to_s) && !own_method?(node)
 
         text = shape(node) or next
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
@@ -313,6 +338,45 @@ module Sigfactory
         found.concat(HandedForms.edits(node, @defines, web: !!web))
       end
       found
+    end
+
+    # Whether the text gives the very object that the call stands on a method
+    # of the name: `def text.unpack1`, `class << text`, and the like, on the
+    # same local of the same def, or on the same constant or variable.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def own_method?(call)
+      on = call.receiver
+      return false unless NAMED.include?(on.class) && on
+
+      local = on.is_a?(Prism::LocalVariableReadNode)
+      found = local ? seen_from(scope_of(@program, call.location.start_line)) : nodes(@program)
+      found.any? { |node| gives_own?(node, on.slice, call.name) }
+    end
+
+    # The nodes of a def that see its locals: a def in it does not.
+    # @rbs around: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def seen_from(around)
+      around.compact_child_nodes.flat_map { |node| SCOPES.include?(node.class) ? [node] : [node, *seen_from(node)] }
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs on: String
+    # @rbs name: Symbol
+    #: (Prism::Node, String, Symbol) -> bool
+    def gives_own?(node, on, name)
+      case node
+      when Prism::DefNode then node.name == name && node.receiver&.slice == on
+      when Prism::SingletonClassNode then node.expression.slice == on && nodes(node).any? { _1.is_a?(Prism::DefNode) && _1.name == name }
+      when Prism::CallNode
+        return false unless node.receiver&.slice == on
+        return @defines.call(name.to_s) if node.name == :extend
+
+        given = node.arguments&.arguments&.first
+        node.name == :define_singleton_method && (given.is_a?(Prism::SymbolNode) || given.is_a?(Prism::StringNode)) && given.unescaped == name.to_s
+      else false
+      end
     end
 
     # @rbs place: FilteredLists::place

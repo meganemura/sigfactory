@@ -62,6 +62,9 @@ module Sigfactory
 
     SLICES: String
 
+    # The reads that name the object a call stands on.
+    NAMED: Array[singleton(Prism::Node)]
+
     # What `unpack1` reads a string by, however short the bytes are.
     TEXTS: Regexp
 
@@ -109,6 +112,8 @@ module Sigfactory
 
     @newer: Array[Array[Edit]]
 
+    @replaced: ^(String) -> bool
+
     @defines: ^(String) -> bool
 
     @edits: Array[Edit]
@@ -116,6 +121,17 @@ module Sigfactory
     @program: Prism::Node
 
     @text: String
+
+    # The classes of Ruby's own whose objects answer each method of OWN.
+    HOLDERS: Hash[Symbol, Array[String]]
+
+    # Whether the definition opens a class of HOLDERS and gives it the method.
+    # One on any other class or module says nothing: it may have no such
+    # object, and would bring back each refusal that the literal answers.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # : (Redefined::Definition, String) -> bool
+    def self.reopened?: (Redefined::Definition, String) -> bool
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
@@ -136,8 +152,9 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
+    # @rbs replaced: ^(String) -> bool -- whether the project gives the name to the class of Ruby's own that holds it
+    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?replaced: ^(String) -> bool) -> void
+    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?replaced: ^(String) -> bool) -> void
 
     # The same without the places of one or more of the newer kinds, none
     # where the text has no such place. A place may bring a refusal of its own
@@ -192,6 +209,24 @@ module Sigfactory
     # so a nil behind it on a later line is a refusal of its own.
     # : (Array[Parameters::Call]) -> Array[FilteredLists::place]
     def handed: (Array[Parameters::Call]) -> Array[FilteredLists::place]
+
+    # Whether the text gives the very object that the call stands on a method
+    # of the name: `def text.unpack1`, `class << text`, and the like, on the
+    # same local of the same def, or on the same constant or variable.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def own_method?: (Prism::CallNode) -> bool
+
+    # The nodes of a def that see its locals: a def in it does not.
+    # @rbs around: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def seen_from: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs on: String
+    # @rbs name: Symbol
+    # : (Prism::Node, String, Symbol) -> bool
+    def gives_own?: (Prism::Node, String, Symbol) -> bool
 
     # @rbs place: FilteredLists::place
     # : (FilteredLists::place) -> Edit

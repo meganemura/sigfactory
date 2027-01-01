@@ -1,0 +1,1 @@
+- `sigfactory check` reports a wrong call on what `unpack1`, `scan`, `each_cons`, and the like give where the project gives that very object, or Ruby's own class, a method of the name, as `def text.unpack1(format) = 42` does. It had read the literal as Ruby's method would and said nothing.
