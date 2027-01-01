@@ -164,7 +164,10 @@ module Sigfactory
         place && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
       end
       return false unless call.is_a?(Prism::CallNode)
-      return false if call.block && !call.block.is_a?(Prism::BlockNode)
+      # Builder yields itself. Destructuring it calls to_ary, which writes
+      # another tag and returns a String. Ruby then raises a TypeError.
+      block = call.block
+      return false if block && (!block.is_a?(Prism::BlockNode) || block.parameters)
 
       args = call.arguments&.arguments || []
       return !call.block.nil? if args.empty?

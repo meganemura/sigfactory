@@ -1,1 +1,1 @@
-- `sigfactory check` recognizes XML tags on `Builder::XmlMarkup` when a call supplies a block or a hash of attributes. A misspelled tag with that form also passes. Calls such as `xml.to_s` and calls mixing text with a block still get a finding.
+- `sigfactory check` recognizes XML tags on `Builder::XmlMarkup` when a call supplies a block without parameters or a hash of attributes. A misspelled tag with that form also passes. Calls such as `xml.to_s` and calls mixing text with a block still get a finding.
