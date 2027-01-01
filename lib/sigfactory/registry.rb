@@ -36,12 +36,10 @@ module Sigfactory
     # Check keywords first: the optional positional argument can take the
     # entire options hash. Put true ahead of false so an untyped option
     # cannot select the result for a disabled touch.
-    # Without a keyword rest type a splatted hash can silently match the
-    # no-touch arm. Only an empty keyword hash has no values to check.
     COUNTER = [
-      "(%{names} | ::String attribute, ?untyped by, touch: true, **bot) -> %{returns}",
-      "(%{names} | ::String attribute, ?untyped by, ?touch: false?, **bot) -> %{model}",
-      "(%{names} | ::String attribute, ?untyped by, ?touch: untyped) -> %{returns}"
+      "(%{names} | ::String attribute, ?untyped by, touch: true) -> %{returns}",
+      "(%{names} | ::String attribute, ?untyped by, ?touch: false?) -> %{model}",
+      "(%{names} | ::String attribute, ?untyped by, touch: untyped) -> %{returns}"
     ].freeze #: Array[String]
     SQL = "(::String sql, *untyped binds) -> %{returns}" #: String
 

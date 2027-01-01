@@ -112,14 +112,14 @@ class ::Comment < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
-  def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true, **bot) -> (::Comment | false)?
-                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> ::Comment
-                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment | false)?
+  def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true) -> (::Comment | false)?
+                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?) -> ::Comment
+                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: untyped) -> (::Comment | false)?
   def delete: () ?{ (untyped) -> untyped } -> ::Comment
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
-  def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true, **bot) -> (::Comment | false)?
-                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> ::Comment
-                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment | false)?
+  def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true) -> (::Comment | false)?
+                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?) -> ::Comment
+                | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: untyped) -> (::Comment | false)?
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> ::Comment
@@ -299,10 +299,10 @@ interface ::Comment::_Unsaved
   %a{pure} def body: () -> ::String?
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
-  def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true, **bot) -> ((::Comment & ::Comment::_Unsaved) | false)? | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> (::Comment & ::Comment::_Unsaved) | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ((::Comment & ::Comment::_Unsaved) | false)?
+  def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true) -> ((::Comment & ::Comment::_Unsaved) | false)? | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?) -> (::Comment & ::Comment::_Unsaved) | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: untyped) -> ((::Comment & ::Comment::_Unsaved) | false)?
   def delete: () ?{ (untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
-  def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true, **bot) -> ((::Comment & ::Comment::_Unsaved) | false)? | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> (::Comment & ::Comment::_Unsaved) | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ((::Comment & ::Comment::_Unsaved) | false)?
+  def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: true) -> ((::Comment & ::Comment::_Unsaved) | false)? | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: false?) -> (::Comment & ::Comment::_Unsaved) | (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, touch: untyped) -> ((::Comment & ::Comment::_Unsaved) | false)?
   def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> (::Comment & ::Comment::_Unsaved)
   def clone: (?freeze: bool?) -> (::Comment & ::Comment::_Unsaved)
   def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::Comment & ::Comment::_Unsaved] -> untyped } -> ::Symbol

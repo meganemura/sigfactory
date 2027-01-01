@@ -190,16 +190,16 @@ class ::Customer < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
-  def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true, **bot) -> (::Customer | false)?
-                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> ::Customer
-                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Customer | false)?
+  def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true) -> (::Customer | false)?
+                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?) -> ::Customer
+                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: untyped) -> (::Customer | false)?
   def delete: () ?{ (untyped) -> untyped } -> ::Customer
   def destroy: () -> (::Customer | bool)?
   def destroy!: () -> (::Customer | true)
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
-  def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true, **bot) -> (::Customer | false)?
-                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> ::Customer
-                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Customer | false)?
+  def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true) -> (::Customer | false)?
+                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?) -> ::Customer
+                | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: untyped) -> (::Customer | false)?
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute) -> ::Customer
@@ -391,12 +391,12 @@ interface ::Customer::_Unsaved
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::Customer & ::Customer::_Unsaved)
-  def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true, **bot) -> ((::Customer & ::Customer::_Unsaved) | false)? | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> (::Customer & ::Customer::_Unsaved) | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ((::Customer & ::Customer::_Unsaved) | false)?
+  def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true) -> ((::Customer & ::Customer::_Unsaved) | false)? | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?) -> (::Customer & ::Customer::_Unsaved) | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: untyped) -> ((::Customer & ::Customer::_Unsaved) | false)?
   def delete: () ?{ (untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
   def destroy: () -> ((::Customer & ::Customer::_Unsaved) | bool)?
   def destroy!: () -> ((::Customer & ::Customer::_Unsaved) | true)
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::Customer & ::Customer::_Unsaved)
-  def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true, **bot) -> ((::Customer & ::Customer::_Unsaved) | false)? | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?, **bot) -> (::Customer & ::Customer::_Unsaved) | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ((::Customer & ::Customer::_Unsaved) | false)?
+  def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: true) -> ((::Customer & ::Customer::_Unsaved) | false)? | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: false?) -> (::Customer & ::Customer::_Unsaved) | (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, touch: untyped) -> ((::Customer & ::Customer::_Unsaved) | false)?
   def toggle: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute) -> (::Customer & ::Customer::_Unsaved)
   def clone: (?freeze: bool?) -> (::Customer & ::Customer::_Unsaved)
   def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::Customer & ::Customer::_Unsaved] -> untyped } -> ::Symbol

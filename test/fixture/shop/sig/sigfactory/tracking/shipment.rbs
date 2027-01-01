@@ -70,16 +70,16 @@ class ::Tracking::Shipment < ::Tracking::Record
                        | (::Hash[::String, untyped] attributes) -> void
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
-  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true, **bot) -> (::Tracking::Shipment | false)?
-                | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?, **bot) -> ::Tracking::Shipment
-                | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Shipment | false)?
+  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true) -> (::Tracking::Shipment | false)?
+                | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?) -> ::Tracking::Shipment
+                | (:id | :number | :carrier | ::String attribute, ?untyped by, touch: untyped) -> (::Tracking::Shipment | false)?
   def delete: () ?{ (untyped) -> untyped } -> ::Tracking::Shipment
   def destroy: () -> (::Tracking::Shipment | bool)?
   def destroy!: () -> (::Tracking::Shipment | true)
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
-  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true, **bot) -> (::Tracking::Shipment | false)?
-                | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?, **bot) -> ::Tracking::Shipment
-                | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Shipment | false)?
+  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true) -> (::Tracking::Shipment | false)?
+                | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?) -> ::Tracking::Shipment
+                | (:id | :number | :carrier | ::String attribute, ?untyped by, touch: untyped) -> (::Tracking::Shipment | false)?
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
@@ -266,12 +266,12 @@ interface ::Tracking::Shipment::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def number: () -> ::String?
   def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true, **bot) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)? | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?, **bot) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)?
+  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)? | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | (:id | :number | :carrier | ::String attribute, ?untyped by, touch: untyped) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)?
   def delete: () ?{ (untyped) -> untyped } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
   def destroy: () -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | bool)?
   def destroy!: () -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | true)
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true, **bot) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)? | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?, **bot) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)?
+  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, touch: true) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)? | (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: false?) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | (:id | :number | :carrier | ::String attribute, ?untyped by, touch: untyped) -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | false)?
   def toggle: (:id | :number | :carrier | ::String attribute) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
   def clone: (?freeze: bool?) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
   def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::Tracking::Shipment & ::Tracking::Shipment::_Unsaved] -> untyped } -> ::Symbol
