@@ -6777,6 +6777,8 @@ module Sigfactory
       # own is changed already.
       model_names = facts.models.to_set { "::#{_1.name}" } | ["::ActiveRecord::Relation"] #: Set[String]
       record_named = ->(name) { model_names.include?(name) } #: ^(String) -> bool
+      compares = elsewhere.gives?(%w[<=>])
+      literal_orders = compares && !elsewhere.on_library?("<=>") ? RubySignatures.literal_orders(texts) : Set.new #: Set[[String, Integer]]
       made = CollectionFlow::UNTYPED
       collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:)
       # A def that reads a changed collection keeps its types where the
@@ -7085,7 +7087,9 @@ module Sigfactory
         end
         said_less = ListedRecords.wrong(observed, record_classes, texts, given: ->(name) { elsewhere.answers?(name) },
                                                                                listed: ->(name) { %w[Array Enumerable].any? { writer.everyone_answers?(name, on: _1) } || elsewhere.on_library?(name) })
-        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]), written: nil_writers),
+        ruby = RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]),
+                                    compares:, literals: literal_orders, written: nil_writers)
+        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + ruby,
                                                                 kept: overridden.kept(observed))
         unless on_lines.empty?
           reasons = reasons.merge(doubted_defs.call(replaced_calls)) { |_, held, _| held }
