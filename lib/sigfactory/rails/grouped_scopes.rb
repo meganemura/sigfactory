@@ -209,12 +209,14 @@ module Sigfactory
       end
     end
 
-    #: (Prism::Node?, Array[Prism::Node]) -> Prism::Node?
-    def self.source_of(scope, nodes)
+    #: (Prism::Node?, Array[Prism::Node], ?hashes: bool) -> Prism::Node?
+    def self.source_of(scope, nodes, hashes: false)
       if scope.is_a?(Prism::LocalVariableReadNode)
         local = scope.name
         writes = nodes.filter_map { _1.value if _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == local }
-        return nil unless writes.one?
+        # Only the kind of receiver matters for hash updates. Different
+        # literal options on separate branches still give a hash.
+        return nil unless writes.one? || (hashes && writes.all? { _1.is_a?(Prism::HashNode) })
         return nil if nodes.any? do |node|
           case node
           when Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
@@ -259,21 +261,21 @@ module Sigfactory
 
     #: (Prism::Node?, Array[Prism::Node]) -> bool
     def self.hash_options?(node, nodes)
-      source = source_of(node, nodes)
+      source = source_of(node, nodes, hashes: true)
       seen = Set.new #: Set[Prism::Node]
       loop do
         current = source
         if current.is_a?(Prism::LocalVariableReadNode)
           return false unless seen.add?(current)
 
-          source = source_of(current, nodes)
+          source = source_of(current, nodes, hashes: true)
           next
         end
         break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! update replace compact freeze].include?(current.name)
 
         return false if current.block || !seen.add?(current)
 
-        source = source_of(current.receiver, nodes)
+        source = source_of(current.receiver, nodes, hashes: true)
       end
       return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode)
 

@@ -86,6 +86,15 @@ class GroupedScopesTest < Minitest::Test
     assert runs(start.sub("h = {}", "h = Order.all") + "h.count; end")
   end
 
+  def test_alternative_hash_literals_are_still_options
+    body = "def report; h = {}; h = {limit: 3} if limited; h.merge!(group: :status); Order.all.count; end"
+    assert_nil runs(body)
+    assert runs(body.sub("Order.all.count", "r.merge!(h); r.count"))
+    assert runs(body.sub("{limit: 3}", "Order.all"))
+    assert runs(body.sub("def report; h = {};", "def report(h);"))
+    assert runs(body.sub("h = {};", "h = Order.all;"))
+  end
+
   def test_rebinding_an_alias_does_not_modify_the_previous_hash
     report = "def report; r = Order.all; BODY; r.merge!(h); r.count; end"
     ["h = {}; a = h; a = {}; a[:group] = :status", "h = {}; a = h; h = {}; a[:group] = :status",
