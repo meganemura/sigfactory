@@ -1160,6 +1160,11 @@ module Sigfactory
       # : () -> bool
       def self.transliterated?: () -> bool
 
+      # A temporary constructor can leave a different object behind even
+      # after Class#new has been restored. Read the slot without calling server.
+      # : () -> bool
+      def self.cable_server?: () -> bool
+
       # Whether Base64 itself answers with the copy that module_function made
       # of each def the contract read: Ruby names the def's line for both.
       # : () -> bool

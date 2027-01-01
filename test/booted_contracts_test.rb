@@ -14,6 +14,27 @@ class BootedContractsTest < Minitest::Test
 
   RELATION = "lib/active_record/relation.rb"
 
+  def test_a_foreign_cached_cable_server_with_the_original_constructor
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      # Hide the variable name so that only the boot check sees the value.
+      Probe.write(dir, "config/initializers/foreign.rb", <<~INIT)
+        Rails.application.config.after_initialize do
+          require "delegate"
+          ActionCable.instance_variable_set("@" + "ser" + "ver", SimpleDelegator.new(ActionCable.server))
+        end
+      INIT
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, [out, err].join
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [], facts.expansions.fetch("cable_servers")
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      signature = File.read(File.join(dir, "sig/sigfactory/action_cable.rbs"))
+      assert_match(/def self\.server: .* -> untyped$/, signature)
+    end
+  end
+
   # What an app or a gem can do to a library's method after the library
   # defined it.
   LOUD = <<~RUBY
@@ -973,6 +994,7 @@ end
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "library_rich_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "rich_texts" => [], "transliterated_strings" => [{}],
+                   "cable_servers" => [{}],
                    "mail_delivery_jobs" => [{}], "password_models" => [], "password_tokens" => [], "text_inquirer" => [{}],
                    "plain_renders" => [{}], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "forwarded_number_methods", "tag_elements", "void_tag_elements"))
     defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }

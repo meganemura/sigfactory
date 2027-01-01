@@ -4,6 +4,6 @@ module ::ActionCable
   private def server: () ?{ (untyped) -> untyped } -> untyped
   def self.deprecator: () ?{ (untyped) -> untyped } -> untyped
   def self.gem_version: () ?{ (untyped) -> untyped } -> untyped
-  def self.server: () ?{ (untyped) -> untyped } -> untyped
+  def self.server: () -> ::ActionCable::Server::Base
   def self.version: () ?{ (untyped) -> untyped } -> untyped
 end
