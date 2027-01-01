@@ -9,14 +9,22 @@ require "test_helper"
 # declare those classes and sigfactory writes around them.
 class SignaturesTest < Minitest::Test
   def test_view_includes_a_reopened_gem_helper_only_when_it_can_stand_alone
-    names = %w[BadgeHelper GenericHelper RestrictedHelper]
+    names = %w[BadgeHelper GenericHelper RestrictedHelper DynamicHelper MixedHelper]
     outside = names.map do |name|
-      mod = Shop.facts.namespace("MoneyHelper").with(name:, self_type: nil, includes: [])
+      badge = Sigfactory::Facts::Method.new(name: "badge", singleton: false, visibility: "public", parameters: [])
+      methods = name == "DynamicHelper" ? [] : [badge]
+      mod = Shop.facts.namespace("MoneyHelper").with(name:, self_type: nil, includes: [], defined_methods: methods)
       Sigfactory::Facts::Outside.new(library: "badges", namespace: mod)
     end
     hand = <<~RBS
       module BadgeHelper
         def badge: () -> String
+      end
+      module DynamicHelper
+        def badge: () -> String
+      end
+      module MixedHelper
+        include DynamicHelper
       end
       module GenericHelper[A]
       end
