@@ -1034,7 +1034,7 @@ module ProbeTool
     def match_any(types, value)
       prepare_peers(types, value) unless @peers
       if !@stream_group && !@wrapped_answers && types.size > 1 &&
-         types.all? { |t| RBS::Types::Tuple === t || RBS::Types::Record === t }
+         types.count { |t| members(t).any? { |m| RBS::Types::Tuple === m || RBS::Types::Record === m } } >= 2
         streams = types.flat_map { |arm| stream_types(arm) }.uniq
         return structural_union(types, value, streams) unless streams.empty?
       end
