@@ -29,7 +29,9 @@ class TestedViewsTest < Minitest::Test
   end
 
   def test_another_helper_can_replace_the_memo_on_the_test
-    ["public_send(writer, key, value)", "self.send(writer, key, value)",
+    ['obj = self; obj.public_send("met" + "hod", "instance_" + "variable_set").call("@vi" + "ew", fake)',
+     'obj = self; obj.public_send(:public_method, key).call(name, fake)',
+     "public_send(writer, key, value)", "self.send(writer, key, value)",
      "target.public_send(writer, key, value)", "method(writer).call(key, value)",
      "Object.instance_method(name).bind_call(self, key, value)",
      "Object.public_instance_method(name).bind(self).call(key, value)",
@@ -37,6 +39,18 @@ class TestedViewsTest < Minitest::Test
      "method(:send).call(writer, key, value)"].each do |write|
       helper = "module ShelfHelper; def seed; #{write}; end; end"
       assert_empty direct("seed; view.label", helper), helper
+    end
+  end
+
+  def test_public_send_needs_a_known_selector_at_every_call
+    body = "def self.pick(set, op); set.records.public_send(op, 1); end; Box.pick(items, :first)"
+    assert_equal({ "ShelfHelperTest" => "label" }, direct("view.label", body))
+    ["Box.pick(items, action)", "Box.pick(*args)", "Box.pick(items, :method)",
+     "Box.pick(items, :public_send)", "alias choose pick", "method(:pick)"].each do |extra|
+      assert_empty direct("view.label", "#{body}; #{extra}"), extra
+    end
+    ["op = action", "op ||= action", "items.each { |op| set.records.public_send(op, 1) }"].each do |write|
+      assert_empty direct("view.label", body.sub("set.records", "#{write}; set.records")), write
     end
   end
 

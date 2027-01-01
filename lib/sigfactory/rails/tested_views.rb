@@ -83,7 +83,7 @@ module Sigfactory
 
       # Setup and the memoized reader must still belong to Rails.
       texts.each_value do |text|
-        return {} if reflective_write?(text)
+        return {} if reflective_write?(text, texts)
         # Another file may set the memo by a computed name, including
         # through a bound method, or change the reader by evaluating text.
         return {} if text.match?(/\b(?:instance_variable_set|remove_instance_variable|instance_eval|class_eval|module_eval|eval|instance_exec|class_exec|module_exec|define_method|alias_method)\b/)
@@ -96,8 +96,8 @@ module Sigfactory
 
     # A helper also runs on the test itself. It can spell both the
     # writer and the variable at run time, even on an implicit self.
-    #: (String) -> bool
-    def self.reflective_write?(text)
+    #: (String, Hash[String, String]) -> bool
+    def self.reflective_write?(text, texts)
       # A method taken from a constant can be bound to the test later.
       return false unless text.match?(/send|method|bind|attr|view|controller|alias/)
 
@@ -132,18 +132,75 @@ module Sigfactory
 
         first = node.arguments&.arguments&.first
         if first.is_a?(Prism::SymbolNode)
-          OPENS.include?(first.unescaped.to_sym) || Redefined::ATTRIBUTES.include?(first.unescaped.to_sym)
+          unsafe_selector?(first)
         else
-          # A computed writer takes the name and the value. Reading
-          # a bound method needs neither until the later call.
-          receiver = node.receiver
-          node.name != :public_send ||
-            (!receiver || receiver.is_a?(Prism::SelfNode) ||
-              node.arguments&.arguments&.size != 2 || (node.arguments&.arguments || []).any? { _1.is_a?(Prism::SplatNode) })
+          # Even one argument can obtain a bound writer for a later call.
+          node.name != :public_send || !fixed_selector?(node, tree, texts)
         end
       end
     end
     private_class_method :reflective_write?
+
+    #: (Prism::SymbolNode) -> bool
+    def self.unsafe_selector?(symbol)
+      name = symbol.unescaped.to_sym
+      OPENS.include?(name) || Redefined::ATTRIBUTES.include?(name) ||
+        %i[public_method singleton_method instance_method public_instance_method binding
+           module_eval module_exec remove_instance_variable alias_method define_method].include?(name)
+    end
+    private_class_method :unsafe_selector?
+
+    # Only a required parameter never reassigned, with a literal selector at every
+    # call of the same arity. A symbol reference can call the def indirectly.
+    #: (Prism::CallNode, Prism::Node, Hash[String, String]) -> bool
+    def self.fixed_selector?(call, tree, texts)
+      arg = call.arguments&.arguments&.first
+      return false unless arg.is_a?(Prism::LocalVariableReadNode)
+      return false unless call.receiver.is_a?(Prism::ConstantPathNode) || call.receiver.is_a?(Prism::CallNode)
+
+      enclosing = Trees.nodes(tree).grep(Prism::DefNode).select do |one|
+        one.location.start_offset <= call.location.start_offset && one.location.end_offset >= call.location.end_offset
+      end
+      return false unless enclosing.one?
+
+      node = enclosing.first
+      return false unless node.is_a?(Prism::DefNode)
+      params = node.parameters or return false
+      return false unless params.compact_child_nodes.all? { _1.is_a?(Prism::RequiredParameterNode) }
+      index = params.requireds.index { _1.slice == arg.name.to_s } or return false
+      Trees.nodes(node).each do |part|
+        next if part.equal?(params.requireds[index])
+        case part
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
+             Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode, Prism::BlockLocalVariableNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode,
+             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+          return false if part.name == arg.name
+        end
+      end
+
+      seen = false
+      texts.each_value do |source|
+        next unless source.include?(node.name.to_s) || source.include?("\\")
+        Trees.nodes(Trees.of(source).value).each do |other|
+          if other.is_a?(Prism::SymbolNode) || other.is_a?(Prism::StringNode)
+            return false if other.unescaped == node.name.to_s
+          end
+          next unless other.is_a?(Prism::CallNode) && other.name == node.name
+
+          args = other.arguments&.arguments || []
+          return false if args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+          next unless args.size == params.requireds.size
+
+          selector = args[index]
+          return false unless selector.is_a?(Prism::SymbolNode) && !unsafe_selector?(selector)
+          seen = true
+        end
+      end
+      seen
+    end
+    private_class_method :fixed_selector?
 
     # @rbs test: Prism::ClassNode
     #: (Prism::ClassNode) -> Array[String]?

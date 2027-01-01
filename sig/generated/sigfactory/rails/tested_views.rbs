@@ -61,8 +61,16 @@ module Sigfactory
 
     # A helper also runs on the test itself. It can spell both the
     # writer and the variable at run time, even on an implicit self.
-    # : (String) -> bool
-    def self.reflective_write?: (String) -> bool
+    # : (String, Hash[String, String]) -> bool
+    def self.reflective_write?: (String, Hash[String, String]) -> bool
+
+    # : (Prism::SymbolNode) -> bool
+    def self.unsafe_selector?: (Prism::SymbolNode) -> bool
+
+    # Only a required parameter never reassigned, with a literal selector at every
+    # call of the same arity. A symbol reference can call the def indirectly.
+    # : (Prism::CallNode, Prism::Node, Hash[String, String]) -> bool
+    def self.fixed_selector?: (Prism::CallNode, Prism::Node, Hash[String, String]) -> bool
 
     # @rbs test: Prism::ClassNode
     # : (Prism::ClassNode) -> Array[String]?
