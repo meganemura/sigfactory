@@ -122,9 +122,17 @@ class GroupedScopesTest < Minitest::Test
   def test_a_local_hash_constant_can_return_a_relation
     code = "Hash = ->(model) { model.all }; def tally; rows = Hash[Order]; rows.merge!([Order.group(:status)].first); rows.count; end"
     assert runs(code)
+    assert runs(code.sub("Hash = ->(model) { model.all }", "Hash, other = ->(model) { model.all }, nil"))
+    assert runs(code.sub("Hash = ->(model) { model.all }", "const_set(:Hash, ->(model) { model.all })"))
     assert_nil runs("module N; class Hash; end; r = ::Hash.new; r.merge!(group: :status); end")
     assert runs("module N; class Hash; def self.new = Order.all; end; r = Hash.new; r.merge!(group: :status); end")
     assert_nil runs("Hash = ->(model) { model.all }; def tally; h = {}; h.merge!(group: :status); end")
+  end
+
+  def test_indexing_values_preserves_hash_insertion_order
+    report = "def report; h = {group: [], order: []}; a = h.valuesREAD; a << :id; r.merge!(h); end"
+    ["[0]", ".at(0)", ".fetch(0)", "[-2]"].each { |read| assert runs(report.sub("READ", read)), read }
+    ["[1]", ".at(1)", ".fetch(1)", "[-1]"].each { |read| assert_nil runs(report.sub("READ", read)), read }
   end
 
   def test_a_computed_key_can_be_the_only_group_in_the_application

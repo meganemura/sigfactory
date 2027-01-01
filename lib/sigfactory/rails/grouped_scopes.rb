@@ -122,17 +122,15 @@ module Sigfactory
 
       args = read.arguments&.arguments || []
       source = read.receiver
-      if source.is_a?(Prism::CallNode) && source.name == :values && !source.block && args.empty? && %i[first last].include?(read.name)
-        hash = source.receiver
-        literal = source_of(hash, nodes)
-        return false unless literal.is_a?(Prism::HashNode)
+      if source.is_a?(Prism::CallNode) && %i[values values_at].include?(source.name) && !source.block
+        keys = if source.name == :values
+          literal = source_of(source.receiver, nodes)
+          return false unless literal.is_a?(Prism::HashNode)
 
-        pair = read.name == :first ? literal.elements.first : literal.elements.last
-        return false unless pair.is_a?(Prism::AssocNode)
-
-        key = pair.key
-      elsif source.is_a?(Prism::CallNode) && source.name == :values_at
-        keys = source.arguments&.arguments || []
+          literal.elements.map { _1.key if _1.is_a?(Prism::AssocNode) }
+        else
+          source.arguments&.arguments || []
+        end
         key = case read.name
               when :first, :last
                 return false unless args.empty?
@@ -555,8 +553,8 @@ module Sigfactory
 
       shadowed_hash = trees.values.any? do |tree|
         all(tree).any? do |entry|
-          ((entry.is_a?(Prism::ConstantWriteNode) || entry.is_a?(Prism::ClassNode) || entry.is_a?(Prism::ModuleNode)) && entry.name == :Hash) ||
-            (entry.is_a?(Prism::ConstantPathWriteNode) && entry.target.name == :Hash)
+          assigned_name(entry) == "Hash" ||
+            ((entry.is_a?(Prism::ClassNode) || entry.is_a?(Prism::ModuleNode) || entry.is_a?(Prism::ConstantPathTargetNode)) && entry.name == :Hash)
         end
       end
       assigned = nil #: Set[String]?
@@ -577,6 +575,7 @@ module Sigfactory
           if hash_options?(receiver, nodes)
             # An application constant named Hash can construct a relation.
             constructor = source_of(receiver, nodes)
+            next if constructor.is_a?(Prism::HashNode)
             next if constructor.is_a?(Prism::CallNode) && constructor.receiver&.slice == "::Hash"
 
             return path if shadowed_hash && nodes.any? { _1.is_a?(Prism::ConstantReadNode) && _1.name == :Hash }
