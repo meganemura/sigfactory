@@ -484,23 +484,40 @@ module ProbeTool
   # check of a class can judge: a case of a writer hands it GIVEN.
   GIVEN = 1
 
-  # Only a writer result has a known argument in the probe convention.
-  # A decision names a type variable without the method's bindings.
-  def judge(types, target, value, printed: nil)
-    writer = target.match?(/[#.]\w+=\z/)
-    unbound = false
-    holds = types.any? do |type|
-      if writer && type.is_a?(RBS::Types::Variable) && type.name == :Value
-        GIVEN.equal?(value)
-      elsif type.is_a?(RBS::Types::Variable)
-        unbound = true
-        false
-      else
-        yield type
-      end
+  # Keep a concrete alternative that accepts the value. A type variable
+  # inside a container still lets us reject the wrong container.
+  def match_value(type, value, writer, &check)
+    case type
+    when RBS::Types::Union
+      match_any(type.types, value, writer, &check)
+    when RBS::Types::Optional
+      value.nil? || match_value(type.type, value, writer, &check)
+    when RBS::Types::Variable
+      GIVEN.equal?(value) if writer && type.name == :Value
+    else
+      variables = type.free_variables.to_a
+      return check.call(type) if variables.empty?
+
+      any = RBS::Types::Bases::Any.new(location: nil)
+      outer = type.sub(RBS::Substitution.build(variables, variables.map { any }))
+      false unless check.call(outer)
     end
+  end
+
+  def match_any(types, value, writer, &check)
+    unknown = false
+    types.each do |type|
+      result = match_value(type, value, writer, &check)
+      return true if result
+      unknown = true if result.nil?
+    end
+    false unless unknown
+  end
+
+  def judge(types, target, value, printed: nil, &check)
+    holds = match_any(types, value, target.match?(/[#.][[:word:]]+=\z/), &check)
     shown = value.inspect[0, 60]
-    return emit("unknown", type: printed, value: shown, detail: "no binding for the type variable") if !holds && unbound
+    return emit("unknown", type: printed, value: shown, detail: "no binding for the type variable") if holds.nil?
 
     emit(holds ? "ok" : "HOLE", type: printed, value: shown)
   end
@@ -742,8 +759,7 @@ module ProbeTool
       rescue Exception => e # rubocop:disable Lint/RescueException
         return emit("raised", detail: "#{e.class}: #{e.message[0, 80]}")
       end
-    members = type.is_a?(RBS::Types::Union) ? type.types : [type]
-    judge(members, input.fetch("target"), value) do |member|
+    judge([type], input.fetch("target"), value) do |member|
       if value.is_a?(Instance) || value.is_a?(Answered)
         instance_holds?(value, member, checker)
       else
