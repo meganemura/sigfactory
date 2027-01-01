@@ -1,0 +1,1 @@
+- A view can now use the return type of a method exposed by `helper_method` when the same helper answers in every view and sigfactory can follow its arguments to one implementation.

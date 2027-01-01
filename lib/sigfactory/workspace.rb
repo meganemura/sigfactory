@@ -8548,6 +8548,7 @@ module Sigfactory
       reached = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map(&:reached) }
       # A block keeps the def's self where Ruby's own iterator runs it.
       kept = ->(path, block) { !block.nil? && reached.fetch([path, *block], []).then { |all| all.any? && all.all? { |names| names.any? && names.all? { runs.include?(_1) } } } } #: ^(String, [Integer, String]?) -> bool
+      forwarded = [] #: Array[[Results::Block, String]]
       left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
         found = read.dig(row.path, 0)&.find do |entry|
@@ -8562,8 +8563,37 @@ module Sigfactory
 
         moved = found.bound.reject { |_, blocks| blocks.all? { kept.call(row.path, _1) } }
         given = found.yields.flatten.to_h { [_1, moved.key?(_1) ? ["untyped"] : types.fetch([row.path, _1], [])] }
+        if (source = found.forward)
+          line, name, owner = source
+          target = "#{owner}.#{name}"
+          if reached[[row.path, line, name]] == [[target]]
+            forwarded << [Results::Block.new(owner: key[0], name: row.name, singleton: row.singleton, types: []), target]
+          end
+        end
         places = BlockTypes.types(found, given) { |arm| lone.call(arm == "self" ? key[0] : arm) && !(arm == "self" && row.singleton) } or next
         Results::Block.new(owner: key[0], name: row.name, singleton: row.singleton, types: places)
+      end
+      # Only copy a block checked independently in this pass. A single
+      # concrete argument already passed the check for destructuring.
+      names = forwarded.flat_map { |_, target| target.split(".").first.to_s.split("::").drop(1) }.uniq
+      changed = [] #: Array[String]
+      unless names.empty?
+        all = texts.merge(other_texts(texts.keys)).values
+        changed = ClosedWorld.constants_given(all, names, beside: true)
+        all.grep(/\b(?:stub_const|const_set|remove_const|autoload)\b/).each do |text|
+          changed |= names.select { |name| text.include?("remove_const") || ClosedWorld.shadows_namespace?(text, name) }
+        end
+      end
+      sources = left.select(&:singleton).group_by { "#{_1.owner}.#{_1.name}" }
+      forwarded.each do |block, target|
+        next if target.split(".").first.to_s.split("::").intersect?(changed)
+
+        rows = sources[target]
+        next unless rows && rows.one?
+        args = rows.fetch(0).types
+        next unless args.one? && args.fetch(0).match?(/\A(?:::[A-Z]\w*)+\z/)
+
+        left << block.with(types: args)
       end
       # A name with two defs has no one block.
       left.group_by { [_1.owner, _1.name, _1.singleton] }.values.filter_map { |rows| rows.first if rows.one? }

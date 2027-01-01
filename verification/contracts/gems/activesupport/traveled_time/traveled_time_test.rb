@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# What the contract does on a made-up run: it leaves the signatures as they
-# are, gives the gem no type, and stops where the conformance saw another
-# result.
 
 require "minitest/autorun"
 require_relative "../../../contract_case"
@@ -16,11 +13,12 @@ class TraveledTimeTest < Minitest::Test
   SOURCES = { "lib/active_support/testing/time_helpers.rb" => { gem: "activesupport-0.0.0", sha256: "f" * 64 } }.freeze
   SEEN = Contracts::TraveledTime::SEEN
 
-  def test_it_writes_nothing_and_gives_nothing
+  def test_only_travel_to_gets_a_type
     text, report = written("traveled_time", text: BEFORE, sources: SOURCES, seen: SEEN)
     assert_equal BEFORE, text
     refute report.key?(:unresolved)
-    assert_empty Contracts::TraveledTime.gives
+    assert_equal [["ActiveSupport::Testing::TimeHelpers#travel_to", "[A] (untyped, ?with_usec: untyped) ?{ () -> A } -> A?"]],
+      Contracts::TraveledTime.gives.map { _1.values_at(:method, :type) }
   end
 
   def test_no_conformance_leaves_the_contract_open

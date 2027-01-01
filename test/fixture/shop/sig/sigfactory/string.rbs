@@ -14,7 +14,7 @@ class ::String
   def demodulize: () -> ::String
   def downcase_first: () ?{ (untyped) -> untyped } -> untyped
   def ends_with?: (*untyped) ?{ (untyped) -> untyped } -> untyped
-  def exclude?: (untyped string) ?{ (untyped) -> untyped } -> untyped
+  def exclude?: (untyped string) ?{ (untyped) -> untyped } -> bool
   def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def foreign_key: (?untyped separate_class_name_and_id_with_underscore) ?{ (untyped) -> untyped } -> untyped
   def from: (untyped position) ?{ (untyped) -> untyped } -> untyped

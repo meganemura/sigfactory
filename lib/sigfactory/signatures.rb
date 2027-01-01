@@ -2574,7 +2574,7 @@ module Sigfactory
         views = @helper_views[name] ||= @facts.views.select { view_helpers(_1).include?(name) }
         given = views.filter_map do |view|
           handed = view.helper_methods.find { _1.name == method.name } or next
-          @handed_parameters[[view.owner, method.name]] ||= helper_parameters(handed, [view])
+          @handed_parameters[[view.owner, method.name]] ||= helper_parameters(handed, forwarding_helper(handed, [view]))
         end
         same = given.uniq
         same.size == 1 && given.size == views.size ? same.fetch(0) : Signatures.parameters(method.parameters)
@@ -7248,16 +7248,24 @@ module Sigfactory
         view_class(name, common, given, routes, views)
       end
 
-      # The parameters of a method of helper_method's in the views: those
-      # that its module is written with, where the same module is the first
-      # to answer the name in each of them, else what the app shows.
+      # The first module answering a forwarded method in every view, where
+      # the checks for forwarding its arguments held.
       # @rbs method: Facts::Method
       # @rbs views: Array[Facts::View]
-      #: (Facts::Method, Array[Facts::View]) -> String
-      def helper_parameters(method, views)
+      #: (Facts::Method, Array[Facts::View]) -> String?
+      def forwarding_helper(method, views)
         holders = views.map { |view| view.helpers.find { defines?(_1, false, method.name) } }.uniq
         holder = holders.first
-        return Signatures.parameters(method.parameters) if holders.size != 1 || holder.nil? || !@results[["::#{holder}", false, method.name]]&.takes
+        return if holders.size != 1 || holder.nil? || !@results[["::#{holder}", false, method.name]]&.takes
+
+        holder
+      end
+
+      # @rbs method: Facts::Method
+      # @rbs holder: String?
+      #: (Facts::Method, String?) -> String
+      def helper_parameters(method, holder)
+        return Signatures.parameters(method.parameters) unless holder
 
         from, taking = taken(holder, method)
         Signatures.parameters(taking.parameters, types: parameter_types(from, taking))
@@ -7307,7 +7315,9 @@ module Sigfactory
           *given.filter_map do |method|
             next if method.name.include?("`")
 
-            "def #{Signatures.method_name(method.name)}: #{helper_parameters(method, views)} #{BLOCK} -> untyped"
+            holder = forwarding_helper(method, views)
+            result = result_type(holder, method) if holder&.end_with?("::HelperMethods") && !name.end_with?("::HelperProxy")
+            "def #{Signatures.method_name(method.name)}: #{helper_parameters(method, holder)} #{BLOCK} -> #{result || "untyped"}"
           end
         ]
         "class #{name} < ::#{VIEW}\n#{Signatures.indent(lines)}\nend\n"
