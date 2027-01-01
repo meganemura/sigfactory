@@ -1,0 +1,1 @@
+- Type `request.base_url` as a String when Rack's reviewed implementation handles the call.
