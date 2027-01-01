@@ -82,6 +82,8 @@ module Sigfactory
         owners = one.owners
         if facts && owners && owners.any? && one.settled && one.label == "attr_accessor"
           next false if owners.all? do |owner|
+            next false if %w[BasicObject Object Numeric Integer].include?(owner)
+
             space = facts.namespace(owner)
             space && space.kind == "class" && space.superclass.nil? && !facts.model(owner)
           end
@@ -381,7 +383,9 @@ module Sigfactory
     # @rbs argument: Argument
     #: (Diagnostic, Call, String, Prism::Node, Argument) -> bool
     def association_id?(diagnostic, call, name, value, argument)
-      return false unless %w[find_by find_by! where].include?(call.method)
+      # Rails can ask a custom id for its own id, which need not be the
+      # same value. Only a plain integer column on both sides counts.
+      return false unless argument.type == "::Integer" && %w[find_by find_by! where].include?(call.method)
       return false unless value.is_a?(Prism::CallNode) && value.receiver.is_a?(Prism::LocalVariableReadNode) && value.name == :id && !value.arguments && !value.block && !value.safe_navigation?
 
       model, = Diagnosis.receiver_of(call.receiver, @facts)
@@ -398,7 +402,9 @@ module Sigfactory
       key = association.foreign_key
       return false unless key.is_a?(String) && (column = model.attributes.find { _1.name == key })
       return false unless (writes = column.writes) && Diagnosis.members(writes).include?(argument.type)
-      return false unless column.reads == argument.type && target.attributes.find { _1.name == "id" }&.reads == argument.type
+      primary = target.attributes.find { _1.name == "id" }
+      return false unless primary && column.reads == argument.type && primary.reads == argument.type
+      return false unless [primary.type, column.type].all? { %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer].include?(_1) }
 
       reads = @calls.call(diagnostic.path).select { _1.line == value.location.start_line && _1.name == "id" }
       read = reads.first

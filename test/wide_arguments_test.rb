@@ -93,15 +93,6 @@ class WideArgumentsTest < Minitest::Test
 
   # Rails reads the id of each record in a list.
   RECORDS = {
-    "saved = Order.first!; LineItem.find_by(order: saved.id)" => nil,
-    "saved = Customer.first!; LineItem.find_by(order: saved.id)" => "LineItem.order takes",
-    "Order.find_by(customer: 4)" => "Order.customer takes",
-    "saved = Order.first!; LineItem.where(order: saved.id)" => nil,
-    "saved = Order.first!; LineItem.find_by!(order: saved.id)" => nil,
-    "saved = Order.first!; LineItem.find_by(order: saved.id, sku: saved.id)" => "Cannot find compatible overloading",
-    "saved = Order.first!; LineItem.new(order: saved.id)" => "LineItem.order takes",
-    "saved = Order.first!; LineItem.find_by(order: saved.id, skk: 3)" => "LineItem has no column skk.",
-    "saved = Order.first!; LineItem.find_by(order: saved.id, sku: 5)" => "LineItem.sku takes",
     "Order.where(id: [Order.first!, Order.last!])" => nil,
     "first = Order.first!; Order.where(id: [first], note: text)" => nil,
     "Order.where(customer_id: [Customer.first!, Vip.new])" => nil,
@@ -183,10 +174,69 @@ class WideArgumentsTest < Minitest::Test
     end
   end
 
+  def integer_keys(dir)
+    %w[order line_item customer].each do |name|
+      path = File.join(dir, "app/models/#{name}.rb")
+      File.write(path, File.readlines(path).reject { _1.match?(/attribute :(?:id|order_id|customer_id), /) }.join)
+    end
+  end
+
+  def test_the_integer_belongs_to_an_associated_record
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      integer_keys(dir)
+      File.write(File.join(dir, "app/models/look.rb"), <<~RUBY)
+        class Look
+          def self.call
+            saved = Order.first!
+            other = Customer.first!
+            LineItem.where(order: saved.id)
+            LineItem.find_by(order: saved.id)
+            LineItem.find_by!(order: saved.id)
+            LineItem.find_by(order: other.id)
+            LineItem.find_by(order: 4)
+            LineItem.new(order: saved.id)
+            LineItem.find_by(order: saved.id, skk: 3)
+            LineItem.find_by(order: saved.id, sku: 5)
+            LineItem.find_by(order: saved.id, sku: saved.id)
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal [8, 9, 10, 11, 12, 13], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }.sort, out + err
+      assert_includes out, "LineItem has no column skk."
+      assert_includes out, "LineItem.sku takes"
+    end
+  end
+
+  def test_a_key_can_itself_answer_id
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "app/models/typed_id.rb"), "a") do |file|
+        file.puts "\nclass TypedId\n  attr_accessor :id\nend"
+      end
+      File.write(File.join(dir, "app/models/look.rb"), <<~RUBY)
+        class Look
+          def self.call
+            saved = Order.first!
+            LineItem.where(order: saved.id)
+            LineItem.find_by(order: saved.id)
+            LineItem.find_by!(order: saved.id)
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal [4, 5, 6], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }.sort, out + err
+    end
+  end
+
   def test_an_extended_relation_can_require_the_record
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      integer_keys(dir)
       File.open(File.join(dir, "app/models/line_item.rb"), "a") do |file|
         file.puts <<~RUBY
 
@@ -218,6 +268,7 @@ class WideArgumentsTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      integer_keys(dir)
       File.open(File.join(dir, "app/models/line_item.rb"), "a") do |file|
         file.puts "\nclass LineItem\n  def self.find_by(order:) = super(order_id: order.id)\nend"
       end

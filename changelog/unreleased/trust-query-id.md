@@ -1,1 +1,1 @@
-- In searches such as `LineItem.find_by(order: saved.id)`, `check` now recognizes the id of the associated record when the database confirms the foreign key. An id from a different model still gets a report.
+- In searches such as `LineItem.find_by(order: saved.id)`, `check` now recognizes the integer id of the associated record when the database confirms the foreign key. An id from a different model still gets a report.
