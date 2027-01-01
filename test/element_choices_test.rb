@@ -45,6 +45,7 @@ class ElementChoicesTest < Minitest::Test
   def test_a_block_and_a_hash_in_braces_are_asked_about
     assert_equal [[7, true]], affected(call("run", 7, nil)).last
     assert_equal [[6, false]], affected(call("pick", 6, "untyped", node: "hash")).last
+    assert_equal [[6, false]], affected(call("pick", 6, "untyped", node: "block")).last
   end
 
   def test_a_spread_is_asked_about_unless_it_is_spelled

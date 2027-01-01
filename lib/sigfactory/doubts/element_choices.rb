@@ -77,7 +77,7 @@ module Sigfactory
     # the call does not spell.
     #: (Parameters::Call) -> bool
     def open?(call)
-      call.arguments.any? { |node, type| node == "hash" || part?(type) } || call.keywords.any? { |_, type| part?(type) } ||
+      call.arguments.any? { |node, type| node == "hash" || (node == "block" && type == "untyped") || part?(type) } || call.keywords.any? { |_, type| part?(type) } ||
         (!call.spread.nil? && @spread.include?([call.path, call.line, call.name])) || blocks(call).any?
     end
 
