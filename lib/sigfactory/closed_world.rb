@@ -1289,7 +1289,7 @@ module Sigfactory
           next unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ||
                       node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
 
-          name = Outline.spelled(node)&.scrub&.split("::")&.last
+          name = Outline.spelled(node, nil_as_empty: true)&.scrub&.split("::")&.last
           names << name if name
         end
         names
@@ -1322,7 +1322,7 @@ module Sigfactory
         nodes.each do |node, around|
           case node
           when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
-            return "#{path}:#{node.location.start_line}" if Outline.spelled(node)&.scrub&.split("::")&.last == last && !given.key?(node)
+            return "#{path}:#{node.location.start_line}" if Outline.spelled(node, nil_as_empty: true)&.scrub&.split("::")&.last == last && !given.key?(node)
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
             return "#{path}:#{node.location.start_line}" if node.name.to_s == last && around == inside
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
