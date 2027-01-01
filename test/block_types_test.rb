@@ -29,7 +29,7 @@ class BlockTypesTest < Minitest::Test
   def test_same_line_owners_include_defs_without_a_visible_yield
     text = "class P; def walk; end; end; class Q; def self.walk; yield 1; end; end"
     assert_equal [["Q", true]], B.read(text).first.map(&:target)
-    assert_equal [["P", false], ["Q", true]], B.read(text.sub("walk;", "walk; yield 2;")).first.map(&:target)
+    assert_empty B.read(text.sub("walk;", "walk; yield 2;")).first
   end
 
   def test_a_block_that_other_code_may_get

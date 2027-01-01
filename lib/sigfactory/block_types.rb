@@ -108,7 +108,11 @@ module Sigfactory
         end
         found << Found.new(target: target, lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound)
       end
-      [found.sort_by { _1.lines.first }, written(text, edits)]
+      # Local writes are matched by path and name, but the rest of the
+      # checker identifies a method by its line and name. Do not pick
+      # between two yield lists at the same location.
+      unique = found.group_by { [_1.lines.first, _1.name] }.values.filter_map { _1.first if _1.one? }
+      [unique.sort_by { _1.lines.first }, written(text, edits)]
     end
 
     # The blocks and lambdas around each yield of the def (Found).
