@@ -3,6 +3,7 @@ Assigned targets/controller_variables.rb
 Bodies contracts/shipped.rb
 Bodies dependencies/method_digests.rb
 CallShapes metrics/shape_binding.rb
+ClosedWorld targets/rename_modules.rb
 CoreObservations semantics/measure_derived.rb
 FormatArms lean/format_output.rb
 FormatArms metrics/format_obligations.rb
