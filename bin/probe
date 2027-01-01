@@ -506,12 +506,40 @@ module ProbeTool
       cache.fetch(key) { cache[key] = yield }
     end
 
+    # Do not traverse a nested stream to establish a narrower arm
+    # when the same core collection already admits that stream object.
+    def covers_argument?(wide, narrow)
+      return true if wide == narrow || RBS::Types::Bases::Any === wide
+      if RBS::Types::Optional === wide
+        inner = RBS::Types::Optional === narrow ? narrow.type : narrow
+        return covers_argument?(wide.type, inner)
+      end
+      RBS::Types::ClassInstance === wide && wide.name.to_s == "::Object" && wide.args.empty? &&
+        RBS::Types::ClassInstance === narrow && %w[::Enumerator ::Array ::Hash ::Range].include?(narrow.name.to_s)
+    end
+
+    def union_arms(types)
+      types.uniq.reject do |arm|
+        next false unless RBS::Types::ClassInstance === arm &&
+          %w[::Enumerator ::Array ::Hash ::Range].include?(arm.name.to_s)
+        types.any? do |other|
+          next false unless RBS::Types::ClassInstance === other && other.name == arm.name &&
+            other.args.size == arm.args.size
+          pairs = other.args.zip(arm.args)
+          pairs.all? { |wide, narrow| covers_argument?(wide, narrow) } &&
+            pairs.any? { |wide, narrow| !covers_argument?(narrow, wide) }
+        end
+      end
+    end
+
     # Evaluate every applicable element type while the producer is paused.
     # Store verdicts, never copies of the yielded objects. A copy can lose
     # singleton behavior or silently rehash a mutated key.
     def members(type)
       case type
-      when RBS::Types::Union, RBS::Types::Intersection
+      when RBS::Types::Union
+        union_arms(type.types).flat_map { |part| members(part) }
+      when RBS::Types::Intersection
         type.types.flat_map { |part| members(part) }
       when RBS::Types::Optional
         members(type.type)
@@ -1048,6 +1076,7 @@ module ProbeTool
     end
 
     def match_any(types, value)
+      types = union_arms(types) if types.size > 1
       prepare_peers(types, value) unless @peers
       if !@wrapped_answers && types.size > 1 && (Array === value || Hash === value)
         demands = types.map { |arm| stream_types(arm) }
