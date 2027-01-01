@@ -52,6 +52,58 @@ class ReflectTest < Minitest::Test
     refute lookup.call("ActionDispatch::IntegrationTestHelper")
   end
 
+  module BadgeHelper; end
+  module PriceHelper; end
+  module GeneratedHelper; end
+
+  def test_a_handwritten_method_keeps_the_gem_helper_in_the_view
+    reader = Class.new(Sigfactory::Reflect::Namespaces) do
+      def initialize(partial)
+        @partial = partial
+      end
+
+      def helped = [Struct.new(:_helpers).new(GeneratedHelper)]
+      def library(*) = "shop"
+    end
+    modules = [BadgeHelper, GeneratedHelper, PriceHelper]
+    names = modules.map(&:name)
+    view = lambda do |partial, declared|
+      reader.new(partial).send(:view_row, "::Shop", modules, Set.new, Set.new, declared).fetch(:helpers)
+    end
+    assert_equal [BadgeHelper.name, PriceHelper.name], view.call(Set.new, Set.new)
+    assert_equal [BadgeHelper.name, PriceHelper.name], view.call(Set[BadgeHelper.name], Set[BadgeHelper.name])
+    assert_equal [BadgeHelper.name], view.call(Set[BadgeHelper.name, GeneratedHelper.name], names.to_set)
+    assert_empty view.call(Set.new, names.to_set)
+  end
+
+  module TextLabel
+    def label = "gold"
+  end
+
+  module NumberLabel
+    def label = 57
+  end
+
+  def test_a_reopened_helper_does_not_speak_for_a_view_where_another_helper_answers
+    reader = Sigfactory::Reflect::Namespaces.allocate
+    def reader.helped = []
+    def reader.library(*) = "shop"
+    declared = Set[TextLabel.name, NumberLabel.name]
+    reader.instance_variable_set(:@partial, declared)
+    view = lambda do |*mods|
+      chain = Module.new { include(*mods) }.ancestors
+      reader.send(:view_row, "::Shop", chain, Set.new, Set.new, declared).fetch(:helpers)
+    end
+    text = view.call(TextLabel, NumberLabel)
+    number = view.call(NumberLabel, TextLabel)
+    assert_equal [TextLabel.name], text
+    assert_equal [NumberLabel.name], number
+    assert_empty text & number
+    assert_empty view.call(TextLabel) & number
+    reader.instance_variable_set(:@partial, Set[TextLabel.name])
+    assert_empty view.call(NumberLabel, TextLabel)
+  end
+
   def test_late_test_helpers_keep_the_modules_prepended_to_them
     reader = Class.new(Sigfactory::Reflect::Namespaces) do
       def initialize

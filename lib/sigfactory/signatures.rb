@@ -7264,7 +7264,25 @@ module Sigfactory
           # the controllers that render it.
           *typed_variables(name.delete_prefix("::")).map { "#{_1.name}: #{_1.type}" },
           *routes.map { "include ::#{_1}" },
-          *helpers.reverse.map { "include ::#{_1}" },
+          *helpers.reverse.filter_map do |helper|
+            # A bare include cannot supply type arguments or a required self.
+            if @declared.declared?(helper) && (outside?(helper) || !@facts.namespace(helper))
+              next unless @declared.own?(helper) && @declared.module?(helper) && @declared.type_params(helper).empty? && !@declared.self_type?(helper)
+
+              # Reflection checks lookup for real methods. A hand-written
+              # name answered via method_missing can lose to a concrete
+              # method anywhere in the chain, even behind this module.
+              held = @library.fetch(helper, nil)
+              next unless held
+
+              members = @declared.entries.fetch(helper).fetch(:members) #: Set[[Symbol, String]]
+              next if members.any? { |kind, _| kind == :include || kind == :prepend }
+              next unless members.all? do |kind, member|
+                kind != :instance || held.namespace.defined_methods.any? { !_1.singleton && _1.visibility == "public" && _1.name == member }
+              end
+            end
+            "include ::#{helper}"
+          end,
           *given.filter_map do |method|
             next if method.name.include?("`")
 

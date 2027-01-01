@@ -8729,14 +8729,32 @@ def self.check_scripts = @check_scripts
       def view_row(owner, ancestors, helpers, own, declared)
         generated = Set.new.compare_by_identity #: Set[untyped]
         helped.each { generated << _1._helpers }
-        gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
+        # A hand-written method opens its gem module without taking the
+        # module out of the view. Keep the same lookup order as before.
+        gem = lambda do |name, mod|
+          next false unless declared && !own.include?(name) && !name.start_with?("Sigfactory::")
+
+          next true unless declared.include?(name)
+          next false unless @partial.include?(name) && Reflect.same?(mod, lookup(name)) && library(mod)
+
+          # A shared view intersects the names, losing helpers that only
+          # one controller includes. Even a helper omitted from RBS may
+          # answer before this one, so ask Ruby before that intersection.
+          held = ancestors.first
+          (Reflect.ask(mod, :instance_methods) + Reflect.ask(mod, :private_instance_methods)).all? do |method|
+            Reflect.same?(Reflect.ask(held, :instance_method, method).owner, Reflect.ask(mod, :instance_method, method).owner) &&
+              Reflect.ask(held, :public_method_defined?, method) == Reflect.ask(mod, :public_method_defined?, method)
+          rescue NameError
+            false
+          end
+        end
         # The helper modules Rails makes for helper_method are told by
         # their methods below, not as a gem's. The helpers keep the order
         # Ruby looks them up in, nearest first: where two define a name,
         # the view answers the nearer one's.
         names = ancestors.filter_map do |mod|
           name = MODULE_NAME.bind_call(mod)
-          name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
+          name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name, mod)))
         end.uniq
         methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
           Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
