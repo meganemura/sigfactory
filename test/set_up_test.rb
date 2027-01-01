@@ -408,6 +408,78 @@ class SetUpTest < Minitest::Test
      "def twice(sum, &block) = go(block)\n", "def self.twice(sum) = yield\n", "def twice(sum) = yield\n  def twice(sum, &block) = go(&block)\n"].each { |own| assert_nil written("#{use.("", "@order")}  #{own}"), own }
   end
 
+  def test_an_alias_can_run_an_assertion_or_a_helpers_block_on_another_object
+    body = <<~CODE
+      def elsewhere(*args, &block) = Object.new.instance_exec(&block)
+      def twice = yield
+      test "reads" do
+        assert_difference -> { @order.size }, 1 do
+          @order.pay
+        end
+        twice { @order.pay }
+        assert_raises { @order.save }
+        @order.total
+      end
+    CODE
+    changes = <<~CODE
+      alias_method :assert_difference, :elsewhere
+      alias twice elsewhere
+    CODE
+    text = in_class(WRITE + body + changes)
+    setup = Sigfactory::SetUp.new(text, ->(_, _) { true })
+    [setup.written, setup.narrowed({ ["OrderTest", "@order"] => "::Order" })&.text].each do |edit|
+      assert_includes edit, "-> { @order.size }"
+      assert_equal 2, edit.scan("@order.pay").size
+      assert_includes edit, "assert_raises { _order.save }"
+      assert_includes edit, "_order.total"
+    end
+  end
+
+  def test_alias_captures_the_replacement_before_the_source_is_restored
+    body = <<~CODE
+      def twice = yield
+      define_method(:once) { |&block| Object.new.instance_exec(&block) }
+      alias twice once
+      def once = yield
+      def test_read
+        twice { @order.total }
+        once { @order.total }
+      end
+    CODE
+    edit = written(WRITE + body)
+    assert_includes edit, "twice { @order.total }"
+    assert_includes edit, "once { _order.total }"
+  end
+
+  def test_setup_uses_the_instance_method_still_in_effect
+    controls = [
+      "alias twice to_s\ndef twice = yield",
+      "def twice = yield\ndefine_method(:twice) { |&b| b.call }",
+      "def twice = yield\ndef once = yield\nalias twice once",
+      "def twice = yield\ndef once = yield\nself.alias_method :twice, :once",
+      "def twice = yield\ndef once = yield\nalias saved once\nalias once to_s\nalias twice saved",
+      "def twice = yield\ndef once = yield\nalias twice to_s\nalias twice once",
+      "def twice = yield\ndefine_singleton_method(:twice) { 1 }",
+      "def twice = yield\nalias_method :twice, :twice",
+      "def twice = yield\nclass Inner\n  alias twice to_s\nend"
+    ]
+    controls.each do |helper|
+      text = in_class(WRITE + <<~CODE)
+        #{helper}
+        define_singleton_method(:assert_raises) { 1 }
+        def test_read
+          twice { @order.total }
+          assert_raises { @order.save }
+        end
+      CODE
+      setup = Sigfactory::SetUp.new(text, ->(_, _) { true })
+      [setup.written, setup.narrowed({ ["OrderTest", "@order"] => "::Order" })&.text].each do |edit|
+        assert_includes edit, "twice { _order.total }", helper
+        assert_includes edit, "assert_raises { _order.save }", helper
+      end
+    end
+  end
+
   def test_a_block_that_ruby_runs_itself
     body = ->(name) { "    2.times { #{name}.pay }\n    Thread.new { #{name}.pay }\n    lines.each do |line|\n      #{name}.add(line)\n    end\n" }
     others = "    other.new { @order.pay }\n    each { @order.pay }\n    lines.instance_exec { @order.pay }\n"

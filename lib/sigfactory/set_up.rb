@@ -665,7 +665,7 @@ module Sigfactory
       written = wrote.map(&:first).uniq
       later = later_calls(name, body)
       valued = {} #: Hash[Symbol, bool]
-      @runs = body.filter_map { definition(_1) }.group_by(&:name).filter_map { |method, all| method if all.one? && all.all? { |node| calls_block?(node) } }.to_set
+      @runs = block_helpers(body)
       body.map { definition(_1) || _1 }.filter_map do |node|
         first = node.is_a?(Prism::DefNode) ? later[node.name] : nil
         inside = test_body(node) || around_body(node) || (first && node.is_a?(Prism::DefNode) ? node.body : nil) or next
@@ -722,13 +722,71 @@ module Sigfactory
       node if node.is_a?(Prism::DefNode)
     end
 
+    # An alias copies the method at that point in the class body. A later
+    # change to the source cannot affect the copy. Track intermediate names
+    # for alias chains, but only narrow the helpers we trusted to begin with.
+    #: (Array[Prism::Node]) -> Set[Symbol]
+    def block_helpers(body)
+      methods = body.filter_map { definition(_1) }.group_by(&:name)
+      eligible = KEEPS.dup
+      current = KEEPS.dup
+      body.each do |node|
+        if (method = definition(node))
+          next if method.receiver
+
+          current.delete(method.name)
+          if calls_block?(method)
+            current << method.name
+            eligible << method.name if methods.fetch(method.name).one?
+          end
+          next
+        end
+
+        if node.is_a?(Prism::AliasMethodNode)
+          target = Assigned::Code.literal_name(node.new_name)
+          source = Assigned::Code.literal_name(node.old_name)
+        elsif node.is_a?(Prism::CallNode) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && %i[alias_method define_method].include?(node.name)
+          args = node.arguments&.arguments || []
+          target = Assigned::Code.literal_name(args.first)
+          if node.name == :define_method
+            next unless target
+
+            current.delete(target)
+            block = node.block
+            current << target if block.is_a?(Prism::BlockNode) && calls_block?(block)
+            next
+          end
+          source = Assigned::Code.literal_name(args[1])
+        else
+          next
+        end
+        next unless target
+
+        if source && current.include?(source)
+          current << target
+        else
+          current.delete(target)
+        end
+      end
+      current & eligible
+    end
+
     # Whether a method of the class does nothing with its block but to call
     # it, so that it runs on the object that wrote it.
-    # @rbs node: Prism::DefNode
-    #: (Prism::DefNode) -> bool
+    #: (Prism::DefNode | Prism::BlockNode) -> bool
     def calls_block?(node)
-      block = node.parameters&.block
-      return false if node.receiver || node.parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode) || (block && block.name.nil?)
+      if node.is_a?(Prism::DefNode)
+        return false if node.receiver
+
+        parameters = node.parameters
+      else
+        given = node.parameters
+        return false unless given.is_a?(Prism::BlockParametersNode) && given.parameters&.block
+
+        parameters = given.parameters
+      end
+      block = parameters&.block
+      return false if parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode) || (block && block.name.nil?)
 
       waiting = [node.body].compact #: Array[Prism::Node]
       while (one = waiting.shift)
@@ -832,7 +890,7 @@ module Sigfactory
     #: (Prism::CallNode) -> bool
     def keeps?(node)
       receiver = node.receiver
-      return KEEPS.include?(node.name) || @runs.include?(node.name) if receiver.nil?
+      return @runs.include?(node.name) if receiver.nil?
       return true if (@yields && YIELDS.include?(node.name)) || (THREADS.include?(node.name) && receiver.slice == "Thread")
 
       node.name == STUB && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
@@ -866,7 +924,7 @@ module Sigfactory
       when Prism::CallNode
         block = node.block
         node.compact_child_nodes.each { reads(_1, held, found) unless _1.equal?(block) && block.is_a?(Prism::BlockNode) && !keeps?(node) }
-        lambdas = node.receiver.nil? && KEEPS.include?(node.name) ? node.arguments&.arguments : nil
+        lambdas = node.receiver.nil? && @runs.include?(node.name) && KEEPS.include?(node.name) ? node.arguments&.arguments : nil
         lambdas&.each { |one| reads(one.body, held, found) if one.is_a?(Prism::LambdaNode) && one.body }
         return
       end
