@@ -161,6 +161,8 @@ module Sigfactory
     # tens of thousands: a walk over all of them for each method took a
     # minute of a run.
     class Names
+      @definitions: Hash[String, Set[String]]
+
       @written: Names?
 
       @names: Array[Name]
@@ -170,12 +172,20 @@ module Sigfactory
       @words: Hash[Array[String], Hash[String?, Array[[ Name, Integer ]]]]
 
       # @rbs names: Array[Name]
-      # : (Array[Name]) -> void
-      def initialize: (Array[Name]) -> void
+      # @rbs definitions: Hash[String, Set[String]]
+      # : (Array[Name], ?Hash[String, Set[String]]) -> void
+      def initialize: (Array[Name], ?Hash[String, Set[String]]) -> void
 
       # The same names under the premise that callers spell the method name.
       # : () -> Names
       def written: () -> Names
+
+      # A handwritten declaration or a proxy can hide the Ruby method
+      # that receives the arguments. Only a definition on the named side
+      # distinguishes that call from one forwarded to a method elsewhere.
+      # @rbs target: String
+      # : (String) -> bool
+      def declaration_only?: (String) -> bool
 
       # The names that stand in one of the ways, in the order of the texts.
       # @rbs hows: Array[String]

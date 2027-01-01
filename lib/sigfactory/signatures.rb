@@ -3667,8 +3667,9 @@ module Sigfactory
                      elsif every && (runner = callers.find { runs_by_name(_1) && !unasked?(_1) }) then "#{runs_by_name(runner)}, which #{runner} inherits from, may run a public method by a name that the app's text does not hold"
                      else overridden(owner, name, callers)
                      end
+            forwarders = relation_copies(owner, name, singleton: false)
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {},
+                                   callers: (callers.map { "::#{_1}" } + forwarders.map { _1.split("#").fetch(0) }).sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {},
                                    unasked: (callers.find { unasked?(_1) && !never_run?(method.name, _1) } if every), stops: nil, mixed: namespace_of(owner).kind == "module")
           end
         end + (every ? own_class_publics(own, kept) : [])
@@ -3845,13 +3846,7 @@ module Sigfactory
                      elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })
                        "#{other}.#{name} overrides it"
                      end
-            forwarders = @facts.models.flat_map do |model|
-              next [] unless model.class_method_owners[name] == Facts::MethodOwner.new(owner: owner, singleton: true)
-
-              copies = { "ActiveRecord_Relation" => model.relation_methods, "ActiveRecord_AssociationRelation" => model.relation_methods,
-                         "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods }
-              copies.filter_map { |copy, methods| "::#{model.name}::#{copy}##{name}" if methods.any? { _1.name == name } }
-            end
+            forwarders = relation_copies(owner, name, singleton: true)
             # The types a send of a name that is no literal may be made on,
             # and the classes whose own code may make one on self.
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
@@ -3859,6 +3854,22 @@ module Sigfactory
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
                                    callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {}, unasked: nil, stops: nil, mixed: false)
           end
+        end
+      end
+
+      # The methods by which the relations and the collections of a model
+      # answer a class method with the method of the owner: one the class
+      # defines, or one of a module that the class is extended with, as the
+      # class_methods block of a concern makes. The proxy of a collection that
+      # keeps an unsaved record declares the ones that give a record again.
+      #: (String, String, singleton: bool) -> Array[String]
+      def relation_copies(owner, name, singleton:)
+        @facts.models.flat_map do |model|
+          next [] unless model.class_method_owners[name] == Facts::MethodOwner.new(owner: owner, singleton: singleton)
+
+          copies = { "ActiveRecord_Relation" => model.relation_methods, "ActiveRecord_AssociationRelation" => model.relation_methods,
+                     "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods, KEPT_PROXY => model.proxy_methods }
+          copies.filter_map { |copy, methods| "::#{model.name}::#{copy}##{name}" if methods.any? { _1.name == name } }
         end
       end
 

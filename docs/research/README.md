@@ -26,6 +26,10 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [30 — What did the checker, tests, and boot establish?](2026-12/30.md)
 - [December](2026-12/) · [31 — What can a successful call hide?](2026-12/31.md)
 
+### 2027
+
+- [January](2027-01/) · [1 — Can one wide assumption type many places?](2027-01/01.md)
+
 ## How to add an entry
 
 Use the date of the observation in Japan (JST). Create `YYYY-MM/DD.md` on the first finding of the day. Append later findings under separate headings in the same file. A finding that needs a page of its own goes in `YYYY-MM/DD-topic.md`, and the day's page links to it. Add a month link here on its first entry. Link follow-ups to the earlier experiment and keep the original observation intact.
