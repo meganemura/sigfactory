@@ -172,6 +172,8 @@ Count application declarations by owner, method and parameter position, by metho
 
 The comparison measures presence. It does not establish that the two types agree or which individual signature caused an indirect gain. Report overlap, slots that lost a type, and positions unique to either inventory separately. For instance, a delegate can expose different parameter positions in the two runs.
 
+Report `missing_interfaces` and `affected_places` beside the four counts. A hand signature can refer to an interface from an earlier generation. The comparison counts distinct absolute `::Sigfactory::_Needs_*` names in hand-written slot types that have no declaration in the second run's signatures. It counts each affected place once, including when the name occurs inside a container. These warnings leave the four counts unchanged. A zero count says nothing about other names or whether a declared interface has the required methods.
+
 The daily `generation.jsonl` sample already measures the rules alone with inference in `on`. Add `on.total.typed` and `on.total.interface` once, since `typed` includes `void`. This gives a standalone baseline. A paired breakdown needs the matching second run and the slot identities. These declaration shares are separate from Value coverage.
 
 ## E. Refusals (`refusals`)
