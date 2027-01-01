@@ -92,7 +92,10 @@ class CompactNamesTest < Minitest::Test
     files = {
       "app/models/robot.rb" => "module Robot\n  def self.start(name) = name\nend\n",
       "app/models/customer/robot.rb" => "module Customer::Robot\n  def self.go = Robot.start(\"a\")\n  class << self\n    def begin = Robot.start(\"a\")\n    def misspelled = Robot.strat(\"a\")\n  end\nend\n",
-      "app/models/order/robot.rb" => "module Order::Robot\n  module Robot\n  end\n  def self.go = Robot.start(\"a\")\nend\n"
+      "app/models/order/robot.rb" => "module Order::Robot\n  module Robot\n  end\n  def self.go = Robot.start(\"a\")\nend\n",
+      "app/models/vendor/robot.rb" => "module Vendor::Robot\n  def self.go = Robot.start(\"a\")\nend\n",
+      "app/models/vendor.rb" => "module Vendor\nend\n",
+      "script/parts.rb" => "module Vendor\n  module Robot\n    class Robot\n    end\n  end\nend\n"
     }
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -100,8 +103,8 @@ class CompactNamesTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
-      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", *files.keys)
-      assert_equal %w[customer/robot.rb:5 order/robot.rb:4], out.lines.filter_map { _1[%r{models/([\w/]+\.rb:\d+):}, 1] }.sort, out + err
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", *files.keys.grep(%r{\Aapp/}))
+      assert_equal %w[customer/robot.rb:5 order/robot.rb:4 vendor/robot.rb:2], out.lines.filter_map { _1[%r{models/([\w/]+\.rb:\d+):}, 1] }.sort, out + err
     end
   end
 
