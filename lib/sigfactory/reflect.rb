@@ -5867,6 +5867,11 @@ def self.check_scripts = @check_scripts
         enum_names(enum).each { |base| generated.merge(["#{base}?", "#{base}!"]) }
       end
       names.merge(generated).sort.filter_map do |name|
+        # Outside the model, a private, protected or undefined predicate
+        # goes to method_missing even if Rails once defined it.
+        if generated.include?(name) && !Reflect.ask(klass, :public_method_defined?, name)
+          next [name, "method_missing"]
+        end
         next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
 
         method = Reflect.ask(klass, :instance_method, name)
