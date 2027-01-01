@@ -62,6 +62,11 @@ module Sigfactory
     TEST_CALLS = %i[test private protected public view skip file_fixture fixture_file_upload
       assert assert_equal assert_match assert_no_match assert_includes assert_empty assert_no_queries_match].freeze #: Array[Symbol]
 
+    # Rails and Minitest run these on the test without a call in its body.
+    # The included helper can supply one of them before the test reads view.
+    TEST_HOOKS = %w[before_setup setup after_setup before_teardown teardown after_teardown
+      setup_fixtures teardown_fixtures run_callbacks run_test capture_exceptions time_it with_info_handler].freeze #: Array[String]
+
     # A test case gets its own helpers on the singleton class of its
     # view. Only describe the view where the test calls those helpers
     # directly. An escaped view could answer more names than that type.
@@ -88,7 +93,7 @@ module Sigfactory
 
       # An assertion or a fixture reader can itself be a helper method on
       # the test. Check the names the app gives its defs and macros too.
-      expected = TEST_CALLS.map(&:to_s) | fixtures
+      expected = TEST_CALLS.map(&:to_s) | fixtures | TEST_HOOKS
       return {} if definitions.any? do |definition|
         definition.names&.any? { |pattern| expected.any? { |name| pattern === name } }
       end
@@ -111,12 +116,24 @@ module Sigfactory
     #: (String, Hash[String, String]) -> bool
     def self.reflective_write?(text, texts)
       # A method taken from a constant can be bound to the test later.
-      return false unless text.match?(/send|method|bind|attr|view|controller|alias|to_proc/)
+      return false unless text.match?(/send|method|bind|attr|view|controller|alias|to_proc|&/)
 
       tree = Trees.of(text).value
       lists = Redefined.attribute_lists(tree)
 
       Trees.nodes(tree).any? do |node|
+        if node.is_a?(Prism::BlockArgumentNode)
+          value = node.expression
+          next false if !value || value.is_a?(Prism::SymbolNode)
+          # A computed symbol can dispatch on the test. Only follow a
+          # local that still holds the Proc the method received.
+          next true unless value.is_a?(Prism::LocalVariableReadNode)
+
+          owner = enclosing_def(tree, value)
+          parameter = owner&.parameters&.block
+          next !owner || !parameter.is_a?(Prism::BlockParameterNode) || parameter.name != value.name ||
+            !unchanged?(owner, parameter, value.name)
+        end
         # Attribute writers change the same memo without spelling an
         # instance variable. A name can also come through a splat or alias.
         if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
@@ -166,6 +183,35 @@ module Sigfactory
     end
     private_class_method :unsafe_selector?
 
+    #: (Prism::Node, Prism::Node) -> Prism::DefNode?
+    def self.enclosing_def(tree, call)
+      enclosing = Trees.nodes(tree).grep(Prism::DefNode).select do |one|
+        one.location.start_offset <= call.location.start_offset && one.location.end_offset >= call.location.end_offset
+      end
+      return unless enclosing.one?
+
+      node = enclosing.first
+      node if node.is_a?(Prism::DefNode)
+    end
+    private_class_method :enclosing_def
+
+    #: (Prism::DefNode, Prism::Node, Symbol) -> bool
+    def self.unchanged?(node, parameter, name)
+      Trees.nodes(node).each do |part|
+        next if part.equal?(parameter)
+        case part
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
+             Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode, Prism::BlockLocalVariableNode,
+             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode,
+             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+          return false if part.name == name
+        end
+      end
+      true
+    end
+    private_class_method :unchanged?
+
     # Only a required parameter never reassigned, with a literal selector at every
     # call of the same arity. A symbol reference can call the def indirectly.
     #: (Prism::CallNode, Prism::Node, Hash[String, String]) -> bool
@@ -174,27 +220,11 @@ module Sigfactory
       return false unless arg.is_a?(Prism::LocalVariableReadNode)
       return false unless call.receiver.is_a?(Prism::ConstantPathNode) || call.receiver.is_a?(Prism::CallNode)
 
-      enclosing = Trees.nodes(tree).grep(Prism::DefNode).select do |one|
-        one.location.start_offset <= call.location.start_offset && one.location.end_offset >= call.location.end_offset
-      end
-      return false unless enclosing.one?
-
-      node = enclosing.first
-      return false unless node.is_a?(Prism::DefNode)
+      node = enclosing_def(tree, call) or return false
       params = node.parameters or return false
       return false unless params.compact_child_nodes.all? { _1.is_a?(Prism::RequiredParameterNode) }
       index = params.requireds.index { _1.slice == arg.name.to_s } or return false
-      Trees.nodes(node).each do |part|
-        next if part.equal?(params.requireds[index])
-        case part
-        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
-             Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode, Prism::BlockLocalVariableNode,
-             Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode,
-             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
-             Prism::KeywordRestParameterNode, Prism::BlockParameterNode
-          return false if part.name == arg.name
-        end
-      end
+      return false unless unchanged?(node, params.requireds.fetch(index), arg.name)
 
       # Another definition can pass different arguments through super.
       definitions = 0

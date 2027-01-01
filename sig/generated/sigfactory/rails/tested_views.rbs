@@ -56,6 +56,10 @@ module Sigfactory
     # implicit self can change @view even when the view never escapes.
     TEST_CALLS: Array[Symbol]
 
+    # Rails and Minitest run these on the test without a call in its body.
+    # The included helper can supply one of them before the test reads view.
+    TEST_HOOKS: Array[String]
+
     # A test case gets its own helpers on the singleton class of its
     # view. Only describe the view where the test calls those helpers
     # directly. An escaped view could answer more names than that type.
@@ -70,6 +74,12 @@ module Sigfactory
 
     # : (Prism::SymbolNode) -> bool
     def self.unsafe_selector?: (Prism::SymbolNode) -> bool
+
+    # : (Prism::Node, Prism::Node) -> Prism::DefNode?
+    def self.enclosing_def: (Prism::Node, Prism::Node) -> Prism::DefNode?
+
+    # : (Prism::DefNode, Prism::Node, Symbol) -> bool
+    def self.unchanged?: (Prism::DefNode, Prism::Node, Symbol) -> bool
 
     # Only a required parameter never reassigned, with a literal selector at every
     # call of the same arity. A symbol reference can call the def indirectly.

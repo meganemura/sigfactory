@@ -99,6 +99,22 @@ class TestedViewsTest < Minitest::Test
     assert_equal({ "ShelfHelperTest" => "label" }, direct("view.label", "class Book; NAMES = %i[id title]; attr_accessor *NAMES; end"))
   end
 
+  def test_a_forwarded_proc_must_still_be_the_block_parameter
+    assert_equal({ "ShelfHelperTest" => "label" }, direct("view.label", "def pass(&b); items.each(&b); end"))
+    assert_empty direct("view.label", "def pass(&b); b = token; items.each(&b); end")
+    assert_empty direct("view.label", "def pass(&b); end; def other(b); items.each(&b); end")
+  end
+
+  def test_the_included_helper_can_supply_a_setup_hook
+    ["def setup; super; change; end", "def before_setup = change", "alias after_setup change",
+     "def run_callbacks(*) = change", "attr_reader :setup"].each do |hook|
+      assert_empty direct("view.label", "module ShelfHelper; #{hook}; end"), hook
+    end
+    dispatch = '[self, "instance_" + "variable_set"].reduce(&("met" + "hod").to_sym).call("@vi" + "ew", fake)'
+    assert_empty direct("view.label", "module ShelfHelper; def setup; super; #{dispatch}; end; end")
+    assert_empty direct("view.label", "class ActiveSupport::TestCase; setup { #{dispatch} }; end")
+  end
+
   def test_a_direct_test_can_lose_the_reader_or_its_controller
     ["class ShelfHelperTest; end", "class Another < ShelfHelperTest; end", "def view = nil",
      "ActionView::TestCase.prepend(Custom)", "def setup_with_controller = nil", "@controller = fake",
