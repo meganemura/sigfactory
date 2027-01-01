@@ -22,6 +22,9 @@ module Sigfactory
     # : (Prism::Node?, String) -> bool
     def self.literal_string?: (Prism::Node?, String) -> bool
 
+    # : (Prism::Node?) -> Prism::Node?
+    def self.unwrapped_result: (Prism::Node?) -> Prism::Node?
+
     # Only follow expressions whose result can be the same object.
     # : (Prism::Node) -> Array[Prism::Node]
     def self.alternatives: (Prism::Node) -> Array[Prism::Node]

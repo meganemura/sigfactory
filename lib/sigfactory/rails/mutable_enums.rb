@@ -41,7 +41,9 @@ module Sigfactory
             next unless methods.one? && statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
             result = statements.body.first
-            name if result.is_a?(Prism::CallNode) && result.name == :+@ && result.receiver.is_a?(Prism::StringNode)
+            name if result.is_a?(Prism::StringNode) ||
+                    (result.is_a?(Prism::CallNode) && %i[+@ dup clone].include?(result.name) &&
+                     result.receiver.is_a?(Prism::StringNode) && !result.arguments && !result.block)
           end
           next unless fresh.any? { names.include?(_1.to_s) }
 
@@ -176,20 +178,43 @@ module Sigfactory
       end
     end
 
+    #: (Prism::Node?) -> Prism::Node?
+    def self.unwrapped_result(node)
+      return node unless node.is_a?(Prism::ParenthesesNode)
+
+      body = node.body
+      unwrapped_result(body.body.first) if body.is_a?(Prism::StatementsNode) && body.body.one?
+    end
+
     # Only follow expressions whose result can be the same object.
     #: (Prism::Node) -> Array[Prism::Node]
     def self.alternatives(node)
       case node
       when Prism::CallNode
-        if %i[then yield_self].include?(node.name)
+        if %i[then yield_self tap].include?(node.name)
           block = node.block
+          tap = node.name == :tap
+          if !tap && block.is_a?(Prism::BlockArgumentNode)
+            name = block.expression
+            return [] if name.is_a?(Prism::SymbolNode) && %w[dup clone].include?(name.unescaped)
+          end
           body = block.body if block.is_a?(Prism::BlockNode)
-          last = body.body.last if body.is_a?(Prism::StatementsNode)
-          return [] if last.is_a?(Prism::CallNode) && %i[dup clone].include?(last.name)
+          # A preceding next or break can skip even a final copy.
+          result = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.one?
+          if result.is_a?(Prism::BreakNode) || (!tap && result.is_a?(Prism::NextNode))
+            args = result.arguments&.arguments
+            result = args&.first if args&.one?
+          elsif tap
+            return [node.receiver].compact
+          end
+          result = unwrapped_result(result)
+          return [] if result.is_a?(Prism::StringNode)
+          return [] if result.is_a?(Prism::CallNode) && %i[dup clone].include?(result.name) &&
+                       result.receiver.is_a?(Prism::LocalVariableReadNode) && !result.arguments && !result.block
 
           return [node.receiver, body].compact
         end
-        %i[to_s to_str +@ itself tap].include?(node.name) ? [node.receiver].compact : []
+        %i[to_s to_str +@ itself].include?(node.name) ? [node.receiver].compact : []
       when Prism::CaseNode, Prism::CaseMatchNode then [*node.conditions, node.else_clause].compact
       when Prism::WhenNode, Prism::InNode then [node.statements].compact
       when Prism::BeginNode then [node.statements, node.else_clause, node.rescue_clause].compact
@@ -256,9 +281,9 @@ module Sigfactory
         case node.name
         when :to_s, :to_str, :+@
           depth.zero? && exposes?(source, reads, held, hashes, 0)
-        when :then, :yield_self
+        when :then, :yield_self, :tap
           alternatives(node).any? { exposes?(_1, reads, held, hashes, depth) }
-        when :itself, :compact, :tap
+        when :itself, :compact
           exposes?(source, reads, held, hashes, depth)
         when :flatten
           return false unless depth == 1

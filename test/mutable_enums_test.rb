@@ -12,6 +12,9 @@ class MutableEnumsTest < Minitest::Test
   def test_a_local_string_method_does_not_change_a_record
     source = 'class Log; def status = +"busy"; def reset = status.clear; end'
     assert_empty changed(source)
+    [%q{"busy"}, %q{"busy".dup}, %q{"busy".clone}].each do |literal|
+      assert_empty changed(source.sub('+"busy"', literal))
+    end
     assert_empty changed(source.sub("status.clear", "self.status.clear"))
     assert_equal 1, changed(source.sub("status.clear", "order.status.clear")).size
     assert_equal 1, changed(source.sub('+"busy"', 'order.status')).size
@@ -71,7 +74,12 @@ class MutableEnumsTest < Minitest::Test
       assert_equal 1, changed(source.sub("VALUE", value)).size, value
     end
     assert_empty changed(source.sub("VALUE", "(h[:status]).dup"))
-    assert_empty changed(source.sub("VALUE", "h[:status].then { |v| v.dup }"))
+    ["then { |v| next v if v; v.dup }", "then { |v| break v if v; v.clone }"].each do |call|
+      assert_equal 1, changed(source.sub("VALUE", "h[:status].#{call}")).size, call
+    end
+    ["then { |v| v.dup }", "then { |v| (v.dup) }", "then(&:dup)", 'then { "paid" }', "tap { |v| break v.dup }"].each do |call|
+      assert_empty changed(source.sub("VALUE", "h[:status].#{call}")), call
+    end
     assert_equal 1, changed("(ok ? o.status : other).clear").size
   end
 
