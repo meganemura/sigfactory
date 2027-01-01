@@ -33,7 +33,7 @@
           "gem": "minitest",
           "path": "lib/minitest/assertions.rb",
           "shape": "(untyped exp, untyped act, ?untyped msg)",
-          "type": "(top, top, ?(::String | ::Symbol | nil | ^() -> ::String)) -> true",
+          "type": "(top, top, ?top) -> true",
           "defined_by": null,
           "statement": null,
           "reads": null,

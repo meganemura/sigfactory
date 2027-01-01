@@ -13,6 +13,15 @@ Contracts::Conformance.run("equality_assertions", application: false, plan: :req
     "raised"
   end
   ends = { "equal" => result.(1), "different" => result.(2, :detail), "message" => result.(1, :detail) }
+  raise "a hash is a valid message" unless result.(1, { diff: 2 }) == "passed"
+  begin
+    check.observing { test.assert_equal(1, 2, { diff: 2 }) }
+    raise "different values compared equal"
+  rescue Minitest::Assertion => error
+    raise "missing hash message" unless error.message.include?("diff")
+  end
+  raise "a successful assertion called its message" unless result.(1, ->(n) { n }) == "passed"
+
   calls = 0
   message = -> { calls += 1; "details" }
   ends["lazy_pass"] = result.(1, message)

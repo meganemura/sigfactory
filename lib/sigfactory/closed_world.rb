@@ -1297,18 +1297,14 @@ module Sigfactory
     end
     private_class_method :literal_names
 
-    # The direct message signature does not describe a deferred message
-    # or an ignored block. A block pass can itself be nil.
+    # Minitest ignores a block. The signature cannot express all block
+    # passes, including explicit nil, without losing the argument count.
     #: (String) -> bool
-    def self.other_equality_call?(text)
+    def self.equality_block?(text)
       return false unless text.include?("assert_equal")
 
       Trees.nodes(Trees.of(text).value).any? do |node|
-        next false unless node.is_a?(Prism::CallNode) && node.name == :assert_equal
-        next true if node.block
-
-        message = node.arguments&.arguments&.at(2)
-        message.is_a?(Prism::LambdaNode) || (message.is_a?(Prism::CallNode) && %i[proc lambda to_proc].include?(message.name))
+        node.is_a?(Prism::CallNode) && node.name == :assert_equal && !node.block.nil?
       end
     end
 

@@ -1,11 +1,12 @@
 # Equality assertions on Rails test cases
 
-A test can compare two values of different classes. The two required
-arguments have type `top`. The optional message accepts a String, a
-Symbol, nil or a zero-argument callback returning a String. The conformance
-checks that equality skips a deferred message and failure calls it once.
-Steep can infer the wrong arity for an inline lambda from the expected
-type. The check leaves those calls and calls with blocks untyped.
+A test can compare values of any two classes. Minitest also accepts any
+object as its optional message. For example, it turns a Hash into text
+on failure. A Proc runs only on failure. Neither conversion nor the Proc
+has to succeed for the type of a normal return to hold. The three inputs
+therefore have type `top`. The signature still requires two arguments
+and accepts at most three. It makes no promise that a failed comparison
+raises a particular exception. Calls with a block stay untyped.
 
 ## What it stands on
 

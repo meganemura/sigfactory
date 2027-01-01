@@ -578,10 +578,10 @@ module Sigfactory
     # : (Prism::Node) -> Set[String]
     def self.literal_names: (Prism::Node) -> Set[String]
 
-    # The direct message signature does not describe a deferred message
-    # or an ignored block. A block pass can itself be nil.
+    # Minitest ignores a block. The signature cannot express all block
+    # passes, including explicit nil, without losing the argument count.
     # : (String) -> bool
-    def self.other_equality_call?: (String) -> bool
+    def self.equality_block?: (String) -> bool
 
     # A test can pass the stubbing method itself to send, take a Method
     # or turn its symbol into a Proc. Its arguments can be in another file.

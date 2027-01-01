@@ -304,11 +304,12 @@ class WorkspaceTest < Minitest::Test
         files.fetch("active_support/test_case.rbs").lines.grep(/def assert_equal:/).join
       end
       assert_includes signature.("def test_ok; other.stubs(:read); assert_equal 1, 1, :detail; end"), "-> true"
-      assert_includes signature.("def test_lazy; msg = -> { 'detail' }; assert_equal 1, 1, msg; end"), "^() -> ::String"
+      assert_includes signature.("def test_lazy; msg = -> { 'detail' }; assert_equal 1, 1, msg; end"), "(top, top, ?top) -> true"
+      assert_includes signature.("def test_details; assert_equal(1, 1, { diff: 2 }); end"), "(top, top, ?top) -> true"
+      assert_includes signature.("def test_inline; assert_equal(1, 1, -> { 'note' }); end"), "-> true"
       [
         "def assert(*) = :other",
         "def assert_equal(*) = :other",
-        "def test_x; assert_equal(1, 1, -> { 'note' }); end",
         "def test_x; assert_equal(1, 1, &nil); end",
         "def test_x; assert_equal(1, 1) { |a, b| a }; end",
         "def test_x; stubs(:assert).returns(:other); end",
