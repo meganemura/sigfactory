@@ -20,6 +20,14 @@ class TestedViewsTest < Minitest::Test
     end
   end
 
+  def test_the_memoized_view_can_be_set_by_another_name
+    ["send(:instance_variable_set, '@vi' + 'ew', fake)", "public_send(name, key, fake)",
+     "method(name).call(key, fake)", "write(self)", "stubs(name)", "instance_exec { write }", "binding.eval(text)"].each do |change|
+      assert_empty direct("#{change}; view.label"), change
+    end
+    assert_empty direct("view.label", "def change(test, key, value) = test.instance_variable_set(key, value)")
+  end
+
   def test_a_direct_test_can_lose_the_reader_or_its_controller
     ["class ShelfHelperTest; end", "class Another < ShelfHelperTest; end", "def view = nil",
      "ActionView::TestCase.prepend(Custom)", "def setup_with_controller = nil", "@controller = fake",

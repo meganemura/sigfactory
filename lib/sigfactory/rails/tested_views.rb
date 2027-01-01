@@ -83,6 +83,9 @@ module Sigfactory
 
       # Setup and the memoized reader must still belong to Rails.
       texts.each_value do |text|
+        # Another file may set the memo by a computed name, including
+        # through a bound method, or change the reader by evaluating text.
+        return {} if text.match?(/\b(?:instance_variable_set|remove_instance_variable|instance_eval|class_eval|module_eval|eval|instance_exec|class_exec|module_exec|define_method|alias_method)\b/)
         return {} if text.match?(/@(?:view|controller)\b|\b(?:setup_with_controller|_helpers|view_context|view_context_class|helper_class|include_helper_modules|_view|TestController)\b/)
         return {} if text.match?(/(?:\bdef\s+|:)view\b|["']view["']|\b(?:alias|undef)\s+view\b/)
         return {} if text.gsub(/<\s*ActionView::TestCase\b/, "").include?("ActionView::TestCase")
@@ -111,8 +114,15 @@ module Sigfactory
         until nodes.empty?
           node = nodes.pop or break
           nodes.concat(node.compact_child_nodes)
+          return if node.is_a?(Prism::SelfNode)
           next unless node.is_a?(Prism::CallNode)
-          return if %i[helper helper_method define_method define_singleton_method instance_variable_set extend prepend class_eval instance_eval alias_method].include?(node.name)
+          return if ADDS.include?(node.name)
+          return if %i[define_method prepend alias_method public_method singleton_method instance_method binding].include?(node.name)
+          return if OPENS.include?(node.name) && !(node.name == :send && view?(node.receiver))
+          if %i[stubs expects stub].include?(node.name)
+            target = node.arguments&.arguments&.first
+            return unless node.receiver && target.is_a?(Prism::SymbolNode)
+          end
           reads += 1 if node.name == :view
           next unless view?(node.receiver) && node.receiver&.slice == "view"
 
