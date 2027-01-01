@@ -100,7 +100,14 @@ class LibraryValuesTest < Minitest::Test
                   "def flash_hash = {}", "def flash=(value); @flash = value; end",
                   "def read(r) = r.env['action_dispatch.request.flash_hash']",
                   "def read(r) = r.env.fetch(ActionDispatch::Flash::KEY)", "# request.flash = {}")
+      assert_kept(reader, "def clear(r) = r.flash = nil", "def clear(r) = r.flash = false",
+                  "def clear(r) = r.set_header(ActionDispatch::Flash::KEY, nil)",
+                  "def clear(r) = r.env[ActionDispatch::Flash::KEY] = false",
+                  "def clear(r) = r.delete_header(ActionDispatch::Flash::KEY)",
+                  "def read(r) = r.env.dig(ActionDispatch::Flash::KEY)")
       assert_withheld(reader,
+                      "def swap(r) = r.env.fetch(ActionDispatch::Flash::KEY) { r.flash = {} }",
+                      "def swap(r) = r.flash = (r.flash = {}; nil)",
                       "def swap(r) = r.set_header(ActionDispatch::Flash::KEY, r.get_header(ActionDispatch::Flash::KEY) || {})",
                       "def swap(r) = r.env[ActionDispatch::Flash::KEY] ||= {}",
                       "def swap(request) = request.flash = {}",

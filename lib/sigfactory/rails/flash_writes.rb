@@ -11,8 +11,11 @@ module Sigfactory
   module FlashWrites
     HEADER = "action_dispatch.request.flash_hash" #: String
     NAMES = ["flash=", HEADER].freeze #: Array[String]
-    HINT = /#\{|action_dispatch|flash|Flash|KEY|\\|["\x27]\s*["\x27]/ #: Regexp
+    HINT = /#\{|action_dispatch|flash|Flash|KEY|\\|["']\s*["']/ #: Regexp
     SPELLED = /action_dispatch\.request\.flash_hash\b|\bFlash\s*::\s*KEY\b|\.\s*flash\s*=(?![=~])/ #: Regexp
+
+    READS = %i[get_header has_header? delete_header [] fetch fetch_values dig key? has_key? include? member? values_at delete].freeze #: Array[Symbol]
+    COMPARES = %i[== != eql? equal? ===].freeze #: Array[Symbol]
 
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
@@ -25,14 +28,7 @@ module Sigfactory
 
         nodes = [Trees.of(text).value] #: Array[Prism::Node]
         nodes.each do |node|
-          if node.is_a?(Prism::CallNode) && %i[get_header has_header? [] fetch key? == != eql? equal?].include?(node.name)
-            if %i[== != eql? equal?].include?(node.name)
-              receiver = node.receiver
-              reads[receiver.object_id] = true if receiver && header?(receiver)
-            end
-            key = node.arguments&.arguments&.first
-            reads[key.object_id] = true if key && header?(key)
-          end
+          note_reads(node, reads) if node.is_a?(Prism::CallNode)
           return "#{path}:#{node.location.start_line}" if !reads[node.object_id] && written?(node)
 
           nodes.concat(node.compact_child_nodes)
@@ -40,6 +36,33 @@ module Sigfactory
       end
       nil
     end
+
+    #: (Prism::Node) -> bool
+    def self.clears?(node)
+      node.is_a?(Prism::NilNode) || node.is_a?(Prism::FalseNode)
+    end
+    private_class_method :clears?
+
+    # Flash#flash ignores nil and false, and rebuilds from the session.
+    # Do not skip the receiver, a block, or a second write in an argument.
+    #: (Prism::CallNode, Hash[Integer, bool]) -> void
+    def self.note_reads(node, reads)
+      args = node.arguments&.arguments || []
+      if COMPARES.include?(node.name)
+        receiver = node.receiver
+        reads[receiver.object_id] = true if receiver && header?(receiver)
+      elsif node.name == :flash=
+        reads[node.object_id] = true if args.one? && clears?(args.fetch(0))
+        return
+      elsif %i[set_header []= store].include?(node.name)
+        return unless args.size == 2 && clears?(args.fetch(1))
+      elsif !READS.include?(node.name)
+        return
+      end
+      key = args.first
+      reads[key.object_id] = true if key && header?(key)
+    end
+    private_class_method :note_reads
 
     #: (Prism::Node) -> bool
     def self.header?(node)

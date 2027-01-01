@@ -12,9 +12,21 @@ module Sigfactory
 
     SPELLED: Regexp
 
+    READS: Array[Symbol]
+
+    COMPARES: Array[Symbol]
+
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> String?
     def self.place: (Hash[String, String]) -> String?
+
+    # : (Prism::Node) -> bool
+    def self.clears?: (Prism::Node) -> bool
+
+    # Flash#flash ignores nil and false, and rebuilds from the session.
+    # Do not skip the receiver, a block, or a second write in an argument.
+    # : (Prism::CallNode, Hash[Integer, bool]) -> void
+    def self.note_reads: (Prism::CallNode, Hash[Integer, bool]) -> void
 
     # : (Prism::Node) -> bool
     def self.header?: (Prism::Node) -> bool
