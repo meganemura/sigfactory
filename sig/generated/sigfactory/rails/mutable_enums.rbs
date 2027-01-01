@@ -39,8 +39,8 @@ module Sigfactory
     # : (Array[Prism::Node], String, Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
     def self.defaults: (Array[Prism::Node], String, Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
 
-    # : (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
-    def self.collect: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
+    # : (Array[Prism::Node], Array[String], String, Hash[String, String], Array[Prism::Node]) -> void
+    def self.collect: (Array[Prism::Node], Array[String], String, Hash[String, String], Array[Prism::Node]) -> void
 
     # : (Prism::Node?, String) -> bool
     def self.key?: (Prism::Node?, String) -> bool

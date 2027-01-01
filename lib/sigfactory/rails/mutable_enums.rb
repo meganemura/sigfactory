@@ -198,7 +198,8 @@ module Sigfactory
               owner.is_a?(Prism::ConstantReadNode) && helpers.fetch(owner.name, []).include?(read.name)
             end
           end
-          collect(nodes, names, path, found)
+          statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+          collect(nodes, names, path, found, statements)
         end
       end
       found
@@ -284,8 +285,19 @@ module Sigfactory
           next unless parameter
 
           # The same parameter name in a sibling block is independent.
-          Trees.nodes(block).each do |read|
-            yielded << read if read.is_a?(Prism::LocalVariableReadNode) && read.name == parameter
+          # A captured variable has one extra level of depth for each
+          # nested block. A parameter declared again there starts at zero.
+          pending_reads = [[block, 0]] #: Array[[Prism::Node, Integer]]
+          pending_reads.each do |entry, depth|
+            next if entry.is_a?(Prism::DefNode) || entry.is_a?(Prism::ClassNode) || entry.is_a?(Prism::ModuleNode)
+
+            if entry.is_a?(Prism::LocalVariableReadNode) && entry.name == parameter && entry.depth == depth
+              yielded << entry
+            end
+            entry.compact_child_nodes.each do |child|
+              nested = child.is_a?(Prism::BlockNode) || child.is_a?(Prism::LambdaNode)
+              pending_reads << [child, nested ? depth + 1 : depth]
+            end
           end
         end
         assignments.each do |write|
@@ -403,8 +415,8 @@ module Sigfactory
       end
     end
 
-    #: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
-    def self.collect(nodes, names, path, found)
+    #: (Array[Prism::Node], Array[String], String, Hash[String, String], Array[Prism::Node]) -> void
+    def self.collect(nodes, names, path, found, statements)
       calls = nodes.filter_map { _1 if _1.is_a?(Prism::CallNode) }
       writes = calls.select do |call|
         next false unless mutation?(call.name)
@@ -420,7 +432,12 @@ module Sigfactory
       passed = Set.new #: Set[Prism::Node]
       calls.each { |call| call.arguments&.arguments&.each { passed << _1 } }
       nodes.each { passed << _1.value if _1.is_a?(Prism::AssocNode) }
-      assignments.each { passed << _1.value }
+      used = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) }.to_set
+      assignments.each do |write|
+        # A temporary returned after the mutation has no earlier use
+        # that can pass the looked-up string to an enum writer.
+        passed << write.value if used.include?(write.name) || !statements.include?(write) || statements.last.equal?(write)
+      end
       pending = passed.to_a
       while (value = pending.pop)
         alternatives(value).each { pending << _1 if passed.add?(_1) }

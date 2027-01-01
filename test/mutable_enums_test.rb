@@ -79,6 +79,10 @@ class MutableEnumsTest < Minitest::Test
       assert_empty check.call(source.sub("D", "D.dup") + ' { |x| x.replace("other") }')
     end
     assert_equal 1, check.call('D.tap { _1.clear }').size
+    assert_equal 1, check.call('D.tap { x = it; x.clear }').size
+    assert_equal 1, check.call('D.tap { |v| (+"paid").tap { v.clear } }').size
+    assert_empty check.call('D.tap { |v| (+"paid").tap { |v| v.clear } }')
+    assert_empty check.call('it = +"paid"; D.tap { it.clear }')
     ['[D].each', 'D.tap', 'D.then'].each do |source|
       assert_equal 1, check.call(source + ' { it.replace("other") }').size
       assert_empty check.call(source.sub("D", "D.dup") + ' { it.replace("other") }')
@@ -201,6 +205,17 @@ class MutableEnumsTest < Minitest::Test
     end
     assert_equal 1, changed("xs = rows.pluck(:id, :status).dup; xs.first.last.clear").size
     assert_empty changed("rows.pick(:status).dup.clear")
+  end
+
+  def test_a_hash_lookup_returned_after_mutation_does_not_escape_before_it
+    assert_equal 1, changed('h = {status: +"paid"}; row.status = (s = h[:status]); h[:status].clear').size
+    %w[fetch(:status) dig(:status) [](:status)].each do |lookup|
+      code = %(def clear_label; labels = {status: +"busy"}; label = labels.#{lookup}; labels.#{lookup}.clear; label; end)
+      assert_empty changed(code)
+      assert_equal 1, changed(code.sub('+"busy"', "Order.first!.status")).size
+      assert_equal 1, changed(code.sub("; labels.#{lookup}.clear", "; row.status = label; labels.#{lookup}.clear")).size
+      assert_equal 1, changed(code.sub("; labels.#{lookup}.clear", "; Order.new(status: label); labels.#{lookup}.clear")).size
+    end
   end
 
   def test_a_mixed_hash_can_share_its_string_with_a_record
