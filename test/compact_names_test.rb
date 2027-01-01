@@ -125,5 +125,15 @@ class CompactNamesTest < Minitest::Test
     refute Sigfactory::CompactNames.reopened?([first], "Robot")
     assert Sigfactory::CompactNames.reopened?([first, other], "Robot")
     assert Sigfactory::CompactNames.reopened?([first, "Customer::Robot.const_set(:Robot, Stopper)"], "Robot")
+    [
+      "target = Customer::Robot; target.const_set(:Robot, String)",
+      "(Customer::Robot).const_set(:Robot, String)",
+      "Customer::Robot:: Robot = String",
+      "Customer::Robot.tap { _1.const_set(:Robot, String) }",
+      "target = Customer::Robot; target.include Other",
+      "target.const_set(computed, String)",
+      "target.send(:const_set, :Robot, String)",
+      "target.module_eval { include Other }"
+    ].each { assert Sigfactory::CompactNames.reopened?([first, _1], "Robot"), _1 }
   end
 end

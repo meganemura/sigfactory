@@ -59,10 +59,19 @@ module Sigfactory
     # : (Array[String], String) -> bool
     def self.reopened?: (Array[String], String) -> bool
 
+    MUTATION: Regexp
+
+    # Count an uncertain write as two bodies. A receiver such as a local
+    # variable may hold the module even in a file that never names it.
     # @rbs node: Prism::Node
     # @rbs name: String
     # : (Prism::Node, String) -> Integer
     def self.openings: (Prism::Node, String) -> Integer
+
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    # : (Prism::CallNode, String) -> bool
+    def self.writer?: (Prism::CallNode, String) -> bool
 
     # The places where a module with a compact name, at the top of the file,
     # reads its own last name alone, each as FilteredLists gives it. Only a body

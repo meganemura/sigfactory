@@ -82,17 +82,57 @@ module Sigfactory
     # @rbs name: String
     #: (Array[String], String) -> bool
     def self.reopened?(texts, name)
-      texts.any?(from_outside(name)) || texts.select { _1.include?(name) }.sum { openings(Trees.parse(_1).value, name) } != 1
+      return true if texts.any?(from_outside(name))
+
+      texts.select { _1.include?(name) || _1.match?(MUTATION) }.sum { openings(Trees.parse(_1).value, name) } != 1
     end
 
+    MUTATION = /\b(?:include|prepend|extend|const_set|autoload|class_eval|module_eval|instance_eval|class_exec|module_exec|instance_exec)\b/ #: Regexp
+
+    # Count an uncertain write as two bodies. A receiver such as a local
+    # variable may hold the module even in a file that never names it.
     # @rbs node: Prism::Node
     # @rbs name: String
     #: (Prism::Node, String) -> Integer
     def self.openings(node, name)
-      opens = (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && node.constant_path.slice.split("::").last.to_s.strip == name
-      node.compact_child_nodes.sum { openings(_1, name) } + (opens ? 1 : 0)
+      count = 0
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        count = 1 if node.constant_path.slice.split("::").last.to_s.strip == name
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+        return 2 if node.name.to_s == name
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+        return 2 if node.target.name.to_s == name
+      when Prism::CallNode
+        return 2 if writer?(node, name)
+      end
+      node.compact_child_nodes.sum { openings(_1, name) } + count
     end
     private_class_method :openings
+
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    #: (Prism::CallNode, String) -> bool
+    def self.writer?(call, name)
+      first = call.arguments&.arguments&.first
+      case call.name
+      when :autoload, :const_set
+        return true unless first.is_a?(Prism::StringNode) || first.is_a?(Prism::SymbolNode)
+
+        first.unescaped == name
+      when :include, :prepend, :extend
+        !call.receiver.nil?
+      when :class_eval, :module_eval, :instance_eval, :class_exec, :module_exec, :instance_exec
+        receiver = call.receiver
+        return true unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+
+        receiver.name.to_s == name
+      when :send, :public_send, :__send__, :method, :public_method
+        (first.is_a?(Prism::StringNode) || first.is_a?(Prism::SymbolNode)) && CHANGERS.include?(first.unescaped.to_sym)
+      else false
+      end
+    end
+    private_class_method :writer?
 
     # The places where a module with a compact name, at the top of the file,
     # reads its own last name alone, each as FilteredLists gives it. Only a body
