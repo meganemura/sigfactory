@@ -86,6 +86,7 @@ module Japanese
     html.sub('<html lang="en">', '<html lang="ja">')
         .gsub(%r{href="\./learn/(?:ja/)?}, 'href="../learn/ja/')
         .gsub('="./sigfactory.svg"', '="../sigfactory.svg"')
+        .gsub('="./manager.png"', '="../manager.png"')
         .sub(Dashboard.switch("en"), Dashboard.switch("ja"))
   end
 

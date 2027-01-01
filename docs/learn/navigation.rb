@@ -68,6 +68,7 @@ out = ARGV.fetch(0)
     abort "Missing navigation translations: #{missing.join(', ')}" unless missing.empty?
   end
   FileUtils.cp(File.join(__dir__, "../sigfactory.svg"), File.join(folder, "assets"))
+  FileUtils.cp(File.join(__dir__, "../manager.png"), File.join(folder, "assets"))
   FileUtils.cp(File.join(__dir__, "navigation.js"), File.join(folder, "assets"))
   style = Dashboard::NAV_STYLE + File.read(File.join(__dir__, "navigation.css"))
   File.write(File.join(folder, "assets/navigation.css"), style)
@@ -104,6 +105,7 @@ out = ARGV.fetch(0)
     end
     courses(html, file, ja)
     abort "Missing body in #{path}" unless html.sub!(/<body[^>]*>/) { |body| "#{body}\n<header class=\"site-header\">#{links}</header>" }
+    abort "Missing body end in #{path}" unless html.sub!("</body>", %(<footer><img class="site-manager" src="assets/manager.png" alt="" loading="lazy"></footer>\n</body>))
     File.write(path, html)
   end
 end
