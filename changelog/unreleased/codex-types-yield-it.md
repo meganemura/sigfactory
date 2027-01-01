@@ -1,0 +1,1 @@
+- A method that passes a single block argument straight through with `yield it` can now give its callers the type yielded by a class method such as `Archive.open`.

@@ -37,12 +37,14 @@ module Sigfactory
 
       attr_reader bound(): Hash[String, Array[[ Integer, String ]?]]
 
-      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound) -> instance
-                  | (lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]]) -> instance
+      attr_reader forward(): [ Integer, String, String ]?
 
-      def self.members: () -> [ :lines, :name, :yields, :bound ]
+      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound, [ Integer, String, String ]? forward) -> instance
+                  | (lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]], forward: [ Integer, String, String ]?) -> instance
 
-      def members: () -> [ :lines, :name, :yields, :bound ]
+      def self.members: () -> [ :lines, :name, :yields, :bound, :forward ]
+
+      def members: () -> [ :lines, :name, :yields, :bound, :forward ]
     end
 
     # The calls that may take or run the block of the frame they stand in
@@ -60,6 +62,14 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> [Array[Found], String]
     def self.read: (String) -> [ Array[Found], String ]
+
+    # In Constant.open { yield it }, the argument comes straight from
+    # open, even if a surrounding block changes self. Keep its place so
+    # the caller can require a single matching class method in the app.
+    # @rbs node: Prism::DefNode
+    # @rbs yields: Array[Prism::YieldNode]
+    # : (Prism::DefNode, Array[Prism::YieldNode]) -> [Integer, String, String]?
+    def self.forwarded: (Prism::DefNode, Array[Prism::YieldNode]) -> [ Integer, String, String ]?
 
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode

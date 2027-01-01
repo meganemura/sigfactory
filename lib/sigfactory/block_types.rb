@@ -38,7 +38,8 @@ module Sigfactory
       :lines, #: Range[Integer]
       :name, #: String
       :yields, #: Array[Array[String]]
-      :bound #: Hash[String, Array[[Integer, String]?]]
+      :bound, #: Hash[String, Array[[Integer, String]?]]
+      :forward #: [Integer, String, String]?
     )
 
     # The calls that may take or run the block of the frame they stand in
@@ -79,9 +80,36 @@ module Sigfactory
             name
           end
         end
-        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound)
+        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound, forward: forwarded(node, yields))
       end
       [found.sort_by { _1.lines.first }, written(text, edits)]
+    end
+
+    # In Constant.open { yield it }, the argument comes straight from
+    # open, even if a surrounding block changes self. Keep its place so
+    # the caller can require a single matching class method in the app.
+    # @rbs node: Prism::DefNode
+    # @rbs yields: Array[Prism::YieldNode]
+    #: (Prism::DefNode, Array[Prism::YieldNode]) -> [Integer, String, String]?
+    def self.forwarded(node, yields)
+      return unless yields.one?
+      each = yields.fetch(0)
+      args = each.arguments&.arguments
+      return unless args && args.one? && args.first.is_a?(Prism::ItLocalVariableReadNode)
+
+      Trees.nodes(node).each do |call|
+        next unless call.is_a?(Prism::CallNode)
+        block = call.block
+        next unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::ItParametersNode)
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one? && body.body.first.equal?(each)
+        receiver = call.receiver
+        next unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        next unless receiver.slice.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+        return [call.location.start_line, call.name.to_s, "::#{receiver.slice.delete_prefix("::")}"]
+      end
+      nil
     end
 
     # The blocks and lambdas around each yield of the def (Found).
