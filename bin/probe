@@ -753,7 +753,13 @@ module ProbeTool
           occurrence = entries[count - 1] ||= {}
           children = occurrence[:children] ||= {}.compare_by_identity
           occurrence[:first] = count == 1
-          slot = slot_answers(value, key, item, children) if first && (Array === value || (position == 1 && Symbol === key))
+          # String equality does not identify a slot in an identity hash.
+          record_key = Symbol === key || Integer === key ||
+            (String === key && !Hash.instance_method(:compare_by_identity?).bind_call(value))
+          slot = nil
+          if first && (Array === value || (position == 1 && record_key))
+            slot = slot_answers(value, key, item, children)
+          end
           accumulate(results, item, position, children, slot)
           occurrence
         end
