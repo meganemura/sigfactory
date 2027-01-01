@@ -73,8 +73,8 @@ module Sigfactory
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs starts: Array[String]
     # @rbs &: (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void
-    # : (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void } -> void
-    def self.each_call: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void } -> void
+    # : (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node], Prism::Node) -> void } -> void
+    def self.each_call: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node], Prism::Node) -> void } -> void
 
     # The nodes of a def or a file, without those of the defs in it.
     # @rbs part: Prism::Node

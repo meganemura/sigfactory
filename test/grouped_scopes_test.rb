@@ -42,6 +42,14 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "report.rb", Sigfactory::GroupedScopes.found({ "report.rb" => ambiguous }, models)
   end
 
+  def test_a_copy_only_reaches_a_calculation_through_its_use
+    copy = "def options(defaults); opts = defaults.dup; opts.merge!(group: :status); end"
+    assert_nil runs(copy)
+    assert runs(copy + "; def read = options(Order.all).count")
+    assert runs(copy + "; def read = send(:options, Order.all).size")
+    assert runs(copy.sub("; end", "; opts.count; end"))
+  end
+
   def test_merge_options_can_group_the_receiving_relation
     [
       "rows.merge!(group: :status)",

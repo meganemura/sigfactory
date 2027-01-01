@@ -181,7 +181,7 @@ module Sigfactory
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
       assigned = nil #: Set[String]?
-      each_call(trees, GROUPS) do |path, node, names, methods, nodes|
+      each_call(trees, GROUPS) do |path, node, names, methods, nodes, part|
         next unless node.receiver
 
         merged = merged_into(node)
@@ -191,7 +191,24 @@ module Sigfactory
           receiver = node.receiver
           # A literal hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
-          next if source_of(receiver, nodes).is_a?(Prism::HashNode)
+          source = source_of(receiver, nodes)
+          next if source.is_a?(Prism::HashNode)
+
+          # Merging into a fresh copy cannot group the original. If the
+          # copy only leaves as the result, check for callers before
+          # attributing a grouped calculation to the rest of the app.
+          if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block &&
+             receiver.is_a?(Prism::LocalVariableReadNode) && part.is_a?(Prism::DefNode) &&
+             part.body.is_a?(Prism::StatementsNode) && part.body.body.last.equal?(node) &&
+             nodes.one? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == receiver.name }
+            name = part.name
+            next unless trees.values.any? do |tree|
+              all(tree).any? do |use|
+                (use.is_a?(Prism::CallNode) && use.name == name) ||
+                  ((use.is_a?(Prism::SymbolNode) || use.is_a?(Prism::StringNode)) && use.unescaped == name.to_s)
+              end
+            end
+          end
 
           proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
           return path unless proxy || merged.is_a?(Prism::HashNode) || merged.is_a?(Prism::KeywordHashNode)
@@ -257,7 +274,7 @@ module Sigfactory
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs starts: Array[String]
     # @rbs &: (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void
-    #: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void } -> void
+    #: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node], Prism::Node) -> void } -> void
     def self.each_call(trees, starts)
       # Each def is read with its own locals, and the rest of a file, its
       # blocks included, as one more.
@@ -270,7 +287,7 @@ module Sigfactory
       end
       parts.each do |path, part, nodes|
         names = names_in(grouped, path, part)
-        nodes.each { yield path, _1, names, grouped["methods"], nodes if _1.is_a?(Prism::CallNode) }
+        nodes.each { yield path, _1, names, grouped["methods"], nodes, part if _1.is_a?(Prism::CallNode) }
       end
     end
 
