@@ -1,0 +1,1 @@
+- Preserve the relation type after Active Record’s `QueryMethods#skip_preloading!`.
