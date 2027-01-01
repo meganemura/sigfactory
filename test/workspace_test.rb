@@ -307,11 +307,18 @@ class WorkspaceTest < Minitest::Test
       assert_includes signature.("def test_lazy; msg = -> { 'detail' }; assert_equal 1, 1, msg; end"), "(top, top, ?top) -> true"
       assert_includes signature.("def test_details; assert_equal(1, 1, { diff: 2 }); end"), "(top, top, ?top) -> true"
       assert_includes signature.("def test_inline; assert_equal(1, 1, -> { 'note' }); end"), "-> true"
+      assert_includes signature.("def test_ok; RSpec::Mocks.allow_message(self, :read) { 1 }; end"), "-> true"
       [
         "def assert(*) = :other",
         "def assert_equal(*) = :other",
         "def test_x; assert_equal(1, 1, &nil); end",
         "def test_x; assert_equal(1, 1) { |a, b| a }; end",
+        "def test_x; RSpec::Mocks.allow_message(self, :assert) { :other }; end",
+        "def test_x; RSpec::Mocks.expect_message(self, :assert_equal) { :other }; end",
+        "def test_x; RSpec::Mocks.allow_message(self, name) { :other }; end",
+        "def test_x; RSpec::Mocks.space.proxy_for(self).add_stub(:assert) { :other }; end",
+        "def test_x; RSpec::Mocks.space.proxy_for(self).add_message_expectation(name); end",
+        "def test_x; RSpec::Mocks.method(:allow_message).call(self, :assert) { :other }; end",
         "def test_x; stubs(:assert).returns(:other); end",
         "def test_x; expects(:assert_equal).returns(:other); end",
         "def test_x; send(:stubs, :assert).returns(:other); end",

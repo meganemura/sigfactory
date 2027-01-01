@@ -2182,7 +2182,7 @@ module Sigfactory
         %w[assert_equal assert].each do |name|
           place = sources.find do |_, text|
             matcher = rspec || text.match?(/\b(?:allow|expect|allow_any_instance_of|expect_any_instance_of|RSpec|should_receive)\b/)
-            (name == "assert_equal" && ClosedWorld.equality_block?(text)) || ClosedWorld.indirect_stub?(text) ||
+            (name == "assert_equal" && ClosedWorld.equality_block?(text)) || ClosedWorld.assertion_stub?(text, name) ||
               SetUp.helper_stubbed?([text], name, member.owner, rspec: matcher, constructor: false)
           end&.first
           found[Signatures.call_key(member, name)] ||= place if place

@@ -1308,15 +1308,31 @@ module Sigfactory
       end
     end
 
-    # A test can pass the stubbing method itself to send, take a Method
-    # or turn its symbol into a Proc. Its arguments can be in another file.
-    STUBS = %w[stub stubs expects receive receive_messages receive_message_chain should_receive].to_set.freeze #: Set[String]
+    # A proxy takes the method name first. The two RSpec entry points
+    # take the object before the name. A Method or Proc may receive its
+    # arguments in another file, so count a literal naming the API too.
+    PROXY_STUBS = %i[add_stub add_simple_stub add_message_expectation add_simple_expectation].freeze #: Array[Symbol]
+    MOCK_MESSAGES = %i[allow_message expect_message].freeze #: Array[Symbol]
+    STUBS = (%w[stub stubs expects receive receive_messages receive_message_chain should_receive] +
+             (PROXY_STUBS + MOCK_MESSAGES).map(&:to_s)).to_set.freeze #: Set[String]
 
-    #: (String) -> bool
-    def self.indirect_stub?(text)
-      return false unless text.match?(/stub|expect|receive/) || Outline.hides_name?(text)
+    #: (String, String) -> bool
+    def self.assertion_stub?(text, name)
+      return false unless text.match?(/stub|expect|receive|allow_message/) || Outline.hides_name?(text)
 
-      literal_names(Trees.of(text).value).intersect?(STUBS)
+      root = Trees.of(text).value
+      return true if literal_names(root).intersect?(STUBS)
+
+      Trees.nodes(root).any? do |node|
+        next false unless node.is_a?(Prism::CallNode)
+        next false unless MOCK_MESSAGES.include?(node.name) || PROXY_STUBS.include?(node.name)
+
+        arguments = node.arguments&.arguments || []
+        next true if arguments.any? { _1.is_a?(Prism::SplatNode) }
+
+        target = Outline.spelled(arguments.at(MOCK_MESSAGES.include?(node.name) ? 1 : 0))
+        !target || target == name
+      end
     end
 
     # The first place ("path:line") where a text spells the name of a
