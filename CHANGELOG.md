@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A contract that relies on a public constructor now withholds the type when the inherited constructor is private. In that case method_missing can return an unrelated object.
 - On Ruby versions where Hash inherits Class#new, sigfactory now recognizes that constructor when checking the type of Rails response headers. A replacement on the subclass still withholds the type.
 - Added `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]` to report application type coverage (`methods_typed / methods`), call coverage (summed typed calls over all calls across checked files, matching Steep 2.1 `stats --format=csv`), and Verified RBS Generation coverage from matching `verified-methods.json` evidence.
 

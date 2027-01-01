@@ -270,6 +270,9 @@ module Sigfactory
         own = if row["public_call"]
                 # A public send sees inherited methods but cannot call a private override.
                 holder && public_target(holder, name.to_sym)
+              elsif name == "new" && row["answered_by"] == "Class" && holder && !public_target(holder, :new)
+                # A private constructor can send the call to method_missing.
+                nil
               elsif shared then ancestor && answered(shared.fetch(0), name.to_sym, ancestor)
               elsif row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
               else holder && own_method(holder, name.to_sym)
