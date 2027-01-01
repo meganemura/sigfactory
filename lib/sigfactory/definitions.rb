@@ -158,6 +158,20 @@ module Sigfactory
       # file_fixture looks up Pathname without a leading ::, in the
       # enclosing modules and the ancestors of FileFixtures first.
       if key == "ActiveSupport::Testing::FileFixtures#file_fixture@0"
+        # A BasicObject subclass can include FileFixtures without Kernel.
+        # Its method_missing can turn the missing-file branch into a return.
+        below(owner).each do |host|
+          next unless Class === host
+
+          raising = begin
+            Module.instance_method(:instance_method).bind_call(host, :raise)
+          rescue NameError
+            nil
+          end
+          unless raising && raising.owner == Kernel && raising.original_name == :raise && !raising.source_location
+            return ["displaced", "a file fixture host does not use Kernel#raise"]
+          end
+        end
         support = constant("ActiveSupport") or return ["unloaded", "ActiveSupport is missing"]
         testing = constant("ActiveSupport::Testing") or return ["unloaded", "ActiveSupport::Testing is missing"]
         chain = Module.instance_method(:ancestors).bind_call(owner)

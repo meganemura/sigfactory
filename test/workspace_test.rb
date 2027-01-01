@@ -304,6 +304,8 @@ class WorkspaceTest < Minitest::Test
       assert_match(/-> ::Pathname\z/, fixture.call(""))
       [
         "class Pathname; def self.new(*) = 1; end",
+        "class Host < BasicObject; include ::ActiveSupport::Testing::FileFixtures; def method_missing(*) = 42; end",
+        "class Host < ActiveSupport::TestCase; undef raise; def method_missing(*) = 42; end",
         "module ActiveSupport::Testing; Pathname = String; end",
         "module ActiveSupport::Testing::FileFixtures; def raise(*) = 1; end"
       ].each { |source| assert_match(/-> untyped\z/, fixture.call(source), source) }

@@ -214,6 +214,11 @@ class DefinitionsTest < Minitest::Test
       assert_equal "displaced", check.call.first
       owner.send(:remove_const, :Pathname)
     end
+    host = Class.new(BasicObject)
+    host.include(scope.const_get("ActiveSupport::Testing::FileFixtures"))
+    assert_equal "displaced", check.call.first
+    host.include(Kernel)
+    assert_equal ["active", nil], check.call
   end
 
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory

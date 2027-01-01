@@ -3812,6 +3812,8 @@ module Sigfactory
     # Rails.env is made with a class that a text which names it may replace,
     # or give another `new`.
     SPELLED = {
+      # A test can mix the reader into a new host without Kernel after boot.
+      "ActiveSupport::Testing::FileFixtures#file_fixture" => /\bFileFixtures\b/,
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
       # Tests can install nearer constants or put a method ahead of the
