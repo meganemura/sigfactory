@@ -665,7 +665,14 @@ module Sigfactory
       written = wrote.map(&:first).uniq
       later = later_calls(name, body)
       valued = {} #: Hash[Symbol, bool]
-      @runs = body.filter_map { definition(_1) }.group_by(&:name).filter_map { |method, all| method if all.one? && all.all? { |node| calls_block?(node) } }.to_set
+      # An alias or a macro in this class can replace a test assertion or a
+      # helper that yields. Its replacement can run the block on another self.
+      names = body.reject { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) || _1.is_a?(Prism::SingletonClassNode) }
+                  .flat_map { Assigned::Code.defined_names(_1) }.tally
+      @runs = KEEPS - names.keys
+      body.filter_map { definition(_1) }.each do |method|
+        @runs << method.name if names[method.name] == 1 && !KEEPS.include?(method.name) && calls_block?(method)
+      end
       body.map { definition(_1) || _1 }.filter_map do |node|
         first = node.is_a?(Prism::DefNode) ? later[node.name] : nil
         inside = test_body(node) || around_body(node) || (first && node.is_a?(Prism::DefNode) ? node.body : nil) or next
@@ -832,7 +839,7 @@ module Sigfactory
     #: (Prism::CallNode) -> bool
     def keeps?(node)
       receiver = node.receiver
-      return KEEPS.include?(node.name) || @runs.include?(node.name) if receiver.nil?
+      return @runs.include?(node.name) if receiver.nil?
       return true if (@yields && YIELDS.include?(node.name)) || (THREADS.include?(node.name) && receiver.slice == "Thread")
 
       node.name == STUB && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
@@ -866,7 +873,7 @@ module Sigfactory
       when Prism::CallNode
         block = node.block
         node.compact_child_nodes.each { reads(_1, held, found) unless _1.equal?(block) && block.is_a?(Prism::BlockNode) && !keeps?(node) }
-        lambdas = node.receiver.nil? && KEEPS.include?(node.name) ? node.arguments&.arguments : nil
+        lambdas = node.receiver.nil? && @runs.include?(node.name) && KEEPS.include?(node.name) ? node.arguments&.arguments : nil
         lambdas&.each { |one| reads(one.body, held, found) if one.is_a?(Prism::LambdaNode) && one.body }
         return
       end

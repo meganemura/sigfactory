@@ -408,6 +408,33 @@ class SetUpTest < Minitest::Test
      "def twice(sum, &block) = go(block)\n", "def self.twice(sum) = yield\n", "def twice(sum) = yield\n  def twice(sum, &block) = go(&block)\n"].each { |own| assert_nil written("#{use.("", "@order")}  #{own}"), own }
   end
 
+  def test_an_alias_can_run_an_assertion_or_a_helpers_block_on_another_object
+    body = <<~CODE
+      def elsewhere(*args, &block) = Object.new.instance_exec(&block)
+      def twice = yield
+      test "reads" do
+        assert_difference -> { @order.size }, 1 do
+          @order.pay
+        end
+        twice { @order.pay }
+        assert_raises { @order.save }
+        @order.total
+      end
+    CODE
+    changes = <<~CODE
+      alias_method :assert_difference, :elsewhere
+      alias twice elsewhere
+    CODE
+    text = in_class(WRITE + body + changes)
+    setup = Sigfactory::SetUp.new(text, ->(_, _) { true })
+    [setup.written, setup.narrowed({ ["OrderTest", "@order"] => "::Order" })&.text].each do |edit|
+      assert_includes edit, "-> { @order.size }"
+      assert_equal 2, edit.scan("@order.pay").size
+      assert_includes edit, "assert_raises { _order.save }"
+      assert_includes edit, "_order.total"
+    end
+  end
+
   def test_a_block_that_ruby_runs_itself
     body = ->(name) { "    2.times { #{name}.pay }\n    Thread.new { #{name}.pay }\n    lines.each do |line|\n      #{name}.add(line)\n    end\n" }
     others = "    other.new { @order.pay }\n    each { @order.pay }\n    lines.instance_exec { @order.pay }\n"
