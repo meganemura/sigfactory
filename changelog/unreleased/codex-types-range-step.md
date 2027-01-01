@@ -1,0 +1,1 @@
+- Stop inferring an integer result from a block passed to `Range#step` or `Range#%` when the step can yield fractions.

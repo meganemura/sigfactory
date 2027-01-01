@@ -188,6 +188,20 @@ module Sigfactory
       if coerces && call.reached.any? { COERCING.match?(_1) } && !Results.arms(call.arguments.first&.last.to_s).all? { NUMBER.match?(_1) }
         return "what the `coerce` of the other object leads to"
       end
+
+      # Range#step and its alias % yield the successive sums. RBS uses
+      # the endpoints' type even when an integer range steps by a fraction.
+      if call.reached.include?("::Range#step") || call.reached.include?("::Range#%")
+        # An integer literal can carry the entire parameter type (Numeric
+        # or int). With no block the arithmetic sequence already says Numeric.
+        step = call.arguments.first
+        integer = step && (step.first == "int" || step.last.match?(/\A(?:-?\d+|::Integer)\z/))
+        # An endless range includes nil in its endpoint type.
+        endpoints = call.receiver_type.to_s[/\A::Range\[(.+)\]\z/, 1]
+        matching = step && %w[::Float ::Rational].include?(step.last) && (Results.arms(endpoints.to_s) - ["nil"]) == [step.last]
+        sequence = Results.arms(call.gives.to_s).include?("::Enumerator::ArithmeticSequence")
+        return "values of another type between the endpoints" unless sequence || (!call.spread && (!step || integer || matching))
+      end
       return "nil where there is nothing to fold" if call.arguments.empty? && call.reached.any? { FOLDS.include?(_1) }
 
       if call.reached.any? { LISTED.include?(_1) }
