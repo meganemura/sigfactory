@@ -1,0 +1,1 @@
+- Give Active Support’s `file_fixture` the return type `Pathname` when its constructor and raising branch are intact.

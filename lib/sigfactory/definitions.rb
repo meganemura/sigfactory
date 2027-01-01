@@ -155,6 +155,16 @@ module Sigfactory
           end
         end
       end
+      # file_fixture looks up Pathname without a leading ::, in the
+      # enclosing modules and the ancestors of FileFixtures first.
+      if key == "ActiveSupport::Testing::FileFixtures#file_fixture@0"
+        support = constant("ActiveSupport") or return ["unloaded", "ActiveSupport is missing"]
+        testing = constant("ActiveSupport::Testing") or return ["unloaded", "ActiveSupport::Testing is missing"]
+        chain = Module.instance_method(:ancestors).bind_call(owner)
+        if [support, testing, *chain].any? { |mod| Module.instance_method(:const_defined?).bind_call(mod, :Pathname, false) }
+          return ["displaced", "a nested Pathname shadows the file fixture constructor"]
+        end
+      end
       # TimeZone#local uses ActiveSupport::TimeWithZone without a leading
       # ::. A closer ActiveSupport changes which constructor it calls.
       if key == "ActiveSupport::TimeZone#local@0"

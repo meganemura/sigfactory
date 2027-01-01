@@ -2,5 +2,5 @@
 module ::ActiveSupport::Testing::FileFixtures
   extend ::ActiveSupport::Concern
 
-  def file_fixture: (untyped fixture_name) ?{ (untyped) -> untyped } -> untyped
+  def file_fixture: (untyped fixture_name) ?{ (untyped) -> untyped } -> ::Pathname
 end

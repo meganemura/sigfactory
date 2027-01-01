@@ -292,6 +292,24 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  def test_file_fixture_needs_the_original_constructor_and_raise
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      fixture = lambda do |source|
+        File.write(File.join(dir, "case.rb"), source)
+        written = workspace.written_variables(["case.rb"], Shop.facts)
+        signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
+        signatures.fetch("active_support/testing/file_fixtures.rbs").lines.find { _1.include?("def file_fixture:") }.strip
+      end
+      assert_match(/-> ::Pathname\z/, fixture.call(""))
+      [
+        "class Pathname; def self.new(*) = 1; end",
+        "module ActiveSupport::Testing; Pathname = String; end",
+        "module ActiveSupport::Testing::FileFixtures; def raise(*) = 1; end"
+      ].each { |source| assert_match(/-> untyped\z/, fixture.call(source), source) }
+    end
+  end
+
   def test_response_and_controller_headers_depend_on_the_rack_constructor
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

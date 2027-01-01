@@ -2145,6 +2145,10 @@ module Sigfactory
           found[key] ||= place if place
         end
       end
+      if typed.any? { _1.method_name == "ActiveSupport::Testing::FileFixtures#file_fixture" }
+        shadow = sources.sort.find { |_, text| ClosedWorld.shadows_namespace?(text, "Pathname") }
+        found["ActiveSupport::Testing::FileFixtures#file_fixture"] ||= shadow.first if shadow
+      end
       if typed.any? { _1.method_name == "ActiveSupport::TimeZone#local" }
         shadow = sources.sort.find { |_, text| ClosedWorld.shadows_namespace?(text, "ActiveSupport") }
         found["ActiveSupport::TimeZone#local"] ||= shadow.first if shadow
