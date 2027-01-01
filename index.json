@@ -1,5 +1,390 @@
 [
   {
+    "run": "2027-01-01T0858Z-19ef65b",
+    "sigfactory": "19ef65bae56777734d72634624636184339769aa",
+    "targets": {
+      "codetriage": {
+        "target_commit": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
+        "status": 0,
+        "stage": "with_candidates",
+        "errors": 111,
+        "untyped_calls": 1257,
+        "gem": {
+          "status": 0,
+          "check_lines": 49,
+          "untyped_calls": 778,
+          "own_results": {
+            "methods": 318,
+            "methods_typed": 153,
+            "ivars": 123,
+            "ivars_typed": 46,
+            "untyped_calls": 684,
+            "check_lines": 66
+          }
+        },
+        "renamable": {
+          "status": 0,
+          "asked": 318,
+          "renamable": 101,
+          "renamable_with_other_assumptions": 16,
+          "renamable_on_gems": 0,
+          "fixed_names": 69,
+          "free_renamable": 117,
+          "template_lines": 0
+        },
+        "renamable_tests": {
+          "status": 0,
+          "asked": 318,
+          "renamable_on_gems": 0,
+          "fixed_names": 72,
+          "free_renamable": 174
+        },
+        "kpi": {
+          "version": 1,
+          "rename": {
+            "methods": 318,
+            "fixed_names": 69,
+            "renamable": 117,
+            "free_renamable": 117,
+            "share_of_all": 0.3679,
+            "share_of_free": 0.4699,
+            "goal_share_of_free": 0.9
+          },
+          "check": {
+            "lines": 52,
+            "places": 54,
+            "real": null,
+            "false": null,
+            "unsure": null,
+            "asks": null,
+            "ungraded": null,
+            "reasons": {
+              "real": "the findings are graded apart from the daily run",
+              "false": "the findings are graded apart from the daily run",
+              "unsure": "the findings are graded apart from the daily run",
+              "asks": "the findings are graded apart from the daily run",
+              "ungraded": "the findings are graded apart from the daily run"
+            },
+            "switches_off": 49,
+            "types_from_bodies": 66
+          },
+          "check_tests": {
+            "lines": 12,
+            "places": 17,
+            "real": null,
+            "false": null,
+            "unsure": null,
+            "asks": null,
+            "ungraded": null,
+            "reasons": {
+              "real": "the findings are graded apart from the daily run",
+              "false": "the findings are graded apart from the daily run",
+              "unsure": "the findings are graded apart from the daily run",
+              "asks": "the findings are graded apart from the daily run",
+              "ungraded": "the findings are graded apart from the daily run"
+            }
+          },
+          "everything_on": {
+            "methods": 318,
+            "fixed_names": 72,
+            "renamable": 174,
+            "free_renamable": 174,
+            "share_of_all": 0.5472,
+            "share_of_free": 0.7073,
+            "goal_share_of_free": 0.9,
+            "switches": [
+              "infer_types",
+              "check_templates",
+              "check_tests",
+              "check_db"
+            ],
+            "check_real": null,
+            "check_false": null,
+            "check_unsure": null,
+            "check_asks": null,
+            "check_lines": 64,
+            "check_places": 71,
+            "check_ungraded": null,
+            "seconds": 55.4,
+            "reasons": {
+              "check_real": "the findings are graded apart from the daily run",
+              "check_false": "the findings are graded apart from the daily run",
+              "check_unsure": "the findings are graded apart from the daily run",
+              "check_asks": "the findings are graded apart from the daily run",
+              "check_ungraded": "the findings are graded apart from the daily run"
+            }
+          },
+          "hand_written": {
+            "signature_lines": 0,
+            "methods_typed": 153
+          },
+          "types": {
+            "methods": 318,
+            "methods_typed": 153,
+            "ivars": 123,
+            "ivars_typed": 46,
+            "untyped_calls": 684
+          },
+          "gamma": {
+            "methods_typed": 377,
+            "unconditional": 319,
+            "conditional": 58,
+            "hypotheses": 192,
+            "typed_only_withdrawn": 0
+          },
+          "slots": {
+            "total": 774,
+            "typed": 439,
+            "interface": 41,
+            "void": 41,
+            "by_kind": {
+              "results": {
+                "total": 389,
+                "typed": 283,
+                "interface": 0,
+                "void": 41
+              },
+              "parameters": {
+                "total": 222,
+                "typed": 72,
+                "interface": 41
+              },
+              "ivars": {
+                "total": 163,
+                "typed": 84,
+                "interface": 0
+              }
+            },
+            "gamma": {
+              "unconditional": 225,
+              "conditional": 58
+            },
+            "causes": [
+              {
+                "cause": "other",
+                "untyped": 89,
+                "freed_alone": 85
+              },
+              {
+                "cause": "argument the checker typed untyped at a call",
+                "untyped": 85,
+                "freed_alone": 85
+              },
+              {
+                "cause": "library method with no type",
+                "untyped": 82,
+                "freed_alone": 78
+              },
+              {
+                "cause": "body value the checker typed untyped",
+                "untyped": 31,
+                "freed_alone": 29
+              },
+              {
+                "cause": "value written that the checker typed untyped",
+                "untyped": 13,
+                "freed_alone": 13
+              },
+              {
+                "cause": "mutable array the checker widens",
+                "untyped": 12,
+                "freed_alone": 10
+              },
+              {
+                "cause": "attribute writer that may store other values",
+                "untyped": 10,
+                "freed_alone": 10
+              },
+              {
+                "cause": "instance variable read before any write the checker follows",
+                "untyped": 9,
+                "freed_alone": 9
+              },
+              {
+                "cause": "value lost after a call to a typed method",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "attribute reader with no decided variable type",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "def the checker does not read (define_method, unread file)",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "action that can end before it writes the variable",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "instance_variable_set on an object the checker does not follow",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "method a dynamic definition may replace",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "method a symbol names, which something may call",
+                "untyped": 1,
+                "freed_alone": 1
+              }
+            ]
+          },
+          "refusals": {
+            "refused": 201,
+            "by_group": {
+              "no_type": 92,
+              "unchecked": 87,
+              "interface": 0,
+              "fixed": 10,
+              "other": 12
+            },
+            "freed_if_one_kind_went_away": {
+              "unread file": 40,
+              "no type": 20,
+              "other": 12,
+              "literal name": 7
+            }
+          },
+          "read": {
+            "ruby_files": 262,
+            "templates": null,
+            "templates_compiled": null,
+            "routes_compiled": null,
+            "reasons": {
+              "templates": "only the templates mode of a compare run compiles the templates",
+              "templates_compiled": "only the templates mode of a compare run compiles the templates",
+              "routes_compiled": "the checker does not read routes compiled yet"
+            },
+            "ruby_files_read": 70
+          },
+          "trust": {
+            "shipped_contracts": 806,
+            "shipped_contracts_by_gem": {
+              "actioncable": 1,
+              "actionmailbox": 2,
+              "actionmailer": 8,
+              "actionpack": 68,
+              "actiontext": 12,
+              "actionview": 28,
+              "activejob": 5,
+              "activemodel": 7,
+              "activerecord": 226,
+              "activerecord-typedstore": 4,
+              "activestorage": 7,
+              "activesupport": 335,
+              "capybara": 1,
+              "devise": 4,
+              "factory_bot": 29,
+              "git_hub_bub": 9,
+              "graphql": 1,
+              "jbuilder": 6,
+              "mocha": 1,
+              "parslet": 1,
+              "platform_agent": 1,
+              "rack": 8,
+              "rails-html-sanitizer": 2,
+              "railties": 17,
+              "rspec-core": 1,
+              "rspec-expectations": 5,
+              "rspec-rails": 5,
+              "surfguard": 4,
+              "svg-graph": 2,
+              "turbo-rails": 5,
+              "yard": 1
+            },
+            "contracts": 190,
+            "lean_models": 357,
+            "lean_theorems": 1438,
+            "lean_theorems_by_part": {
+              "contracts/gems/actioncable": 6,
+              "contracts/gems/actionmailbox": 5,
+              "contracts/gems/actionmailer": 19,
+              "contracts/gems/actionpack": 151,
+              "contracts/gems/actionpack-page_caching": 1,
+              "contracts/gems/actiontext": 12,
+              "contracts/gems/actionview": 41,
+              "contracts/gems/activejob": 15,
+              "contracts/gems/activemodel": 39,
+              "contracts/gems/activerecord": 239,
+              "contracts/gems/activerecord-typedstore": 3,
+              "contracts/gems/activestorage": 18,
+              "contracts/gems/activesupport": 91,
+              "contracts/gems/capybara": 10,
+              "contracts/gems/devise": 12,
+              "contracts/gems/factory_bot": 11,
+              "contracts/gems/git_hub_bub": 7,
+              "contracts/gems/globalid": 8,
+              "contracts/gems/graphql": 4,
+              "contracts/gems/jbuilder": 5,
+              "contracts/gems/minitest": 2,
+              "contracts/gems/mocha": 3,
+              "contracts/gems/parslet": 4,
+              "contracts/gems/platform_agent": 3,
+              "contracts/gems/rack": 4,
+              "contracts/gems/rails-html-sanitizer": 2,
+              "contracts/gems/railties": 37,
+              "contracts/gems/rspec-core": 5,
+              "contracts/gems/rspec-expectations": 13,
+              "contracts/gems/rspec-rails": 4,
+              "contracts/gems/rubocop": 1,
+              "contracts/gems/securerandom": 6,
+              "contracts/gems/solid_queue": 1,
+              "contracts/gems/surfguard": 4,
+              "contracts/gems/svg-graph": 3,
+              "contracts/gems/turbo-rails": 13,
+              "contracts/gems/yard": 3,
+              "contracts/shapes": 14,
+              "contracts/shared": 12,
+              "lean": 607
+            },
+            "lean_sorry": 4,
+            "lean_axioms": 0,
+            "premises": {
+              "marker": 69,
+              "unclaimed": 0,
+              "undeclared": 0,
+              "unobserved": 0
+            }
+          },
+          "speed": {
+            "facts_seconds": 70.3,
+            "rbs_cold_seconds": 266.2,
+            "rbs_warm_seconds": 20.6,
+            "check_seconds": 50.8,
+            "stage_seconds": 1675.3,
+            "job_seconds": 1591,
+            "reasons": {}
+          },
+          "health": {
+            "run": 0,
+            "gem": 0,
+            "renamable": 0
+          },
+          "shop_rbs": {
+            "status": "checked",
+            "verified": 1972,
+            "contracts": 1972,
+            "generated": 13571,
+            "registry": 0,
+            "interface": 0,
+            "withdrawn": 4
+          },
+          "verified_rbs": {
+            "status": "failed"
+          }
+        }
+      }
+    }
+  },
+  {
     "run": "2026-12-31T2248Z-e1c7735",
     "sigfactory": "e1c773534e43aa77e9a67f0157fde91aa45565e2",
     "targets": {
@@ -20089,1115 +20474,6 @@
             "registry": 0,
             "interface": 0,
             "withdrawn": 5
-          }
-        }
-      }
-    }
-  },
-  {
-    "run": "2026-12-25T0929Z-e489e95",
-    "sigfactory": "e489e95941bb2174be098bd85aca5a40a78521b2",
-    "targets": {
-      "codetriage": {
-        "target_commit": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
-        "status": 0,
-        "stage": "with_candidates",
-        "errors": 111,
-        "untyped_calls": 1257,
-        "gem": {
-          "status": 0,
-          "check_lines": 71,
-          "untyped_calls": 777,
-          "own_results": {
-            "methods": 318,
-            "methods_typed": 152,
-            "ivars": 123,
-            "ivars_typed": 46,
-            "untyped_calls": 683,
-            "check_lines": 78
-          }
-        },
-        "renamable": {
-          "status": 0,
-          "asked": 318,
-          "renamable": 98,
-          "renamable_with_other_assumptions": 14,
-          "renamable_on_gems": 0,
-          "fixed_names": 69,
-          "free_renamable": 112,
-          "template_lines": 0
-        },
-        "renamable_tests": {
-          "status": 0,
-          "asked": 318,
-          "renamable_on_gems": 0,
-          "fixed_names": 72,
-          "free_renamable": 187
-        },
-        "kpi": {
-          "version": 1,
-          "rename": {
-            "methods": 318,
-            "fixed_names": 69,
-            "renamable": 112,
-            "free_renamable": 112,
-            "share_of_all": 0.3522,
-            "share_of_free": 0.4498,
-            "goal_share_of_free": 0.9
-          },
-          "check": {
-            "lines": 68,
-            "places": 77,
-            "real": 38,
-            "false": 3,
-            "unsure": 14,
-            "asks": 13,
-            "ungraded": 9,
-            "switches_off": 71,
-            "types_from_bodies": 78
-          },
-          "check_tests": {
-            "lines": 27,
-            "places": 32,
-            "real": 12,
-            "false": 0,
-            "unsure": 8,
-            "asks": 12,
-            "ungraded": 0
-          },
-          "everything_on": {
-            "methods": 318,
-            "fixed_names": 72,
-            "renamable": 187,
-            "free_renamable": 187,
-            "share_of_all": 0.5881,
-            "share_of_free": 0.7602,
-            "goal_share_of_free": 0.9,
-            "switches": [
-              "infer_types",
-              "check_templates",
-              "check_tests",
-              "check_db"
-            ],
-            "check_real": 50,
-            "check_false": 3,
-            "check_unsure": 22,
-            "check_asks": 25,
-            "check_lines": 95,
-            "check_places": 109,
-            "check_ungraded": 9,
-            "seconds": 87.1,
-            "reasons": {}
-          },
-          "hand_written": {
-            "signature_lines": 0,
-            "methods_typed": 152
-          },
-          "types": {
-            "methods": 318,
-            "methods_typed": 152,
-            "ivars": 123,
-            "ivars_typed": 46,
-            "untyped_calls": 683
-          },
-          "gamma": {
-            "methods_typed": 384,
-            "unconditional": 74,
-            "conditional": 310,
-            "hypotheses": 179,
-            "typed_only_withdrawn": 0
-          },
-          "slots": {
-            "total": 772,
-            "typed": 448,
-            "interface": 40,
-            "void": 44,
-            "by_kind": {
-              "results": {
-                "total": 389,
-                "typed": 290,
-                "interface": 0,
-                "void": 44
-              },
-              "parameters": {
-                "total": 220,
-                "typed": 72,
-                "interface": 40
-              },
-              "ivars": {
-                "total": 163,
-                "typed": 86,
-                "interface": 0
-              }
-            },
-            "gamma": {
-              "unconditional": 74,
-              "conditional": 216
-            },
-            "causes": [
-              {
-                "cause": "library method with no type",
-                "untyped": 89,
-                "freed_alone": 87
-              },
-              {
-                "cause": "other",
-                "untyped": 86,
-                "freed_alone": 84
-              },
-              {
-                "cause": "argument the checker typed untyped at a call",
-                "untyped": 83,
-                "freed_alone": 83
-              },
-              {
-                "cause": "body value the checker typed untyped",
-                "untyped": 30,
-                "freed_alone": 28
-              },
-              {
-                "cause": "attribute writer that may store other values",
-                "untyped": 10,
-                "freed_alone": 10
-              },
-              {
-                "cause": "instance variable read before any write the checker follows",
-                "untyped": 9,
-                "freed_alone": 9
-              },
-              {
-                "cause": "mutable array the checker widens",
-                "untyped": 9,
-                "freed_alone": 7
-              },
-              {
-                "cause": "value lost after a call to a typed method",
-                "untyped": 4,
-                "freed_alone": 4
-              },
-              {
-                "cause": "attribute reader with no decided variable type",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "def the checker does not read (define_method, unread file)",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "value written that the checker typed untyped",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "action that can end before it writes the variable",
-                "untyped": 1,
-                "freed_alone": 1
-              },
-              {
-                "cause": "instance_variable_set on an object the checker does not follow",
-                "untyped": 1,
-                "freed_alone": 1
-              },
-              {
-                "cause": "method a dynamic definition may replace",
-                "untyped": 1,
-                "freed_alone": 1
-              },
-              {
-                "cause": "method a symbol names, which something may call",
-                "untyped": 1,
-                "freed_alone": 1
-              }
-            ]
-          },
-          "refusals": {
-            "refused": 206,
-            "by_group": {
-              "no_type": 92,
-              "unchecked": 97,
-              "interface": 0,
-              "fixed": 9,
-              "other": 8
-            },
-            "freed_if_one_kind_went_away": {
-              "unread file": 47,
-              "no type": 20,
-              "literal name": 7,
-              "other": 7
-            }
-          },
-          "read": {
-            "ruby_files": 262,
-            "templates": null,
-            "templates_compiled": null,
-            "routes_compiled": null,
-            "reasons": {
-              "templates": "only the templates mode of a compare run compiles the templates",
-              "templates_compiled": "only the templates mode of a compare run compiles the templates",
-              "routes_compiled": "the checker does not read routes compiled yet"
-            },
-            "ruby_files_read": 70
-          },
-          "trust": {
-            "shipped_contracts": 565,
-            "shipped_contracts_by_gem": {
-              "actioncable": 1,
-              "actionmailbox": 2,
-              "actionmailer": 8,
-              "actionpack": 65,
-              "actiontext": 12,
-              "actionview": 27,
-              "activejob": 5,
-              "activemodel": 4,
-              "activerecord": 219,
-              "activerecord-typedstore": 4,
-              "activestorage": 7,
-              "activesupport": 110,
-              "devise": 4,
-              "factory_bot": 29,
-              "git_hub_bub": 9,
-              "graphql": 1,
-              "jbuilder": 6,
-              "mocha": 1,
-              "parslet": 1,
-              "platform_agent": 1,
-              "rack": 8,
-              "rails-html-sanitizer": 2,
-              "railties": 17,
-              "rspec-core": 1,
-              "rspec-expectations": 4,
-              "rspec-rails": 5,
-              "surfguard": 4,
-              "svg-graph": 2,
-              "turbo-rails": 5,
-              "yard": 1
-            },
-            "contracts": 174,
-            "lean_models": 324,
-            "lean_theorems": 1275,
-            "lean_theorems_by_part": {
-              "contracts/gems/actioncable": 6,
-              "contracts/gems/actionmailbox": 5,
-              "contracts/gems/actionmailer": 19,
-              "contracts/gems/actionpack": 150,
-              "contracts/gems/actionpack-page_caching": 1,
-              "contracts/gems/actiontext": 12,
-              "contracts/gems/actionview": 28,
-              "contracts/gems/activejob": 11,
-              "contracts/gems/activemodel": 26,
-              "contracts/gems/activerecord": 203,
-              "contracts/gems/activerecord-typedstore": 3,
-              "contracts/gems/activestorage": 18,
-              "contracts/gems/activesupport": 70,
-              "contracts/gems/capybara": 10,
-              "contracts/gems/devise": 12,
-              "contracts/gems/factory_bot": 10,
-              "contracts/gems/git_hub_bub": 7,
-              "contracts/gems/globalid": 8,
-              "contracts/gems/graphql": 4,
-              "contracts/gems/jbuilder": 5,
-              "contracts/gems/minitest": 2,
-              "contracts/gems/mocha": 3,
-              "contracts/gems/parslet": 4,
-              "contracts/gems/platform_agent": 3,
-              "contracts/gems/rack": 4,
-              "contracts/gems/rails-html-sanitizer": 2,
-              "contracts/gems/railties": 27,
-              "contracts/gems/rspec-core": 5,
-              "contracts/gems/rspec-expectations": 9,
-              "contracts/gems/rspec-rails": 4,
-              "contracts/gems/rubocop": 1,
-              "contracts/gems/securerandom": 6,
-              "contracts/gems/solid_queue": 1,
-              "contracts/gems/surfguard": 4,
-              "contracts/gems/svg-graph": 3,
-              "contracts/gems/turbo-rails": 13,
-              "contracts/gems/yard": 3,
-              "contracts/shapes": 14,
-              "contracts/shared": 12,
-              "lean": 547
-            },
-            "lean_sorry": 2,
-            "lean_axioms": 0,
-            "premises": {
-              "marker": 69,
-              "unclaimed": 0,
-              "undeclared": 0,
-              "unobserved": 0
-            }
-          },
-          "speed": {
-            "rbs_cold_seconds": null,
-            "rbs_warm_seconds": null,
-            "check_seconds": null,
-            "stage_seconds": 931.9,
-            "job_seconds": 2285,
-            "reasons": {
-              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
-              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
-              "check_seconds": "the run does not time sigfactory's own commands yet"
-            }
-          },
-          "health": {
-            "run": 0,
-            "gem": 0,
-            "renamable": 0
-          },
-          "shop_rbs": {
-            "status": "checked",
-            "verified": 1781,
-            "contracts": 1781,
-            "generated": 13228,
-            "registry": 0,
-            "interface": 0,
-            "withdrawn": 4
-          },
-          "verified_rbs": {
-            "status": "checked",
-            "verified": 2290,
-            "contracts": 2290,
-            "generated": 19848,
-            "registry": 0,
-            "interface": 0,
-            "withdrawn": 3
-          }
-        }
-      },
-      "lobsters": {
-        "target_commit": "264d5897677300c3bea944ac4e6aa5fa54bf1d62",
-        "target_patch": "da9bb43d3e5b",
-        "status": 0,
-        "stage": "with_candidates",
-        "errors": 211,
-        "untyped_calls": 3631,
-        "gem": {
-          "status": 0,
-          "check_lines": 148,
-          "untyped_calls": 3393,
-          "own_results": {
-            "methods": 778,
-            "methods_typed": 481,
-            "ivars": 225,
-            "ivars_typed": 126,
-            "untyped_calls": 3231,
-            "check_lines": 550
-          }
-        },
-        "renamable": {
-          "status": 0,
-          "asked": 776,
-          "renamable": 206,
-          "renamable_with_other_assumptions": 113,
-          "renamable_on_gems": 0,
-          "fixed_names": 135,
-          "free_renamable": 319,
-          "template_lines": 0
-        },
-        "renamable_tests": {
-          "status": 0,
-          "asked": 776,
-          "renamable_on_gems": 0,
-          "fixed_names": 139,
-          "free_renamable": 436
-        },
-        "kpi": {
-          "version": 1,
-          "rename": {
-            "methods": 776,
-            "fixed_names": 135,
-            "renamable": 319,
-            "free_renamable": 319,
-            "share_of_all": 0.4111,
-            "share_of_free": 0.4977,
-            "goal_share_of_free": 0.9
-          },
-          "check": {
-            "lines": 263,
-            "places": 455,
-            "real": 51,
-            "false": 26,
-            "unsure": 43,
-            "asks": 51,
-            "ungraded": 284,
-            "switches_off": 148,
-            "types_from_bodies": 550
-          },
-          "check_tests": {
-            "lines": 14,
-            "places": 14,
-            "real": 0,
-            "false": 0,
-            "unsure": 3,
-            "asks": 6,
-            "ungraded": 5
-          },
-          "everything_on": {
-            "methods": 776,
-            "fixed_names": 139,
-            "renamable": 436,
-            "free_renamable": 436,
-            "share_of_all": 0.5619,
-            "share_of_free": 0.6845,
-            "goal_share_of_free": 0.9,
-            "switches": [
-              "infer_types",
-              "check_templates",
-              "check_tests",
-              "check_db"
-            ],
-            "check_real": 51,
-            "check_false": 26,
-            "check_unsure": 46,
-            "check_asks": 57,
-            "check_lines": 277,
-            "check_places": 469,
-            "check_ungraded": 289,
-            "seconds": 501.9,
-            "reasons": {}
-          },
-          "hand_written": {
-            "signature_lines": 0,
-            "methods_typed": 481
-          },
-          "types": {
-            "methods": 778,
-            "methods_typed": 481,
-            "ivars": 225,
-            "ivars_typed": 126,
-            "untyped_calls": 3231
-          },
-          "gamma": {
-            "methods_typed": 1237,
-            "unconditional": 585,
-            "conditional": 652,
-            "hypotheses": 179,
-            "typed_only_withdrawn": 1
-          },
-          "slots": {
-            "total": 2280,
-            "typed": 1240,
-            "interface": 189,
-            "void": 132,
-            "by_kind": {
-              "results": {
-                "total": 1338,
-                "typed": 978,
-                "interface": 0,
-                "void": 132
-              },
-              "parameters": {
-                "total": 538,
-                "typed": 60,
-                "interface": 189
-              },
-              "ivars": {
-                "total": 404,
-                "typed": 202,
-                "interface": 0
-              }
-            },
-            "gamma": {
-              "unconditional": 327,
-              "conditional": 651
-            },
-            "causes": [
-              {
-                "cause": "other",
-                "untyped": 345,
-                "freed_alone": 340
-              },
-              {
-                "cause": "argument the checker typed untyped at a call",
-                "untyped": 239,
-                "freed_alone": 239
-              },
-              {
-                "cause": "library method with no type",
-                "untyped": 203,
-                "freed_alone": 182
-              },
-              {
-                "cause": "body value the checker typed untyped",
-                "untyped": 60,
-                "freed_alone": 45
-              },
-              {
-                "cause": "mutable array the checker widens",
-                "untyped": 50,
-                "freed_alone": 48
-              },
-              {
-                "cause": "value written that the checker typed untyped",
-                "untyped": 47,
-                "freed_alone": 47
-              },
-              {
-                "cause": "instance variable read before any write the checker follows",
-                "untyped": 31,
-                "freed_alone": 30
-              },
-              {
-                "cause": "value lost after a call to a typed method",
-                "untyped": 30,
-                "freed_alone": 28
-              },
-              {
-                "cause": "method a symbol names, which something may call",
-                "untyped": 22,
-                "freed_alone": 22
-              },
-              {
-                "cause": "instance variable written outside an instance method",
-                "untyped": 16,
-                "freed_alone": 16
-              },
-              {
-                "cause": "attribute writer that may store other values",
-                "untyped": 6,
-                "freed_alone": 6
-              },
-              {
-                "cause": "def the checker does not read (define_method, unread file)",
-                "untyped": 6,
-                "freed_alone": 5
-              },
-              {
-                "cause": "instance_variable_set on an object the checker does not follow",
-                "untyped": 4,
-                "freed_alone": 4
-              },
-              {
-                "cause": "instance variable a module writes",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "render outside an action",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "action that can end before it writes the variable",
-                "untyped": 1,
-                "freed_alone": 1
-              },
-              {
-                "cause": "render sigfactory cannot read",
-                "untyped": 1,
-                "freed_alone": 1
-              }
-            ]
-          },
-          "refusals": {
-            "refused": 457,
-            "by_group": {
-              "no_type": 279,
-              "unchecked": 144,
-              "interface": 2,
-              "fixed": 19,
-              "other": 13
-            },
-            "freed_if_one_kind_went_away": {
-              "unread file": 86,
-              "no type": 76,
-              "other": 17,
-              "literal name": 9,
-              "gem hook": 4,
-              "interface": 2
-            }
-          },
-          "read": {
-            "ruby_files": 534,
-            "templates": null,
-            "templates_compiled": null,
-            "routes_compiled": null,
-            "reasons": {
-              "templates": "only the templates mode of a compare run compiles the templates",
-              "templates_compiled": "only the templates mode of a compare run compiles the templates",
-              "routes_compiled": "the checker does not read routes compiled yet"
-            },
-            "ruby_files_read": 148
-          },
-          "trust": {
-            "shipped_contracts": 565,
-            "shipped_contracts_by_gem": {
-              "actioncable": 1,
-              "actionmailbox": 2,
-              "actionmailer": 8,
-              "actionpack": 65,
-              "actiontext": 12,
-              "actionview": 27,
-              "activejob": 5,
-              "activemodel": 4,
-              "activerecord": 219,
-              "activerecord-typedstore": 4,
-              "activestorage": 7,
-              "activesupport": 110,
-              "devise": 4,
-              "factory_bot": 29,
-              "git_hub_bub": 9,
-              "graphql": 1,
-              "jbuilder": 6,
-              "mocha": 1,
-              "parslet": 1,
-              "platform_agent": 1,
-              "rack": 8,
-              "rails-html-sanitizer": 2,
-              "railties": 17,
-              "rspec-core": 1,
-              "rspec-expectations": 4,
-              "rspec-rails": 5,
-              "surfguard": 4,
-              "svg-graph": 2,
-              "turbo-rails": 5,
-              "yard": 1
-            },
-            "contracts": 174,
-            "lean_models": 324,
-            "lean_theorems": 1275,
-            "lean_theorems_by_part": {
-              "contracts/gems/actioncable": 6,
-              "contracts/gems/actionmailbox": 5,
-              "contracts/gems/actionmailer": 19,
-              "contracts/gems/actionpack": 150,
-              "contracts/gems/actionpack-page_caching": 1,
-              "contracts/gems/actiontext": 12,
-              "contracts/gems/actionview": 28,
-              "contracts/gems/activejob": 11,
-              "contracts/gems/activemodel": 26,
-              "contracts/gems/activerecord": 203,
-              "contracts/gems/activerecord-typedstore": 3,
-              "contracts/gems/activestorage": 18,
-              "contracts/gems/activesupport": 70,
-              "contracts/gems/capybara": 10,
-              "contracts/gems/devise": 12,
-              "contracts/gems/factory_bot": 10,
-              "contracts/gems/git_hub_bub": 7,
-              "contracts/gems/globalid": 8,
-              "contracts/gems/graphql": 4,
-              "contracts/gems/jbuilder": 5,
-              "contracts/gems/minitest": 2,
-              "contracts/gems/mocha": 3,
-              "contracts/gems/parslet": 4,
-              "contracts/gems/platform_agent": 3,
-              "contracts/gems/rack": 4,
-              "contracts/gems/rails-html-sanitizer": 2,
-              "contracts/gems/railties": 27,
-              "contracts/gems/rspec-core": 5,
-              "contracts/gems/rspec-expectations": 9,
-              "contracts/gems/rspec-rails": 4,
-              "contracts/gems/rubocop": 1,
-              "contracts/gems/securerandom": 6,
-              "contracts/gems/solid_queue": 1,
-              "contracts/gems/surfguard": 4,
-              "contracts/gems/svg-graph": 3,
-              "contracts/gems/turbo-rails": 13,
-              "contracts/gems/yard": 3,
-              "contracts/shapes": 14,
-              "contracts/shared": 12,
-              "lean": 547
-            },
-            "lean_sorry": 2,
-            "lean_axioms": 0,
-            "premises": {
-              "marker": 69,
-              "unclaimed": 0,
-              "undeclared": 0,
-              "unobserved": 0
-            }
-          },
-          "speed": {
-            "rbs_cold_seconds": null,
-            "rbs_warm_seconds": null,
-            "check_seconds": null,
-            "stage_seconds": 2137.2,
-            "job_seconds": 8801,
-            "reasons": {
-              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
-              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
-              "check_seconds": "the run does not time sigfactory's own commands yet"
-            }
-          },
-          "health": {
-            "run": 0,
-            "gem": 0,
-            "renamable": 0
-          },
-          "verified_rbs": {
-            "status": "checked",
-            "verified": 9909,
-            "contracts": 9909,
-            "generated": 48258,
-            "registry": 0,
-            "interface": 0,
-            "withdrawn": 17
-          }
-        }
-      },
-      "writebook": {
-        "target_commit": "45422f2d243e364d9ec69baae28eafca5f330164",
-        "status": 0,
-        "stage": "with_candidates",
-        "errors": 275,
-        "untyped_calls": 2666,
-        "gem": {
-          "status": 0,
-          "check_lines": 16,
-          "untyped_calls": 882,
-          "own_results": {
-            "methods": 540,
-            "methods_typed": 301,
-            "ivars": 60,
-            "ivars_typed": 13,
-            "untyped_calls": 785,
-            "check_lines": 32
-          }
-        },
-        "renamable": {
-          "status": 0,
-          "asked": 542,
-          "renamable": 207,
-          "renamable_with_other_assumptions": 83,
-          "renamable_on_gems": 0,
-          "fixed_names": 72,
-          "free_renamable": 290,
-          "template_lines": 0
-        },
-        "renamable_tests": {
-          "status": 0,
-          "asked": 542,
-          "renamable_on_gems": 0,
-          "fixed_names": 73,
-          "free_renamable": 377
-        },
-        "kpi": {
-          "version": 1,
-          "rename": {
-            "methods": 542,
-            "fixed_names": 72,
-            "renamable": 290,
-            "free_renamable": 290,
-            "share_of_all": 0.5351,
-            "share_of_free": 0.617,
-            "goal_share_of_free": 0.9
-          },
-          "check": {
-            "lines": 39,
-            "places": 47,
-            "real": 14,
-            "false": 15,
-            "unsure": 7,
-            "asks": 2,
-            "ungraded": 9,
-            "switches_off": 16,
-            "types_from_bodies": 32
-          },
-          "check_tests": {
-            "lines": 10,
-            "places": 10,
-            "real": 0,
-            "false": 1,
-            "unsure": 1,
-            "asks": 8,
-            "ungraded": 0
-          },
-          "everything_on": {
-            "methods": 542,
-            "fixed_names": 73,
-            "renamable": 377,
-            "free_renamable": 377,
-            "share_of_all": 0.6956,
-            "share_of_free": 0.8038,
-            "goal_share_of_free": 0.9,
-            "switches": [
-              "infer_types",
-              "check_templates",
-              "check_tests",
-              "check_db"
-            ],
-            "check_real": 14,
-            "check_false": 16,
-            "check_unsure": 8,
-            "check_asks": 10,
-            "check_lines": 49,
-            "check_places": 57,
-            "check_ungraded": 9,
-            "seconds": 173.0,
-            "reasons": {}
-          },
-          "hand_written": {
-            "signature_lines": 0,
-            "methods_typed": 301
-          },
-          "types": {
-            "methods": 540,
-            "methods_typed": 301,
-            "ivars": 60,
-            "ivars_typed": 13,
-            "untyped_calls": 785
-          },
-          "gamma": {
-            "methods_typed": 997,
-            "unconditional": 209,
-            "conditional": 788,
-            "hypotheses": 179,
-            "typed_only_withdrawn": 0
-          },
-          "slots": {
-            "total": 1674,
-            "typed": 1172,
-            "interface": 63,
-            "void": 84,
-            "by_kind": {
-              "results": {
-                "total": 1156,
-                "typed": 979,
-                "interface": 0,
-                "void": 84
-              },
-              "parameters": {
-                "total": 382,
-                "typed": 120,
-                "interface": 63
-              },
-              "ivars": {
-                "total": 136,
-                "typed": 73,
-                "interface": 0
-              }
-            },
-            "gamma": {
-              "unconditional": 191,
-              "conditional": 788
-            },
-            "causes": [
-              {
-                "cause": "other",
-                "untyped": 144,
-                "freed_alone": 144
-              },
-              {
-                "cause": "argument the checker typed untyped at a call",
-                "untyped": 143,
-                "freed_alone": 143
-              },
-              {
-                "cause": "library method with no type",
-                "untyped": 130,
-                "freed_alone": 130
-              },
-              {
-                "cause": "value lost after a call to a typed method",
-                "untyped": 15,
-                "freed_alone": 15
-              },
-              {
-                "cause": "body value the checker typed untyped",
-                "untyped": 13,
-                "freed_alone": 13
-              },
-              {
-                "cause": "mutable array the checker widens",
-                "untyped": 13,
-                "freed_alone": 13
-              },
-              {
-                "cause": "instance variable read before any write the checker follows",
-                "untyped": 12,
-                "freed_alone": 12
-              },
-              {
-                "cause": "def the checker does not read (define_method, unread file)",
-                "untyped": 9,
-                "freed_alone": 9
-              },
-              {
-                "cause": "value written that the checker typed untyped",
-                "untyped": 7,
-                "freed_alone": 7
-              },
-              {
-                "cause": "method a symbol names, which something may call",
-                "untyped": 4,
-                "freed_alone": 4
-              },
-              {
-                "cause": "action that can end before it writes the variable",
-                "untyped": 3,
-                "freed_alone": 3
-              },
-              {
-                "cause": "class a library may build",
-                "untyped": 3,
-                "freed_alone": 3
-              },
-              {
-                "cause": "instance variable written outside an instance method",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "instance_variable_set on an object the checker does not follow",
-                "untyped": 2,
-                "freed_alone": 2
-              },
-              {
-                "cause": "instance variable a template writes too",
-                "untyped": 1,
-                "freed_alone": 1
-              },
-              {
-                "cause": "override that has no type",
-                "untyped": 1,
-                "freed_alone": 1
-              }
-            ]
-          },
-          "refusals": {
-            "refused": 252,
-            "by_group": {
-              "no_type": 174,
-              "unchecked": 66,
-              "interface": 3,
-              "fixed": 5,
-              "other": 4
-            },
-            "freed_if_one_kind_went_away": {
-              "unread file": 52,
-              "no type": 38,
-              "gem hook": 5,
-              "interface": 3,
-              "literal name": 2,
-              "other": 1
-            }
-          },
-          "read": {
-            "ruby_files": 248,
-            "templates": null,
-            "templates_compiled": null,
-            "routes_compiled": null,
-            "reasons": {
-              "templates": "only the templates mode of a compare run compiles the templates",
-              "templates_compiled": "only the templates mode of a compare run compiles the templates",
-              "routes_compiled": "the checker does not read routes compiled yet"
-            },
-            "ruby_files_read": 117
-          },
-          "trust": {
-            "shipped_contracts": 565,
-            "shipped_contracts_by_gem": {
-              "actioncable": 1,
-              "actionmailbox": 2,
-              "actionmailer": 8,
-              "actionpack": 65,
-              "actiontext": 12,
-              "actionview": 27,
-              "activejob": 5,
-              "activemodel": 4,
-              "activerecord": 219,
-              "activerecord-typedstore": 4,
-              "activestorage": 7,
-              "activesupport": 110,
-              "devise": 4,
-              "factory_bot": 29,
-              "git_hub_bub": 9,
-              "graphql": 1,
-              "jbuilder": 6,
-              "mocha": 1,
-              "parslet": 1,
-              "platform_agent": 1,
-              "rack": 8,
-              "rails-html-sanitizer": 2,
-              "railties": 17,
-              "rspec-core": 1,
-              "rspec-expectations": 4,
-              "rspec-rails": 5,
-              "surfguard": 4,
-              "svg-graph": 2,
-              "turbo-rails": 5,
-              "yard": 1
-            },
-            "contracts": 174,
-            "lean_models": 324,
-            "lean_theorems": 1275,
-            "lean_theorems_by_part": {
-              "contracts/gems/actioncable": 6,
-              "contracts/gems/actionmailbox": 5,
-              "contracts/gems/actionmailer": 19,
-              "contracts/gems/actionpack": 150,
-              "contracts/gems/actionpack-page_caching": 1,
-              "contracts/gems/actiontext": 12,
-              "contracts/gems/actionview": 28,
-              "contracts/gems/activejob": 11,
-              "contracts/gems/activemodel": 26,
-              "contracts/gems/activerecord": 203,
-              "contracts/gems/activerecord-typedstore": 3,
-              "contracts/gems/activestorage": 18,
-              "contracts/gems/activesupport": 70,
-              "contracts/gems/capybara": 10,
-              "contracts/gems/devise": 12,
-              "contracts/gems/factory_bot": 10,
-              "contracts/gems/git_hub_bub": 7,
-              "contracts/gems/globalid": 8,
-              "contracts/gems/graphql": 4,
-              "contracts/gems/jbuilder": 5,
-              "contracts/gems/minitest": 2,
-              "contracts/gems/mocha": 3,
-              "contracts/gems/parslet": 4,
-              "contracts/gems/platform_agent": 3,
-              "contracts/gems/rack": 4,
-              "contracts/gems/rails-html-sanitizer": 2,
-              "contracts/gems/railties": 27,
-              "contracts/gems/rspec-core": 5,
-              "contracts/gems/rspec-expectations": 9,
-              "contracts/gems/rspec-rails": 4,
-              "contracts/gems/rubocop": 1,
-              "contracts/gems/securerandom": 6,
-              "contracts/gems/solid_queue": 1,
-              "contracts/gems/surfguard": 4,
-              "contracts/gems/svg-graph": 3,
-              "contracts/gems/turbo-rails": 13,
-              "contracts/gems/yard": 3,
-              "contracts/shapes": 14,
-              "contracts/shared": 12,
-              "lean": 547
-            },
-            "lean_sorry": 2,
-            "lean_axioms": 0,
-            "premises": {
-              "marker": 69,
-              "unclaimed": 0,
-              "undeclared": 0,
-              "unobserved": 0
-            }
-          },
-          "speed": {
-            "rbs_cold_seconds": null,
-            "rbs_warm_seconds": null,
-            "check_seconds": null,
-            "stage_seconds": 2358.5,
-            "job_seconds": 3687,
-            "reasons": {
-              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
-              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
-              "check_seconds": "the run does not time sigfactory's own commands yet"
-            }
-          },
-          "health": {
-            "run": 0,
-            "gem": 0,
-            "renamable": 0
-          },
-          "verified_rbs": {
-            "status": "checked",
-            "verified": 4001,
-            "contracts": 4001,
-            "generated": 26106,
-            "registry": 0,
-            "interface": 0,
-            "withdrawn": 3
           }
         }
       }
