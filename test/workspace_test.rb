@@ -310,6 +310,10 @@ class WorkspaceTest < Minitest::Test
       [
         "class Pathname; def self.new(*) = 1; end",
         "module ActiveSupport::Testing; Pathname = String; end",
+        ':stub_const.to_proc.call(test, Object, :"Path\x6eame", Fake) { test.file_fixture("receipt.txt") }',
+        ':stub_const.to_proc[test, Object, :"Path\u006eame", Fake] { test.file_fixture("receipt.txt") }',
+        'Object.const_get(:"TraceP\x6fint").new(:line) { |t| t.binding.local_variable_set(:path, 42) }.enable',
+        'class Host < ActiveSupport::TestCase; define_method(:"ra\x69se") { 42 }; end',
         "TracePoint.new(:line) { |t| t.binding.local_variable_set(:path, 42) if t.method_id == :file_fixture }.enable",
         "set_trace_func proc { |_, _, _, id, b| b.local_variable_set(:path, 42) if id == :file_fixture }",
         "class Host < ActiveSupport::TestCase; undef raise; def method_missing(*) = 42; end",

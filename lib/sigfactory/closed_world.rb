@@ -1295,7 +1295,8 @@ module Sigfactory
     def self.spelled(texts, name, held: Set.new)
       inside, last = ["", *name.split("::")].last(2)
       texts.sort.each do |path, text|
-        next unless last && text.include?(last)
+        # A string or symbol can spell the name with escaped bytes.
+        next unless last && (text.include?(last) || text.include?("\\"))
 
         root = Trees.of(text).value
         given = delegated(root.statements, held)

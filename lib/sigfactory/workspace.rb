@@ -2148,7 +2148,10 @@ module Sigfactory
       if typed.any? { _1.method_name == "ActiveSupport::TestCase#file_fixture" }
         # The reader returns a local after calling exist?. A tracer can
         # replace it between the check and the return.
-        trace = sources.sort.find { |_, text| BindingUses.traces?(text) || text.match?(Redefined::TRACES) }
+        trace = sources.sort.find do |_, text|
+          BindingUses.traces?(text) || text.match?(Redefined::TRACES) ||
+            (text.include?("\\") && Outline.literals([Trees.of(text).value]).any? { BindingUses.traces?(_1) || _1.b.match?(Redefined::TRACES) })
+        end
         if (writer = facts.binding_writer || trace&.first)
           found["ActiveSupport::TestCase#file_fixture"] ||= writer
         end

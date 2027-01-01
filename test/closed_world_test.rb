@@ -331,6 +331,9 @@ end
   def test_a_name_that_a_class_hands_on_is_no_later_body
     spelled = ->(text) { Sigfactory::ClosedWorld.spelled({ "app/a.rb" => text }, "tag", held: Set["Card", "Shop::Card"]) }
     {
+      'object.send(:"t\x61g")' => "app/a.rb:1",
+      'object.send("Shop::t\u0061g")' => "app/a.rb:1",
+      'object.send(:"t\x61gs")' => nil,
       "class Card\n  delegate :tag, :link_to, to: :context\nend" => nil,
       "class Shop::Card\n  delegate :tag, to: :context, allow_nil: true\nend" => nil,
       "module Shop\n  class Card\n    delegate :tag, to: :context\n  end\nend" => nil,
