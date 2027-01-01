@@ -6043,7 +6043,7 @@ module Sigfactory
     def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
       previous = project.signed
       begin
-        project.signing(nullable_interfaces(previous, facts, declared))
+        project.signing(nullable_interfaces(previous, facts, declared, project))
         # What the texts are written out as stands on the same definitions.
         Redefined.from_bodies do
           writing_out(project, facts) do
@@ -6058,26 +6058,33 @@ module Sigfactory
     # Nil can satisfy a structural interface. Without an explicit nil the
     # checker discards a reachable branch such as "when nil" in the body.
     # Read these parameters as optional only while inferring results.
-    #: (Hash[String, String], Facts, Declarations) -> Hash[String, String]
-    def nullable_interfaces(previous, facts, declared)
+    #: (Hash[String, String], Facts, Declarations, Project) -> Hash[String, String]
+    def nullable_interfaces(previous, facts, declared, project)
       texts = Declarations.app_files(@root).to_h { |path| [path, previous.fetch(path) { code_text(path) }] }
       return previous unless texts.each_value.any? { _1.match?(/\binterface\s/) } || declared.held_interfaces.any?
 
       claims = HandLines.claims(texts)
       interfaces = claims.select { _1.parameter == "interface member" && _1.kind == "relation" }
                          .group_by(&:owner).transform_values { _1.map(&:name) }
-      declared.held_interfaces.each { |names, name| interfaces["Sigfactory::#{name}"] = names }
+      arguments = claims.select { _1.kind == "argument" && _1.type.match?(/\A(?:::)?(?:[A-Z]\w*::)*_[A-Z]\w*\z/) }
+      return previous if arguments.empty?
+
+      used = arguments.to_set { _1.type.split("::").last }
+      compatible = project.nil_interfaces(interfaces.keys.select { used.include?(_1.split("::").last) }, texts.keys)
+      declared.held_interfaces.each do |names, name|
+        key = "Sigfactory::#{name}"
+        interfaces[key] = names
+        compatible << key
+      end
       answered = nil_answers(facts, declared, interfaces.values.flatten.uniq)
       changes = previous.dup
-      claims.select { _1.kind == "argument" }.group_by(&:path).each do |path, entries|
+      arguments.group_by(&:path).each do |path, entries|
         lines = texts.fetch(path).lines
         entries.uniq { [_1.line, _1.column] }.sort_by { [_1.line, _1.column] }.reverse_each do |entry|
-          next unless entry.type.match?(/\A(?:::)?(?:[A-Z]\w*::)*_[A-Z]\w*\z/)
-
           parts = entry.type.start_with?("::") ? [] : entry.owner.split("::") #: Array[String]
           name = entry.type.delete_prefix("::")
           key = parts.length.downto(0).map { |n| [*parts.take(n), name].join("::") }.find { interfaces.key?(_1) }
-          next unless key && interfaces.fetch(key).all? { answered.include?(_1) }
+          next unless key && compatible.include?(key) && interfaces.fetch(key).all? { answered.include?(_1) }
 
           line = lines.fetch(entry.line - 1)
           next unless line[entry.column, entry.type.size] == entry.type

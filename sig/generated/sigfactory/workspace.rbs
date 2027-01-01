@@ -2554,8 +2554,8 @@ module Sigfactory
     # Nil can satisfy a structural interface. Without an explicit nil the
     # checker discards a reachable branch such as "when nil" in the body.
     # Read these parameters as optional only while inferring results.
-    # : (Hash[String, String], Facts, Declarations) -> Hash[String, String]
-    def nullable_interfaces: (Hash[String, String], Facts, Declarations) -> Hash[String, String]
+    # : (Hash[String, String], Facts, Declarations, Project) -> Hash[String, String]
+    def nullable_interfaces: (Hash[String, String], Facts, Declarations, Project) -> Hash[String, String]
 
     # The writes with each one in a block that Rails runs on the test told as
     # that of an instance method (BlockSelf.test_writes), where the checker

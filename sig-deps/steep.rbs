@@ -25,6 +25,11 @@ module Steep
       def each_path_in_patterns: (untyped pattern) -> Enumerator[Pathname, void]
     end
 
+    class SignatureService
+      def self.load_from: (RBS::EnvironmentLoader, implicitly_returns_nil: bool) -> SignatureService
+      def current_subtyping: () -> untyped
+    end
+
     class TypeCheckService
       def self.type_check: (source: untyped, subtyping: untyped, constant_resolver: untyped, cursor: Integer?) -> untyped
       def initialize: (project: Project) -> void

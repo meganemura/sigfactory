@@ -2091,6 +2091,32 @@ module Sigfactory
 
     public
 
+    # A name alone does not say that nil takes the declared arguments or
+    # gives the declared result. Widening an incompatible interface could
+    # select a different overload at a call of the method.
+    #: (Array[String], Array[String]) -> Set[String]
+    def nil_interfaces(names, paths)
+      return Set.new if names.empty?
+
+      loaders = libraries(paths.first || "sig/x.rbs")
+      return Set.new if loaders.empty?
+
+      fitting = names.to_set
+      loaders.each do |loader|
+        paths.each { loader.add(path: Pathname(@root).join(_1)) }
+        check = Steep::Services::SignatureService.load_from(loader, implicitly_returns_nil: false).current_subtyping
+        return Set.new unless check
+
+        fitting.keep_if do |name|
+          type = RBS::Parser.parse_type("::#{name}", require_eof: true)
+          type && fits_parameter?("nil", type, check, true)
+        end
+      end
+      fitting
+    rescue RBS::BaseError
+      Set.new
+    end
+
     # What keeps the libraries' signatures from loading together, as a
     # sentence, or nil. It loads them as Steep does, which takes seconds, so
     # it is asked only once a checker has failed.

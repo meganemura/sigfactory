@@ -1174,6 +1174,12 @@ module Sigfactory
 
     public
 
+    # A name alone does not say that nil takes the declared arguments or
+    # gives the declared result. Widening an incompatible interface could
+    # select a different overload at a call of the method.
+    # : (Array[String], Array[String]) -> Set[String]
+    def nil_interfaces: (Array[String], Array[String]) -> Set[String]
+
     # What keeps the libraries' signatures from loading together, as a
     # sentence, or nil. It loads them as Steep does, which takes seconds, so
     # it is asked only once a checker has failed.

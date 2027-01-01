@@ -8,6 +8,8 @@ class WorkspaceTest < Minitest::Test
   def test_nil_in_an_interface_is_explicit_only_in_the_read_for_inference
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)
+      File.write(File.join(dir, "Steepfile"), "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      project = Sigfactory::Project.new(dir)
       path = "sig/box.rbs"
       signature = <<~RBS
         interface _BoxToInteger
@@ -23,11 +25,11 @@ class WorkspaceTest < Minitest::Test
       FileUtils.mkdir_p(File.join(dir, "sig"))
       File.write(File.join(dir, path), signature)
       previous = { "sig/other.rbs" => "class Other\nend\n" }.freeze
-      changed = workspace.nullable_interfaces(previous, Shop.facts, Shop.declarations)
+      changed = workspace.nullable_interfaces(previous, Shop.facts, Shop.declarations, project)
       expected = signature.sub("_BoxToInteger a, _BoxToInteger b", "_BoxToInteger? a, _BoxToInteger? b")
       assert_equal previous.merge(path => expected), changed
       assert_equal signature, File.read(File.join(dir, path))
-      assert_equal changed, workspace.nullable_interfaces(changed, Shop.facts, Shop.declarations)
+      assert_equal changed, workspace.nullable_interfaces(changed, Shop.facts, Shop.declarations, project)
     end
   end
 
