@@ -117,6 +117,7 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @kept: Set[[Integer, Integer]]
     # @rbs @exposed: ^() -> bool
     # @rbs @defines: ^(String) -> bool
     # @rbs @newer: Array[Array[Edit]]
@@ -145,6 +146,7 @@ module Sigfactory
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
     #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?exposed: ^() -> bool) -> void
     def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, exposed: -> { true })
+      @kept = Set.new
       @exposed = exposed
       @text = text
       @defines = defines
@@ -218,7 +220,7 @@ module Sigfactory
       scopes = (lines - behind).map { scope_of(@program, _1) }
       gone.reject do |row|
         scope = scope_of(@program, row.line)
-        behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
+        (row.id == "Ruby::NoMethod" && @kept.include?([row.line, row.column])) || behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
     end
 
@@ -264,11 +266,10 @@ module Sigfactory
     def edits(reached, more)
       found = more.map { placed(_1) } #: Array[Edit]
       unpacking = @text.include?("unpack1") && !@defines.call("+@") && !@defines.call("singleton_method_added")
-      integers = Set.new #: Set[Prism::CallNode]
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
-        integers.merge(integer_unpackings(node)) if unpacking && node.is_a?(Prism::StatementsNode)
+        keep_integer_calls(node) if unpacking && node.is_a?(Prism::StatementsNode)
         SavedRecords.edits(node, @saved, @rewriting) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
 
@@ -287,7 +288,6 @@ module Sigfactory
         next unless OWN.key?(node.name)
 
         text = shape(node) or next
-        text = "bytesize" if integers.include?(node)
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
@@ -360,13 +360,11 @@ module Sigfactory
       text == LISTS.first ? "each_line" : "#{text}.each"
     end
 
-    # A singleton def on a local and the next statement share its binding.
-    # Follow only the receiver chain, so no other expression can reassign
-    # the local before the call. A method returning an integer literal
-    # takes precedence over the format of String#unpack1.
-    #: (Prism::StatementsNode) -> Array[Prism::CallNode]
-    def integer_unpackings(statements)
-      found = [] #: Array[Prism::CallNode]
+    # Keep just the missing method on the integer. Replacing unpack1 with
+    # an integer in the temporary text can introduce a refusal on another
+    # line and keep unrelated refusals throughout the enclosing method.
+    #: (Prism::StatementsNode) -> void
+    def keep_integer_calls(statements)
       statements.body.each_cons(3) do |write, definition, use|
         # A module prepended to an existing object's singleton class
         # would answer ahead of the def.
@@ -390,23 +388,23 @@ module Sigfactory
         end
         next unless body.body.one? && body.body.first.is_a?(Prism::IntegerNode)
 
-        while use.is_a?(Prism::CallNode)
-          receiver = use.receiver
-          if use.name == :unpack1 && receiver.is_a?(Prism::LocalVariableReadNode) &&
-              receiver.name == local.name && receiver.depth == local.depth
-            # A callback can change even a local between two statements.
-            scope = scope_of(@program, write.location.start_line)
-            break unless local.depth.zero? && nodes(scope).one? { FilteredLists.gives?(_1, local.name) }
-            break if @exposed.call
+        next unless use.is_a?(Prism::CallNode) && (message = use.message_loc)
+        next if Integer.public_method_defined?(use.name) || @defines.call(use.name.to_s)
 
-            found << use
-          end
-          break unless receiver.is_a?(Prism::CallNode)
+        call = use.receiver
+        next unless call.is_a?(Prism::CallNode) && call.name == :unpack1
+        next unless shape(call) == "to_s"
 
-          use = receiver
-        end
+        receiver = call.receiver
+        next unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == local.name && receiver.depth == local.depth
+
+        # A callback can change even a local between two statements.
+        scope = scope_of(@program, write.location.start_line)
+        next unless local.depth.zero? && nodes(scope).one? { FilteredLists.gives?(_1, local.name) }
+        next if @exposed.call
+
+        @kept << [message.start_line, message.start_character_column]
       end
-      found
     end
 
     # @rbs call: Prism::CallNode

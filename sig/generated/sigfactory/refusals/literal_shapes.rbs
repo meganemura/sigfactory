@@ -113,6 +113,8 @@ module Sigfactory
 
     @exposed: ^() -> bool
 
+    @kept: Set[[ Integer, Integer ]]
+
     @edits: Array[Edit]
 
     @program: Prism::Node
@@ -209,12 +211,11 @@ module Sigfactory
     # : (Prism::CallNode) -> String?
     def shape: (Prism::CallNode) -> String?
 
-    # A singleton def on a local and the next statement share its binding.
-    # Follow only the receiver chain, so no other expression can reassign
-    # the local before the call. A method returning an integer literal
-    # takes precedence over the format of String#unpack1.
-    # : (Prism::StatementsNode) -> Array[Prism::CallNode]
-    def integer_unpackings: (Prism::StatementsNode) -> Array[Prism::CallNode]
+    # Keep just the missing method on the integer. Replacing unpack1 with
+    # an integer in the temporary text can introduce a refusal on another
+    # line and keep unrelated refusals throughout the enclosing method.
+    # : (Prism::StatementsNode) -> void
+    def keep_integer_calls: (Prism::StatementsNode) -> void
 
     # @rbs call: Prism::CallNode
     # @rbs format: String

@@ -92,6 +92,14 @@ class LiteralShapesTest < Minitest::Test
     early.unpack1("m").even?
   RUBY
 
+  OTHER_LINE = <<~'RUBY'
+    "YQ==".unpack1("m").upcase
+    s = +"YQ=="
+    def s.unpack1(format, offset: 0) = 42
+    s.unpack1("m").succ
+      .then { |x| x.upcase if x.respond_to?(:upcase) }
+  RUBY
+
   NEIGHBORS = <<~'RUBY'
     require "csv"
     class Reader
@@ -172,11 +180,13 @@ class LiteralShapesTest < Minitest::Test
       root = File.realpath(dir)
       { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
         "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/other.rb" => OTHER_LINE,
         "lib/indirect.rb" => INDIRECT, "lib/bad.rb" => LOCAL, "lib/good.rb" => NEIGHBORS }.each { |path, text| Probe.write(root, path, text) }
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       out = Shop.sigfactory(root, "check", "--no-baseline")[1]
       assert_empty out.lines.grep(%r{\Alib/good\.rb:}).reject { _1.include?("Method `::Unused#unpack1` is not declared in RBS") }, out
+      refute_includes out, "lib/other.rb:", out
       assert_includes out, "lib/bad.rb:3:", out
       assert_includes out, "lib/indirect.rb:4:", out
       assert_includes out, "lib/indirect.rb:7:", out
