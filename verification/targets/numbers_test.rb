@@ -133,7 +133,7 @@ class NumbersTest < Minitest::Test
         File.write("#{dir}/#{folder}/verdicts.jsonl", 10.times.map { |i| JSON.generate(["Parcel#wrap_#{i}", i < 6, []]) }.join("\n"))
       end
       File.write("#{dir}/renamable/tests/status", "0\n")
-      File.write("#{dir}/renamable/tests/summary.json", JSON.generate("asked" => 10, "fixed_names" => 4, "free_renamable" => 5))
+      File.write("#{dir}/renamable/tests/summary.json", JSON.generate("asked" => 10, "fixed_names" => 4, "free_renamable" => 5, "free_renamable_without_assumptions" => 0, "free_renamable_with_runtime_names" => 4))
       output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
       document = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, renamable: { folder: "#{dir}/renamable", status: 0 })
       assert_equal 0, document["renamable"]["status"]
@@ -142,9 +142,13 @@ class NumbersTest < Minitest::Test
       KeepRuns.keep("#{dir}/kept", "2026-12-15T0300Z-abcdef0", [document])
       assert_includes File.read("#{dir}/kept/README.md"), "| 1 errors, 12 untyped; renamable 6/10 |"
       refute JSON.parse(File.read("#{dir}/kept/index.json")).first["targets"]["parcels"]["renamable"].key?("refused_by_reason")
-      document["renamable"].merge!("fixed_names" => 3, "free_renamable" => 5, "template_lines" => 8)
+      document["renamable"].merge!("fixed_names" => 3, "free_renamable" => 5, "template_lines" => 8, "free_renamable_without_assumptions" => 3, "free_renamable_with_runtime_names" => 1)
       document["comparison"] = { "templates" => document["renamable"].merge("template_lines" => 7, "checked_templates" => 4, "compiled_templates" => 5) }
       KeepRuns.keep("#{dir}/kept", "2026-12-15T0400Z-abcdef1", [document])
+      saved = JSON.parse(File.read("#{dir}/kept/index.json")).first.fetch("targets").fetch("parcels")
+      keys = %w[free_renamable_without_assumptions free_renamable_with_runtime_names]
+      assert_equal [3, 1], saved.fetch("renamable").values_at(*keys)
+      assert_equal [0, 4], saved.fetch("renamable_tests").values_at(*keys)
       assert_includes File.read("#{dir}/kept/README.md"), "renamable 6/10; free names 5/7; template refusals 8; free with tests 5/6; with templates 6/10, template refusals 7, checked 4/5"
       File.write("#{dir}/renamable/tests/status", "2\n")
       failed = Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, renamable: { folder: "#{dir}/renamable", status: 0 })
