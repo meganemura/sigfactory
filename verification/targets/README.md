@@ -245,6 +245,7 @@ Read `renamable_tests` and the table's `free with tests` beside the usual free s
 The second clone takes the full check's signatures. Scarp reads the Steepfile from `sigfactory checked --frozen`, so an ordinary test file joins the same target as in the check. A file the checker skipped still counts as unread. An unresolved call in a file it read still blocks the rename.
 
 Only the rename with tests adds `sig/rename_modules.rbs` to the search copy when needed. A script read for inference can declare a top-level module and pass it by name to `prepend` in the same file. When the full check omits that module, the rename can still read its generated declaration. This neither proves that the prepend ran nor resolves dynamic changes to a method. The original signatures stay unchanged.
+The same copy includes an omitted top-level class without an explicit superclass when an extensionless Ruby command under `bin/` or `script/` declares it and then calls it directly by name.
 
 Every setting also hands tydy the noted texts: the Ruby files with the notes the gem adds for its own checker (`@type self` and the like), which `sigfactory checked` writes (and `sigfactory templates` in the templates setting), with the checker's calls over them. tydy reads those calls in place of the plain files' calls, so a call that only a note resolves is decided as the gem's check decides it. `noted_files` counts them. A bare setting writes them with no shipped contracts, as its signatures are written.
 

@@ -26,14 +26,33 @@ module RenameModules
     defined & used
   end
 
-  def self.additional(names, files, existing)
+  # A command can declare a class and call it at top level. Only consider
+  # a simple constant receiver after its own direct class statement.
+  def self.called_classes(text)
+    parsed = Prism.parse(text)
+    return [] unless parsed.success?
+
+    classes = []
+    used = []
+    parsed.value.statements.body.each do |node|
+      if node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode) && !node.superclass
+        classes << node.name.to_s
+      elsif node.is_a?(Prism::CallNode) && node.receiver.is_a?(Prism::ConstantReadNode)
+        name = node.receiver.name.to_s
+        used << name if classes.include?(name)
+      end
+    end
+    used.uniq
+  end
+
+  def self.additional(names, files, existing, kind = RBS::AST::Declarations::Module)
     names.filter_map do |name|
       path = Sigfactory::Signatures.path_of(name)
       next if File.exist?(File.join(existing, path))
 
       body = files[path] or next
       rows = RBS::Parser.parse_signature(body).last
-      body if rows.one? && rows.first.is_a?(RBS::AST::Declarations::Module) && rows.first.name.to_s.delete_prefix("::") == name
+      body if rows.one? && rows.first.is_a?(kind) && rows.first.name.to_s.delete_prefix("::") == name
     end
   end
 
@@ -46,17 +65,22 @@ module RenameModules
     project = Sigfactory::Project.open(Dir.pwd)
     cli.send(:read_as, project, facts)
     scripts = project.only_read.select { _1.end_with?(".rake", ".rb") && !_1.start_with?("test/", "spec/") }
-    wanted = scripts.flat_map { names(File.read(_1)) }.uniq
+    commands = project.only_read.select { _1.start_with?("script/", "bin/") && File.extname(_1).empty? }
+    modules = scripts.flat_map { names(File.read(_1)) }.uniq
+    classes = commands.flat_map { called_classes(File.read(_1)) }.uniq
+    wanted = modules | classes
     return if wanted.empty?
 
     declared = cli.send(:declarations, project)
-    own = workspace.outlines(facts, project.checked_files - scripts).map(&:name)
+    own = workspace.outlines(facts, project.checked_files - scripts - commands).map(&:name)
     wanted.reject! { own.include?(_1) || facts.namespace(_1) || declared.declared?(_1) }
     return if wanted.empty?
 
     outlines = workspace.outlines(facts, project.checked_files)
     files = Sigfactory::Signatures.of(facts, declared, outlines, workspace.contracts)
-    bodies = additional(wanted, files, File.join(copy, "sig", "sigfactory"))
+    existing = File.join(copy, "sig", "sigfactory")
+    bodies = additional(wanted & modules, files, existing)
+    bodies.concat(additional(wanted & classes, files, existing, RBS::AST::Declarations::Class))
     return if bodies.empty?
 
     File.open(File.join(copy, "sig", "rename_modules.rbs"), "wx") { |out| out.write(bodies.join("\n")) }
