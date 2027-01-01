@@ -33,6 +33,9 @@ module Sigfactory
     # What takes an error of a missing method.
     BROAD: Array[String]
 
+    # A class of jobs or of mails.
+    APART: Regexp
+
     class Found < Data
       attr_reader path(): String
 
@@ -73,7 +76,8 @@ module Sigfactory
     def self.looked_at: (Hash[String, String], Set[String]) -> Set[String]?
 
     # Whether a text has a `rescue_from` of an error of a missing method, or
-    # a def that yields and rescues one, as an around_action does.
+    # a def that yields and rescues one, as an around_action does. What a
+    # job or a mailer does with its own errors reaches no action.
     # @rbs text: String
     # : (String) -> bool
     def self.takes?: (String) -> bool

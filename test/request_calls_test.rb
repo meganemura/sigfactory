@@ -34,6 +34,15 @@ class RequestCallsTest < Minitest::Test
     ["params[:q].strip", "return unless params[:page].is_a?(String)", "q.is_a?(String)", "params.expect(:page); params[:q]"].each { |text| assert_empty looked(text), text }
   end
 
+  def test_a_rescue_of_a_job_or_a_mailer_takes_nothing_from_an_action
+    ["class ApplicationJob < ActiveJob::Base\n  rescue_from(Exception) { |error| raise error }\nend",
+     "class ApplicationMailer < ActionMailer::Base\n  ActionMailer::MailDeliveryJob.rescue_from(Exception) { |error| raise error }\nend",
+     "class NoteJob < ApplicationJob\n  def watch\n    yield\n  rescue\n    nil\n  end\nend"].each { |text| assert_empty looked(text), text }
+    ["class NoteJob < ApplicationJob\n  ApplicationController.rescue_from(Exception) { |error| raise error }\nend",
+     "class Job < ApplicationController\n  rescue_from(Exception) { |error| raise error }\nend",
+     "class NoteJob < ApplicationJob\nend\nrescue_from(Exception) { |error| raise error }"].each { |text| assert_nil looked(text), text }
+  end
+
   def test_a_rescue_around_every_action_takes_them_all
     ["rescue_from NoMethodError, with: :bad", "rescue_from StandardError", "rescue_from ::Exception do\nend", "rescue_from(*ERRORS)",
      "def guard\n  yield\nrescue\n  head 400\nend", "def guard\n  yield\nrescue ActiveRecord::RecordNotFound, StandardError\n  head 400\nend"].each { |text| assert_nil looked(text), text }

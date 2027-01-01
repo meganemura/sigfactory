@@ -46,6 +46,9 @@ module Sigfactory
     # What takes an error of a missing method.
     BROAD = %w[NoMethodError NameError StandardError Exception].freeze #: Array[String]
 
+    # A class of jobs or of mails.
+    APART = /(?:Job|Mailer)\z|\A(?:::)?(?:ActiveJob|ActionMailer)::Base\z/ #: Regexp
+
     Found = Data.define(
       :path, #: String
       :line, #: Integer
@@ -114,11 +117,16 @@ module Sigfactory
     end
 
     # Whether a text has a `rescue_from` of an error of a missing method, or
-    # a def that yields and rescues one, as an around_action does.
+    # a def that yields and rescues one, as an around_action does. What a
+    # job or a mailer does with its own errors reaches no action.
     # @rbs text: String
     #: (String) -> bool
     def self.takes?(text)
-      Trees.nodes(Trees.parse(text).value).any? do |node|
+      tree = Trees.parse(text).value
+      apart = Trees.nodes(tree).select { _1.is_a?(Prism::ClassNode) && _1.superclass&.slice&.match?(APART) }.map { _1.location.start_offset..._1.location.end_offset }
+      Trees.nodes(tree).any? do |node|
+        next false if apart.any? { _1.cover?(node.location.start_offset) } && !(node.is_a?(Prism::CallNode) && node.receiver && !node.receiver&.slice&.match?(APART))
+
         case node
         when Prism::CallNode
           node.name == :rescue_from && (node.arguments&.arguments || []).any? { broad?(_1) || !(_1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) || _1.is_a?(Prism::KeywordHashNode)) }
