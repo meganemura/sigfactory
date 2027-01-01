@@ -24,6 +24,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Business Shop's locked pg binary requires Ruby below 3.5.
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "3.4.10"
+          working-directory: verification/business_shop
+      - name: Install Business Shop's bundle
+        working-directory: verification/business_shop
+        env:
+          BUNDLE_GEMFILE: Gemfile
+        run: |
+          bundle config set --local path "$HOME/business-shop-bundle"
+          bundle config set --local frozen true
+          bundle install
+          echo "BUSINESS_SHOP_BIN=$(dirname "$(command -v ruby)")" >> "$GITHUB_ENV"
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
           ruby-version: "4.1"
