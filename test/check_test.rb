@@ -12,6 +12,27 @@ class CheckTest < Minitest::Test
     end
   RBS
 
+  def test_a_counter_rejects_unknown_keywords_even_when_the_amount_is_optional
+    found = Probe.check(<<~RUBY, rbs: PROBE_RBS)
+      class Probe
+        def run(customer, order)
+          order.increment!(:total).total
+          order.decrement!(:total, touch: false).total
+          order.increment!(:total, touuch: true)
+          order.decrement!(:total, touuch: false)
+          order.increment!(:total, touch: true, extra: 1)
+          order.decrement!(:total, touch: true).total
+          opts = { touch: true }
+          order.increment!(:total, **opts).total
+          order.decrement!(:total, 2, **opts).total
+          order.increment!(:total, touch: false, **opts).total
+          order.decrement!(:total, touch: nil, **opts).total
+        end
+      end
+    RUBY
+    assert_equal [5, 6, 7, 8, 10, 11, 12, 13], found.map(&:line)
+  end
+
   def test_a_public_writer_does_not_take_the_blame_for_another_keyword
     found = Probe.check(<<~RUBY, rbs: PROBE_RBS)
       class Probe
