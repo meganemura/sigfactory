@@ -52,6 +52,11 @@ module Sigfactory
     # The name that every callback of the texts goes by.
     CALLBACKS = :"(callbacks)" #: Symbol
 
+    # A validation does not run the save callbacks. A save from a
+    # validation reaches those through the call, as any save does.
+    VALIDATIONS = :"(validations)" #: Symbol
+    CHECKS = %i[valid? invalid? validate validate!].freeze #: Array[Symbol]
+
     ANYTHING = "*" #: String
     HELD = "~" #: String
 
@@ -77,7 +82,8 @@ module Sigfactory
       @calls = calls
       @bodies = {}
       @owned = Set.new
-      @names = Set[CALLBACKS]
+      @names = Set[CALLBACKS, VALIDATIONS]
+      add(CALLBACKS, Body.new(writes: Set.new, reads: Set.new, calls: Set[VALIDATIONS]))
       @writes = {}
       @reads = {}
       roots = texts.to_h { |path, text| [path, Trees.parse(text).value] } #: Hash[String, Prism::Node]
@@ -161,7 +167,7 @@ module Sigfactory
     #: (Prism::CallNode) -> Array[Symbol]
     def run_by(node)
       names = [node.name, *sent(node), *assigned(node).keys.map { :"#{_1}=" }] #: Array[Symbol]
-      names << CALLBACKS if SAVES.include?(node.name)
+      names << (CHECKS.include?(node.name) ? VALIDATIONS : CALLBACKS) if SAVES.include?(node.name)
       names
     end
 
@@ -350,11 +356,12 @@ module Sigfactory
         end
         given = node.arguments&.arguments || []
         if node.receiver.nil? && CALLBACK.match?(node.name.to_s)
-          add(CALLBACKS, Body.new(writes: Set.new, reads: Set.new, calls: given.filter_map { _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) }.to_set))
-          [node.block, *given].each { |each| add(CALLBACKS, body(each, path)) if each.is_a?(Prism::BlockNode) || each.is_a?(Prism::LambdaNode) }
+          group = node.name == :validate || node.name.to_s.end_with?("_validation") ? VALIDATIONS : CALLBACKS
+          add(group, Body.new(writes: Set.new, reads: Set.new, calls: given.filter_map { _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) }.to_set))
+          [node.block, *given].each { |each| add(group, body(each, path)) if each.is_a?(Prism::BlockNode) || each.is_a?(Prism::LambdaNode) }
         elsif node.receiver.nil? && node.name == :normalizes
           names = given.filter_map { ".#{_1.unescaped}" if _1.is_a?(Prism::SymbolNode) }
-          add(CALLBACKS, Body.new(writes: names.to_set, reads: Set.new, calls: Set.new))
+          add(VALIDATIONS, Body.new(writes: names.to_set, reads: Set.new, calls: Set.new))
         end
         if DEFINERS.include?(node.name) && (first = given.first).is_a?(Prism::SymbolNode)
           second = given[1]

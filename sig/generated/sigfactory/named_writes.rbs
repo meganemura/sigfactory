@@ -51,6 +51,12 @@ module Sigfactory
     # The name that every callback of the texts goes by.
     CALLBACKS: Symbol
 
+    # A validation does not run the save callbacks. A save from a
+    # validation reaches those through the call, as any save does.
+    VALIDATIONS: Symbol
+
+    CHECKS: Array[Symbol]
+
     ANYTHING: String
 
     HELD: String

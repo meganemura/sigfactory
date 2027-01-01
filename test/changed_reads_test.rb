@@ -196,6 +196,13 @@ class ChangedReadsTest < Minitest::Test
     ["save!", "update!(note: 1)", "update!(note: nil, box: 1)", "touch", "update_columns(note: nil)", "cache", "stamp", "empty"].each do |line|
       assert_empty between.("before_save :mark, if: :ready?", line), line
     end
+    ["valid?", "invalid?", "validate", "validate!"].each do |line|
+      assert_empty between.("after_save :clear", line), line
+      ["before_validation :clear", "validate :clear", "after_validation { clear }", "normalizes :box, with: ->(s) { s }",
+       "before_save :clear\nvalidate { save! }"].each do |callbacks|
+        assert_equal ["the call #{line}"], between.(callbacks, line), "#{callbacks} #{line}"
+      end
+    end
     ["save!", "update!(note: 1)", "touch"].each do |line|
       ["before_save :clear", "validate :clear", "after_commit { clear }", "before_save -> { self.box = nil }", "before_validation { |crate| crate.box_id = nil; crate.box = nil }", "normalizes :box, with: ->(text) { text }"].each do |callbacks|
         assert_equal ["the call #{line[/\A\w+!?/]}"], between.(callbacks, line), "#{callbacks} #{line}"
