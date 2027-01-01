@@ -137,6 +137,17 @@ module Sigfactory
 
     private
 
+    # Builder::XmlMarkup inherits from BasicObject. A call like xml.to_s or
+    # xml.raise writes a tag too, usually by mistake. Keep the ordinary names
+    # of Object and Kernel fixed so a gem loaded by the checker cannot add one.
+    OBJECT_NAMES: Array[String]
+
+    # Only a direct call with attributes or a block. A text argument and a
+    # block together raise. A local counts as attributes only immediately
+    # after its assignment from a hash in the same list of statements.
+    # : (Diagnostic, String) -> bool
+    def xml_tag?: (Diagnostic, String) -> bool
+
     # `rows.map(&:total)`, where each class takes the name and none has a
     # method of it: one that does was refused for what it takes.
     # @rbs diagnostic: Diagnostic

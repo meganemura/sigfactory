@@ -127,12 +127,59 @@ module Sigfactory
 
       type, name = REFUSED.match(diagnostic.message)&.captures if diagnostic.id == "Ruby::NoMethod"
       return false unless type && name
+      return true if type == "::Builder::XmlMarkup" && xml_tag?(diagnostic, name)
 
       members = Diagnosis.members(Diagnosis.saved(type))
       members.any? { any?(_1, name) } && members.all? { any?(_1, name) || sides(_1).any? { |owner, singleton| has?(owner, name, singleton) } }
     end
 
     private
+
+    # Builder::XmlMarkup inherits from BasicObject. A call like xml.to_s or
+    # xml.raise writes a tag too, usually by mistake. Keep the ordinary names
+    # of Object and Kernel fixed so a gem loaded by the checker cannot add one.
+    OBJECT_NAMES = %w[
+      Array Complex Float Hash Integer Pathname Rational String cdata comment declare instruct tag target text abort at_exit autoload autoload_relative binding caller caller_locations catch class clone
+      define_singleton_method display dup enum_for eval exec exit extend fail fork format freeze gets global_variables hash initialize initialize_clone
+      initialize_copy initialize_dup inspect instance_eval instance_exec instance_variable_get instance_variable_set instance_variables
+      instance_variables_to_inspect itself lambda load local_variables loop method method_missing methods object_id open p pp print printf private_methods
+      proc protected_methods public_method public_methods public_send putc puts raise rand readline readlines remove_instance_variable require require_relative
+      select send set_trace_func singleton_class singleton_method singleton_method_added singleton_method_removed singleton_method_undefined singleton_methods
+      sleep spawn sprintf srand syscall system tap test then throw to_enum to_s trace_var trap untrace_var warn yield_self
+    ].freeze #: Array[String]
+
+    # Only a direct call with attributes or a block. A text argument and a
+    # block together raise. A local counts as attributes only immediately
+    # after its assignment from a hash in the same list of statements.
+    #: (Diagnostic, String) -> bool
+    def xml_tag?(diagnostic, name)
+      return false unless name.match?(/\A[A-Za-z]\w*\z/) && !OBJECT_NAMES.include?(name)
+
+      text = @text.call(diagnostic.path) or return false
+      nodes = Trees.nodes(Trees.parse(text).value)
+      call = nodes.find do |node|
+        next false unless node.is_a?(Prism::CallNode) && node.name.to_s == name && node.receiver
+
+        place = node.message_loc
+        place && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
+      end
+      return false unless call.is_a?(Prism::CallNode)
+      return false if call.block && !call.block.is_a?(Prism::BlockNode)
+
+      args = call.arguments&.arguments || []
+      return !call.block.nil? if args.empty?
+      return false unless args.size == 1
+
+      value = args.first
+      return true if value.is_a?(Prism::HashNode) || value.is_a?(Prism::KeywordHashNode)
+      return false unless value.is_a?(Prism::LocalVariableReadNode) && !call.block
+
+      nodes.any? do |node|
+        node.is_a?(Prism::StatementsNode) && node.body.each_cons(2).any? do |before, after|
+          after.equal?(call) && before.is_a?(Prism::LocalVariableWriteNode) && before.name == value.name && before.value.is_a?(Prism::HashNode)
+        end
+      end
+    end
 
     # `rows.map(&:total)`, where each class takes the name and none has a
     # method of it: one that does was refused for what it takes.
