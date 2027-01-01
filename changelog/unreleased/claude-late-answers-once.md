@@ -1,0 +1,1 @@
+- `sigfactory rbs` with types from bodies reads the bodies of libraries faster. What code that runs after the boot may put ahead of a method is now worked out once for each method, and no longer again for each module that the app mixes in. The types stay the same.

@@ -27,6 +27,9 @@ module Sigfactory
       # @rbs @lines: Hash[[Classes, Atom], Array[Array[String]]]
       # @rbs @answered: Hash[Classes, Hash[[Entry, Set[Atom]], bool]]
       # @rbs @blocks: Hash[Classes, Array[String]]
+      # @rbs @given: Hash[[Classes, String?, Symbol], bool]
+      # @rbs @defining: Hash[Symbol, Array[Redefined::Definition]]
+      # @rbs @lasts: Hash[String, String]
 
       # @rbs definitions: Array[Redefined::Definition] -- those that the boot did not run
       # @rbs mixins: Array[[String?, String?]]? -- each module mixed in later, after what it goes into, both by their last names (ClosedWorld.mixins_later), nil where it may be any, and nil for any at all
@@ -46,6 +49,9 @@ module Sigfactory
         @lines = {}
         @answered = {}
         @blocks = {}
+        @given = {}
+        @defining = {}
+        @lasts = {}
       end
 
       # Whether another method may answer in place of the entry on the value.
@@ -71,7 +77,11 @@ module Sigfactory
       # @rbs classes: Classes
       #: (Array[[String?, String?]], Entry, Set[Atom], Classes) -> bool
       def ahead_later?(mixins, entry, on, classes)
-        mixins.any? { |host, name| mixes?(host, name, entry, on, classes) } || on.any? { view?(_1, classes) || (!_1.itself && @beside.call(_1.name, entry.name.to_s)) } || extends?(entry, on, classes) || @definitions.any? { defines?(_1, entry, on, classes) }
+        # An app has hundreds of mixins and definitions, so what each of them
+        # is held against is worked out once.
+        ahead = ahead(entry, on, classes)
+        hosts = ahead.to_set { last(_1.delete_prefix("<").delete_suffix(">")) }
+        mixins.any? { |host, name| mixes?(host, name, entry, on, classes, ahead, hosts) } || on.any? { view?(_1, classes) || (!_1.itself && @beside.call(_1.name, entry.name.to_s)) } || extends?(entry, on, classes) || defining(entry.name).any? { defines?(_1, classes, ahead) }
       end
 
       # Whether a module with a method of the name goes into a class or module
@@ -85,8 +95,10 @@ module Sigfactory
       # @rbs entry: Entry
       # @rbs on: Set[Atom]
       # @rbs classes: Classes
-      #: (String?, String?, Entry, Set[Atom], Classes) -> bool
-      def mixes?(host, name, entry, on, classes)
+      # @rbs ahead: Set[String]
+      # @rbs hosts: Set[String] -- the last names of those ahead
+      #: (String?, String?, Entry, Set[Atom], Classes, Set[String], Set[String]) -> bool
+      def mixes?(host, name, entry, on, classes, ahead, hosts)
         return false unless gives?(name, entry, classes)
         return true if host.nil?
         return on.any? { group?(_1, classes) } if host == ClosedWorld::GROUPS
@@ -94,7 +106,7 @@ module Sigfactory
         # Object's own methods stand before those of what it includes.
         return false if host == "Object" && entry.owner == host && !entry.itself
 
-        named(classes).key?(host) ? ahead?(entry, on, classes) { host == "Object" ? _1 == host : last(_1.delete_prefix("<").delete_suffix(">")) == host } : @joined.include?(host)
+        named(classes).key?(host) ? (host == "Object" ? ahead : hosts).include?(host) : @joined.include?(host)
       end
 
       # Whether the value may be an example group of RSpec's or an example in
@@ -124,9 +136,12 @@ module Sigfactory
       # @rbs classes: Classes
       #: (String?, Entry, Classes) -> bool
       def gives?(name, entry, classes)
-        # A concern takes its class methods along, in a module of its own.
-        modules = (named(classes)[name.to_s] || []).flat_map { [_1, "#{_1}::ClassMethods"] }
-        modules.empty? || modules.any? { classes.answer(_1, false, entry.name) }
+        key = [classes, name, entry.name] #: [Classes, String?, Symbol]
+        @given.fetch(key) do
+          # A concern takes its class methods along, in a module of its own.
+          modules = (named(classes)[name.to_s] || []).flat_map { [_1, "#{_1}::ClassMethods"] }
+          @given[key] = modules.empty? || modules.any? { classes.answer(_1, false, entry.name) }
+        end
       end
 
       # The classes and modules of the booted app by their last names.
@@ -136,7 +151,7 @@ module Sigfactory
 
       # @rbs name: String
       #: (String) -> String
-      def last(name) = name.split("::").last.to_s
+      def last(name) = @lasts[name] ||= name.split("::").last.to_s
 
       # Whether the value may be a view, as self in a helper is.
       # @rbs atom: Atom
@@ -154,15 +169,11 @@ module Sigfactory
       # receivers: on some object that the value may be, its owner stands in
       # the line in which Ruby looks, no later than the entry. One that the booted app lacks counts as
       # in mixes?, and Redefined names no owner that may be another class.
-      # @rbs definition: Redefined::Definition
-      # @rbs entry: Entry
-      # @rbs on: Set[Atom]
+      # @rbs definition: Redefined::Definition -- one of `defining`
       # @rbs classes: Classes
-      #: (Redefined::Definition, Entry, Set[Atom], Classes) -> bool
-      def defines?(definition, entry, on, classes)
-        names = definition.names
-        return false if names && names.none? { _1 === entry.name.to_s }
-
+      # @rbs ahead: Set[String]
+      #: (Redefined::Definition, Classes, Set[String]) -> bool
+      def defines?(definition, classes, ahead)
         owners = definition.owners
         return true if owners.nil? || owners.empty?
 
@@ -171,27 +182,35 @@ module Sigfactory
           marks = [(plain unless definition.singleton), ("<#{plain}>" unless definition.singleton == false)].compact
           next @joined.include?(last(plain)) unless classes.known?(plain)
 
-          ahead?(entry, on, classes) { marks.include?(_1) }
+          marks.any? { ahead.include?(_1) }
         end
       end
 
-      # Whether the block holds for a class or module in which Ruby looks on
-      # one of the receivers up to the entry, that of the entry included.
+      # The definitions that may be of the name.
+      # @rbs name: Symbol
+      #: (Symbol) -> Array[Redefined::Definition]
+      def defining(name)
+        @defining[name] ||= @definitions.select { |definition| (names = definition.names).nil? || names.any? { _1 === name.to_s } }
+      end
+
+      # The classes and modules in which Ruby looks on one of the receivers up
+      # to the entry, that of the entry included.
       # @rbs entry: Entry
       # @rbs on: Set[Atom]
       # @rbs classes: Classes
-      #: (Entry, Set[Atom], Classes) { (String) -> bool } -> bool
-      def ahead?(entry, on, classes)
+      #: (Entry, Set[Atom], Classes) -> Set[String]
+      def ahead(entry, on, classes)
         own = entry.itself ? "<#{entry.owner}>" : entry.owner
+        found = Set.new #: Set[String]
         on.each do |atom|
           lines(atom, classes).each do |line|
             line.each do |mark|
-              return true if yield(mark)
+              found << mark
               break if mark == own
             end
           end
         end
-        false
+        found
       end
 
       # The classes and modules in which Ruby looks, in its order, on each
