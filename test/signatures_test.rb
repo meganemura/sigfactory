@@ -8,6 +8,25 @@ require "test_helper"
 # what the same shop gets with a collection, where the Rails signatures
 # declare those classes and sigfactory writes around them.
 class SignaturesTest < Minitest::Test
+  def test_a_class_that_includes_a_module_cannot_be_its_self_type
+    base = Sigfactory::Facts::Namespace.new(name: "LibraryBase", kind: "class", superclass: nil, includes: [], extends: [], self_type: nil, constants: [],
+                                            record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [],
+                                            gem_methods: [], defined_methods: [])
+    parcel = base.with(name: "Parcel", superclass: "LibraryBase", includes: ["Labelled"])
+    crate = base.with(name: "Crate", superclass: "Parcel", includes: ["Labelled"])
+    outlines = Sigfactory::Outline.of("module Labelled\n  def label = 1\nend\n")
+    hand = { "sig/package.rbs" => "class Parcel\n  def weight: () -> Integer\nend\n" }
+    write = lambda do |classes|
+      outside = classes.map { Sigfactory::Facts::Outside.new(library: "pack", namespace: _1) }
+      written_with(hand, facts: Shop.facts.with(outside: outside, patches: [], namespaces: []), outlines: outlines)
+    end
+    files = write.call([base, parcel, crate])
+    assert_includes files.fetch("parcel.rbs"), "  include ::Labelled\n"
+    assert_includes files.fetch("labelled.rbs"), "module ::Labelled : ::LibraryBase\n"
+    assert_includes write.call([parcel, crate]).fetch("labelled.rbs"), "module ::Labelled\n"
+    assert_includes write.call([base, parcel, crate.with(superclass: "LibraryBase")]).fetch("labelled.rbs"), "module ::Labelled : ::LibraryBase\n"
+  end
+
   def test_optional_attribute_names_are_valid_when_wrapped_again
     %w[String ::String Order::Id ::Order::Id bool].each do |name|
       [name, "#{name}?"].each do |input|
