@@ -18,6 +18,12 @@ class MutableEnumsTest < Minitest::Test
     texts = {"ticket.rb" => source, "switch.rb" => 'Ticket::D.replace("other")'}
     expected = %w[Ticket Pass].map { Sigfactory::MutableEnums::KEY + _1 + "#status" }
     assert_equal expected, Sigfactory::MutableEnums.found(texts, models).keys
+    ['Ticket::D[0] = "x"', 'x = Ticket::D; y = x; y.replace("other")'].each do |write|
+      assert_equal expected, Sigfactory::MutableEnums.found(texts.merge("switch.rb" => write), models).keys
+    end
+    ['!Ticket::D', 'x = Ticket::D.dup; x.clear', 'def a; x = Ticket::D; end; def b(x); x.clear; end'].each do |other|
+      assert_empty Sigfactory::MutableEnums.found(texts.merge("switch.rb" => other), models)
+    end
     assert_empty Sigfactory::MutableEnums.found(texts.merge("switch.rb" => 'Ticket::D.dup.clear'), models)
     assert_empty Sigfactory::MutableEnums.found(texts.merge("ticket.rb" => source.sub('(D = +"paid")', ':paid')), models)
   end
@@ -32,6 +38,12 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("status.clear", "order.status.clear")).size
     assert_equal 1, changed(source.sub('+"busy"', 'order.status')).size
     assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
+  end
+
+  def test_negation_is_not_a_mutation
+    assert_empty changed("!Order.first!.status")
+    assert_empty changed("not Order.first!.status")
+    assert_equal 1, changed("Order.first!.status.upcase!").size
   end
 
   def test_a_new_helper_has_its_own_label

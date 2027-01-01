@@ -129,6 +129,33 @@ module Sigfactory
       found
     end
 
+    #: (Symbol) -> bool
+    def self.mutation?(name)
+      WRITES.include?(name) || (name != :! && name.end_with?("!"))
+    end
+
+    # Look for writes to the constant or an alias within one method.
+    #: (Prism::ProgramNode, Symbol) -> bool
+    def self.default_changed?(tree, constant)
+      parts = [tree, *Trees.nodes(tree).select { _1.is_a?(Prism::DefNode) }]
+      parts.any? do |part|
+        nodes = part.compact_child_nodes
+        nodes.each { nodes.concat(_1.compact_child_nodes) unless _1.is_a?(Prism::DefNode) }
+        aliases = Set.new #: Set[Symbol]
+        shared = ->(source) do
+          ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name == constant) ||
+            (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name))
+        end #: ^(Prism::Node?) -> bool
+        assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
+        loop do
+          before = aliases.size
+          assignments.each { aliases << _1.name if shared.call(unwrapped_result(_1.value)) }
+          break if before == aliases.size
+        end
+        nodes.any? { _1.is_a?(Prism::CallNode) && mutation?(_1.name) && shared.call(unwrapped_result(_1.receiver)) }
+      end
+    end
+
     # Rails retains a mutable default for future instances. The constant
     # can be changed by a different method or file before the next new.
     #: (Array[Prism::Node], Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
@@ -166,13 +193,8 @@ module Sigfactory
             break if before == targets.size
           end
           texts.each do |path, text|
-            next unless text.include?(constant.to_s) && (text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
-            next unless Trees.nodes(Trees.of(text).value).any? do |node|
-              next false unless node.is_a?(Prism::CallNode) && (WRITES.include?(node.name) || node.name.end_with?("!"))
-
-              source = node.receiver
-              (source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name == constant
-            end
+            next unless text.include?(constant.to_s) && (text.include?("[") || text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
+            next unless default_changed?(Trees.of(text).value, constant)
 
             targets.each { found[KEY + _1 + "#" + key.unescaped] ||= path }
           end
@@ -183,7 +205,7 @@ module Sigfactory
     #: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
     def self.collect(nodes, names, path, found)
       calls = nodes.filter_map { _1 if _1.is_a?(Prism::CallNode) }
-      writes = calls.select { WRITES.include?(_1.name) || _1.name.end_with?("!") }
+      writes = calls.select { mutation?(_1.name) }
       return if writes.empty?
 
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }

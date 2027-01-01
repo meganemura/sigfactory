@@ -13,6 +13,13 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
     def self.found: (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
 
+    # : (Symbol) -> bool
+    def self.mutation?: (Symbol) -> bool
+
+    # Look for writes to the constant or an alias within one method.
+    # : (Prism::ProgramNode, Symbol) -> bool
+    def self.default_changed?: (Prism::ProgramNode, Symbol) -> bool
+
     # Rails retains a mutable default for future instances. The constant
     # can be changed by a different method or file before the next new.
     # : (Array[Prism::Node], Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
