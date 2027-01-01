@@ -135,8 +135,35 @@ class DeclarationCoverageTest < Minitest::Test
     count = ->(name, pass) { data.measure(["class A\n  def name: #{name} -> untyped\n  def find: (::Integer id) -> untyped\n  def pass: #{pass} -> untyped\nend\n"])[:parameters].values_at(:typed, :total) }
     assert_equal [1, 5], count.("(*untyped, **untyped)", "(*untyped, **untyped)")
     assert_equal [1, 3], count.("()", "(*untyped, **untyped)")
-    # Only a line of `delegate` says that the parameters are another method's.
-    assert_equal [1, 3], count.("()", "()")
+    assert_equal [1, 1], count.("()", "()")
+  end
+
+  def test_only_a_single_forwarding_parameter_takes_the_signature_slots
+    data = inventory("class Shop; def ship(...) = send_out(...); end")
+    count = lambda do |args|
+      data.measure(["class Shop\n  def ship: #{args} -> void\nend\n"])[:parameters].values_at(:typed, :total)
+    end
+    assert_equal [2, 2], count.("(::Order order, by: ::String)")
+    assert_equal [1, 2], count.("(::Order order, by: untyped)")
+    assert_equal [0, 2], count.("(*untyped, **untyped)")
+    assert_equal [0, 2], count.("(?)")
+    assert_equal [0, 0], count.("()")
+    assert_equal [0, 2], count.("() -> void | (?)")
+    assert_equal [0, 2], data.measure(["class Shop\nend"])[:parameters].values_at(:typed, :total)
+
+    ["def ship(*, **, &) = nil", "def ship(...) = nil; def ship(...) = nil", "def ship(order, ...) = nil",
+     "def ship(order = nil, ...) = nil"].each do |source|
+      data = inventory("class Shop; #{source}; end")
+      assert_equal 0, count.("(::Order order, by: ::String)").first
+      assert_operator count.("()").last, :>, 0
+    end
+  end
+
+  def test_forwarded_keyword_without_a_type_is_listed_by_name
+    data = inventory("class Shop; def self.ship(...) = send_out(...); end")
+    missing = []
+    data.measure(["class Shop\n  def self.ship: (::Order, by: untyped) -> void\nend"]) { |key, slot| missing << [key, slot] }
+    assert_equal [["Shop.ship", ["key", "by"]]], missing
   end
 
   def test_unknown_is_distinct_from_zero

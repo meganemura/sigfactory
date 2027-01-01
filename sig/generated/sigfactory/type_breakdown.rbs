@@ -15,6 +15,8 @@ module Sigfactory
 
     @delegates: Set[String]
 
+    @forwarding: Set[String]
+
     @methods: Hash[String, Set[Set[slot]]]
 
     # The folders whose code is the app's own: the ones that init has the

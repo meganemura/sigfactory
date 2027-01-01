@@ -25,6 +25,7 @@ module Sigfactory
     #   type slot = [String, Integer | String | nil]
 
     # @rbs @methods: Hash[String, Set[Set[slot]]]
+    # @rbs @forwarding: Set[String]
     # @rbs @delegates: Set[String]
     # @rbs @blockless: Set[String]
     # @rbs @variables: Set[[String, Symbol]]
@@ -114,7 +115,12 @@ module Sigfactory
           end
         end
       end
+      @forwarding = Set.new
       @blockless = Needs.defs(files).filter_map do |key, defs|
+        params = defs.first&.node&.parameters
+        if defs.size == 1 && params && params.compact_child_nodes.size == 1 && params.keyword_rest.is_a?(Prism::ForwardingParameterNode)
+          @forwarding << key.delete_prefix("::")
+        end
         key.delete_prefix("::") if defs.none? { Interfaces.takes_block?(_1.node) }
       end.to_set
       @variables = Set.new
@@ -155,7 +161,12 @@ module Sigfactory
       @methods.each do |key, shapes|
         # Count each binding position once. A reopening with another shape
         # or an incompatible overload supplies no reliable correspondence.
-        mappings = methods[key].map { |function| parameter_types(function) }
+        # An unknown argument list (?) is not an empty list ().
+        functions = methods[key]
+        if @forwarding.include?(key) && functions.any? { !_1.is_a?(RBS::Types::Function) }
+          functions = [] #: Array[untyped]
+        end
+        mappings = functions.map { |function| parameter_types(function) }
         slots = slots(key, shapes, mappings)
         parameters += slots.size
         missing&.call(key, nil) unless returns.include?(key) || needing.include?(key)
@@ -216,7 +227,7 @@ module Sigfactory
     # @rbs mappings: Array[Hash[slot, untyped]]
     #: (String, Set[Set[slot]], Array[Hash[slot, untyped]]) -> Set[slot]
     def slots(key, shapes, mappings)
-      own = @delegates.include?(key) && shapes.size == 1 && !mappings.empty? ? mappings.map { _1.keys.to_set } : shapes.to_a
+      own = (@delegates.include?(key) || @forwarding.include?(key)) && shapes.size == 1 && !mappings.empty? ? mappings.map { _1.keys.to_set } : shapes.to_a
       own.reduce(Set.new) { |all, some| all | some }
     end
 
