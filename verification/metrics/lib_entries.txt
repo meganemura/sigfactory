@@ -32,6 +32,7 @@ Stats targets/test_calls.rb
 Stats targets/typing_receivers.rb
 TreeDigest contracts/shipped.rb
 TreeDigest dependencies/tree_digest.rb
+TypeBreakdown metrics/slot_origins.rb
 TypeBreakdown targets/declaration_coverage.rb
 TypeBreakdown targets/held_types/plan.rb
 TypeBreakdown targets/pages_sample.rb

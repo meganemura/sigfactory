@@ -757,21 +757,42 @@ module Sigfactory
 
     # Two string literals side by side, or a literal in an interpolation,
     # which give one name in parts.
-    SPLIT_LITERAL = /\w["'][ \t]*["']\w|#\{\s*["':]/ #: Regexp
+    SPLIT_LITERAL = /\w["'][ \t]*["']\w|#\{\s*(?:["':(]|begin\b)/ #: Regexp
 
     # The text of a symbol or a string that its literal parts give whole, or
     # nil: `"req" "uest="` and `"req#{"uest="}"` give one name.
+    # Only checks that withhold a type may assume that nil contributes
+    # nothing inside interpolation. An app can redefine NilClass#to_s.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> String?
-    def self.spelled(node)
+    #: (Prism::Node?, ?nil_as_empty: bool) -> String?
+    def self.spelled(node, nil_as_empty: false)
       case node
       when Prism::SymbolNode, Prism::StringNode then node.unescaped
       when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
-        parts = node.parts.map { spelled(_1) }
+        parts = node.parts.map { spelled(_1, nil_as_empty:) }
         parts.join if parts.none?(&:nil?)
       when Prism::EmbeddedStatementsNode
         body = node.statements&.body || []
-        body.one? ? spelled(body.first) : nil
+        # Parentheses and a plain begin can group one literal. Do not
+        # choose a branch or discard another statement to get a name.
+        while body.one?
+          part = body.first
+          case part
+          when Prism::ParenthesesNode
+            grouped = part.body
+            return "" if nil_as_empty && grouped.nil?
+            return unless grouped.is_a?(Prism::StatementsNode)
+
+            body = grouped.body
+          when Prism::BeginNode
+            return if part.rescue_clause || part.else_clause || part.ensure_clause
+
+            body = part.statements&.body || []
+          when Prism::NilNode then return nil_as_empty ? "" : nil
+          else return spelled(part, nil_as_empty:)
+          end
+        end
+        nil_as_empty && body.empty? ? "" : nil
       end
     end
 

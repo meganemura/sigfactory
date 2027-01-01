@@ -5,6 +5,34 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_nil_in_an_interface_is_explicit_only_in_the_read_for_inference
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      File.write(File.join(dir, "Steepfile"), "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n")
+      project = Sigfactory::Project.new(dir)
+      path = "sig/box.rbs"
+      signature = <<~RBS
+        interface _BoxToInteger
+          def to_i: () -> Integer
+        end
+        interface _Magnitude
+          def abs: () -> Integer
+        end
+        class Box
+          def initialize: (_BoxToInteger a, _BoxToInteger b, _Magnitude c, _BoxToInteger? d) -> void
+        end
+      RBS
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, path), signature)
+      previous = { "sig/other.rbs" => "class Other\nend\n" }.freeze
+      changed = workspace.nullable_interfaces(previous, Shop.facts, Shop.declarations, project)
+      expected = signature.sub("_BoxToInteger a, _BoxToInteger b", "_BoxToInteger? a, _BoxToInteger? b")
+      assert_equal previous.merge(path => expected), changed
+      assert_equal signature, File.read(File.join(dir, path))
+      assert_equal changed, workspace.nullable_interfaces(changed, Shop.facts, Shop.declarations, project)
+    end
+  end
+
   def test_a_constant_can_redirect_the_first_part_of_a_superclass_path
     Dir.mktmpdir do |dir|
       path = "child.rb"
@@ -306,6 +334,14 @@ class WorkspaceTest < Minitest::Test
         assert_equal ["def headers: () -> ::Rack::Headers"] * 2, headers.call(source), source
       end
       [
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{("ders")}", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{nil}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{()}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{begin end}ders", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Hea#{begin "ders" end}", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, "Head" "ers", Hash) { ActionDispatch::Response.new }',
+        ':stub_const.to_proc.call(test, ActionDispatch::Response, :"Head\x65rs", Hash) { ActionDispatch::Response.new }',
         "class Rack::Headers; def self.new(*) = {}; end",
         "class ActionDispatch::Response::Headers; def self.new(*) = {}; end",
         "class ActionDispatch::Response; Headers = Hash; end",

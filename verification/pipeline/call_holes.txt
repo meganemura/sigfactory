@@ -17,11 +17,6 @@ typed ids: serialize of another table's id
 # range. One such call on a target opens it again.
 concerns: scope in the included block
 
-# An endless def in a mixin's body reads the mixin's own self. Open on purpose:
-# the targets have no endless def in their 78 module bodies, and a note cannot
-# stand on an endless def (Steep and scarp alike). One on a target opens it again.
-concerns: record method that reads the host's columns
-
 # The reader of a NOT NULL column with a value type is nilable.
 value types: record method reads a value column
 

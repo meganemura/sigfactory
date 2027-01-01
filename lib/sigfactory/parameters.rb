@@ -153,22 +153,37 @@ module Sigfactory
     # tens of thousands: a walk over all of them for each method took a
     # minute of a run.
     class Names
+      # @rbs @definitions: Hash[String, Set[String]]
       # @rbs @written: Names?
       # @rbs @names: Array[Name]
       # @rbs @said: Hash[Array[String], Array[Name]]
       # @rbs @words: Hash[Array[String], Hash[String?, Array[[Name, Integer]]]]
 
       # @rbs names: Array[Name]
-      #: (Array[Name]) -> void
-      def initialize(names)
+      # @rbs definitions: Hash[String, Set[String]]
+      #: (Array[Name], ?Hash[String, Set[String]]) -> void
+      def initialize(names, definitions = {})
         @names = names
+        @definitions = definitions
         @said = {}
         @words = {}
       end
 
       # The same names under the premise that callers spell the method name.
       #: () -> Names
-      def written = @written ||= Names.new(Parameters.spelled(@names))
+      def written = @written ||= Names.new(Parameters.spelled(@names), @definitions)
+
+      # A handwritten declaration or a proxy can hide the Ruby method
+      # that receives the arguments. Only a definition on the named side
+      # distinguishes that call from one forwarded to a method elsewhere.
+      # @rbs target: String
+      #: (String) -> bool
+      def declaration_only?(target)
+        owner = target[/\A(.+?)[#.][^#.]*\z/, 1]
+        return false unless owner && (methods = @definitions[owner])
+
+        !methods.include?(target)
+      end
 
       # The names that stand in one of the ways, in the order of the texts.
       # @rbs hows: Array[String]
@@ -790,6 +805,9 @@ module Sigfactory
       target = target(method)
       calls.select do |call|
         open = call.kind != "typed" || call.reached.empty? || call.reached.any? { _1[/\A(.+?)[#.][^#.]*\z/, 1].to_s.split("::").last.to_s.start_with?("_") }
+        # Class.new reaches initialize under a different name. A declaration
+        # of new without a matching def is normal for an unrelated class.
+        open ||= method.name != "initialize" && call.reached.any? { names.declaration_only?(_1) }
         open ||= (call.receiver.nil? || call.receiver == "self") && moved.include?([call.path, call.line]) && !call.reached.include?(target)
         open && takes?(method, call)
       end - reaching(method, { called_as(method) => calls })
@@ -1338,7 +1356,8 @@ module Sigfactory
               known[name] |= Results.arms(type)
               passed.fetch(name) << type
             else
-              refused[name] ||= "the call at #{place} passes #{strange.first} and may reach it, on a receiver the checker does not know, #{left}"
+              why = call.kind == "typed" ? "the declaration need not name the implementation" : "on a receiver the checker does not know"
+              refused[name] ||= "the call at #{place} passes #{strange.first} and may reach it, #{why}, #{left}"
             end
           end
         end

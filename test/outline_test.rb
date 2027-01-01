@@ -1205,4 +1205,34 @@ end
     changed << "send(:open)\n"
     assert_equal ["open"], Sigfactory::Outline.spelled_in(changed, ["open"])
   end
+
+  def test_empty_interpolation_is_only_a_possible_name
+    ['"Hea#{}ders"', ':"Hea#{(nil)}ders"', '"Hea#{begin end}ders"'].each do |source|
+      node = Prism.parse(source).value.statements.body.first
+      assert_nil Sigfactory::Outline.spelled(node)
+      assert_equal "Headers", Sigfactory::Outline.spelled(node, nil_as_empty: true)
+    end
+    ['nil', '"Hea#{suffix}ders"', '"Hea#{log; nil}ders"'].each do |source|
+      node = Prism.parse(source).value.statements.body.first
+      assert_nil Sigfactory::Outline.spelled(node, nil_as_empty: true)
+    end
+  end
+
+  def test_literal_interpolation_can_group_one_expression
+    read = ->(source) { Sigfactory::Outline.spelled(Prism.parse(source).value.statements.body.first) }
+    [
+      '"Hea#{("ders")}"',
+      ':"Hea#{begin "ders" end}"',
+      '"Hea#{(begin ("d" "ers") end)}"'
+    ].each do |source|
+      assert Sigfactory::Outline.hides_name?(source)
+      assert_equal "Headers", read.call(source)
+    end
+    [
+      '"Hea#{(suffix)}"',
+      '"Hea#{(log; "ders")}"',
+      '"Hea#{begin "ders" rescue fallback end}"',
+      '"Hea#{begin "ders" ensure log end}"'
+    ].each { |source| assert_nil read.call(source), source }
+  end
 end

@@ -1,0 +1,1 @@
+- Withhold library return types when a constant can be replaced using escaped or adjacent string literals, such as `"Head" "ers"` for the Rails response headers.

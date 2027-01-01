@@ -21,6 +21,9 @@ module Sigfactory
     # untyped.
     METHOD: String
 
+    # What closes the method and the class behind a template's code.
+    ENDS: String
+
     # One template as the checker reads it: the template's path, the path
     # the checker reads it at, its text, and how many lines the template's
     # code has. view is its view class, start the byte where the code begins,
@@ -200,9 +203,5 @@ module Sigfactory
     # @rbs line: Integer
     # : (Read, Integer) -> [Integer, Integer]
     def self.place: (Read, Integer) -> [ Integer, Integer ]
-
-    # Only the notes for loaded records add lines before the template.
-    # : (Read) -> Integer
-    def self.extra_lines: (Read) -> Integer
   end
 end

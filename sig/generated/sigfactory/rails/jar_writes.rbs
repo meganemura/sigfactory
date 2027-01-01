@@ -16,7 +16,7 @@ module Sigfactory
     # string that is run.
     SPELLED: Regexp
 
-    # A name can also be written with an escape, or as literals side by side.
+    # A name can also be written with escapes, adjacent literals or interpolation.
     HINT: Regexp
 
     # @rbs texts: Hash[String, String]

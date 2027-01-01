@@ -1278,6 +1278,25 @@ module Sigfactory
     #: (String) -> bool
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
 
+    # An escape or adjacent literals can hide a complete name from a
+    # substring search. Keep the decoded names once per tree, since every
+    # constructor asks about the same files.
+    #: (Prism::Node) -> Set[String]
+    def self.literal_names(root)
+      Trees.once(root, :closed_world_literal_names) do
+        names = Set.new #: Set[String]
+        Trees.nodes(root).each do |node|
+          next unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ||
+                      node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+          name = Outline.spelled(node, nil_as_empty: true)&.scrub&.split("::")&.last
+          names << name if name
+        end
+        names
+      end
+    end
+    private_class_method :literal_names
+
     # The first place ("path:line") where a text spells the name of a
     # library's constant or method for a call to write: a symbol or a string
     # of it, whoever takes it, since a list of the calls that write a name is
@@ -1295,15 +1314,15 @@ module Sigfactory
     def self.spelled(texts, name, held: Set.new)
       inside, last = ["", *name.split("::")].last(2)
       texts.sort.each do |path, text|
-        next unless last && text.include?(last)
-
         root = Trees.of(text).value
+        next unless last && (text.include?(last) || literal_names(root).include?(last))
+
         given = delegated(root.statements, held)
         nodes = [[root, nil]] #: Array[[Prism::Node, String?]]
         nodes.each do |node, around|
           case node
-          when Prism::SymbolNode, Prism::StringNode
-            return "#{path}:#{node.location.start_line}" if node.unescaped.scrub.split("::").last == last && !given.key?(node)
+          when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+            return "#{path}:#{node.location.start_line}" if Outline.spelled(node, nil_as_empty: true)&.scrub&.split("::")&.last == last && !given.key?(node)
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
             return "#{path}:#{node.location.start_line}" if node.name.to_s == last && around == inside
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode

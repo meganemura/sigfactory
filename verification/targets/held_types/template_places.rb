@@ -23,8 +23,6 @@ module HeldTypes
       Prism::InstanceVariableReadNode => "instance_variable_read",
       Prism::ConstantReadNode => "constant", Prism::ConstantPathNode => "constant"
     }.freeze
-    # The end that Templates.read puts behind each template's code.
-    TAIL = "\nend; end\n"
 
     # unlisted: the expressions of the templates that the checker says nothing of.
     attr_reader :rows, :codes, :unlisted
@@ -41,8 +39,9 @@ module HeldTypes
     # and text that Ruby as the checker read it. The text holds the code behind
     # a header, with locals of the same length in place of some instance variables,
     # so an offset is all it takes.
-    def add(path, source, text, code, values)
-      start = text.bytesize - TAIL.bytesize - code.bytesize
+    def add(path, source, read, code, values)
+      text = read.text
+      start = read.start
       # scarp may give a place twice, as in the two ways through a `case`.
       types = values.group_by { |v| [v["kind"], *v["start"].values, *v["end"].values] }
       places = Marks.nodes(Prism.parse(text).value).filter_map do |node|
@@ -104,7 +103,7 @@ module HeldTypes
       places = TemplatePlaces.new(shapes)
       unread = facts.templates.reject do |template|
         values = files.dig("#{template.path}.rb", "values")
-        places.add(template.path, File.read(template.path), project.send(:source, "#{template.path}.rb"), template.code, values) if template.code && values
+        places.add(template.path, File.read(template.path), project.send(:templates).fetch("#{template.path}.rb"), template.code, values) if template.code && values
       end
       plan["interfaces"].merge!(shapes.interfaces)
       plan["above"].merge!(shapes.above)

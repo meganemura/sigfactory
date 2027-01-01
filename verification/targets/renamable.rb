@@ -453,7 +453,10 @@ module Renamable
     done = answers.reject { _1.renamable.nil? }
     renamable, refused = done.partition(&:renamable)
     on_gems, sure = renamable.partition { |answer| answer.assumptions.any? { _1["reason"].start_with?(ON_GEMS) } }
+    free = sure.reject { Refusals.fixed?(_1) }
     { "asked" => answers.size,
+      "free_renamable_without_assumptions" => free.count { _1.assumptions.empty? },
+      "free_renamable_with_runtime_names" => free.count { |answer| answer.assumptions.any? { _1["reason"].end_with?(RUN_TIME) } },
       "renamable" => sure.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } },
       "renamable_with_other_assumptions" => sure.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
       "renamable_on_gems" => on_gems.size,
@@ -515,9 +518,10 @@ module Renamable
       ["refused", counts["refused"]],
       ["tydy failed", counts["tydy_failed"]]
     ])
-    made = done.flat_map { |answer| answer.assumptions.select { _1["reason"].end_with?(RUN_TIME) } }.map { "#{_1["path"]}:#{_1["line"]}" }.uniq
-    lines += ["", "A name made at run time is assumed for #{run_time} of #{done.size} methods, from #{made.size} places: #{made.first(5).join(", ")}.",
-              "No method is renamable with no assumption at all while one of those places stands.", ""]
+    lines += ["", "Of the #{counts.fetch('free_renamable')} methods counted as renamable, " \
+                  "#{counts.fetch('free_renamable_without_assumptions')} need no assumptions and " \
+                  "#{counts.fetch('free_renamable_with_runtime_names')} rely on a name made at run time.",
+              "Across all #{done.size} completed checks, #{run_time} rely on a name made at run time.", ""]
 
     lines += ["## Why the refused methods are refused, top #{top}", ""]
     kinds = Hash.new { |h, k| h[k] = [] }

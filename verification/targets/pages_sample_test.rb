@@ -24,7 +24,8 @@ class PagesSampleTest < Minitest::Test
       File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
       File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
       calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
-      stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
+      values = { typed: 1, total: 3, files: 2, unread: [], templates_left_out: 0, extra: "private" }
+      stats = JSON.generate(value_coverage: values, type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
       asked = nil
       responses = lambda do |_, command, *args, **|
         case command
@@ -54,13 +55,31 @@ class PagesSampleTest < Minitest::Test
     end
   end
 
+  def test_a_missing_test_file_cannot_improve_the_share
+    Dir.mktmpdir do |app|
+      %w[app config test].each { FileUtils.mkdir_p(File.join(app, _1)) }
+      File.write("#{app}/app/a.rb", "")
+      File.write("#{app}/test/a_test.rb", "")
+      sampler = PagesSample.dup
+      asked = nil
+      sampler.define_singleton_method(:read) do |_, *args|
+        asked = args
+        JSON.generate(value_coverage: { typed: 1, total: 1, files: 1, unread: [], templates_left_out: 0 })
+      end
+      assert_equal({ "reason" => "file_count_mismatch" }, sampler.with_tests(app))
+      assert_equal %w[stats --json app test], asked
+      assert_includes File.read("#{app}/config/sigfactory.rb"), "Sigfactory.check_tests = true"
+    end
+  end
+
   def test_the_forms_behind_switches_are_measured_after_the_inference
     Dir.mktmpdir do |app|
       %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
       File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n")
       File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
       File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
-      stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: { typed: 2, total: 3, incomplete: false })
+      values = { typed: 1, total: 3, files: 2, unread: [], templates_left_out: 0, extra: "private" }
+      stats = JSON.generate(value_coverage: values, type_coverage: { typed: 1, total: 1 }, call_coverage: { typed: 2, total: 3, incomplete: false })
       Dir.mkdir("#{app}/test")
       File.write("#{app}/test/example.rb", "")
       ran = []
@@ -76,8 +95,10 @@ class PagesSampleTest < Minitest::Test
       sampler.define_singleton_method(:read, responses)
       sampler.define_singleton_method(:test_calls) { |_| { typed: ran.length } }
       capture_io { sampler.run(app, "a", "b", output) }
-      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
+      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"], ["stats", nil]], ran
       report = JSON.parse(File.read(output))
+      assert_equal 33.33, report.dig("value_coverage", "percentage")
+      refute_includes report.to_s, "private"
       assert_equal 8, report.dig("test_calls", "typed")
       assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2]], report.values_at("default", "body", "forms").map { _1["total"].values_at("typed", "interface", "total") }
     end
