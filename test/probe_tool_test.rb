@@ -52,6 +52,12 @@ class ProbeToolTest < Minitest::Test
     assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "Class.new(Array){ def each; yield :row; end }.new([1])")
     assert_equal "HOLE", literal("Box#get", "::Range[::Integer]", "Class.new(Range){ def begin = :row }.new(1,2)")
     assert_equal "HOLE", literal("Box#get", "::Range[::Integer]", "Class.new(Range){ def end = :row }.new(1,2)")
+    view = "Class.new(Array) { def size = 101; def [](i) = @item; def initialize(item) = @item = item }"
+    assert_equal "HOLE", literal("Box#get", "::Array[::Integer]", "#{view}.new(:row)")
+    assert_equal "ok", literal("Box#get", "::Array[::Integer]", "#{view}.new(1)")
+    key_view = "keys = #{view}.new(:x); h = Hash.new(:row); h.define_singleton_method(:keys) { keys }; h"
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Symbol, ::Integer]", key_view)
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, ::Integer]", key_view.sub("new(:row)", "new(1)"))
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)

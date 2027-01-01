@@ -561,11 +561,7 @@ module ProbeTool
                   exposed
                 end
               end
-              if custom_method?(value, Array, :[])
-                views << Array.new(Array.instance_method(:length).bind_call(value)) do |i|
-                  lookup(value, i)
-                end
-              end
+              views << indexed_view(value)
               return match_all(views) do |items|
                 match_all(items) { |item| match_value(type.args.first, item) }
               end
@@ -578,7 +574,9 @@ module ProbeTool
               # A custom keys result can be lazy or implement its own each.
               exposed = observe(value, :pairs) do
                 pairs = []
-                value.keys.each { |key| pairs << [key, lookup(value, key)] }
+                keys = value.keys
+                keys.each { |key| pairs << [key, lookup(value, key)] }
+                indexed_view(keys).each { |key| pairs << [key, lookup(value, key)] }
                 pairs
               end
               return match_all([stored, exposed]) do |items|
@@ -595,6 +593,23 @@ module ProbeTool
         any = RBS::Types::Bases::Any.new(location: nil)
         outer = type.sub(RBS::Substitution.build(variables, variables.map { any }))
         false unless @check.call(value, outer)
+      end
+    end
+
+    # A view can delegate size and indexed reads to a backing array while
+    # inheriting an empty each. Bound work for very large virtual views.
+    def indexed_view(items)
+      return [] unless items.respond_to?(:size) && items.respond_to?(:[])
+      if Array === items
+        return [] unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+      end
+
+      observe(items, :indexed) do
+        size = items.size
+        next [] unless Integer === size && size.positive?
+
+        count = [size, 10_000].min
+        Array.new(count) { |i| lookup(items, i * (size - 1) / [count - 1, 1].max) }
       end
     end
 
