@@ -63,6 +63,12 @@ class ProbeToolTest < Minitest::Test
     assert_equal "unknown", literal("Box#get", "::Enumerator[Value]", "[1].each")
     assert_equal "HOLE", literal("Box#get", "::Enumerator[::Integer, ::Array[Value]]", "1.step")
     assert_equal "unknown", literal("Box#get", "::Enumerator[::Integer, Value]", "1.step")
+    once = "n = 0; Enumerator.new { |y| n += 1; raise if n > 1; y << 1 }"
+    loose = "::Enumerator[Value, untyped]"
+    exact = "::Enumerator[::Integer, untyped]"
+    assert_equal "ok", literal("Box#get", "#{loose} | #{exact}", once)
+    assert_equal "ok", literal("Box#get", "#{exact} | #{loose}", once)
+    assert_equal "ok", literal("Box#get", "::Array[#{loose}] | ::Array[#{exact}]", "[(#{once})]")
     assert_equal "ok", literal("Box#get", "::Enumerator[Value | ::Integer, untyped]", "1.step")
     assert_equal "ok", literal("Box#get", "::Enumerator[Value | ::Integer, untyped]", "n = 0; Enumerator.new { |y| n += 1; raise if n > 1; y << 1 }")
     assert_equal "unknown", literal("Box#get", "::Enumerator[Value, untyped]", "[1].each")

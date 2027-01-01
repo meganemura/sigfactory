@@ -521,8 +521,7 @@ module ProbeTool
     when RBS::Types::Variable
       nil
     else
-      return check.call(value, type) if type.free_variables.empty?
-      if type.is_a?(RBS::Types::ClassInstance)
+      if type.is_a?(RBS::Types::ClassInstance) && !type.args.empty?
         case type.name.to_s.delete_prefix("::")
         when "Range"
           if Range === value
@@ -530,7 +529,7 @@ module ProbeTool
             return match_all(ends) { |item| match_value(type.args.first, item, &check) }
           end
         when "Enumerator"
-          return match_enumerator(value, type, &check) if Enumerator === value && (1..2).cover?(type.args.size)
+          return check.call(value, type)
         when "Array"
           return match_all(value) { |item| match_value(type.args.first, item, &check) } if Array === value
         when "Hash"
@@ -541,6 +540,8 @@ module ProbeTool
           end
         end
       end
+      return check.call(value, type) if type.free_variables.empty?
+
       variables = type.free_variables.to_a
       any = RBS::Types::Bases::Any.new(location: nil)
       outer = type.sub(RBS::Substitution.build(variables, variables.map { any }))
@@ -548,17 +549,27 @@ module ProbeTool
     end
   end
 
-  # Check yields and the final return in one pass. RBS accepts a single
-  # yield either as the value itself or wrapped in an argument array.
-  def match_enumerator(value, type, &check)
+  # Each alternative must see the same yields, even for a stateful source.
+  def observe_enumerator(value)
+    size = value.size
+    limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
+    yields = []
+    returned = value.each do |*args|
+      yields << args
+      return [yields, nil, true] if yields.length == limit
+
+      nil
+    end
+    [yields, returned, false]
+  end
+
+  def match_enumerator(observation, type, &check)
+    yields, returned, truncated = observation
     element, result = type.args
     # Core Enumerator[E, R = void] permits an omitted return type.
     result ||= RBS::Types::Bases::Void.new(location: nil)
-    size = value.size
-    infinite = size == Float::INFINITY
-    limit = infinite ? 10 : 10_000
     unknown = false
-    returned = value.each do |*args|
+    yields.each do |args|
       holds = match_value(element, args, &check)
       if args.length == 1 && !holds
         single = match_value(element, args.first, &check)
@@ -566,16 +577,12 @@ module ProbeTool
       end
       return false if holds == false
       unknown = true if holds.nil?
-      limit -= 1
-      if limit.zero? && (infinite || size.nil?)
-        # RBS treats a truncated iteration as having no return value.
-        return nil if result.is_a?(RBS::Types::Variable)
-        return false unless result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
+    end
+    if truncated
+      return nil if result.is_a?(RBS::Types::Variable)
+      return false unless result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
 
-        return true unless unknown
-        return nil
-      end
-      nil
+      return !unknown || nil
     end
     final = match_value(result, returned, &check)
     final unless unknown && final
@@ -610,8 +617,13 @@ module ProbeTool
       binding = RBS::Substitution.build([:Value], [given])
       types = types.map { |type| type.sub(binding) }
     end
+    observations = {}.compare_by_identity
     resolve = lambda do |item, member|
-      if member.is_a?(RBS::Types::Alias) && !member.free_variables.empty?
+      if Enumerator === item && member.is_a?(RBS::Types::ClassInstance) &&
+          member.name.to_s.delete_prefix("::") == "Enumerator" && (1..2).cover?(member.args.size)
+        observation = observations[item] ||= observe_enumerator(item)
+        match_enumerator(observation, member, &resolve)
+      elsif member.is_a?(RBS::Types::Alias)
         expanded = builder.expand_alias2(member.name.absolute!, member.args)
         match_value(expanded, item, &resolve)
       else
