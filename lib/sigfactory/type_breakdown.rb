@@ -25,6 +25,7 @@ module Sigfactory
     #   type slot = [String, Integer | String | nil]
 
     # @rbs @methods: Hash[String, Set[Set[slot]]]
+    # @rbs @forwarding: Set[String]
     # @rbs @delegates: Set[String]
     # @rbs @blockless: Set[String]
     # @rbs @variables: Set[[String, Symbol]]
@@ -114,7 +115,12 @@ module Sigfactory
           end
         end
       end
+      @forwarding = Set.new
       @blockless = Needs.defs(files).filter_map do |key, defs|
+        params = defs.first&.node&.parameters
+        if defs.size == 1 && params && params.compact_child_nodes.size == 1 && params.keyword_rest.is_a?(Prism::ForwardingParameterNode)
+          @forwarding << key.delete_prefix("::")
+        end
         key.delete_prefix("::") if defs.none? { Interfaces.takes_block?(_1.node) }
       end.to_set
       @variables = Set.new
@@ -155,8 +161,9 @@ module Sigfactory
       @methods.each do |key, shapes|
         # Count each binding position once. A reopening with another shape
         # or an incompatible overload supplies no reliable correspondence.
-        mappings = methods[key].map { |function| parameter_types(function) }
-        slots = slots(key, shapes, mappings)
+        functions = methods[key]
+        mappings = functions.map { |function| parameter_types(function) }
+        slots = slots(key, shapes, mappings, functions)
         parameters += slots.size
         missing&.call(key, nil) unless returns.include?(key) || needing.include?(key)
         unless shapes.size == 1 && !mappings.empty? && mappings.all? { |mapping| mapping.keys.to_set == slots }
@@ -208,15 +215,16 @@ module Sigfactory
       { results: nil, parameters: nil, ivars: nil, total: nil, reason: reason }
     end
 
-    # The parameters of a method. A delegate has the ones of the method it
-    # calls where its signature gives them: `(...)` is what the line spells, and
-    # for a reader there is then nothing to type.
+    # Delegates and bare ... take their slots from a signature. For ...
+    # an unknown argument list (?) must not be mistaken for an empty one ().
     # @rbs key: String
     # @rbs shapes: Set[Set[slot]]
     # @rbs mappings: Array[Hash[slot, untyped]]
-    #: (String, Set[Set[slot]], Array[Hash[slot, untyped]]) -> Set[slot]
-    def slots(key, shapes, mappings)
-      own = @delegates.include?(key) && shapes.size == 1 && !mappings.empty? ? mappings.map { _1.keys.to_set } : shapes.to_a
+    # @rbs functions: Array[untyped]
+    #: (String, Set[Set[slot]], Array[Hash[slot, untyped]], Array[untyped]) -> Set[slot]
+    def slots(key, shapes, mappings, functions)
+      forwarded = @forwarding.include?(key) && functions.all? { _1.is_a?(RBS::Types::Function) }
+      own = (@delegates.include?(key) || forwarded) && shapes.size == 1 && !mappings.empty? ? mappings.map { _1.keys.to_set } : shapes.to_a
       own.reduce(Set.new) { |all, some| all | some }
     end
 

@@ -76,7 +76,7 @@ class DeclarationCoverage::PlaceChanges < Sigfactory::TypeBreakdown
     [rows, ignored]
   end
 
-  def slots(key, shapes, mappings)
+  def slots(key, *)
     @places << [key, nil]
     super.tap { |slots| slots.each { @places << [key, _1] } }
   end

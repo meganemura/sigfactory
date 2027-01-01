@@ -138,7 +138,7 @@ module HeldTypes
       by = written["hand"][0].key?(key) ? "hand" : "derived"
       functions = written.fetch(by)[0].fetch(key, [])
       mappings = functions.map { parameter_types(_1) }
-      slots = slots(key, forms, mappings)
+      slots = slots(key, forms, mappings, functions)
       fit = forms.size == 1 && !mappings.empty? && mappings.all? { _1.keys.to_set == slots }
       results = functions.map(&:return_type)
       kind = returns.include?(key) ? (void?(functions) ? "void" : "typed") : (needing.include?(key) ? "interface" : "untyped")
