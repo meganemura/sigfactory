@@ -6066,20 +6066,21 @@ module Sigfactory
       claims = HandLines.claims(texts)
       interfaces = claims.select { _1.parameter == "interface member" && _1.kind == "relation" }
                          .group_by(&:owner).transform_values { _1.map(&:name) }
-      arguments = claims.select { _1.kind == "argument" && _1.type.match?(/\A(?:::)?(?:[A-Z]\w*::)*_[A-Z]\w*\z/) }
+      arguments = claims.select { _1.kind == "argument" && _1.type.match?(/\A(?:::)?(?:[A-Z]\w*::)*(?:_[A-Z]|[a-z])\w*\z/) }
       return previous if arguments.empty?
 
       compatible = project.nil_interfaces(interfaces.keys, texts.keys)
       held = declared.held_interfaces.to_h { |names, name| ["::Sigfactory::#{name}", names] }
-      interfaces.merge!(held)
-      answered = nil_answers(facts, declared, interfaces.values.flatten.uniq)
+      # The structural check includes inherited interface members. Only a
+      # copied name lacks a declaration in the application's own files.
+      answered = nil_answers(facts, declared, held.values.flatten.uniq)
       changes = previous.dup
       arguments.group_by(&:path).each do |path, entries|
         lines = texts.fetch(path).lines
         entries.uniq { [_1.line, _1.column] }.sort_by { [_1.line, _1.column] }.reverse_each do |entry|
-          key = compatible[[entry.path, entry.line, entry.column]]
-          key = entry.type if held.key?(entry.type)
-          next unless key && interfaces.fetch(key).all? { answered.include?(_1) }
+          methods = held[entry.type]
+          next unless compatible.key?([entry.path, entry.line, entry.column]) ||
+                      (methods && methods.all? { answered.include?(_1) })
 
           line = lines.fetch(entry.line - 1)
           next unless line[entry.column, entry.type.size] == entry.type
