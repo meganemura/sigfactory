@@ -16,8 +16,10 @@ What `travel_to`, `travel`, and `freeze_time` do to the clock of a test, and wha
 
 ## What it writes
 
-Nothing. The contract writes no signature, and the gem ships no type from it.
-The result of a call with a block stays what the signature in the app's bundle says.
+Only `travel_to` gets a shipped type. Its final conditional gives nil or the
+value of a zero-argument yield. The ensure clause discards its own result.
+The optional result includes nil even when a supplied block is skipped.
+The two wrappers delegate to a potentially replaced method and keep their existing types.
 
 ## What it stands on
 

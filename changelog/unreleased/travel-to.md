@@ -1,0 +1,1 @@
+- Infer the block result or nil for Active Support’s `travel_to` in tests.
