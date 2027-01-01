@@ -592,14 +592,14 @@ module ProbeTool
       # prospective field in the same batch and share by occurrence.
       reordered = array && @peers.any? { |p| RBS::Types::Tuple === p } &&
         (custom_method?(container, Array, :each) || custom_method?(container, Array, :[]))
-      # A custom Hash lookup can normalize several keys to one entry.
-      normalized = !array && @peers.any? { |p| RBS::Types::Record === p } &&
-        custom_method?(container, Hash, :[])
+      # Even a plain Hash can return a stored item for a different key
+      # through its default value or default block.
+      normalized = !array && @peers.any? { |p| RBS::Types::Record === p }
       fields = @peers.filter_map do |peer|
         if array && RBS::Types::Tuple === peer
           reordered ? peer.types : peer.types[key]
         elsif !array && RBS::Types::Record === peer
-          normalized ? peer.fields.values + peer.optional_fields.values : (peer.fields[key] || peer.optional_fields[key])
+          peer.fields.values + peer.optional_fields.values
         end
       end
       fields = fields.flatten(1) if reordered || normalized
@@ -726,7 +726,7 @@ module ProbeTool
                     item = occurrence.fetch(:lookup) do
                       occurrence[:lookup] = occurrence[:first] ? lookup(value, key) : value[key]
                     end
-                    read.call(item, 1, key, occurrence[:first])
+                    read.call(item, 1, key)
                   end
                 end
                 keys = observe(value, :keys, @reads) { value.keys }
@@ -760,7 +760,7 @@ module ProbeTool
       lambda do |storage = false|
         counts = Array.new(2) { {}.compare_by_identity }
         index = -1
-        lambda do |item, position = 0, key = nil, first = true|
+        lambda do |item, position = 0, key = nil|
           key = (index += 1) if Array === value
           count = counts[position][item] = counts[position].fetch(item, 0) + 1
           next if storage && count <= consumed[position].fetch(item, 0)
@@ -769,13 +769,7 @@ module ProbeTool
           occurrence = entries[count - 1] ||= {}
           children = occurrence[:children] ||= {}.compare_by_identity
           occurrence[:first] = count == 1
-          # String equality does not identify a slot in an identity hash.
-          record_key = Symbol === key || Integer === key ||
-            (String === key && !Hash.instance_method(:compare_by_identity?).bind_call(value))
-          slot = nil
-          if first && (Array === value || (position == 1 && (record_key || custom_method?(value, Hash, :[]))))
-            slot = slot_answers(value, key, item, children, count)
-          end
+          slot = slot_answers(value, key, item, children, count) if Array === value || position == 1
           accumulate(results, item, position, children, slot)
           occurrence
         end

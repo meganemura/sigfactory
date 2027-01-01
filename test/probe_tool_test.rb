@@ -182,6 +182,15 @@ class ProbeToolTest < Minitest::Test
         assert_equal "HOLE", literal("Box#get", order.join(" | "), normalized.sub("[1]", "['bad',1]"))
       end
     end
+    ["Hash.new(e)", "Hash.new { |h,k| h.fetch(k.to_s) }"].each do |constructor|
+      expr = queue + "h=#{constructor}; h['x']=e; h"
+      parts = ["::Hash[::String, ::Integer]", "{ x: #{enum} }", "::Hash[::String, #{symbol_stream}]"]
+      [parts, parts.reverse].each do |order|
+        assert_equal "ok", literal("Box#get", order.join(" | "), expr)
+        assert_equal "HOLE", literal("Box#get", order.join(" | "), expr.sub("[1]", "['bad',1]"))
+      end
+      assert_equal "ok", literal("Box#get", "{ ?x: #{enum} }", expr.sub("[1]", "['bad']"))
+    end
     transient_array = "r=[[:start],:x]; def r.each; first.replace([1]); yield first; first.replace([:bad]); yield last; end; r"
     transient_hash = "r={x:[:start],y: :x}; def r.keys; fetch(:x).replace([1]); super; end; " \
                      "def r.[](k); fetch(:x).replace([:bad]) if k==:y; super; end; r"
