@@ -139,6 +139,10 @@ module Sigfactory
       end
       target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
+      # Request resolves Http inside the class before looking in ActionDispatch.
+      if key == "ActionDispatch::Request#headers@0" && Module.instance_method(:const_defined?).bind_call(owner, :Http, false)
+        return ["displaced", "the request shadows Http"]
+      end
       # Response initializes @headers through its local alias of Rack::Headers.
       if key == "ActionDispatch::Response#initialize@0"
         headers = constant("Rack::Headers")

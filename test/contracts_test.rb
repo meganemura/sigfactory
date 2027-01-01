@@ -350,6 +350,7 @@ class ContractsTest < Minitest::Test
       actionpack/request_and_response: ActionController::Metal#headers
       actionpack/request_and_response: ActionController::Metal#request
       actionpack/request_and_response: ActionController::Metal#response
+      actionpack/request_and_response: ActionDispatch::Request#headers
       actionpack/request_and_response: ActionDispatch::Response#headers
       actionpack/sent_files: ActionController::Instrumentation#send_file
       actiontext/plain_text: ActionText::Content#to_plain_text

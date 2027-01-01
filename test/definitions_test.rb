@@ -192,6 +192,26 @@ class DefinitionsTest < Minitest::Test
     assert_equal "displaced", check.call.first
   end
 
+  def test_request_headers_use_the_enclosing_http_namespace
+    source = <<~RUBY
+      module ActionDispatch
+        class Request
+          def headers
+            @headers ||= Http::Headers.new(self)
+          end
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    check = -> { definitions.running("ActionDispatch::Request#headers@0", @file, source, @dir) }
+    assert_equal ["active", nil], check.call
+    scope.const_get("ActionDispatch::Request").const_set(:Http, Module.new)
+    assert_equal "displaced", check.call.first
+  end
+
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
     source = <<~RUBY
       module RSpec

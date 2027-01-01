@@ -292,6 +292,25 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  def test_request_headers_need_the_original_wrapper_and_cache
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      headers = lambda do |source|
+        File.write(File.join(dir, "case.rb"), source)
+        written = workspace.written_variables(["case.rb"], Shop.facts)
+        signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
+        signatures.fetch("action_dispatch/request.rbs").lines.find { _1.include?("def headers:") }.strip
+      end
+      assert_equal "def headers: () -> ::ActionDispatch::Http::Headers", headers.call("")
+      [
+        "class ActionDispatch::Request; def overwrite = @headers = 1; end",
+        "class ActionDispatch::Http::Headers; def self.new(*) = {}; end",
+        "class ActionDispatch::Request; Http = Other; end",
+        "module ActionDispatch::Request::Http; class Headers; end; end"
+      ].each { |source| assert_match(/-> untyped\z/, headers.call(source), source) }
+    end
+  end
+
   def test_response_and_controller_headers_depend_on_the_rack_constructor
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

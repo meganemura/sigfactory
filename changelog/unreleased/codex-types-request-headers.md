@@ -1,0 +1,1 @@
+- Give `ActionDispatch::Request#headers` its `ActionDispatch::Http::Headers` type when the request keeps the original wrapper. Individual header values remain untyped.

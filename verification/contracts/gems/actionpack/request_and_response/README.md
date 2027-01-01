@@ -30,6 +30,7 @@ core matcher is replaced.
 ## What it assumes
 
 - Standard Rails request dispatch: the controller runs inside a request. `request` and `response` are nil before dispatch sets them.
+- The shipped request reader needs the original `Http::Headers.new` lookup and the memoized `@headers` value. A nearer `Http` on the request, a replacement constructor, or another writer can change the result.
 - The response's headers are Rack's `Headers`, as on Rack 3. The shipped readers on the response and controller check that `ActionDispatch::Response::Headers` still names `Rack::Headers` at boot. Both names must keep the constructor inherited from `Hash`. An application can reopen either name and change what `new` returns.
 
 ## What Lean proves

@@ -58,6 +58,10 @@ module Contracts
       by: ["ActionController::Metal#initialize", "ActionController::Metal#set_response!", "ActionController::Metal#response=",
            "ActionController::Metal#dispatch"],
       writers: ["set_response!", "response=", "dispatch"]
+    # A request memoizes its wrapper. The individual header values remain untyped.
+    gives "ActionDispatch::Request#headers", "() -> ::ActionDispatch::Http::Headers", by: ["ActionDispatch::Request#headers"],
+      keeps: "@headers", makes: "ActionDispatch::Http::Headers", closed: true
+
     # A response makes its headers once, when it is made, and a
     # controller's headers are its response's. The gate says that no class
     # of the app is a response that makes itself another way.
