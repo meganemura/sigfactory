@@ -878,6 +878,9 @@ module Sigfactory
         names = reached(node, path)
         return false if names.empty?
         return true if names.all? { @reader.call(_1) || @column.call(_1) }
+        # Ruby sets the cause of an error once, as it is raised, and no writer
+        # changes it. A class of the app below may have another `cause`.
+        return !@defines.call("cause", nil) if names.all?("::Exception#cause")
 
         !node.receiver.nil? && STEADY.include?(node.name) && names.none? { @defines.call(node.name.to_s, _1[/\A::(.+)[#.]/, 1]) }
       else false
