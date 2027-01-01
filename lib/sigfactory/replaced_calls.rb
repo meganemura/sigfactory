@@ -95,8 +95,9 @@ module Sigfactory
     # holds the names that some signature says never return, and readers the
     # methods that one says change nothing, as the checkers name them: a call
     # of either tells the checker more than its value. hidden holds the last
-    # names of the modules that a text gives to what neither the outlines nor
-    # the checker's calls show, nil for any (Overrides#hidden).
+    # names of the modules that a string run as code may give to any class, nil
+    # for any (Overrides#hidden), and mixed those that a text mixes in where no
+    # outline says so (Overrides#mixins).
     # @rbs texts: Hash[String, String]
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
@@ -105,8 +106,9 @@ module Sigfactory
     # @rbs stops: Set[Symbol]
     # @rbs readers: Set[String]
     # @rbs hidden: Set[String]?
-    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String], ?hidden: Set[String]?) -> void
-    def initialize(texts, checked, hierarchy, library, booted: nil, stops: Set.new, readers: Set.new, hidden: Set.new)
+    # @rbs mixed: Set[String]
+    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String], ?hidden: Set[String]?, ?mixed: Set[String]) -> void
+    def initialize(texts, checked, hierarchy, library, booted: nil, stops: Set.new, readers: Set.new, hidden: Set.new, mixed: Set.new)
       @confined = {} #: Hash[String, ConfinedCalls]
       @stops = stops
       @readers = readers
@@ -138,7 +140,12 @@ module Sigfactory
       # The booted app shows a module that a text hands to a class it names
       # on that class already: that object is in sight.
       in_sight = booted && handing ? shown(texts, handing, booted[:holds]) : Set.new #: Set[String]
-      @unseen = handing && hidden && holding((handing - in_sight) | made | hidden, hierarchy)
+      # One that an initializer's class takes is on no list of the facts, so
+      # a mixin that no outline holds is in sight only where no class of the
+      # texts has the module beside what the text mixes it into.
+      beside = hierarchy.mixins.flat_map { |name, each| @library.(name) ? [] : each.map { last(_1) } }.to_set
+      alone = booted && mixed.any? ? shown(texts, mixed - beside, booted[:holds]) : Set.new #: Set[String]
+      @unseen = handing && hidden && holding((handing - in_sight) | made | hidden | (mixed - alone), hierarchy)
       inside = in_made(texts, hierarchy)
       given = @given
       @around = given | inside if given && inside

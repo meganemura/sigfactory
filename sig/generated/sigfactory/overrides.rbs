@@ -258,9 +258,9 @@ module Sigfactory
     # : (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String], ?pages: Hash[String, String]) -> void
     def initialize: (Hash[String, String], Array[Outline::Namespace], Set[String], ?unread: Hash[String, String], ?hooks: Array[String], ?pages: Hash[String, String]) -> void
 
-    # The last names of the modules that the texts give to a class or module
-    # where no outline says so, nil for any module: by a prepend, and by a
-    # string that runs as code. The calls that the checker reads show neither.
+    # The last names of the modules that a string which runs as code may give
+    # to a class or module, nil for any module. No outline and no call that
+    # the checker reads shows one.
     # Any constant that such a string names counts, since it may hand one on in
     # a form of its own (`[Stamped].each { include _1 }`).
     attr_reader hidden: Set[String]?

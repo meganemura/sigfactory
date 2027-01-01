@@ -249,7 +249,7 @@ module Sigfactory
       # One that no module's own body holds is in reach of each of them.
       @hooked = hooks.any? { |each| each.owners.nil? || (!each.singleton && (each.names || each.owners.intersect?(HOLDERS))) } ? nil : hooks.select(&:singleton).flat_map { |each| each.owners.to_a.map { |owner| last(owner) } }.to_set
       @spread_first = Set.new
-      @hidden = coded(pages.merge(texts), written | stored)&.merge(@mixins.map(&:mixed))
+      @hidden = coded(pages.merge(texts), written | stored)
       @main = texts.each_value.none? { Redefined.runs_text?(_1) }
       @matchers = Set.new.compare_by_identity
       trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
@@ -298,9 +298,9 @@ module Sigfactory
       end
     end
 
-    # The last names of the modules that the texts give to a class or module
-    # where no outline says so, nil for any module: by a prepend, and by a
-    # string that runs as code. The calls that the checker reads show neither.
+    # The last names of the modules that a string which runs as code may give
+    # to a class or module, nil for any module. No outline and no call that
+    # the checker reads shows one.
     # Any constant that such a string names counts, since it may hand one on in
     # a form of its own (`[Stamped].each { include _1 }`).
     attr_reader :hidden #: Set[String]?
@@ -673,10 +673,11 @@ module Sigfactory
           next unless node.is_a?(Prism::CallNode)
 
           given = node.arguments&.arguments || [] #: Array[Prism::Node]
-          sent = ClosedWorld::SENDS.include?(node.name) && Redefined::EVALS.include?(Outline.literal_name(given.first)&.to_sym)
+          # Whatever call takes the name of one may run it: `send`, `try`.
+          sent = given.index { Redefined::EVALS.include?(Outline.literal_name(_1)&.to_sym) }
           next unless sent || Redefined::EVALS.include?(node.name)
 
-          code = given[sent ? 1 : 0]
+          code = given[sent ? sent + 1 : 0]
           parts = code.is_a?(Prism::InterpolatedStringNode) ? code.parts : [code]
           spelled = parts.filter_map { Outline.literal_name(_1) }.join
           names = spelled.scan(/[A-Z]\w*/).to_set(&:to_s)

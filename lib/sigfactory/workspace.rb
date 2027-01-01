@@ -6419,7 +6419,7 @@ module Sigfactory
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: (booted_app(facts) unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN,
-                                    hidden: overrides.hidden)
+                                    hidden: overrides.hidden, mixed: overrides.mixins.to_set(&:mixed))
       # A type is written for every object that runs a module's method, so
       # where one that no text shows may hold the module, the rounds read it
       # with no word of its known holders. The signatures that stay keep the
@@ -8557,7 +8557,9 @@ module Sigfactory
       kept = decisions.variables.reject { _1.type || _1.reason.to_s.match?(WRITTEN_UNTYPED) }.to_set { [_1.owner.delete_prefix("::"), _1.name.to_sym] } #: Set[[String, Symbol]]
       # The reader knows the holders that the booted app shows, and a module
       # that another may hold runs on an object that it does not know.
-      modules = facts.namespaces.select { _1.kind == "module" && held_unseen.(_1.name) }.to_set { _1.name.delete_prefix("::") }
+      # Some are in no namespace of the facts, as one that an initializer writes.
+      classes = facts.namespaces.reject { _1.kind == "module" }.to_set { _1.name.delete_prefix("::") }
+      modules = (decisions.methods + decisions.variables).map { _1.owner.delete_prefix("::") }.uniq.select { !classes.include?(_1) && held_unseen.(_1) }.to_set
       decisions.methods.each { |row| held << [row.owner.delete_prefix("::"), row.singleton, row.name.to_sym] if row.type.nil? && modules.include?(row.owner.delete_prefix("::")) }
       decisions.variables.each { |row| kept << [row.owner.delete_prefix("::"), row.name.to_sym] if row.type.nil? && modules.include?(row.owner.delete_prefix("::")) }
       reader = bodies_reader(decisions, texts.merge(apart), writer, project, facts, held, kept, late) or return []
