@@ -377,6 +377,21 @@ class PerformedLateTest < Minitest::Test
     assert_nil infer.call(source.sub("class Crate", "class Other"), "(self | ::Crate)")
   end
 
+  def test_a_subclass_can_change_the_global_id_of_self_after_boot
+    source = format(SENDER, "").sub("class Sender", "class Crate").sub("PackJob.perform_later(1)", "item = any ? self : Other.first!; PackJob.perform_later(item)")
+    records = { "::Gift" => Set["Gift", "Crate", "ApplicationRecord"], "::Other" => Set["Other", "ApplicationRecord"] }
+    infer = lambda do |late|
+      types({ "app/models/sender.rb" => source, "test/extra.rb" => late }, selves: %w[Crate Gift], records:, passes: "(self | ::Other)").fetch("PackJob")
+    end
+    assert_equal "::Crate | ::Other", infer.call("")
+    assert_equal "::Crate | ::Other", infer.call("class Printer; def initialize; end; end")
+    assert_nil infer.call("class Gift; def self.find(*) = Tag.first!; end")
+    assert_nil infer.call("class Surprise < Crate; def self.find(*) = Tag.first!; end")
+    assert_nil infer.call("class Gift; alias to_global_id special_id; end")
+    assert_nil infer.call("class Gift; def to_global_id(*) = Tag.first!.to_global_id; end")
+    assert_nil infer.call("class Surprise < Crate; def to_global_id(*) = Tag.first!.to_global_id; end")
+  end
+
   private
 
   def wrapped(text: WRAP, line: "", places: ["app/jobs/pack_job.rb:2"], more: [], selves: [], passes: "::Integer")
@@ -397,7 +412,7 @@ class PerformedLateTest < Minitest::Test
   end
 
   # The type of the parameter of each job and mailer, nil where it has none.
-  def types(texts, more = [], wrapped: {}, selves: [], passes: "::Integer")
+  def types(texts, more = [], wrapped: {}, selves: [], records: {}, passes: "::Integer")
     size = [Sigfactory::Facts::Parameter.new(kind: "req", name: "size")]
     runs = ->(name) { P::Method.new(owner: "::#{name}", name: "perform", parameters: size, callers: ["::#{name}"], open: nil) }
     mailer = P::Method.new(owner: "::PackMailer", name: "packed", parameters: size, callers: ["::PackMailer"], open: nil, forwarders: ["::PackMailer.packed"])
@@ -407,7 +422,7 @@ class PerformedLateTest < Minitest::Test
     names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods ClassMethods Low Wide Between Outer Class Kernel] + selves
     wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\nmodule Outer\n  include Between\nend\n"
     performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
-      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {}, wrapped:)
+      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }.merge(records), texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {}, wrapped:)
     calls = [named(3, "perform_later", "PackJob", passes, "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
              named(5, "perform_later", "CrateJob", "::Crate", "::CrateJob.perform_later"), *more]
     performed.decide(calls, [], {}, {}, {}).to_h { [_1.owner.delete_prefix("::"), _1.type] }

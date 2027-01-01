@@ -279,6 +279,7 @@ module Sigfactory
     # @rbs @lent_job: String?
     # @rbs @free: Set[Parameters::Method]
     # @rbs @actions: Set[String]
+    # @rbs @record_unions: bool
     # @rbs @records: Hash[String, Set[String]]
     # @rbs @selves: Hash[String, String?]
     # @rbs @home_names: Set[String]
@@ -360,6 +361,14 @@ module Sigfactory
         @opened[klass] ||= @opened.fetch(by.to_s, @opened.values.first.to_s)
       end
       @records = records.reject { |_, names| @opened.key?("ActiveRecord::Base") || names.any? { |name| @opened.key?(name) } }
+      # An inherited method can enqueue an instance of a subclass. A
+      # change to any known record invalidates that evidence. A subclass
+      # introduced after boot may not appear in records at all.
+      @record_unions = @records.size == records.size && every.none? do |path, text|
+        source = (texts[path] || unread[path]).to_s
+        source.include?("to_global_id") ||
+          (!text.opened.empty? && text.defines.any? { |name| name == :class || FINDS.include?(name.to_s) })
+      end
       mixed = every.values.flat_map(&:mixed).map { |name, host| [known(name), host && known(host)] } #: Array[[String, String?]]
       @rooted = spread(mixed, ROOTS.to_set) | ROOTS
       @spread = spread(mixed, Set[nil]) - @rooted
@@ -633,7 +642,7 @@ module Sigfactory
     #: (String, String, String) -> String
     def own_value(type, me, name)
       return me if type == "self"
-      return type unless name == LATER && @records.key?(me) && type.include?("self")
+      return type unless @record_unions && name == LATER && @records.key?(me) && type.include?("self")
 
       arms = Results.arms(type)
       return type unless arms.size > 1 && arms.include?("self")
