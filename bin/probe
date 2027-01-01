@@ -493,12 +493,11 @@ module ProbeTool
   end
 
   class ValueMatcher
-    attr_reader :incomplete
+    attr_reader :incomplete, :failure
     def initialize(builder, &check)
       @builder = builder
       @check = check
       @observations = {}.compare_by_identity
-      @enumerations = {}.compare_by_identity
     end
 
     def observe(value, key)
@@ -517,11 +516,20 @@ module ProbeTool
         members(type.type)
       when RBS::Types::Alias
         members(@builder.expand_alias2(type.name.absolute!, type.args))
-      when RBS::Types::ClassInstance
+      when RBS::Types::ClassInstance, RBS::Types::Tuple, RBS::Types::Record
         [type]
       else
         []
       end
+    end
+
+    # A failed read leaves that alternative unresolved. Another arm can
+    # still accept the observation without depending on the failed read.
+    def attempt(type, value)
+      match_value(type, value)
+    rescue StandardError => error
+      @failure ||= error
+      nil
     end
 
     def evaluate(types, value)
@@ -529,7 +537,7 @@ module ProbeTool
       outer = @observations
       @observations = {}.compare_by_identity
       @peers = types.flat_map { |type| members(type) }.uniq
-      types.uniq.to_h { |type| [type, match_value(type, value)] }
+      types.uniq.to_h { |type| [type, attempt(type, value)] }
     ensure
       @observations = outer
       @peers = previous
@@ -538,10 +546,9 @@ module ProbeTool
     def collection(type, value)
       name = type.name.to_s.delete_prefix("::")
       peers = (@peers + [type]).uniq.select do |other|
-        other.name.to_s.delete_prefix("::") == name && !other.args.empty?
+        other.is_a?(RBS::Types::ClassInstance) && other.name.to_s.delete_prefix("::") == name && !other.args.empty?
       end
-      cache = name == "Enumerator" ? @enumerations : @observations
-      seen = cache[value] ||= {}
+      seen = @observations[value] ||= {}
       key = [:collection, peers]
       seen.fetch(key) do
         results = peers.to_h { |peer| [peer, true] }
@@ -584,7 +591,11 @@ module ProbeTool
         return false unless Array === value && observe(value, :length) { value.length } == type.types.length
 
         match_all(type.types.each_index.to_a) do |i|
-          match_value(type.types[i], lookup(value, i))
+          answers = observe(value, [:tuple, i]) do
+            variants = @peers.grep(RBS::Types::Tuple).select { |peer| peer.types.size == type.types.size }
+            evaluate(variants.map { |peer| peer.types[i] }, lookup(value, i))
+          end
+          answers.fetch(type.types[i])
         end
       when RBS::Types::Record
         return false unless Hash === value
@@ -592,7 +603,11 @@ module ProbeTool
         match_all(type.fields.merge(type.optional_fields)) do |key, field|
           next true if type.optional_fields.key?(key) && !lookup(value, key, :key?)
 
-          match_value(field, lookup(value, key))
+          answers = observe(value, [:record, key]) do
+            variants = @peers.grep(RBS::Types::Record).filter_map { |peer| peer.fields[key] || peer.optional_fields[key] }
+            evaluate(variants, lookup(value, key))
+          end
+          answers.fetch(field)
         end
       when RBS::Types::Intersection
         match_all(type.types) { |member| match_value(member, value) }
@@ -628,13 +643,18 @@ module ProbeTool
           when "Hash"
             if Hash === value
               return collection(type, value) do |results|
+                checked = {}.compare_by_identity
                 Hash.instance_method(:each).bind_call(value) do |key, item|
+                  checked[key] = item
                   accumulate(results, key, 0)
                   accumulate(results, item, 1)
                 end
                 check_key = lambda do |key|
+                  item = lookup(value, key)
+                  next if checked.key?(key) && checked[key].equal?(item)
+                  checked[key] = item
                   accumulate(results, key, 0)
-                  accumulate(results, lookup(value, key), 1)
+                  accumulate(results, item, 1)
                 end
                 keys = value.keys
                 Array.instance_method(:each).bind_call(keys, &check_key) if Array === keys
@@ -735,7 +755,7 @@ module ProbeTool
       @peers ||= types.flat_map { |t| members(t) }.uniq
       unknown = false
       types.each do |type|
-        result = match_value(type, value)
+        result = attempt(type, value)
         return true if result
         unknown = true if result.nil?
       end
@@ -754,6 +774,7 @@ module ProbeTool
     holds = matcher.match_any(types, value)
     shown = value.inspect[0, 60]
     if holds.nil?
+      raise matcher.failure if matcher.failure
       detail = matcher.incomplete ? "incomplete indexed view" : "no binding for the type variable"
       return emit("unknown", type: printed, value: shown, detail: detail)
     end

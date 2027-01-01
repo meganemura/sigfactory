@@ -97,6 +97,17 @@ class ProbeToolTest < Minitest::Test
     wrapped = "::Array[::Hash[::Array[::Integer], ::Integer]]"
     assert_equal "HOLE", literal("Box#get", wrapped, changing)
     assert_equal "ok", literal("Box#get", wrapped, changing.sub("yield h", "yield h.rehash"))
+    enum = "::Enumerator[::Integer, untyped]"
+    repeated = "n=0; e=Enumerator.new { |y| n+=1; y << (n==1 ? 1 : :bad) }; "
+    assert_equal "HOLE", literal("Box#get", "::Array[#{enum}]", repeated + "[e,e]")
+    assert_equal "HOLE", literal("Box#get", "[#{enum}, #{enum}]", repeated + "[e,e]")
+    assert_equal "HOLE", literal("Box#get", "{ x: #{enum}, y: #{enum} }", repeated + "{x: e, y: e}")
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, #{enum}]", repeated + "{x: e}")
+    changing_index = "n = 0; r = [1]; r.define_singleton_method(:[]) { |i| n += 1; n == 1 ? 1 : :bad }; [r,r]"
+    assert_equal "HOLE", literal("Box#get", "[[::Integer], [::Integer]]", changing_index)
+    raised = "[Enumerator.new { raise 'unused' }]"
+    assert_equal "ok", literal("Box#get", "::Array[::Object] | ::Array[#{enum}]", raised)
+    assert_equal "ok", literal("Box#get", "::Array[#{enum}] | ::Array[::Object]", raised)
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)
