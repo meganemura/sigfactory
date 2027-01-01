@@ -311,6 +311,7 @@ module Sigfactory
 
     # The type of a method that such code may give another body.
     LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String
+    PLAIN_INITIALIZERS = "plain enum initializers " #: String
 
     # @rbs owner: String
     # @rbs name: String | Regexp
@@ -2997,6 +2998,9 @@ module Sigfactory
       # @rbs model: String
       #: (String) -> String?
       def earlier_read(model) = @written[EARLIER + model]
+
+      #: (String) -> String?
+      def plain_initializers(model) = @written[PLAIN_INITIALIZERS + model]
 
       # The association cache can outlive a failed save or a build.
       #: (String, String) -> bool
@@ -7755,6 +7759,9 @@ module Sigfactory
       #: (String) -> String?
       def earlier_read(model) = @writer.earlier_read(model)
 
+      #: (String) -> String?
+      def plain_initializers(model) = @writer.plain_initializers(model)
+
       #: (String, String) -> bool
       def pending_association?(model, name) = @writer.pending_association?(model, name)
 
@@ -10085,7 +10092,9 @@ module Sigfactory
             # Inside an initialization block, def self.method_missing can
             # install a handler on the new record. If the block also hides
             # a predicate, an outside call goes to that handler.
-            handler = @model.unsaved.callbacks.any? { _1.chain == "initialize" } &&
+            writers = @skeleton.plain_initializers(@model.name)
+            plain = writers && writers.split.none? { answered_otherwise?(_1) || @skeleton.defines?(false, _1) }
+            handler = !plain && @model.unsaved.callbacks.any? { _1.chain == "initialize" } &&
                       @skeleton.late(@model.name, true, "method_missing")
             # An application reader can return a relation, whose equality
             # can return nil. Keep the result of equality when known.

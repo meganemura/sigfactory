@@ -2035,6 +2035,15 @@ module Sigfactory
       found[ClosedWorld::MIXED] = later unless later.empty?
       grouping = GroupedScopes.found(texts, facts.models, found) if counted
       found[GroupedScopes::KEY] = grouping if grouping
+      facts.models.each do |model|
+        next if model.enums.empty?
+
+        callbacks = model.unsaved.callbacks.select { _1.chain == "initialize" }
+        next if callbacks.empty?
+
+        writers = callbacks.filter_map { plain_enum_initializer(_1, whole, model) }
+        found[Signatures::PLAIN_INITIALIZERS + model.name] = writers.uniq.join(" ") if writers.size == callbacks.size
+      end
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
       targets = {} #: Hash[String, String]
@@ -3429,6 +3438,40 @@ module Sigfactory
       return false unless held && held.kind == "class" && seen.add?(name)
 
       plain_name?((held.superclass || "Object").delete_prefix("::"), named, settled, seen)
+    end
+
+    # A handler installed in another model cannot come from a literal
+    # callback or a direct assignment of a label to a generated writer.
+    # Leave named, missing and ambiguous callback bodies unresolved.
+    #: (Facts::Callback, Hash[String, String], Facts::Model) -> String?
+    def plain_enum_initializer(callback, texts, model)
+      path = callback.path
+      return unless path && (text = texts[path])
+
+      blocks = Trees.nodes(Trees.of(text).value).filter_map do |node|
+        node if node.is_a?(Prism::BlockNode) && node.location.start_line == callback.line
+      end
+      return unless blocks.one?
+
+      block = blocks.fetch(0)
+      return if block.parameters
+
+      body = block.body
+      return "" if body.nil?
+      return unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      call = body.body.first
+      return "" if call.is_a?(Prism::NilNode)
+      return unless call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::SelfNode) && !call.block
+
+      args = call.arguments&.arguments
+      return unless args && args.one?
+
+      label = args.first
+      return unless label.is_a?(Prism::SymbolNode)
+
+      writer = call.name.to_s
+      writer if model.enums.any? { writer == "#{_1.attribute}=" && _1.values.include?(label.unescaped) }
     end
 
     # The first place where some text of the app, or a library, may write
