@@ -19,8 +19,8 @@ module Sigfactory
     # : (Prism::Node?, String) -> bool
     def self.key?: (Prism::Node?, String) -> bool
 
-    # : (Prism::Node?) -> bool
-    def self.literal_strings?: (Prism::Node?) -> bool
+    # : (Prism::Node?, String) -> bool
+    def self.literal_string?: (Prism::Node?, String) -> bool
 
     # Depth counts the element reads between the value and the mutation.
     # Taking a character of a string copies it. Reading a string from a

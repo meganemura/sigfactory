@@ -52,6 +52,15 @@ class MutableEnumsTest < Minitest::Test
     assert_empty changed("rows.pick(:status).dup.clear")
   end
 
+  def test_a_mixed_hash_can_share_its_string_with_a_record
+    source = 'labels = {status: +"paid", code: 200}; labels[:status].clear'
+    assert_empty changed(source)
+    assert_empty changed(source.sub("200", "response.code"))
+    assert_equal 1, changed(source.sub('+"paid"', 'o.status')).size
+    assert_equal 1, changed(source.sub("; ", "; o.status = labels[:status]; ")).size
+    assert_equal 1, changed(source.sub("; ", "; Order.new(status: labels[:status]); ")).size
+  end
+
   def test_query_elements_survive_array_operations
     [
       "r.pluck(:id, :status).dig(0, 1)", "r.pluck(:id, :status).flatten.last",

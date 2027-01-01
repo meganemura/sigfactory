@@ -99,15 +99,19 @@ module Sigfactory
       return if writes.empty?
 
       assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
-      # An element lookup does not let the caller replace a hash entry.
-      # Count aliases and other escapes, including writes through []=.
-      lookups = calls.filter_map { _1.receiver if %i[[] fetch dig].include?(_1.name) }.to_set
+      # Passing a looked-up string to a writer can give a record the
+      # same object. Count those uses along with aliases of the hash.
+      passed = calls.flat_map { _1.arguments&.arguments || [] }.to_set
+      nodes.each { passed << _1.value if _1.is_a?(Prism::AssocNode) }
+      assignments.each { passed << _1.value }
+      lookups = calls.filter_map { _1.receiver if %i[[] fetch dig].include?(_1.name) && !passed.include?(_1) }.to_set
       escapes = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableReadNode) && !lookups.include?(_1) }.to_set
-      hashes = assignments.group_by(&:name).filter_map do |local, entries|
-        local if entries.one? && !escapes.include?(local) && literal_strings?(entries.fetch(0).value)
-      end.to_set
+      locals = assignments.group_by(&:name)
 
       names.each do |name|
+        hashes = locals.filter_map do |local, entries|
+          local if entries.one? && !escapes.include?(local) && literal_string?(entries.fetch(0).value, name)
+        end.to_set
         reads = [name, "#{name}_change", "#{name}_change_to_be_saved", "#{name}_previous_change", "saved_change_to_#{name}"]
         held = Set.new #: Set[[Symbol, Integer]]
         calls.each do |call|
@@ -155,10 +159,11 @@ module Sigfactory
       (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == name
     end
 
-    #: (Prism::Node?) -> bool
-    def self.literal_strings?(node)
+    #: (Prism::Node?, String) -> bool
+    def self.literal_string?(node, column)
       node.is_a?(Prism::HashNode) && node.elements.all? do |pair|
         next false unless pair.is_a?(Prism::AssocNode)
+        next true if (pair.key.is_a?(Prism::SymbolNode) || pair.key.is_a?(Prism::StringNode)) && !key?(pair.key, column)
 
         value = pair.value
         value.is_a?(Prism::StringNode) ||
@@ -205,7 +210,7 @@ module Sigfactory
             original = source.receiver
             return false if original.is_a?(Prism::CallNode) && original.name == :attributes
           end
-          return false if literal_strings?(source) || (source.is_a?(Prism::LocalVariableReadNode) && hashes.include?(source.name))
+          return false if literal_string?(source, column) || (source.is_a?(Prism::LocalVariableReadNode) && hashes.include?(source.name))
 
           return depth.zero?
         end
