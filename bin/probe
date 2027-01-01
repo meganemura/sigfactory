@@ -500,6 +500,22 @@ module ProbeTool
       match_any(type.types, value, &check)
     when RBS::Types::Optional
       nil.equal?(value) || match_value(type.type, value, &check)
+    when RBS::Types::Tuple
+      return false unless Array === value && Array.instance_method(:length).bind_call(value) == type.types.length
+
+      match_all(type.types.each_index.to_a) do |i|
+        match_value(type.types[i], Array.instance_method(:[]).bind_call(value, i), &check)
+      end
+    when RBS::Types::Record
+      return false unless Hash === value
+
+      match_all(type.fields.merge(type.optional_fields)) do |key, field|
+        next true if type.optional_fields.key?(key) && !Hash.instance_method(:key?).bind_call(value, key)
+
+        match_value(field, Hash.instance_method(:[]).bind_call(value, key), &check)
+      end
+    when RBS::Types::Intersection
+      match_all(type.types) { |member| match_value(member, value, &check) }
     when RBS::Types::Variable
       nil
     else
