@@ -107,6 +107,15 @@ module Sigfactory
       # : (Atom) -> Array[[String, bool]]
       def of: (Atom) -> Array[[ String, bool ]]
 
+      # The objects that a library may extend after the boot with a module that
+      # is written inside their class and that no class and no object has yet,
+      # as Capybara extends its driver with Driver::ChromeDriver once it knows
+      # the browser. The name of such a module comes from a table or a setting,
+      # so no text says which object gets it. Any other module that nothing has
+      # stays with the premise on single objects.
+      # : () -> Hash[String, Row]
+      def lent: () -> Hash[String, Row]
+
       # Whether an attribute writer of the class or module writes the
       # variable. A name in angle brackets is the module itself.
       # @rbs name: String

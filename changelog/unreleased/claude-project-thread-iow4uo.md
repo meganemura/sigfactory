@@ -1,0 +1,2 @@
+- With `Sigfactory.infer_types = true`, a method of a library no longer keeps the type of its body where a module written inside its class has a method of the same name and no class or object has that module yet.
+  A library may extend an object with such a module after the boot, as Capybara extends its Selenium driver with the module of the browser, so `reset!` of that driver was written `-> nil` and gave a Hash in Chrome.
