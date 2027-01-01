@@ -151,6 +151,19 @@ class RequiredConstantsTest < Minitest::Test
     assert_empty brought(body, "lib/wipe.rb" => "Seed.singleton_class.send(:remove_const, :LIMIT)")
   end
 
+  def test_the_word_remove_alone_names_no_change
+    body = "Limits = 3\np Limits\n"
+    ["call(:remove)", "describe(\"stock remove\") { 1 }"].each { assert_includes brought(body, "test/a_test.rb" => _1), "2 Limits", _1 }
+    ["Object.send(\"remove\" + \"_const\", name)", "Object.send(\"remove_\" + rest, name)"].each { refute_includes brought(body, "test/a_test.rb" => _1), "2 Limits", _1 }
+  end
+
+  # `Struct.new("Limits", :low)` writes Struct::Limits alone.
+  def test_the_name_handed_to_a_struct_writes_another_constant
+    body = ->(value) { "class Seed\n  class << self\n    Limits = #{value}\n    def limits = Limits.new(1)\n  end\nend\n" }
+    ["Struct.new(\"Limits\", :low)", "::Struct.new(\"Limits\", :low) { def high = low }"].each { assert_includes brought(body.(_1)), "4 Limits", _1 }
+    ["Other.new(\"Limits\", :low)", "Struct.new(\"Low\", \"Limits\")", "Struct.nwe(\"Limits\")"].each { refute_includes brought(body.(_1)), "4 Limits", _1 }
+  end
+
   def test_the_booted_shop_says_which_constants_a_seed_file_brings
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

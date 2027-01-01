@@ -85,7 +85,10 @@ module Sigfactory
     # spells them: a string can write a letter as an escape.
     SPELLED: Regexp
 
-    # A piece of a string that ends or starts as one of CHANGES does.
+    STRUCTS: Array[String]
+
+    # A piece of a string that ends or starts as one of CHANGES does. The word
+    # `remove` alone is none, since the piece behind it (`_const`, `const`) is.
     PIECE: Regexp
 
     # The files a text requires by a literal name at its top, each with the
