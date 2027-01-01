@@ -3055,6 +3055,7 @@ module Sigfactory
 
       extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
       loaded = facts.load_hooks.filter_map { |hook| (base = hook.base) && [hook.name, "::#{base}"] }.to_h #: Hash[String, String]
+      loaded[ConditionSelf::CONFIGURE] = "::Rails.application" unless facts.read_from == "text" || writers(facts).call("configure", nil)
       read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, loaded:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?

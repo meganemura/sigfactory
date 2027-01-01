@@ -130,6 +130,28 @@ class ConditionSelfTest < Minitest::Test
     assert_equal rows, one.gone([])
   end
 
+  def test_the_block_of_configure_runs_on_the_application
+    written = ->(text, loaded: { Sigfactory::ConditionSelf::CONFIGURE => "::Rails.application" }) do
+      row = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: text.index("config."), severity: "error", id: "Ruby::NoMethod",
+                                       message: "Type `::Object` does not have method `config`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+      Sigfactory::ConditionSelf.new(text, [row], loaded:).written
+    end
+    assert_equal "Rails.application.configure { ::Rails.application.instance_exec do  config.hosts.clear  end }\n", written.("Rails.application.configure { config.hosts.clear }\n")
+    ["Later.configure { config.hosts.clear }\n", "Rails.application.configure { |app| config.hosts.clear }\n", "Rails.application.configure(1) { config.hosts.clear }\n",
+     "def a = Rails.application.configure { config.hosts.clear }\n", "Rails.application.configure { 1 }; config.hosts.clear\n"].each { |text| assert_nil written.(text), text }
+    assert_nil written.("Rails.application.configure { config.hosts.clear }\n", loaded: {}), "the app has a configure of its own"
+  end
+
+  def test_the_check_reads_a_block_of_configure
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
+      File.write(File.join(dir, "db/seeds.rb"), "Rails.application.configure do\n  config.active_job.queue_adapter = :async\nend\nRails.application.configure do\n  confgi.active_job.queue_adapter = :async\nend\nconfig.hosts\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 7], out.lines.filter_map { _1[%r{db/seeds\.rb:(\d+):}, 1] }, out + err
+    end
+  end
+
   def test_the_check_reads_a_condition_on_the_controller
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
