@@ -31,6 +31,9 @@ class TestedViewsTest < Minitest::Test
   def test_another_helper_can_replace_the_memo_on_the_test
     ["public_send(writer, key, value)", "self.send(writer, key, value)",
      "target.public_send(writer, key, value)", "method(writer).call(key, value)",
+     "Object.instance_method(name).bind_call(self, key, value)",
+     "Object.public_instance_method(name).bind(self).call(key, value)",
+     "Object.send(name, writer).bind_call(self, key, value)",
      "method(:send).call(writer, key, value)"].each do |write|
       helper = "module ShelfHelper; def seed; #{write}; end; end"
       assert_empty direct("seed; view.label", helper), helper

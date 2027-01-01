@@ -98,12 +98,14 @@ module Sigfactory
     # writer and the variable at run time, even on an implicit self.
     #: (String) -> bool
     def self.reflective_write?(text)
-      return false unless text.match?(/send|method|binding/)
+      # A method taken from a constant can be bound to the test later.
+      return false unless text.match?(/send|method|bind/)
 
       Trees.nodes(Trees.of(text).value).any? do |node|
         next false unless node.is_a?(Prism::CallNode)
-        next true if node.name == :binding
-        next false unless %i[send __send__ public_send method public_method singleton_method instance_method].include?(node.name)
+        next true if %i[binding instance_method public_instance_method bind_call unbind].include?(node.name)
+        next true if node.name == :bind && node.receiver
+        next false unless %i[send __send__ public_send method public_method singleton_method].include?(node.name)
 
         first = node.arguments&.arguments&.first
         if first.is_a?(Prism::SymbolNode)
@@ -112,8 +114,8 @@ module Sigfactory
           # A computed writer takes the name and the value. Reading
           # a bound method needs neither until the later call.
           receiver = node.receiver
-          !receiver.is_a?(Prism::ConstantReadNode) && !receiver.is_a?(Prism::ConstantPathNode) &&
-            (!receiver || receiver.is_a?(Prism::SelfNode) || node.name != :public_send ||
+          node.name != :public_send ||
+            (!receiver || receiver.is_a?(Prism::SelfNode) ||
               node.arguments&.arguments&.size != 2 || (node.arguments&.arguments || []).any? { _1.is_a?(Prism::SplatNode) })
         end
       end
