@@ -9,6 +9,19 @@ class MutableEnumsTest < Minitest::Test
     Sigfactory::MutableEnums.found({ "report.rb" => source }, [model])
   end
 
+  def test_a_shared_default_can_change_before_the_next_record
+    model = Struct.new(:name, :superclass, :enums)
+    enums = [Struct.new(:attribute).new("status")]
+    models = [model.new("Ticket", "ApplicationRecord", enums), model.new("Pass", "Ticket", enums),
+              model.new("Order", "ApplicationRecord", enums)]
+    source = 'class Ticket; enum :status, {paid: "P"}, default: (D = +"paid"); end'
+    texts = {"ticket.rb" => source, "switch.rb" => 'Ticket::D.replace("other")'}
+    expected = %w[Ticket Pass].map { Sigfactory::MutableEnums::KEY + _1 + "#status" }
+    assert_equal expected, Sigfactory::MutableEnums.found(texts, models).keys
+    assert_empty Sigfactory::MutableEnums.found(texts.merge("switch.rb" => 'Ticket::D.dup.clear'), models)
+    assert_empty Sigfactory::MutableEnums.found(texts.merge("ticket.rb" => source.sub('(D = +"paid")', ':paid')), models)
+  end
+
   def test_a_local_string_method_does_not_change_a_record
     source = 'class Log; def status = +"busy"; def reset = status.clear; end'
     assert_empty changed(source)

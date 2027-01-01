@@ -486,7 +486,10 @@ module Sigfactory
     def self.unsettled(facts, written)
       if written.keys.any? { _1.start_with?(MutableEnums::KEY) }
         facts = facts.with(models: facts.models.map do |model|
-          widen = ->(a) { a.type == ENUM_TYPE && a.reads && written.key?(MutableEnums::KEY + a.name) ? a.with(reads: "::String") : a } #: ^(Facts::Attribute) -> Facts::Attribute
+          widen = ->(a) do
+            shared = written.key?(MutableEnums::KEY + a.name) || written.key?(MutableEnums::KEY + model.name + "#" + a.name)
+            a.type == ENUM_TYPE && a.reads && shared ? a.with(reads: "::String") : a
+          end #: ^(Facts::Attribute) -> Facts::Attribute
           model.with(attributes: model.attributes.map(&widen), virtual_attributes: model.virtual_attributes.map(&widen))
         end)
       end

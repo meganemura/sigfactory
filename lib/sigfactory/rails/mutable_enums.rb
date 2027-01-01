@@ -24,6 +24,7 @@ module Sigfactory
 
         tree = Trees.of(text).value
         all = Trees.nodes(tree)
+        defaults(all, texts, models, found) if text.include?("default")
         parts = [tree, *all.select { _1.is_a?(Prism::DefNode) }]
         # A helper can have its own status method that returns a fresh
         # string. In its sibling methods, status.clear changes that copy.
@@ -126,6 +127,57 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # Rails retains a mutable default for future instances. The constant
+    # can be changed by a different method or file before the next new.
+    #: (Array[Prism::Node], Hash[String, String], Array[Facts::Model], Hash[String, String]) -> void
+    def self.defaults(nodes, texts, models, found)
+      nodes.each do |owner|
+        next unless owner.is_a?(Prism::ClassNode)
+
+        body = owner.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |call|
+          next unless call.is_a?(Prism::CallNode) && %i[attribute enum].include?(call.name)
+
+          args = call.arguments&.arguments || []
+          key = args.first
+          options = args.last
+          next unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+          next unless options.is_a?(Prism::KeywordHashNode)
+
+          pair = options.elements.find { _1.is_a?(Prism::AssocNode) && key?(_1.key, "default") }
+          next unless pair.is_a?(Prism::AssocNode)
+
+          value = unwrapped_result(pair.value)
+          next unless value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantWriteNode) || value.is_a?(Prism::ConstantPathNode)
+
+          constant = value.name
+          next unless constant
+
+          targets = models.select { _1.name.split("::").last == owner.name.to_s }.map(&:name).to_set
+          next if targets.empty?
+
+          loop do
+            before = targets.size
+            models.each { targets << _1.name if targets.include?(_1.superclass) }
+            break if before == targets.size
+          end
+          texts.each do |path, text|
+            next unless text.include?(constant.to_s) && (text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
+            next unless Trees.nodes(Trees.of(text).value).any? do |node|
+              next false unless node.is_a?(Prism::CallNode) && (WRITES.include?(node.name) || node.name.end_with?("!"))
+
+              source = node.receiver
+              (source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name == constant
+            end
+
+            targets.each { found[KEY + _1 + "#" + key.unescaped] ||= path }
+          end
+        end
+      end
     end
 
     #: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
