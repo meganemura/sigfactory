@@ -79,6 +79,22 @@ class UnsavedTest < Minitest::Test
 
   def reached = Unsaved.reached(FILES, [model])
 
+  def test_a_repeated_check_restores_the_notes_only_for_the_same_texts
+    cli = Sigfactory::CLI.new
+    project = Object.new
+    applied = []
+    project.define_singleton_method(:unsaved_at) { |notes| applied << notes }
+    facts = Shop.facts.with(models: [model])
+    notes = cli.send(:unsaved_code, project, facts, files: FILES)
+    refute_empty notes
+
+    before = [FILES, notes]
+    assert_same notes, cli.send(:unsaved_code, project, facts, files: FILES.transform_values(&:dup), before:)
+    assert_equal applied.first, applied.fetch(1)
+    assert_empty cli.send(:unsaved_code, project, facts, files: FILES.transform_values { "" }, before:)
+    assert_empty applied.fetch(2)
+  end
+
   def test_it_reaches_each_kind_of_root_and_what_they_call_on_self
     assert_equal [
       ["app/models/parcel.rb", 17, 19, "validate > weight_known"],

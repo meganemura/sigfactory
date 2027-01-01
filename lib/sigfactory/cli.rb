@@ -553,7 +553,11 @@ module Sigfactory
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, written: -> { @workspace.route_parameters_text })
       project.implementing(known, self_of, instance_of)
-      unsaved = unsaved_code(project, facts, files: ruby_texts(project))
+      # The model callbacks do not depend on inferred signatures. Keep
+      # their original texts for this run alone, including the page texts.
+      originals = ruby_texts(project)
+      unsaved = unsaved_code(project, facts, files: originals)
+      initial = originals.transform_values { _1.frozen? ? _1 : _1.dup.freeze }
       texts = ruby_texts(project, every: true)
       sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
       variables = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:, openings: early&.openings)
@@ -598,7 +602,7 @@ module Sigfactory
         # The notes stand on the types of the methods and the variables. An
         # interface gives neither, and one round after another tries them.
         apart = tried.with(interfaces: [])
-        note_code(project, facts, declared, sources, tried) unless noted == apart
+        note_code(project, facts, declared, sources, tried, before: [initial, unsaved]) unless noted == apart
         noted = apart
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
@@ -1877,11 +1881,11 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
-    def note_code(project, facts, declared, sources, decisions)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions, ?before: [Hash[String, String], Array[Unsaved::Note]]?) -> Array[Unsaved::Note]
+    def note_code(project, facts, declared, sources, decisions, before: nil)
       # All notes describe the same texts. Read them again for the next pass.
       files = ruby_texts(project)
-      unsaved = unsaved_code(project, facts, files:)
+      unsaved = unsaved_code(project, facts, files:, before:)
       guarded, = guarded_code(project, facts, declared, sources, unsaved, files:)
       mixed_code(project, facts, declared, sources, checked: files)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:)
@@ -2202,9 +2206,13 @@ module Sigfactory
     # as all of it was before, and is not among the answer.
     # @rbs project: Project
     # @rbs facts: Facts
-    #: (Project, Facts, files: Hash[String, String]) -> Array[Unsaved::Note]
-    def unsaved_code(project, facts, files:)
-      notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
+    #: (Project, Facts, files: Hash[String, String], ?before: [Hash[String, String], Array[Unsaved::Note]]?) -> Array[Unsaved::Note]
+    def unsaved_code(project, facts, files:, before: nil)
+      notes = if before && before.first == files
+                before.last
+              else
+                Unsaved.notes(files, Unsaved.reached(files, facts.models)).first
+              end
       project.unsaved_at(noted(notes))
       notes
     end

@@ -576,8 +576,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
-    def note_code: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions, ?before: [Hash[String, String], Array[Unsaved::Note]]?) -> Array[Unsaved::Note]
+    def note_code: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions, ?before: [ Hash[String, String], Array[Unsaved::Note] ]?) -> Array[Unsaved::Note]
 
     # Give the checker a narrower type only where it holds for every
     # read in the def. Other annotations keep their lines.
@@ -728,8 +728,8 @@ module Sigfactory
     # as all of it was before, and is not among the answer.
     # @rbs project: Project
     # @rbs facts: Facts
-    # : (Project, Facts, files: Hash[String, String]) -> Array[Unsaved::Note]
-    def unsaved_code: (Project, Facts, files: Hash[String, String]) -> Array[Unsaved::Note]
+    # : (Project, Facts, files: Hash[String, String], ?before: [Hash[String, String], Array[Unsaved::Note]]?) -> Array[Unsaved::Note]
+    def unsaved_code: (Project, Facts, files: Hash[String, String], ?before: [ Hash[String, String], Array[Unsaved::Note] ]?) -> Array[Unsaved::Note]
 
     # The diagnostics that a check gives only when every method of a model
     # that can take a note is read as code before the write, and not just

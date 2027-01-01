@@ -1,0 +1,1 @@
+- Reuse annotations for unsaved records while inferring signatures from unchanged Ruby sources.
