@@ -1,0 +1,1 @@
+- Give `file_fixture` the return type `Pathname` on Active Support test cases when the constructor and raising branch are intact.

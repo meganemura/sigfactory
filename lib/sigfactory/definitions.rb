@@ -155,6 +155,29 @@ module Sigfactory
           end
         end
       end
+      # The result belongs to TestCase alone. Other hosts of FileFixtures
+      # need not even include Kernel, so raise could return via method_missing.
+      if key == "ActiveSupport::Testing::FileFixtures#file_fixture@0"
+        test = constant("ActiveSupport::TestCase")
+        return ["unloaded", "the test case is missing"] unless Class === test
+
+        below(test).each do |host|
+          raising = begin
+            Module.instance_method(:instance_method).bind_call(host, :raise)
+          rescue NameError
+            nil
+          end
+          unless raising && raising.owner == Kernel && raising.original_name == :raise && !raising.source_location
+            return ["displaced", "a test case does not use Kernel#raise"]
+          end
+        end
+        support = constant("ActiveSupport") or return ["unloaded", "ActiveSupport is missing"]
+        testing = constant("ActiveSupport::Testing") or return ["unloaded", "ActiveSupport::Testing is missing"]
+        chain = Module.instance_method(:ancestors).bind_call(owner)
+        if [support, testing, *chain].any? { |mod| Module.instance_method(:const_defined?).bind_call(mod, :Pathname, false) }
+          return ["displaced", "a nested Pathname shadows the file fixture constructor"]
+        end
+      end
       # TimeZone#local uses ActiveSupport::TimeWithZone without a leading
       # ::. A closer ActiveSupport changes which constructor it calls.
       if key == "ActiveSupport::TimeZone#local@0"

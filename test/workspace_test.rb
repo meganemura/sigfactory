@@ -292,6 +292,30 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  def test_file_fixture_path_belongs_only_to_test_cases
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      fixture = lambda do |source|
+        File.write(File.join(dir, "case.rb"), source)
+        written = workspace.written_variables(["case.rb"], Shop.facts)
+        signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
+        mixin = signatures.fetch("active_support/testing/file_fixtures.rbs")
+        assert_match(/def file_fixture: .* -> untyped$/, mixin)
+        signatures.fetch("active_support/test_case.rbs").lines.find { _1.include?("def file_fixture:") }
+      end
+      assert_match(/-> ::Pathname$/, fixture.call(""))
+      # A separate host can handle a missing file through method_missing.
+      fixture.call("class Other < BasicObject; include ::ActiveSupport::Testing::FileFixtures; def method_missing(*) = 42; end")
+      fixture.call("class Other < BasicObject; def method_missing(*) = 42; end; ActiveSupport::TestCase.included_modules[2].module_eval { Other.include self }")
+      [
+        "class Pathname; def self.new(*) = 1; end",
+        "module ActiveSupport::Testing; Pathname = String; end",
+        "class Host < ActiveSupport::TestCase; undef raise; def method_missing(*) = 42; end",
+        "class Host < ActiveSupport::TestCase; def raise(*) = 1; end"
+      ].each { |source| refute_match(/-> ::Pathname$/, fixture.call(source).to_s, source) }
+    end
+  end
+
   def test_response_and_controller_headers_depend_on_the_rack_constructor
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

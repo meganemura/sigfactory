@@ -142,4 +142,5 @@ class ::ActiveSupport::TestCase < ::Minitest::Test
   def self.use_transactional_tests: () ?{ (untyped) -> untyped } -> untyped
   def self.use_transactional_tests=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.use_transactional_tests?: () ?{ (untyped) -> untyped } -> untyped
+  def file_fixture: (untyped fixture_name) ?{ (untyped) -> untyped } -> ::Pathname
 end

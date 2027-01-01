@@ -1,0 +1,66 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/file_fixtures: %{test_case}#file_fixture",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/testing/file_fixtures.rb",
+          "key": "ActiveSupport::Testing::FileFixtures#file_fixture@0",
+          "bodies": [
+            "57af905ee739f4c59efa586c707f621b779b15bb321c58047484e36869fc3446"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{test_case}",
+          "name": "file_fixture",
+          "gem": "activesupport",
+          "path": "lib/active_support/testing/file_fixtures.rb",
+          "shape": "(untyped fixture_name)",
+          "type": "(untyped fixture_name) ?{ (untyped) -> untyped } -> ::Pathname",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "fixture_tests",
+          "answered_by": "ActiveSupport::Testing::FileFixtures",
+          "by": [
+            "ActiveSupport::Testing::FileFixtures#file_fixture"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "Pathname"
+          ],
+          "kept_names": [
+            "raise"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

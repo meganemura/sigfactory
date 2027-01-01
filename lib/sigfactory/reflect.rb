@@ -1338,6 +1338,7 @@ def self.check_scripts = @check_scripts
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
     EXPANSION_FORMS = {
+      "test_case" => /\AActiveSupport::TestCase\z/,
       "attribute" => /\A[a-z_]\w*\z/, "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
@@ -1385,6 +1386,7 @@ def self.check_scripts = @check_scripts
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
+      "fixture_tests" => %w[test_case],
       "controller_helpers" => %w[controller],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
@@ -1876,6 +1878,11 @@ def self.check_scripts = @check_scripts
       end,
       # The controllers whose `helpers` gives a view of their own class
       # (ControllerHelpers.names).
+      "fixture_tests" => lambda do
+        next [] unless Object.const_defined?("ActiveSupport::TestCase")
+
+        [{ "test_case" => "ActiveSupport::TestCase" }]
+      end,
       "controller_helpers" => -> { ControllerHelpers.names },
       # The keys of attachment_reflections that any object of the booted
       # app may give: the name of each has_one_attached and

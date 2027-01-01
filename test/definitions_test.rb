@@ -192,6 +192,38 @@ class DefinitionsTest < Minitest::Test
     assert_equal "displaced", check.call.first
   end
 
+  def test_file_fixture_only_needs_kernel_on_test_cases
+    source = <<~RUBY
+      module ActiveSupport
+        module Testing
+          module FileFixtures
+            def file_fixture(name) = Pathname.new(name)
+          end
+        end
+        class TestCase
+          include Testing::FileFixtures
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    check = -> { definitions.running("ActiveSupport::Testing::FileFixtures#file_fixture@0", @file, source, @dir) }
+    host = Class.new(BasicObject)
+    host.include(scope.const_get("ActiveSupport::Testing::FileFixtures"))
+    assert_equal ["active", nil], check.call
+    %w[ActiveSupport ActiveSupport::Testing ActiveSupport::Testing::FileFixtures].each do |name|
+      owner = scope.const_get(name)
+      owner.const_set(:Pathname, String)
+      assert_equal "displaced", check.call.first
+      owner.send(:remove_const, :Pathname)
+    end
+    child = Class.new(scope.const_get("ActiveSupport::TestCase"))
+    child.undef_method(:raise)
+    assert_equal "displaced", check.call.first
+  end
+
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
     source = <<~RUBY
       module RSpec
