@@ -50,6 +50,25 @@ class GroupedScopesTest < Minitest::Test
     assert runs(start + "h.update(group: []) { |key, old, new_value| old }" + finish)
   end
 
+  def test_a_nested_hash_does_not_change_a_top_level_constructor
+    other = "module Z; class Hash; end; end"
+    code = "r = Hash.new; r.merge!(group: :status); r.count"
+    assert_nil Sigfactory::GroupedScopes.found({"a.rb" => other + "; " + code})
+    assert_nil Sigfactory::GroupedScopes.found({"a.rb" => other, "b.rb" => code})
+    assert Sigfactory::GroupedScopes.found({"a.rb" => other, "b.rb" => "module Z; #{code}; end"})
+    assert Sigfactory::GroupedScopes.found({"a.rb" => "Hash = Factory; " + code})
+  end
+
+  def test_keyword_rest_updates_are_hash_updates_until_a_relation_uses_them
+    assert_nil runs("def tags(**h); h.merge!(group: :staff); end")
+    assert_nil runs("def tags(**h); x = h; x.merge!(group: :staff); end")
+    assert_nil runs("def tags(**h); h.dup.merge!(group: :staff); end")
+    assert runs("def tags(**h); h.merge!(group: :staff); Order.all.merge!(h); end")
+    assert runs("def tags(**h); h = Order.all; h.merge!(group: :staff); end")
+    assert runs("def tags(h = {}); h.merge!(group: :staff); end")
+    assert runs("def tags(**h); Order.all.merge!(tags(group: :staff)); h.merge!(group: :staff); end")
+  end
+
   def test_a_single_local_assignment_names_the_affected_model
     models = %w[Customer Order].map { Struct.new(:name).new(_1) }
     affected = {}

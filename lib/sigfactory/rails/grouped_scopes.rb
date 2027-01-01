@@ -378,6 +378,11 @@ module Sigfactory
           end
         end
 
+        # A keyword rest parameter starts as a hash. A reassignment
+        # can instead make the receiver a relation.
+        if hashes && writes.empty?
+          return nodes.find { _1.is_a?(Prism::KeywordRestParameterNode) && _1.name == local }
+        end
         return writes.first
       end
       scope
@@ -435,7 +440,7 @@ module Sigfactory
         return source.statements&.body&.last.is_a?(Prism::HashNode) && alternative.is_a?(Prism::ElseNode) &&
                alternative.statements&.body&.last.is_a?(Prism::HashNode)
       end
-      return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode)
+      return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode) || source.is_a?(Prism::KeywordRestParameterNode)
 
       source.is_a?(Prism::CallNode) && %i[new []].include?(source.name) &&
         %w[Hash ::Hash].include?(source.receiver&.slice.to_s)
@@ -551,8 +556,14 @@ module Sigfactory
       trees = texts.transform_values { Trees.parse(_1).value }
       class_methods = trees.values.flat_map { |tree| all(tree).flat_map { on_the_class(_1) } }.to_set
 
-      shadowed_hash = trees.values.any? do |tree|
-        all(tree).any? do |entry|
+      nested = Set.new #: Set[Prism::Node]
+      hash_definitions = trees.values.flat_map do |tree|
+        all(tree).select do |entry|
+          if (entry.is_a?(Prism::ModuleNode) || entry.is_a?(Prism::ClassNode)) && entry.body.is_a?(Prism::StatementsNode)
+            entry.body.body.each do |child|
+              nested << child if child.is_a?(Prism::ClassNode) && child.name == :Hash && child.constant_path.is_a?(Prism::ConstantReadNode)
+            end
+          end
           assigned_name(entry) == "Hash" ||
             ((entry.is_a?(Prism::ClassNode) || entry.is_a?(Prism::ModuleNode) || entry.is_a?(Prism::ConstantPathTargetNode)) && entry.name == :Hash)
         end
@@ -578,7 +589,15 @@ module Sigfactory
             next if constructor.is_a?(Prism::HashNode)
             next if constructor.is_a?(Prism::CallNode) && constructor.receiver&.slice == "::Hash"
 
-            return path if shadowed_hash && nodes.any? { _1.is_a?(Prism::ConstantReadNode) && _1.name == :Hash }
+            if !hash_definitions.empty? && nodes.any? { _1.is_a?(Prism::ConstantReadNode) && _1.name == :Hash }
+              # A top-level constructor cannot resolve to a Hash class
+              # nested in an unrelated namespace.
+              tree = trees.fetch(path)
+              top = tree.is_a?(Prism::ProgramNode) && tree.statements.body.any? do |statement|
+                statement.is_a?(Prism::LocalVariableWriteNode) && statement.value.equal?(constructor)
+              end
+              return path unless top && hash_definitions.all? { nested.include?(_1) }
+            end
 
             next
           end
