@@ -555,6 +555,11 @@ module Sigfactory
     # : (Hash[String, untyped]) -> Integer
     def loose_arguments: (Hash[String, untyped]) -> Integer
 
+    # An explicit path can name a hidden directory, a dotfile or a
+    # script without a .rb extension, outside the walk below.
+    # : () -> bool
+    def ordinary_inputs?: () -> bool
+
     # The Ruby files scarp is to read other than they are on disk, and a
     # digest of everything a run reads that a run of sigfactory can change:
     # each checked text as the checker reads it, and each signature file.

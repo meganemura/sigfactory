@@ -77,6 +77,30 @@
       end
     end
 
+    def test_an_explicit_input_outside_the_ruby_glob_is_read_after_a_signature_reverts
+      LinkedInputs::EXPLICIT.each do |pattern, path|
+        Dir.mktmpdir do |dir|
+          Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check '#{pattern}'\nend\n")
+          if pattern == "app/.linked"
+            FileUtils.mkdir_p(File.join(dir, "app"))
+            Dir.mkdir(File.join(dir, "elsewhere"))
+            File.symlink(File.join(dir, "elsewhere"), File.join(dir, pattern))
+          end
+          Probe.write(dir, "sig/tag.rbs", "# first\n")
+          Probe.write(dir, path, "1.abs\n")
+          project = Sigfactory::ScarpProject.new(dir)
+          project.inference_reports = {}
+          assert_empty project.diagnostics(every: true), path
+          Probe.write(dir, path, "1.upcase\n")
+          %w[second first].each do |tag|
+            Probe.write(dir, "sig/tag.rbs", "# #{tag}\n")
+            project.reread
+            assert_equal ["Ruby::NoMethod"], project.diagnostics(every: true).map { |row, _| row.id }, path
+          end
+        end
+      end
+    end
+
     def test_inference_reuses_a_report_after_other_signatures_and_restores_the_errors
       Dir.mktmpdir do |dir|
         Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n")

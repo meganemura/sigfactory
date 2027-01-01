@@ -1470,11 +1470,25 @@ module Sigfactory
       (entry["arguments"] || []).reverse.take_while { !SPREADS.include?(_1["node"]) && Results.arms(_1["type"] || "untyped").include?("untyped") }.size
     end
 
+    # An explicit path can name a hidden directory, a dotfile or a
+    # script without a .rb extension, outside the walk below.
+    #: () -> bool
+    def ordinary_inputs?
+      @steep.targets.all? do |target|
+        [*target.groups, target].all? do |group|
+          pattern = group.source_pattern
+          sig_directory?(group.signature_pattern) && pattern.ext == ".rb" &&
+            pattern.patterns.all? { _1.match?(/\A[\w-]+\z/) && File.directory?(File.join(@root, _1)) }
+        end
+      end
+    end
+
     # The Ruby files scarp is to read other than they are on disk, and a
     # digest of everything a run reads that a run of sigfactory can change:
     # each checked text as the checker reads it, and each signature file.
     #: () -> [Hash[String, String], String]
     def checked_inputs
+      @inference_reports = nil if @inference_reports && !ordinary_inputs?
       digest = Digest::SHA256.new
       digest << "exact joins\0" if @exact_joins
       digest << "extended\0" if @extended
