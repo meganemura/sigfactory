@@ -236,6 +236,8 @@ module Sigfactory
           return block_exits(body, tap) + [node.receiver, body].compact
         end
         %i[to_s to_str +@ itself].include?(node.name) ? [node.receiver].compact : []
+      when Prism::WhileNode, Prism::UntilNode then block_exits(node.statements, true)
+      when Prism::ForNode then block_exits(node.statements, true) + [node.collection]
       when Prism::CaseNode, Prism::CaseMatchNode then [*node.conditions, node.else_clause].compact
       when Prism::WhenNode, Prism::InNode then [node.statements].compact
       when Prism::BeginNode then [node.statements, node.else_clause, node.rescue_clause].compact
@@ -260,6 +262,7 @@ module Sigfactory
 
       case node
       when Prism::BeginNode, Prism::RescueNode, Prism::RescueModifierNode, Prism::ParenthesesNode,
+           Prism::WhileNode, Prism::UntilNode, Prism::ForNode,
            Prism::CaseNode, Prism::CaseMatchNode, Prism::WhenNode, Prism::InNode,
            Prism::StatementsNode, Prism::AndNode, Prism::OrNode,
            Prism::IfNode, Prism::UnlessNode, Prism::ElseNode

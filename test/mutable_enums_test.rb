@@ -95,6 +95,19 @@ class MutableEnumsTest < Minitest::Test
     end
   end
 
+  def test_a_loop_can_return_a_shared_string
+    source = 'h = {status: "paid"}; o.status = VALUE; h[:status].clear'
+    loop_body = "while true; break h[:status]; end"
+    [loop_body, "until false; break h[:status]; end", "for i in [1]; break h[:status]; end",
+     %Q{"pending".then { #{loop_body} }}].each do |expr|
+      assert_equal 1, changed(source.sub("VALUE", "(#{expr})")).size, expr
+    end
+    [%Q{"pending".tap { #{loop_body} }}, %Q{"pending".then { #{loop_body}; "paid" }},
+     "while true; break h[:status].dup; end"].each do |expr|
+      assert_empty changed(source.sub("VALUE", "(#{expr})")), expr
+    end
+  end
+
   def test_query_elements_survive_array_operations
     [
       "r.pluck(:id, :status).dig(0, 1)", "r.pluck(:id, :status).flatten.last",
