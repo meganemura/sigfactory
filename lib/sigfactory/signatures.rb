@@ -10553,6 +10553,7 @@ module Sigfactory
       def returns(returns, relation)
         case returns
         when :relation then relation
+        when :counter then "(#{@name} | false)?"
         when :record then @name
         when :unsaved then "(#{unsaved})"
         when :record_or_nil then "#{@name}?"

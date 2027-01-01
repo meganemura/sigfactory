@@ -33,6 +33,15 @@ module Sigfactory
     )
 
     QUERY = %i[class relation proxy].freeze #: Array[Symbol]
+    # Check keywords first: the optional positional argument can take the
+    # entire options hash. Put true ahead of false so an untyped option
+    # cannot select the result for a disabled touch.
+    COUNTER = [
+      "(%{names} | ::String attribute, ?untyped by, touch: true) -> %{returns}",
+      "(%{names} | ::String attribute, ?untyped by, touch: false?) -> %{model}",
+      "(%{names} | ::String attribute, ?untyped by, touch: untyped) -> %{returns}",
+      "(%{names} | ::String attribute, ?untyped by) -> %{model}"
+    ].freeze #: Array[String]
     SQL = "(::String sql, *untyped binds) -> %{returns}" #: String
 
     # @rbs name: String
@@ -134,8 +143,8 @@ module Sigfactory
       # answers, so a counter takes any of them.
       entry("update_columns", :column_values, :bool, receivers: %i[record]),
       entry("update_column", :column, :bool, receivers: %i[record], also: ["(%{names} | ::String name, untyped value%{column_touch}) -> bool"]),
-      entry("increment!", :column, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by, ?touch: untyped) -> %{model}"]),
-      entry("decrement!", :column, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by, ?touch: untyped) -> %{model}"]),
+      entry("increment!", :column, :counter, receivers: %i[record], also: COUNTER),
+      entry("decrement!", :column, :counter, receivers: %i[record], also: COUNTER),
       entry("increment", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by) -> %{model}"], common: true),
       entry("decrement", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by) -> %{model}"], common: true),
       entry("toggle", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute) -> %{model}"], common: true),

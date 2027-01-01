@@ -10,7 +10,7 @@ The results are the ones the gem ships (`gives`), for the record of each model. 
 - `update_columns` and `update_column` give a bool. They run no callback.
 - `save!` and `update!` give true, nil where a callback raises `ActiveRecord::Rollback`, or raise.
 - `assign_attributes` gives nothing to use.
-- `increment`, `decrement`, `toggle`, `increment!`, and `decrement!` give the record.
+- `increment`, `decrement`, and `toggle` give the record. So do `increment!` and `decrement!` without touch. With touch a callback can halt with false or skip the counter operation and give nil.
 - `delete` ignores a block and returns the record through `ActiveRecord::Core#freeze`, even for a new record. A model that replaces `freeze` loses this guarantee.
 - `destroy` gives the record, true where the record's own destroy callbacks call it again, false where a callback halts, and nil where one raises `ActiveRecord::Rollback`.
 - `touch` gives whether it wrote one row, and nil inside `no_touching` or where a callback raises `ActiveRecord::Rollback`. Where `touch_later` put a touch off before, as a `belongs_to` with `touch: true` does, it ends in a multiple assignment and gives `[nil, nil]`, so its type is `(bool | [ nil, nil ])?`.

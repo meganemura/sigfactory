@@ -110,12 +110,18 @@ class ::GiftCoupon < ::Coupon
                        | (::Hash[::String, untyped] attributes) -> void
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
-  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
+  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: true) -> (::GiftCoupon | false)?
+                | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: false?) -> ::GiftCoupon
+                | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: untyped) -> (::GiftCoupon | false)?
+                | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def delete: () ?{ (untyped) -> untyped } -> ::GiftCoupon
   def destroy: () -> (::GiftCoupon | bool)?
   def destroy!: () -> (::GiftCoupon | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
-  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
+  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: true) -> (::GiftCoupon | false)?
+                | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: false?) -> ::GiftCoupon
+                | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: untyped) -> (::GiftCoupon | false)?
+                | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::GiftCoupon
@@ -295,12 +301,12 @@ interface ::GiftCoupon::_Unsaved
   %a{pure} def id: () -> ::Integer?
   %a{pure} def percent: () -> ::Integer?
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: true) -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | false)? | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: false?) -> (::GiftCoupon & ::GiftCoupon::_Unsaved) | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: untyped) -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | false)? | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def delete: () ?{ (untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def destroy: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | bool)?
   def destroy!: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
-  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: true) -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | false)? | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: false?) -> (::GiftCoupon & ::GiftCoupon::_Unsaved) | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, touch: untyped) -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | false)? | (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def clone: (?freeze: bool?) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::GiftCoupon & ::GiftCoupon::_Unsaved] -> untyped } -> ::Symbol

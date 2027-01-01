@@ -22,7 +22,7 @@ class RecordPersistenceTest < Minitest::Test
     assert_equal (names + %w[save save! destroy! destroy touch delete]).map { "%{model}##{_1}" }, given.map { _1.fetch(:method) }
     assert_equal names + [nil] * 6, given.map { _1.fetch(:registry) }
     assert(given.all? { _1.fetch(:expands) == "models" })
-    results = %w[bool? true? void bool bool ::%{model} ::%{model} ::%{model} ::%{model} ::%{model} bool?].map { "(?) -> #{_1}" }
+    results = %w[bool? true? void bool bool ::%{model} ::%{model} ::%{model} bool?].insert(8, "(::%{model} | false)?", "(::%{model} | false)?").map { "(?) -> #{_1}" }
     assert_equal results + ["(**untyped) ?{ (untyped) -> untyped } -> bool?", "(**untyped) ?{ (untyped) -> untyped } -> true?", "() -> (::%{model} | true)",
                            "() -> (::%{model} | bool)?", "(*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?",
                            "() ?{ (untyped) -> untyped } -> ::%{model}"], given.map { _1.fetch(:type) }

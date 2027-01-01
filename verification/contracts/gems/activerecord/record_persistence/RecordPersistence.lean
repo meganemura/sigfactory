@@ -12,7 +12,8 @@
    `destroy || _raise_record_not_destroyed`, and `destroy` gives the
    record it freezes, true while the record's own destroy callbacks run,
    or false or nil for a halted or rolled back callback. The counters
-   and `toggle` end in `self`. `delete` ends in the record’s `freeze`,
+   and `toggle` end in `self`. With touch the bang counters run the
+   touch callbacks, which may halt with false or skip the block with nil. `delete` ends in the record’s `freeze`,
    which returns `self`. `update_columns` ends in
    `affected_rows == 1`. `touch` gives nil inside `no_touching`, two
    nils in a list where `touch_later` put a touch off before, and else
@@ -111,7 +112,7 @@ theorem touch_needs_each_member :
 
 /-- The result a shipped type writes. -/
 inductive Result where
-  | boolOrNil | trueOrNil | bool | record | recordOrTrue | recordOrBoolOrNil | boolOrNilsOrNil | void | other
+  | boolOrNil | trueOrNil | bool | record | recordOrFalseOrNil | recordOrTrue | recordOrBoolOrNil | boolOrNilsOrNil | void | other
   deriving DecidableEq
 
 /-- The result the model gives each method, by its name. -/
@@ -119,7 +120,8 @@ def modelled : String → Result
   | "save" | "update" | "toggle!" => .boolOrNil
   | "save!" | "update!" => .trueOrNil
   | "update_columns" | "update_column" => .bool
-  | "increment" | "decrement" | "toggle" | "increment!" | "decrement!" | "delete" => .record
+  | "increment" | "decrement" | "toggle" | "delete" => .record
+  | "increment!" | "decrement!" => .recordOrFalseOrNil
   | "destroy!" => .recordOrTrue
   | "destroy" => .recordOrBoolOrNil
   | "touch" => .boolOrNilsOrNil

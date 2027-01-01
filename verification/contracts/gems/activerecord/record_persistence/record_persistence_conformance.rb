@@ -117,6 +117,20 @@ check.observing do
       kept.increment!(:count).equal?(kept) && kept.increment!(:count, 3, touch: true).equal?(kept) &&
         kept.decrement!(:count).equal?(kept) && kept.decrement!(:count, 1, touch: true).equal?(kept) && kept.reload.count == 2
     end
+    [[:before, -> { throw :abort }, false], [:around, ->(_row, _block) { :skipped }, nil]].each do |kind, callback, expected|
+      counter = Class.new(ActiveRecord::Base) do
+        self.table_name = "sigfactory_persisted_records"
+        define_singleton_method(:name) { "SigfactoryCounter#{kind.capitalize}" }
+        set_callback(:touch, kind, &callback)
+      end
+      check.holds("a #{kind} touch callback can interrupt both counter writes") do
+        row = counter.create!(label: "counter")
+        %i[increment! decrement!].all? do |method|
+          row.public_send(method, :count, touch: true).equal?(expected) &&
+            row.public_send(method, :count, touch: false).equal?(row) && row.public_send(method, :count).equal?(row)
+        end
+      end
+    end
     check.holds("toggle! gives true, and saves past a failing validation") do
       kept.update_column(:label, "")
       kept.toggle!(:open) == true && kept.reload.open == true

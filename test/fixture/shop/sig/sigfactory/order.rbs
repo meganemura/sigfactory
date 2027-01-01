@@ -237,12 +237,18 @@ class ::Order < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
-  def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: true) -> (::Order | false)?
+                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: false?) -> ::Order
+                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: untyped) -> (::Order | false)?
+                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by) -> ::Order
   def delete: () ?{ (untyped) -> untyped } -> ::Order
   def destroy: () -> (::Order | bool)?
   def destroy!: () -> (::Order | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
-  def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: true) -> (::Order | false)?
+                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: false?) -> ::Order
+                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: untyped) -> (::Order | false)?
+                | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by) -> ::Order
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> ::Order
@@ -456,12 +462,12 @@ interface ::Order::_Unsaved
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
-  def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> (::Order & ::Order::_Unsaved)
+  def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: true) -> ((::Order & ::Order::_Unsaved) | false)? | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: false?) -> (::Order & ::Order::_Unsaved) | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: untyped) -> ((::Order & ::Order::_Unsaved) | false)? | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
   def delete: () ?{ (untyped) -> untyped } -> (::Order & ::Order::_Unsaved)
   def destroy: () -> ((::Order & ::Order::_Unsaved) | bool)?
   def destroy!: () -> ((::Order & ::Order::_Unsaved) | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
-  def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> (::Order & ::Order::_Unsaved)
+  def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: true) -> ((::Order & ::Order::_Unsaved) | false)? | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: false?) -> (::Order & ::Order::_Unsaved) | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, touch: untyped) -> ((::Order & ::Order::_Unsaved) | false)? | (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
   def toggle: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> (::Order & ::Order::_Unsaved)
   def clone: (?freeze: bool?) -> (::Order & ::Order::_Unsaved)
   def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::Order & ::Order::_Unsaved] -> untyped } -> ::Symbol

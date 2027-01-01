@@ -95,12 +95,18 @@ class ::Tracking::Scan < ::Tracking::Record
                        | (::Hash[::String, untyped] attributes) -> void
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
-  def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
+  def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: true) -> (::Tracking::Scan | false)?
+                | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: false?) -> ::Tracking::Scan
+                | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: untyped) -> (::Tracking::Scan | false)?
+                | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def delete: () ?{ (untyped) -> untyped } -> ::Tracking::Scan
   def destroy: () -> (::Tracking::Scan | bool)?
   def destroy!: () -> (::Tracking::Scan | true)
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
-  def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
+  def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: true) -> (::Tracking::Scan | false)?
+                | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: false?) -> ::Tracking::Scan
+                | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: untyped) -> (::Tracking::Scan | false)?
+                | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> ::Tracking::Scan
@@ -287,12 +293,12 @@ interface ::Tracking::Scan::_Unsaved
   %a{pure} def shipment_id: () -> ::Integer?
   %a{pure} def place: () -> ::String?
   def decrement: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: true) -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | false)? | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: false?) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved) | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: untyped) -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | false)? | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def delete: () ?{ (untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def destroy: () -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | bool)?
   def destroy!: () -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | true)
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
-  def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: true) -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | false)? | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: false?) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved) | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, touch: untyped) -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | false)? | (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def toggle: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def clone: (?freeze: bool?) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def define_singleton_method: (::interned name, ::Method | ::UnboundMethod | ::Proc method) -> ::Symbol | (::interned name) { (?) [self: ::Tracking::Scan & ::Tracking::Scan::_Unsaved] -> untyped } -> ::Symbol

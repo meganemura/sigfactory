@@ -49,6 +49,11 @@ module Sigfactory
 
     QUERY: Array[Symbol]
 
+    # Check keywords first: the optional positional argument can take the
+    # entire options hash. Put true ahead of false so an untyped option
+    # cannot select the result for a disabled touch.
+    COUNTER: Array[String]
+
     SQL: String
 
     # @rbs name: String

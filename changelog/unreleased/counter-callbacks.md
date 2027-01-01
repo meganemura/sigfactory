@@ -1,0 +1,1 @@
+- Calls to `increment!` and `decrement!` with a `touch:` option can return false or nil when a touch callback stops the write. Without that option, the result keeps the record type.

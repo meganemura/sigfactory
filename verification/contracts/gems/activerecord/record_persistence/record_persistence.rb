@@ -7,7 +7,7 @@
 # model's writers or columns, and gives what the body gives: update the
 # save's status, update! true or a raise, assign_attributes nothing,
 # update_columns and update_column whether one row was written, the
-# counters and toggle the record itself, toggle! the save's status, and
+# counters without touch and toggle the record itself, toggle! the save's status, and
 # destroy! the record or true. A
 # save runs in with_transaction_returning_status, which gives nil where a
 # callback raises ActiveRecord::Rollback, so save, update, and toggle!
@@ -142,8 +142,8 @@ module Contracts
       "increment" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#increment"]],
       "decrement" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#decrement", "ActiveRecord::Persistence#increment"]],
       "toggle" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#toggle"]],
-      "increment!" => ["ActiveRecord::Callbacks", "::%{model}", INCREMENT],
-      "decrement!" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#decrement!", *INCREMENT]],
+      "increment!" => ["ActiveRecord::Callbacks", "(::%{model} | false)?", INCREMENT],
+      "decrement!" => ["ActiveRecord::Persistence", "(::%{model} | false)?", ["ActiveRecord::Persistence#decrement!", *INCREMENT]],
       "toggle!" => ["ActiveRecord::Persistence", "bool?",
         ["ActiveRecord::Persistence#toggle!", "ActiveRecord::Persistence#toggle", "ActiveRecord::Persistence#update_attribute", *SAVE]]
     }.freeze
@@ -203,7 +203,7 @@ module Contracts
     # RecordPersistence.lean holds the result each shipped type writes to
     # the result the model of the bodies gives. The contract writes no
     # signature of its own, so the types are read from `gives`.
-    RESULTS = { "bool?" => ".boolOrNil", "true?" => ".trueOrNil", "bool" => ".bool", "::%{model}" => ".record",
+    RESULTS = { "(::%{model} | false)?" => ".recordOrFalseOrNil", "bool?" => ".boolOrNil", "true?" => ".trueOrNil", "bool" => ".bool", "::%{model}" => ".record",
                 "(::%{model} | true)" => ".recordOrTrue", "(::%{model} | bool)?" => ".recordOrBoolOrNil",
                 "(bool | [ nil, nil ])?" => ".boolOrNilsOrNil", "void" => ".void" }.freeze
 
@@ -212,7 +212,7 @@ module Contracts
         name = given.fetch(:method).delete_prefix("%{model}#")
         lean.tuple(lean.string(name), RESULTS.fetch(given.fetch(:type)[/.*-> (.+)\z/, 1].to_s, ".other"))
       end
-      lean.decide "agrees", lean.list(rows), about: "Each shipped result is the one the bodies give: a bool or nil for save, true or nil for save!, the record for delete, the record or true for destroy!, the record, a bool, or nil for destroy, and a bool, nil, or two nils for touch."
+      lean.decide "agrees", lean.list(rows), about: "Each shipped result is the one the bodies give: a bool or nil for save, true or nil for save!, the record for delete, the record, false, or nil for counters with touch, the record or true for destroy!, the record, a bool, or nil for destroy, and a bool, nil, or two nils for touch."
     end
 
     def self.examples(_probe, _report) = nil
