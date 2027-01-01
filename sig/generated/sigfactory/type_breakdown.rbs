@@ -83,14 +83,14 @@ module Sigfactory
     # : (String) -> Hash[Symbol, untyped]
     def unavailable: (String) -> Hash[Symbol, untyped]
 
-    # The parameters of a method. A delegate has the ones of the method it
-    # calls where its signature gives them: `(...)` is what the line spells, and
-    # for a reader there is then nothing to type.
+    # Delegates and bare ... take their slots from a signature. For ...
+    # an unknown argument list (?) must not be mistaken for an empty one ().
     # @rbs key: String
     # @rbs shapes: Set[Set[slot]]
     # @rbs mappings: Array[Hash[slot, untyped]]
-    # : (String, Set[Set[slot]], Array[Hash[slot, untyped]]) -> Set[slot]
-    def slots: (String, Set[Set[slot]], Array[Hash[slot, untyped]]) -> Set[slot]
+    # @rbs functions: Array[untyped]
+    # : (String, Set[Set[slot]], Array[Hash[slot, untyped]], Array[untyped]) -> Set[slot]
+    def slots: (String, Set[Set[slot]], Array[Hash[slot, untyped]], Array[untyped]) -> Set[slot]
 
     # A slot whose type is only the methods it needs is counted under
     # "interface" and never under "typed", so no sum of the two is made here.

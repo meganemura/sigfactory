@@ -159,6 +159,24 @@ class DeclarationCoverageTest < Minitest::Test
     end
   end
 
+  def test_forwarded_parameters_in_the_held_types_plan_match_the_count
+    require_relative "held_types/plan"
+    files = { "app/shop.rb" => "class Shop; def ship(...) = nil; end" }
+    data = HeldTypes::Places.new(files)
+    Dir.mktmpdir do |dir|
+      file = Pathname(dir) + "shop.rbs"
+      ["(?)", "() -> void | (?)", "(?) -> void | (String)", "()", "(String, by: untyped)"].each do |args|
+        sig = "class Shop\n  def ship: #{args} -> void\nend\n"
+        file.write(sig)
+        loader = RBS::EnvironmentLoader.new(core_root: nil)
+        loader.add(path: file)
+        env = RBS::Environment.from_loader(loader)
+        rows = data.list(env, files, ->(_) { "derived" })["places"].select { _1["id"].start_with?("parameter ") }
+        assert_equal data.measure([sig])[:parameters].values_at(:typed, :total), [rows.count { _1["kind"] == "typed" }, rows.size], args
+      end
+    end
+  end
+
   def test_forwarded_keyword_without_a_type_is_listed_by_name
     data = inventory("class Shop; def self.ship(...) = send_out(...); end")
     missing = []
