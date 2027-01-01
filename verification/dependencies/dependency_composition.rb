@@ -119,6 +119,9 @@ module DependencyComposition
   def self.remove_duplicates(declarations, duplicate, namespace = "")
     declarations.each do |declaration|
       next unless declaration.is_a?(RBS::AST::Declarations::Class) || declaration.is_a?(RBS::AST::Declarations::Module)
+      # RBS can share a frozen empty member list.
+      next if declaration.members.empty?
+
       owner = owner_name(declaration, namespace)
       declaration.members.delete_if do |member|
         (member.is_a?(RBS::AST::Members::MethodDefinition) || member.is_a?(RBS::AST::Members::AttrReader)) &&
