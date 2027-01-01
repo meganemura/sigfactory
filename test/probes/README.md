@@ -24,3 +24,13 @@ When the type also names an interface, write `Answered[ancestors, methods]`: `me
 One copy serves every case of a file.
 
 `variants/` is written by `bin/probe-variants` from three seeds (a method, an instance variable reader, a singleton method); write it again from the seed at the head of each file when the catalog grows.
+
+A writer result of type `Value` is checked against the argument `1` used
+by writer cases. For an ordinary method parameter or result, a bare type
+variable has no binding in the observation. The verdict is `unknown` if
+no concrete alternative accepts the value. This verdict does not count
+as a successful value check. Use `::Value` to name a class.
+
+For custom indexed views larger than 10,000 positions, a mismatch in
+the sample still gives a hole. A sample with no mismatch leaves that
+alternative unknown. This includes custom views returned by Hash#keys.

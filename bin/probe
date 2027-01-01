@@ -33,7 +33,7 @@
 #
 # Verdicts: ok (the type holds the value), HOLE (it does not), typed (no
 # expression to check it with), untyped
-# (nothing to check), raised (the expression raised, so no value), error
+# (nothing to check), unknown (no binding for a type variable), raised (the expression raised, so no value), error
 # (sigfactory failed or wrote no such target).
 
 require "optparse"
@@ -484,7 +484,677 @@ module ProbeTool
   # check of a class can judge: a case of a writer hands it GIVEN.
   GIVEN = 1
 
-  def given?(type) = type.to_s.delete_prefix("::") == "Value"
+  # Ruby allows non-ASCII method names outside the Unicode word classes.
+  # The argument probe "Box#size=(value)" and comparison operators are
+  # not observations of a writer's return.
+  def writer_result?(target)
+    _, separator, name = target.partition(/[#@.]/)
+    separator != "@" && !separator.empty? && name.match?(/\A(?:\[\]|(?:\w|[^\x00-\x7f])+)=\z/)
+  end
+
+  class ValueMatcher
+    attr_reader :incomplete, :failure, :deferred
+    def initialize(builder, &check)
+      @builder = builder
+      @check = check
+      @reads = {}.compare_by_identity
+      @observations = {}.compare_by_identity
+    end
+
+    def observe(value, key, scope = @observations)
+      cache = scope[value] ||= {}
+      cache.fetch(key) { cache[key] = yield }
+    end
+
+    # Do not traverse a nested stream to establish a narrower arm
+    # when the same core collection already admits that stream object.
+    def covers_argument?(wide, narrow)
+      return true if wide == narrow || RBS::Types::Bases::Any === wide || RBS::Types::Bases::Top === wide
+      if RBS::Types::Union === narrow
+        return narrow.types.all? { |part| covers_argument?(wide, part) }
+      end
+      if RBS::Types::Union === wide
+        return wide.types.any? { |part| covers_argument?(part, narrow) }
+      end
+      if RBS::Types::Optional === wide
+        inner = RBS::Types::Optional === narrow ? narrow.type : narrow
+        return covers_argument?(wide.type, inner)
+      end
+      case wide
+      when RBS::Types::Tuple
+        RBS::Types::Tuple === narrow && covers_list?(wide.types, narrow.types)
+      when RBS::Types::Record
+        return false unless RBS::Types::Record === narrow
+        [wide.fields, wide.optional_fields].zip([narrow.fields, narrow.optional_fields]).all? do |a, b|
+          a.keys == b.keys && covers_list?(a.values, b.values)
+        end
+      when RBS::Types::ClassInstance
+        return false unless RBS::Types::ClassInstance === narrow &&
+          %w[::Enumerator ::Array ::Hash ::Range].include?(narrow.name.to_s)
+        return true if %w[::Object ::BasicObject].include?(wide.name.to_s) && wide.args.empty?
+        wide.name == narrow.name && covers_list?(wide.args, narrow.args)
+      else
+        false
+      end
+    end
+
+    def covers_list?(wide, narrow)
+      wide.size == narrow.size && wide.zip(narrow).all? { |a, b| covers_argument?(a, b) }
+    end
+
+    def union_arms(types)
+      types.uniq.reject do |arm|
+        next false unless RBS::Types::ClassInstance === arm &&
+          %w[::Enumerator ::Array ::Hash ::Range].include?(arm.name.to_s)
+        types.any? do |other|
+          RBS::Types::ClassInstance === other && other.name == arm.name &&
+            covers_list?(other.args, arm.args) && !covers_list?(arm.args, other.args)
+        end
+      end
+    end
+
+    # Evaluate every applicable element type while the producer is paused.
+    # Store verdicts, never copies of the yielded objects. A copy can lose
+    # singleton behavior or silently rehash a mutated key.
+    def members(type)
+      case type
+      when RBS::Types::Union
+        union_arms(type.types).flat_map { |part| members(part) }
+      when RBS::Types::Intersection
+        type.types.flat_map { |part| members(part) }
+      when RBS::Types::Optional
+        members(type.type)
+      when RBS::Types::Alias
+        members(@builder.expand_alias2(type.name.absolute!, type.args))
+      when RBS::Types::ClassInstance, RBS::Types::Tuple, RBS::Types::Record
+        [type]
+      else
+        []
+      end
+    end
+
+    # A failed read leaves that alternative unresolved. Another arm can
+    # still accept the observation without depending on the failed read.
+    def attempt(type, value)
+      match_value(type, value)
+    rescue StandardError => error
+      @failure ||= error
+      nil
+    end
+
+    # A failed sibling must not spend a stream observation. Look for
+    # contradictions in ordinary storage first. Leave streams, custom
+    # accessors and uncertain types to the full check.
+    def impossible_shape?(type, value)
+      return false if Array === value && custom_method?(value, Array, :each)
+      return false if Hash === value && custom_method?(value, Hash, :keys)
+      case type
+      when RBS::Types::Union
+        type.types.all? { |arm| impossible_shape?(arm, value) }
+      when RBS::Types::Intersection
+        type.types.any? { |arm| impossible_shape?(arm, value) }
+      when RBS::Types::Optional
+        !nil.equal?(value) && impossible_shape?(type.type, value)
+      when RBS::Types::Tuple
+        return true unless Array === value
+        return false if custom_method?(value, Array, :length)
+        return true unless value.length == type.types.length
+        return false if custom_method?(value, Array, :[])
+        type.types.each_with_index.any? { |field, i| impossible_shape?(field, value[i]) }
+      when RBS::Types::Record
+        return true unless Hash === value
+        return false if custom_method?(value, Hash, :[]) || custom_method?(value, Hash, :default)
+        return false if Hash.instance_method(:default_proc).bind_call(value)
+        type.fields.any? { |key, field| impossible_shape?(field, value[key]) }
+      when RBS::Types::ClassInstance
+        return @check.call(value, type) == false if type.args.empty?
+        case type.name.to_s.delete_prefix("::")
+        when "Array"
+          return true unless Array === value
+          return false if [:each, :[], :size].any? { |op| custom_method?(value, Array, op) }
+          Array.instance_method(:each).bind_call(value) do |item|
+            return true if impossible_shape?(type.args.first, item)
+          end
+          false
+        when "Hash"
+          return true unless Hash === value
+          return false if [:keys, :[], :each_key].any? { |op| custom_method?(value, Hash, op) }
+          Hash.instance_method(:each).bind_call(value) do |key, item|
+            return true if impossible_shape?(type.args.first, key) || impossible_shape?(type.args.last, item)
+          end
+          false
+        when "Enumerator" then !(Enumerator === value)
+        when "Range" then !(Range === value)
+        end
+      when RBS::Types::Bases::Nil
+        !nil.equal?(value)
+      when RBS::Types::Literal
+        nil.equal?(value) && !nil.equal?(type.literal)
+      end
+    rescue StandardError
+      false
+    end
+
+    def prepare_peers(types, value)
+      all = types.flat_map { |type| members(type) }.uniq
+      @excluded, @peers = all.partition { |type| all.size > 1 && impossible_shape?(type, value) }
+    end
+
+    def evaluate(types, value, reads = nil, wrapped_answers: nil, peers: types)
+      previous_answers = @wrapped_answers
+      @wrapped_answers = wrapped_answers
+      previous_reads = @reads
+      @reads = reads || {}.compare_by_identity
+      previous, excluded = @peers, @excluded
+      outer = @observations
+      @observations = {}.compare_by_identity
+      prepare_peers(peers, value)
+      types.uniq.to_h { |type| [type, attempt(type, value)] }
+    ensure
+      @wrapped_answers = previous_answers
+      @reads = previous_reads
+      @observations = outer
+      @peers, @excluded = previous, excluded
+    end
+
+    def collection(type, value)
+      name = type.name.to_s.delete_prefix("::")
+      peers = (@peers + [type]).uniq.select do |other|
+        other.is_a?(RBS::Types::ClassInstance) && other.name.to_s.delete_prefix("::") == name && !other.args.empty?
+      end
+      scope = name == "Enumerator" ? @reads : @observations
+      if name == "Enumerator" && @stream_group
+        streams, shared, counts = @stream_group
+        occurrence = observe(value, :stream_number, @reads) do
+          counts[value] = counts.fetch(value, 0) + 1
+        end
+        scope = (shared[value] ||= [])[occurrence] ||= {}.compare_by_identity
+        peers = streams if streams.include?(type)
+      end
+      seen = scope[value] ||= {}
+      key = [:collection, peers]
+      seen.fetch(key) do
+        results = peers.to_h { |peer| [peer, true] }
+        begin
+          yield results
+        rescue StandardError => error
+          @failure ||= error
+          results.transform_values! { |answer| answer == false ? false : nil }
+        end
+        seen[key] = results
+      end.fetch(type)
+    end
+
+    def accumulate(results, item, position, reads = nil, slot = nil)
+      return if results.empty?
+      types = results.keys.map { |type| type.args.fetch(position) }
+      answers = slot || @wrapped_answers || evaluate(types, item, reads)
+      results.each_key do |type|
+        answer = answers.fetch(type.args.fetch(position))
+        results[type] = answer if answer == false || results[type] == true
+      end
+      nil
+    end
+
+    # A scalar field must not spend an occurrence of a shared stream.
+    def traversal?(field, item)
+      members(field).any? do |member|
+        case member
+        when RBS::Types::Tuple then Array === item
+        when RBS::Types::Record then Hash === item
+        else
+          next false if member.args.empty?
+          case member.name.to_s.delete_prefix("::")
+          when "Enumerator" then Enumerator === item
+          when "Array" then Array === item
+          when "Hash" then Hash === item
+          when "Range" then Range === item
+          end
+        end
+      end
+    end
+
+    # A tuple and Array (or a record and Hash) can demand different
+    # types from one slot. Share stream reads across those demands,
+    # but recompute verdicts when callbacks can mutate an earlier item.
+    def slot_answers(container, key, item, reads, occurrence = nil, collection_view: false)
+      return @wrapped_answers if @wrapped_answers
+      array = Array === container
+      name = array ? "Array" : "Hash"
+      # Structural alternatives agree on slot names. Only a homogeneous
+      # view can visit the same item under another index or key.
+      homogeneous = @peers.filter_map do |peer|
+        next unless RBS::Types::ClassInstance === peer && peer.name.to_s.delete_prefix("::") == name
+        peer.args[array ? 0 : 1]
+      end
+      # Scalar collection checks do not require any structural reads.
+      # Only batch across keys when the item itself is a stream that
+      # both views must read. Other fields can contain unrelated streams.
+      shared_read = homogeneous.any? { |field| traversal?(field, item) }
+      return if collection_view && !shared_read
+      stream = shared_read && Enumerator === item
+      reordered = stream && array && @peers.any? { |p| RBS::Types::Tuple === p } &&
+        (custom_method?(container, Array, :each) || custom_method?(container, Array, :[]))
+      normalized = stream && !array && @peers.any? { |p| RBS::Types::Record === p }
+      fields = @peers.filter_map do |peer|
+        if array && RBS::Types::Tuple === peer
+          reordered ? peer.types : peer.types[key]
+        elsif !array && RBS::Types::Record === peer
+          normalized ? peer.fields.values + peer.optional_fields.values : peer.fields[key] || peer.optional_fields[key]
+        end
+      end
+      fields = fields.flatten(1) if reordered || normalized
+      return if fields.empty?
+
+      fields.concat(homogeneous)
+      identity = (reordered || normalized) ? [:occurrence, occurrence] : [:slot, key]
+      cache = observe(container, identity) { {}.compare_by_identity }
+      shared = cache.fetch(item) { cache[item] = reads }
+      evaluate(fields, item, shared)
+    end
+
+    # A delegated traversal may be one-shot. Retain each alternative's
+    # contribution, then check the current backing storage separately.
+    def traversal(value, operation, results)
+      saved = observe(value, [operation, results.keys], @reads) do
+        begin
+          yield
+        rescue StandardError
+          incomplete_results(results)
+        end
+        results.dup
+      end
+      saved.each do |type, answer|
+        results[type] = answer if answer == false || results[type] == true
+      end
+    end
+
+    def incomplete_results(results)
+      @incomplete = true
+      results.transform_values! { |answer| answer == false ? false : nil }
+    end
+
+    # Equal keys can be distinct in a compare_by_identity hash.
+    def lookup(value, key, operation = :[])
+      klass = Array === value ? Array : Hash
+      scope = !(klass === value) || custom_method?(value, klass, operation) ? @reads : @observations
+      cache = observe(value, operation, scope) { {}.compare_by_identity }
+      cache.fetch(key) { cache[key] = operation == :[] ? value[key] : value.key?(key) }
+    end
+
+    # A successful alternative settles a union even if another member needs
+    # an unobserved binding. An empty collection needs no element binding.
+    def match_value(type, value)
+      return false if @excluded&.include?(type)
+      case type
+      when RBS::Types::Union
+        match_any(type.types, value)
+      when RBS::Types::Optional
+        nil.equal?(value) || match_value(type.type, value)
+      when RBS::Types::Tuple
+        return false unless Array === value && observe(value, :length, custom_method?(value, Array, :length) ? @reads : @observations) { value.length } == type.types.length
+
+        counts = {}.compare_by_identity
+        match_all(type.types.each_index.to_a) do |i|
+          item = lookup(value, i)
+          next attempt(type.types[i], item) unless traversal?(type.types[i], item)
+          count = counts[item] = counts.fetch(item, 0) + 1
+          answers = observe(value, [:tuple, i, count]) do
+            reads = (@reads[value] ||= {})[[:tuple, i]] ||= {}.compare_by_identity
+            slot_answers(value, i, item, reads, count)
+          end
+          answers.fetch(type.types[i])
+        end
+      when RBS::Types::Record
+        return false unless Hash === value
+
+        counts = {}.compare_by_identity
+        match_all(type.fields.merge(type.optional_fields)) do |key, field|
+          next true if type.optional_fields.key?(key) && !lookup(value, key, :key?)
+
+          item = lookup(value, key)
+          next attempt(field, item) unless traversal?(field, item)
+          count = counts[item] = counts.fetch(item, 0) + 1
+          answers = observe(value, [:record, key, count]) do
+            reads = (@reads[value] ||= {})[[:record, key]] ||= {}.compare_by_identity
+            slot_answers(value, key, item, reads, count)
+          end
+          answers.fetch(field)
+        end
+      when RBS::Types::Intersection
+        match_all(type.types) { |member| match_value(member, value) }
+      when RBS::Types::Alias
+        match_value(@builder.expand_alias2(type.name.absolute!, type.args), value)
+      when RBS::Types::Variable
+        nil
+      else
+        if type.is_a?(RBS::Types::ClassInstance) && !type.args.empty?
+          case type.name.to_s.delete_prefix("::")
+          when "Range"
+            if Range === value
+              return collection(type, value) do |results|
+                [:begin, :end].each do |endpoint|
+                  item = observe(value, endpoint, @reads) { endpoint == :begin ? value.begin : value.end }
+                  reads = observe(value, [:endpoint, endpoint], @reads) { {}.compare_by_identity }
+                  accumulate(results, item, 0, reads)
+                end
+              end
+            end
+          when "Enumerator"
+            if Enumerator === value && (1..2).cover?(type.args.size)
+              if @defer_nested_stream
+                @deferred = true
+                return nil
+              end
+              return collection(type, value) { |results| check_enumerator(value, results) }
+            end
+          when "Array"
+            if Array === value
+              return collection(type, value) do |results|
+                views = collection_views(results, value)
+                partial = ordered_views(value, value, :each, results, views)
+                read = views.call(true)
+                Array.instance_method(:each).bind_call(value) { |item| read.call(item) }
+                incomplete_results(results) if partial
+              end
+            end
+          when "Hash"
+            if Hash === value
+              return collection(type, value) do |results|
+                views = collection_views(results, value)
+                public_view = lambda do
+                  read = views.call
+                  proc do |key|
+                    occurrence = read.call(key, 0)
+                    item = occurrence.fetch(:lookup) do
+                      occurrence[:lookup] = occurrence[:first] ? lookup(value, key) : value[key]
+                    end
+                    read.call(item, 1, key)
+                  end
+                end
+                keys = observe(value, :keys, @reads) { value.keys }
+                partial = ordered_views(keys, value, :each_key, results, public_view)
+                Array.instance_method(:each).bind_call(keys, &public_view.call) if Array === keys
+                read = views.call(true)
+                Hash.instance_method(:each).bind_call(value) do |key, item|
+                  read.call(key, 0)
+                  read.call(item, 1, key)
+                end
+                incomplete_results(results) if partial
+              end
+            end
+          end
+        end
+        return !!@check.call(value, type) if type.free_variables.empty?
+
+        variables = type.free_variables.to_a
+        any = RBS::Types::Bases::Any.new(location: nil)
+        outer = type.sub(RBS::Substitution.build(variables, variables.map { any }))
+        false unless @check.call(value, outer)
+      end
+    end
+
+    # Ordinary hash lookups can run user code. Recheck mutable values,
+    # but consume each stream only once per occurrence across views.
+    def collection_views(results, value)
+      scope = @reads[value] ||= {}
+      slots = scope[:slots] ||= Array.new(2) { {}.compare_by_identity }
+      consumed = Array.new(2) { {}.compare_by_identity }
+      lambda do |storage = false|
+        counts = Array.new(2) { {}.compare_by_identity }
+        index = -1
+        lambda do |item, position = 0, key = nil|
+          key = (index += 1) if Array === value
+          count = counts[position][item] = counts[position].fetch(item, 0) + 1
+          next if storage && count <= consumed[position].fetch(item, 0)
+          consumed[position][item] = count if count > consumed[position].fetch(item, 0)
+          entries = slots[position][item] ||= []
+          occurrence = entries[count - 1] ||= {}
+          children = occurrence[:children] ||= {}.compare_by_identity
+          occurrence[:first] = count == 1
+          slot = slot_answers(value, key, item, children, count, collection_view: true) if Array === value || position == 1
+          accumulate(results, item, position, children, slot)
+          occurrence
+        end
+      end
+    end
+
+    # RBS traverses small collections and samples large ones by index.
+    # Check that view before invoking a callback that can change its data.
+    def ordered_views(items, owner, operation, results, views)
+      custom = !(Array === items) || custom_method?(items, Array, :each)
+      indexed = !(Array === items) || custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+      return false unless custom || indexed
+
+      size = begin
+        observe(items, :size, @reads) { items.size }
+      rescue StandardError
+        nil
+      end
+      walk = lambda do
+        read = views.call
+        traversal(owner, operation, results) { items.each { |item| read.call(item) } }
+      end
+      first = Numeric === size && size > 100
+      walk.call unless first
+      partial = indexed_view(items, &views.call)
+      walk.call if first && custom
+      partial
+    end
+
+    # A view can delegate size and indexed reads to a backing array while
+    # inheriting an empty each. Bound work for very large virtual views.
+    def indexed_view(items)
+      if Array === items
+        unless custom_method?(items, Array, :size) || custom_method?(items, Array, :[])
+          # A custom traversal may clear or replace the original entries.
+          Array.instance_method(:each).bind_call(items) { |item| yield item } if custom_method?(items, Array, :each)
+          return false
+        end
+      end
+      raw = observe(items, :size, @reads) { items.size }
+      return false if raw.nil? && !(Array === items)
+      size = Integer.try_convert(raw)
+      return true unless size && size >= 0 && size == raw
+
+      if size <= 10_000
+        size.times { |i| yield lookup(items, i) }
+        false
+      else
+        indices = Array.new(100) { rand(size) }
+        indices.concat((0...4950).to_a, ((size - 4950)...size).to_a)
+        indices.uniq.each { |i| yield lookup(items, i) }
+        true
+      end
+    rescue NoMethodError => error
+      return true unless items.equal?(error.receiver) && %i[size []].include?(error.name)
+      Array === items || (size && size > 100)
+    rescue StandardError
+      # A failed optional view must not hide independent storage evidence.
+      true
+    end
+
+    # Inspect storage even when an override hides entries, and also check
+    # the values that a caller observes through a custom collection API.
+    def custom_method?(value, klass, name)
+      Object.instance_method(:method).bind_call(value, name).owner != klass
+    rescue NameError
+      # Dispatch may still succeed through method_missing.
+      true
+    end
+
+    # A single yield can match as a scalar or as an argument tuple.
+    def check_enumerator(value, results)
+      previous = @stream_group
+      @stream_group = nil
+      previous_defer = @defer_nested_stream
+      consume_enumerator(value, results)
+    ensure
+      @defer_nested_stream = previous_defer
+      @stream_group = previous
+    end
+
+    def wrapper_elements(elements)
+      elements.flat_map { |element| members(element) }.filter_map do |member|
+        case member
+        when RBS::Types::Tuple
+          member.types.first if member.types.one?
+        when RBS::Types::ClassInstance
+          member.args.first if member.name.to_s.delete_prefix("::") == "Array"
+        end
+      end
+    end
+
+    def consume_enumerator(value, results)
+      size = value.size
+      limit = size == Float::INFINITY ? 10 : (10_000 if size.nil?)
+      returned = value.each do |*args|
+        # Empty containers and skipped fields can satisfy an arm
+        # without a stream read. Defer competing demands until the
+        # producer has ruled out all but one element interpretation.
+        active = results.reject { |_, answer| answer == false }
+        elements = active.keys.map { |type| type.args.first }.uniq
+        @defer_nested_stream = elements.size > 1
+        scalar = nil
+        if args.length == 1
+          # An array or one-tuple matches the wrapper by examining the
+          # same argument as the scalar arm. Batch those inner types too.
+          projected = wrapper_elements(elements)
+          reads = {}.compare_by_identity
+          peers = elements + projected
+          scalar = evaluate(elements, args.first, reads, peers: peers)
+          # A successful scalar needs no wrapper-only observation.
+          # Keep the same peer set and read cache if both views demand it.
+          pending = elements.reject { |element| scalar.fetch(element) }
+          unless pending.empty?
+            needed = wrapper_elements(pending)
+            scalar.merge!(evaluate(needed - scalar.keys, args.first, reads, peers: peers))
+          end
+        end
+        wrapped = evaluate(pending || elements, args, wrapped_answers: scalar)
+        active.each_key do |type|
+          element = type.args.first
+          answer = wrapped.fetch(element) { scalar.fetch(element) }
+          if scalar && !answer
+            single = scalar.fetch(element)
+            answer = single if single || answer == false
+          end
+          results[type] = answer if answer == false || results[type] == true
+        end
+        if limit && (limit -= 1).zero?
+          results.each_key do |type|
+            result = type.args[1]
+            next if result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
+            results[type] = result.is_a?(RBS::Types::Variable) && results[type] != false ? nil : false
+          end
+          return
+        end
+        nil
+      end
+      # Core Enumerator[E, R = void] permits an omitted return type.
+      active = results.reject { |_, answer| answer == false }
+      explicit = active.select { |type, _| type.args.length == 2 }
+      @defer_nested_stream = active.keys.map { |type| type.args[1] }.uniq.size > 1
+      accumulate(explicit, returned, 1)
+      results.merge!(explicit)
+    end
+
+    def match_all(values)
+      unknown = false
+      # A case can replace each on its own object and hide entries.
+      collection = Hash === values ? Hash : Array
+      collection.instance_method(:each).bind_call(values) do |item|
+        result = yield item
+        return false if result == false
+        unknown = true if result.nil?
+      end
+      true unless unknown
+    end
+
+    # Structural alternatives can reach the same stream through
+    # different fields. Number actual traversals per arm, independently
+    # of field position. Check each occurrence while its yield is live.
+    def stream_types(type)
+      members(type).flat_map do |member|
+        case member
+        when RBS::Types::Tuple
+          member.types.flat_map { |child| stream_types(child) }
+        when RBS::Types::Record
+          member.fields.merge(member.optional_fields).values.flat_map { |child| stream_types(child) }
+        else
+          if member.name.to_s.delete_prefix("::") == "Enumerator"
+            member.args.empty? ? [] : [member]
+          else
+            member.args.flat_map { |child| stream_types(child) }
+          end
+        end
+      end
+    end
+
+    def structural_union(types, value, streams)
+      previous = @stream_group
+      streams, observations, parent_counts = previous if previous
+      observations ||= {}.compare_by_identity
+      unknown = false
+      types.each do |type|
+        counts = parent_counts ? parent_counts.dup : {}.compare_by_identity
+        @stream_group = [streams, observations, counts]
+        answer = evaluate([type], value).fetch(type)
+        parent_counts.replace(counts) if answer && parent_counts
+        return true if answer
+        unknown = true if answer.nil?
+      end
+      false unless unknown
+    ensure
+      @stream_group = previous
+    end
+
+    def match_any(types, value)
+      types = union_arms(types) if types.size > 1
+      prepare_peers(types, value) unless @peers
+      if !@wrapped_answers && types.size > 1 && (Array === value || Hash === value)
+        demands = types.map { |arm| stream_types(arm) }
+        if demands.any? { |list| !list.empty? }
+          # A stream-free alternative can settle the union without
+          # spending an observation needed by another field.
+          ordered = types.zip(demands).partition { |_, list| list.empty? }.flatten(1).map(&:first)
+          return structural_union(ordered, value, demands.flatten.uniq)
+        end
+      end
+      unknown = false
+      types.each do |type|
+        result = attempt(type, value)
+        return true if result
+        unknown = true if result.nil?
+      end
+      false unless unknown
+    end
+  end
+
+  def judge(types, target, value, builder:, printed: nil, &check)
+    if writer_result?(target)
+      # RBS compares a literal with ==, which also accepts 1.0 for 1.
+      given = RBS::Parser.parse_type("#{GIVEN} & ::Integer")
+      binding = RBS::Substitution.build([:Value], [given])
+      types = types.map { |type| type.sub(binding) }
+    end
+    matcher = ValueMatcher.new(builder, &check)
+    holds = matcher.match_any(types, value)
+    shown = value.inspect[0, 60]
+    if holds.nil?
+      raise matcher.failure if matcher.failure
+      detail = if matcher.deferred
+                 "nested stream observation deferred"
+               elsif matcher.incomplete
+                 "incomplete indexed view"
+               else
+                 "no binding for the type variable"
+               end
+      return emit("unknown", type: printed, value: shown, detail: detail)
+    end
+
+    emit(holds ? "ok" : "HOLE", type: printed, value: shown)
+  end
 
   # Child side: load the source, run the expression, and check its value
   # against the type the signatures give the target.
@@ -526,8 +1196,7 @@ module ProbeTool
         return emit("raised", type: printed, detail: "#{e.class}: #{e.message[0, 80]}")
       end
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: builder, sample_size: 100, unchecked_classes: [])
-    holds = types.any? { given?(_1) ? value == GIVEN : checker.value(value, _1) }
-    emit(holds ? "ok" : "HOLE", type: printed, value: value.inspect[0, 60])
+    judge(types, input.fetch("target"), value, builder: builder, printed: printed) { checker.value(_1, _2) }
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
   end
@@ -557,7 +1226,7 @@ module ProbeTool
     type = row["type"]
     return Row.new(name: kase.name, checker: checker, verdict: "untyped", type: "untyped", detail: row["reason"]) if type.nil? || type == "untyped"
 
-    input = JSON.generate("type" => type, "expression" => kase.expression, "root" => root)
+    input = JSON.generate("type" => type, "expression" => kase.expression, "root" => root, "target" => kase.target)
     out, err, = Server.for("check", ROOT, {}).run(["--check-literal"], input: input)
     found = JSON.parse(out.lines.last.to_s) rescue { "verdict" => "error", "detail" => err.lines.last.to_s.strip }
     Row.new(name: kase.name, checker: checker, verdict: found["verdict"], type: type, value: found["value"], detail: found["detail"])
@@ -707,7 +1376,7 @@ module ProbeTool
     input = JSON.parse($stdin.read)
     require "rbs"
     require "rbs/test"
-    type = RBS::Parser.parse_type(input["type"])
+    type = RBS::Parser.parse_type(input["type"], variables: [:Value])
     loader = RBS::EnvironmentLoader.new
     if (root = input["root"])
       loader.add(path: Pathname(File.join(root, "sig")))
@@ -724,15 +1393,15 @@ module ProbeTool
       rescue Exception => e # rubocop:disable Lint/RescueException
         return emit("raised", detail: "#{e.class}: #{e.message[0, 80]}")
       end
-    return emit(instance_holds?(value, type, checker) ? "ok" : "HOLE", value: value.inspect[0, 60]) if value.is_a?(Instance) || value.is_a?(Answered)
-
-    members = type.is_a?(RBS::Types::Union) ? type.types : [type]
-    holds = members.any? do |member|
-      given?(member) ? value == GIVEN : checker.value(value, member)
+    judge([type], input.fetch("target"), value, builder: checker.builder) do |item, member|
+      if item.is_a?(Instance) || item.is_a?(Answered)
+        instance_holds?(item, member, checker)
+      else
+        checker.value(item, member)
+      end
     rescue StandardError, NameError
       false
     end
-    emit(holds ? "ok" : "HOLE", value: value.inspect[0, 60])
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
   end
@@ -742,6 +1411,8 @@ module ProbeTool
     $stdout.write(JSON.generate("verdict" => verdict, "type" => type, "value" => value, "detail" => detail), "\n")
   end
 end
+
+return unless $PROGRAM_NAME == __FILE__
 
 if ARGV.first == "--serve"
   ProbeTool.serve(*ARGV.drop(1))

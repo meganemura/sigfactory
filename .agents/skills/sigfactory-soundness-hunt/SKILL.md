@@ -28,3 +28,4 @@ Read `test/probes/README.md`, `bin/probe` and the changed module. For queue work
 - Mix a valid yield with a bad `block.call` or `each(&block)`. Check the reported subject and offending line against a valid control, including defaults and aliases.
 - A missed matcher alone does not demonstrate an emitted wrong type. Record signature and actual value separately.
 - Use distinct local `SIGFACTORY_PROBE_CACHE` directories for nested copies. Git can identify both as the parent.
+- A bare Value in a decision can be a method variable. Check a non-integer parameter and a writer result separately. An unknown binding establishes neither a mismatch nor a passing value.
