@@ -730,7 +730,10 @@ class DefinitionsTest < Minitest::Test
   def test_the_new_of_a_subclass_of_hash_is_rubys_own
     map = DefinitionsProbe.const_set(:HeaderMap, Class.new(Hash))
     asked = [{ "owner" => "DefinitionsProbe::HeaderMap::<<self", "name" => "new", "answered_by" => "Class" }]
-    assert_equal [], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
+    answer = Sigfactory::Definitions.typed(asked, @dir).first
+    assert_equal "defined", answer.fetch(:state)
+    assert_nil answer.fetch(:path)
+    assert_equal [], answer.fetch(:ahead)
     map.define_singleton_method(:new) { |*| super() }
     assert_equal [{ name: "DefinitionsProbe::HeaderMap", kind: "singleton" }], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
   end
