@@ -87,10 +87,6 @@ module Sigfactory
     # : (Facts) -> Array[PatchLeaks::Entry]?
     def patch_entries: (Facts) -> Array[PatchLeaks::Entry]?
 
-    # The signatures that today's sigfactory and libraries give these texts.
-    # : (Facts) -> Array[String]
-    def signatures_of: (Facts) -> Array[String]
-
     # Only the two passes of one roots report share checker answers.
     attr_writer round_checks: ScarpProject::reports?
 
@@ -154,9 +150,10 @@ module Sigfactory
     def generated_signatures: () -> Array[String]
 
     # Prints each place that had a type at the commit and is untyped now, and
-    # says whether the change lost one. What another version of a gem lost is
-    # shown apart and fails nothing: the code of the commit is typed again
-    # with today's gems, and a place that is untyped there too is theirs.
+    # says whether the change lost one. Where the change edits the gems and
+    # no code, the code is the commit's, so what is gone went with the gems:
+    # it is shown and fails nothing. Beside an edit of the code nothing says
+    # which of the two took a type, and a run that guessed would hide a loss.
     # @rbs change: Change
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]

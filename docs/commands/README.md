@@ -184,17 +184,22 @@ sigfactory cannot see it, there are two ways on.
 Some changes look like a loss and are none. A method that is gone, has
 another name or moved to another class is not compared, and neither is a
 place that had no type before. A type that became wider, such as
-`Array[String]` that is now `Array[untyped]`, is in the diff and does not
-fail the run. `void` gives no value to a caller, so losing it does not count.
+`Array[String]` that is now `Array[untyped]`, or a class that is now an
+interface, is in the diff and does not fail the run. `void` gives no value to
+a caller, so losing it does not count.
+
+sigfactory reads the methods of a library only where the code names them, so
+such a type can go with the last call. The run says how many went and fails
+nothing, since a place of the app that needed one is listed itself.
 
 Another version of sigfactory, of a library's signatures or of Ruby can also
-take a type away. When `Gemfile.lock`, `gems.locked`,
-`rbs_collection.lock.yaml`, `.ruby-version` or `.tool-versions` differs from
-the merge base and a type is lost, the command types the earlier code again
-with today's gems. The places that are untyped there too are listed apart and
-do not fail the run. That takes about as long as a first `sigfactory rbs`.
-Both sides use the boot facts of today's app, so update gems in a change of
-their own where you can.
+take a type away. Where the change edits only the files that name them
+(`Gemfile`, `gems.rb` and their locks, `rbs_collection.yaml` and its lock,
+`.ruby-version`, `.tool-versions`) and `.md` files, the code is as it was, so
+the places are listed as taken by the gems or the Ruby and do not fail the
+run. Where it edits anything else too, nothing says which of the two took a
+type, and each place fails the run. To tell them apart, commit the gems first,
+with the signatures that they give, and run `--since` that commit.
 
 The comparison trusts the files under `sig/sigfactory/` at the merge base.
 Commit them with each change. If they are older than their code, a loss of an

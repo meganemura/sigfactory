@@ -12,6 +12,11 @@ module Sigfactory
   # lost nothing: the code that called it changed with it, or the check
   # refuses the call. Only a type that is untyped as a whole counts, and not
   # an untyped element of a list, which the diff of the signatures shows.
+  #
+  # The signatures alone say what is lost. The texts only say where it
+  # stands, so a form that they do not show costs a line number and never a
+  # finding. What sigfactory writes again from another place, such as a
+  # model's method on its relations, is left out only beside that place.
   module LostTypes
     # The signatures of one side: what sigfactory wrote, and what a person did.
     class Side < Data
@@ -83,31 +88,65 @@ module Sigfactory
       def members: () -> [ :defs, :spelled, :variables, :classes ]
     end
 
-    # The signatures of one side by place.
+    # The signatures of one side by place, how each class opens, and the
+    # methods that only the interface of a record gives.
     class Held < Data
       attr_reader methods(): Hash[key, untyped]
 
       attr_reader variables(): Hash[key, untyped]
 
-      def self.new: (Hash[key, untyped] methods, Hash[key, untyped] variables) -> instance
-                  | (methods: Hash[key, untyped], variables: Hash[key, untyped]) -> instance
+      attr_reader heads(): Hash[String, String]
 
-      def self.members: () -> [ :methods, :variables ]
+      attr_reader recorded(): Set[key]
 
-      def members: () -> [ :methods, :variables ]
+      def self.new: (Hash[key, untyped] methods, Hash[key, untyped] variables, Hash[String, String] heads, Set[key] recorded) -> instance
+                  | (methods: Hash[key, untyped], variables: Hash[key, untyped], heads: Hash[String, String], recorded: Set[key]) -> instance
+
+      def self.members: () -> [ :methods, :variables, :heads, :recorded ]
+
+      def members: () -> [ :methods, :variables, :heads, :recorded ]
     end
+
+    # A record answers the readers of this interface as its class's own.
+    RECORD: String
+
+    # The names that sigfactory gives what it writes beside a class of the
+    # app: the relations of a model, the methods a controller lends its
+    # pages, and the interfaces that say what a page or a record answers.
+    BESIDE: Regexp
+
+    # The classes that sigfactory makes up, in RBS alone.
+    OWN: String
+
+    PAGES: String
 
     # The types that say nothing of a value a caller could use.
     NO_VALUE: Array[singleton(RBS::Types::Bases::Base)]
 
-    # The places that lost their type, and how many of the lost ones a person
-    # left untyped in a signature file, which says that they know.
+    # The places that lost their type, how many of the lost ones a person
+    # left untyped in a signature file, which says that they know, and the
+    # methods of libraries that have no type any more. Those are no places of
+    # the app: sigfactory reads a library's method only where the code names
+    # it, so one goes with the last call, and a place that needs it is listed.
     # @rbs before: Side
     # @rbs after: Side
-    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where every one that the files lack counts
+    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where it decided none, and the texts say which ones are there
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
-    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]]) -> [Array[Loss], Integer]
-    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]]) -> [ Array[Loss], Integer ]
+    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]]) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]]) -> [ Array[Loss], Integer, Array[Loss] ]
+
+    # The class of the app that sigfactory wrote this one beside, nil for a
+    # class that stands for itself.
+    # @rbs owner: String
+    # : (String) -> String?
+    def self.beside: (String) -> String?
+
+    # The column or the association that Rails made a method for, where it is
+    # not the reader itself.
+    # @rbs key: key
+    # @rbs generated: Hash[String, Array[String]]
+    # : (key, Hash[String, Array[String]]) -> String?
+    def self.column: (key, Hash[String, Array[String]]) -> String?
 
     # A lost place in one line: where it stands, and the type it had.
     # @rbs loss: Loss
@@ -118,14 +157,9 @@ module Sigfactory
     # signature file of the app's own, and the places that have none because
     # the earlier type names what sigfactory alone writes.
     # @rbs losses: Array[Loss]
-    # @rbs modules: Set[String] -- the owners that are modules
-    # : (Array[Loss], Set[String]) -> String?
-    def self.signature: (Array[Loss], Set[String]) -> String?
-
-    # The modules that the texts open, by name.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]
-    def self.modules: (Hash[String, String]) -> Set[String]
+    # @rbs sides: Array[Side] -- their signatures say how each class opens
+    # : (Array[Loss], Array[Side]) -> String?
+    def self.signature: (Array[Loss], Array[Side]) -> String?
 
     # Whether the place has a type that a caller can use. `void` and `bot`
     # give no value, and `top` says as little as untyped does.
@@ -171,12 +205,6 @@ module Sigfactory
     # : (untyped) -> bool
     def self.usable?: (untyped) -> bool
 
-    # @rbs key: key
-    # @rbs generated: Hash[String, Array[String]]
-    # @rbs places: Places
-    # : (key, Hash[String, Array[String]], Places) -> place?
-    def self.made: (key, Hash[String, Array[String]], Places) -> place?
-
     # @rbs name: String
     # : (String) -> String
     def self.absolute: (String) -> String
@@ -188,8 +216,9 @@ module Sigfactory
     # @rbs declaration: untyped
     # @rbs outer: String
     # @rbs held: Held
-    # : (untyped, String, Held) -> void
-    def self.read: (untyped, String, Held) -> void
+    # @rbs records: Held -- what the interfaces of the models' records say
+    # : (untyped, String, Held, Held) -> void
+    def self.read: (untyped, String, Held, Held) -> void
 
     # An attribute of a signature file as the method that reads it.
     # @rbs member: untyped
@@ -207,5 +236,11 @@ module Sigfactory
     # @rbs found: Places
     # : (Prism::Node, String, within, String, Places) -> void
     def self.walk: (Prism::Node, String, within, String, Places) -> void
+
+    # The full name of a class that a text opens or writes.
+    # @rbs node: untyped
+    # @rbs owner: String
+    # : (untyped, String) -> String?
+    def self.constant: (untyped, String) -> String?
   end
 end

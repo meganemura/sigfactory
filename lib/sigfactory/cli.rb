@@ -280,15 +280,6 @@ module Sigfactory
       PatchLeaks.entries(result[1]) { text_of(_1) }
     end
 
-    # The signatures that today's sigfactory and libraries give these texts.
-    #: (Facts) -> Array[String]
-    def signatures_of(facts)
-      project = open_project
-      read_as(project, facts)
-      write_signatures(project, facts, declarations(project), outlines(project, facts))
-      generated_signatures
-    end
-
     protected
 
     # Only the two passes of one roots report share checker answers.
@@ -501,9 +492,10 @@ module Sigfactory
     def generated_signatures = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs")).sort.map { File.read(_1, encoding: "UTF-8") }
 
     # Prints each place that had a type at the commit and is untyped now, and
-    # says whether the change lost one. What another version of a gem lost is
-    # shown apart and fails nothing: the code of the commit is typed again
-    # with today's gems, and a place that is untyped there too is theirs.
+    # says whether the change lost one. Where the change edits the gems and
+    # no code, the code is the commit's, so what is gone went with the gems:
+    # it is shown and fails nothing. Beside an edit of the code nothing says
+    # which of the two took a type, and a run that guessed would hide a loss.
     # @rbs change: Change
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
@@ -514,25 +506,24 @@ module Sigfactory
     def losses_since(change, facts, texts, signatures, rows, decisions)
       own = texts.reject { |path, _| path.start_with?(*NO_APP_CODE) }
       generated = Signatures.table_names(facts.models)
-      untyped = decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } #: Set[[String, String]]
+      untyped = facts.infer_types ? decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } : nil #: Set[[String, String]]?
       before = LostTypes::Side.new(texts: change.ruby_before(own), generated: change.signatures, written: change.handwritten(@workspace.root))
       after = LostTypes::Side.new(texts: own, generated: signatures, written: signature_texts.values)
-      losses, accepted = LostTypes.between(before:, after:, untyped:, generated:)
+      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:)
       @err.puts "sigfactory: #{count(accepted, "place")} lost the type and #{accepted == 1 ? "is" : "are"} written untyped under sig/" if accepted.positive?
+      unless libraries.empty?
+        named = libraries.map { "#{_1.owner.delete_prefix("::")}##{_1.name}".sub("#self.", ".") }.uniq
+        @err.puts "sigfactory: #{count(named.size, "method")} outside the app's code #{named.one? ? "has" : "have"} no type any more, which fails nothing: #{named.first(5).join(", ")}#{", ..." if named.size > 5}"
+      end
       return false if losses.empty?
 
-      other = change.other_gems(@workspace.root)
-      unless other.empty?
-        @err.puts "sigfactory: #{other.join(", ")} changed too, so the earlier code is typed again with today's gems"
-        again = earlier(change) { _1.signatures_of(facts) }
-        theirs = LostTypes.between(before:, after: LostTypes::Side.new(texts: before.texts, generated: again, written: before.written), untyped: nil, generated:).first.to_set { [_1.owner, _1.name, _1.slot] }
-        gone, losses = losses.partition { theirs.include?([_1.owner, _1.name, _1.slot]) }
-        unless gone.empty?
-          @out.puts "", "Untyped with the earlier code too, so another version of a gem or of Ruby took these types, and not the change:", ""
-          gone.each { @out.puts "- #{LostTypes.said(_1)}" }
-        end
-        return false if losses.empty?
+      gems = change.gems
+      if change.only_gems?
+        @out.puts "", "The change edits #{gems.join(", ")} and no code, so the gems or the Ruby took these types:", ""
+        losses.each { @out.puts "- #{LostTypes.said(_1)}" }
+        return false
       end
+      @err.puts "sigfactory: #{gems.join(", ")} changed beside the code, and may have taken some of these types; to tell them apart, commit the gems with the signatures they give, and run --since that commit" unless gems.empty?
 
       reasons = lost_reasons(facts, texts, decisions, losses)
       edited = rows.select(&:touched).to_set { [_1.owner, _1.name] }
@@ -548,7 +539,7 @@ module Sigfactory
           @out.puts "  #{reason}#{", on a line of this change" if ours}"
         end
       end
-      lines = LostTypes.signature(losses, LostTypes.modules(own))
+      lines = LostTypes.signature(losses, [before, after])
       @out.puts "", "Give the value a type where it is made. Where that cannot be done, write the type in a file under sig/, and sigfactory holds the code to it:", "", "```rbs", lines, "```" if lines
       bare = losses.count { _1.repair.nil? }
       @err.puts "sigfactory: #{count(bare, "lost type")} names what sigfactory alone writes, so no line is suggested for it" if bare.positive?

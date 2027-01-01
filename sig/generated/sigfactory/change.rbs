@@ -28,6 +28,9 @@ module Sigfactory
     # The signature files of the commit, each as its text.
     attr_reader signatures: Array[String]
 
+    # Every file that differs but what sigfactory writes, by its path.
+    attr_reader paths: Set[String]
+
     # The commit the change starts from.
     attr_reader commit: String
 
@@ -63,8 +66,10 @@ module Sigfactory
     # @rbs signatures: Array[String]
     # @rbs texts: Hash[String, String]
     # @rbs ruby: Array[String]
-    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String]) -> void
-    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String]) -> void
+    # @rbs yaml: Set[String]
+    # @rbs paths: Set[String]
+    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
+    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String], ?Set[String]) -> void
 
     # : (String) -> bool
     def handwritten?: (String) -> bool
@@ -78,11 +83,14 @@ module Sigfactory
     # one there may take a type away with no change of the app's code.
     GEMS: Array[String]
 
-    # The ones of those that differ from the commit's. One that git does not
-    # hold there says nothing of what ran then, so it counts.
-    # @rbs root: String
-    # : (String) -> Array[String]
-    def other_gems: (String) -> Array[String]
+    # The ones of those that the change edits.
+    # : () -> Array[String]
+    def gems: () -> Array[String]
+
+    # Whether the change edits those and nothing else that could say what a
+    # value is. Documents are text that no program reads.
+    # : () -> bool
+    def only_gems?: () -> bool
 
     # Use the commit's code, including scripts without a Ruby extension.
     # Ignored code belongs to the environment of both checks. An ordinary
