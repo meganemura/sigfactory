@@ -59,6 +59,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def self.direct_tests: (Hash[String, String]) -> Hash[String, String]
 
+    # A helper also runs on the test itself. It can spell both the
+    # writer and the variable at run time, even on an implicit self.
+    # : (String) -> bool
+    def self.reflective_write?: (String) -> bool
+
     # @rbs test: Prism::ClassNode
     # : (Prism::ClassNode) -> Array[String]?
     def self.direct_calls: (Prism::ClassNode) -> Array[String]?

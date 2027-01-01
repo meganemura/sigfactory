@@ -28,6 +28,15 @@ class TestedViewsTest < Minitest::Test
     assert_empty direct("view.label", "def change(test, key, value) = test.instance_variable_set(key, value)")
   end
 
+  def test_another_helper_can_replace_the_memo_on_the_test
+    ["public_send(writer, key, value)", "self.send(writer, key, value)",
+     "target.public_send(writer, key, value)", "method(writer).call(key, value)",
+     "method(:send).call(writer, key, value)"].each do |write|
+      helper = "module ShelfHelper; def seed; #{write}; end; end"
+      assert_empty direct("seed; view.label", helper), helper
+    end
+  end
+
   def test_a_direct_test_can_lose_the_reader_or_its_controller
     ["class ShelfHelperTest; end", "class Another < ShelfHelperTest; end", "def view = nil",
      "ActionView::TestCase.prepend(Custom)", "def setup_with_controller = nil", "@controller = fake",

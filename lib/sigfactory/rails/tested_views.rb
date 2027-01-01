@@ -83,6 +83,7 @@ module Sigfactory
 
       # Setup and the memoized reader must still belong to Rails.
       texts.each_value do |text|
+        return {} if reflective_write?(text)
         # Another file may set the memo by a computed name, including
         # through a bound method, or change the reader by evaluating text.
         return {} if text.match?(/\b(?:instance_variable_set|remove_instance_variable|instance_eval|class_eval|module_eval|eval|instance_exec|class_exec|module_exec|define_method|alias_method)\b/)
@@ -92,6 +93,32 @@ module Sigfactory
       end
       found
     end
+
+    # A helper also runs on the test itself. It can spell both the
+    # writer and the variable at run time, even on an implicit self.
+    #: (String) -> bool
+    def self.reflective_write?(text)
+      return false unless text.match?(/send|method|binding/)
+
+      Trees.nodes(Trees.of(text).value).any? do |node|
+        next false unless node.is_a?(Prism::CallNode)
+        next true if node.name == :binding
+        next false unless %i[send __send__ public_send method public_method singleton_method instance_method].include?(node.name)
+
+        first = node.arguments&.arguments&.first
+        if first.is_a?(Prism::SymbolNode)
+          OPENS.include?(first.unescaped.to_sym)
+        else
+          # A computed writer takes the name and the value. Reading
+          # a bound method needs neither until the later call.
+          receiver = node.receiver
+          !receiver.is_a?(Prism::ConstantReadNode) && !receiver.is_a?(Prism::ConstantPathNode) &&
+            (!receiver || receiver.is_a?(Prism::SelfNode) || node.name != :public_send ||
+              node.arguments&.arguments&.size != 2 || (node.arguments&.arguments || []).any? { _1.is_a?(Prism::SplatNode) })
+        end
+      end
+    end
+    private_class_method :reflective_write?
 
     # @rbs test: Prism::ClassNode
     #: (Prism::ClassNode) -> Array[String]?
