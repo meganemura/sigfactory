@@ -23,6 +23,16 @@ class ChildStatusTest < Minitest::Test
      "def sh(command) = system(command)\ndef a\n  sh(\"ls\")\n  «$?».success?\nend\n", "`ls`\n«Process.last_status».success?\n", "begin\n  `ls`\nrescue Errno::ENOENT\n  abort \"no\"\nend\n«$?».success?\n"].each { assert given?(_1), _1 }
   end
 
+  # Timeout runs the block once, in the thread that calls it, or raises.
+  def test_a_process_that_ran_in_time
+    ["Timeout.timeout(5) { Process.wait(pid) }\n«$?».success?\n", "::Timeout.timeout(5, Late) do |sec|\n  `ls`\nend\n«$?».success?\n",
+     "begin\n  Timeout.timeout(5) { Process.wait(pid) }\n  pid = nil\nrescue Timeout::Error\n  raise Late\nensure\n  close\nend\nraise Bad unless «$?».success?\n"].each { assert given?(_1), _1 }
+    ["Timeout.timeout(5) { Process.wait(pid) if pid }\n«$?».success?\n", "Timeout.timeout(5) { next if go; `ls` }\n«$?».success?\n", "Later.timeout(5) { `ls` }\n«$?».success?\n", "timeout(5) { `ls` }\n«$?».success?\n",
+     "Timeout.timeout(5, &block)\n«$?».success?\n", "begin\n  Timeout.timeout(5) { Process.wait(pid) }\nrescue Timeout::Error\n  log\nend\n«$?».success?\n"].each { refute given?(_1), _1 }
+    require "timeout"
+    assert(Timeout.timeout(5) { Thread.current }.equal?(Thread.current))
+  end
+
   def test_a_way_with_no_process_is_a_finding
     ["go || system(\"ls\")\n«$?».success?\n", "list.each { `ls` }\n«$?».success?\n", "raise unless «$?».success?\n", "`ls` if go\n«$?».success?\n", "Process.wait(pid, Process::WNOHANG)\n«$?».success?\n",
      "box.system(1)\n«$?».success?\n", "def system(*) = nil\nsystem(1)\n«$?».success?\n", "`ls`\ndef a = «$?».success?\n", "begin\n  `ls`\nrescue\n  «$?».success?\nend\n", "`ls`\nThread.new { «$?».success? }\n",

@@ -35,6 +35,10 @@ module Sigfactory
     # The methods that run their block once before they come back, or raise.
     ONCE: Array[Symbol]
 
+    # `Timeout.timeout` runs its block in the thread that calls it, and raises
+    # where the block did not end.
+    TIMEOUT: Array[String]
+
     # A block of these may run in another thread, whose `$?` is its own.
     THREADS: Regexp
 
