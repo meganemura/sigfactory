@@ -151,9 +151,9 @@ def self.ran_at(run) = Time.strptime(run[0, 16], "%Y-%m-%dT%H%M%z")
     row = document.slice("target_commit", "target_patch", "status", "stage", "errors", "untyped_calls")
     gem = document["gem"]
     row["gem"] = gem.slice("status", "check_lines", "untyped_calls", "own_results") if gem
-    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "fixed_names", "free_renamable", "template_lines") if document["renamable"]
+    row["renamable"] = document["renamable"].slice("status", "asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "fixed_names", "free_renamable", "free_renamable_without_assumptions", "free_renamable_with_runtime_names", "template_lines") if document["renamable"]
     if (tests = document["renamable_tests"])
-      row["renamable_tests"] = tests.slice("status", "asked", "renamable_on_gems", "fixed_names", "free_renamable")
+      row["renamable_tests"] = tests.slice("status", "asked", "renamable_on_gems", "fixed_names", "free_renamable", "free_renamable_without_assumptions", "free_renamable_with_runtime_names")
     end
     if (views = document.dig("comparison", "templates"))
       row["templates"] = views.slice("asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "template_lines", "checked_templates", "compiled_templates")
