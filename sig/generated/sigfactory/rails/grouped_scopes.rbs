@@ -42,6 +42,9 @@ module Sigfactory
     # : (Prism::Node?, Array[Prism::Node], Set[String], Set[String], ?bool, ?Set[Symbol]) -> bool
     def self.picked?: (Prism::Node?, Array[Prism::Node], Set[String], Set[String], ?bool, ?Set[Symbol]) -> bool
 
+    # : (Prism::Node?, Array[Prism::Node]) -> Prism::Node?
+    def self.source_of: (Prism::Node?, Array[Prism::Node]) -> Prism::Node?
+
     # : (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
     def self.targets: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
 

@@ -54,6 +54,10 @@ module Sigfactory
           case write
           when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode
             write.name == node.name && picked?(write.value, nodes, names, methods, list, seen | [node.name])
+          when Prism::CallNode
+            receiver = write.receiver
+            !list && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == node.name &&
+              write.name == :merge! && (write.arguments&.arguments || []).any? { picked?(_1, nodes, names, methods, false, seen | [node.name]) }
           else false
           end
         end
@@ -77,7 +81,18 @@ module Sigfactory
       when Prism::CallNode
         if !list && node.name == :[] && %w[Hash ::Hash].include?(node.receiver&.slice.to_s)
           args = node.arguments&.arguments || []
-          return picked?(args.first, nodes, names, methods, false, seen) if args.size == 1
+          if args.size == 1
+            pairs = args.first
+            if pairs.is_a?(Prism::ArrayNode)
+              return pairs.elements.any? do |pair|
+                next false unless pair.is_a?(Prism::ArrayNode)
+
+                key, value = pair.elements
+                key.is_a?(Prism::SymbolNode) && key.unescaped == "group" && !(value.is_a?(Prism::ArrayNode) && value.elements.empty?)
+              end
+            end
+            return picked?(pairs, nodes, names, methods, false, seen)
+          end
 
           args.each_slice(2).any? do |pair|
             key, value = pair
@@ -96,7 +111,7 @@ module Sigfactory
           end
           picked?(node.receiver, nodes, names, methods, false, seen) ||
             args.any? { picked?(_1, nodes, names, methods, false, seen) }
-        elsif !list && node.name == :compact
+        elsif !list && %i[compact freeze].include?(node.name)
           picked?(node.receiver, nodes, names, methods, false, seen)
         elsif !list && PICKS.include?(node.name)
           picked?(node.receiver, nodes, names, methods, true, seen)
@@ -107,15 +122,13 @@ module Sigfactory
       end
     end
 
-    #: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
-    def self.targets(scope, nodes, models)
-      # A single assignment from Model.all names the receiving model.
-      # Leave ambiguous sources and namespaced alternatives unrestricted.
+    #: (Prism::Node?, Array[Prism::Node]) -> Prism::Node?
+    def self.source_of(scope, nodes)
       if scope.is_a?(Prism::LocalVariableReadNode)
         local = scope.name
         writes = nodes.filter_map { _1.value if _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == local }
-        return [] unless writes.one?
-        return [] if nodes.any? do |node|
+        return nil unless writes.one?
+        return nil if nodes.any? do |node|
           case node
           when Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
                Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
@@ -124,8 +137,16 @@ module Sigfactory
           end
         end
 
-        scope = writes.first
+        return writes.first
       end
+      scope
+    end
+
+    #: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
+    def self.targets(scope, nodes, models)
+      # A single assignment from Model.all names the receiving model.
+      # Leave ambiguous sources and namespaced alternatives unrestricted.
+      scope = source_of(scope, nodes)
       return [] unless scope.is_a?(Prism::CallNode)
 
       source = scope.receiver
@@ -168,6 +189,10 @@ module Sigfactory
           # Only narrow a new literal options case. Array picks and aliases
           # may have hidden a second grouped receiver in the same app.
           receiver = node.receiver
+          # A literal hash updated in place is not a relation. Its options
+          # still matter if a relation subsequently merges that hash.
+          next if source_of(receiver, nodes).is_a?(Prism::HashNode)
+
           proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
           return path unless proxy || merged.is_a?(Prism::HashNode) || merged.is_a?(Prism::KeywordHashNode)
 
