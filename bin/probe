@@ -33,7 +33,7 @@
 #
 # Verdicts: ok (the type holds the value), HOLE (it does not), typed (no
 # expression to check it with), untyped
-# (nothing to check), raised (the expression raised, so no value), error
+# (nothing to check), unknown (no binding for a type variable), raised (the expression raised, so no value), error
 # (sigfactory failed or wrote no such target).
 
 require "optparse"
@@ -484,7 +484,26 @@ module ProbeTool
   # check of a class can judge: a case of a writer hands it GIVEN.
   GIVEN = 1
 
-  def given?(type) = type.to_s.delete_prefix("::") == "Value"
+  # Only a writer result has a known argument in the probe convention.
+  # A decision names a type variable without the method's bindings.
+  def judge(types, target, value, printed: nil)
+    writer = target.match?(/[#.]\w+=\z/)
+    unbound = false
+    holds = types.any? do |type|
+      if writer && type.is_a?(RBS::Types::Variable) && type.name == :Value
+        GIVEN.equal?(value)
+      elsif type.is_a?(RBS::Types::Variable)
+        unbound = true
+        false
+      else
+        yield type
+      end
+    end
+    shown = value.inspect[0, 60]
+    return emit("unknown", type: printed, value: shown, detail: "no binding for the type variable") if !holds && unbound
+
+    emit(holds ? "ok" : "HOLE", type: printed, value: shown)
+  end
 
   # Child side: load the source, run the expression, and check its value
   # against the type the signatures give the target.
@@ -526,8 +545,7 @@ module ProbeTool
         return emit("raised", type: printed, detail: "#{e.class}: #{e.message[0, 80]}")
       end
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: builder, sample_size: 100, unchecked_classes: [])
-    holds = types.any? { given?(_1) ? value == GIVEN : checker.value(value, _1) }
-    emit(holds ? "ok" : "HOLE", type: printed, value: value.inspect[0, 60])
+    judge(types, input.fetch("target"), value, printed: printed) { checker.value(value, _1) }
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
   end
@@ -557,7 +575,7 @@ module ProbeTool
     type = row["type"]
     return Row.new(name: kase.name, checker: checker, verdict: "untyped", type: "untyped", detail: row["reason"]) if type.nil? || type == "untyped"
 
-    input = JSON.generate("type" => type, "expression" => kase.expression, "root" => root)
+    input = JSON.generate("type" => type, "expression" => kase.expression, "root" => root, "target" => kase.target)
     out, err, = Server.for("check", ROOT, {}).run(["--check-literal"], input: input)
     found = JSON.parse(out.lines.last.to_s) rescue { "verdict" => "error", "detail" => err.lines.last.to_s.strip }
     Row.new(name: kase.name, checker: checker, verdict: found["verdict"], type: type, value: found["value"], detail: found["detail"])
@@ -707,7 +725,7 @@ module ProbeTool
     input = JSON.parse($stdin.read)
     require "rbs"
     require "rbs/test"
-    type = RBS::Parser.parse_type(input["type"])
+    type = RBS::Parser.parse_type(input["type"], variables: [:Value])
     loader = RBS::EnvironmentLoader.new
     if (root = input["root"])
       loader.add(path: Pathname(File.join(root, "sig")))
@@ -724,15 +742,16 @@ module ProbeTool
       rescue Exception => e # rubocop:disable Lint/RescueException
         return emit("raised", detail: "#{e.class}: #{e.message[0, 80]}")
       end
-    return emit(instance_holds?(value, type, checker) ? "ok" : "HOLE", value: value.inspect[0, 60]) if value.is_a?(Instance) || value.is_a?(Answered)
-
     members = type.is_a?(RBS::Types::Union) ? type.types : [type]
-    holds = members.any? do |member|
-      given?(member) ? value == GIVEN : checker.value(value, member)
+    judge(members, input.fetch("target"), value) do |member|
+      if value.is_a?(Instance) || value.is_a?(Answered)
+        instance_holds?(value, member, checker)
+      else
+        checker.value(value, member)
+      end
     rescue StandardError, NameError
       false
     end
-    emit(holds ? "ok" : "HOLE", value: value.inspect[0, 60])
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
   end
@@ -742,6 +761,8 @@ module ProbeTool
     $stdout.write(JSON.generate("verdict" => verdict, "type" => type, "value" => value, "detail" => detail), "\n")
   end
 end
+
+return unless $PROGRAM_NAME == __FILE__
 
 if ARGV.first == "--serve"
   ProbeTool.serve(*ARGV.drop(1))

@@ -12,6 +12,29 @@ require "fileutils"
 class ProbeToolTest < Minitest::Test
   PROBE = File.expand_path("../bin/probe", __dir__)
 
+  # Exercise the child protocol without booting a shop or loading its classes.
+  def literal(target, type, expression)
+    input = JSON.generate("target" => target, "type" => type, "expression" => expression)
+    out, err, status = Open3.capture3(RbConfig.ruby, "-e", "load ARGV.fetch(0); ProbeTool.check_literal", PROBE, stdin_data: input)
+    assert status.success?, err
+    JSON.parse(out.lines.last).fetch("verdict")
+  end
+
+  def test_value_is_bound_to_one_only_for_a_writer_result
+    assert_equal "unknown", literal("Box#accept(value)", "Value", ":row")
+    assert_equal "unknown", literal("Box#accept(value!)", "Value", "'changed'")
+    assert_equal "unknown", literal("Box#accept", "Value", "1")
+    assert_equal "unknown", literal("Box#accept", "Value", "Instance[%w[Box Object]]")
+    assert_equal "ok", literal("Box#size=", "Value", "1")
+    assert_equal "HOLE", literal("Box.size=", "Value", ":row")
+    assert_equal "HOLE", literal("Box#size=", "Value", "1.0")
+    assert_equal "HOLE", literal("Box#accept", "::Array[Value]", ":row")
+    assert_equal "HOLE", literal("Box#accept(value)", "::Integer", ":row")
+    assert_equal "ok", literal("Box#accept(value)", "Value | ::String", "'changed'")
+    assert_equal "unknown", literal("Box#accept(value)", "Value | ::String", ":row")
+    assert_equal "ok", literal("Box#accept", "::Value", "Instance[%w[Value Object]]")
+  end
+
   def test_a_new_hole_fails_even_when_the_base_had_no_signature
     Dir.mktmpdir do |dir|
       code = File.join(dir, "code")
