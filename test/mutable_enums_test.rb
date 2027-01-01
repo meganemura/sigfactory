@@ -18,6 +18,17 @@ class MutableEnumsTest < Minitest::Test
     assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
   end
 
+  def test_shallow_query_copies_keep_references_to_the_labels
+    ["rows.pluck(:id, :status).dup.first.last", "rows.pick(:id, :status).dup.last",
+     "rows.pluck(:status).dup.first", "row.status_change.dup.last"].each do |read|
+      assert_equal 1, changed("#{read}.clear").size, read
+      assert_empty changed("#{read}.dup.clear"), read
+      assert_empty changed("#{read.sub('.dup', '.deep_dup')}.clear"), read
+    end
+    assert_equal 1, changed("xs = rows.pluck(:id, :status).dup; xs.first.last.clear").size
+    assert_empty changed("rows.pick(:status).dup.clear")
+  end
+
   def test_mutating_an_item_is_different_from_mutating_a_container
     [
       "fields = {}; fields[:status] = row.status; fields[:status].clear",

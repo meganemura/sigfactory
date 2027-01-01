@@ -151,6 +151,11 @@ module Sigfactory
           return depth == (node.name == :pluck ? 1 : 0) + (args.size > 1 ? 1 : 0)
         end
         source = node.receiver
+        # A shallow copy preserves array elements, but copying the
+        # label itself makes a separate string.
+        if %i[dup clone].include?(node.name)
+          return depth.positive? && exposes?(source, reads, held, hashes, depth)
+        end
         if %i[[] fetch read_attribute _read_attribute].include?(node.name) && key?(args.first, column)
           return false if literal_strings?(source) || (source.is_a?(Prism::LocalVariableReadNode) && hashes.include?(source.name))
 
