@@ -261,7 +261,7 @@ module Sigfactory
     #: (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
     def edits(reached, more)
       found = more.map { placed(_1) } #: Array[Edit]
-      unpacking = @text.include?("unpack1")
+      unpacking = @text.include?("unpack1") && !@defines.call("+@") && !@defines.call("singleton_method_added")
       integers = Set.new #: Set[Prism::CallNode]
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
@@ -365,12 +365,27 @@ module Sigfactory
     #: (Prism::StatementsNode) -> Array[Prism::CallNode]
     def integer_unpackings(statements)
       found = [] #: Array[Prism::CallNode]
-      statements.body.each_cons(2) do |definition, use|
+      statements.body.each_cons(3) do |write, definition, use|
+        # A module prepended to an existing object's singleton class
+        # would answer ahead of the def.
+        next unless write.is_a?(Prism::LocalVariableWriteNode)
+
+        value = write.value
+        next unless value.is_a?(Prism::CallNode) && value.name == :+@ && value.receiver.is_a?(Prism::StringNode)
         next unless definition.is_a?(Prism::DefNode) && definition.name == :unpack1
 
         local = definition.receiver
         body = definition.body
         next unless local.is_a?(Prism::LocalVariableReadNode) && body.is_a?(Prism::StatementsNode)
+        next unless local.name == write.name && local.depth == write.depth
+
+        # A default expression can return from the method before the body.
+        parameters = definition.parameters
+        next unless parameters && parameters.requireds.one? && parameters.requireds.first.is_a?(Prism::RequiredParameterNode)
+        next unless parameters.compact_child_nodes.all? do |parameter|
+          parameter.is_a?(Prism::RequiredParameterNode) ||
+            (parameter.is_a?(Prism::OptionalKeywordParameterNode) && parameter.value.is_a?(Prism::IntegerNode))
+        end
         next unless body.body.one? && body.body.first.is_a?(Prism::IntegerNode)
 
         while use.is_a?(Prism::CallNode)
