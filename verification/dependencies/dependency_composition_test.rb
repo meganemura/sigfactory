@@ -11,6 +11,11 @@ class DependencyCompositionTest < Minitest::Test
     end
   RBS
 
+  def test_keeps_empty_namespaces
+    combined, = DependencyComposition.link(APPLICATION, "module Parcel\n  class Label\n  end\nend\n")
+    assert_includes combined, "class Label"
+  end
+
   def test_retains_one_identical_method_and_adds_nonoverlapping_methods
     dependency = <<~RBS
       class ::Owner
