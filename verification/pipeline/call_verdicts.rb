@@ -22,7 +22,7 @@ module Pipeline
     HOLES = File.join(__dir__, "call_holes.txt")
     # The count of known holes, which may only go down: a lost verdict is a
     # failure to fix, not a hole to add.
-    HOLE_LIMIT = 83
+    HOLE_LIMIT = 82
 
     # A call is one method of a probe class: its body is the code, and the
     # signature gives it the argument and the result the verdict is about.
@@ -110,6 +110,9 @@ module Pipeline
         project.diagnostics(untyped: true).each do |diagnostic, _|
           id = diagnostic.id
           raise "Steep did not check #{diagnostic.path}: #{diagnostic.message}" if id == "Sigfactory::NotChecked"
+          # Like Project.written_deprecation?, allow deprecated names in the
+          # generated signature alone. Probe signatures still get every check.
+          next if diagnostic.path == "sig/models.rbs" && id == Sigfactory::Project::DEPRECATED_NAME
           raise "The probe signatures do not load: #{diagnostic.message}" if diagnostic.path.start_with?("sig/")
           next if id.start_with?("Sigfactory::")
           refused[[diagnostic.path, diagnostic.line]] = true
