@@ -305,6 +305,11 @@ class WorkspaceTest < Minitest::Test
       [
         "class Pathname; def self.new(*) = 1; end",
         "class Host < BasicObject; include ::ActiveSupport::Testing::FileFixtures; def method_missing(*) = 42; end",
+        "class Host < BasicObject; include ::ActiveSupport::TestCase.included_modules[2]; def method_missing(*) = 42; end",
+        "class Host < BasicObject; send(*[:include, ::ActiveSupport::TestCase.included_modules[2]]); def method_missing(*) = 42; end",
+        "class Host < BasicObject; M = ::ActiveSupport::TestCase.included_modules[2]; include M; def method_missing(*) = 42; end",
+        "class Host < BasicObject; M = ::ActiveSupport::TestCase.included_modules[2]; include (M); def method_missing(*) = 42; end",
+        "class Host < BasicObject; include ::ActiveSupport::TestCase.included_modules.find { |m| m.name.end_with?(%q[Fixtures]) }; end",
         "class Host < ActiveSupport::TestCase; undef raise; def method_missing(*) = 42; end",
         "module ActiveSupport::Testing; Pathname = String; end",
         "module ActiveSupport::Testing::FileFixtures; def raise(*) = 1; end"

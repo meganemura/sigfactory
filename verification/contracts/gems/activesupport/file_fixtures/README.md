@@ -18,7 +18,7 @@ The constructor must still be Ruby's own. The reader checks for a nearer
 Pathname constant in the enclosing modules and for changes in checked
 source, including a definition of `raise`. Each class that includes the
 module at boot must inherit the original Kernel method. Checked code
-that names FileFixtures could install it on a new host without Kernel,
+that names FileFixtures or mixes in an unknown module could install it on a new host without Kernel,
 so the reader stays untyped there.
 
 ## What the checks cover

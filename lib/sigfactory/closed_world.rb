@@ -457,6 +457,33 @@ module Sigfactory
       end
     end
 
+    # Even a class created after boot can acquire a library method that
+    # assumes Kernel is present. Include calls in fresh class bodies and
+    # computed sends whose module cannot be read from the call.
+    #: (Hash[String, String], Boot) -> String?
+    def self.unknown_mixin(texts, boot)
+      assigned = texts.each_value.flat_map { Outline.constant_writes(_1) }.to_set(&:to_s)
+      texts.sort.each do |path, text|
+        next unless text.match?(MIXING)
+
+        given = GivenNames.names_in(path, text)
+        calls(path, text).each do |node, own, _|
+          next if own || !late_mixin?(node, given)
+
+          modules = handed_modules(node)
+          return path unless modules
+          modules.each do |mod|
+            return path unless one_module?(mod, boot)
+            return path if mod.is_a?(Prism::ParenthesesNode)
+            next unless mod.is_a?(Prism::ConstantReadNode) || mod.is_a?(Prism::ConstantPathNode)
+
+            return path if assigned.include?(mod.name.to_s)
+          end
+        end
+      end
+      nil
+    end
+
     # Whether a place of the text is in no class or module body: a constant
     # written there is Object's own, where one in a body may be one of that
     # body's, or of what it inherits from, which the text need not show.

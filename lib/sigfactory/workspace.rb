@@ -2146,6 +2146,8 @@ module Sigfactory
         end
       end
       if typed.any? { _1.method_name == "ActiveSupport::Testing::FileFixtures#file_fixture" }
+        mixer = ClosedWorld.unknown_mixin(whole, boot)
+        found["ActiveSupport::Testing::FileFixtures#file_fixture"] ||= mixer if mixer
         shadow = sources.sort.find { |_, text| ClosedWorld.shadows_namespace?(text, "Pathname") }
         found["ActiveSupport::Testing::FileFixtures#file_fixture"] ||= shadow.first if shadow
       end
