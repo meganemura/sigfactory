@@ -183,6 +183,39 @@ class WideArgumentsTest < Minitest::Test
     end
   end
 
+  def test_an_extended_relation_can_require_the_record
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "app/models/line_item.rb"), "a") do |file|
+        file.puts <<~RUBY
+
+          class LineItem
+            module Search
+              def where!(conditions, *rest)
+                return super unless conditions.is_a?(Hash) && conditions.key?(:order)
+                super(order_id: conditions.fetch(:order).id)
+              end
+            end
+            default_scope { extending(Search) }
+          end
+        RUBY
+      end
+      File.write(File.join(dir, "app/models/look.rb"), <<~RUBY)
+        class Look
+          def self.call
+            saved = Order.first!
+            LineItem.where(order: saved.id)
+            LineItem.find_by(order: saved.id)
+            LineItem.find_by!(order: saved.id)
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal [4, 5, 6], out.lines.filter_map { _1[%r{^app/models/look.rb:(\d+):}, 1]&.to_i }.sort, out + err
+    end
+  end
+
   def test_an_application_can_require_the_record_in_its_finder
     Shop.require!(self)
     Dir.mktmpdir do |dir|

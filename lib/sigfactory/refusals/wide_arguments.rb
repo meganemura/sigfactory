@@ -70,13 +70,14 @@ module Sigfactory
     #: (Hash[String, String], ?facts: Facts?) -> bool
     def self.plain_ids?(texts, facts: nil)
       texts.each do |path, text|
+        return false if facts && text.match?(/\b(?:default_scope|extending|register_predicate_handler)\b/)
         next if path.start_with?("db/") || !text.include?("primary_key")
         return false unless facts && settled_key?(text, facts)
       end
 
       Redefined.definitions(texts).none? do |one|
         # find_by! can call find_by, which in turn can ask where.
-        next true if facts && %w[find_by find_by! where].any? { ClosedWorld.gives?(one, _1) }
+        next true if facts && %w[find_by find_by! where where! build_where_clause predicate_builder build_from_hash expand_from_hashes relation relation_class_for].any? { ClosedWorld.gives?(one, _1) }
 
         owners = one.owners
         if facts && owners && owners.any? && one.settled && one.label == "attr_accessor"
