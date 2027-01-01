@@ -1242,9 +1242,18 @@ module Sigfactory
     # : (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
     def missed_nils: (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
 
+    # Extending an individual object changes its singleton class, not
+    # the ancestors of the integers. A mixin on the class itself can add
+    # methods even when the application never defines their names.
+    # : (String) -> bool
+    def integer_mixin?: (String) -> bool
+
     # A trace callback in another file may change a parameter between
     # its truth test and its read, even where the method has no block.
     # @rbs facts: Facts
+    # : (Facts) -> bool
+    def frames_exposed?: (Facts) -> bool
+
     # : (Facts) -> SettledLocals
     def settled_locals: (Facts) -> SettledLocals
 

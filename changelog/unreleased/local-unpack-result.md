@@ -1,0 +1,1 @@
+- `sigfactory check` keeps the error on `s.unpack1("m").upcase` when `s` is a local assigned once with unary `+` on a string literal and the intervening statement defines `unpack1` on that string with an integer literal body. The format describes Ruby's own method, which does not run here.

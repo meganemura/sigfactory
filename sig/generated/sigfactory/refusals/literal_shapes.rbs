@@ -111,6 +111,10 @@ module Sigfactory
 
     @defines: ^(String) -> bool
 
+    @uncertain: ^() -> bool
+
+    @kept: Set[[ Integer, Integer ]]
+
     @edits: Array[Edit]
 
     @program: Prism::Node
@@ -136,8 +140,8 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
+    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?uncertain: ^() -> bool) -> void
+    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?uncertain: ^() -> bool) -> void
 
     # The same without the places of one or more of the newer kinds, none
     # where the text has no such place. A place may bring a refusal of its own
@@ -206,6 +210,12 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> String?
     def shape: (Prism::CallNode) -> String?
+
+    # Keep just the missing method on the integer. Replacing unpack1 with
+    # an integer in the temporary text can introduce a refusal on another
+    # line and keep unrelated refusals throughout the enclosing method.
+    # : (Prism::StatementsNode) -> void
+    def keep_integer_calls: (Prism::StatementsNode) -> void
 
     # @rbs call: Prism::CallNode
     # @rbs format: String

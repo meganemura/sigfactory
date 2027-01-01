@@ -2889,10 +2889,19 @@ module Sigfactory
       taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
       asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
       once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
+      # A computed name, a fallback or a library mixed into Integer can
+      # supply a method absent from the Integer running the checker.
+      uncertain = lambda do
+        unknown = definitions.any? do |row|
+          row.names.nil? && row.label != Redefined::EXTENDED && !row.label.start_with?("prepend of ")
+        end
+        unknown || defines.call("method_missing") || frames_exposed?(facts) ||
+          @workspace.other_texts([]).each_value.any? { integer_mixin?(_1) }
+      end #: ^() -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:, uncertain:)]
       end
     end
 
@@ -3522,16 +3531,46 @@ module Sigfactory
       MissedNils.new(signature_texts, asked, above) { text_of(_1) }.findings(hints)
     end
 
+    # Extending an individual object changes its singleton class, not
+    # the ancestors of the integers. A mixin on the class itself can add
+    # methods even when the application never defines their names.
+    #: (String) -> bool
+    def integer_mixin?(source)
+      # A string of Ruby may install a module without a visible mixin call.
+      return true if source.match?(/\b(?:#{ClosedWorld::STRING_EVALS.join("|")})\b/o)
+
+      # The receiver might be 1.class or an alias from another file.
+      return false unless ClosedWorld::MIXING.match?(source)
+
+      mixed = Trees.of(source).value.breadth_first_search do |node|
+        next false unless node.is_a?(Prism::CallNode)
+        if ClosedWorld::SENDS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
+          first = node.arguments&.arguments&.first
+          next true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+          next ClosedWorld::MIXING.match?(first.unescaped)
+        end
+        next false unless ClosedWorld::MIXERS.include?(node.name)
+        next false if node.name == :extend
+
+        target = node.receiver
+        !target.is_a?(Prism::CallNode) || target.name != :singleton_class
+      end
+      !mixed.nil?
+    end
+
     # A trace callback in another file may change a parameter between
     # its truth test and its read, even where the method has no block.
     # @rbs facts: Facts
+    #: (Facts) -> bool
+    def frames_exposed?(facts)
+      texts = @workspace.other_texts([])
+      texts.each_value.any? { BindingUses.traces?(_1) } || @workspace.binding_writer(texts, [], facts)&.blocks == false
+    end
+
     #: (Facts) -> SettledLocals
     def settled_locals(facts)
-      exposed = lambda do
-        texts = @workspace.other_texts([])
-        texts.each_value.any? { BindingUses.traces?(_1) } || @workspace.binding_writer(texts, [], facts)&.blocks == false
-      end
-      SettledLocals.new(writers(facts), exposed:) { text_of(_1) }
+      SettledLocals.new(writers(facts), exposed: -> { frames_exposed?(facts) }) { text_of(_1) }
     end
 
     # Whether the app may define a method of a name, on an object of the

@@ -117,6 +117,8 @@ module Sigfactory
     # @rbs @text: String
     # @rbs @program: Prism::Node
     # @rbs @edits: Array[Edit]
+    # @rbs @kept: Set[[Integer, Integer]]
+    # @rbs @uncertain: ^() -> bool
     # @rbs @defines: ^(String) -> bool
     # @rbs @newer: Array[Array[Edit]]
     # @rbs @queries: FilteredReaders::Queries
@@ -142,8 +144,10 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false })
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?uncertain: ^() -> bool) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], newer: [], defines: ->(_) { false }, rewriting: SavedRecords::ANY, once: ->(_) { false }, uncertain: -> { true })
+      @kept = Set.new
+      @uncertain = uncertain
       @text = text
       @defines = defines
       @queries = queries
@@ -216,7 +220,7 @@ module Sigfactory
       scopes = (lines - behind).map { scope_of(@program, _1) }
       gone.reject do |row|
         scope = scope_of(@program, row.line)
-        behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
+        (row.id == "Ruby::NoMethod" && @kept.include?([row.line, row.column])) || behind.include?(row.line) || scopes.any? { _1.equal?(scope) }
       end
     end
 
@@ -261,9 +265,11 @@ module Sigfactory
     #: (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
     def edits(reached, more)
       found = more.map { placed(_1) } #: Array[Edit]
+      unpacking = @text.include?("unpack1") && !@defines.call("+@") && !@defines.call("singleton_method_added")
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
+        keep_integer_calls(node) if unpacking && node.is_a?(Prism::StatementsNode)
         SavedRecords.edits(node, @saved, @rewriting) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
 
@@ -352,6 +358,53 @@ module Sigfactory
       # `scan` gives the string back where it takes a block, as `each_line`
       # does.
       text == LISTS.first ? "each_line" : "#{text}.each"
+    end
+
+    # Keep just the missing method on the integer. Replacing unpack1 with
+    # an integer in the temporary text can introduce a refusal on another
+    # line and keep unrelated refusals throughout the enclosing method.
+    #: (Prism::StatementsNode) -> void
+    def keep_integer_calls(statements)
+      statements.body.each_cons(3) do |write, definition, use|
+        # A module prepended to an existing object's singleton class
+        # would answer ahead of the def.
+        next unless write.is_a?(Prism::LocalVariableWriteNode)
+
+        value = write.value
+        next unless value.is_a?(Prism::CallNode) && value.name == :+@ && value.receiver.is_a?(Prism::StringNode)
+        next unless definition.is_a?(Prism::DefNode) && definition.name == :unpack1
+
+        local = definition.receiver
+        body = definition.body
+        next unless local.is_a?(Prism::LocalVariableReadNode) && body.is_a?(Prism::StatementsNode)
+        next unless local.name == write.name && local.depth == write.depth
+
+        # A default expression can return from the method before the body.
+        parameters = definition.parameters
+        next unless parameters && parameters.requireds.one? && parameters.requireds.first.is_a?(Prism::RequiredParameterNode)
+        next unless parameters.compact_child_nodes.all? do |parameter|
+          parameter.is_a?(Prism::RequiredParameterNode) ||
+            (parameter.is_a?(Prism::OptionalKeywordParameterNode) && parameter.value.is_a?(Prism::IntegerNode))
+        end
+        next unless body.body.one? && body.body.first.is_a?(Prism::IntegerNode)
+
+        next unless use.is_a?(Prism::CallNode) && !use.arguments && !use.block && (message = use.message_loc)
+        next if Integer.public_method_defined?(use.name) || @defines.call(use.name.to_s)
+
+        call = use.receiver
+        next unless call.is_a?(Prism::CallNode) && call.name == :unpack1
+        next unless shape(call) == "to_s"
+
+        receiver = call.receiver
+        next unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == local.name && receiver.depth == local.depth
+
+        # A callback can change even a local between two statements.
+        scope = scope_of(@program, write.location.start_line)
+        next unless local.depth.zero? && nodes(scope).one? { FilteredLists.gives?(_1, local.name) }
+        next if @defines.call("singleton_class") || @uncertain.call
+
+        @kept << [message.start_line, message.start_character_column]
+      end
     end
 
     # @rbs call: Prism::CallNode
