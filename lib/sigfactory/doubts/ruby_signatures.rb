@@ -141,9 +141,9 @@ module Sigfactory
         # or int). With no block the arithmetic sequence already says Numeric.
         step = call.arguments.first
         integer = step && (step.first == "int" || step.last.match?(/\A(?:-?\d+|::Integer)\z/))
-        floats = call.receiver_type == "::Range[::Float]" && step&.last == "::Float"
+        matching = step && %w[::Float ::Rational].include?(step.last) && call.receiver_type == "::Range[#{step.last}]"
         sequence = Results.arms(call.gives.to_s).include?("::Enumerator::ArithmeticSequence")
-        return "values of another type between the endpoints" unless sequence || (!call.spread && (!step || integer || floats))
+        return "values of another type between the endpoints" unless sequence || (!call.spread && (!step || integer || matching))
       end
       return "nil where there is nothing to fold" if call.arguments.empty? && call.reached.any? { FOLDS.include?(_1) }
 

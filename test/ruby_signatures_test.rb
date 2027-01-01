@@ -40,6 +40,8 @@ class RubySignaturesTest < Minitest::Test
       assert_nil reason(name, target, arguments: [["int", "(::Numeric | ::int)"]])
       assert_nil reason(name, target, arguments: [["lvar", "::Integer"]])
       assert_nil reason(name, target, type: "::Range[::Float]", arguments: [["float", "::Float"]])
+      assert_nil reason(name, target, type: "::Range[::Rational]", arguments: [["rational", "::Rational"]])
+      assert_match(/between the endpoints/, reason(name, target, type: "::Range[::Rational]", arguments: [["float", "::Float"]]))
     end
     assert_nil reason("step", "::Range#step")
   end
