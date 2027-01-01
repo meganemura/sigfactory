@@ -13,10 +13,9 @@ module Sigfactory
   # nearly every controller has it, and RuboCop's
   # Rails/StrongParametersExpect names it.
   #
-  # Anything that may keep an Array away from the call ends the finding, by
-  # the key and wherever it stands: a test of a class, a question such as
-  # `LIST.include?(params[:sort])`, `expect`, a path that may hold the key, a
-  # rescue. So a miss is likelier than a wrong finding.
+  # RequestGuards says where something may keep an Array away from the call or
+  # take its error, and no finding stands there. So a miss is likelier than a
+  # wrong finding.
   #
   # Pure: the texts in, the places out. The caller says which keys a text, a
   # route, or a library may write (Workspace#request_writes), and which names
@@ -26,28 +25,6 @@ module Sigfactory
     # A test holds these to the classes of Rails itself. `split` and
     # `inquiry` are not here, since Active Support gives an Array both.
     NAMES: Set[Symbol]
-
-    # A text with one of these, which also reads the key, may look at what
-    # came first.
-    LOOKS: Regexp
-
-    # A question that tells an Array from a String, of a value with any name.
-    TELLS: Regexp
-
-    # The parameters of a request by any name.
-    READS: Regexp
-
-    # What an Array answers as a String does, so neither keeps it away.
-    OPEN: Set[Symbol]
-
-    # The calls on the parameters that reach the keys written there alone.
-    KEYED: Set[Symbol]
-
-    # What takes an error of a missing method.
-    BROAD: Array[String]
-
-    # A class of jobs or of mails.
-    APART: Regexp
 
     class Found < Data
       attr_reader path(): String
@@ -80,61 +57,5 @@ module Sigfactory
     # @rbs text: String
     # : (String, String) -> Array[Found]
     def self.of: (String, String) -> Array[Found]
-
-    # The keys among some that a text may keep to a String, and nil where a
-    # text may take the error for every action.
-    # @rbs texts: Hash[String, String]
-    # @rbs keys: Set[String]
-    # : (Hash[String, String], Set[String]) -> Set[String]?
-    def self.looked_at: (Hash[String, String], Set[String]) -> Set[String]?
-
-    # The keys whose value a text does more with than ask whether it is there
-    # and call a method of NAMES on it. `LIST.include?(params[:sort])` lets no
-    # Array through, and so may a method or a local that gets the value.
-    # @rbs text: String
-    # : (String) -> Array[String]
-    def self.asked: (String) -> Array[String]
-
-    # Whether the node around a value lets an Array on: a call of NAMES or
-    # OPEN on it, or a condition that asks only whether it is there.
-    # @rbs around: Prism::Node
-    # @rbs value: Prism::Node
-    # : (Prism::Node, Prism::Node) -> bool
-    def self.open?: (Prism::Node, Prism::Node) -> bool
-
-    # Whether a text reads the parameters in another way than by a key that
-    # it writes there, as `params.each` or `params[name]` does.
-    # @rbs text: String
-    # : (String) -> bool
-    def self.whole?: (String) -> bool
-
-    # Whether an argument shows the keys it names.
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.written?: (Prism::Node) -> bool
-
-    # Whether a text hands all the parameters to a method, or to a `new`, of
-    # a text that tells an Array from a String.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> bool
-    def self.handed?: (Hash[String, String]) -> bool
-
-    # Whether a text has a `rescue_from` of an error of a missing method, or
-    # a def that yields and rescues one, as an around_action does. What a
-    # job or a mailer does with its own errors reaches no action.
-    # @rbs text: String
-    # : (String) -> bool
-    def self.takes?: (String) -> bool
-
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.broad?: (Prism::Node) -> bool
-
-    # The keys among some that a path may hold: the ones that `resources`
-    # makes, and the ones that a file of routes spells.
-    # @rbs texts: Hash[String, String]
-    # @rbs keys: Set[String]
-    # : (Hash[String, String], Set[String]) -> Set[String]
-    def self.routed: (Hash[String, String], Set[String]) -> Set[String]
   end
 end

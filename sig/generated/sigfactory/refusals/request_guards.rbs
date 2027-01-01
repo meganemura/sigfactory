@@ -1,0 +1,335 @@
+# Generated from lib/sigfactory/refusals/request_guards.rb with RBS::Inline
+
+module Sigfactory
+  # Whether something in the app may keep an Array of a request away from a
+  # call on a value of it, or take the error that the call raises. RequestCalls
+  # asks it about each finding.
+  #
+  # It lists what is known to do neither, and everything else counts as a
+  # guard: a use of the parameters or the request, a block that gets the call,
+  # a method around the action. So a new way to write a guard needs no line
+  # here, and a form that costs a right finding is added to the lists once it
+  # is shown to be harmless.
+  #
+  # Pure: the texts of the app in, an answer out. What a library does around
+  # an action is not read. It knows Prism and nothing of files, Rails, or the
+  # checker.
+  class RequestGuards
+    CONTROLLERS: String
+
+    # What takes an error of a missing method.
+    BROAD: Array[String]
+
+    # A class of jobs or of mails, whose own errors reach no action.
+    APART: Regexp
+
+    # What an Array answers as a text does, so none keeps it away.
+    OPEN: Set[Symbol]
+
+    # The calls on the parameters that reach the keys written there alone,
+    # and the ones of them that only ask whether a key is there.
+    KEYED: Set[Symbol]
+
+    ASKS: Set[Symbol]
+
+    # What a request says that is no value of its parameters. Anyone can send
+    # the list in the query, so what holds the body alone tells nothing.
+    SAID: Set[Symbol]
+
+    # The environment of a request by a key that holds no parameters.
+    ENV_KEY: Regexp
+
+    # The methods that run their block as it stands, and let an error out.
+    RUNS: Set[Symbol]
+
+    # A file outside app/ that may stand around the controllers.
+    AROUND: Regexp
+
+    # What such a file may read the parameters by.
+    READS: Regexp
+
+    # Settings that decide the answer of an error of a missing method, or how
+    # the parameters are read.
+    ANSWERS: Regexp
+
+    # A class of the app that stands around every request.
+    MIDDLEWARE: Regexp
+
+    # The macros that hand an object or a class the steps around an action.
+    STEPS: Regexp
+
+    # The ways to run a method by a name or code on another self.
+    SENDS: Set[Symbol]
+
+    # A node with what stands around it: the nodes above, the nearest first,
+    # the name of its def, and whether something around it may take an error.
+    class Seen < Data
+      attr_reader node(): Prism::Node
+
+      attr_reader above(): Array[Prism::Node]
+
+      attr_reader method_name(): Symbol?
+
+      attr_reader taken(): bool
+
+      def self.new: (Prism::Node node, Array[Prism::Node] above, Symbol? method_name, bool taken) -> instance
+                  | (node: Prism::Node, above: Array[Prism::Node], method_name: Symbol?, taken: bool) -> instance
+
+      def self.members: () -> [ :node, :above, :method_name, :taken ]
+
+      def members: () -> [ :node, :above, :method_name, :taken ]
+    end
+
+    @defining: Hash[String, Array[[ String, String ]]]
+
+    @own_calls: Array[[ Symbol, Symbol?, bool ]]
+
+    @defined_names: Set[Symbol]
+
+    @named: Hash[String, Array[String]]
+
+    @scopes: Hash[String, Array[String]]
+
+    @reads: Hash[String, Set[String]?]
+
+    @shut: bool
+
+    @seen: Hash[String, Array[Seen]]
+
+    @takers: Set[Symbol]
+
+    @every: String
+
+    @code: Hash[String, String]
+
+    @texts: Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # Whether nothing that the texts hold keeps an Array under a key from a
+    # call at a place, or takes its error. A call outside the controllers is
+    # not followed.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # @rbs key: String
+    # : (String, Integer, Integer, String) -> bool
+    def open?: (String, Integer, Integer, String) -> bool
+
+    # The keys among some that a path may hold, and nil where a route takes
+    # its name from a value: the ones that `resources` makes, the ones Rails
+    # adds to every path, and the ones that a file of routes spells, as
+    # `param: :number` does for `shelf_number`.
+    # @rbs texts: Hash[String, String]
+    # @rbs keys: Set[String]
+    # : (Hash[String, String], Set[String]) -> Set[String]?
+    def self.routed: (Hash[String, String], Set[String]) -> Set[String]?
+
+    # The ends of a key behind each `_` in it.
+    # @rbs key: String
+    # : (String) -> Array[String]
+    def self.ends: (String) -> Array[String]
+
+    private
+
+    # A text without its comments, so a word in one counts for nothing.
+    # @rbs text: String
+    # : (String) -> String
+    def bare: (String) -> String
+
+    # @rbs path: String
+    # : (String) -> Array[Seen]
+    def seen: (String) -> Array[Seen]
+
+    # Every node of a text with what stands around it.
+    # @rbs text: String
+    # : (String) -> Array[Seen]
+    def walk: (String) -> Array[Seen]
+
+    # Whether a node may take an error that a child of it raises.
+    # @rbs node: Prism::Node
+    # @rbs child: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def takes?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether a rescue, or one behind it, takes an error of a missing method.
+    # @rbs clause: Prism::RescueNode?
+    # : (Prism::RescueNode?) -> bool
+    def rescued?: (Prism::RescueNode?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def leaves?: (Prism::Node) -> bool
+
+    # Whether a class that a rescue names may be one of BROAD: by its name,
+    # by a constant that the app writes, or by a value.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def broad?: (Prism::Node) -> bool
+
+    # Whether a call runs its block as it stands: one of RUNS, or a method of
+    # the app that lets an error out, on self or on something of the app.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def runs?: (Prism::CallNode) -> bool
+
+    # What a chain of calls starts at.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def first_of: (Prism::Node?) -> Prism::Node?
+
+    # : () -> Set[Symbol]
+    def defined_names: () -> Set[Symbol]
+
+    # The names of the app's methods that hand their block on where something
+    # may take its error, until no name is added.
+    # : () -> void
+    def settle_takers: () -> void
+
+    # Whether a node runs code that somebody else gave, where something may
+    # take its error: a yield, a super, a call of a callable or of a method by
+    # a name, or a block handed on.
+    # @rbs one: Seen
+    # : (Seen) -> bool
+    def hands_on?: (Seen) -> bool
+
+    # Whether some text may stand around every action, or answer every error.
+    # : () -> bool
+    def shut_for_all?: () -> bool
+
+    # Whether a file outside the controllers that reads the parameters may
+    # stop a request: a middleware, a constraint of a route, a rule of
+    # Rack::Attack, or a controller that it opens.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> bool
+    def stops?: (String, String) -> bool
+
+    # Whether what hands code on may hand on an action: anything in a file
+    # that a controller holds, and a method of such a name elsewhere.
+    # @rbs held: bool
+    # @rbs one: Seen
+    # : (bool, Seen) -> bool
+    def around?: (bool, Seen) -> bool
+
+    # Whether a node stands in a class of jobs or mails.
+    # @rbs one: Seen
+    # : (Seen) -> bool
+    def apart?: (Seen) -> bool
+
+    # Whether a text has a `rescue_from` of an error of a missing method for
+    # a controller.
+    # @rbs path: String
+    # : (String) -> bool
+    def rescues?: (String) -> bool
+
+    # Whether a method of a controller may be called where something takes its
+    # error, by itself or through the methods that call it. A name counts on
+    # self and as a symbol.
+    # @rbs name: Symbol?
+    # : (Symbol?) -> bool
+    def called_where_taken?: (Symbol?) -> bool
+
+    # Each name that a file of app/ may call on a controller, with the def
+    # around the call and whether something there may take an error. A page
+    # may run what `helper_method` gives it in any way.
+    # : () -> Array[[Symbol, Symbol?, bool]]
+    def own_calls: () -> Array[[ Symbol, Symbol?, bool ]]
+
+    # The name that a node may call on a controller.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def own_name: (Prism::Node) -> Symbol?
+
+    # Whether nothing calls a method that stands behind a `private`.
+    # @rbs path: String
+    # @rbs call: Seen
+    # : (String, Seen) -> bool
+    def idle?: (String, Seen) -> bool
+
+    # The files whose code may run before a call of a file in one request:
+    # the file with the classes above it and the modules it names, and the
+    # same of every controller that takes the file in.
+    # @rbs path: String
+    # : (String) -> Array[String]
+    def scope: (String) -> Array[String]
+
+    # Some files and every file that defines a class or module which one of
+    # them inherits from, hands to a mixin, or names as a step of its actions.
+    # @rbs files: Array[String]
+    # : (Array[String]) -> Array[String]
+    def above: (Array[String]) -> Array[String]
+
+    # @rbs file: String
+    # : (String) -> Array[String]
+    def named: (String) -> Array[String]
+
+    # The files that define a constant as a file writes it: by its whole name,
+    # or below a class or module that the file names anywhere.
+    # @rbs written: String
+    # @rbs file: String
+    # : (String, String) -> Array[String]
+    def files_of: (String, String) -> Array[String]
+
+    # Each class and module of the texts by its last name, as its whole name
+    # and its file.
+    # : () -> Hash[String, Array[[String, String]]]
+    def defining: () -> Hash[String, Array[[ String, String ]]]
+
+    # The name of the class or module that a node opens, as written.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def opened: (Prism::Node) -> String?
+
+    # The keys whose value a file does more with than ask whether it is there
+    # and call a method on it that an Array lacks, and nil where a use of the
+    # parameters or the request may be of any key.
+    # @rbs path: String
+    # : (String) -> Set[String]?
+    def reads: (String) -> Set[String]?
+
+    # @rbs path: String
+    # : (String) -> Set[String]?
+    def read_in: (String) -> Set[String]?
+
+    # Whether a node hands the controller itself on, or names a way to the
+    # parameters as a symbol or a string.
+    # @rbs one: Seen
+    # : (Seen) -> bool
+    def handle?: (Seen) -> bool
+
+    # The keys that an argument names, with nil for one that a value gives.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String?]
+    def named_in: (Prism::Node) -> Array[String?]
+
+    # Whether the node around a value lets an Array on: a method on it that
+    # an Array lacks or answers as a text does, or a condition that asks only
+    # whether it is there.
+    # @rbs around: Prism::Node?
+    # @rbs value: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def lets_on?: (Prism::Node?, Prism::Node) -> bool
+
+    # The keys that a use of the request asks for, none where it tells nothing
+    # of the parameters or only keeps what it tells, and nil for any key.
+    # @rbs one: Seen
+    # : (Seen) -> Array[String]?
+    def asked_in: (Seen) -> Array[String]?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def env_key?: (Prism::CallNode) -> bool
+
+    # Whether a value only goes into a place that keeps it: the session, an
+    # instance variable, a list among others, or what a statement hands to a
+    # constant, as a tracker of errors, where no text that opens it raises an
+    # error of its own.
+    # @rbs value: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> bool
+    def kept?: (Prism::Node, Array[Prism::Node]) -> bool
+  end
+end

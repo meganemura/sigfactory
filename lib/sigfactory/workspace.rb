@@ -146,6 +146,7 @@ require_relative "doubts/written_values"
 require_relative "rails/jar_writes"
 require_relative "request_values"
 require_relative "refusals/request_calls"
+require_relative "refusals/request_guards"
 require_relative "request_writes"
 require_relative "rails/tested_views"
 require_relative "rails/view_writes"
@@ -9939,7 +9940,7 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     #: (Hash[String, String], Facts, Array[Parameters::Call]) -> Array[RequestCalls::Found]
     def request_calls(texts, facts, calls)
-      found = texts.select { |path, _| path.start_with?("app/") }.flat_map { |path, text| RequestCalls.of(path, text) }
+      found = texts.select { |path, _| path.start_with?(RequestGuards::CONTROLLERS) }.flat_map { |path, text| RequestCalls.of(path, text) }
       return [] if found.empty? || !request_read?(facts)
 
       read = calls.select { _1.name == "[]" && shaped_receiver?(_1.receiver_type) }.to_set { [_1.path, _1.line] }
@@ -9948,10 +9949,14 @@ module Sigfactory
 
       every_text = other_texts(texts.keys).merge(texts)
       keys = found.to_set(&:key)
-      looked = RequestCalls.looked_at(every_text, keys) or return []
-      found.reject! { looked.include?(_1.key) }
-      routed = RequestCalls.routed(every_text, keys)
+      routed = RequestGuards.routed(every_text, keys) or return []
       found.reject! { routed.include?(_1.key) }
+      return [] if found.empty?
+
+      guards = RequestGuards.new(every_text)
+      found.select! { guards.open?(_1.path, _1.line, _1.column, _1.key) }
+      # The first call of a file ends the action, so the next ones never run.
+      found.uniq! { [_1.path, _1.key] }
       return [] if found.empty?
 
       pages = every_text.merge(page_code(texts.keys, facts))
