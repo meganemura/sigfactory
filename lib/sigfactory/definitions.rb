@@ -274,6 +274,11 @@ module Sigfactory
               elsif row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
               else holder && own_method(holder, name.to_sym)
               end
+        # A constructor outside the bundle and the app has no recorded
+        # path either. Check the body before written loses that distinction.
+        if own && name == "new" && row["answered_by"] == "Class"
+          own = nil if own.source_location || own.original_name != :new || from_block?(own)
+        end
         state = if holder.nil? then "unloaded"
                 elsif own then "defined"
                 else "absent"
