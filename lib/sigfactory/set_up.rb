@@ -665,27 +665,7 @@ module Sigfactory
       written = wrote.map(&:first).uniq
       later = later_calls(name, body)
       valued = {} #: Hash[Symbol, bool]
-      # Only instance methods enter a call on the test. A class method with
-      # the same name cannot replace one, and a later def can restore one.
-      @runs = KEEPS.dup
-      methods = body.filter_map { definition(_1) }.group_by(&:name)
-      body.each do |node|
-        if (method = definition(node))
-          next if method.receiver
-
-          @runs.delete(method.name)
-          @runs << method.name if methods.fetch(method.name).one? && !KEEPS.include?(method.name) && calls_block?(method)
-        elsif node.is_a?(Prism::AliasMethodNode)
-          replaced = Assigned::Code.literal_name(node.new_name)
-          @runs.delete(replaced) if replaced && replaced != Assigned::Code.literal_name(node.old_name)
-        elsif node.is_a?(Prism::CallNode) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && %i[alias_method define_method].include?(node.name)
-          args = node.arguments&.arguments || []
-          replaced = Assigned::Code.literal_name(args.first)
-          next if node.name == :alias_method && replaced == Assigned::Code.literal_name(args[1])
-
-          @runs.delete(replaced) if replaced
-        end
-      end
+      @runs = block_helpers(body)
       body.map { definition(_1) || _1 }.filter_map do |node|
         first = node.is_a?(Prism::DefNode) ? later[node.name] : nil
         inside = test_body(node) || around_body(node) || (first && node.is_a?(Prism::DefNode) ? node.body : nil) or next
@@ -742,13 +722,71 @@ module Sigfactory
       node if node.is_a?(Prism::DefNode)
     end
 
+    # An alias copies the method at that point in the class body. A later
+    # change to the source cannot affect the copy. Track intermediate names
+    # for alias chains, but only narrow the helpers we trusted to begin with.
+    #: (Array[Prism::Node]) -> Set[Symbol]
+    def block_helpers(body)
+      methods = body.filter_map { definition(_1) }.group_by(&:name)
+      eligible = KEEPS.dup
+      current = KEEPS.dup
+      body.each do |node|
+        if (method = definition(node))
+          next if method.receiver
+
+          current.delete(method.name)
+          if calls_block?(method)
+            current << method.name
+            eligible << method.name if methods.fetch(method.name).one?
+          end
+          next
+        end
+
+        if node.is_a?(Prism::AliasMethodNode)
+          target = Assigned::Code.literal_name(node.new_name)
+          source = Assigned::Code.literal_name(node.old_name)
+        elsif node.is_a?(Prism::CallNode) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode)) && %i[alias_method define_method].include?(node.name)
+          args = node.arguments&.arguments || []
+          target = Assigned::Code.literal_name(args.first)
+          if node.name == :define_method
+            next unless target
+
+            current.delete(target)
+            block = node.block
+            current << target if block.is_a?(Prism::BlockNode) && calls_block?(block)
+            next
+          end
+          source = Assigned::Code.literal_name(args[1])
+        else
+          next
+        end
+        next unless target
+
+        if source && current.include?(source)
+          current << target
+        else
+          current.delete(target)
+        end
+      end
+      current & eligible
+    end
+
     # Whether a method of the class does nothing with its block but to call
     # it, so that it runs on the object that wrote it.
-    # @rbs node: Prism::DefNode
-    #: (Prism::DefNode) -> bool
+    #: (Prism::DefNode | Prism::BlockNode) -> bool
     def calls_block?(node)
-      block = node.parameters&.block
-      return false if node.receiver || node.parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode) || (block && block.name.nil?)
+      if node.is_a?(Prism::DefNode)
+        return false if node.receiver
+
+        parameters = node.parameters
+      else
+        given = node.parameters
+        return false unless given.is_a?(Prism::BlockParametersNode) && given.parameters&.block
+
+        parameters = given.parameters
+      end
+      block = parameters&.block
+      return false if parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode) || (block && block.name.nil?)
 
       waiting = [node.body].compact #: Array[Prism::Node]
       while (one = waiting.shift)

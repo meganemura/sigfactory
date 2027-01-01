@@ -278,11 +278,16 @@ module Sigfactory
     # : (Prism::Node) -> Prism::DefNode?
     def definition: (Prism::Node) -> Prism::DefNode?
 
+    # An alias copies the method at that point in the class body. A later
+    # change to the source cannot affect the copy. Track intermediate names
+    # for alias chains, but only narrow the helpers we trusted to begin with.
+    # : (Array[Prism::Node]) -> Set[Symbol]
+    def block_helpers: (Array[Prism::Node]) -> Set[Symbol]
+
     # Whether a method of the class does nothing with its block but to call
     # it, so that it runs on the object that wrote it.
-    # @rbs node: Prism::DefNode
-    # : (Prism::DefNode) -> bool
-    def calls_block?: (Prism::DefNode) -> bool
+    # : (Prism::DefNode | Prism::BlockNode) -> bool
+    def calls_block?: (Prism::DefNode | Prism::BlockNode) -> bool
 
     # Where a place of the text comes among what `setup` does: its offset in a
     # block of `setup`, more than any of them in the def, which runs last, and

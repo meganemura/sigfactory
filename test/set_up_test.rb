@@ -435,9 +435,30 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_alias_captures_the_replacement_before_the_source_is_restored
+    body = <<~CODE
+      def twice = yield
+      define_method(:once) { |&block| Object.new.instance_exec(&block) }
+      alias twice once
+      def once = yield
+      def test_read
+        twice { @order.total }
+        once { @order.total }
+      end
+    CODE
+    edit = written(WRITE + body)
+    assert_includes edit, "twice { @order.total }"
+    assert_includes edit, "once { _order.total }"
+  end
+
   def test_setup_uses_the_instance_method_still_in_effect
     controls = [
       "alias twice to_s\ndef twice = yield",
+      "def twice = yield\ndefine_method(:twice) { |&b| b.call }",
+      "def twice = yield\ndef once = yield\nalias twice once",
+      "def twice = yield\ndef once = yield\nself.alias_method :twice, :once",
+      "def twice = yield\ndef once = yield\nalias saved once\nalias once to_s\nalias twice saved",
+      "def twice = yield\ndef once = yield\nalias twice to_s\nalias twice once",
       "def twice = yield\ndefine_singleton_method(:twice) { 1 }",
       "def twice = yield\nalias_method :twice, :twice",
       "def twice = yield\nclass Inner\n  alias twice to_s\nend"
