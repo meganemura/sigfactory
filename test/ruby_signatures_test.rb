@@ -30,6 +30,20 @@ class RubySignaturesTest < Minitest::Test
     assert_nil reason("insert", "::Array#insert", arguments: [index])
   end
 
+  def test_an_integer_range_can_step_by_a_fraction
+    %w[step %].each do |name|
+      target = "::Range##{name}"
+      [["float", "::Float"], ["lvar", "::Rational"], ["send", "untyped"], ["lvar", "(::Float | ::Integer)"]].each do |arg|
+        assert_match(/between the endpoints/, reason(name, target, type: "::Range[::Integer]", arguments: [arg]))
+        assert_nil reason(name, "::Counter##{name}", arguments: [arg])
+      end
+      assert_nil reason(name, target, arguments: [["int", "(::Numeric | ::int)"]])
+      assert_nil reason(name, target, arguments: [["lvar", "::Integer"]])
+      assert_nil reason(name, target, type: "::Range[::Float]", arguments: [["float", "::Float"]])
+    end
+    assert_nil reason("step", "::Range#step")
+  end
+
   def test_a_fold_with_no_start_may_give_nil
     assert_equal "`inject` on line 2 gives nil where there is nothing to fold, which Ruby's signature does not say", reason("inject", "::Enumerable#inject", type: "::Array[::Integer]")
     assert_nil reason("inject", "::Enumerable#inject", type: "::Array[::Integer]", arguments: [["int", "::Integer"]])
