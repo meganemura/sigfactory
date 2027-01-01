@@ -118,9 +118,10 @@ module Kpi
     methods = names.fetch("asked")
     renamable = names.fetch("renamable") + names.fetch("renamable_with_other_assumptions")
     free = methods - names.fetch("fixed_names")
+    # Older summaries have no failure count. Absence is not a measured zero.
     { "methods" => methods, "fixed_names" => names.fetch("fixed_names"), "renamable" => renamable,
       "free_renamable" => names.fetch("free_renamable"), "share_of_all" => share(renamable, methods),
-      "share_of_free" => share(names.fetch("free_renamable"), free), "goal_share_of_free" => RENAME_GOAL }
+      "share_of_free" => share(names.fetch("free_renamable"), free), "goal_share_of_free" => RENAME_GOAL }.merge(names.slice("tydy_failed"))
   end
 
   # A and B with everything on that a run turns on at once: types from

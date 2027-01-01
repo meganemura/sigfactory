@@ -48,7 +48,7 @@ class KpiTest < Minitest::Test
     Dir.mktmpdir do |dir|
       kpi = kpi_of(dir, record(dir))
       assert_equal 1, kpi["version"]
-      assert_equal({ "methods" => 10, "fixed_names" => 3, "renamable" => 6, "free_renamable" => 5, "share_of_all" => 0.6,
+      assert_equal({ "methods" => 10, "tydy_failed" => 0, "fixed_names" => 3, "renamable" => 6, "free_renamable" => 5, "share_of_all" => 0.6,
                      "share_of_free" => 0.7143, "goal_share_of_free" => 0.9 }, kpi["rename"])
       assert_equal [nil, 1, 3], kpi["check"].values_at("lines", "switches_off", "types_from_bodies")
       assert_equal %w[asks false lines places real ungraded unsure], kpi["check"]["reasons"].keys.sort, "the graded counts say why they are missing"
@@ -121,6 +121,17 @@ class KpiTest < Minitest::Test
     end
   end
 
+  def test_the_two_rename_summaries_keep_their_own_failure_counts
+    Dir.mktmpdir do |dir|
+      output = record(dir)
+      document = halves(dir, output, renamable: { folder: "#{dir}/renamable", status: 0 })
+      document["renamable_tests"] = document.fetch("renamable").merge("tydy_failed" => 1)
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST)
+      assert_equal 0, kpi.fetch("rename").fetch("tydy_failed")
+      assert_equal 1, kpi.fetch("everything_on").fetch("tydy_failed")
+    end
+  end
+
   # Everything on: the second rename's share and the app's and the tests'
   # check lines together, read from what the run already holds.
   def test_everything_on_joins_the_second_rename_and_both_checks
@@ -135,6 +146,7 @@ class KpiTest < Minitest::Test
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: [], full_check_tests: [], ledger: nil)
       on = kpi["everything_on"]
       assert_equal [12, 8, 0.8, 0.9], on.values_at("methods", "free_renamable", "share_of_free", "goal_share_of_free")
+      refute on.key?("tydy_failed"), "an older summary cannot attest to a failure count"
       assert_equal Kpi::ALL_ON, on["switches"]
       assert_equal [5, 6], on.values_at("check_lines", "check_places")
       assert_nil on["check_false"]
