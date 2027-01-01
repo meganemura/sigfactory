@@ -27,7 +27,16 @@ module Contracts
         "ActionView::TestCase::Behavior::ClassMethods#helper_class: @helper_class ||= determine_default_helper_class(name)",
         "ActionView::TestCase::Behavior::ClassMethods#new: include_helper_modules!",
         "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!: helper(helper_class) if helper_class",
-        "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!: include _helpers"
+        "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!: include _helpers",
+        "ActionView::TestCase::Behavior#view: view = @controller.view_context",
+        "ActionView::TestCase::Behavior#view: view.singleton_class.include(_helpers)",
+        "ActionView::TestCase::Behavior#setup_with_controller: controller_class = Class.new(ActionView::TestCase::TestController)"
+      ],
+      "lib/action_view/rendering.rb" => [
+        "ActionView::Rendering#view_context: view_context_class.new(lookup_context, view_assigns, self)",
+        "ActionView::Rendering#view_context_class: self.class.view_context_class",
+        "ActionView::Rendering::ClassMethods#view_context_class: @view_context_class ||= build_view_context_class(klass, supports_path?, _routes, _helpers)",
+        "ActionView::Rendering::ClassMethods#build_view_context_class: include helpers"
       ]
     stands_on "actionpack",
       "lib/abstract_controller/helpers.rb" => [
@@ -53,6 +62,13 @@ module Contracts
           "AbstractController::Helpers::ClassMethods#helper",
           "ActiveSupport::Testing::ConstantLookup::ClassMethods#determine_constant_from_test_name"].freeze
     helper_tests TEST_CASE, by: BY
+
+    # Keep this separate: losing the reader does not change which
+    # helper Rails includes in the test class itself.
+    VIEW_BY = %w[ActionView::TestCase::Behavior#view ActionView::TestCase::Behavior#setup_with_controller
+      ActionView::Rendering#view_context ActionView::Rendering#view_context_class
+      ActionView::Rendering::ClassMethods#view_context_class ActionView::Rendering::ClassMethods#build_view_context_class].freeze
+    tested_views TEST_CASE, by: VIEW_BY
 
     # What the conformance must see: for each test it makes, the helper
     # module its instance includes, or nil for none.

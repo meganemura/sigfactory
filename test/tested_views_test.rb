@@ -6,6 +6,28 @@ require "sigfactory/rails/tested_views"
 # Where a spec gives the view of RSpec's `helper` a method that the view's
 # class does not have.
 class TestedViewsTest < Minitest::Test
+  def direct(body, other = "")
+    test = "class ShelfHelperTest < ActionView::TestCase\n  test('label') { #{body} }\nend"
+    Sigfactory::TestedViews.direct_tests("test/helper_test.rb" => test, "test/other.rb" => other)
+  end
+
+  def test_a_direct_test_calls_only_the_helpers_it_names
+    assert_equal({ "ShelfHelperTest" => ":cost label" }, direct("view.label; view.send(:cost, 1)"))
+    ["view", "f(view)", "view.send(name)", "view.extend(M)", "view.send(:class_eval, text)",
+     "view.singleton_class", "view.public_send(:label)", "view.label; @view = nil", "self.view.label",
+     "view.label; instance_variable_set(name, obj)", "view.label; def view = nil"].each do |body|
+      assert_empty direct(body), body
+    end
+  end
+
+  def test_a_direct_test_can_lose_the_reader_or_its_controller
+    ["class ShelfHelperTest; end", "class Another < ShelfHelperTest; end", "def view = nil",
+     "ActionView::TestCase.prepend(Custom)", "def setup_with_controller = nil", "@controller = fake",
+     "def view_context = nil", "attr_reader :view", "stubs(:view)"].each do |other|
+      assert_empty direct("view.label", other), other
+    end
+  end
+
   def opened(body, path: "spec/helpers/badges_helper_spec.rb") = Sigfactory::TestedViews.opened(path => "RSpec.describe BadgesHelper do\n#{body}\nend\n")
 
   def test_a_spec_that_calls_the_view_leaves_it_as_it_is

@@ -57,6 +57,84 @@ module Sigfactory
     STUBS = %i[allow expect allow_any_instance_of expect_any_instance_of].freeze #: Array[Symbol]
     RECEIVES = %i[receive receive_messages receive_message_chain].freeze #: Array[Symbol]
 
+    # A test case gets its own helpers on the singleton class of its
+    # view. Only describe the view where the test calls those helpers
+    # directly. An escaped view could answer more names than that type.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def self.direct_tests(texts)
+      found = {} #: Hash[String, String]
+      texts.each do |path, text|
+        next unless path.start_with?("test/") && text.include?("ActionView::TestCase") && text.include?("view")
+
+        tree = Trees.parse(text).value
+        tree.statements.body.each do |node|
+          next unless node.is_a?(Prism::ClassNode) && node.superclass&.slice == "ActionView::TestCase"
+          next unless node.constant_path.is_a?(Prism::ConstantReadNode)
+
+          name = node.constant_path.slice
+          next unless texts.values.sum { _1.scan(/\b#{Regexp.escape(name)}\b/).size } == 1
+
+          calls = direct_calls(node)
+          found[name] = calls.join(" ") if calls && !calls.empty?
+        end
+      end
+      return found if found.empty?
+
+      # Setup and the memoized reader must still belong to Rails.
+      texts.each_value do |text|
+        return {} if text.match?(/@(?:view|controller)\b|\b(?:setup_with_controller|_helpers|view_context|view_context_class|helper_class|include_helper_modules|_view|TestController)\b/)
+        return {} if text.match?(/(?:\bdef\s+|:)view\b|["']view["']|\b(?:alias|undef)\s+view\b/)
+        return {} if text.gsub(/<\s*ActionView::TestCase\b/, "").include?("ActionView::TestCase")
+      end
+      found
+    end
+
+    # @rbs test: Prism::ClassNode
+    #: (Prism::ClassNode) -> Array[String]?
+    def self.direct_calls(test)
+      reads = 0
+      body = test.body
+      return unless body.is_a?(Prism::StatementsNode)
+
+      names = [] #: Array[String]
+      body.body.each do |statement|
+        case statement
+        when Prism::DefNode
+          return if statement.receiver || %i[initialize setup teardown before_setup after_setup].include?(statement.name)
+        when Prism::CallNode
+          return if statement.receiver || !%i[test private public protected].include?(statement.name)
+        else
+          return
+        end
+        nodes = [statement] #: Array[Prism::Node]
+        until nodes.empty?
+          node = nodes.pop or break
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
+          return if %i[helper helper_method define_method define_singleton_method instance_variable_set extend prepend class_eval instance_eval alias_method].include?(node.name)
+          reads += 1 if node.name == :view
+          next unless view?(node.receiver) && node.receiver&.slice == "view"
+
+          if node.name == :send
+            target = node.arguments&.arguments&.first
+            return unless target.is_a?(Prism::SymbolNode) && target.unescaped.match?(/\A\w+[?!]?\z/)
+            return if OPENS.include?(target.unescaped.to_sym) || ADDS.include?(target.unescaped.to_sym)
+
+            names << ":#{target.unescaped}"
+          else
+            return if OPENS.include?(node.name)
+
+            names << node.name.to_s
+          end
+        end
+      end
+      return unless names.size == reads
+
+      names.uniq.sort
+    end
+    private_class_method :direct_calls
+
     # The first place that may give the view another method, as "path:line",
     # nil where no text does. Only the specs count: `helper Badges` in a
     # controller is in what the booted app shows.

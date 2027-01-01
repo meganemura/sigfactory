@@ -1487,6 +1487,13 @@ module Sigfactory
       # : (String) -> String?
       def tested: (String) -> String?
 
+      # The test controller builds a view and the reader includes the
+      # helpers of this test on it. A literal send can also name one
+      # of the helper's private methods.
+      # @rbs name: String
+      # : (String) -> String?
+      def direct_view: (String) -> String?
+
       # Whether sigfactory writes the singleton class of Rails.application:
       # the object has methods of its own, and its class is known.
       # : () -> bool

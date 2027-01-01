@@ -40,5 +40,15 @@ Contracts::Conformance.run("helper_tests", on: :archives, dependencies_of: %w[ac
   check.holds("a test answers the methods of the helper it includes") do
     tests.fetch("ShelfHelperTest").new("test_it").shelf_label == "shelf"
   end
+  check.holds("the view of each test includes its helper after setup") do
+    check.observing do
+      tests.all? do |name, test|
+        instance = test.new("test_it")
+        instance.send(:setup_with_controller)
+        view = instance.send(:view)
+        view.is_a?(ActionView::Base) && helpers.find { |_, helper| view.is_a?(helper) }&.first == included.fetch(name)
+      end
+    end
+  end
   check.saw(included:)
 end

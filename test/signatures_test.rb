@@ -1021,6 +1021,21 @@ class SignaturesTest < Minitest::Test
     RBS
   end
 
+  def test_a_view_reader_needs_the_helper_and_the_unchanged_reader
+    outlines = Sigfactory::Outline.of("class MoneyHelperTest < ActionView::TestCase\nend")
+    view = lambda do |facts, calls|
+      files = written_with({}, outlines:, facts:, contracts: Sigfactory::Contracts.shipped, written: { "test view MoneyHelperTest" => calls })
+      files.fetch("money_helper_test.rbs").lines.grep(/def view:/)
+    end
+    assert_equal ["  private def view: () ?{ (?) -> untyped } -> (::ActionView::Base & ::MoneyHelper)\n"], view.call(Shop.facts, "amount")
+    assert_empty view.call(Shop.facts, "unknown")
+    assert_empty view.call(Shop.facts.with(tested_view: nil), "amount")
+    %w[ActionView::TestCase::Behavior#view@0 ActionView::TestCase::Behavior::ClassMethods#helper_class@0].each do |key|
+      changed = Shop.facts.with(bodies: Shop.facts.bodies.reject { _1.key == key })
+      assert_empty view.call(changed, "amount"), key
+    end
+  end
+
   # Rails picks a view test's helper as ConstantLookup does: the test's
   # name with "Test" cut off, then each part dropped from the end, the
   # first that is a module; or the module `tests` names, and none where

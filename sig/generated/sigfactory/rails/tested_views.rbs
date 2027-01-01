@@ -52,6 +52,17 @@ module Sigfactory
 
     RECEIVES: Array[Symbol]
 
+    # A test case gets its own helpers on the singleton class of its
+    # view. Only describe the view where the test calls those helpers
+    # directly. An escaped view could answer more names than that type.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.direct_tests: (Hash[String, String]) -> Hash[String, String]
+
+    # @rbs test: Prism::ClassNode
+    # : (Prism::ClassNode) -> Array[String]?
+    def self.direct_calls: (Prism::ClassNode) -> Array[String]?
+
     # The first place that may give the view another method, as "path:line",
     # nil where no text does. Only the specs count: `helper Badges` in a
     # controller is in what the booted app shows.
