@@ -144,10 +144,9 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
         run: ruby verification/targets/sqlite_target.rb "$TARGET"
-      # Lobsters and Writebook load ruby-vips when they boot, and ruby-vips
-      # needs libvips.
+      # Campfire, Lobsters and Writebook load ruby-vips during boot.
       - name: Install libvips
-        if: inputs.target == 'lobsters' || inputs.target == 'writebook'
+        if: inputs.target == 'lobsters' || inputs.target == 'writebook' || inputs.target == 'campfire'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
       # The pipeline of shipped-off runs no tydy; every gem part does.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
