@@ -37,6 +37,13 @@ class GroupedScopesTest < Minitest::Test
     affected.clear
     assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => copy }, models, affected)
     assert_equal({ "a grouped scope:Order" => "report.rb" }, affected)
+    ["{}.merge(group: :status)", "{group: :status}.freeze", "{group: :status}.compact",
+     "Hash.new.merge!(group: :status).freeze"].each do |options|
+      affected.clear
+      report = source.sub("group: :status", options)
+      assert_nil Sigfactory::GroupedScopes.found({ "report.rb" => report }, models, affected), options
+      assert_equal({ "a grouped scope:Order" => "report.rb" }, affected)
+    end
     ["class Report; Order = Customer; end", "Report::Order = Customer", "Report.const_set(:Order, Customer)", "def Order.all = Customer.all"].each do |other|
       assert_equal "report.rb", Sigfactory::GroupedScopes.found({ "report.rb" => source, "other.rb" => other }, models), other
     end

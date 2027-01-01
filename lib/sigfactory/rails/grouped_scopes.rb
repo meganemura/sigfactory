@@ -222,12 +222,17 @@ module Sigfactory
     #: (Prism::Node?, Array[Prism::Node]) -> bool
     def self.hash_options?(node, nodes)
       source = source_of(node, nodes)
+      seen = Set.new #: Set[Prism::Node]
+      loop do
+        current = source
+        break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! compact freeze].include?(current.name)
+
+        return false if current.block || !seen.add?(current)
+
+        source = source_of(current.receiver, nodes)
+      end
       return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode)
 
-      if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block
-        source = source_of(source.receiver, nodes)
-        return true if source.is_a?(Prism::HashNode)
-      end
       source.is_a?(Prism::CallNode) && %i[new []].include?(source.name) &&
         %w[Hash ::Hash].include?(source.receiver&.slice.to_s)
     end
