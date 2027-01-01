@@ -17,6 +17,7 @@ require_relative "refusals/calendar_writes"
 require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
 require_relative "guarded"
+require_relative "guarded/readings"
 require_relative "guards"
 require_relative "hand_lines"
 require_relative "change"
@@ -563,6 +564,7 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      readings = Guarded::Readings.new
       noted = nil #: Results::Decisions?
       # What the checker says when it reads the signatures by itself. It is
       # always asked for right after what sigfactory's check says of the same
@@ -598,7 +600,7 @@ module Sigfactory
         # The notes stand on the types of the methods and the variables. An
         # interface gives neither, and one round after another tries them.
         apart = tried.with(interfaces: [])
-        note_code(project, facts, declared, sources, tried) unless noted == apart
+        note_code(project, facts, declared, sources, tried, readings:) unless noted == apart
         noted = apart
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
@@ -1877,14 +1879,14 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
-    def note_code(project, facts, declared, sources, decisions)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions, ?readings: Guarded::Readings?) -> Array[Unsaved::Note]
+    def note_code(project, facts, declared, sources, decisions, readings: nil)
       # All notes describe the same texts. Read them again for the next pass.
       files = ruby_texts(project)
       unsaved = unsaved_code(project, facts, files:)
       guarded, = guarded_code(project, facts, declared, sources, unsaved, files:)
       mixed_code(project, facts, declared, sources, checked: files)
-      held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:)
+      held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:, readings:)
       project.view_locals(ViewVariables.nilable(decisions.variables), @held || {}, @loaded || {})
       unsaved
     end
@@ -1898,9 +1900,9 @@ module Sigfactory
     # @rbs guarded: Array[Guards::Note]
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String]) -> void
-    def held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:)
-      held, made, noted = held_lines(project, facts, decisions, taken_lines(unsaved, guarded), declared, sources, files:)
+    #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String], readings: Guarded::Readings?) -> void
+    def held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:, readings:)
+      held, made, noted = held_lines(project, facts, decisions, taken_lines(unsaved, guarded), declared, sources, files:, readings:)
       return if noted.nil?
 
       variables = typed_variables(decisions)
@@ -1946,8 +1948,8 @@ module Sigfactory
     # @rbs typing: bool -- whether types will stand on the notes
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
-    def held_lines(project, facts, decisions, taken, declared, sources, typing: false, files: nil)
+    #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?, ?readings: Guarded::Readings?) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines(project, facts, decisions, taken, declared, sources, typing: false, files: nil, readings: nil)
       variables = typed_variables(decisions)
       variables += declared.optional_variables unless typing
       return [{}, Set.new, nil] if variables.empty?
@@ -1969,8 +1971,22 @@ module Sigfactory
         object.include?(name) || ForeignDefs::ASKED.include?(name) || declared.answers?("Object", :instance, name) || writer.library_above?(owner, false, name, but: ["Object"]) || writer.replaces?(owner, false, name, but: ["Object"])
       end #: ^(String, String) -> bool
       noted = lambda do |texts|
-        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass },
-                                             framed: -> { @workspace.frame_writer(texts, facts) }, roomless: (@roomless = [] unless typing), single: (@single = {} unless typing), loaded: (@loaded = {} unless typing))
+        sets = @workspace.named_sets(files, facts, typing:)
+        hosts = ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass }
+        current = Guarded::Questions.new(made: @workspace.made_elsewhere(files, facts), pages: @workspace.pages(files, facts, decisions.variables),
+                                         above:, raising: @workspace.raising(facts, declared, files, others, project), framed: -> { @workspace.frame_writer(texts, facts) })
+        roomless = @roomless = [] unless typing
+        single = @single = {} unless typing
+        loaded = @loaded = {} unless typing
+        read = lambda do |q|
+          Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: q.made, published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: q.pages, above: q.above, raising: q.raising, sets:, hosts:, framed: q.framed, roomless:, single:, loaded:)
+        end #: ^(Guarded::Questions) -> Array[Guarded::Note]
+        notes = if readings && roomless && single && loaded
+                  inputs = [texts, facts.controllers, variables, taken, seen, written, writes, truths, made, others, replaced, @workspace.replaceable, facts.read_from, sets, hosts]
+                  readings.read(inputs, current, roomless, single, loaded, &read)
+                else
+                  read.call(current)
+                end
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       held = noted.call(files)

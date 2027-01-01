@@ -576,8 +576,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs decisions: Results::Decisions
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
-    def note_code: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions, ?readings: Guarded::Readings?) -> Array[Unsaved::Note]
+    def note_code: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions, ?readings: Guarded::Readings?) -> Array[Unsaved::Note]
 
     # Give the checker a narrower type only where it holds for every
     # read in the def. Other annotations keep their lines.
@@ -588,8 +588,8 @@ module Sigfactory
     # @rbs guarded: Array[Guards::Note]
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String]) -> void
-    def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String]) -> void
+    # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String], readings: Guarded::Readings?) -> void
+    def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace], files: Hash[String, String], readings: Guarded::Readings?) -> void
 
     # The lines that hold another note.
     # @rbs unsaved: Array[Unsaved::Note]
@@ -611,8 +611,8 @@ module Sigfactory
     # @rbs typing: bool -- whether types will stand on the notes
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
-    # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
-    def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
+    # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?, ?readings: Guarded::Readings?) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool, ?files: Hash[String, String]?, ?readings: Guarded::Readings?) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
 
     # How often the writes that stand under a note are asked for again.
     NOTE_PASSES: Integer

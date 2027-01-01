@@ -1,0 +1,53 @@
+# Generated from lib/sigfactory/guarded/readings.rb with RBS::Inline
+
+module Sigfactory
+  module Guarded
+    # What the walk asks outside the files and facts it received. A later
+    # check of the same code can have different answers for any of these.
+    class Questions < Data
+      attr_reader made(): ^(String, Symbol) -> bool
+
+      attr_reader pages(): ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]
+
+      attr_reader above(): ^(String, String) -> bool
+
+      attr_reader raising(): ^(String) -> bool
+
+      attr_reader framed(): ^() -> FrameWrites::Place?
+
+      def self.new: (^(String, Symbol) -> bool made, ^(String, String) -> Hash[String, Array[ViewVariables::Page]?] pages, ^(String, String) -> bool above, ^(String) -> bool raising, ^() -> FrameWrites::Place? framed) -> instance
+                  | (made: ^(String, Symbol) -> bool, pages: ^(String, String) -> Hash[String, Array[ViewVariables::Page]?], above: ^(String, String) -> bool, raising: ^(String) -> bool, framed: ^() -> FrameWrites::Place?) -> instance
+
+      def self.members: () -> [ :made, :pages, :above, :raising, :framed ]
+
+      def members: () -> [ :made, :pages, :above, :raising, :framed ]
+    end
+
+    # Keep only the questions the walk actually asked. The answers belong to
+    # one settlement, and only to the checks after inference, never a round.
+    class Readings
+      type check = ^(Questions) -> bool
+
+      type places = Hash[[ String, String ], Set[Integer]]
+
+      type views = Hash[String, Hash[String, String]]
+
+      type entry = [ Array[check], Array[Note], Array[Note], places, views ]
+
+      @kept: Hash[String, entry]
+
+      # : () -> void
+      def initialize: () -> void
+
+      # Replay the observations with the current reader. On a miss, collect
+      # a new set, including questions that the old answers made unnecessary.
+      # : (Array[untyped], Questions, Array[Note], places, views) { (Questions) -> Array[Note] } -> Array[Note]
+      def read: (Array[untyped], Questions, Array[Note], places, views) { (Questions) -> Array[Note] } -> Array[Note]
+
+      private
+
+      # : (Array[untyped]) -> String?
+      def fingerprint: (Array[untyped]) -> String?
+    end
+  end
+end
