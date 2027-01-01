@@ -361,7 +361,7 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/instrumentation.rb",
           "shape": "(*untyped)",
-          "type": "(?(::String | ::Symbol) template, ?action: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
+          "type": "(?(::String | ::Symbol) template, ?action: untyped, ?template: (%{template_paths}), ?partial: untyped, ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,

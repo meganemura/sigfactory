@@ -20,7 +20,7 @@ Follow [application and disclosure rules](../../../AGENTS.md#visibility). No cov
 Read `verification/contracts/README.md`, `docs/goals.md` and the contract README. Use `ruby bin/queue contract next --claim --as NAME` for queue work. See [field notes](references/cases.md) for examples.
 
 ## Traps
-- When taking a keyword out of a render overload, check what Rails normalizes before dispatch. A positional path still becomes `template:`, so a custom renderer for that key must still close the gate.
+- For template: keep verified literal paths and test an object with its own render, including a String subclass. Check what Rails normalizes before dispatch. A positional path still becomes `template:`, so a custom renderer for that key must still close the gate.
 - Test fresh keys and conflicts, including yielded arguments and permissions.
 - Before review, boot Shop. On Steep and scarp, `sigfactory rbs` must type the control and withdraw the type for winning overrides on the class, parent or globally mixed-in module.
 - For `require`, vary the entry file and search order together. Shadow the helper or dependency on an existing path, prepend a path before or inside the helper, and try a later `require_relative` that removes the method. Check loaded files and final dispatch.

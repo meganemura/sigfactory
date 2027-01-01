@@ -108,7 +108,7 @@ module Contracts
     # gives untyped. plain:, html:, and body: take a String, so
     # the body render_to_body gives back is that String; body: nil gives
     # " ".
-    OPTIONS = "?action: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, " \
+    OPTIONS = "?action: untyped, ?template: (%{template_paths}), ?partial: untyped, ?plain: ::String, ?html: ::String, " \
               "?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped"
     TYPE = "(?(::String | ::Symbol) template, #{OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
 
@@ -176,7 +176,7 @@ module Contracts
 
     def self.examples(probe, _report)
       rbs = "class Desk\n  include ActionController::Instrumentation\nend\n" \
-            "module ActionController\n  module Instrumentation\n    def render: #{TYPE}\n  end\nend\n"
+            "module ActionController\n  module Instrumentation\n    def render: #{format(TYPE, template_paths: %q["cards/show"])}\n  end\nend\n"
       probe.with(ruby: "", rbs:)
       probe.accepts "desk.render(plain: \"ok\")", desk: "::Desk", as: "::String"
       # An untyped value passes for any type, so a refusal shows the String
@@ -184,6 +184,7 @@ module Contracts
       probe.refuses "desk.render(:show, status: 422)", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.render(json: {}, stream: true)", desk: "::Desk", as: "::Integer"
       probe.accepts "desk.render(body: 1)", desk: "::Desk", as: "::Integer"
+      probe.refuses 'desk.render(template: "cards/show")', desk: "::Desk", as: "::Integer"
       # A template object controls its own render result, even on a String subclass.
       probe.accepts "desk.render(template: name, layout: false)", desk: "::Desk", name: "::String", as: "::Integer"
       # inline: compiles its text as a template, which `return` can end.

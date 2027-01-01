@@ -28,14 +28,14 @@ class ControllerRendersTest < Minitest::Test
 
   def test_the_checker_holds_the_uses_of_the_examples
     text, report = written("controller_renders", text: BEFORE, sources: SOURCES, seen: SEEN)
-    assert_equal 2, Contracts::ControllerRenders.probe(text, report.merge(written: true))
+    assert_equal 3, Contracts::ControllerRenders.probe(text, report.merge(written: true))
   end
 
-  # A positional name with a slash becomes template: before Rails
-  # dispatches renderers. The gate must keep checking that key too.
+  # The template keyword only takes a literal name in the first overload.
+  # A positional path also becomes template: before renderer dispatch.
   def test_the_gate_names_the_keys_after_normalization
     keys = Contracts::ControllerRenders::OPTIONS.scan(/\?(\w+):/).flatten
-    assert_equal (keys + ["template"]).sort, Sigfactory::Reflect::RENDER_KEYS.sort
+    assert_equal keys.sort, Sigfactory::Reflect::RENDER_KEYS.sort
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

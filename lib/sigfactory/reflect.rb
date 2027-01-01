@@ -1344,6 +1344,7 @@ def self.check_scripts = @check_scripts
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
+      "template_paths" => %r{\A(?:bot|"[a-zA-Z0-9_./-]+"(?: \| "[a-zA-Z0-9_./-]+")*)\z},
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "connection" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
@@ -1383,7 +1384,7 @@ def self.check_scripts = @check_scripts
       "forwarded_time_methods" => %w[statement],
       "forwarded_number_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
-      "plain_renders" => [], #: Array[String]
+      "plain_renders" => %w[template_paths],
       "controller_renders" => %w[controller partials templates],
       "controller_helpers" => %w[controller],
       "attachment_names" => %w[names],
@@ -1750,7 +1751,7 @@ def self.check_scripts = @check_scripts
 
         %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
         added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
-        (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
+        (added & RENDER_KEYS).empty? ? PlainTemplates.paths : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
@@ -2122,19 +2123,32 @@ def self.check_scripts = @check_scripts
       # alone (Layouts#_normalize_layout, Layouts#_write_layout_method).
       LAYOUTS = /\blayouts/ #: Regexp
 
-      #: () -> bool
-      def self.hold?
-        return false unless ready? && !moved?(Rails.root.to_s) && buffer_kept?
+      # A template object can render any value, even when it is a String.
+      # Only literal paths under the checked view roots enter the overload.
+      #: () -> Array[Hash[String, String]]
+      def self.paths
+        return [] unless ready? && !moved?(Rails.root.to_s) && buffer_kept?
 
         base = Object.const_get(:ActionController).const_get(:Base) #: untyped
-        files([base, *base.descendants]).values.all? { _1&.values&.all? }
+        table = files([base, *base.descendants])
+        return [] unless table.values.all? { _1&.values&.all? }
+
+        parser = ActionView::Resolver::PathParser.new
+        names = table.values.compact.flat_map(&:keys).filter_map do |inside|
+          parsed = parser.parse(inside)
+          next unless parsed.details.handler
+
+          name = parsed.path.virtual.to_s
+          name if name.match?(%r{\A[a-zA-Z0-9_./-]+\z})
+        end.uniq.sort
+        [{ "template_paths" => names.empty? ? "bot" : names.map(&:dump).join(" | ") }]
       rescue StandardError, ScriptError
-        false
+        [] #: Array[Hash[String, String]]
       end
 
       # Each named controller class whose renders reach only templates
       # that end with the buffer, where some template under the view
-      # paths does not (where every one does, the gate of hold? types
+      # paths does not (where every one does, the gate of paths types
       # every render): with the names a render may give a template or a
       # partial by, as unions of literal types, or `bot` for none.
       # A render on an object of the class runs on an object of the class

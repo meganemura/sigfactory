@@ -1,1 +1,1 @@
-- Controller calls with an explicit `template:` keyword keep an untyped result because the supplied object can render a body of its own type.
+- Controller `render(template: ...)` keeps a String result for known literal view paths and leaves custom template results untyped.

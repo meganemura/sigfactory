@@ -1,5 +1,5 @@
 # Action Controller's render is typed ::String for plain template options
-# when Reflect::PlainTemplates.hold? returns true. PlainTemplates.ends_with_buffer?
+# when Reflect::PlainTemplates.paths returns a row. PlainTemplates.ends_with_buffer?
 # stops at :def, :defs, and :lambda without checking their bodies. A template
 # that writes @output_buffer inside a lambda or a def passes the gate yet
 # returns an Integer at run time.

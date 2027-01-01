@@ -641,12 +641,14 @@ module Sigfactory
       # alone (Layouts#_normalize_layout, Layouts#_write_layout_method).
       LAYOUTS: Regexp
 
-      # : () -> bool
-      def self.hold?: () -> bool
+      # A template object can render any value, even when it is a String.
+      # Only literal paths under the checked view roots enter the overload.
+      # : () -> Array[Hash[String, String]]
+      def self.paths: () -> Array[Hash[String, String]]
 
       # Each named controller class whose renders reach only templates
       # that end with the buffer, where some template under the view
-      # paths does not (where every one does, the gate of hold? types
+      # paths does not (where every one does, the gate of paths types
       # every render): with the names a render may give a template or a
       # partial by, as unions of literal types, or `bot` for none.
       # A render on an object of the class runs on an object of the class

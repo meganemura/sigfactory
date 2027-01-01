@@ -266,7 +266,7 @@ class BootedContractsTest < Minitest::Test
       Probe.write(dir, "app/views/layouts/notes.html.erb", "<%= yield %>\n")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-      assert_equal [{}], facts.expansions.fetch("plain_renders")
+      assert_includes facts.expansions.fetch("plain_renders").fetch(0).fetch("template_paths"), %q["notes/index"]
     end
   end
 
@@ -302,7 +302,7 @@ class BootedContractsTest < Minitest::Test
       Probe.write(dir, "app/helpers/shout_helper.rb", "module ShoutHelper\n  # Leaves output_buffer alone.\n  def shout(text) = text.upcase\nend\n")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-      assert_equal [{}], facts.expansions.fetch("plain_renders")
+      assert_equal [{ "template_paths" => "bot" }], facts.expansions.fetch("plain_renders")
     end
   end
 
@@ -974,7 +974,7 @@ end
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "library_rich_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "rich_texts" => [], "transliterated_strings" => [{}],
                    "mail_delivery_jobs" => [{}], "password_models" => [], "password_tokens" => [], "text_inquirer" => [{}],
-                   "plain_renders" => [{}], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "forwarded_number_methods", "tag_elements", "void_tag_elements"))
+                   "plain_renders" => [{ "template_paths" => "bot" }], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "forwarded_number_methods", "tag_elements", "void_tag_elements"))
     defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined
     assert_equal C.core(C.shipped), ran
