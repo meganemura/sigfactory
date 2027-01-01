@@ -478,6 +478,12 @@ module Sigfactory
     # : (Parameters::Call) -> Parameters::Call
     def own_self: (Parameters::Call) -> Parameters::Call
 
+    # A local may hold the record itself on just one branch. Resolve only
+    # a whole arm, leaving nested types to their own receiver. given_back
+    # must still account for every value after deserialization.
+    # : (String, String, String) -> String
+    def own_value: (String, String, String) -> String
+
     # The call with the types of what the method gets. The value itself
     # arrives by perform_now, what Active Job gives back by perform_later,
     # and either by a job that is only made here and by a mail.

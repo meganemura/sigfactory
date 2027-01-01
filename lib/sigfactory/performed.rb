@@ -623,7 +623,28 @@ module Sigfactory
       return call unless me
 
       # A rule that holds the line doubts what its values are, never self.
-      call.with(arguments: call.arguments.map { |node, type| [node, node == "self" || type == "self" ? me : type] }, keywords: call.keywords.transform_values { _1 == "self" ? me : _1 })
+      call.with(arguments: call.arguments.map { |node, type| [node, node == "self" ? me : own_value(type, me, call.name)] },
+                keywords: call.keywords.transform_values { own_value(_1, me, call.name) })
+    end
+
+    # A local may hold the record itself on just one branch. Resolve only
+    # a whole arm, leaving nested types to their own receiver. given_back
+    # must still account for every value after deserialization.
+    #: (String, String, String) -> String
+    def own_value(type, me, name)
+      return me if type == "self"
+      return type unless name == LATER && @records.key?(me) && type.include?("self")
+
+      arms = Results.arms(type)
+      return type unless arms.size > 1 && arms.include?("self")
+      arms.each do |arm|
+        next if arm == "self" || @records.key?(arm)
+
+        model = arm[UNSAVED, 1]
+        return type unless model && @records.key?(model)
+      end
+
+      Results.union(arms.map { _1 == "self" ? me : _1 })
     end
 
     # The call with the types of what the method gets. The value itself

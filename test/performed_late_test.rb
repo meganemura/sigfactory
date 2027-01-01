@@ -360,6 +360,23 @@ class PerformedLateTest < Minitest::Test
     assert_equal "::Crate", wrapped(selves: ["Shop::Crate"]).fetch("PackJob")
   end
 
+  def test_a_local_can_hold_self_on_one_branch_before_enqueue
+    source = format(SENDER, "").sub("class Sender", "class Crate").sub("PackJob.perform_later(1)", "item = any ? self : Crate.new; PackJob.perform_later(item)")
+    infer = lambda do |text, type, late = ""|
+      types({ "app/models/sender.rb" => text, "test/extra.rb" => late }, selves: ["Crate"], passes: type).fetch("PackJob")
+    end
+    assert_equal "::Crate", infer.call(source, "((::Crate & ::Crate::_Unsaved) | self)")
+    assert_equal "::Crate", infer.call(source, "(self | ::Crate)")
+    assert_nil infer.call(source, "(::Unknown | self)")
+    assert_nil infer.call(source, "((::Unknown & ::Unknown::_Unsaved) | self)")
+    assert_nil infer.call(source, "((::Crate & ::Other::_Unsaved) | self)")
+    assert_nil infer.call(source, "(self | ::String)")
+    # Reflect checks booted methods. A later replacement invalidates the record.
+    assert_nil infer.call(source, "(self | ::Crate)", "class Crate; def to_global_id(*) = nil; end")
+    assert_nil infer.call(source.sub("def go", "def self.go"), "(self | ::Crate)")
+    assert_nil infer.call(source.sub("class Crate", "class Other"), "(self | ::Crate)")
+  end
+
   private
 
   def wrapped(text: WRAP, line: "", places: ["app/jobs/pack_job.rb:2"], more: [], selves: [], passes: "::Integer")
