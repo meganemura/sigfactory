@@ -581,6 +581,24 @@ module ProbeTool
       nil
     end
 
+    # A scalar field must not spend an occurrence of a shared stream.
+    def traversal?(field, item)
+      members(field).any? do |member|
+        case member
+        when RBS::Types::Tuple then Array === item
+        when RBS::Types::Record then Hash === item
+        else
+          next false if member.args.empty?
+          case member.name.to_s.delete_prefix("::")
+          when "Enumerator" then Enumerator === item
+          when "Array" then Array === item
+          when "Hash" then Hash === item
+          when "Range" then Range === item
+          end
+        end
+      end
+    end
+
     # A tuple and Array (or a record and Hash) can demand different
     # types from one slot. Share stream reads across those demands,
     # but recompute verdicts when callbacks can mutate an earlier item.
@@ -660,8 +678,9 @@ module ProbeTool
         counts = {}.compare_by_identity
         match_all(type.types.each_index.to_a) do |i|
           item = lookup(value, i)
+          next attempt(type.types[i], item) unless traversal?(type.types[i], item)
           count = counts[item] = counts.fetch(item, 0) + 1
-          answers = observe(value, [:tuple, i]) do
+          answers = observe(value, [:tuple, i, count]) do
             reads = (@reads[value] ||= {})[[:tuple, i]] ||= {}.compare_by_identity
             slot_answers(value, i, item, reads, count)
           end
@@ -675,6 +694,7 @@ module ProbeTool
           next true if type.optional_fields.key?(key) && !lookup(value, key, :key?)
 
           item = lookup(value, key)
+          next attempt(field, item) unless traversal?(field, item)
           count = counts[item] = counts.fetch(item, 0) + 1
           answers = observe(value, [:record, key, count]) do
             reads = (@reads[value] ||= {})[[:record, key]] ||= {}.compare_by_identity
