@@ -290,7 +290,7 @@
           "gem": "actionpack",
           "path": "lib/action_dispatch/http/request.rb",
           "shape": "()",
-          "type": "() -> ::ActionDispatch::Http::Headers",
+          "type": "() ?{ (untyped) -> untyped } -> ::ActionDispatch::Http::Headers",
           "defined_by": null,
           "statement": null,
           "reads": null,

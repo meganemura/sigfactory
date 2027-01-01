@@ -9,9 +9,11 @@ class ::ActionDispatch::Http::Headers
   def `[]=`: (untyped key, untyped value) ?{ (untyped) -> untyped } -> untyped
   def add: (untyped key, untyped value) ?{ (untyped) -> untyped } -> untyped
   def each: () ?{ (untyped) -> untyped } -> untyped
+          | () { (?) -> untyped } -> untyped
   def env: () ?{ (untyped) -> untyped } -> untyped
   private def env_name: (untyped key) ?{ (untyped) -> untyped } -> untyped
   def fetch: (untyped key, ?untyped default) ?{ (untyped) -> untyped } -> untyped
+           | (untyped key, ?untyped default) { (?) -> untyped } -> untyped
   def include?: (untyped key) ?{ (untyped) -> untyped } -> untyped
   def initialize: (untyped request) ?{ (untyped) -> untyped } -> void
   def key?: (untyped key) ?{ (untyped) -> untyped } -> untyped

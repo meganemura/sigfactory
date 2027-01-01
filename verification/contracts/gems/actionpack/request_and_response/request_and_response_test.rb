@@ -27,6 +27,7 @@ class RequestAndResponseTest < Minitest::Test
     assert_includes text, "class ::ActionController::Base\n  def request: () -> ::ActionDispatch::Request\n" \
       "  def response: () -> ::ActionDispatch::Response\nend\n"
     assert_includes text, "    def env: () -> ::Hash[::String, untyped]\n"
+    assert_includes text, "    def headers: () ?{ (untyped) -> untyped } -> ::ActionDispatch::Http::Headers\n"
     assert_includes text, "    def headers: () -> ::Rack::Headers\n"
     assert_includes text, "def xml_http_request?: () ?{ (untyped) -> untyped } -> bool"
     assert_includes text, "def xhr?: () ?{ (untyped) -> untyped } -> bool"

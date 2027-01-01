@@ -120,6 +120,26 @@ class CheckTest < Minitest::Test
     ], found
   end
 
+  def test_request_headers_accept_forwarded_blocks_and_a_fetch_fallback
+    rbs = <<~RBS
+      class Probe
+        def run: (::ActionDispatch::Request) ?{ (untyped) -> Integer } -> untyped
+      end
+    RBS
+    found = Probe.check(<<~RUBY, rbs: rbs, contracts: Sigfactory::Contracts.shipped).map(&:to_s)
+      class Probe
+        def run(request, &block)
+          fallback = -> { "unknown" }
+          request.headers(&block)
+          request.headers.fetch("X-Client", &fallback)
+          request.headers.each(&:to_s)
+          request.headers.ftech("X-Client")
+        end
+      end
+    RUBY
+    assert_equal ["app/probe.rb:7:20: [error] Type `::ActionDispatch::Http::Headers` does not have method `ftech`"], found
+  end
+
   # A request gives a foreign key as text, which the database casts as it
   # casts an id. An Order's own id has a type of its own, which says nothing
   # of its foreign keys. An assignment and a condition on a collection take

@@ -301,7 +301,7 @@ class WorkspaceTest < Minitest::Test
         signatures = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, [], Sigfactory::Contracts.shipped, written:)
         signatures.fetch("action_dispatch/request.rbs").lines.find { _1.include?("def headers:") }.strip
       end
-      assert_equal "def headers: () -> ::ActionDispatch::Http::Headers", headers.call("")
+      assert_equal "def headers: () ?{ (untyped) -> untyped } -> ::ActionDispatch::Http::Headers", headers.call("")
       [
         "class ActionDispatch::Request; def overwrite = @headers = 1; end",
         "class ActionDispatch::Http::Headers; def self.new(*) = {}; end",

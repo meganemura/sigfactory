@@ -54,7 +54,7 @@ class ::ActionDispatch::Request
   def from: () ?{ (untyped) -> untyped } -> untyped
   def fullpath: () ?{ (untyped) -> untyped } -> untyped
   def gateway_interface: () ?{ (untyped) -> untyped } -> untyped
-  def headers: () -> ::ActionDispatch::Http::Headers
+  def headers: () ?{ (untyped) -> untyped } -> ::ActionDispatch::Http::Headers
   def http_auth_salt: () ?{ (untyped) -> untyped } -> untyped
   def ignore_accept_header: () ?{ (untyped) -> untyped } -> untyped
   def ignore_accept_header=: (untyped val) ?{ (untyped) -> untyped } -> untyped

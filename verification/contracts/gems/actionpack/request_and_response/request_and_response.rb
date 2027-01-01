@@ -59,7 +59,8 @@ module Contracts
            "ActionController::Metal#dispatch"],
       writers: ["set_response!", "response=", "dispatch"]
     # A request memoizes its wrapper. The individual header values remain untyped.
-    gives "ActionDispatch::Request#headers", "() -> ::ActionDispatch::Http::Headers", by: ["ActionDispatch::Request#headers"],
+    REQUEST_HEADERS = "() ?{ (untyped) -> untyped } -> ::ActionDispatch::Http::Headers"
+    gives "ActionDispatch::Request#headers", REQUEST_HEADERS, by: ["ActionDispatch::Request#headers"],
       keeps: "@headers", makes: "ActionDispatch::Http::Headers", closed: true
 
     # A response makes its headers once, when it is made, and a
@@ -110,7 +111,7 @@ module Contracts
           def path: () -> ::String
           def fullpath: () -> ::String
           def user_agent: () -> untyped
-          def headers: () -> ::ActionDispatch::Http::Headers
+          def headers: #{REQUEST_HEADERS}
         end
         class Response
           def headers: () -> ::Rack::Headers

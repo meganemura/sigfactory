@@ -8289,6 +8289,12 @@ module Sigfactory
         from, taking = @writer.taken(@name, method)
         shapes = @writer.overloads(from, taking, block)
         shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
+        # Headers#fetch yields no arguments on a miss and #each forwards
+        # the block to the request. Keep the unary form for &:symbol and
+        # let a forwarded proc have its own arity.
+        if @name == "ActionDispatch::Http::Headers" && !method.singleton && %w[fetch each].include?(method.name) && block == LIBRARY_BLOCK && !own
+          shapes += shapes.map { _1.sub(LIBRARY_BLOCK, "{ (?) -> untyped }") }
+        end
         written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
         written = Signatures.pure(written) if @writer.pure_result?(@name, method)
         own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
