@@ -584,16 +584,22 @@ module ProbeTool
     # A tuple and Array (or a record and Hash) can demand different
     # types from one slot. Share stream reads across those demands,
     # but recompute verdicts when callbacks can mutate an earlier item.
-    def slot_answers(container, key, item, reads)
+    def slot_answers(container, key, item, reads, occurrence = nil)
       return @wrapped_answers if @wrapped_answers
       array = Array === container
+      # A delegated each may reorder elements. In that case an item's
+      # traversal index cannot identify its tuple field. Evaluate every
+      # prospective field in the same batch and share by occurrence.
+      reordered = array && @peers.any? { |p| RBS::Types::Tuple === p } &&
+        (custom_method?(container, Array, :each) || custom_method?(container, Array, :[]))
       fields = @peers.filter_map do |peer|
         if array && RBS::Types::Tuple === peer
-          peer.types[key]
+          reordered ? peer.types : peer.types[key]
         elsif !array && RBS::Types::Record === peer
           peer.fields[key] || peer.optional_fields[key]
         end
       end
+      fields = fields.flatten(1) if reordered
       return if fields.empty?
 
       name = array ? "Array" : "Hash"
@@ -602,7 +608,8 @@ module ProbeTool
         field = peer.args[array ? 0 : 1]
         fields << field if field
       end
-      cache = observe(container, [:slot, key]) { {}.compare_by_identity }
+      identity = reordered ? [:occurrence, occurrence] : [:slot, key]
+      cache = observe(container, identity) { {}.compare_by_identity }
       shared = cache.fetch(item) { cache[item] = reads }
       evaluate(fields, item, shared)
     end
@@ -647,10 +654,13 @@ module ProbeTool
       when RBS::Types::Tuple
         return false unless Array === value && observe(value, :length, custom_method?(value, Array, :length) ? @reads : @observations) { value.length } == type.types.length
 
+        counts = {}.compare_by_identity
         match_all(type.types.each_index.to_a) do |i|
+          item = lookup(value, i)
+          count = counts[item] = counts.fetch(item, 0) + 1
           answers = observe(value, [:tuple, i]) do
             reads = (@reads[value] ||= {})[[:tuple, i]] ||= {}.compare_by_identity
-            slot_answers(value, i, lookup(value, i), reads)
+            slot_answers(value, i, item, reads, count)
           end
           answers.fetch(type.types[i])
         end
@@ -758,7 +768,7 @@ module ProbeTool
             (String === key && !Hash.instance_method(:compare_by_identity?).bind_call(value))
           slot = nil
           if first && (Array === value || (position == 1 && record_key))
-            slot = slot_answers(value, key, item, children)
+            slot = slot_answers(value, key, item, children, count)
           end
           accumulate(results, item, position, children, slot)
           occurrence
