@@ -2701,7 +2701,13 @@ def self.check_scripts = @check_scripts
         # tests and pages are no input of the facts.
         observed = observed.merge("shared" => shared(dispatched, root))
         reading = summary.fetch("modules").slice(*observed.fetch("shared").keys).values.flat_map { |entry| entry.fetch("reads").filter_map { _1.fetch("method") } }.uniq #: Array[String]
-        observed = observed.merge("by_callback" => RouteReach.by_callback(reading, texts.values, [*libraries.values, *views.values]))
+        separate = separate_callbacks(reading, summary.fetch("modules"), observed.fetch("shared"), dispatched)
+        unless separate.empty?
+          paths = dispatched.values.flat_map { |info| info.fetch("ancestors") + info.fetch("modules") }
+          files = summary.values.flat_map { |entries| entries.slice(*paths).values.flat_map { _1.fetch("paths") } }.uniq
+          separate.clear if files.any? { RouteReach.indirect_callback?(texts.fetch(_1)) }
+        end
+        observed = observed.merge("by_callback" => RouteReach.by_callback(reading, texts.values, [*libraries.values, *views.values], separate: separate))
         reads = RouteReach.held(summary, observed, calls.merge("writes" => false), direct:)
         reads = reads.transform_values { |list| list.map { (_1.fetch("key") || "").match?(KEY) || _1["reason"] ? _1 : _1.merge("reason" => "the key is no plain name") } }
         parents = owners.to_h { [_1, parent(_1, root)] } #: Hash[String, String?]
@@ -2945,6 +2951,34 @@ def self.check_scripts = @check_scripts
           library = holders.flat_map { Reflect.ancestors_of(_1) }.uniq.reject { own?(_1, root) }
           [name, defined.select { |method| library.any? { Reflect.ask(_1, :method_defined?, method, false) || Reflect.ask(_1, :private_method_defined?, method, false) } }.map(&:to_s).sort]
         end.to_h
+      end
+
+      # RouteReach asks each concern only about the routes of controllers
+      # that include it. Two callbacks of the same name can therefore be
+      # read independently if no controller can reach both, and each runs
+      # the private method defined by its own concern.
+      #: (Array[String], Hash[String, untyped], Hash[String, Array[String]], Hash[String, untyped]) -> Hash[String, Integer]
+      def self.separate_callbacks(names, modules, shared, dispatched)
+        counts = {} #: Hash[String, Integer]
+        names.each do |name|
+          owners = modules.keys.select { |key| modules.fetch(key).fetch("methods").key?(name) }
+          next unless owners.size > 1 && owners.all? { |key| shared.key?(key) && !shared.fetch(key).include?(name) }
+
+          seen = Set.new #: Set[String]
+          safe = dispatched.all? do |controller, info|
+            matches = owners & info.fetch("modules")
+            next true if matches.empty?
+            next false unless matches.one? && info.fetch("callbacks").any? { |row| row.first == name }
+
+            owner = matches.fetch(0)
+            seen << owner
+            klass = Object.const_get(controller)
+            Reflect.ask(klass, :private_method_defined?, name) &&
+              Reflect.ask(klass, :instance_method, name).owner.equal?(Object.const_get(owner))
+          end
+          counts[name] = owners.size if safe && seen.size == owners.size
+        end
+        counts
       end
 
       # Where Ruby looks for a method after each of the app's controllers and

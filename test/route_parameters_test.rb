@@ -181,6 +181,69 @@ class RouteParametersTest < Minitest::Test
     end
   end
 
+  def test_indirect_invocations_prevent_separating_callback_definitions
+    require "sigfactory/route_reach"
+    reach = Sigfactory::RouteReach
+    refute reach.indirect_callback?("def show = params[:id]")
+    ["alias other lookup", "def index = send(name)", "def index = method(key).call", "def index = other.instance_exec {}", "def incomplete"].each do |text|
+      assert reach.indirect_callback?(text), text
+    end
+    %w[to_enum enum_for send_action].each do |sender|
+      text = %Q{def index = #{sender}(("look" + "up").to_sym).each {}}
+      assert reach.indirect_callback?(text), text
+    end
+    assert reach.indirect_callback?("def index = [self, 1].reduce(key)")
+    refute reach.indirect_callback?("def show = self.class.name")
+    assert reach.indirect_callback?("def index = Relay.run(self)")
+    assert reach.indirect_callback?("def index = tap { |c| Relay.run(c) }")
+    first = "module A; included { before_action :lookup, only: :show }; private; def lookup = params[:id]; end"
+    both = [first, first.sub("module A", "module B")]
+    assert_empty reach.by_callback(["lookup"], both)
+    assert_equal ["lookup"], reach.by_callback(["lookup"], both, separate: { "lookup" => 2 })
+    relay = 'def run(controller) = controller.to_enum(("look" + "up").to_sym).each {}'
+    assert_empty reach.by_callback(["lookup"], both, [relay], separate: { "lookup" => 2 })
+    assert_empty reach.by_callback(["lookup"], [*both, relay], separate: { "lookup" => 2 })
+    ["def index = lookup", "helper_method :lookup", "def lookup = super", "before_action :lookup if test?"].each do |more|
+      assert_empty reach.by_callback(["lookup"], [*both, more], separate: { "lookup" => 2 }), more
+    end
+  end
+
+  def test_private_callbacks_with_the_same_name_in_separate_controllers
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      config = File.join(dir, "config/application.rb")
+      File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
+      FileUtils.mkdir_p(File.join(dir, "app/controllers/concerns"))
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :stamps, :labels, only: %i[index show]\nend\n")
+      %w[stamp label].each do |name|
+        File.write(File.join(dir, "app/controllers/concerns/#{name}_scoped.rb"), <<~APP)
+          module #{name.capitalize}Scoped
+            extend ActiveSupport::Concern
+            included do
+              before_action :load_code#{name == "stamp" ? ", only: :show" : ""}
+            end
+            private
+            def load_code
+              @code = params[:id]
+            end
+          end
+        APP
+        File.write(File.join(dir, "app/controllers/#{name}s_controller.rb"), <<~APP)
+          class #{name.capitalize}sController < ActionController::Base
+            include #{name.capitalize}Scoped
+            def index = head(:ok)
+            def show = head(:ok)
+          end
+        APP
+      end
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      assert_match(/@code: ::String$/, File.read(File.join(dir, "sig/sigfactory/stamp_scoped.rbs")))
+      refute_match(/@code: ::String/, File.read(File.join(dir, "sig/sigfactory/label_scoped.rbs")))
+    end
+  end
+
   def test_the_methods_that_nothing_but_a_callback_runs
     found = ->(*texts) { Sigfactory::RouteReach.by_callback(["set_leaf"], ["module M\n  included { before_action :set_leaf, only: :show }\n  def set_leaf = 1\nend", *texts]) }
     ["", "class A\n  skip_before_action :set_leaf, :other\nend", "x = :reset_leaf", "<%= leaf %>"].each { assert_equal ["set_leaf"], found.(_1), _1 }
