@@ -136,6 +136,13 @@ if [[ ! -f $booted/.prepared ]]; then
       printf '\ngem "benchmark"\n' >> Gemfile
       BUNDLE_FROZEN=false bundle install --quiet
     fi
+    # The native ffi 1.17.2 package has extensions through Ruby 3.4.
+    # Campfire loads it through ruby-vips at boot. Use the source build
+    # of the same locked version only in the copy that boots on Ruby 4.
+    if [[ $target == campfire && $ruby_version == 4.* ]] && grep -Fqx '    ffi (1.17.2)' Gemfile.lock; then
+      printf '\ngem "ffi", "= 1.17.2", require: false, force_ruby_platform: true\n' >> Gemfile
+      BUNDLE_FROZEN=false bundle install --quiet
+    fi
     # Lobsters' routes name a model constant, so its copy boots with a
     # schema; CodeTriage's runs on Postgres, which the copy never reaches.
     if [[ $target == lobsters || $target == writebook || $target == campfire ]]; then
