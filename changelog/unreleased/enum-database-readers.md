@@ -1,0 +1,1 @@
+- When a model supplies the database value of an enum, its predicate now uses the inferred return type of equality. A relation can make the predicate return nil.
