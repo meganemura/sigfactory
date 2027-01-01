@@ -88,20 +88,22 @@ module Sigfactory
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
     # the project has one. lists says that the project gives some object a
-    # to_a or a to_ary, and coerces that it gives some object a coerce.
+    # to_a or a to_ary, coerces that it gives some object a coerce,
+    # and compares that it supplies a comparison of its own.
     # written holds the names of the writers that NilReaders finds in the texts.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
     # @rbs coerces: bool
+    # @rbs compares: bool
     # @rbs written: Set[String]
-    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
-    def self.wrong(calls, hierarchy, lists: false, coerces: false, written: Set.new)
+    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong(calls, hierarchy, lists: false, coerces: false, compares: false, written: Set.new)
       own = hierarchy.parents.each_value.filter_map { _1&.delete_prefix("::") }.uniq.select { _1.start_with?("Enumerator") }
       readers = NilReaders.of(calls, hierarchy, written)
       found = [] #: Array[[String, Integer, String]]
       calls.each do |call|
-        why = why(call, own, lists, coerces, readers)
+        why = why(call, own, lists, coerces, compares, readers)
         found << [call.path, call.line, "`#{call.name}` on line #{call.line} gives #{why}, which Ruby's signature does not say"] if why
       end
       found.uniq
@@ -111,9 +113,10 @@ module Sigfactory
     # @rbs own: Array[String]
     # @rbs lists: bool
     # @rbs coerces: bool
+    # @rbs compares: bool
     # @rbs readers: Set[String]
-    #: (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
-    def self.why(call, own, lists, coerces, readers)
+    #: (Parameters::Call, Array[String], bool, bool, bool, Set[String]) -> String?
+    def self.why(call, own, lists, coerces, compares, readers)
       return unless call.kind == "typed"
 
       left_out = call.reached.filter_map { LEFT_OUT[_1] }.first || NilReaders.why(call, readers)
@@ -129,6 +132,12 @@ module Sigfactory
         if call.arguments.size > 1 || call.spread || argument.include?("::Range") || argument == "untyped"
           return "an array padded with nil before the filled span"
         end
+      end
+      # Array returns the first nonzero comparison unchanged. Even a
+      # number on the left may ask the other element to coerce it.
+      if compares && call.reached.include?("::Array#<=>")
+        sides = [call.receiver_type, call.arguments.first&.last]
+        return "what the elements' comparison returns" unless sides.all? { _1.to_s.match?(/\A::Array\[::(?:Integer|Float)\]\z/) }
       end
       if coerces && call.reached.any? { COERCING.match?(_1) } && !Results.arms(call.arguments.first&.last.to_s).all? { NUMBER.match?(_1) }
         return "what the `coerce` of the other object leads to"

@@ -10,10 +10,24 @@ class RubySignaturesTest < Minitest::Test
   LAZY = "::Enumerator::Lazy[::Integer, void]"
   EACH = "::Enumerator[::Integer, ::Array[::Integer]]"
 
-  def reason(name, reached, type: nil, arguments: [], kind: "typed", parents: {}, coerces: false)
+  def reason(name, reached, type: nil, arguments: [], kind: "typed", parents: {}, coerces: false, compares: false)
     call = Sigfactory::Parameters::Call.new(path: "box.rb", line: 2, name:, kind:, receiver: nil, receiver_type: type, reached: [reached], arguments:, keywords: {}, spread: nil)
     hierarchy = Sigfactory::Receivers.hierarchy(parents:, modules: Set.new, mixins: {})
-    Sigfactory::RubySignatures.wrong([call], hierarchy, coerces:).first&.last
+    Sigfactory::RubySignatures.wrong([call], hierarchy, coerces:, compares:).first&.last
+  end
+
+  def test_the_comparison_of_two_arrays_can_give_an_element_result
+    order = lambda do |left, right, owner = "Array", compares = true|
+      reason("<=>", "::#{owner}#<=>", type: left, arguments: [["array", right]], compares:)
+    end
+    keys = "::Array[::Key]"
+    numbers = "::Array[::Integer]"
+    assert_match(/elements' comparison/, order.call(keys, numbers))
+    assert_match(/elements' comparison/, order.call(numbers, keys))
+    assert_match(/elements' comparison/, order.call("::Array[#{keys}]", "::Array[#{numbers}]"))
+    assert_nil order.call(keys, numbers, "Array", false)
+    assert_nil order.call(keys, numbers, "Shelf")
+    assert_nil order.call(numbers, "::Array[::Float]")
   end
 
   def test_writing_past_the_end_of_an_array_can_leave_nil_in_the_gap

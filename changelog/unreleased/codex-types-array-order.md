@@ -1,0 +1,1 @@
+- Leave an array comparison untyped when an element can return a custom comparison result outside the declared type.

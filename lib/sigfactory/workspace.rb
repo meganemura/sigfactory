@@ -7085,7 +7085,9 @@ module Sigfactory
         end
         said_less = ListedRecords.wrong(observed, record_classes, texts, given: ->(name) { elsewhere.answers?(name) },
                                                                                listed: ->(name) { %w[Array Enumerable].any? { writer.everyone_answers?(name, on: _1) } || elsewhere.on_library?(name) })
-        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]), written: nil_writers),
+        ruby = RubySignatures.wrong(observed, hierarchy, lists: elsewhere.gives?(%w[to_a to_ary]), coerces: elsewhere.gives?(%w[coerce]),
+                                    compares: elsewhere.gives?(%w[<=>]), written: nil_writers)
+        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed), wrong: said_less + ruby,
                                                                 kept: overridden.kept(observed))
         unless on_lines.empty?
           reasons = reasons.merge(doubted_defs.call(replaced_calls)) { |_, held, _| held }

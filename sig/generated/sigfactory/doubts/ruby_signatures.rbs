@@ -70,22 +70,25 @@ module Sigfactory
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
     # the project has one. lists says that the project gives some object a
-    # to_a or a to_ary, and coerces that it gives some object a coerce.
+    # to_a or a to_ary, coerces that it gives some object a coerce,
+    # and compares that it supplies a comparison of its own.
     # written holds the names of the writers that NilReaders finds in the texts.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
     # @rbs coerces: bool
+    # @rbs compares: bool
     # @rbs written: Set[String]
-    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
-    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[ String, Integer, String ]]
+    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?compares: bool, ?written: Set[String]) -> Array[[ String, Integer, String ]]
 
     # @rbs call: Parameters::Call
     # @rbs own: Array[String]
     # @rbs lists: bool
     # @rbs coerces: bool
+    # @rbs compares: bool
     # @rbs readers: Set[String]
-    # : (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
-    def self.why: (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
+    # : (Parameters::Call, Array[String], bool, bool, bool, Set[String]) -> String?
+    def self.why: (Parameters::Call, Array[String], bool, bool, bool, Set[String]) -> String?
   end
 end
