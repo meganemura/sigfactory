@@ -31,6 +31,16 @@ class ParametersTest < Minitest::Test
 
   def names(text) = P.names_in(PATH, text)
 
+  def test_a_declaration_without_a_definition_can_forward_to_another_owner
+    names = P::Names.new([], { "::Basket" => Set["::Basket.stow"] })
+    proxy = call(reached: ["::Basket#stow"], receiver: "basket")
+    defined = call(reached: ["::Basket.stow"], receiver: "Basket")
+    library = call(reached: ["::Shelf#stow"], receiver: "shelf")
+    calls = [proxy, defined, library, call, call("stow", [], reached: ["::Basket#stow"])]
+    assert_equal [proxy], P.loose(method, calls.group_by(&:name), names)
+    assert_equal [proxy], P.loose(method, calls.group_by(&:name), names.written)
+  end
+
   def test_shared_indexes_keep_public_and_private_parameter_decisions
     calls = [call, call("pack", line: 5), call("stow", [["str", "::String"]], line: 7)]
     names = [P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: nil, around: [])]

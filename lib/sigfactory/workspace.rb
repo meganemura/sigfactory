@@ -6399,6 +6399,10 @@ module Sigfactory
       # Tests for a class that an object of another one passes (ClassTests).
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+      parameter_defs = facts.namespaces.reject { writer.outside?(_1.name) }.to_h do |space|
+        owner = "::#{space.name.delete_prefix("::")}"
+        [owner, space.defined_methods.to_set { |m| "#{owner}#{m.singleton ? "." : "#"}#{m.name}" }]
+      end #: Hash[String, Set[String]]
       definitions = Redefined.definitions(whole)
       changed_methods = Interfaces.replaced(definitions, whole, held_names)
       class_tests = ClassTests.new(whole, facts.stand_ins, changed_methods)
@@ -7059,7 +7063,8 @@ module Sigfactory
           sets = sets_of.call(still) if still != kept
           kept = still
         end
-        public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
+        parameter_names = Parameters::Names.new(names + page_names, parameter_defs)
+        public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared, indexed: parameter_names) : [] #: Array[Parameters::Decision]
         # What Ruby's own writers store is what the calls of them pass.
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
         stores = KeptArguments.stores(stores, kept_arguments, assignments, reached_hosts)
@@ -7106,7 +7111,7 @@ module Sigfactory
                                    writers: kept_arguments, viewed: viewed) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
-                                                                     fitted: fitted, defaults: literals, kept: unshared) + public_rows +
+                                                                     fitted: fitted, defaults: literals, kept: unshared, indexed: parameter_names) + public_rows +
                       (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: [],
           blocks: decisions.blocks,
@@ -7327,7 +7332,7 @@ module Sigfactory
         # All methods start with the same calls and names. Once a site is
         # removed, neither index describes the remaining evidence.
         initial_calls = Parameters.sorted(every_call)
-        initial_names = Parameters::Names.new(said_names)
+        initial_names = Parameters::Names.new(said_names, parameter_defs)
         asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
         asking_rules.each do |asked_methods, own|
           asked_methods.each do |method|
@@ -7337,7 +7342,7 @@ module Sigfactory
             Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone, except|
               remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone, except:)
               sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
-              indexed = gone.empty? ? initial_names : Parameters::Names.new(some_names)
+              indexed = gone.empty? ? initial_names : Parameters::Names.new(some_names, parameter_defs)
               if own
                 Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
               else

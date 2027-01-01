@@ -1,1 +1,2 @@
 - A parameter of a class method that a concern gives a model in `class_methods do` takes the calls on a relation, a scope, and a collection into account, as in `Order.where(note: nil).sift(7)`. Before, only the calls on the class itself counted, and the type could be narrower than what the method gets.
+- A call that reaches a declaration without a matching Ruby definition in the app can pass its arguments through a proxy. Such a call now keeps a parameter untyped when the other calls alone would give it too narrow a type.
