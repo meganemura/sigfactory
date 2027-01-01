@@ -203,6 +203,15 @@ module Sigfactory
       models.flat_map(&:associations).filter_map { _1.model if _1.collection && _1.name == reader }.uniq
     end
 
+    #: (Prism::Node?, Array[Prism::Node]) -> bool
+    def self.hash_options?(node, nodes)
+      source = source_of(node, nodes)
+      return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode)
+
+      source.is_a?(Prism::CallNode) && source.name == :dup && !source.block &&
+        source_of(source.receiver, nodes).is_a?(Prism::HashNode)
+    end
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
@@ -223,21 +232,16 @@ module Sigfactory
           # may have hidden a second grouped receiver in the same app.
           receiver = node.receiver
           proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
-          return path unless proxy || merged.is_a?(Prism::HashNode) || merged.is_a?(Prism::KeywordHashNode)
+          return path unless proxy || hash_options?(merged, nodes)
 
           # A literal hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
-          source = source_of(receiver, nodes)
-          next if source.is_a?(Prism::HashNode)
-          if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block
-            # Only the copy receives these options. picked? follows the
-            # updated copy when it is itself passed to a relation.
-            next if source_of(source.receiver, nodes).is_a?(Prism::HashNode)
-          end
+          next if hash_options?(receiver, nodes)
 
           # Merging into a fresh copy cannot group the original. If the
           # copy only leaves as the result, check for callers before
           # attributing a grouped calculation to the rest of the app.
+          source = source_of(receiver, nodes)
           if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block &&
              source.receiver.is_a?(Prism::LocalVariableReadNode) &&
              receiver.is_a?(Prism::LocalVariableReadNode) && part.is_a?(Prism::DefNode) &&

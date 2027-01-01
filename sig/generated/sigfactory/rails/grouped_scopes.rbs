@@ -53,6 +53,9 @@ module Sigfactory
     # : (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
     def self.targets: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
 
+    # : (Prism::Node?, Array[Prism::Node]) -> bool
+    def self.hash_options?: (Prism::Node?, Array[Prism::Node]) -> bool
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
