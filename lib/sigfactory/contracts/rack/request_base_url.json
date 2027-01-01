@@ -1,0 +1,60 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "rack/request_base_url: Rack::Request::Helpers#base_url",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#base_url@0",
+          "bodies": [
+            "f6b140f0dd66163eb7e54fe13cb03ca28a1bd96be15ddb94a8e4c7acf1a6a235"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "base_url",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#base_url"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "dispatch reaches the reviewed Rack method"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
