@@ -3505,11 +3505,17 @@ module Sigfactory
     # methods even when the application never defines their names.
     #: (String) -> bool
     def integer_mixin?(source)
-      return false unless source.match?(/\b(?:Integer|Numeric|Object|BasicObject|Kernel)\b/)
+      # The receiver might be 1.class or an alias from another file.
+      return false unless ClosedWorld::MIXING.match?(source)
 
       mixed = Trees.of(source).value.breadth_first_search do |node|
         next false unless node.is_a?(Prism::CallNode)
-        next true if ClosedWorld::SENDS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
+        if ClosedWorld::SENDS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
+          first = node.arguments&.arguments&.first
+          next true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+          next ClosedWorld::MIXING.match?(first.unescaped)
+        end
         next false unless ClosedWorld::MIXERS.include?(node.name)
         next false if node.name == :extend
 

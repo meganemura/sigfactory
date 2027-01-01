@@ -220,6 +220,15 @@ class LiteralShapesTest < Minitest::Test
     end
   end
 
+  def test_a_mixin_does_not_have_to_spell_the_class
+    ["1.class", "NumberClass"].each do |receiver|
+      out = checked("lib/name.rb" => "NumberClass = Integer\n",
+        "lib/mix.rb" => "#{receiver}.include Enumerable\n#{receiver}.alias_method :each, :times\n",
+        "lib/use.rb" => LOCAL.sub("upcase", "sum"))
+      refute_includes out, "lib/use.rb:3:", out
+    end
+  end
+
   private
 
   def checked(files)
