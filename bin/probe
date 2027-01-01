@@ -509,13 +509,37 @@ module ProbeTool
     # Do not traverse a nested stream to establish a narrower arm
     # when the same core collection already admits that stream object.
     def covers_argument?(wide, narrow)
-      return true if wide == narrow || RBS::Types::Bases::Any === wide
+      return true if wide == narrow || RBS::Types::Bases::Any === wide || RBS::Types::Bases::Top === wide
+      if RBS::Types::Union === narrow
+        return narrow.types.all? { |part| covers_argument?(wide, part) }
+      end
+      if RBS::Types::Union === wide
+        return wide.types.any? { |part| covers_argument?(part, narrow) }
+      end
       if RBS::Types::Optional === wide
         inner = RBS::Types::Optional === narrow ? narrow.type : narrow
         return covers_argument?(wide.type, inner)
       end
-      RBS::Types::ClassInstance === wide && wide.name.to_s == "::Object" && wide.args.empty? &&
-        RBS::Types::ClassInstance === narrow && %w[::Enumerator ::Array ::Hash ::Range].include?(narrow.name.to_s)
+      case wide
+      when RBS::Types::Tuple
+        RBS::Types::Tuple === narrow && covers_list?(wide.types, narrow.types)
+      when RBS::Types::Record
+        return false unless RBS::Types::Record === narrow
+        [wide.fields, wide.optional_fields].zip([narrow.fields, narrow.optional_fields]).all? do |a, b|
+          a.keys == b.keys && covers_list?(a.values, b.values)
+        end
+      when RBS::Types::ClassInstance
+        return false unless RBS::Types::ClassInstance === narrow &&
+          %w[::Enumerator ::Array ::Hash ::Range].include?(narrow.name.to_s)
+        return true if %w[::Object ::BasicObject].include?(wide.name.to_s) && wide.args.empty?
+        wide.name == narrow.name && covers_list?(wide.args, narrow.args)
+      else
+        false
+      end
+    end
+
+    def covers_list?(wide, narrow)
+      wide.size == narrow.size && wide.zip(narrow).all? { |a, b| covers_argument?(a, b) }
     end
 
     def union_arms(types)
@@ -523,11 +547,8 @@ module ProbeTool
         next false unless RBS::Types::ClassInstance === arm &&
           %w[::Enumerator ::Array ::Hash ::Range].include?(arm.name.to_s)
         types.any? do |other|
-          next false unless RBS::Types::ClassInstance === other && other.name == arm.name &&
-            other.args.size == arm.args.size
-          pairs = other.args.zip(arm.args)
-          pairs.all? { |wide, narrow| covers_argument?(wide, narrow) } &&
-            pairs.any? { |wide, narrow| !covers_argument?(narrow, wide) }
+          RBS::Types::ClassInstance === other && other.name == arm.name &&
+            covers_list?(other.args, arm.args) && !covers_list?(arm.args, other.args)
         end
       end
     end
