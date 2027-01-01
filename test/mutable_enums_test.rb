@@ -9,6 +9,15 @@ class MutableEnumsTest < Minitest::Test
     Sigfactory::MutableEnums.found({ "report.rb" => source }, [model])
   end
 
+  def test_a_local_string_method_does_not_change_a_record
+    source = 'class Log; def status = +"busy"; def reset = status.clear; end'
+    assert_empty changed(source)
+    assert_empty changed(source.sub("status.clear", "self.status.clear"))
+    assert_equal 1, changed(source.sub("status.clear", "order.status.clear")).size
+    assert_equal 1, changed(source.sub('+"busy"', 'order.status')).size
+    assert_equal 1, changed(source.sub("status.clear", "order.instance_exec { status.clear }")).size
+  end
+
   def test_mutating_an_item_is_different_from_mutating_a_container
     [
       "fields = {}; fields[:status] = row.status; fields[:status].clear",

@@ -23,10 +23,38 @@ module Sigfactory
         next unless names.any? { text.include?(_1) }
 
         tree = Trees.of(text).value
-        parts = [tree, *Trees.nodes(tree).select { _1.is_a?(Prism::DefNode) }]
+        all = Trees.nodes(tree)
+        parts = [tree, *all.select { _1.is_a?(Prism::DefNode) }]
+        # A helper can have its own status method that returns a fresh
+        # string. In its sibling methods, status.clear changes that copy.
+        copies = {} #: Hash[Prism::Node, Array[Symbol]]
+        all.each do |owner|
+          next unless owner.is_a?(Prism::ClassNode) && !owner.superclass
+
+          body = owner.body
+          next unless body.is_a?(Prism::StatementsNode)
+
+          defs = body.body.filter_map { _1 if _1.is_a?(Prism::DefNode) && !_1.receiver }
+          fresh = defs.group_by(&:name).filter_map do |name, methods|
+            statements = methods.first&.body
+            next unless methods.one? && statements.is_a?(Prism::StatementsNode) && statements.body.one?
+
+            result = statements.body.first
+            name if result.is_a?(Prism::CallNode) && result.name == :+@ && result.receiver.is_a?(Prism::StringNode)
+          end
+          defs.each { copies[_1] = fresh } unless fresh.empty?
+        end
         parts.each do |part|
           nodes = part.compact_child_nodes
           nodes.each { nodes.concat(_1.compact_child_nodes) unless _1.is_a?(Prism::DefNode) }
+          if (fresh = copies[part]) && nodes.none? { _1.is_a?(Prism::BlockNode) }
+            nodes.reject! do |node|
+              next false unless node.is_a?(Prism::CallNode)
+
+              read = node.receiver
+              read.is_a?(Prism::CallNode) && fresh.include?(read.name) && (!read.receiver || read.receiver.is_a?(Prism::SelfNode))
+            end
+          end
           collect(nodes, names, path, found)
         end
       end
