@@ -444,6 +444,19 @@ module Sigfactory
       end
     end
 
+    # A later step can undo a change to the signatures. Only reuse the
+    # answer after restoring the notes, since both those and the rules
+    # for joining types can change while the decisions stay the same.
+    # Keep the diagnostics alone, never a whole checker document.
+    #: (Hash[String, Array[Diagnostic]], every: bool) -> Array[Diagnostic]
+    def settlement_hints(kept, every:)
+      key = checked_inputs.last
+      rows = kept.delete(key) || diagnostics(every:, hints: true).map(&:first)
+      kept[key] = rows
+      kept.shift while kept.size > 4
+      rows
+    end
+
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool

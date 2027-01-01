@@ -573,6 +573,9 @@ module Sigfactory
       # files, which are the same. A new one each time left its trees behind,
       # and they took half of the memory of a run on a large app.
       plain_project = nil #: Project?
+      # Each reader has its own answers for the duration of this settlement.
+      plain_rows = {} #: Hash[String, Array[Diagnostic]]
+      noted_rows = {} #: Hash[String, Array[Diagnostic]]
       guarding = nil #: [Array[Guards::Note], Array[Guards::Refusal]]?
       guards = lambda do |tried, lines|
         notes, = guarding ||= guard_notes(project, facts, declared, sources, unsaved)
@@ -582,6 +585,8 @@ module Sigfactory
         say = lambda do
           reader = plain_project ||= by_itself(facts)
           reader.reread
+          next reader.settlement_hints(plain_rows, every: true) if hints && reader.is_a?(ScarpProject)
+
           reader.diagnostics(every: true, hints: hints || false).map(&:first)
         end #: ^() -> Array[Diagnostic]
         if plain
@@ -601,6 +606,8 @@ module Sigfactory
         note_code(project, facts, declared, sources, tried) unless noted == apart
         noted = apart
         project.reread
+        next project.settlement_hints(noted_rows, every: false) if hints && project.is_a?(ScarpProject)
+
         project.diagnostics(hints: hints || false).map(&:first)
       end
       if judged
