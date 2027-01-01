@@ -16,7 +16,7 @@ module ::Rack::Request::Helpers
   def accept_language: () ?{ (untyped) -> untyped } -> untyped
   private def allowed_scheme: (untyped header) ?{ (untyped) -> untyped } -> untyped
   def authority: () ?{ (untyped) -> untyped } -> untyped
-  def base_url: () ?{ (untyped) -> untyped } -> untyped
+  def base_url: () ?{ (untyped) -> untyped } -> ::String
   def body: () ?{ (untyped) -> untyped } -> untyped
   def content_charset: () ?{ (untyped) -> untyped } -> untyped
   def content_length: () ?{ (untyped) -> untyped } -> untyped
