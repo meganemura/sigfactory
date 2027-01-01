@@ -62,6 +62,19 @@ class GroupedScopesTest < Minitest::Test
     assert_nil runs(source.sub("x[:group] << :status", "x[:group].push"))
   end
 
+  def test_hash_constructors_affect_only_the_relations_that_use_them
+    ["Hash.new", "::Hash.new", "Hash[]", "Hash.new.dup"].each do |hash|
+      assert_nil runs("def options; #{hash}.merge!(group: :status); end"), hash
+      assert_nil runs("def options; h = #{hash}; h.merge!(group: :status); h; end"), hash
+      assert runs("def report(r); h = #{hash}; h.merge!(group: :status); r.merge!(h); r.count; end"), hash
+      assert runs("def report(r); r.merge!(#{hash}.merge!(group: :status)); r.count; end"), hash
+      helper = "def options; h = #{hash}; h.merge!(group: :status); h; end"
+      assert runs(helper + "; def report(r); r.merge!(options); r.count; end"), hash
+      assert runs(helper.sub("; h; end", "; return h; end") + "; def report(r); r.merge!(options); end"), hash
+      assert_nil runs(helper + "; def report(r); options; r.count; end"), hash
+    end
+  end
+
   def test_only_the_hash_copy_receives_the_group
     source = "def rows; r = Order.all; h = {}; x = h.dup; x.merge!(group: :status); r.merge!(h); r.count; end"
     assert_nil runs(source)

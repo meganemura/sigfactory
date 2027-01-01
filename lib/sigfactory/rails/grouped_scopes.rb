@@ -99,6 +99,7 @@ module Sigfactory
         end
       when Prism::ParenthesesNode then picked?(node.body, nodes, names, methods, list, seen)
       when Prism::StatementsNode then picked?(node.body.last, nodes, names, methods, list, seen)
+      when Prism::ArgumentsNode then node.arguments.one? && picked?(node.arguments.first, nodes, names, methods, list, seen)
       # Active Record builds a relation from the options to merge!.
       # A group key calls group! even though no group call is spelled.
       when Prism::HashNode, Prism::KeywordHashNode
@@ -115,6 +116,8 @@ module Sigfactory
       when Prism::ArrayNode
         list && node.elements.any? { grouped?(_1, names, methods, GROUPS) }
       when Prism::CallNode
+        return true if !list && methods.include?("options:#{node.name}")
+
         if !list && node.name == :[] && %w[Hash ::Hash].include?(node.receiver&.slice.to_s)
           args = node.arguments&.arguments || []
           if args.size == 1
@@ -211,8 +214,12 @@ module Sigfactory
       source = source_of(node, nodes)
       return true if source.is_a?(Prism::HashNode) || source.is_a?(Prism::KeywordHashNode)
 
-      source.is_a?(Prism::CallNode) && source.name == :dup && !source.block &&
-        source_of(source.receiver, nodes).is_a?(Prism::HashNode)
+      if source.is_a?(Prism::CallNode) && source.name == :dup && !source.block
+        source = source_of(source.receiver, nodes)
+        return true if source.is_a?(Prism::HashNode)
+      end
+      source.is_a?(Prism::CallNode) && %i[new []].include?(source.name) &&
+        %w[Hash ::Hash].include?(source.receiver&.slice.to_s)
     end
 
     # The first path that calls a class method on a grouped relation, or
@@ -237,7 +244,7 @@ module Sigfactory
           proxy = receiver.is_a?(Prism::CallNode) && receiver.name == :scope
           return path unless proxy || hash_options?(merged, nodes)
 
-          # A literal hash updated in place is not a relation. Its options
+          # A hash updated in place is not a relation. Its options
           # still matter if a relation subsequently merges that hash.
           next if hash_options?(receiver, nodes)
 
@@ -411,6 +418,11 @@ module Sigfactory
 
       ends = [body, *nodes.filter_map { _1.arguments if _1.is_a?(Prism::ReturnNode) }] #: Array[Prism::Node]
       methods << part.name.to_s if ends.any? { grouped?(_1, names, methods, starts) }
+      # Returning the updated hash does not group the model until a
+      # relation receives it. Keep that fact separate from relation names.
+      if starts == GROUPS && ends.any? { picked?(_1, nodes, names, methods) }
+        methods << "options:#{part.name}"
+      end
     end
 
     # Whether the value may be a grouped relation. A branch may give any of
