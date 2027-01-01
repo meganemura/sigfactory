@@ -3835,14 +3835,15 @@ module Sigfactory
       # The methods by which the relations and the collections of a model
       # answer a class method with the method of the owner: one the class
       # defines, or one of a module that the class is extended with, as the
-      # class_methods block of a concern makes.
+      # class_methods block of a concern makes. The proxy of a collection that
+      # keeps an unsaved record declares the ones that give a record again.
       #: (String, String, singleton: bool) -> Array[String]
       def relation_copies(owner, name, singleton:)
         @facts.models.flat_map do |model|
           next [] unless model.class_method_owners[name] == Facts::MethodOwner.new(owner: owner, singleton: singleton)
 
           copies = { "ActiveRecord_Relation" => model.relation_methods, "ActiveRecord_AssociationRelation" => model.relation_methods,
-                     "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods }
+                     "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods, KEPT_PROXY => model.proxy_methods }
           copies.filter_map { |copy, methods| "::#{model.name}::#{copy}##{name}" if methods.any? { _1.name == name } }
         end
       end
