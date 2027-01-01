@@ -142,7 +142,7 @@ module Numbers
   # prints its notes after its stops, so the last lines alone named notes
   # that stop nothing and sent a reader to the wrong methods.
   def self.stops(log)
-    stopped = log.grep(/stopped/).first(3)
+    stopped = log.grep(/stopped|\Athe step .* failed/).first(3)
     (stopped + log.last(stopped.empty? ? 3 : 1)).uniq
   end
 
