@@ -280,6 +280,7 @@ module Sigfactory
     # @rbs @free: Set[Parameters::Method]
     # @rbs @actions: Set[String]
     # @rbs @indexed: Hash[String, String]
+    # @rbs @possible_parents: Set[String]
     # @rbs @late_classes: Set[String]
     # @rbs @record_unions: bool
     # @rbs @records: Hash[String, Set[String]]
@@ -337,6 +338,7 @@ module Sigfactory
       @mixed_names = selves.filter_map { |name, type| last(name) if type != name }.to_set #: Set[String]
       @home_names = @homes.values.flat_map(&:to_a).to_set { last(_1) } #: Set[String]
       @records = records
+      @possible_parents = Set.new #: Set[String]
       @late_classes = Set.new #: Set[String]
       @performs = jobs.flat_map { |job| job.callers.filter_map { |name| [name, job] if @below.key?(name) } }.to_h
       @last = @family.keys.group_by { _1.split("::").last.to_s }
@@ -371,10 +373,12 @@ module Sigfactory
       # change to any known record invalidates that evidence. A subclass
       # introduced after boot may not appear in records at all.
       models = records.values.flat_map(&:to_a).to_set
+      parents = models | spread(held, models)
       models.merge(spread(held, models | Set["?"]))
       # A subclass with its own locator may already be missing from
       # found_records before any of the later changes are considered.
-      complete = @records.size == model_count && @late_classes.disjoint?(models) && !@late_classes.include?("?")
+      complete = @records.size == model_count && @possible_parents.disjoint?(parents) &&
+        @late_classes.disjoint?(models) && !@late_classes.include?("?")
       @record_unions = complete && every.none? do |path, text|
         source = (texts[path] || unread[path]).to_s
         source.include?("to_global_id") ||
@@ -1517,6 +1521,15 @@ module Sigfactory
     #: (Prism::ConstantReadNode | Prism::ConstantPathNode, Prism::Node?, Frame, String, Text) -> void
     def constant(node, parent, frame, path, found)
       name = node.name.to_s
+      if parent.is_a?(Prism::LocalVariableWriteNode) || parent.is_a?(Prism::InstanceVariableWriteNode)
+        @possible_parents << name
+      end
+      # Once Class escapes, a constructor on an alias can build a
+      # subclass. Class.new with no parent only builds below Object.
+      if name == "Class" && !(parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) &&
+          parent.name == :new && parent.arguments.nil?)
+        @late_classes << "?"
+      end
       unless boot?(path, frame)
         found.uses << late(path, node.location.start_line) if RAILS.match?(node.slice) && !steady?(node, parent, frame)
         found.opened << [opened_name(node, frame), node.location.start_line] if opens?(node, parent)
@@ -1804,6 +1817,13 @@ module Sigfactory
       again = (sent ? rest : given).to_a
       # The scripts of a browser read as Ruby too.
       found.reruns << (again.first.is_a?(Prism::LocalVariableReadNode) ? again.first : file_of(again.first)) if !boot?(path, frame) && reruns?(node, run.to_s, again) && !path.match?(/\.[mc]?[jt]sx?\z/)
+      # The receiver need not spell Class. A model passed as the first
+      # argument may be the superclass even on an indirect call to new.
+      if run == :new && (base = again.first)
+        @possible_parents << last(base.slice) if constant?(base)
+        @late_classes << "?" if base.is_a?(Prism::ParenthesesNode)
+        @late_classes << "?" if node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :class
+      end
       # A class below one of the app's that no name shows may hand on another
       # value with super.
       if run == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class" && (above = (sent ? rest : given).to_a.first)

@@ -312,9 +312,9 @@ module Sigfactory
       def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines, :reruns ]
     end
 
-    @alone: Set[[ String, Integer ]]
-
     @late_classes: Set[String]
+
+    @possible_parents: Set[String]
 
     @indexed: Hash[String, String]
 
@@ -347,6 +347,8 @@ module Sigfactory
     @mailers: Array[Parameters::Method]
 
     @jobs: Array[Parameters::Method]
+
+    @alone: Set[[ String, Integer ]]
 
     @swaps: Hash[String, Swapped]
 
