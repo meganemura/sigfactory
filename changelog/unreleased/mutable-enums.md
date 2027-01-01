@@ -1,0 +1,1 @@
+- When code can mutate a string held by an enum, its reader and change history allow strings outside the declared labels. Assignments still check the labels.

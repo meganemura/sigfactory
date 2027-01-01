@@ -70,6 +70,7 @@ require_relative "rails/model_lists"
 require_relative "rails/projected_scopes"
 require_relative "rails/pending_associations"
 require_relative "rails/kept_records"
+require_relative "rails/mutable_enums"
 require_relative "refusals/kept_in_memory"
 require_relative "replaced_calls"
 require_relative "doubts/clear_exits"
@@ -2042,6 +2043,7 @@ module Sigfactory
       PendingAssociations.found(whole, facts.models, targets:, apart: itself).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
       targets.each { |member, path| found[Signatures::ASSOCIATION_TARGET + member] = path }
       PendingAssociations.emptied(whole, facts.models, apart: itself).each { |member, path| found[Signatures::ASSOCIATION_KEY + member] = path }
+      found.merge!(MutableEnums.found(whole, facts.models))
       KeptRecords.found(whole, facts.models).each { |member, path| found[Signatures::KEPT_RECORDS + member] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }

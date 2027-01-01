@@ -1,0 +1,25 @@
+# Generated from lib/sigfactory/rails/mutable_enums.rb with RBS::Inline
+
+module Sigfactory
+  # An enum checks a string on assignment but can keep that very string.
+  # Its reader and the pairs kept for dirty tracking can expose it again.
+  # Follow direct reads and local aliases in either direction within a method.
+  # A computed name or a value passed through another method can escape this walk.
+  module MutableEnums
+    KEY: String
+
+    WRITES: Array[Symbol]
+
+    # : (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
+
+    # : (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
+    def self.collect: (Array[Prism::Node], Array[String], String, Hash[String, String]) -> void
+
+    # : (Prism::Node?, String) -> bool
+    def self.key?: (Prism::Node?, String) -> bool
+
+    # : (Prism::Node?, Array[String], Set[Symbol]) -> bool
+    def self.exposes?: (Prism::Node?, Array[String], Set[Symbol]) -> bool
+  end
+end

@@ -13,6 +13,7 @@ require_relative "facts"
 require_relative "checker/rake_files"
 require_relative "rails/graphql_uses"
 require_relative "rails/grouped_scopes"
+require_relative "rails/mutable_enums"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "test_helper_self"
@@ -483,6 +484,12 @@ module Sigfactory
     # @rbs written: Hash[String, String]
     #: (Facts, Hash[String, String]) -> Facts
     def self.unsettled(facts, written)
+      if written.keys.any? { _1.start_with?(MutableEnums::KEY) }
+        facts = facts.with(models: facts.models.map do |model|
+          widen = ->(a) { a.type == ENUM_TYPE && a.reads && written.key?(MutableEnums::KEY + a.name) ? a.with(reads: "::String") : a } #: ^(Facts::Attribute) -> Facts::Attribute
+          model.with(attributes: model.attributes.map(&widen), virtual_attributes: model.virtual_attributes.map(&widen))
+        end)
+      end
       changed = written.keys.filter_map { _1.delete_prefix(CHANGED).split("#", 2) if _1.start_with?(CHANGED) }.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
       projected = projections(facts, written)
       edited = written.keys.filter_map { _1.delete_prefix(ASSOCIATION_WRITE) if _1.start_with?(ASSOCIATION_WRITE) }.to_set
