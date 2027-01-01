@@ -19,10 +19,17 @@ class BlockTypesTest < Minitest::Test
   end
 
   def test_the_receiver_of_a_nested_def_runs_with_the_outer_block
+    assert_empty found("def (yield 1).stamp; end")
     entries = found("def (yield 1).stamp(x = (yield 2, 3)); yield 3, 4; end\nyield 4")
     assert_equal [["each", [1, 1]], ["stamp", [2, 2]]], entries.map { |entry| [entry.name, entry.yields.map(&:size)] }
     assert_empty found("def (yield 1, 2).stamp; end\nyield 3")
     assert_empty found("def (out.call(1)).stamp; end\nyield 2", "(&out)")
+  end
+
+  def test_same_line_owners_include_defs_without_a_visible_yield
+    text = "class P; def walk; end; end; class Q; def self.walk; yield 1; end; end"
+    assert_equal [["Q", true]], B.read(text).first.map(&:target)
+    assert_equal [["P", false], ["Q", true]], B.read(text.sub("walk;", "walk; yield 2;")).first.map(&:target)
   end
 
   def test_a_block_that_other_code_may_get
@@ -53,7 +60,7 @@ class BlockTypesTest < Minitest::Test
   def types(yields, whole: true)
     names = yields.each_with_index.map { |places, index| places.each_index.map { "#{index}_#{_1}" } }
     given = yields.each_with_index.flat_map { |places, index| places.each_with_index.map { |types, place| ["#{index}_#{place}", [types].flatten] } }.to_h
-    B.types(B::Found.new(lines: 1..2, name: "each", yields: names, bound: {}), given) { whole }
+    B.types(B::Found.new(target: nil, lines: 1..2, name: "each", yields: names, bound: {}), given) { whole }
   end
 
   def test_the_type_of_each_place

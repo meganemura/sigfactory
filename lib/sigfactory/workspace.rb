@@ -8550,7 +8550,10 @@ module Sigfactory
       kept = ->(path, block) { !block.nil? && reached.fetch([path, *block], []).then { |all| all.any? && all.all? { |names| names.any? && names.all? { runs.include?(_1) } } } } #: ^(String, [Integer, String]?) -> bool
       left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
-        found = read.dig(row.path, 0)&.find { _1.lines.first == row.line && _1.name == row.name }
+        found = read.dig(row.path, 0)&.find do |entry|
+          entry.lines.first == row.line && entry.name == row.name &&
+            (!entry.target || entry.target == [key[0].delete_prefix("::"), row.singleton])
+        end
         next unless found && alone.include?(key) && !writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name, but: functions.include?(row.name) ? KERNEL : [])
 
         nothing = found.yields.all?(&:empty?)
