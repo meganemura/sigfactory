@@ -1,0 +1,58 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actioncable/channel_rejection: ActionCable::Channel::Base#reject",
+      "premises": [
+        {
+          "gem": "actioncable",
+          "path": "lib/action_cable/channel/base.rb",
+          "key": "ActionCable::Channel::Base#reject@0",
+          "bodies": [
+            "2770dd404f2751927c2da04afa9054d134a41a09f9aa3516e26318acdf37a017"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionCable::Channel::Base",
+          "name": "reject",
+          "gem": "actioncable",
+          "path": "lib/action_cable/channel/base.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionCable::Channel::Base#reject"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

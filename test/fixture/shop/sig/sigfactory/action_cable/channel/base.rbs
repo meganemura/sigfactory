@@ -38,7 +38,7 @@ class ::ActionCable::Channel::Base
   def perform_action: (untyped data) ?{ (untyped) -> untyped } -> untyped
   def periodic_timers=: (untyped) ?{ (untyped) -> untyped } -> untyped
   private def processable_action?: (untyped action) ?{ (untyped) -> untyped } -> untyped
-  private def reject: () ?{ (untyped) -> untyped } -> untyped
+  private def reject: () ?{ (untyped) -> untyped } -> true
   private def reject_subscription: () ?{ (untyped) -> untyped } -> untyped
   def rescue_handlers: () ?{ (untyped) -> untyped } -> untyped
   def rescue_handlers=: (untyped) ?{ (untyped) -> untyped } -> untyped
