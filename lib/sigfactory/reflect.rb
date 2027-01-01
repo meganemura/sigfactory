@@ -5856,8 +5856,12 @@ def self.check_scripts = @check_scripts
         ASSOCIATION_METHODS.each { names << format(_1, association.name) }
         names.merge(["#{association.name.to_s.singularize}_ids", "#{association.name.to_s.singularize}_ids="])
       end
-      made = Reflect.ask(klass, :send, :_enum_methods_module) if Reflect.ask(klass, :respond_to?, :_enum_methods_module, true)
-      names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s)) if made
+      # Each class with an enum has a module of its own, which a model below
+      # it inherits.
+      Reflect.ask(klass, :ancestors).each do |above|
+        made = Reflect.ask(above, :instance_variable_get, :@_enum_methods_module)
+        names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s)) if made
+      end
       names.sort.filter_map do |name|
         next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
 

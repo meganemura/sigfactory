@@ -640,6 +640,30 @@ class SignaturesTest < Minitest::Test
     refute_match(/^  def (torn|tap):/, unsaved)
   end
 
+  # Rails' predicate ends with `==` on a value that may be any object on a
+  # new record, so it has what every value gives there, and no type where
+  # that is not known or another method answers the name.
+  def test_a_module_below_the_enum_does_not_erase_a_new_records_predicate
+    method = Sigfactory::Facts::Method.new(name: "paid?", singleton: false, visibility: "public", parameters: [], attribute_writer: false)
+    namespaces = Shop.facts.namespaces.map { |row| row.name == "Order::Printable" ? row.with(defined_methods: row.defined_methods + [method]) : row }
+    facts = Shop.facts.with(namespaces:)
+    result = Sigfactory::Results::Decision.new(owner: "::Order::Printable", name: "paid?", singleton: false, type: "::Integer", reason: nil, pure: false)
+    unsaved = lambda do |rows, answers|
+      decisions = Sigfactory::Results::NONE.with(methods: [result], untyped_answers: answers)
+      text = Sigfactory::Signatures.of(rows, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+      text[/^interface ::Order::_Unsaved\n.*?^end\n/m][/def paid\?: .*$/]
+    end
+    untyped = /-> untyped\z/
+    assert_equal "def paid?: () -> bool?", unsaved.call(facts, { "==" => "bool?" })
+    assert_match untyped, unsaved.call(facts, {})
+
+    change = ->(**fields) { facts.with(models: facts.models.map { |model| model.name == "Order" ? model.with(**fields.transform_values { _1.call(model) }) : model }) }
+    replaced = change.call(replaced: ->(model) { model.replaced.merge("paid?" => "Order::Printable") })
+    assert_match untyped, unsaved.call(replaced, { "==" => "bool?" })
+    bare = change.call(enums: ->(model) { model.enums.map { _1.with(instance_methods: false) } })
+    assert_match untyped, unsaved.call(bare, { "==" => "bool?" })
+  end
+
   # The checker reads a def's body as the code of a saved record, so its
   # type holds for one. A record from `new` answers the same def with
   # whatever a nil id gives, any number of calls away. The writer of a def
