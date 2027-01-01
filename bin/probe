@@ -570,15 +570,39 @@ module ProbeTool
       end.fetch(type)
     end
 
-    def accumulate(results, item, position, reads = nil)
+    def accumulate(results, item, position, reads = nil, slot = nil)
       return if results.empty?
       types = results.keys.map { |type| type.args.fetch(position) }
-      answers = @wrapped_answers || evaluate(types, item, reads)
+      answers = slot || @wrapped_answers || evaluate(types, item, reads)
       results.each_key do |type|
         answer = answers.fetch(type.args.fetch(position))
         results[type] = answer if answer == false || results[type] == true
       end
       nil
+    end
+
+    # A tuple and Array (or a record and Hash) can demand different
+    # types from one slot. Inspect the item once for all those demands.
+    def slot_answers(container, key, item, reads)
+      return @wrapped_answers if @wrapped_answers
+      array = Array === container
+      fields = @peers.filter_map do |peer|
+        if array && RBS::Types::Tuple === peer
+          peer.types[key]
+        elsif !array && RBS::Types::Record === peer
+          peer.fields[key] || peer.optional_fields[key]
+        end
+      end
+      return if fields.empty?
+
+      name = array ? "Array" : "Hash"
+      @peers.each do |peer|
+        next unless RBS::Types::ClassInstance === peer && peer.name.to_s.delete_prefix("::") == name
+        field = peer.args[array ? 0 : 1]
+        fields << field if field
+      end
+      cache = observe(container, [:slot, key]) { {}.compare_by_identity }
+      cache.fetch(item) { cache[item] = evaluate(fields, item, reads) }
     end
 
     def incomplete_results(results)
@@ -607,9 +631,8 @@ module ProbeTool
 
         match_all(type.types.each_index.to_a) do |i|
           answers = observe(value, [:tuple, i]) do
-            variants = @peers.grep(RBS::Types::Tuple).select { |peer| peer.types.size == type.types.size }
             reads = (@reads[value] ||= {})[[:tuple, i]] ||= {}.compare_by_identity
-            @wrapped_answers || evaluate(variants.map { |peer| peer.types[i] }, lookup(value, i), reads)
+            slot_answers(value, i, lookup(value, i), reads)
           end
           answers.fetch(type.types[i])
         end
@@ -620,9 +643,8 @@ module ProbeTool
           next true if type.optional_fields.key?(key) && !lookup(value, key, :key?)
 
           answers = observe(value, [:record, key]) do
-            variants = @peers.grep(RBS::Types::Record).filter_map { |peer| peer.fields[key] || peer.optional_fields[key] }
             reads = (@reads[value] ||= {})[[:record, key]] ||= {}.compare_by_identity
-            evaluate(variants, lookup(value, key), reads)
+            slot_answers(value, key, lookup(value, key), reads)
           end
           answers.fetch(field)
         end
@@ -674,7 +696,10 @@ module ProbeTool
                   read = views.call
                   proc do |key|
                     occurrence = read.call(key, 0)
-                    read.call(occurrence.fetch(:lookup) { occurrence[:lookup] = value[key] }, 1)
+                    item = occurrence.fetch(:lookup) do
+                      occurrence[:lookup] = occurrence[:first] ? lookup(value, key) : value[key]
+                    end
+                    read.call(item, 1, key, occurrence[:first])
                   end
                 end
                 keys = observe(value, :keys, @reads) { value.keys }
@@ -689,7 +714,7 @@ module ProbeTool
                 read = views.call(true)
                 Hash.instance_method(:each).bind_call(value) do |key, item|
                   read.call(key, 0)
-                  read.call(item, 1)
+                  read.call(item, 1, key)
                 end
                 incomplete_results(results) if partial
               end
@@ -713,14 +738,18 @@ module ProbeTool
       consumed = Array.new(2) { {}.compare_by_identity }
       lambda do |storage = false|
         counts = Array.new(2) { {}.compare_by_identity }
-        lambda do |item, position = 0|
+        index = -1
+        lambda do |item, position = 0, key = nil, first = true|
+          key = (index += 1) if Array === value
           count = counts[position][item] = counts[position].fetch(item, 0) + 1
           next if storage && count <= consumed[position].fetch(item, 0)
           consumed[position][item] = count if count > consumed[position].fetch(item, 0)
           entries = slots[position][item] ||= []
           occurrence = entries[count - 1] ||= {}
           children = occurrence[:children] ||= {}.compare_by_identity
-          accumulate(results, item, position, children)
+          occurrence[:first] = count == 1
+          slot = slot_answers(value, key, item, children) if first && (Array === value || (position == 1 && Symbol === key))
+          accumulate(results, item, position, children, slot)
           occurrence
         end
       end

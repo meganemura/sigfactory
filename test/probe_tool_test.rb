@@ -118,6 +118,16 @@ class ProbeToolTest < Minitest::Test
       assert_equal "ok", literal("Box#get", outer_stream, single.sub("y << 1", "y << :ok") + "[e].each")
       assert_equal "HOLE", literal("Box#get", outer_stream, single.sub("y << 1", "y << 'bad'") + "[e].each")
     end
+    queue = "q=[1]; e=Enumerator.new { |y| y << (q.shift || raise) }; "
+    [
+      ["::Array[::Integer]", "[#{enum}]", "::Array[#{symbol_stream}]", "[e]"],
+      ["::Hash[::Symbol, ::Integer]", "{ x: #{enum} }", "::Hash[::Symbol, #{symbol_stream}]", "{x:e}"]
+    ].each do |bad, good, extra, expression|
+      [ [bad, good, extra], [good, extra, bad] ].each do |parts|
+        assert_equal "ok", literal("Box#get", parts.join(" | "), queue + expression)
+        assert_equal "HOLE", literal("Box#get", parts.join(" | "), queue.sub("[1]", "['bad',1]") + expression)
+      end
+    end
     delegates = "r=[[e]]; def r.each(&b) = super; def r.[](i) = super; r"
     assert_equal "ok", literal("Box#get", "::Array[::Array[#{enum}]]", single + delegates)
     keys_view = "def h.keys = super.tap { |r| def r.each(&b) = super }; h"
