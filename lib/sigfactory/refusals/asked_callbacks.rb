@@ -40,6 +40,9 @@ module Sigfactory
     # What runs behind the insert of a row alone, and what the insert fills.
     INSERTED = %i[after_create after_create_commit].freeze #: Array[Symbol]
     TIMES = %w[created_at created_on updated_at updated_on].freeze #: Array[String]
+    # The writes of many rows that take `record_timestamps:` for that call
+    # alone, and run no callback.
+    BULK = %i[insert insert! insert_all insert_all! upsert upsert_all].freeze #: Array[Symbol]
     # The superclasses that say of a class that it has no callback of another.
     TOP = %w[ApplicationRecord ActiveRecord::Base].freeze #: Array[String]
     # The class that another one stands below, as the text writes it.
@@ -133,11 +136,34 @@ module Sigfactory
       # A class below another model may run that one's methods.
       apart = texts.flat_map { |text| text.scan(BELOW).map { |name,| name.to_s.split("::").last.to_s } }
       texts.each do |text|
+        bulk = text.include?("record_timestamps:") ? bulk_options(Trees.parse(text).value) : [] #: Array[Integer]
         text.scan(/([\w:]*)(?:\.|&\.)?\s*\brecord_timestamps\b/) do |before,|
+          next if bulk.include?((Regexp.last_match || raise).byteoffset(0).last)
+
           name = before.to_s.split("::").last.to_s
           return nil unless before.to_s.match?(/\A(?:::)?[A-Z][\w:]*\z/) && apart.include?(name) && name != "ApplicationRecord"
 
           found << name
+        end
+      end
+      found
+    end
+
+    # Where the word `record_timestamps` ends as an option of a write of many
+    # rows, unless the app has a method of that write's name.
+    # @rbs program: Prism::Node
+    #: (Prism::Node) -> Array[Integer]
+    def bulk_options(program)
+      found = [] #: Array[Integer]
+      within(program) do |node, _|
+        next unless node.is_a?(Prism::CallNode) && BULK.include?(node.name) && !@defines.call(node.name.to_s)
+
+        options = node.arguments&.arguments&.last
+        next unless options.is_a?(Prism::KeywordHashNode)
+
+        options.elements.each do |pair|
+          key = pair.key if pair.is_a?(Prism::AssocNode)
+          found << key.location.start_offset + "record_timestamps".bytesize if key.is_a?(Prism::SymbolNode) && key.unescaped == "record_timestamps"
         end
       end
       found
