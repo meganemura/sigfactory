@@ -25,6 +25,33 @@ def self.row(name, first, params = "")
 end
 
 CASES = [
+  *%w[Box Tin].map do |owner|
+    source = <<~RUBY
+      class Box; def offer; yield self; end; end; class Tin; def offer; yield self; end; end
+      class Tin
+        def to_ary = [1, 2]
+      end
+      class Reader
+        def read
+          #{owner}.new.offer { |item, other| return item }
+          nil
+        end
+      end
+    RUBY
+    ["conversion #{owner}", source, "Reader.new.read", "::Reader#read"]
+  end,
+  *%w[Box Tin].map do |owner|
+    source = <<~RUBY
+      class Box; def offer; yield self; end; end; class Tin; def offer; yield self; end; end
+      class Reader
+        def read
+          #{owner}.new.offer { |item| return item }
+          nil
+        end
+      end
+    RUBY
+    ["same line #{owner}", source, "Reader.new.read", "::Reader#read"]
+  end,
   row("ordinary yield", "yield Tag.new"),
   row("receiver", "def (yield Tag.new).stamp; end"),
   row("endless definition", "def (yield(Tag.new)).stamp = 1"),

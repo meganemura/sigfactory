@@ -32,6 +32,15 @@ class BlockTypesTest < Minitest::Test
     assert_empty B.read(text.sub("walk;", "walk; yield 2;")).first
   end
 
+  def test_same_line_direct_self_keeps_its_own_owner
+    text = "class Box; def offer; yield self; end; end; class Tin; def offer; yield self; end; end"
+    assert_equal [["Box", false], ["Tin", false]], B.read(text).first.map(&:target)
+    assert_empty B.read(text.sub("Tin", "Box")).first
+    assert_empty B.read(text + "; class Box; def offer; 0; end; end").first
+    assert_empty B.read(text.sub("yield self", "yield 1")).first
+    assert_empty B.read(text.sub("yield self", "other.instance_exec { yield self }")).first
+  end
+
   def test_a_block_that_other_code_may_get
     [
       "yield\nyield 1", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",

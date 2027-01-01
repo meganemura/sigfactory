@@ -63,6 +63,7 @@ module Sigfactory
       return [[], text] unless parsed.success?
 
       found = [] #: Array[Found]
+      direct = Set.new #: Set[Found]
       edits = [] #: Array[[Integer, String]]
       # Two owners can define the same name on one line. Count even
       # defs without a usable yield, so a neighbor cannot supply theirs.
@@ -106,12 +107,25 @@ module Sigfactory
             name
           end
         end
-        found << Found.new(target: target, lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound)
+        entry = Found.new(target: target, lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound)
+        found << entry
+        body = node.body
+        if target && !target.last && body.is_a?(Prism::StatementsNode) && body.body.one? && body.body.first.equal?(yields.first) && yields.one?
+          args = yields.first.arguments
+          direct << entry if args && args.arguments.one? && args.arguments.first.is_a?(Prism::SelfNode)
+        end
       end
-      # Local writes are matched by path and name, but the rest of the
-      # checker identifies a method by its line and name. Do not pick
-      # between two yield lists at the same location.
-      unique = found.group_by { [_1.lines.first, _1.name] }.values.filter_map { _1.first if _1.one? }
+      # Only keep a same-line group when each distinct owner gives
+      # exactly its own self. Each keeps its own local and to_ary check.
+      unique = found.group_by { [_1.lines.first, _1.name] }.values.flat_map do |group|
+        next group if group.one?
+        first = group.fetch(0)
+        next [] unless group.size == counts[[first.lines.first, first.name.to_sym]]
+        next [] unless group.map(&:target).uniq.size == group.size
+        next [] unless group.all? { direct.include?(_1) }
+
+        group
+      end
       [unique.sort_by { _1.lines.first }, written(text, edits)]
     end
 
