@@ -160,6 +160,20 @@ class GroupedScopesTest < Minitest::Test
     end
   end
 
+  def test_a_hash_conversion_only_groups_a_relation_that_receives_the_options
+    %w[deep_dup clone to_h to_hash itself stringify_keys].each do |name|
+      start = "def report; h = {}.#{name}; h.merge!(group: :status); "
+      assert_nil runs(start + "Order.all.count; end"), name
+      assert runs(start + "r.merge!(h); end"), name
+    end
+    start = "def report; h = {}; "
+    assert runs(start + "h.to_h.merge!(group: :status); r.merge!(h); end")
+    assert runs(start + "x = h.to_h; x.merge!(group: :status); r.merge!(h); end")
+    assert_nil runs(start + "x = h.deep_dup; x.merge!(group: :status); r.merge!(h); end")
+    assert runs('def report; h = {group: []}; h.clone[:group] << :status; r.merge!(h); end')
+    assert_nil runs('def report; h = {group: []}; h.deep_dup[:group] << :status; r.merge!(h); end')
+  end
+
   def test_a_shallow_copy_shares_the_group_array
     source = "def rows(r); h = {group: []}; x = h.dup; x[:group] << :status; r.merge!(h); end"
     assert runs(source)

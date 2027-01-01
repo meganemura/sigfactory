@@ -41,6 +41,24 @@ module Sigfactory
 
     PICKS = %i[first last take sample fetch [] at shift pop dig].freeze #: Array[Symbol]
 
+    HASH_METHODS = %i[compact freeze dup clone deep_dup with_indifferent_access symbolize_keys
+                      deep_symbolize_keys stringify_keys deep_stringify_keys to_h to_hash itself].freeze #: Array[Symbol]
+
+    # Hash#to_h can hand back the same object. Updating the result can
+    # therefore change options handed to a relation under the old name.
+    #: (Prism::Node?) -> Prism::Node?
+    def self.original_hash(node)
+      current = node
+      loop do
+        call = current
+        break unless call.is_a?(Prism::CallNode) && %i[to_h to_hash itself].include?(call.name)
+        break if call.arguments || call.block
+
+        current = call.receiver
+      end
+      current
+    end
+
     # Hash#dup shares its values. Appending to a group array through
     # either hash can make a formerly empty group effective.
     #: (Symbol, Array[Prism::Node]) -> bool
@@ -123,7 +141,7 @@ module Sigfactory
         return false if read.name == :dig && !args.one?
 
         key = args.first
-        hash = source
+        hash = original_hash(source)
       end
       return false unless group_key?(key)
 
@@ -140,7 +158,7 @@ module Sigfactory
       end
 
       copy = source_of(hash, nodes)
-      return false unless copy.is_a?(Prism::CallNode) && copy.name == :dup
+      return false unless copy.is_a?(Prism::CallNode) && %i[dup clone compact symbolize_keys stringify_keys].include?(copy.name)
 
       original = copy.receiver
       original.is_a?(Prism::LocalVariableReadNode) && original.name == local
@@ -156,7 +174,7 @@ module Sigfactory
         nodes.each do |node|
           next unless node.is_a?(Prism::LocalVariableWriteNode)
 
-          source = node.value
+          source = original_hash(node.value)
           next unless source.is_a?(Prism::LocalVariableReadNode)
           next unless aliases.include?(node.name) || aliases.include?(source.name)
 
@@ -202,7 +220,7 @@ module Sigfactory
           when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::InstanceVariableOrWriteNode
             write.name == node.name && picked?(write.value, nodes, names, methods, list, seen | [node.name])
           when Prism::CallNode
-            receiver = write.receiver
+            receiver = original_hash(write.receiver)
             next false unless !list && receiver.is_a?(Prism::LocalVariableReadNode) && aliases.include?(receiver.name)
 
             args = write.arguments&.arguments || []
@@ -271,7 +289,9 @@ module Sigfactory
           end
           picked?(node.receiver, nodes, names, methods, false, seen) ||
             args.any? { picked?(_1, nodes, names, methods, false, seen) }
-        elsif !list && %i[compact freeze dup with_indifferent_access symbolize_keys deep_symbolize_keys].include?(node.name)
+        elsif !list && HASH_METHODS.include?(node.name)
+          return false if %i[to_h to_hash].include?(node.name) && !hash_options?(node.receiver, nodes)
+
           picked?(node.receiver, nodes, names, methods, false, seen)
         elsif !list && PICKS.include?(node.name)
           picked?(node.receiver, nodes, names, methods, true, seen)
@@ -344,7 +364,7 @@ module Sigfactory
           source = source_of(current, nodes, hashes: true)
           next
         end
-        break unless current.is_a?(Prism::CallNode) && %i[dup merge merge! update replace compact freeze with_indifferent_access symbolize_keys deep_symbolize_keys].include?(current.name)
+        break unless current.is_a?(Prism::CallNode) && (HASH_METHODS.include?(current.name) || %i[merge merge! update replace].include?(current.name))
 
         return false if current.block || !seen.add?(current)
 

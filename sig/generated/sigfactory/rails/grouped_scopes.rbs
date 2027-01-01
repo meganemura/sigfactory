@@ -36,6 +36,13 @@ module Sigfactory
 
     PICKS: Array[Symbol]
 
+    HASH_METHODS: Array[Symbol]
+
+    # Hash#to_h can hand back the same object. Updating the result can
+    # therefore change options handed to a relation under the old name.
+    # : (Prism::Node?) -> Prism::Node?
+    def self.original_hash: (Prism::Node?) -> Prism::Node?
+
     # Hash#dup shares its values. Appending to a group array through
     # either hash can make a formerly empty group effective.
     # : (Symbol, Array[Prism::Node]) -> bool
