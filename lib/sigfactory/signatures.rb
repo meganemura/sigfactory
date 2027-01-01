@@ -1300,7 +1300,15 @@ module Sigfactory
       first, *rest = chains
       return nil if first.nil? || rest.empty?
 
-      first.find { |name| rest.all? { _1.include?(name) } && (declared.declared?(name) || outside.key?(name)) && !%w[Object BasicObject].include?(name) }
+      # RBS follows a self type as an ancestor. When a parent and a
+      # child both mix in the module, the parent would lead back to it.
+      holders = chains.map(&:first)
+      first.find do |name|
+        next false if holders.include?(name) || %w[Object BasicObject].include?(name)
+        next false unless rest.all? { _1.include?(name) } && (declared.declared?(name) || outside.key?(name))
+
+        !declared.mixes?([name], :include, read.name) && !declared.mixes?([name], :prepend, read.name)
+      end
     end
 
     # The class and its superclasses, nearest first, as far as the classes
