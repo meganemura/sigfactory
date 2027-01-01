@@ -40,6 +40,14 @@ class TestedViewsTest < Minitest::Test
     end
   end
 
+  def test_a_writer_in_the_helper_also_changes_the_view_on_the_test
+    ["attr_writer %s[view]", "attr_accessor *%i[view]", "attr :controller, true", "attr_writer name", "send(:attr_writer, name)",
+     "attr_writer 'vi' + 'ew'", "alias store view=", "attr_writer *names", "attr_accessor *NAMES"].each do |writer|
+      assert_empty direct("seed; view.label", "module ShelfHelper; #{writer}; end"), writer
+    end
+    assert_equal({ "ShelfHelperTest" => "label" }, direct("view.label", "class Book; NAMES = %i[id title]; attr_accessor *NAMES; end"))
+  end
+
   def test_a_direct_test_can_lose_the_reader_or_its_controller
     ["class ShelfHelperTest; end", "class Another < ShelfHelperTest; end", "def view = nil",
      "ActionView::TestCase.prepend(Custom)", "def setup_with_controller = nil", "@controller = fake",

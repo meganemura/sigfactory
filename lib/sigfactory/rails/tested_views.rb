@@ -99,17 +99,40 @@ module Sigfactory
     #: (String) -> bool
     def self.reflective_write?(text)
       # A method taken from a constant can be bound to the test later.
-      return false unless text.match?(/send|method|bind/)
+      return false unless text.match?(/send|method|bind|attr|view|controller|alias/)
 
-      Trees.nodes(Trees.of(text).value).any? do |node|
+      tree = Trees.of(text).value
+      lists = Redefined.attribute_lists(tree)
+
+      Trees.nodes(tree).any? do |node|
+        # Attribute writers change the same memo without spelling an
+        # instance variable. A name can also come through a splat or alias.
+        if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+          next true if %w[view view= controller=].include?(node.unescaped)
+        end
         next false unless node.is_a?(Prism::CallNode)
+        next true if %i[view= controller=].include?(node.name)
+        if Redefined::ATTRIBUTES.include?(node.name)
+          args = node.arguments&.arguments || []
+          next args.any? do |arg|
+            parts = arg.is_a?(Prism::SplatNode) ? lists[arg]&.elements : [arg]
+            next true unless parts
+
+            parts.any? do |part|
+              case part
+              when Prism::SymbolNode, Prism::StringNode then %w[view controller].include?(part.unescaped)
+              else true
+              end
+            end
+          end
+        end
         next true if %i[binding instance_method public_instance_method bind_call unbind].include?(node.name)
         next true if node.name == :bind && node.receiver
         next false unless %i[send __send__ public_send method public_method singleton_method].include?(node.name)
 
         first = node.arguments&.arguments&.first
         if first.is_a?(Prism::SymbolNode)
-          OPENS.include?(first.unescaped.to_sym)
+          OPENS.include?(first.unescaped.to_sym) || Redefined::ATTRIBUTES.include?(first.unescaped.to_sym)
         else
           # A computed writer takes the name and the value. Reading
           # a bound method needs neither until the later call.
