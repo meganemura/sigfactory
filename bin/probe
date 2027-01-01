@@ -643,21 +643,28 @@ module ProbeTool
           when "Hash"
             if Hash === value
               return collection(type, value) do |results|
-                checked = {}.compare_by_identity
+                stored = {}.compare_by_identity
                 Hash.instance_method(:each).bind_call(value) do |key, item|
-                  checked[key] = item
+                  stored[key] = item
                   accumulate(results, key, 0)
                   accumulate(results, item, 1)
                 end
+                # A custom lookup can mutate and return the very same
+                # object. Check every occurrence in the public sequence.
+                ordinary = !custom_method?(value, Hash, :keys) && !custom_method?(value, Hash, :[])
                 check_key = lambda do |key|
-                  item = lookup(value, key)
-                  next if checked.key?(key) && checked[key].equal?(item)
-                  checked[key] = item
-                  accumulate(results, key, 0)
-                  accumulate(results, item, 1)
+                  if ordinary && stored.key?(key)
+                    item = value[key]
+                    accumulate(results, item, 1) unless stored[key].equal?(item)
+                  else
+                    accumulate(results, key, 0)
+                    accumulate(results, value[key], 1)
+                  end
                 end
                 keys = value.keys
-                Array.instance_method(:each).bind_call(keys, &check_key) if Array === keys
+                if Array === keys
+                  Array.instance_method(:each).bind_call(keys, &check_key)
+                end
                 keys.each(&check_key) if !(Array === keys) || custom_method?(keys, Array, :each)
                 incomplete_results(results) if indexed_view(keys, &check_key)
               end

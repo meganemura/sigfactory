@@ -108,6 +108,16 @@ class ProbeToolTest < Minitest::Test
     raised = "[Enumerator.new { raise 'unused' }]"
     assert_equal "ok", literal("Box#get", "::Array[::Object] | ::Array[#{enum}]", raised)
     assert_equal "ok", literal("Box#get", "::Array[#{enum}] | ::Array[::Object]", raised)
+    arrays = "::Hash[::Symbol, ::Array[::Integer]]"
+    replaced = "h = {x: [1]}; def h.[](k); super.replace([:bad]); end; h"
+    assert_equal "HOLE", literal("Box#get", arrays, replaced)
+    assert_equal "ok", literal("Box#get", arrays, replaced.sub(":bad", "1"))
+    assert_equal "HOLE", literal("Box#get", arrays, "h = {x: [1]}; def h.keys; values.first.replace([:bad]); super; end; h")
+    mutable_key = "h = {[1] => 1}.compare_by_identity; def h.keys; super.first.replace([:bad]); super; end; h"
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Array[::Integer], ::Integer]", mutable_key)
+    twice = "q = [1, :bad]; h = Hash.new { q.shift }; def h.keys = [:x, :x]; h"
+    assert_equal "HOLE", literal("Box#get", "::Hash[::Symbol, ::Integer]", twice)
+    assert_equal "ok", literal("Box#get", "::Hash[::Symbol, ::Integer]", twice.sub(":bad", "2"))
     lazy_hash = "Class.new(Hash){ def keys = super.lazy }.new"
     integers = "::Hash[::Symbol, ::Integer]"
     assert_equal "ok", literal("Box#get", integers, lazy_hash)
