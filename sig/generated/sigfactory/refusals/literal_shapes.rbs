@@ -109,6 +109,8 @@ module Sigfactory
 
     @newer: Array[Array[Edit]]
 
+    @replaced: ^(String) -> bool
+
     @defines: ^(String) -> bool
 
     @edits: Array[Edit]
@@ -116,6 +118,20 @@ module Sigfactory
     @program: Prism::Node
 
     @text: String
+
+    # What gives the methods of OWN, and the classes below that hold them too.
+    OWNERS: Array[String]
+
+    # Whether the definition may stand in front of a method of OWN on an object
+    # that the checker takes for Ruby's own: a def on one object
+    # (`def text.unpack1`), one in a class of Ruby's, in a class below one, or
+    # in a module, which code may mix into any object. A def of another class
+    # is found by the checker itself. above gives the class above a class of
+    # the project, "" where it has none, and nil for a name that is no class.
+    # @rbs definition: Redefined::Definition
+    # @rbs above: Hash[String, String?]
+    # : (Redefined::Definition, Hash[String, String?]) -> bool
+    def self.in_front?: (Redefined::Definition, Hash[String, String?]) -> bool
 
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
@@ -136,8 +152,9 @@ module Sigfactory
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
     # @rbs once: ^(String) -> bool -- whether the project defines a method of a name in one place
-    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
-    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool) -> void
+    # @rbs replaced: ^(String) -> bool -- whether an object of Ruby's own may answer the name with a method of the project
+    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?replaced: ^(String) -> bool) -> void
+    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?newer: Array[Array[FilteredLists::place]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?, ?once: ^(String) -> bool, ?replaced: ^(String) -> bool) -> void
 
     # The same without the places of one or more of the newer kinds, none
     # where the text has no such place. A place may bring a refusal of its own

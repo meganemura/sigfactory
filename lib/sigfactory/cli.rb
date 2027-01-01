@@ -824,7 +824,7 @@ module Sigfactory
       read |= Dir.glob("**/*.rbs", base: @workspace.root).select { project.reads?(_1) }
       paths.flat_map do |path|
         named = File.expand_path(path) == File.expand_path(@workspace.root) ? "" : @workspace.relative(path).delete_suffix("/")
-        found = named.empty? ? read : read.select { _1 == named || _1.delete_suffix(".rb") == named || _1.start_with?("#{named}/") }
+        found = standing.empty? ? read : read.select { _1 == standing || _1.delete_suffix(".rb") == standing || _1.start_with?("#{standing}/") }
         @err.puts "sigfactory: #{path}: the check reads no file here" if found.empty?
         found.empty? ? [named] : found
       end.uniq
@@ -2858,10 +2858,16 @@ module Sigfactory
       taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
       asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
       once = ->(name) { definitions.one? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
+      standing = definitions.select { |one| LiteralShapes::OWN.each_key.any? { ClosedWorld.gives?(one, _1.to_s) } }
+      # A plain project has its classes in the outlines alone.
+      parents = standing.empty? ? {} : outlines(project, facts).select { _1.kind == "class" }.to_h { [_1.name.delete_prefix("::"), _1.superclass&.path] } #: Hash[String, String?]
+      parents.merge!(facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name.delete_prefix("::"), _1.superclass] }) unless standing.empty?
+      in_front = standing.select { LiteralShapes.in_front?(_1, parents) }
+      replaced = ->(name) { in_front.any? { ClosedWorld.gives?(_1, name) } } #: ^(String) -> bool
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), newer: [PipePids::CALLED.match?(text) ? PipePids.edits(Trees.parse(text).value) : []], defines:, rewriting:, once:, replaced:)]
       end
     end
 
