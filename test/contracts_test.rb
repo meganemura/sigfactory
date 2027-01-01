@@ -381,6 +381,8 @@ class ContractsTest < Minitest::Test
       activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
       activemodel/error_messages: ActiveModel::Errors#full_messages
       activemodel/model_errors: ActiveModel::Validations#errors
+      activemodel/validity: ActiveModel::Validations#valid?
+      activemodel/validity: ActiveRecord::Validations#valid?
       activerecord/record_states: ActiveRecord::AutosaveAssociation#marked_for_destruction?
       activerecord/record_states: ActiveRecord::Core#readonly?
       activerecord/record_states: ActiveRecord::Persistence#destroyed?

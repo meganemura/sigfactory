@@ -1,0 +1,73 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionview/record_ids: ActionView::RecordIdentifier#dom_id",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/record_identifier.rb",
+          "key": "ActionView::RecordIdentifier#dom_id@0",
+          "bodies": [
+            "07d196334c4765180f71ebd9f18531862d46930e932e6a2020b568d97a04faa7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/record_identifier.rb",
+          "key": "ActionView::RecordIdentifier#dom_class@0",
+          "bodies": [
+            "14ebdcc58788112f6f323ed11b2882c3e010fd4918bd15804a1dcfb4b309de9f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionView::RecordIdentifier",
+          "name": "dom_id",
+          "gem": "actionview",
+          "path": "lib/action_view/record_identifier.rb",
+          "shape": "(untyped record_or_class, ?untyped prefix)",
+          "type": "(untyped record_or_class, ?untyped prefix) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionView::RecordIdentifier#dom_id",
+            "ActionView::RecordIdentifier#dom_class"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::RecordIdentifier#dom_class"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "it holds the text \"new\" of Action View, which is neither nil nor false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

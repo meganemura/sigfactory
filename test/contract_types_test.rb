@@ -621,6 +621,7 @@ class ContractTypesTest < Minitest::Test
       ::ActiveJob::Core::ClassMethods#set
       ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
+      ::ActiveModel::Validations#valid?
       ::ActiveRecord::AutosaveAssociation#marked_for_destruction?
       ::ActiveRecord::Core#readonly?
       ::ActiveRecord::Persistence#destroyed?
@@ -630,6 +631,7 @@ class ContractTypesTest < Minitest::Test
       ::ActiveRecord::Persistence#previously_persisted?
       ::ActiveRecord::SignedId#signed_id
       ::ActiveRecord::TokenFor#generate_token_for
+      ::ActiveRecord::Validations#valid?
       ::ActiveSupport::CachingKeyGenerator#generate_key
       ::ActiveSupport::Digest.hexdigest
       ::ActiveSupport::Duration#%

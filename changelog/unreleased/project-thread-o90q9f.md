@@ -1,0 +1,1 @@
+- `dom_id` gives a `String`, `uncached` and `cache` on a model class give what their block gives, `valid?` gives `bool?`, and `invalid?` gives `bool`. `valid?` holds nil because an `around_validation` callback that never yields leaves nothing to give.

@@ -1,0 +1,290 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activemodel/validity: ActiveModel::Validations#invalid?",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#invalid?@0",
+          "bodies": [
+            "a659971612e695f0c031e410679fd3289756c4d8d5c6becb339ea773511bb97b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Validations",
+          "name": "invalid?",
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "shape": "(?untyped context)",
+          "type": "(?untyped context) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Validations#invalid?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "ActiveModel::Errors#empty? is the one that Active Model hands to its Array, and no gem answers run_callbacks or _run_validation_callbacks on a model with a body of its own",
+        "no value that a valid? gives answers ! with anything but true or false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activemodel/validity: ActiveModel::Validations#valid?",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#valid?@0",
+          "bodies": [
+            "9048af30521f7fb87615e6e9fcc99330479e1ae10eb89436faac8f9430004f39",
+            "b7a6b11a9f65a5f5d1c99bbf1be8d8a0c191f6ca5b1d9406ce7891f2ba29b983"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#run_validations!@0",
+          "bodies": [
+            "e6c6e1ff346b70c0f1751addcb5e1d8f5458dbd129b2a425fe3a01537c35aa8e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations/callbacks.rb",
+          "key": "ActiveModel::Validations::Callbacks#run_validations!@0",
+          "bodies": [
+            "9daa17f27335d85fe7df02663972ad6798a1ce65f46c150fa732b561d4e4c7aa"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#errors@0",
+          "bodies": [
+            "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/callbacks.rb",
+          "key": "ActiveSupport::Callbacks#run_callbacks@0",
+          "bodies": [
+            "faf7b825cf8bbd76abdcefc170b1dca1abe30f2507965da0ae240d22b60cd12d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Validations",
+          "name": "valid?",
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "shape": "(?untyped context)",
+          "type": "(?untyped context) -> bool?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Validations#valid?",
+            "ActiveModel::Validations#run_validations!",
+            "ActiveModel::Validations::Callbacks#run_validations!",
+            "ActiveModel::Validations#errors",
+            "ActiveSupport::Callbacks#run_callbacks"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Validations#run_validations!",
+            "ActiveModel::Validations::Callbacks#run_validations!",
+            "ActiveModel::Validations#errors"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_validation_callbacks",
+            "run_callbacks"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "ActiveModel::Errors#empty? is the one that Active Model hands to its Array, and no gem answers run_callbacks or _run_validation_callbacks on a model with a body of its own",
+        "no value that a valid? gives answers ! with anything but true or false",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activemodel/validity: ActiveRecord::Validations#valid?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/validations.rb",
+          "key": "ActiveRecord::Validations#valid?@0",
+          "bodies": [
+            "be1ac9a9e9bada7ad8b5591100dd3e7fcbc9e880ac70c8fb40a9652745c8f58b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#valid?@0",
+          "bodies": [
+            "9048af30521f7fb87615e6e9fcc99330479e1ae10eb89436faac8f9430004f39",
+            "b7a6b11a9f65a5f5d1c99bbf1be8d8a0c191f6ca5b1d9406ce7891f2ba29b983"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#run_validations!@0",
+          "bodies": [
+            "e6c6e1ff346b70c0f1751addcb5e1d8f5458dbd129b2a425fe3a01537c35aa8e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations/callbacks.rb",
+          "key": "ActiveModel::Validations::Callbacks#run_validations!@0",
+          "bodies": [
+            "9daa17f27335d85fe7df02663972ad6798a1ce65f46c150fa732b561d4e4c7aa"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/validations.rb",
+          "key": "ActiveModel::Validations#errors@0",
+          "bodies": [
+            "74df1d8b7295c982589fb6e281a1f6de1d14295d3913e474ca5f1a473baae3f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/callbacks.rb",
+          "key": "ActiveSupport::Callbacks#run_callbacks@0",
+          "bodies": [
+            "faf7b825cf8bbd76abdcefc170b1dca1abe30f2507965da0ae240d22b60cd12d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Validations",
+          "name": "valid?",
+          "gem": "activerecord",
+          "path": "lib/active_record/validations.rb",
+          "shape": "(?untyped context)",
+          "type": "(?untyped context) -> bool?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Validations#valid?",
+            "ActiveModel::Validations#valid?",
+            "ActiveModel::Validations#run_validations!",
+            "ActiveModel::Validations::Callbacks#run_validations!",
+            "ActiveModel::Validations#errors",
+            "ActiveSupport::Callbacks#run_callbacks"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Validations#run_validations!",
+            "ActiveModel::Validations::Callbacks#run_validations!",
+            "ActiveModel::Validations#errors"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_validation_callbacks",
+            "run_callbacks"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "ActiveModel::Errors#empty? is the one that Active Model hands to its Array, and no gem answers run_callbacks or _run_validation_callbacks on a model with a body of its own",
+        "no value that a valid? gives answers ! with anything but true or false",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
