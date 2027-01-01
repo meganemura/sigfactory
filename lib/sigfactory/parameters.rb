@@ -805,7 +805,9 @@ module Sigfactory
       target = target(method)
       calls.select do |call|
         open = call.kind != "typed" || call.reached.empty? || call.reached.any? { _1[/\A(.+?)[#.][^#.]*\z/, 1].to_s.split("::").last.to_s.start_with?("_") }
-        open ||= call.reached.any? { names.declaration_only?(_1) }
+        # Class.new reaches initialize under a different name. A declaration
+        # of new without a matching def is normal for an unrelated class.
+        open ||= method.name != "initialize" && call.reached.any? { names.declaration_only?(_1) }
         open ||= (call.receiver.nil? || call.receiver == "self") && moved.include?([call.path, call.line]) && !call.reached.include?(target)
         open && takes?(method, call)
       end - reaching(method, { called_as(method) => calls })

@@ -12,7 +12,9 @@ FORMS = {
   "a method of records and of the class, through an item" => ["Order.where(note: nil).%s(\"gift\")", "LineItem.new.%s(7)", "Shared"],
   "a method of records, through an item" => ["Order.new.%s(\"gift\")", "LineItem.new.%s(7)", "Shared"],
   "the class and a hand line, beside another model" => ["Coupon.%s(\"gift\")", "Order.%s(7)", "Twice::ClassMethods"],
-  "the model's class, by hand, beside a model with none" => ["Coupon.all.%s(\"gift\")", "Order.%s(7)", "Twice::ClassMethods"]
+  "the model's class, by hand, beside a model with none" => ["Coupon.all.%s(\"gift\")", "Order.%s(7)", "Twice::ClassMethods"],
+  "a module included only in RBS" => ["Order.all.%s(\"gift\")", "Basket.new.%s(7)", C],
+  "a module extended only in RBS" => ["Order.all.%s(\"gift\")", "Order.%s(7)", C]
 }.freeze
 NAMES = FORMS.size.times.map { "sifted#{_1}" }.freeze
 HAND = [0, 1, 6, 7].freeze
@@ -23,7 +25,20 @@ SHOP = {
     "app/models/concerns/twice.rb" => "module Twice\n  extend ActiveSupport::Concern\n\n  class_methods do\n#{defs("Twice::ClassMethods")}  end\nend\n",
     "app/models/concerns/shared.rb" => "module Shared\n#{defs("Shared")}end\n",
     "app/models/basket.rb" => "class Basket\n  delegate_missing_to :rows\n\n  def rows = Order.all\nend\n",
-    "sig/hand.rbs" => "class Order\n#{HAND.map { "  def self.sifted#{_1}: (untyped) -> ::Array[::String]\n" }.join}end\n\nclass Basket\n  def sifted2: (untyped) -> ::Array[::String]\nend\n",
+    "sig/hand.rbs" => <<~RBS,
+      module Sifting
+        def sifted8: (untyped) -> ::Array[::String]
+        def sifted9: (untyped) -> ::Array[::String]
+      end
+      class Order
+        extend Sifting
+      #{HAND.map { "  def self.sifted#{_1}: (untyped) -> ::Array[::String]" }.join("\n")}
+      end
+      class Basket
+        include Sifting
+        def sifted2: (untyped) -> ::Array[::String]
+      end
+    RBS
     "app/models/sifted_report.rb" => "class SiftedReport\n  def words\n#{FORMS.values.zip(NAMES).map { |(a, _, _), n| "    #{format(a, n)}\n" }.join}  end\n\n  def others\n#{FORMS.values.zip(NAMES).map { |(_, b, _), n| "    #{format(b, n)}\n" }.join}  end\nend\n"
   },
   "insert" => [["app/models/order.rb", "include Printable", "include Sifted\n  include Twice\n  include Shared\n  extend Shared\n\n  "], ["app/models/coupon.rb", "include Labelled", "include Twice\n  "]]

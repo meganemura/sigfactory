@@ -6403,6 +6403,10 @@ module Sigfactory
         owner = "::#{space.name.delete_prefix("::")}"
         [owner, space.defined_methods.to_set { |m| "#{owner}#{m.singleton ? "." : "#"}#{m.name}" }]
       end #: Hash[String, Set[String]]
+      # A module included or extended only in RBS has no runtime namespace.
+      declared.names.each do |name|
+        parameter_defs["::#{name.delete_prefix("::")}"] ||= Set.new if declared.own?(name)
+      end
       definitions = Redefined.definitions(whole)
       changed_methods = Interfaces.replaced(definitions, whole, held_names)
       class_tests = ClassTests.new(whole, facts.stand_ins, changed_methods)
