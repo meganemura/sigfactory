@@ -31,7 +31,7 @@ module ChangedTests
     # These tests inspect the edits shared by the refusal rules, including
     # PipePids, which inherits the representation through TempPaths.
     if paths.include?("lib/sigfactory/filtered_lists.rb")
-      names.concat(%w[asked_callbacks child_status leading_slices literal_rows literal_shapes match_values
+      names.concat(%w[asked_callbacks child_status compact_names leading_slices literal_rows literal_shapes match_values
                       own_readers pipe_pids saved_records string_streams temp_paths web_addresses])
     end
     tests.select do |test|
