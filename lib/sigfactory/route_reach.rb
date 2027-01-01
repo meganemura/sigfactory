@@ -893,13 +893,17 @@ module Sigfactory
       tree = Trees.parse(text)
       return true unless tree.success?
 
-      nodes = [tree.value] #: Array[Prism::Node]
-      nodes.any? do |node|
-        nodes.concat(node.compact_child_nodes)
+      # A relay handed the controller can run its private methods too.
+      # Reading self.class alone passes only the class to the caller.
+      nodes = [[tree.value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+      nodes.any? do |node, parent|
+        node.compact_child_nodes.each { nodes << [_1, node] }
         case node
+        when Prism::SelfNode then !receiver_of?(node, parent) || parent_name(parent) != :class
         when Prism::AliasMethodNode then true
         when Prism::CallNode
-          SENDS.include?(node.name) || DISPATCH.include?(node.name) ||
+          (self_call?(node) && %i[itself tap then yield_self presence presence_in dup clone freeze].include?(node.name)) ||
+            SENDS.include?(node.name) || DISPATCH.include?(node.name) ||
             %i[send_action to_enum enum_for inject reduce eval binding module_eval module_exec
                method instance_method singleton_method define_method define_singleton_method alias_method
                bind bind_call set_callback skip_callback run_callbacks].include?(node.name)
@@ -924,6 +928,12 @@ module Sigfactory
     #: (Array[String], Array[String], ?Array[String], ?separate: Hash[String, Integer]) -> Array[String]
     def self.by_callback(names, own, others = [], separate: {})
       return [] if names.none?
+
+      # An enumerator in another file may receive the controller from a
+      # filter or from a view. Its selector need not spell the callback.
+      if !separate.empty? && [*own, *others].any? { _1.match?(/\b(?:to_enum|enum_for|send_action|controller_instance|bind_call)\b/) }
+        separate = {} #: Hash[String, Integer]
+      end
 
       macros = /\b(?:#{MACROS.join("|")})\b/
       given = own.grep(macros).map { Trees.parse(_1) }

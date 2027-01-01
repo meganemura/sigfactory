@@ -193,10 +193,16 @@ class RouteParametersTest < Minitest::Test
       assert reach.indirect_callback?(text), text
     end
     assert reach.indirect_callback?("def index = [self, 1].reduce(key)")
+    refute reach.indirect_callback?("def show = self.class.name")
+    assert reach.indirect_callback?("def index = Relay.run(self)")
+    assert reach.indirect_callback?("def index = tap { |c| Relay.run(c) }")
     first = "module A; included { before_action :lookup, only: :show }; private; def lookup = params[:id]; end"
     both = [first, first.sub("module A", "module B")]
     assert_empty reach.by_callback(["lookup"], both)
     assert_equal ["lookup"], reach.by_callback(["lookup"], both, separate: { "lookup" => 2 })
+    relay = 'def run(controller) = controller.to_enum(("look" + "up").to_sym).each {}'
+    assert_empty reach.by_callback(["lookup"], both, [relay], separate: { "lookup" => 2 })
+    assert_empty reach.by_callback(["lookup"], [*both, relay], separate: { "lookup" => 2 })
     ["def index = lookup", "helper_method :lookup", "def lookup = super", "before_action :lookup if test?"].each do |more|
       assert_empty reach.by_callback(["lookup"], [*both, more], separate: { "lookup" => 2 }), more
     end
