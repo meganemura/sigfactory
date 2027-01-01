@@ -52,6 +52,20 @@ class MutableEnumsTest < Minitest::Test
     assert_empty changed("rows.pick(:status).dup.clear")
   end
 
+  def test_query_elements_survive_array_operations
+    [
+      "r.pluck(:id, :status).dig(0, 1)", "r.pluck(:id, :status).flatten.last",
+      "r.pluck(:status).compact.first", "r.pluck(:status).first(1).first",
+      "r.pick(:id, :status).dig(1)", 'o.attributes.dig("status")',
+      "o.values_at(:status).compact.first", "r.pluck(:status)[0, 1].first"
+    ].each { |read| assert_equal 1, changed("#{read}.clear").size, read }
+    [
+      'o.attributes.deep_dup.dig("status")', "r.pluck(:status).first(1)",
+      "r.pluck(:id, :status).dig(0)", "r.pluck(:id, :status).flatten(0).last",
+      "r.pluck(:status)[0..1]", "r.pluck(:status).compact"
+    ].each { |read| assert_empty changed("#{read}.clear"), read }
+  end
+
   def test_mutating_an_item_is_different_from_mutating_a_container
     [
       "fields = {}; fields[:status] = row.status; fields[:status].clear",
@@ -64,6 +78,8 @@ class MutableEnumsTest < Minitest::Test
       'xs = rows.pluck(:status); xs.clear',
       's = row.status; s[0].clear',
       'row[:status][0].clear',
+      'def labels; fields = { status: +"busy" }; fields[:status].clear; fields; end',
+      'fields = { status: +"busy" }; fields[:status].clear; fields',
       'fields = { status: +"busy" }; fields[:status].clear'
     ].each { |source| assert_empty changed(source), source }
   end

@@ -72,6 +72,12 @@ module Sigfactory
         parts.each do |part|
           nodes = part.compact_child_nodes
           nodes.each { nodes.concat(_1.compact_child_nodes) unless _1.is_a?(Prism::DefNode) }
+          # Returning a local after the mutation cannot have changed the
+          # hash before the lookup. Keep earlier escapes in the use count.
+          body = part.is_a?(Prism::DefNode) ? part.body : tree.statements
+          if body.is_a?(Prism::StatementsNode) && (last = body.body.last).is_a?(Prism::LocalVariableReadNode)
+            nodes.delete(last)
+          end
           if (fresh = copies[part]) && nodes.none? { _1.is_a?(Prism::BlockNode) }
             nodes.reject! do |node|
               next false unless node.is_a?(Prism::CallNode)
@@ -183,7 +189,8 @@ module Sigfactory
         if %i[dup clone].include?(node.name)
           return depth.positive? && exposes?(source, reads, held, hashes, depth)
         end
-        if %i[[] fetch read_attribute _read_attribute].include?(node.name) && key?(args.first, column)
+        if %i[[] fetch read_attribute _read_attribute dig].include?(node.name) && key?(args.first, column)
+          return false if node.name == :dig && args.size != 1
           if source.is_a?(Prism::CallNode) && source.name == :deep_dup
             original = source.receiver
             return false if original.is_a?(Prism::CallNode) && original.name == :attributes
@@ -192,9 +199,26 @@ module Sigfactory
 
           return depth.zero?
         end
-        return false unless %i[first last [] fetch at itself].include?(node.name)
+        # Array slices and filters keep elements. A scalar index removes
+        # one level, while dig can remove both the list and its tuple.
+        case node.name
+        when :itself, :compact
+          exposes?(source, reads, held, hashes, depth)
+        when :flatten
+          return false unless depth == 1
 
-        exposes?(source, reads, held, hashes, node.name == :itself ? depth : depth + 1)
+          exposes?(source, reads, held, hashes, 1) ||
+            (args.first&.slice != "0" && exposes?(source, reads, held, hashes, 2))
+        when :dig
+          exposes?(source, reads, held, hashes, depth + args.size)
+        when :first, :last, :[], :fetch, :at
+          slice = (%i[first last].include?(node.name) && !args.empty?) ||
+                  (node.name == :[] && (args.size == 2 || args.first.is_a?(Prism::RangeNode)))
+          return false if slice && depth.zero?
+
+          exposes?(source, reads, held, hashes, slice ? depth : depth + 1)
+        else false
+        end
       else false
       end
     end
