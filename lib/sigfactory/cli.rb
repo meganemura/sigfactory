@@ -506,10 +506,11 @@ module Sigfactory
     def losses_since(change, facts, texts, signatures, rows, decisions)
       own = texts.reject { |path, _| path.start_with?(*NO_APP_CODE) }
       generated = Signatures.table_names(facts.models)
+      pages = facts.templates.to_h { [Templates.view_class(_1.owners, facts.views), _1.owners.map { |owner| "::#{owner.delete_prefix("::")}" }] }
       untyped = facts.infer_types ? decisions.variables.reject(&:type).to_set { [_1.owner, _1.name] } : nil #: Set[[String, String]]?
       before = LostTypes::Side.new(texts: change.ruby_before(own), generated: change.signatures, written: change.handwritten(@workspace.root))
       after = LostTypes::Side.new(texts: own, generated: signatures, written: signature_texts.values)
-      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:)
+      losses, accepted, libraries = LostTypes.between(before:, after:, untyped:, generated:, pages:)
       @err.puts "sigfactory: #{count(accepted, "place")} lost the type and #{accepted == 1 ? "is" : "are"} written untyped under sig/" if accepted.positive?
       unless libraries.empty?
         named = libraries.map { "#{_1.owner.delete_prefix("::")}##{_1.name}".sub("#self.", ".") }.uniq

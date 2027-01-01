@@ -7,6 +7,7 @@ require "set"
 require_relative "open_type"
 require_relative "outline"
 require_relative "patched_signatures"
+require_relative "signatures"
 require_relative "trees"
 require_relative "workspace"
 
@@ -57,20 +58,28 @@ module Sigfactory
     #   type within = :body | :meta | :class | :object
 
     # Where a class of the app gives a name: its methods, the names that a
-    # call in its body spells, and its instance variables.
+    # call in its body spells, its instance variables, and the readers that
+    # Ruby makes for them.
     Places = Data.define(
       :defs, #: Hash[key, place]
       :spelled, #: Hash[key, place]
       :variables, #: Hash[key, place]
+      :readers, #: Set[key]
       :classes #: Hash[String, place]
     )
 
-    # The signatures of one side by place, how each class opens, and the
-    # methods that only the interface of a record gives.
+    # The signatures of one side by place, every name in full: how each class
+    # opens, what it mixes in, extends, and inherits from, the methods that
+    # are another name of one, and those that only the interface of a record
+    # gives.
     Held = Data.define(
       :methods, #: Hash[key, untyped]
       :variables, #: Hash[key, untyped]
       :heads, #: Hash[String, String]
+      :mixed, #: Hash[String, Array[String]]
+      :extended, #: Hash[String, Array[String]]
+      :supers, #: Hash[String, String]
+      :aliases, #: Hash[key, String]
       :recorded #: Set[key]
     )
 
@@ -86,6 +95,10 @@ module Sigfactory
     OWN = "::Sigfactory::" #: String
     PAGES = "::Sigfactory::Views::" #: String
 
+    # The names of the methods that Rails makes beside the reader of a column
+    # or an association.
+    MADE = ((Signatures::ATTRIBUTE_METHODS + Signatures::SINGULAR_METHODS + Signatures::BELONGS_TO_METHODS + Signatures::COLLECTION_METHODS).map(&:first).uniq - ["%s"]).freeze #: Array[String]
+
     # The types that say nothing of a value a caller could use.
     NO_VALUE = [RBS::Types::Bases::Void, RBS::Types::Bases::Bottom, RBS::Types::Bases::Top].freeze #: Array[singleton(RBS::Types::Bases::Base)]
 
@@ -96,116 +109,197 @@ module Sigfactory
     # it, so one goes with the last call, and a place that needs it is listed.
     # @rbs before: Side
     # @rbs after: Side
-    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where it decided none, and the texts say which ones are there
+    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where it decided none
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
-    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]]) -> [Array[Loss], Integer, Array[Loss]]
-    def self.between(before:, after:, untyped: Set.new, generated: {})
-      old = held(before.generated + before.written)
+    # @rbs pages: Hash[String, Array[String]] -- the controllers and mailers that render each class of pages which several share
+    #: (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]]) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between(before:, after:, untyped: Set.new, generated: {}, pages: {})
+      old = held([before.generated + before.written])
+      hand = held([after.written], after.generated)
       # A line that a person wrote is the type of its place, and sigfactory
       # leaves that place out of its own files.
-      hand = held(after.written)
-      new = held(after.generated)
-      new = Held.new(methods: new.methods.merge(hand.methods), variables: new.variables.merge(hand.variables), heads: {}, recorded: Set.new)
+      new = held([after.generated, after.written])
       places = places(after.texts)
-      accepted = 0
       losses = [] #: Array[Loss]
-      old.variables.each do |key, type|
-        next unless typed?(type)
+      accepted = 0
 
-        now = new.variables[key]
-        # A variable that no code names any more lost nothing. One that a
-        # class above declares now has its type there.
-        next if now ? !OpenType.untyped?(now) : !(untyped ? untyped.include?(key) : places.variables.key?(key))
+      gone = old.variables.select do |key, type|
+        next false unless typed?(type)
 
+        owner, name = key
+        now = declared(new, owner, name) or next (untyped || Set.new).include?(key) || still?(new, owner, name, places)
+        OpenType.untyped?(now)
+      end
+      gone.each do |key, type|
         if hand.variables.key?(key)
           accepted += 1
-          next
-        end
-        path, line = places.variables[key] || places.classes[key[0]]
-        losses << Loss.new(owner: key[0], name: nil, slot: key[1], type: type.to_s, path:, line:, repair: usable?(type) ? "#{key[1]}: #{type}" : nil)
-      end
-      # A page's variable is that of the controllers that render it.
-      pages, losses = losses.partition { _1.owner.start_with?(OWN) }
-      named = losses.to_set(&:slot)
-      pages.each do |loss|
-        next if named.include?(loss.slot)
+        elsif (shown = page(key[0], pages))
+          # A page's variable is that of the controllers that render it.
+          next if shown.any? { |owner| above(old, owner).any? { gone.key?([_1, key[1]]) && !_1.start_with?(OWN) } }
 
-        if loss.owner.start_with?(PAGES) ? hand.variables.key?(["::#{loss.owner.delete_prefix(PAGES)}", loss.slot.to_s]) : hand.variables.any? { |(_, name), _| name == loss.slot }
-          accepted += 1
+          losses << Loss.new(owner: key[0], name: nil, slot: key[1], type: type.to_s, path: nil, line: nil, repair: nil)
         else
-          losses << loss.with(repair: nil)
+          path, line = places.variables[key] || places.classes[key[0]]
+          losses << Loss.new(owner: key[0], name: nil, slot: key[1], type: type.to_s, path:, line:, repair: usable?(type) ? "#{key[1]}: #{type}" : nil)
         end
       end
 
-      variables = losses.to_set { [_1.owner, _1.slot] }
-      known = Set.new #: Set[key]
-      agreed = Set.new #: Set[[String, String?, String]]
-      libraries = [] #: Array[Loss]
-      # A record's interface also holds the methods that its class takes from
-      # a module. What is written again comes after what it repeats.
-      taken = old.recorded.reject { |key| places.defs.key?(key) || places.spelled.key?(key) || generated.fetch(key[0], []).include?(key[1]) }.to_set
-      old.methods.group_by { |key, _| beside(key[0]) ? 3 : (taken.include?(key) ? 2 : (column(key, generated) ? 1 : 0)) }.sort.flat_map(&:last).each do |key, was|
+      lost = old.methods.filter_map do |key, was|
         now = new.methods[key] or next
-        lost = slots(was, now)
-        next if lost.empty?
-
-        known << key
+        slots = slots(was, now)
+        [key, slots] unless slots.empty?
+      end.to_h
+      libraries = [] #: Array[Loss]
+      lost.each do |key, slots|
         owner, name = key
         if hand.methods.key?(key)
-          accepted += lost.size
-          lost.each { |slot, type| agreed << [name.delete_prefix("self."), slot, type.to_s] }
+          accepted += slots.size
           next
         end
-        # A reader says again what its variable lost.
-        next if !places.defs.key?(key) && variables.include?([owner, name.start_with?("self.") ? "self.@#{name.delete_prefix("self.")}" : "@#{name}"])
-        # So do `note_was`, `note=`, and `where(note:)` for the column `note`.
-        from = beside(owner)
-        model = from || owner
-        next if column([model, name], generated)&.then { known.include?([model, _1]) }
+        from = beside(owner, places)
+        said = slots.reject { |slot, _| again?(key, slot, from, lost, gone, old, new, places, generated, pages) }
+        next if said.empty?
 
-        lost = lost.reject { |slot, _| slot && generated.fetch(model, []).include?(slot) && known.include?([model, slot]) }
-        next if lost.empty?
-
-        if from || taken.include?(key)
-          bare = name.delete_prefix("self.")
-          originals = from ? [[from, bare], [from, "self.#{bare}"]] : [] #: Array[key]
-          if originals.any? { hand.methods.key?(_1) }
-            accepted += lost.size if originals.none? { known.include?(_1) }
-            next
-          end
-          lost = lost.reject { |slot, type| agreed.include?([bare, slot, type.to_s]) || losses.any? { |loss| loss.name&.delete_prefix("self.") == bare && loss.slot == slot } }
-        end
         place = places.defs[key] || places.spelled[key] || places.classes[owner] || places.classes[from.to_s] #: place?
-        found = lost.map { |slot, type| Loss.new(owner:, name:, slot:, type: type.to_s, path: place&.first, line: place&.last, repair: from ? nil : repaired(was, now, lost)) }
+        repair = from ? nil : repaired(old.methods.fetch(key), new.methods.fetch(key), said)
+        found = said.map { |slot, type| Loss.new(owner:, name:, slot:, type: type.to_s, path: place&.first, line: place&.last, repair:) }
         (place || from ? losses : libraries).concat(found)
       end
       [losses, libraries].each { |list| list.sort_by! { [_1.path.to_s, _1.line || 0, _1.owner, _1.name.to_s, _1.slot.to_s] } }
       [losses, accepted, libraries]
     end
 
-    # The class of the app that sigfactory wrote this one beside, nil for a
-    # class that stands for itself.
+    # The type that a class or one above it declares for a variable.
+    # @rbs held: Held
     # @rbs owner: String
-    #: (String) -> String?
-    def self.beside(owner)
+    # @rbs name: String
+    #: (Held, String, String) -> untyped
+    def self.declared(held, owner, name) = above(held, owner).lazy.filter_map { held.variables[[_1, name]] }.first
+    private_class_method :declared
+
+    # Whether code of the class, of one below it, or of one above it still
+    # names the variable where nothing declares it. A variable that no code
+    # names any more lost nothing, and one that moved to another class with
+    # its code has its type there.
+    # @rbs held: Held
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs places: Places
+    #: (Held, String, String, Places) -> bool
+    def self.still?(held, owner, name, places)
+      places.variables.any? { |(one, called), _| called == name && (one == owner || above(held, one).include?(owner) || above(held, owner).include?(one)) && !declared(held, one, name) }
+    end
+    private_class_method :still?
+
+    # Whether the slot repeats another lost one, which is listed or accepted
+    # itself. Each way names the place that it repeats, by its class and its
+    # slot: two places that only share a name say nothing of each other.
+    # @rbs key: key
+    # @rbs slot: String?
+    # @rbs from: String?
+    # @rbs lost: Hash[key, Array[[String?, untyped]]]
+    # @rbs gone: Hash[key, untyped]
+    # @rbs old: Held
+    # @rbs new: Held
+    # @rbs places: Places
+    # @rbs generated: Hash[String, Array[String]]
+    # @rbs pages: Hash[String, Array[String]]
+    #: (key, String?, String?, Hash[key, Array[[String?, untyped]]], Hash[key, untyped], Held, Held, Places, Hash[String, Array[String]], Hash[String, Array[String]]) -> bool
+    def self.again?(key, slot, from, lost, gone, old, new, places, generated, pages)
+      owner, name = key
+      also = ->(other, at) { lost.fetch(other, []).any? { _1.first == at } }
+      # Another name for the same method, on both sides.
+      target = old.aliases[key]
+      return true if target && new.aliases[key] == target && also.call([owner, target], slot)
+      # The reader that Ruby makes for a variable.
+      return true if slot.nil? && places.readers.include?(key) && !places.defs.key?(key) && gone.key?([owner, name.start_with?("self.") ? "self.@#{name.delete_prefix("self.")}" : "@#{name}"])
+
+      origins = from ? originals(owner, from, name, old, pages) : [] #: Array[key]
+      # A record's interface also holds what its class takes from a module.
+      above(old, owner).drop(1).each { origins << [_1, name] } if old.recorded.include?(key) && !written?(key, places)
+      return true if origins.any? { also.call(_1, slot) }
+      return false if [key, *origins].any? { written?(_1, places) }
+
+      # What Rails makes of a column or an association: `note_was`, `note=`,
+      # and `where(note:)` for the reader `note`.
+      model = from || owner
+      names = generated.fetch(model, [])
+      names += old.aliases.filter_map { |(one, other), called| other if one == model && names.include?(called) }
+      column = names.include?(name) ? nil : names.find { |one| MADE.any? { |form| form.sub("%s", one) == name } }
+      [column, (slot if names.include?(slot))].compact.any? { |one| also.call([model, old.aliases.fetch([model, one], one)], nil) }
+    end
+    private_class_method :again?
+
+    # The methods that a copy beside a class may repeat.
+    # @rbs owner: String
+    # @rbs from: String
+    # @rbs name: String
+    # @rbs held: Held
+    # @rbs pages: Hash[String, Array[String]]
+    #: (String, String, String, Held, Hash[String, Array[String]]) -> Array[key]
+    def self.originals(owner, from, name, held, pages)
+      bare = name.delete_prefix("self.")
+      # A relation answers the methods of the model's class.
+      if owner.include?("::ActiveRecord_")
+        line = [from] #: Array[String]
+        while (one = held.supers[line.last.to_s]) && !line.include?(one)
+          line << one
+        end
+        return line.flat_map { |one| [[one, "self.#{bare}"], *held.extended.fetch(one, []).flat_map { |mixed| above(held, mixed).map { [_1, bare] } }] }
+      end
+
+      # A helper's view stands for each page that has the helper.
+      shown = page(from, pages) || [from]
+      if owner.end_with?("::_View")
+        having = held.mixed.keys.select { _1.start_with?(OWN) && above(held, _1).include?(from) }
+        shown += having + having.flat_map { page(_1, pages) || [] }
+      end
+      shown.push(owner, *shown.map { "#{PAGES}#{_1.delete_prefix("::")}" }).uniq.flat_map { above(held, _1) }.uniq.reject { beside(_1, nil) }.map { [_1, bare] }
+    end
+    private_class_method :originals
+
+    # @rbs key: key
+    # @rbs places: Places
+    #: (key, Places) -> bool
+    def self.written?(key, places) = places.defs.key?(key) || places.spelled.key?(key)
+    private_class_method :written?
+
+    # The class and everything it has its methods from, nearest first.
+    # @rbs held: Held
+    # @rbs owner: String
+    #: (Held, String) -> Array[String]
+    def self.above(held, owner)
+      found = [owner] #: Array[String]
+      found.each { |one| [*held.mixed[one], *held.supers[one]].each { found << _1 unless found.include?(_1) } }
+      found
+    end
+    private_class_method :above
+
+    # The controllers and mailers whose pages the class stands for, nil for
+    # a class that is no page.
+    # @rbs owner: String
+    # @rbs pages: Hash[String, Array[String]]
+    #: (String, Hash[String, Array[String]]) -> Array[String]?
+    def self.page(owner, pages)
+      return nil unless owner.start_with?(OWN)
+
+      owner.start_with?(PAGES) ? ["::#{owner.delete_prefix(PAGES)}"] : pages.fetch(owner, [])
+    end
+    private_class_method :page
+
+    # The class of the app that sigfactory wrote this one beside, nil for a
+    # class that stands for itself, as one that the app opens does whatever
+    # its name is.
+    # @rbs owner: String
+    # @rbs places: Places?
+    #: (String, Places?) -> String?
+    def self.beside(owner, places)
+      return nil if places&.classes&.key?(owner)
       return "::#{owner.delete_prefix(PAGES)}" if owner.start_with?(PAGES)
 
       owner.start_with?(OWN) ? owner : owner[/\A(.+)#{BESIDE}/o, 1]
     end
     private_class_method :beside
-
-    # The column or the association that Rails made a method for, where it is
-    # not the reader itself.
-    # @rbs key: key
-    # @rbs generated: Hash[String, Array[String]]
-    #: (key, Hash[String, Array[String]]) -> String?
-    def self.column(key, generated)
-      names = generated.fetch(key[0], [])
-      return nil if names.include?(key[1])
-
-      names.select { key[1].match?(/(?:\A|_)#{Regexp.escape(_1)}(?:\z|[_?!=])/) }.max_by(&:size)
-    end
-    private_class_method :column
 
     # A lost place in one line: where it stands, and the type it had.
     # @rbs loss: Loss
@@ -231,7 +325,7 @@ module Sigfactory
     # @rbs sides: Array[Side] -- their signatures say how each class opens
     #: (Array[Loss], Array[Side]) -> String?
     def self.signature(losses, sides)
-      heads = held(sides.flat_map { _1.generated + _1.written }).heads
+      heads = sides.map { held([_1.generated, _1.written]).heads }.reduce({}, :merge) #: Hash[String, String]
       parts = losses.select(&:repair).group_by(&:owner).map do |owner, group|
         lines = group.map { "  #{_1.repair}" }.uniq
         [heads.fetch(owner, "class #{owner}"), *lines, "end"].join("\n")
@@ -360,21 +454,64 @@ module Sigfactory
     def self.absolute(name) = "::#{name.delete_prefix("::")}"
     private_class_method :absolute
 
+    # What the signatures say. Where several groups give a place, the last
+    # one counts.
+    # @rbs groups: Array[Array[String]]
+    # @rbs beside: Array[String] -- signatures that only say what a name in the others means
+    #: (Array[Array[String]], ?Array[String]) -> Held
+    def self.held(groups, beside = [])
+      held = nothing
+      records = nothing
+      declarations(groups.flatten, beside).each { read(_1, "", held, records) }
+      # The class itself goes first where both give the name.
+      methods = records.methods.merge(held.methods)
+      held = held.with(methods:, aliases: records.aliases.merge(held.aliases), recorded: records.methods.keys.to_set - held.methods.keys)
+      held.aliases.each do |(owner, name), target|
+        seen = [name]
+        while (next_one = held.aliases[[owner, target]]) && !seen.include?(target)
+          seen << target
+          target = next_one
+        end
+        held.aliases[[owner, name]] = target
+        # The method may be one of a class above.
+        member = above(held, owner).lazy.filter_map { methods[[_1, target]] }.first
+        methods[[owner, name]] = member.update(name: name.delete_prefix("self.").to_sym) if member
+      end
+      held
+    end
+    private_class_method :held
+
+    #: () -> Held
+    def self.nothing = Held.new(methods: {}, variables: {}, heads: {}, mixed: {}, extended: {}, supers: {}, aliases: {}, recorded: Set.new)
+    private_class_method :nothing
+
+    # The declarations with each name in full, as RBS reads it where it
+    # stands, so a line means the same in another file.
     # @rbs texts: Array[String]
-    #: (Array[String]) -> Held
-    def self.held(texts)
-      held = Held.new(methods: {}, variables: {}, heads: {}, recorded: Set.new)
-      records = Held.new(methods: {}, variables: {}, heads: {}, recorded: Set.new)
-      texts.each do |text|
-        RBS::Parser.parse_signature(text).last.each { read(_1, "", held, records) }
+    # @rbs beside: Array[String]
+    #: (Array[String], Array[String]) -> Array[untyped]
+    def self.declarations(texts, beside)
+      env = RBS::Environment.new
+      known = 0
+      apart = [] #: Array[untyped]
+      (texts + beside).each_with_index do |text, at|
+        buffer, directives, declarations = RBS::Parser.parse_signature(text)
+        begin
+          env.add_source(RBS::Source::RBS.new(buffer, directives, declarations))
+          known += 1 if at < texts.size
+        rescue RBS::DuplicatedDeclarationError
+          # Another file gives one of its names too. RBS keeps such a source,
+          # and would raise again. What it says still counts, as written.
+          env.sources.pop
+          apart.concat(declarations) if at < texts.size
+        end
       rescue RBS::ParsingError
         # The run itself names a file that does not parse.
         next
       end
-      # The class itself goes first where both give the name.
-      held.with(methods: records.methods.merge(held.methods), recorded: records.methods.keys.to_set - held.methods.keys)
+      env.resolve_type_names.each_rbs_source.first(known).flat_map(&:declarations) + apart
     end
-    private_class_method :held
+    private_class_method :declarations
 
     # @rbs declaration: untyped
     # @rbs outer: String
@@ -398,6 +535,7 @@ module Sigfactory
       else
         params = declaration.type_params
         held.heads[owner] = "#{kind} #{owner}#{"[#{params.join(", ")}]" unless params.empty?}"
+        declaration.super_class&.then { held.supers[owner] = absolute(_1.name.to_s) } if declaration.is_a?(RBS::AST::Declarations::Class)
       end
       # An open `private` says the visibility of the members behind it.
       declaration.members.each do |member|
@@ -414,6 +552,13 @@ module Sigfactory
           held.variables[[owner, member.name.to_s]] = member.type
         when RBS::AST::Members::ClassInstanceVariable
           held.variables[[owner, "self.#{member.name}"]] = member.type
+        when RBS::AST::Members::Alias
+          front = "self." if member.singleton?
+          held.aliases[[owner, "#{front}#{member.new_name}"]] = "#{front}#{member.old_name}"
+        when RBS::AST::Members::Include, RBS::AST::Members::Prepend
+          (held.mixed[owner] ||= []) << absolute(member.name.to_s)
+        when RBS::AST::Members::Extend
+          (held.extended[owner] ||= []) << absolute(member.name.to_s)
         else
           read(member, owner, held, records)
         end
@@ -434,7 +579,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Places
     def self.places(texts)
-      found = Places.new(defs: {}, spelled: {}, variables: {}, classes: {})
+      found = Places.new(defs: {}, spelled: {}, variables: {}, readers: Set.new, classes: {})
       texts.each do |path, text|
         walk(Trees.of(text).value, "", :object, path, found)
         # A delegate with a prefix spells no name that it makes.
@@ -486,8 +631,13 @@ module Sigfactory
             next unless argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
 
             ["", "self."].each { |front| found.spelled[[owner, "#{front}#{argument.unescaped}"]] ||= [path, argument.location.start_line] }
+            found.readers << [owner, "#{"self." if within == :meta}#{argument.unescaped}"] if %i[attr attr_reader attr_accessor].include?(node.name)
           end
         end
+      when Prism::SymbolNode, Prism::StringNode
+        # `instance_variable_set(:@title, text)`
+        name = node.unescaped
+        found.variables[[owner, "#{"self." if within == :body || within == :class}#{name}"]] ||= [path, node.location.start_line] if name.valid_encoding? && name.match?(/\A@[A-Za-z_]\w*\z/)
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode,
            Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
         found.variables[[owner, "#{"self." if within == :body || within == :class}#{node.name}"]] ||= [path, node.location.start_line]

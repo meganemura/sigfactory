@@ -70,7 +70,8 @@ module Sigfactory
     type within = :body | :meta | :class | :object
 
     # Where a class of the app gives a name: its methods, the names that a
-    # call in its body spells, and its instance variables.
+    # call in its body spells, its instance variables, and the readers that
+    # Ruby makes for them.
     class Places < Data
       attr_reader defs(): Hash[key, place]
 
@@ -78,18 +79,22 @@ module Sigfactory
 
       attr_reader variables(): Hash[key, place]
 
+      attr_reader readers(): Set[key]
+
       attr_reader classes(): Hash[String, place]
 
-      def self.new: (Hash[key, place] defs, Hash[key, place] spelled, Hash[key, place] variables, Hash[String, place] classes) -> instance
-                  | (defs: Hash[key, place], spelled: Hash[key, place], variables: Hash[key, place], classes: Hash[String, place]) -> instance
+      def self.new: (Hash[key, place] defs, Hash[key, place] spelled, Hash[key, place] variables, Set[key] readers, Hash[String, place] classes) -> instance
+                  | (defs: Hash[key, place], spelled: Hash[key, place], variables: Hash[key, place], readers: Set[key], classes: Hash[String, place]) -> instance
 
-      def self.members: () -> [ :defs, :spelled, :variables, :classes ]
+      def self.members: () -> [ :defs, :spelled, :variables, :readers, :classes ]
 
-      def members: () -> [ :defs, :spelled, :variables, :classes ]
+      def members: () -> [ :defs, :spelled, :variables, :readers, :classes ]
     end
 
-    # The signatures of one side by place, how each class opens, and the
-    # methods that only the interface of a record gives.
+    # The signatures of one side by place, every name in full: how each class
+    # opens, what it mixes in, extends, and inherits from, the methods that
+    # are another name of one, and those that only the interface of a record
+    # gives.
     class Held < Data
       attr_reader methods(): Hash[key, untyped]
 
@@ -97,14 +102,22 @@ module Sigfactory
 
       attr_reader heads(): Hash[String, String]
 
+      attr_reader mixed(): Hash[String, Array[String]]
+
+      attr_reader extended(): Hash[String, Array[String]]
+
+      attr_reader supers(): Hash[String, String]
+
+      attr_reader aliases(): Hash[key, String]
+
       attr_reader recorded(): Set[key]
 
-      def self.new: (Hash[key, untyped] methods, Hash[key, untyped] variables, Hash[String, String] heads, Set[key] recorded) -> instance
-                  | (methods: Hash[key, untyped], variables: Hash[key, untyped], heads: Hash[String, String], recorded: Set[key]) -> instance
+      def self.new: (Hash[key, untyped] methods, Hash[key, untyped] variables, Hash[String, String] heads, Hash[String, Array[String]] mixed, Hash[String, Array[String]] extended, Hash[String, String] supers, Hash[key, String] aliases, Set[key] recorded) -> instance
+                  | (methods: Hash[key, untyped], variables: Hash[key, untyped], heads: Hash[String, String], mixed: Hash[String, Array[String]], extended: Hash[String, Array[String]], supers: Hash[String, String], aliases: Hash[key, String], recorded: Set[key]) -> instance
 
-      def self.members: () -> [ :methods, :variables, :heads, :recorded ]
+      def self.members: () -> [ :methods, :variables, :heads, :mixed, :extended, :supers, :aliases, :recorded ]
 
-      def members: () -> [ :methods, :variables, :heads, :recorded ]
+      def members: () -> [ :methods, :variables, :heads, :mixed, :extended, :supers, :aliases, :recorded ]
     end
 
     # A record answers the readers of this interface as its class's own.
@@ -120,6 +133,10 @@ module Sigfactory
 
     PAGES: String
 
+    # The names of the methods that Rails makes beside the reader of a column
+    # or an association.
+    MADE: Array[String]
+
     # The types that say nothing of a value a caller could use.
     NO_VALUE: Array[singleton(RBS::Types::Bases::Base)]
 
@@ -130,23 +147,80 @@ module Sigfactory
     # it, so one goes with the last call, and a place that needs it is listed.
     # @rbs before: Side
     # @rbs after: Side
-    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where it decided none, and the texts say which ones are there
+    # @rbs untyped: Set[[String, String]]? -- the variables that the run left with no type, which its files leave out; nil where it decided none
     # @rbs generated: Hash[String, Array[String]] -- the names that the app's tables give the classes of its models
-    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]]) -> [Array[Loss], Integer, Array[Loss]]
-    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]]) -> [ Array[Loss], Integer, Array[Loss] ]
+    # @rbs pages: Hash[String, Array[String]] -- the controllers and mailers that render each class of pages which several share
+    # : (before: Side, after: Side, ?untyped: Set[[String, String]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]]) -> [Array[Loss], Integer, Array[Loss]]
+    def self.between: (before: Side, after: Side, ?untyped: Set[[ String, String ]]?, ?generated: Hash[String, Array[String]], ?pages: Hash[String, Array[String]]) -> [ Array[Loss], Integer, Array[Loss] ]
+
+    # The type that a class or one above it declares for a variable.
+    # @rbs held: Held
+    # @rbs owner: String
+    # @rbs name: String
+    # : (Held, String, String) -> untyped
+    def self.declared: (Held, String, String) -> untyped
+
+    # Whether code of the class, of one below it, or of one above it still
+    # names the variable where nothing declares it. A variable that no code
+    # names any more lost nothing, and one that moved to another class with
+    # its code has its type there.
+    # @rbs held: Held
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs places: Places
+    # : (Held, String, String, Places) -> bool
+    def self.still?: (Held, String, String, Places) -> bool
+
+    # Whether the slot repeats another lost one, which is listed or accepted
+    # itself. Each way names the place that it repeats, by its class and its
+    # slot: two places that only share a name say nothing of each other.
+    # @rbs key: key
+    # @rbs slot: String?
+    # @rbs from: String?
+    # @rbs lost: Hash[key, Array[[String?, untyped]]]
+    # @rbs gone: Hash[key, untyped]
+    # @rbs old: Held
+    # @rbs new: Held
+    # @rbs places: Places
+    # @rbs generated: Hash[String, Array[String]]
+    # @rbs pages: Hash[String, Array[String]]
+    # : (key, String?, String?, Hash[key, Array[[String?, untyped]]], Hash[key, untyped], Held, Held, Places, Hash[String, Array[String]], Hash[String, Array[String]]) -> bool
+    def self.again?: (key, String?, String?, Hash[key, Array[[ String?, untyped ]]], Hash[key, untyped], Held, Held, Places, Hash[String, Array[String]], Hash[String, Array[String]]) -> bool
+
+    # The methods that a copy beside a class may repeat.
+    # @rbs owner: String
+    # @rbs from: String
+    # @rbs name: String
+    # @rbs held: Held
+    # @rbs pages: Hash[String, Array[String]]
+    # : (String, String, String, Held, Hash[String, Array[String]]) -> Array[key]
+    def self.originals: (String, String, String, Held, Hash[String, Array[String]]) -> Array[key]
+
+    # @rbs key: key
+    # @rbs places: Places
+    # : (key, Places) -> bool
+    def self.written?: (key, Places) -> bool
+
+    # The class and everything it has its methods from, nearest first.
+    # @rbs held: Held
+    # @rbs owner: String
+    # : (Held, String) -> Array[String]
+    def self.above: (Held, String) -> Array[String]
+
+    # The controllers and mailers whose pages the class stands for, nil for
+    # a class that is no page.
+    # @rbs owner: String
+    # @rbs pages: Hash[String, Array[String]]
+    # : (String, Hash[String, Array[String]]) -> Array[String]?
+    def self.page: (String, Hash[String, Array[String]]) -> Array[String]?
 
     # The class of the app that sigfactory wrote this one beside, nil for a
-    # class that stands for itself.
+    # class that stands for itself, as one that the app opens does whatever
+    # its name is.
     # @rbs owner: String
-    # : (String) -> String?
-    def self.beside: (String) -> String?
-
-    # The column or the association that Rails made a method for, where it is
-    # not the reader itself.
-    # @rbs key: key
-    # @rbs generated: Hash[String, Array[String]]
-    # : (key, Hash[String, Array[String]]) -> String?
-    def self.column: (key, Hash[String, Array[String]]) -> String?
+    # @rbs places: Places?
+    # : (String, Places?) -> String?
+    def self.beside: (String, Places?) -> String?
 
     # A lost place in one line: where it stands, and the type it had.
     # @rbs loss: Loss
@@ -209,9 +283,22 @@ module Sigfactory
     # : (String) -> String
     def self.absolute: (String) -> String
 
+    # What the signatures say. Where several groups give a place, the last
+    # one counts.
+    # @rbs groups: Array[Array[String]]
+    # @rbs beside: Array[String] -- signatures that only say what a name in the others means
+    # : (Array[Array[String]], ?Array[String]) -> Held
+    def self.held: (Array[Array[String]], ?Array[String]) -> Held
+
+    # : () -> Held
+    def self.nothing: () -> Held
+
+    # The declarations with each name in full, as RBS reads it where it
+    # stands, so a line means the same in another file.
     # @rbs texts: Array[String]
-    # : (Array[String]) -> Held
-    def self.held: (Array[String]) -> Held
+    # @rbs beside: Array[String]
+    # : (Array[String], Array[String]) -> Array[untyped]
+    def self.declarations: (Array[String], Array[String]) -> Array[untyped]
 
     # @rbs declaration: untyped
     # @rbs outer: String

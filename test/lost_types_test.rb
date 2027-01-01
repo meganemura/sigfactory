@@ -55,7 +55,9 @@ class LostTypesTest < Minitest::Test
     # An overload for the body alone holds no caller.
     assert_empty lost(typed, typed.sub("-> ::String", "-> ::String\n           | (untyped text) { (::for_the_body_alone) -> bot } -> untyped")).first
     # A variable that the run did not leave open, since no code names it.
-    assert_empty lost("class ::Desk\n  @owner: ::String\nend\n", "class ::Desk\nend\n").first
+    assert_empty lost("class ::Desk\n  @owner: ::String\nend\n", "class ::Desk\nend\n", texts: { "lib/desk.rb" => "class Desk\nend\n" }).first
+    # A class above declares it now.
+    assert_empty lost("class ::Desk < ::Shelf\n  @owner: ::String\nend\n", "class ::Shelf\n  @owner: ::String\nend\nclass ::Desk < ::Shelf\nend\n").first
   end
 
   def test_a_new_name_of_a_parameter_keeps_its_place
@@ -114,8 +116,8 @@ class LostTypesTest < Minitest::Test
     copies = "class ::Order::ActiveRecord_Relation\n  def open: () -> ::String\nend\nclass ::Order::ActiveRecord_AssociationRelation\n  def open: () -> ::String\nend\n"
     found = ->(before, after = before.gsub("::String", "untyped"), written = "", **more) { LostTypes.between(before: side(texts, before), after: side(texts, after, written), **more) }
     assert_equal ["::Order"], found.call(original + copies).first.map(&:owner)
-    # With the class's own type in place, the copy is the place, once.
-    assert_equal ["::Order::ActiveRecord_Relation"], found.call(original + copies, original + copies.gsub("::String", "untyped")).first.map(&:owner)
+    # With the class's own type in place, each copy is a place.
+    assert_equal ["::Order::ActiveRecord_AssociationRelation", "::Order::ActiveRecord_Relation"], found.call(original + copies, original + copies.gsub("::String", "untyped")).first.map(&:owner)
     assert_equal [[], 1], found.call(original + copies, copies.gsub("::String", "untyped"), "class Order\n  def self.open: () -> untyped\nend\n").first(2)
 
     page = ["::Sigfactory::Views::OrdersController", "@order"]
@@ -123,6 +125,73 @@ class LostTypesTest < Minitest::Test
     gone = "class ::OrdersController\nend\n"
     assert_equal ["::OrdersController"], found.call(before, gone, untyped: Set[page, ["::OrdersController", "@order"]]).first.map(&:owner)
     assert_equal ["@order of the pages of OrdersController was `String` and is untyped"], found.call(before, before.lines.first(3).join, untyped: Set[page]).first.map { LostTypes.said(_1) }
+  end
+
+  # Two places that only share a name say nothing of each other.
+  def test_a_place_is_hidden_by_its_own_original_alone
+    texts = { "app/models/order.rb" => "class Order\n  def note_label = note&.strip\n\n  def self.by(note:) = note\nend\nmodule Auth\n  def self.label = 1\n\n  module HelperMethods\n    def label = 1\n  end\nend\nclass Till\n  attr_reader :title\n\n  delegate :owner, to: :order\nend\n" }
+    found = lambda do |before, written = "", after: before.gsub("::String", "untyped"), **more|
+      losses, accepted = LostTypes.between(before: side(texts, before), after: side(texts, after, written), generated: { "::Order" => ["note"] }, **more)
+      [losses.map { [_1.owner, _1.name, _1.slot].compact.join(" ") }, accepted]
+    end
+    # A method of the app whose name holds a column's.
+    order = "class ::Order\n  def note_label: () -> ::String\n  def note_was: () -> ::String\n  def self.by: (note: ::String) -> ::String\nend\nclass ::Order::ActiveRecord_Relation\n  def by: (note: ::String) -> ::String\n  def where: (note: ::String) -> void\nend\ninterface ::Order::_Record\n  def note: () -> ::String\nend\n"
+    assert_equal [["::Order note_label", "::Order self.by", "::Order self.by note"], 1], found.call(order, "class Order\n  def note: () -> untyped\nend\n")
+    # A module of the app, whatever its name is, and a line for another one.
+    auth = "module ::Auth::HelperMethods\n  def label: () -> ::String\nend\n"
+    ["module Auth\n  def self.label: () -> Integer\nend\n", "module Auth\n  def label: () -> untyped\nend\n", "class Desk\n  def label: () -> untyped\nend\n"].each { |line| assert_equal [["::Auth::HelperMethods label"], 0], found.call(auth, line), line }
+    # The variable of pages that two controllers render.
+    shared = "::Sigfactory::Shared::View1"
+    page = "class #{shared}\n  @title: ::String\nend\nclass ::Desk\n  @title: ::String\nend\n"
+    both = { pages: { shared => ["::Desk", "::Shelf"] }, untyped: Set[[shared, "@title"], ["::Desk", "@title"]], after: "" }
+    assert_equal [["::Desk @title"], 0], found.call(page, **both)
+    assert_equal [[], 1], found.call(page, "class Desk\n  @title: untyped\nend\n", **both)
+    assert_equal [["#{shared} @title"], 1], found.call(page, "class Desk\n  @title: untyped\nend\n", **both, pages: { shared => ["::Shelf"] })
+    # A reader that reads no variable of its name.
+    till = "class ::Till\n  @owner: ::String\n  def owner: () -> ::String\n  @title: ::String\n  def title: () -> ::String\nend\n"
+    assert_equal [["::Till owner"], 2], found.call(till, "class Till\n  @owner: untyped\n  @title: untyped\nend\n")
+  end
+
+  def test_another_name_of_a_method
+    texts = { "lib/desk.rb" => "class Desk\n  def title = 1\n\n  alias mark title\nend\n" }
+    before = "class ::Desk\n  def title: () -> ::String\n  alias mark title\n  alias sign mark\nend\n"
+    plain = before.gsub("alias mark title", "def mark: () -> ::String").gsub("alias sign mark", "def sign: () -> ::String")
+    found = ->(was, now, written = "") { LostTypes.between(before: side(texts, was), after: side(texts, now, written)).first.map(&:name) }
+    gone = before.gsub("::String", "untyped")
+    assert_equal ["title"], found.call(before, gone)
+    assert_equal %w[mark sign title], found.call(plain, gone).sort
+    assert_equal %w[mark sign], found.call(before, before.gsub(/alias (\w+) \w+/) { "def #{$1}: () -> untyped" }).sort
+    assert_empty found.call(before, gone, "class Desk\n  def title: () -> untyped\nend\n")
+    # A column's other name, and the keywords that go with it.
+    texts = { "app/models/order.rb" => "class Order\n  alias_attribute :remark, :note\nend\n" }
+    order = "class ::Order\n  def note=: (::String) -> ::String\n  def note: () -> ::String\n  alias remark note\n  alias remark= note=\n  def update: (?note: ::String, ?remark: ::String) -> bool\nend\n"
+    record = order.sub("  def note: () -> ::String\n  alias remark note\n", "") + "interface ::Order::_Record\n  def note: () -> ::String\n  alias remark note\nend\n"
+    [order, record].each do |was|
+      losses, accepted = LostTypes.between(before: side(texts, was), after: side(texts, order.gsub("::String", "untyped"), "class Order\n  def note: () -> untyped\nend\n"), generated: { "::Order" => ["note"] })
+      assert_equal [[], 1], [losses, accepted]
+    end
+  end
+
+  # A name means what it means where it was written.
+  def test_the_printed_types_name_their_class_in_full
+    written = "module Shop\n  class Row\n  end\n  class Desk\n    def mark: () -> Row\n  end\nend\n"
+    texts = { "lib/desk.rb" => "module Shop\n  class Desk\n    def mark = 1\n  end\nend\n" }
+    before = LostTypes::Side.new(texts:, generated: ["class ::Row\nend\n"], written: [written])
+    losses, = LostTypes.between(before:, after: side(texts, "class ::Shop::Desk\n  def mark: () -> untyped\nend\n"))
+    assert_equal "class ::Shop::Desk\n  def mark: () -> ::Shop::Row\nend\n", LostTypes.signature(losses, [before])
+  end
+
+  # Two files of one side that give one name still say what they say, and
+  # both sides may give it.
+  def test_a_name_that_two_files_give
+    need = "interface ::_Need\n  def size: () -> ::Integer\nend\n"
+    desk = "class ::Desk\n  def title: () -> ::String\nend\n"
+    texts = { "lib/desk.rb" => DESK }
+    before = LostTypes::Side.new(texts:, generated: [need, need + desk], written: [])
+    after = LostTypes::Side.new(texts:, generated: [need, need + desk.sub("::String", "untyped")], written: [])
+    losses, = LostTypes.between(before:, after:)
+    assert_equal ["title"], losses.map(&:name)
+    assert_equal desk, LostTypes.signature(losses, [before, after])
   end
 
   def test_the_lines_that_give_the_types_back
@@ -232,13 +301,15 @@ class LostTypesTest < Minitest::Test
       "lib/label.rb" => ["def store_label = \"shop\"\n", "def store_label = JSON.parse(\"1\")\n"],
       "lib/mark.rb" => ["class Mark\n  def title = JSON.parse(\"1\")\n\n  def mark = \"shop\"\nend\n", "class Mark\n  def title = JSON.parse(\"1\")\n\n  alias mark title\nend\n"],
       "lib/sign.rb" => ["class Sign\n  def self.mark = \"shop\"\nend\n", "class Sign\n  class << self\n    attr_accessor :mark\n  end\nend\n"],
+      "lib/till.rb" => ["class Till\n  def fill\n    @x = \"shop\"\n    nil\n  end\n\n  def show = @x.to_s\nend\n", "class Till\n  def fill\n    instance_variable_set(:@x, JSON.parse(\"1\"))\n    nil\n  end\n\n  def show = @x.to_s\nend\n"],
+      "lib/shelf.rb" => ["class Shelf\n  def self.fill\n    @state = \"shop\"\n    nil\n  end\n\n  def self.show = @state.to_s\nend\n", "class Shelf\n  def self.fill\n    @state = \"shop\"\n    nil\n  end\n\n  def self.any(value) = instance_variable_set(\"@state\", value)\n\n  def self.show = @state.to_s\nend\n"],
       "lib/menu.rb" => ["module Out\n  class Menu注文\n    def fill\n      @name = \"shop\"\n      nil\n    end\n  end\nend\n", "module Out\n  class Menu注文\n    def fill\n      @name = JSON.parse(\"1\")\n      nil\n    end\n  end\nend\n"]
     }
     project(forms.transform_values { head + _1.first }) do |root, write|
       forms.each { |path, (_, text)| write.call(path, head + text) }
       code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
       assert_equal 1, code, out + err
-      ["lib/point.rb:3: the result of Point#total", "the result of Point#go", "lib/spot.rb:3: the result of Spot#total", "lib/label.rb:2: the result of Object#store_label", "lib/mark.rb:5: the result of Mark#mark", "lib/sign.rb:4: the result of Sign.mark", "lib/menu.rb:2: @name of Out"].each { assert_includes out, _1 }
+      ["lib/point.rb:3: the result of Point#total", "the result of Point#go", "lib/spot.rb:3: the result of Spot#total", "lib/label.rb:2: the result of Object#store_label", "lib/mark.rb:5: the result of Mark#mark", "lib/sign.rb:4: the result of Sign.mark", "lib/menu.rb:2: @name of Out", "lib/till.rb:4: @x of Till", "lib/shelf.rb:4: self.@state of Shelf"].each { assert_includes out, _1 }
     end
   end
 
@@ -301,6 +372,8 @@ class LostTypesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      order = File.join(dir, "app/models/order.rb")
+      File.write(order, File.read(order).sub(/^class Order.*\n/) { "#{_1}  def note_label = note&.strip\n\n" })
       tally = File.join(dir, "app/services/tally.rb")
       File.write(tally, "class Tally\n  def size = [1, 2].size\nend\n")
       code, _, err = Shop.sigfactory(dir, "rbs")
@@ -309,14 +382,20 @@ class LostTypesTest < Minitest::Test
       git(dir, "add", "-A")
       git(dir, "commit", "-qm", "base")
       File.write(tally, "class Tally\n  def size = JSON.parse(\"2\")\nend\n")
-      order = File.join(dir, "app/models/order.rb")
-      File.write(order, File.read(order).sub(/^class Order.*\n/) { "#{_1}  serialize :note, coder: JSON\n" })
+      { "order" => "note", "customer" => "email" }.each do |model, column|
+        path = File.join(dir, "app/models/#{model}.rb")
+        File.write(path, File.read(path).sub(/^class .*\n/) { "#{_1}  serialize :#{column}, coder: JSON\n" })
+      end
+      File.write(File.join(dir, "sig/open.rbs"), "class Order\n  def note: () -> untyped\nend\n")
       code, out, err = Shop.sigfactory(dir, "rbs", "--since", "HEAD")
       assert_equal 1, code, out + err
       assert_includes out, "- app/services/tally.rb:2: the result of Tally#size was `Integer` and is untyped\n"
-      # A column that may be nil, whose reader is one of the record's own.
-      assert_match(/app\/models\/order.rb:\d+: the result of Order#note was `String\?` and is untyped/, out)
-      refute_includes out, "note_was"
+      assert_match(/app\/models\/customer.rb:\d+: the result of Customer#email was `String\??` and is untyped/, out)
+      # The line by hand accepts the column with what Rails makes of it and
+      # its other name, and no method of the app's own that reads it.
+      assert_includes out, "the result of Order#note_label was `String | nil` and is untyped"
+      ["email_was", "note_was", "Order#note ", "remark", "Printable"].each { refute_includes out, _1 }
+      assert_includes err, "1 place lost the type and is written untyped under sig/"
       assert_includes err, "places lost the type"
     end
   end
