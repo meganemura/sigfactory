@@ -1,0 +1,1 @@
+- When `merge!(group: ...)` can group a relation in place, `count`, `size`, `minimum` and `maximum` can return a hash. The generated signatures leave those results untyped.

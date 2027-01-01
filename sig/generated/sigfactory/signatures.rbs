@@ -3249,6 +3249,10 @@ module Sigfactory
       # : (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
       def current_open: (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
 
+      # A file that can group a relation in place, outside its declared type.
+      # : (String) -> String?
+      def grouped_at: (String) -> String?
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -4168,6 +4172,9 @@ module Sigfactory
       # @rbs name: String
       # : (bool, String) -> bool
       def defines?: (bool, String) -> bool
+
+      # : (String) -> String?
+      def grouped_at: (String) -> String?
 
       # Where code that runs after the boot may give a method of a class
       # that Rails fills another body (Writer#late), or nil.

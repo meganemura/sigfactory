@@ -5738,6 +5738,10 @@ module Sigfactory
         nil
       end
 
+      # A file that can group a relation in place, outside its declared type.
+      #: (String) -> String?
+      def grouped_at(target) = @written[GroupedScopes::KEY] || @written[GroupedScopes::KEY + ":" + target]
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -6760,7 +6764,7 @@ module Sigfactory
         # so the scope reaches the class and its relations too.
         return "the scope of an association that holds #{target} may group" if subjects.include?("grouped proxy")
 
-        if (path = @written[GroupedScopes::KEY] || @written[GroupedScopes::KEY + ":" + target])
+        if (path = grouped_at(target))
           return "a file of the app calls a class method on a grouped relation, or merges one into another in place (#{path})"
         end
         call = GROUPING_CALLS.find { @written.key?(_1) } or return nil
@@ -7995,6 +7999,9 @@ module Sigfactory
       # @rbs name: String
       #: (bool, String) -> bool
       def defines?(singleton, name) = @namespace.defined_methods.any? { _1.singleton == singleton && _1.name == name }
+
+      #: (String) -> String?
+      def grouped_at(target) = @writer.grouped_at(target)
 
       # Where code that runs after the boot may give a method of a class
       # that Rails fills another body (Writer#late), or nil.
@@ -10271,6 +10278,12 @@ module Sigfactory
           @skeleton.leave_on(owner, "results of #{names.map(&:first).join(", ")}", "#{by}, so what a query gives is not known")
         end
         replaced |= others.keys
+        # The registry supplies minimum and maximum independently of the
+        # count contract. Keep their column checks when the result may be a hash.
+        if (path = @skeleton.grouped_at(@model.name)) && entries.any? { GROUPED_READS.include?(_1.name) }
+          replaced |= GROUPED_READS
+          @skeleton.leave_on(owner, "grouped calculations", "a relation may be grouped in #{path}, so a calculation can return a Hash")
+        end
         # An association scope can reach all four receivers through scoping.
         partial = Signatures.partial_records?(@facts.model_line(@model.name)) ? PARTIAL_READS : [] #: Array[String]
         methods += entries.map do |entry|

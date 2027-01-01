@@ -59,6 +59,16 @@ module Sigfactory
         end
       when Prism::ParenthesesNode then picked?(node.body, nodes, names, methods, list, seen)
       when Prism::StatementsNode then picked?(node.body.last, nodes, names, methods, list, seen)
+      # Active Record builds a relation from the options to merge!.
+      # A group key calls group! even though no group call is spelled.
+      when Prism::HashNode, Prism::KeywordHashNode
+        !list && node.elements.any? do |pair|
+          if pair.is_a?(Prism::AssocSplatNode)
+            picked?(pair.value, nodes, names, methods, false, seen)
+          else
+            pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "group"
+          end
+        end
       when Prism::ArrayNode
         list && node.elements.any? { grouped?(_1, names, methods, GROUPS) }
       when Prism::CallNode

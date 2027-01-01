@@ -27,6 +27,20 @@ class GroupedScopesTest < Minitest::Test
     assert_equal "app/models/report.rb", runs("def held\nif @few\n  Order.group(:status)\nend\nend\ndef a = held.total")
   end
 
+  def test_merge_options_can_group_the_receiving_relation
+    [
+      "rows.merge!(group: :status)",
+      "rows.merge!({ group: [:status] })",
+      "options = { group: :status }; rows.public_send(:merge!, options)",
+      "options = { group: :status }; rows.merge!(**options)"
+    ].each do |call|
+      body = "def a(rows); #{call}; rows.count; end"
+      assert_equal "app/models/report.rb", runs(body), call
+      assert_nil runs(body.sub("group:", "order:")), call
+    end
+    assert_nil runs("def a(rows); rows.merge!(where: { group: :status }); end")
+  end
+
   def test_grouped_relations_taken_from_arrays
     %w[first last fetch(0) at(0) sample pop shift dig(0) [0] take].each do |pick|
       read = pick == "[0]" ? "groups[0]" : "groups.#{pick}"
