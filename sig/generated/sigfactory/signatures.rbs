@@ -2306,6 +2306,14 @@ module Sigfactory
       # : (Array[String], Set[[String, bool]]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String], Set[[ String, bool ]]) -> Array[Parameters::Method]
 
+      # The methods by which the relations and the collections of a model
+      # answer a class method with the method of the owner: one the class
+      # defines, or one of a module that the class is extended with, as the
+      # class_methods block of a concern makes. The proxy of a collection that
+      # keeps an unsaved record declares the ones that give a record again.
+      # : (String, String, singleton: bool) -> Array[String]
+      def relation_copies: (String, String, singleton: bool) -> Array[String]
+
       # The jobs of the app and the actions of its mailers, whose callers
       # name the class and not the method: what Performed takes. Each method
       # has the reason why Active Job, or an override, may hand it other
