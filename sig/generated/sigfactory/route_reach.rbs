@@ -335,7 +335,9 @@ module Sigfactory
     MACROS: Array[Symbol]
 
     # A spelling count cannot exclude a second invocation through an
-    # alias, an escaped string passed to send, or a captured method.
+    # alias, an escaped string passed to send, a captured method, or a
+    # deferred send. Consuming an enumerator can call a private method
+    # even when that method never yields.
     # Keep the single-definition rule for controllers with such calls.
     # : (String) -> bool
     def self.indirect_callback?: (String) -> bool
