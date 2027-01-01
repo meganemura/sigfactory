@@ -60,8 +60,8 @@ module Sigfactory
     # view. Only describe the view where the test calls those helpers
     # directly. An escaped view could answer more names than that type.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String], ?Array[String]) -> Hash[String, String]
-    def self.direct_tests: (Hash[String, String], ?Array[String]) -> Hash[String, String]
+    # : (Hash[String, String], ?Array[String], ?Array[Redefined::Definition]) -> Hash[String, String]
+    def self.direct_tests: (Hash[String, String], ?Array[String], ?Array[Redefined::Definition]) -> Hash[String, String]
 
     # A helper also runs on the test itself. It can spell both the
     # writer and the variable at run time, even on an implicit self.

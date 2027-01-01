@@ -37,6 +37,17 @@ class TestedViewsTest < Minitest::Test
     assert_equal({ "ShelfHelperTest" => "label" }, Sigfactory::TestedViews.direct_tests(texts, ["books"]))
   end
 
+  def test_assertions_and_fixture_readers_can_also_be_helpers
+    assert_equal({ "ShelfHelperTest" => "label" }, direct("assert(true); view.label"))
+    ["def assert(*) = other", "alias assert other", "attr_reader :assert",
+     'def assert(*); [self, "instance_" + "variable_set"].reduce(&("met" + "hod").to_sym).call("@vi" + "ew", fake); end'].each do |change|
+      assert_empty direct("assert(true); view.label", "module ShelfHelper; #{change}; end"), change
+    end
+    texts = { "test/helper_test.rb" => "class ShelfHelperTest < ActionView::TestCase; test('label') { books(:one); view.label }; end",
+              "app/helpers/shelf_helper.rb" => "module ShelfHelper; def books(*) = other; end" }
+    assert_empty Sigfactory::TestedViews.direct_tests(texts, ["books"])
+  end
+
   def test_another_helper_can_replace_the_memo_on_the_test
     ['obj = self; obj.public_send("met" + "hod", "instance_" + "variable_set").call("@vi" + "ew", fake)',
      'obj = self; obj.public_send(:public_method, key).call(name, fake)',

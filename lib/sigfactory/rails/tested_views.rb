@@ -66,8 +66,8 @@ module Sigfactory
     # view. Only describe the view where the test calls those helpers
     # directly. An escaped view could answer more names than that type.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String], ?Array[String]) -> Hash[String, String]
-    def self.direct_tests(texts, fixtures = [])
+    #: (Hash[String, String], ?Array[String], ?Array[Redefined::Definition]) -> Hash[String, String]
+    def self.direct_tests(texts, fixtures = [], definitions = Redefined.definitions(texts))
       found = {} #: Hash[String, String]
       texts.each do |path, text|
         next unless path.start_with?("test/") && text.include?("ActionView::TestCase") && text.include?("view")
@@ -85,6 +85,13 @@ module Sigfactory
         end
       end
       return found if found.empty?
+
+      # An assertion or a fixture reader can itself be a helper method on
+      # the test. Check the names the app gives its defs and macros too.
+      expected = TEST_CALLS.map(&:to_s) | fixtures
+      return {} if definitions.any? do |definition|
+        definition.names&.any? { |pattern| expected.any? { |name| pattern === name } }
+      end
 
       # Setup and the memoized reader must still belong to Rails.
       texts.each_value do |text|
@@ -237,6 +244,7 @@ module Sigfactory
         until nodes.empty?
           node = nodes.pop or break
           nodes.concat(node.compact_child_nodes)
+          return if node.is_a?(Prism::BlockArgumentNode) && !node.expression.is_a?(Prism::SymbolNode)
           return if node.is_a?(Prism::SelfNode)
           return if node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
           next unless node.is_a?(Prism::CallNode)
