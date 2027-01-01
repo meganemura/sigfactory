@@ -516,6 +516,8 @@ module ProbeTool
       end
     when RBS::Types::Intersection
       match_all(type.types) { |member| match_value(member, value, &check) }
+    when RBS::Types::Alias
+      check.call(value, type)
     when RBS::Types::Variable
       nil
     else
@@ -528,7 +530,7 @@ module ProbeTool
             return match_all(ends) { |item| match_value(type.args.first, item, &check) }
           end
         when "Enumerator"
-          return match_enumerator(value, type, &check) if Enumerator === value && type.args.size == 2
+          return match_enumerator(value, type, &check) if Enumerator === value && (1..2).cover?(type.args.size)
         when "Array"
           return match_all(value) { |item| match_value(type.args.first, item, &check) } if Array === value
         when "Hash"
@@ -550,6 +552,8 @@ module ProbeTool
   # yield either as the value itself or wrapped in an argument array.
   def match_enumerator(value, type, &check)
     element, result = type.args
+    # Core Enumerator[E, R = void] permits an omitted return type.
+    result ||= RBS::Types::Bases::Void.new(location: nil)
     size = value.size
     infinite = size == Float::INFINITY
     limit = infinite ? 10 : 10_000
@@ -565,7 +569,7 @@ module ProbeTool
       limit -= 1
       if limit.zero? && (infinite || size.nil?)
         # RBS treats a truncated iteration as having no return value.
-        return nil unless result.free_variables.empty?
+        return nil if result.is_a?(RBS::Types::Variable)
         return false unless result.is_a?(RBS::Types::Bases::Any) || result.is_a?(RBS::Types::Bases::Bottom)
 
         return true unless unknown
@@ -599,14 +603,22 @@ module ProbeTool
     false unless unknown
   end
 
-  def judge(types, target, value, printed: nil, &check)
+  def judge(types, target, value, builder:, printed: nil, &check)
     if writer_result?(target)
       # RBS compares a literal with ==, which also accepts 1.0 for 1.
       given = RBS::Parser.parse_type("#{GIVEN} & ::Integer")
       binding = RBS::Substitution.build([:Value], [given])
       types = types.map { |type| type.sub(binding) }
     end
-    holds = match_any(types, value, &check)
+    resolve = lambda do |item, member|
+      if member.is_a?(RBS::Types::Alias) && !member.free_variables.empty?
+        expanded = builder.expand_alias2(member.name.absolute!, member.args)
+        match_value(expanded, item, &resolve)
+      else
+        check.call(item, member)
+      end
+    end
+    holds = match_any(types, value, &resolve)
     shown = value.inspect[0, 60]
     return emit("unknown", type: printed, value: shown, detail: "no binding for the type variable") if holds.nil?
 
@@ -653,7 +665,7 @@ module ProbeTool
         return emit("raised", type: printed, detail: "#{e.class}: #{e.message[0, 80]}")
       end
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: builder, sample_size: 100, unchecked_classes: [])
-    judge(types, input.fetch("target"), value, printed: printed) { checker.value(_1, _2) }
+    judge(types, input.fetch("target"), value, builder: builder, printed: printed) { checker.value(_1, _2) }
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
   end
@@ -850,7 +862,7 @@ module ProbeTool
       rescue Exception => e # rubocop:disable Lint/RescueException
         return emit("raised", detail: "#{e.class}: #{e.message[0, 80]}")
       end
-    judge([type], input.fetch("target"), value) do |item, member|
+    judge([type], input.fetch("target"), value, builder: checker.builder) do |item, member|
       if item.is_a?(Instance) || item.is_a?(Answered)
         instance_holds?(item, member, checker)
       else
