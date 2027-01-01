@@ -8734,7 +8734,19 @@ def self.check_scripts = @check_scripts
         gem = lambda do |name, mod|
           next false unless declared && !own.include?(name) && !name.start_with?("Sigfactory::")
 
-          !declared.include?(name) || (@partial.include?(name) && mod.equal?(lookup(name)) && library(mod))
+          next true unless declared.include?(name)
+          next false unless @partial.include?(name) && Reflect.same?(mod, lookup(name)) && library(mod)
+
+          # A shared view intersects the names, losing helpers that only
+          # one controller includes. Even a helper omitted from RBS may
+          # answer before this one, so ask Ruby before that intersection.
+          held = ancestors.first
+          (Reflect.ask(mod, :instance_methods) + Reflect.ask(mod, :private_instance_methods)).all? do |method|
+            Reflect.same?(Reflect.ask(held, :instance_method, method).owner, Reflect.ask(mod, :instance_method, method).owner) &&
+              Reflect.ask(held, :public_method_defined?, method) == Reflect.ask(mod, :public_method_defined?, method)
+          rescue NameError
+            false
+          end
         end
         # The helper modules Rails makes for helper_method are told by
         # their methods below, not as a gem's. The helpers keep the order

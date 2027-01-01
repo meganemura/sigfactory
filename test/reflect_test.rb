@@ -76,6 +76,34 @@ class ReflectTest < Minitest::Test
     assert_empty view.call(Set.new, names.to_set)
   end
 
+  module TextLabel
+    def label = "gold"
+  end
+
+  module NumberLabel
+    def label = 57
+  end
+
+  def test_a_reopened_helper_does_not_speak_for_a_view_where_another_helper_answers
+    reader = Sigfactory::Reflect::Namespaces.allocate
+    def reader.helped = []
+    def reader.library(*) = "shop"
+    declared = Set[TextLabel.name, NumberLabel.name]
+    reader.instance_variable_set(:@partial, declared)
+    view = lambda do |*mods|
+      chain = Module.new { include(*mods) }.ancestors
+      reader.send(:view_row, "::Shop", chain, Set.new, Set.new, declared).fetch(:helpers)
+    end
+    text = view.call(TextLabel, NumberLabel)
+    number = view.call(NumberLabel, TextLabel)
+    assert_equal [TextLabel.name], text
+    assert_equal [NumberLabel.name], number
+    assert_empty text & number
+    assert_empty view.call(TextLabel) & number
+    reader.instance_variable_set(:@partial, Set[TextLabel.name])
+    assert_empty view.call(NumberLabel, TextLabel)
+  end
+
   def test_late_test_helpers_keep_the_modules_prepended_to_them
     reader = Class.new(Sigfactory::Reflect::Namespaces) do
       def initialize
