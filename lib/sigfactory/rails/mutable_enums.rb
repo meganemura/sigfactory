@@ -43,9 +43,25 @@ module Sigfactory
             next unless methods.one? && statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
             result = statements.body.first
-            name if result.is_a?(Prism::StringNode) ||
-                    (result.is_a?(Prism::CallNode) && %i[+@ dup clone].include?(result.name) &&
-                     result.receiver.is_a?(Prism::StringNode) && !result.arguments && !result.block)
+            next name if own_string?(result)
+            next unless result.is_a?(Prism::InstanceVariableReadNode) && body.body.size == defs.size
+            next if texts.any? { |file, contents| file != path && contents.include?(owner.name.to_s) }
+            next if texts.values.any? { _1.include?("instance_variable_set") || _1.include?("instance_eval") }
+
+            # A plain helper may store its own string in the constructor.
+            # Any other write, including a destructuring target, can
+            # instead install a label borrowed from a record.
+            field = result.name
+            next unless all.one? { _1.is_a?(Prism::ClassNode) && _1.name == owner.name }
+            writes = Trees.nodes(owner).select do |node|
+              (node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableTargetNode) ||
+               node.is_a?(Prism::InstanceVariableOrWriteNode) || node.is_a?(Prism::InstanceVariableAndWriteNode) ||
+               node.is_a?(Prism::InstanceVariableOperatorWriteNode)) && node.name == field
+            end
+            write = writes.first
+            next unless writes.one? && write.is_a?(Prism::InstanceVariableWriteNode) && own_string?(write.value)
+
+            name if defs.any? { _1.name == :initialize && _1.body.is_a?(Prism::StatementsNode) && _1.body.body.first.equal?(write) }
           end
           next unless fresh.any? { names.include?(_1.to_s) }
 
@@ -134,10 +150,17 @@ module Sigfactory
       WRITES.include?(name) || (name != :! && name.end_with?("!"))
     end
 
+    #: (Prism::Node?) -> bool
+    def self.own_string?(result)
+      result.is_a?(Prism::StringNode) ||
+        (result.is_a?(Prism::CallNode) && %i[+@ dup clone].include?(result.name) &&
+         result.receiver.is_a?(Prism::StringNode) && !result.arguments && !result.block)
+    end
+
     # Blocks can mutate locals from the surrounding class body. A method
     # starts a new local scope but can still refer to the same constant.
-    #: (Prism::Node, Symbol?, ?Symbol?) -> bool
-    def self.default_changed?(part, constant, local = nil)
+    #: (Prism::Node, Symbol?, ?Symbol?, ?Set[Symbol]) -> bool
+    def self.default_changed?(part, constant, local = nil, constants = Set.new)
       nodes = part.compact_child_nodes
       nodes.each do |node|
         next if node.is_a?(Prism::DefNode)
@@ -147,19 +170,24 @@ module Sigfactory
       end
       aliases = Set.new #: Set[Symbol]
       aliases << local if local
+      constants << constant if constant
       shared = ->(source) do
-        (!constant.nil? && (source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name == constant) ||
+        ((source.is_a?(Prism::ConstantReadNode) || source.is_a?(Prism::ConstantPathNode)) && source.name && constants.include?(source.name)) ||
           (source.is_a?(Prism::LocalVariableReadNode) && aliases.include?(source.name))
       end #: ^(Prism::Node?) -> bool
-      assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }
+      assignments = nodes.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::ConstantWriteNode) }
       loop do
-        before = aliases.size
+        before = aliases.size + constants.size
         assignments.each do |write|
           source = unwrapped_result(write.value)
-          aliases << write.name if shared.call(source)
-          aliases << source.name if local && aliases.include?(write.name) && source.is_a?(Prism::LocalVariableReadNode)
+          names = write.is_a?(Prism::ConstantWriteNode) ? constants : aliases
+          names << write.name if shared.call(source)
+          next unless names.include?(write.name)
+
+          aliases << source.name if source.is_a?(Prism::LocalVariableReadNode)
+          constants << source.name if source.is_a?(Prism::ConstantReadNode)
         end
-        break if before == aliases.size
+        break if before == aliases.size + constants.size
       end
       nodes.any? { _1.is_a?(Prism::CallNode) && mutation?(_1.name) && shared.call(unwrapped_result(_1.receiver)) }
     end
@@ -192,18 +220,30 @@ module Sigfactory
           next if targets.empty?
 
           value = unwrapped_result(pair.value)
-          changed = if value.is_a?(Prism::LocalVariableReadNode)
-            file if default_changed?(owner, nil, value.name)
-          elsif value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantWriteNode) || value.is_a?(Prism::ConstantPathNode)
-            constant = value.name
-            next unless constant
+          local = value.name if value.is_a?(Prism::LocalVariableReadNode)
+          constant = value.name if value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantWriteNode) || value.is_a?(Prism::ConstantPathNode)
+          next unless local || constant
 
+          constants = Set.new #: Set[Symbol]
+          changed = if default_changed?(owner, constant, local, constants)
+            file
+          else
             texts.each_key.find do |path|
               text = texts.fetch(path)
-              next false unless text.include?(constant.to_s) && (text.include?("[") || text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
+              next false unless constants.any? { text.include?(_1.to_s) } && (text.include?("[") || text.include?("!") || WRITES.any? { text.include?(_1.to_s) })
 
               tree = Trees.of(text).value
-              default_changed?(tree, constant) || Trees.nodes(tree).any? { _1.is_a?(Prism::DefNode) && default_changed?(_1, constant) }
+              constants.any? do |name|
+                # A different class can declare an unrelated default
+                # under the same short constant name.
+                other = tree.statements.body.first
+                if tree.statements.body.one? && other.is_a?(Prism::ClassNode) && other.name != owner.name &&
+                   other.body.is_a?(Prism::StatementsNode) && !text.include?("::#{name}")
+                  next false if other.body.body.any? { _1.is_a?(Prism::ConstantWriteNode) && _1.name == name }
+                end
+
+                default_changed?(tree, name) || Trees.nodes(tree).any? { _1.is_a?(Prism::DefNode) && default_changed?(_1, name) }
+              end
             end
           end
           next unless changed

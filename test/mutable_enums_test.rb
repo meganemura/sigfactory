@@ -51,10 +51,38 @@ class MutableEnumsTest < Minitest::Test
     assert_empty check.call(code.sub("CHANGE = -> { d.replace(\"other\") }", "def write(d); d.clear; end"))
   end
 
+  def test_default_aliases_can_cross_between_constants_and_locals
+    model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
+    %w[D d].product(%w[X x]).each do |source, target|
+      code = %(class Ticket; #{source} = +"paid"; #{target} = #{source}; enum :status, {paid: "P"}, default: #{target}; #{source}.clear; end)
+      check = ->(text) { Sigfactory::MutableEnums.found({"ticket.rb" => text}, [model]) }
+      assert_equal 1, check.call(code).size, code
+      assert_empty check.call(code.sub("= #{source};", "= #{source}.dup;")), code
+    end
+  end
+
+  def test_independent_classes_can_name_their_defaults_alike
+    model = Struct.new(:name, :superclass, :enums).new("Ticket", "ApplicationRecord", [Struct.new(:attribute).new("status")])
+    sources = {"a.rb" => 'class Ticket; D = +"paid"; enum :status, {paid: "P"}, default: D; end',
+               "b.rb" => 'class Other; D = +"paid"; D.clear; end'}
+    assert_empty Sigfactory::MutableEnums.found(sources, [model])
+    sources["b.rb"] = sources["b.rb"].sub("D.clear", "Ticket::D.clear")
+    assert_equal 1, Sigfactory::MutableEnums.found(sources, [model]).size
+  end
+
   def test_negation_is_not_a_mutation
     assert_empty changed("!Order.first!.status")
     assert_empty changed("not Order.first!.status")
     assert_equal 1, changed("Order.first!.status.upcase!").size
+  end
+
+  def test_a_helper_can_store_its_own_string
+    code = 'class Banner; def initialize; @status = +"busy"; end; def status = @status; def reset = status.clear; end'
+    assert_empty changed(code)
+    assert_equal 1, changed(code.sub('+"busy"', "Order.first!.status")).size
+    assert_equal 1, changed(code.sub("def reset", "def set(row); @status = row.status; end; def reset")).size
+    assert_equal 1, changed(code.sub("def reset", "def set(row); @status, x = row.status, nil; end; def reset")).size
+    assert_equal 1, changed(code + "; class Banner; def install(row); @status = row.status; end; end").size
   end
 
   def test_a_new_helper_has_its_own_label
