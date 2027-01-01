@@ -23,6 +23,10 @@ class MutableEnumsTest < Minitest::Test
     child = 'class Forwarding < ::Presenter; def status = @record.status; end'
     model = Struct.new(:enums).new([Struct.new(:attribute).new("status")])
     assert_empty changed(parent)
+    assert_empty changed(parent + "; class Presenter; include Helper; end")
+    assert_equal 1, changed(parent + "; class Presenter; prepend Helper; end").size
+    assert_equal 1, changed(parent + "; class Presenter; def status = @record.status; end").size
+    assert_equal 1, changed(parent.sub("class Presenter;", "class Presenter; prepend Helper;")).size
     assert_equal 1, changed(parent + "\n" + child).size
     files = { "presenter.rb" => parent, "forwarding.rb" => child }
     assert_equal({ "mutable enum status" => "presenter.rb" }, Sigfactory::MutableEnums.found(files, [model]))

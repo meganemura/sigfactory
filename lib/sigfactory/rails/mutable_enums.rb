@@ -33,6 +33,7 @@ module Sigfactory
 
           body = owner.body
           next unless body.is_a?(Prism::StatementsNode)
+          next if body.body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
 
           defs = body.body.filter_map { _1 if _1.is_a?(Prism::DefNode) && !_1.receiver }
           fresh = defs.group_by(&:name).filter_map do |name, methods|
@@ -54,7 +55,16 @@ module Sigfactory
             nodes.any? do |node|
               next false unless node.is_a?(Prism::ClassNode) && !node.equal?(owner)
 
-              node.name == owner.name || node.superclass&.slice&.split("::")&.last == key
+              next true if node.superclass&.slice&.split("::")&.last == key
+              next false unless node.name == owner.name
+
+              reopening = node.body
+              next true unless reopening.is_a?(Prism::StatementsNode)
+
+              reopening.body.any? do |entry|
+                (entry.is_a?(Prism::DefNode) && fresh.include?(entry.name)) ||
+                  (entry.is_a?(Prism::CallNode) && %i[prepend define_method alias_method].include?(entry.name))
+              end
             end
           end
           defs.each { copies[_1] = fresh }
