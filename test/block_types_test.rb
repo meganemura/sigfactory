@@ -18,6 +18,13 @@ class BlockTypesTest < Minitest::Test
     assert_equal 1, found("yield 1", "(&block)").size, "a block with a name that nothing reads"
   end
 
+  def test_the_receiver_of_a_nested_def_runs_with_the_outer_block
+    entries = found("def (yield 1).stamp(x = (yield 2, 3)); yield 3, 4; end\nyield 4")
+    assert_equal [["each", [1, 1]], ["stamp", [2, 2]]], entries.map { |entry| [entry.name, entry.yields.map(&:size)] }
+    assert_empty found("def (yield 1, 2).stamp; end\nyield 3")
+    assert_empty found("def (out.call(1)).stamp; end\nyield 2", "(&out)")
+  end
+
   def test_a_block_that_other_code_may_get
     [
       "yield\nyield 1", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",

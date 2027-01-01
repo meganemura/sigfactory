@@ -131,7 +131,14 @@ module Sigfactory
         return nil if hands?(each, name)
 
         yields << each if each.is_a?(Prism::YieldNode)
-        queue.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode)
+        # A singleton method's receiver runs here. Its parameters and
+        # body belong to the new method and have their own block.
+        if each.is_a?(Prism::DefNode)
+          receiver = each.receiver
+          queue << receiver if receiver
+        else
+          queue.concat(each.compact_child_nodes)
+        end
       end
       sizes = yields.map { |each| (each.arguments&.arguments || []).size }.uniq
       return nil unless sizes.one? && yields.all? { |each| each.arguments&.arguments.to_a.all? { plain?(_1) } }

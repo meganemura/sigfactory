@@ -1,0 +1,1 @@
+- A yield in the receiver of a nested method definition now contributes to the enclosing block argument type. This prevents a return type from omitting values passed before the inner method is defined.
