@@ -261,9 +261,12 @@ module Sigfactory
     #: (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
     def edits(reached, more)
       found = more.map { placed(_1) } #: Array[Edit]
+      unpacking = @text.include?("unpack1")
+      integers = Set.new #: Set[Prism::CallNode]
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
+        integers.merge(integer_unpackings(node)) if unpacking && node.is_a?(Prism::StatementsNode)
         SavedRecords.edits(node, @saved, @rewriting) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
 
@@ -282,6 +285,7 @@ module Sigfactory
         next unless OWN.key?(node.name)
 
         text = shape(node) or next
+        text = "bytesize" if integers.include?(node)
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
@@ -352,6 +356,35 @@ module Sigfactory
       # `scan` gives the string back where it takes a block, as `each_line`
       # does.
       text == LISTS.first ? "each_line" : "#{text}.each"
+    end
+
+    # A singleton def on a local and the next statement share its binding.
+    # Follow only the receiver chain, so no other expression can reassign
+    # the local before the call. A method returning an integer literal
+    # takes precedence over the format of String#unpack1.
+    #: (Prism::StatementsNode) -> Array[Prism::CallNode]
+    def integer_unpackings(statements)
+      found = [] #: Array[Prism::CallNode]
+      statements.body.each_cons(2) do |definition, use|
+        next unless definition.is_a?(Prism::DefNode) && definition.name == :unpack1
+
+        local = definition.receiver
+        body = definition.body
+        next unless local.is_a?(Prism::LocalVariableReadNode) && body.is_a?(Prism::StatementsNode)
+        next unless body.body.one? && body.body.first.is_a?(Prism::IntegerNode)
+
+        while use.is_a?(Prism::CallNode)
+          receiver = use.receiver
+          if use.name == :unpack1 && receiver.is_a?(Prism::LocalVariableReadNode) &&
+              receiver.name == local.name && receiver.depth == local.depth
+            found << use
+          end
+          break unless receiver.is_a?(Prism::CallNode)
+
+          use = receiver
+        end
+      end
+      found
     end
 
     # @rbs call: Prism::CallNode

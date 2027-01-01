@@ -207,6 +207,13 @@ module Sigfactory
     # : (Prism::CallNode) -> String?
     def shape: (Prism::CallNode) -> String?
 
+    # A singleton def on a local and the next statement share its binding.
+    # Follow only the receiver chain, so no other expression can reassign
+    # the local before the call. A method returning an integer literal
+    # takes precedence over the format of String#unpack1.
+    # : (Prism::StatementsNode) -> Array[Prism::CallNode]
+    def integer_unpackings: (Prism::StatementsNode) -> Array[Prism::CallNode]
+
     # @rbs call: Prism::CallNode
     # @rbs format: String
     # : (Prism::CallNode, String) -> String?

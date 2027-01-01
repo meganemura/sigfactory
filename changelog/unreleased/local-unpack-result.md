@@ -1,0 +1,1 @@
+- `sigfactory check` keeps the error on `s.unpack1("m").upcase` when the preceding statement defines `unpack1` on `s` itself and its body is an integer literal. The format describes Ruby's own method, which does not run here.

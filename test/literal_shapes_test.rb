@@ -73,4 +73,91 @@ class LiteralShapesTest < Minitest::Test
     # CSV is no part of a plain Ruby 4.0.
     RUNS.lines.grep_v(/CSV/).each { |line| eval(line) } # rubocop:disable Security/Eval, Style/EvalWithLocation
   end
+
+  # Each use of unpack1 here is a different string unless the definition
+  # and call share the local and nothing reassigns it between them.
+  LOCAL = <<~'RUBY'
+    s = +"YQ=="
+    def s.unpack1(format, offset: 0) = 42
+    s.unpack1("m").upcase
+  RUBY
+
+  NEIGHBORS = <<~'RUBY'
+    require "csv"
+    class Reader
+      attr_reader :step, :unpack1
+      attr_accessor :scan
+      alias each_slice step
+      def parse(text) = 0
+    end
+    module Helper
+      def parse(text) = 0
+      module_function :parse
+    end
+    module Loud
+      def shout = 1
+    end
+    module Unused
+      refine String do
+        def unpack1(format, offset: 0) = 42
+      end
+    end
+    class Integer
+      def step(*args) = 42
+    end
+    number = +"YQ=="
+    def number.unpack1(format, offset: 0) = 42
+    number.unpack1("m").succ
+    word = +"YQ=="
+    def word.unpack1(format, offset: 0) = "a"
+    word.unpack1("m").upcase
+    1.times do
+      text = +"YQ=="
+      def text.unpack1(format, offset: 0) = 42
+    end
+    1.times do
+      text = +"YQ=="
+      text.unpack1("m").upcase
+    end
+    class First
+      @text = +"YQ=="
+      def @text.unpack1(format, offset: 0) = 42
+      TEXT = +"YQ=="
+      def TEXT.unpack1(format, offset: 0) = 42
+    end
+    class Second
+      @text = +"YQ=="
+      @text.unpack1("m").upcase
+      TEXT = +"YQ=="
+      TEXT.unpack1("m").upcase
+    end
+    text = +"YQ=="
+    def text.unpack1(format, offset: 0) = 42
+    text = +"YQ=="
+    text.unpack1("m").upcase
+    text.extend(Loud)
+    text.unpack1("m").upcase
+    CSV.extend(Loud)
+    CSV.parse("a,b").size
+    CSV.extend(Helper)
+    CSV.parse("a,b").size
+    (0..60).step(15).map { |minute| minute * 60 }
+  RUBY
+
+  def test_a_local_can_have_its_own_unpack1
+    error = assert_raises(NoMethodError) { eval(LOCAL) } # rubocop:disable Security/Eval, Style/EvalWithLocation
+    assert_equal :upcase, error.name
+    assert_equal 42, error.receiver
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      { "labels.gemspec" => "Gem::Specification.new { |s| s.name = %(labels) }",
+        "Steepfile" => "target :lib do\n  signature \"sig\"\n  check \"lib\"\nend\n",
+        "lib/bad.rb" => LOCAL, "lib/good.rb" => NEIGHBORS }.each { |path, text| Probe.write(root, path, text) }
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, out + err
+      out = Shop.sigfactory(root, "check", "--no-baseline")[1]
+      assert_empty out.lines.grep(%r{\Alib/good\.rb:}).reject { _1.include?("Method `::Unused#unpack1` is not declared in RBS") }, out
+      assert_includes out, "lib/bad.rb:3:", out
+    end
+  end
 end
