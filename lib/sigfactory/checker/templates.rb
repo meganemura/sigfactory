@@ -175,7 +175,7 @@ module Sigfactory
       assignments = found.map { |local, name| "#{local} = #{name}#{" || ::Kernel.raise" if held.include?(name) && !loaded.key?(name)}; " }.join
       text.insert(read.start, assignments.b)
       text.insert(-ENDS.bytesize - 1, annotations.b)
-      read.with(text: text.force_encoding(read.text.encoding), named: found)
+      read.with(text: text.force_encoding(read.text.encoding), start: read.start + assignments.bytesize, named: found)
     end
 
     # The local that stands for the variable in the code of a template, nil

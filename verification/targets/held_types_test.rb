@@ -1673,6 +1673,21 @@ class HeldTypesTest < Minitest::Test
     ["size.succ", 0, "call", "::Integer"], ["tag @note", 0, "call", "self"], ["tag 7", 0, "call", "::Integer"]
   ].freeze
 
+  def test_loaded_variables_leave_the_places_in_the_original_code
+    require_relative "held_types/template_places"
+    code = "\"é\"; @order.number"
+    header = "class V; def template(); "
+    read = Sigfactory::Templates::Read.new(path: "a.erb", checked: "a.erb.rb", text: "#{header}#{code}\nend; end\n", lines: 1, view: "V", start: header.bytesize, named: {})
+    loaded = Sigfactory::Templates.with_locals(read, [], [], { "@order" => "::Order" })
+    from = loaded.text.index("order_.number")
+    values = [{ "kind" => "call", "start" => { "line" => 1, "column" => from },
+                "end" => { "line" => 1, "column" => from + "order_.number".size }, "state" => "untyped" }]
+    places = HeldTypes::TemplatePlaces.new(nil)
+    places.add("a.erb", "<%= @order.number %>", loaded, code, values)
+    assert_equal ["@order.number"], places.rows.map { _1["code"] }
+    assert_equal [[code.byteindex("@"), code.bytesize, 0]], places.codes.fetch("a.erb").last
+  end
+
   # Adds the templates to the plan, as template_places.rb does with what the checker says.
   MARK = <<~'RUBY'
     require "#{ARGV[0]}/template_places"
@@ -1689,7 +1704,8 @@ class HeldTypesTest < Minitest::Test
       (skipped + 1).times { |n| from = text.index(/(?<![\w@])#{Regexp.escape(part)}(?!\w)/, n.zero? ? from : from + 1) }
       { "kind" => kind, "start" => at.(from), "end" => at.(from + part.length), "type" => type, "state" => type ? "typed" : "untyped" }
     end
-    places.add("app/show.erb", source, text, code, said)
+    read = Sigfactory::Templates::Read.new(path: "app/show.erb", checked: "app/show.erb.rb", text: text, lines: code.lines.size, view: "View", start: "class View; def template(rows); ".bytesize, named: {})
+    places.add("app/show.erb", source, read, code, said)
     File.write("#{root}/plan.json", JSON.generate(plan.merge("values" => places.rows, "templates" => places.codes)))
   RUBY
 
