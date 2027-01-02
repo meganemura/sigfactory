@@ -22,6 +22,12 @@ module Sigfactory
 
     @typed: Typed
 
+    @beside: Hash[String, String]
+
+    @beside_definitions: Array[Redefined::Definition]?
+
+    @replaced: Hash[Symbol, bool]
+
     @flat_reads: Hash[Array[untyped], bool]
 
     @apart: Hash[[ String, Integer, String ], Prism::Node]
@@ -458,9 +464,10 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
+    # @rbs beside: Hash[String, String] -- the texts of Ruby that the check leaves out
     # @rbs typed: Typed
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?beside: Hash[String, String], ?typed: Typed) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?beside: Hash[String, String], ?typed: Typed) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
@@ -587,13 +594,19 @@ module Sigfactory
     def let_go: (Array[Assigned::Def]) -> [ Set[String], Set[String] ]
 
     # Whether a call is an iterator of Ruby's own that takes no notice of what
-    # its block ends with. A def of the name in the texts may be one of a
-    # subclass, or take the place of Ruby's, and so may one of the `each` that
-    # the iterator runs.
+    # its block ends with. A method of the name that the code gives may be one
+    # of a subclass, or take the place of Ruby's, and so may one of the `each`
+    # that the iterator runs.
     # @rbs entry: Assigned::Def
     # @rbs call: Prism::CallNode
     # : (Assigned::Def, Prism::CallNode) -> bool
     def drops?: (Assigned::Def, Prism::CallNode) -> bool
+
+    # Whether any code of the app may give a method the name: by a def, an
+    # alias, a macro such as `def_delegators`, or a `send` of one of them, in
+    # a file that the check reads or in one that it leaves out.
+    # : (Symbol) -> bool
+    def replaced?: (Symbol) -> bool
 
     # The name a scan gives the variable a node reads or writes.
     # @rbs entry: Assigned::Def

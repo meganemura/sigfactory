@@ -22,6 +22,9 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @typed: Typed
+    # @rbs @beside: Hash[String, String]
+    # @rbs @beside_definitions: Array[Redefined::Definition]?
+    # @rbs @replaced: Hash[Symbol, bool]
     # @rbs @flat_reads: Hash[Array[untyped], bool]
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
     # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
@@ -782,11 +785,14 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
+    # @rbs beside: Hash[String, String] -- the texts of Ruby that the check leaves out
     # @rbs typed: Typed
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, typed: UNTYPED)
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?beside: Hash[String, String], ?typed: Typed) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, beside: {}, typed: UNTYPED)
       @code = code
       @typed = typed
+      @beside = beside
+      @replaced = {}
       @flat_reads = {}
       listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values } #: Array[Assigned::Def]
       others = CollectionFlow.unlisted(texts, listed)
@@ -1508,16 +1514,27 @@ module Sigfactory
     end
 
     # Whether a call is an iterator of Ruby's own that takes no notice of what
-    # its block ends with. A def of the name in the texts may be one of a
-    # subclass, or take the place of Ruby's, and so may one of the `each` that
-    # the iterator runs.
+    # its block ends with. A method of the name that the code gives may be one
+    # of a subclass, or take the place of Ruby's, and so may one of the `each`
+    # that the iterator runs.
     # @rbs entry: Assigned::Def
     # @rbs call: Prism::CallNode
     #: (Assigned::Def, Prism::CallNode) -> bool
     def drops?(entry, call)
-      return false if @code.defines?(call.name) || (BY_EACH.include?(call.name) && @code.defines?(:each))
+      return false unless @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s])
 
-      @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s])
+      !replaced?(call.name) && !(BY_EACH.include?(call.name) && replaced?(:each))
+    end
+
+    # Whether any code of the app may give a method the name: by a def, an
+    # alias, a macro such as `def_delegators`, or a `send` of one of them, in
+    # a file that the check reads or in one that it leaves out.
+    #: (Symbol) -> bool
+    def replaced?(name)
+      @replaced.fetch(name) do
+        definitions = (@beside_definitions ||= Redefined.definitions(@beside))
+        @replaced[name] = @code.may_define?(name) || ClosedWorld.may_define?(@beside, name.to_s, definitions:)
+      end
     end
 
     # The name a scan gives the variable a node reads or writes.
