@@ -448,6 +448,34 @@ module Sigfactory
     # : (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
     def read_text: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
 
+    # Single non-receiver result types declared in the app's own sig/ files
+    # for method names that a delegate forwards to. Also returns the set of
+    # [owner, name] keys declared ambiguously or with an unusable return type
+    # so ancestor walks stop at the first declaring class/module instead of
+    # falling through to a parent's simpler return type.
+    # @rbs names: Set[String]
+    # : (Set[String]) -> [Hash[[String, String], String], Set[[String, String]]]
+    def declared_delegate_results: (Set[String]) -> [ Hash[[ String, String ], String], Set[[ String, String ]] ]
+
+    # @rbs decls: Array[RBS::AST::Declarations::t]
+    # @rbs nesting: Array[String]
+    # : (Array[RBS::AST::Declarations::t], Array[String]) -> Set[String]
+    def collect_declared_names: (Array[RBS::AST::Declarations::t], Array[String]) -> Set[String]
+
+    # @rbs decls: Array[RBS::AST::Declarations::t]
+    # @rbs nesting: Array[String]
+    # @rbs names: Set[String]
+    # @rbs declared_names: Set[String]
+    # @rbs found: Hash[[String, String], String]
+    # @rbs ambiguous: Set[[String, String]]
+    # : (Array[RBS::AST::Declarations::t], Array[String], Set[String], Set[String], Hash[[String, String], String], Set[[String, String]]) -> void
+    def collect_declared_returns: (Array[RBS::AST::Declarations::t], Array[String], Set[String], Set[String], Hash[[ String, String ], String], Set[[ String, String ]]) -> void
+
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Facts
+    def library_facts: (Facts, Hash[String, String]) -> Facts
+
     # The facts, read again from the app when they are missing, when a
     # file they depend on changed, or when the claims of the app's own
     # signature files name something the facts do not answer. When only a
@@ -729,6 +757,14 @@ module Sigfactory
     # @rbs group_reasons: Hash[String, String]
     # : (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
+
+    # Adds instance methods made by verified library delegation macros
+    # (DelegationMacros) to their owner outlines so results and RBS see them.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    # @rbs found: Array[Outline::Namespace]
+    # : (Facts, Array[String], Array[Outline::Namespace]) -> Array[Outline::Namespace]
+    def with_library_delegators: (Facts, Array[String], Array[Outline::Namespace]) -> Array[Outline::Namespace]
 
     # Whether every object of the app answers a public call of the name,
     # through Ruby's own Object or what a gem or the app adds to it. The tag

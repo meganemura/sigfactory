@@ -1,0 +1,136 @@
+# Generated from lib/sigfactory/names/delegation_macros.rb with RBS::Inline
+
+module Sigfactory
+  # Reads library macros defined on Module that generate forwarding instance
+  # methods (`def macro(*names, to:)`), whether via `define_method` or via
+  # `module_eval` of a forwarding `def`, without hardcoding macro names.
+  # It is pure: library texts in, verified macro names out; and app texts
+  # plus macro names in, generated Results::Delegation / Facts::Method rows out.
+  module DelegationMacros
+    SENDERS: Array[Symbol]
+
+    EVALS: Array[Symbol]
+
+    MACRO_OWNERS: Array[String]
+
+    USED_METHODS: Array[String]
+
+    DYNAMIC_MUTATORS: Set[String]
+
+    ATTR_MACROS: Set[String]
+
+    DEFINERS: Array[Symbol]
+
+    class Call < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader to(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      def self.new: (String owner, String name, String to, String path, Integer line) -> instance
+                  | (owner: String, name: String, to: String, path: String, line: Integer) -> instance
+
+      def self.members: () -> [ :owner, :name, :to, :path, :line ]
+
+      def members: () -> [ :owner, :name, :to, :path, :line ]
+    end
+
+    # @rbs texts: Hash[String, String] -- library source texts by path
+    # : (Hash[String, String]) -> Array[String]
+    def self.macros: (Hash[String, String]) -> Array[String]
+
+    # @rbs texts: Hash[String, String] -- app texts checked for calls
+    # @rbs names: Array[String]
+    # @rbs all_texts: Hash[String, String] -- full visible text set for tamper checks
+    # : (Hash[String, String], Array[String], ?all_texts: Hash[String, String]) -> Array[Call]
+    def self.calls: (Hash[String, String], Array[String], ?all_texts: Hash[String, String]) -> Array[Call]
+
+    # @rbs calls: Array[Call]
+    # : (Array[Call]) -> Array[Results::Delegation]
+    def self.delegations: (Array[Call]) -> Array[Results::Delegation]
+
+    # @rbs calls: Array[Call]
+    # : (Array[Call]) -> Hash[String, Array[Facts::Method]]
+    def self.methods_by_owner: (Array[Call]) -> Hash[String, Array[Facts::Method]]
+
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.core_mutated?: (Prism::Node) -> bool
+
+    # @rbs text: String
+    # @rbs wanted: Set[String]
+    # : (String, Set[String]) -> bool
+    def self.macro_altered?: (String, Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs direct: bool
+    # @rbs seen_defs: Hash[String, Integer]
+    # @rbs found: Set[String]
+    # @rbs blocked: Set[String]
+    # : (Prism::Node, Array[String], bool, Hash[String, Integer], Set[String], Set[String]) -> void
+    def self.walk_library: (Prism::Node, Array[String], bool, Hash[String, Integer], Set[String], Set[String]) -> void
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.forwarding_macro?: (Prism::DefNode) -> bool
+
+    # @rbs stmts: Array[Prism::Node]
+    # @rbs names_var: String
+    # @rbs to_var: String
+    # : (Array[Prism::Node], String, String) -> bool
+    def self.define_method_forwarder?: (Array[Prism::Node], String, String) -> bool
+
+    # @rbs stmts: Array[Prism::Node]
+    # @rbs names_var: String
+    # @rbs to_var: String
+    # : (Array[Prism::Node], String, String) -> bool
+    def self.eval_forwarder?: (Array[Prism::Node], String, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs names_var: String
+    # @rbs to_var: String
+    # : (Prism::Node?, String, String) -> bool
+    def self.map_def_lines?: (Prism::Node?, String, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs to_var: String
+    # : (Prism::Node?, String) -> bool
+    def self.target_receiver?: (Prism::Node?, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def self.local_var?: (Prism::Node?, String) -> bool
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.single_stmt: (Prism::Node?) -> Prism::Node?
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> String?
+    def self.single_block_param: (Prism::BlockNode) -> String?
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> [String, String, String]?
+    def self.forwarding_block_params: (Prism::BlockNode) -> [ String, String, String ]?
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs wanted: Set[String]
+    # @rbs path: String
+    # @rbs found: Array[Call]
+    # @rbs owner_unsafe: Set[String]
+    # : (Prism::Node, Array[String], Set[String], String, Array[Call], Set[String]) -> void
+    def self.collect_calls: (Prism::Node, Array[String], Set[String], String, Array[Call], Set[String]) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.literal_name: (Prism::Node?) -> String?
+  end
+end

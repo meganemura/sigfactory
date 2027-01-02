@@ -22,6 +22,7 @@ require_relative "association_writes"
 require_relative "block_answers"
 require_relative "names/builder_keys"
 require_relative "names/computed_files"
+require_relative "names/delegation_macros"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
@@ -1044,10 +1045,122 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, posers: empty, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil, library_delegators: nil
       )
       write_facts(facts)
       facts
+    end
+
+    # Single non-receiver result types declared in the app's own sig/ files
+    # for method names that a delegate forwards to. Also returns the set of
+    # [owner, name] keys declared ambiguously or with an unusable return type
+    # so ancestor walks stop at the first declaring class/module instead of
+    # falling through to a parent's simpler return type.
+    # @rbs names: Set[String]
+    #: (Set[String]) -> [Hash[[String, String], String], Set[[String, String]]]
+    def declared_delegate_results(names)
+      found = {} #: Hash[[String, String], String]
+      ambiguous = Set.new #: Set[[String, String]]
+      all_decls = [] #: Array[RBS::AST::Declarations::t]
+      Dir.glob(File.join(@root, "sig", "**", "*.rbs")).sort.each do |path|
+        next if path.include?("/sig/sigfactory/")
+
+        _, _, decls = RBS::Parser.parse_signature(Inputs.text(path))
+        all_decls.concat(decls)
+      rescue RBS::ParsingError
+        return [{}, Set.new]
+      end
+      nested_names = collect_declared_names(all_decls, [])
+      collect_declared_returns(all_decls, [], names, nested_names, found, ambiguous)
+      ambiguous.each { found.delete(_1) }
+      [found, ambiguous]
+    end
+
+    # @rbs decls: Array[RBS::AST::Declarations::t]
+    # @rbs nesting: Array[String]
+    #: (Array[RBS::AST::Declarations::t], Array[String]) -> Set[String]
+    def collect_declared_names(decls, nesting)
+      seen = Set.new #: Set[String]
+      decls.each do |decl|
+        type_name =
+          case decl
+          when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module then decl.name
+          when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias then decl.new_name
+          else next
+          end
+        parts = type_name.namespace.path.map(&:to_s) + [type_name.name.to_s]
+        inner = type_name.absolute? ? parts : nesting + parts
+        seen << inner.join("::")
+        if decl.is_a?(RBS::AST::Declarations::Class) || decl.is_a?(RBS::AST::Declarations::Module)
+          nested = decl.members.filter_map { _1 if _1.is_a?(RBS::AST::Declarations::Class) || _1.is_a?(RBS::AST::Declarations::Module) || _1.is_a?(RBS::AST::Declarations::ClassAlias) || _1.is_a?(RBS::AST::Declarations::ModuleAlias) } #: Array[RBS::AST::Declarations::t]
+          seen.merge(collect_declared_names(nested, inner))
+        end
+      end
+      seen
+    end
+
+    # @rbs decls: Array[RBS::AST::Declarations::t]
+    # @rbs nesting: Array[String]
+    # @rbs names: Set[String]
+    # @rbs declared_names: Set[String]
+    # @rbs found: Hash[[String, String], String]
+    # @rbs ambiguous: Set[[String, String]]
+    #: (Array[RBS::AST::Declarations::t], Array[String], Set[String], Set[String], Hash[[String, String], String], Set[[String, String]]) -> void
+    def collect_declared_returns(decls, nesting, names, declared_names, found, ambiguous)
+      decls.each do |decl|
+        case decl
+        when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+          parts = decl.name.namespace.path.map(&:to_s) + [decl.name.name.to_s]
+          inner = decl.name.absolute? ? parts : nesting + parts
+          owner = inner.join("::")
+          decl.members.each do |member|
+            next unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.kind == :instance
+
+            mname = member.name.to_s
+            next unless names.include?(mname)
+
+            key = [owner, mname] #: [String, String]
+            if member.overloading?
+              ambiguous << key
+              next
+            end
+
+            results = member.overloads.map do |ov|
+              next nil unless ov.method_type.type_params.empty?
+
+              rt = ov.method_type.type.return_type
+              next nil unless rt.is_a?(RBS::Types::ClassInstance) && rt.args.empty?
+
+              if rt.name.absolute?
+                rt.name.to_s
+              else
+                rel = rt.name.to_s
+                next nil if rel.include?("::") || inner.include?(rel)
+
+                shadowed = (1..inner.size).any? { |len| declared_names.include?([*inner.first(len), rel].join("::")) }
+                next nil if shadowed
+
+                "::#{rel}"
+              end
+            end
+            if results.empty? || results.any?(&:nil?) || results.uniq.size != 1 || (found.key?(key) && found[key] != results.first)
+              ambiguous << key
+            elsif (one = results.first)
+              found[key] = one
+            end
+          end
+          nested = decl.members.filter_map { _1 if _1.is_a?(RBS::AST::Declarations::Class) || _1.is_a?(RBS::AST::Declarations::Module) } #: Array[RBS::AST::Declarations::t]
+          collect_declared_returns(nested, inner, names, declared_names, found, ambiguous)
+        end
+      end
+    end
+
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def library_facts(facts, texts)
+      delegators = DelegationMacros.macros(texts)
+      delegators.empty? ? facts : facts.with(library_delegators: delegators)
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -1765,7 +1878,30 @@ module Sigfactory
       # of the builder makes.
       declares = @contracts.any? { |contract| contract.answered.any? { _1.expands == "custom_tags" } } && facts.outside&.any? { _1.namespace.name == TAG_BUILDER }
       tags = tags.uniq.reject { declares || any_object_answers?(facts, _1) }
+      found = with_library_delegators(facts, checked, found) if facts.library_delegators&.any?
       tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.sort)]
+    end
+
+    # Adds instance methods made by verified library delegation macros
+    # (DelegationMacros) to their owner outlines so results and RBS see them.
+    # @rbs facts: Facts
+    # @rbs checked: Array[String]
+    # @rbs found: Array[Outline::Namespace]
+    #: (Facts, Array[String], Array[Outline::Namespace]) -> Array[Outline::Namespace]
+    def with_library_delegators(facts, checked, found)
+      names = facts.library_delegators or return found
+      texts = checked.to_h { |path| [path, Inputs.text(File.join(@root, path))] }
+      by_owner = DelegationMacros.methods_by_owner(DelegationMacros.calls(texts, names))
+      return found if by_owner.empty?
+
+      found.map do |space|
+        added = by_owner[space.name.delete_prefix("::")]
+        next space if added.nil? || added.empty?
+
+        have = space.defined_methods.reject(&:singleton).to_set(&:name)
+        fresh = added.reject { have.include?(_1.name) }
+        fresh.empty? ? space : space.with(defined_methods: space.defined_methods + fresh)
+      end
     end
 
     # Whether every object of the app answers a public call of the name,
@@ -6454,9 +6590,38 @@ module Sigfactory
         end
       end
       delegations.concat(included_delegations(checked, facts, delegations))
-      undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
+      delegators = facts.library_delegators
+      macro_calls = delegators&.any? ? DelegationMacros.calls(checked_sources, delegators, all_texts: sources.merge(unseen)) : [] #: Array[DelegationMacros::Call]
+      existing_delegated = delegations.to_set { [_1.owner, _1.name] } #: Set[[String, String]]
+      macro_made = DelegationMacros.delegations(macro_calls).reject { existing_delegated.include?([_1.owner, _1.name]) }
+      macro_delegations = macro_made.to_set { [_1.owner, _1.name] } #: Set[[String, String]]
+      delegations.concat(macro_made)
+      undelegated = delegations.all? { macro_delegations.include?([_1.owner, _1.name]) } ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
       readers_written = written_readers(Signatures.unsettled(facts, writes), declared, writer)
+      unless delegations.empty?
+        delegation_names = delegations.map(&:method).compact.to_set #: Set[String]
+        declared_returns, declared_ambiguous = declared_delegate_results(delegation_names)
+        unless declared_returns.empty? && declared_ambiguous.empty?
+          (facts.namespaces + outlines).select { _1.kind == "class" }.map { _1.name.delete_prefix("::") }.uniq.each do |klass|
+            lineage = writer.lineage_of("::#{klass}")
+            model = facts.model(klass)
+            delegation_names.each do |mname|
+              next if readers_written.key?(["::#{klass}", mname]) || model&.replaced&.key?(mname) || writer.late(klass, false, mname)
+
+              lineage.each do |anc|
+                break if declared_ambiguous.include?([anc, mname])
+
+                found = declared_returns[[anc, mname]]
+                if found
+                  readers_written[["::#{klass}", mname]] = found
+                  break
+                end
+              end
+            end
+          end
+        end
+      end
       readers = checked.flat_map { |path| Outline.attribute_readers(checked_sources.fetch(path), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(checked_sources.fetch(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
@@ -7306,7 +7471,20 @@ module Sigfactory
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
-                                   writers: kept_arguments, viewed: viewed) + current_rows,
+                                   writers: kept_arguments, viewed: viewed,
+                                   overridden_below: lambda do |klass, mname|
+                                     base = klass.delete_prefix("::")
+                                     base_lineage = writer.lineage_of("::#{base}").to_set
+                                     writer.below(base).any? do |sub|
+                                       writer.defines?(sub, false, mname) ||
+                                         declared.answers?(sub, :instance, mname) ||
+                                         writer.late(sub, false, mname) ||
+                                         (writer.lineage_of("::#{sub}") - base_lineage.to_a).any? do |extra|
+                                           writer.defines?(extra, false, mname) || declared.answers?(extra, :instance, mname)
+                                         end
+                                     end
+                                   end,
+                                   macro_delegations: macro_delegations) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: literals, kept: unshared, indexed: parameter_names) + public_rows +
