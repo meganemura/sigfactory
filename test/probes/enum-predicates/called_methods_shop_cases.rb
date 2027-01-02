@@ -13,6 +13,7 @@ models = {
   "Saver" => ["#{plain}\n  def save!(**) = 43", bang, "43"],
   "Creator" => ["#{plain}\n  private def create_or_update(**) = 6", bang, "6"],
   "Transact" => ["#{plain}\n  def with_transaction_returning_status = 7", bang, "7"],
+  "Stand" => ["#{plain}\n  attr_accessor :stand_in\n  def class = @stand_in || super", "new(customer_id: 1, stand_in: Stand).paid!", "31"],
   "Top" => [plain, bang, "9"],
   "Fixed" => ["#{checked}, default: Flag.new", "new.paid?", "43"],
   "Given" => [checked, "new(status: Flag.new).paid?", "43"]
@@ -20,6 +21,7 @@ models = {
 files = {
   "config/sigfactory.rb" => "Sigfactory.infer_types = true\n",
   "app/models/flag.rb" => "class Flag\n  def ==(other) = 43\nend\n",
+  "app/models/stand.rb" => "module Stand\n  def self.method_missing(*, **) = 31\nend\n",
   "app/models/low_pass.rb" => "class LowPass < TopPass\n  def update!(attrs) = 9\nend\n"
 }
 models.each do |name, (body, call, _)|

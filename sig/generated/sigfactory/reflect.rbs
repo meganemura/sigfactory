@@ -2338,15 +2338,11 @@ module Sigfactory
     # : (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
     def self.replaced: (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
 
-    # The bodies of Active Record that write an enum's `?` and `!` under a
+    # The bodies of Active Record that write an enum's `?` under a
     # shared name, as someone read them: `?` gives
-    # `self.<attribute>_for_database == value` and `!` gives what
-    # `update!` gives. A later body calls other methods, so it is not
-    # taken for this one.
+    # `self.<attribute>_for_database == value`. A later body calls other
+    # methods, so it is not taken for this one.
     SHARED_ENUM_BODIES: Hash[String, String]
-
-    # The methods whose result is the result of `update!` on a record.
-    SAVING: Array[String]
 
     # Whether the model's enum has the shared bodies that were read.
     # @rbs klass: untyped
@@ -2354,10 +2350,13 @@ module Sigfactory
     # : (untyped, Hash[Symbol, untyped]) -> bool
     def self.shared_enum?: (untyped, Hash[Symbol, untyped]) -> bool
 
-    # The names under which a later Active Record keeps the body of an
-    # enum's `?` and `!`, which every model with the same attribute and
+    # The name under which a later Active Record keeps the body of an
+    # enum's `?`, which every model with the same attribute and
     # value shares. Such a name spells the attribute, the value, and the
     # ending, so an alias of another enum method does not match it.
+    # The `!` beside it stays replaced: it gives what `update!` gives, and
+    # the callback chain, `self.class`, and the connection pool on that
+    # way can each decide the result.
     # @rbs klass: untyped
     # @rbs attribute: String
     # @rbs base: String
@@ -2365,17 +2364,16 @@ module Sigfactory
     # : (untyped, String, String, String) -> Hash[String, String]
     def self.shared_enum_methods: (untyped, String, String, String) -> Hash[String, String]
 
-    # What defines the first of the named methods that is not Rails' own on
-    # one of the models, or nil. Active Support writes the methods that run
-    # callbacks.
+    # What defines the first of the named methods that is not Active
+    # Record's own on one of the models, or nil.
     # @rbs family: Array[untyped]
     # @rbs names: Array[String]
-    # @rbs on_class: bool
-    # : (Array[untyped], Array[String], ?on_class: bool) -> String?
-    def self.other_definer: (Array[untyped], Array[String], ?on_class: bool) -> String?
+    # : (Array[untyped], Array[String]) -> String?
+    def self.other_definer: (Array[untyped], Array[String]) -> String?
 
-    # The shared enum methods whose body calls a method that is not Rails'
-    # own, on the model or on a class below it, with what defines that one.
+    # The shared enum methods whose body calls a method that is not Active
+    # Record's own, on the model or on a class below it, with what defines
+    # that one.
     # @rbs klass: untyped
     # @rbs enums: Array[Hash[Symbol, untyped]]
     # @rbs shared: Hash[String, String]

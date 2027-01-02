@@ -5944,18 +5944,14 @@ def self.check_scripts = @check_scripts
       end.to_h
     end
 
-    # The bodies of Active Record that write an enum's `?` and `!` under a
+    # The bodies of Active Record that write an enum's `?` under a
     # shared name, as someone read them: `?` gives
-    # `self.<attribute>_for_database == value` and `!` gives what
-    # `update!` gives. A later body calls other methods, so it is not
-    # taken for this one.
+    # `self.<attribute>_for_database == value`. A later body calls other
+    # methods, so it is not taken for this one.
     SHARED_ENUM_BODIES = {
       "ActiveRecord::Enum::EnumMethods#define_enum_methods@0" => "c68ab9d354e30367ee33d5f4f9cdb726e01efb78ee3a7a325f400422263e04df",
       "ActiveRecord::Enum::EnumMethods#define_enum_method@0" => "fc86474f0796257bf6694814651b6b837d64d849ee0a1bf04e54a91728ec07f3"
     }.freeze #: Hash[String, String]
-
-    # The methods whose result is the result of `update!` on a record.
-    SAVING = %w[update! with_transaction_returning_status save! raise_validation_error create_or_update _run_save_callbacks _run_save_callbacks! run_callbacks raise].freeze #: Array[String]
 
     # Whether the model's enum has the shared bodies that were read.
     # @rbs klass: untyped
@@ -5980,10 +5976,13 @@ def self.check_scripts = @check_scripts
       end
     end
 
-    # The names under which a later Active Record keeps the body of an
-    # enum's `?` and `!`, which every model with the same attribute and
+    # The name under which a later Active Record keeps the body of an
+    # enum's `?`, which every model with the same attribute and
     # value shares. Such a name spells the attribute, the value, and the
     # ending, so an alias of another enum method does not match it.
+    # The `!` beside it stays replaced: it gives what `update!` gives, and
+    # the callback chain, `self.class`, and the connection pool on that
+    # way can each decide the result.
     # @rbs klass: untyped
     # @rbs attribute: String
     # @rbs base: String
@@ -5994,30 +5993,24 @@ def self.check_scripts = @check_scripts
       return {} unless mapping&.key?(label)
 
       body = "__temp__#{"#{attribute}\0#{mapping[label].inspect}".unpack1("h*")}"
-      { "#{base}?" => "#{body}?", "#{base}!" => "#{body}!" }
+      { "#{base}?" => "#{body}?" }
     end
 
-    # What defines the first of the named methods that is not Rails' own on
-    # one of the models, or nil. Active Support writes the methods that run
-    # callbacks.
+
+    # What defines the first of the named methods that is not Active
+    # Record's own on one of the models, or nil.
     # @rbs family: Array[untyped]
     # @rbs names: Array[String]
-    # @rbs on_class: bool
-    #: (Array[untyped], Array[String], ?on_class: bool) -> String?
-    def self.other_definer(family, names, on_class: false)
-      support = real(Gem.loaded_specs["activesupport"]&.full_gem_path.to_s)
-      callbacks = support && File.join(support, "lib/active_support/callbacks.rb")
+    #: (Array[untyped], Array[String]) -> String?
+    def self.other_definer(family, names)
       family.each do |one|
         names.each do |name|
-          next unless on_class || Reflect.ask(one, :method_defined?, name) || Reflect.ask(one, :private_method_defined?, name)
+          next unless Reflect.ask(one, :method_defined?, name) || Reflect.ask(one, :private_method_defined?, name)
 
-          method = on_class ? Reflect.ask(one, :method, name) : Reflect.ask(one, :instance_method, name) #: untyped
+          method = Reflect.ask(one, :instance_method, name) #: untyped
           while method
-            file = method.source_location&.first
-            # An alias of another method of Rails runs that one.
-            same = method.original_name.to_s.delete_suffix("!") == name.delete_suffix("!")
-            own = records_own?(method) || (file && callbacks && real(file) == callbacks) || (name == "raise" && file.nil?)
-            return "#{definer(method.owner)}##{name}" unless same && own
+            # An alias of another method of Active Record runs that one.
+            return "#{definer(method.owner)}##{name}" unless method.original_name.to_s == name && records_own?(method)
 
             method = method.super_method
           end
@@ -6026,8 +6019,9 @@ def self.check_scripts = @check_scripts
       nil
     end
 
-    # The shared enum methods whose body calls a method that is not Rails'
-    # own, on the model or on a class below it, with what defines that one.
+    # The shared enum methods whose body calls a method that is not Active
+    # Record's own, on the model or on a class below it, with what defines
+    # that one.
     # @rbs klass: untyped
     # @rbs enums: Array[Hash[Symbol, untyped]]
     # @rbs shared: Hash[String, String]
@@ -6035,17 +6029,22 @@ def self.check_scripts = @check_scripts
     def self.held_enum_methods(klass, enums, shared)
       below = klass.descendants #: Array[untyped]
       family = [klass, *below] #: Array[untyped]
-      saving = other_definer(family, SAVING) || other_definer(family, ["with_connection"], on_class: true)
       held = {} #: Hash[String, String]
       enums.each do |enum|
         next unless enum[:shared]
 
         attribute = enum[:attribute].to_s
-        # `id_for_database` reads the primary key, whatever the column.
-        reading = attribute == "id" ? "ActiveRecord::AttributeMethods::PrimaryKey" : other_definer(family, ["#{attribute}_for_database", "attribute_for_database"])
+        reading = if attribute == "id"
+                    # `id_for_database` reads the primary key, whatever the column.
+                    "ActiveRecord::AttributeMethods::PrimaryKey"
+                  elsif !attribute.match?(/\A[a-zA-Z_]\w*\z/)
+                    # The body then goes through `public_send`.
+                    "ActiveRecord::Enum"
+                  else
+                    other_definer(family, ["#{attribute}_for_database", "attribute_for_database"])
+                  end
         enum_names(enum).each do |base|
           held["#{base}?"] = reading if reading && shared.key?("#{base}?")
-          held["#{base}!"] = saving if saving && shared.key?("#{base}!")
         end
       end
       held

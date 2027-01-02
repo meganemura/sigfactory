@@ -309,10 +309,6 @@ module Sigfactory
     # class, its own object marked as SINGLETON, and the name as a pattern.
     LATE = "late " #: String
 
-    # The methods whose result is the result of `update!` on a record, as
-    # Reflect::SAVING names them.
-    SAVING = %w[update! with_transaction_returning_status save! raise_validation_error create_or_update _run_save_callbacks _run_save_callbacks! run_callbacks raise].freeze #: Array[String]
-
     # The type of a method that such code may give another body.
     LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String
     PLAIN_INITIALIZERS = "plain enum initializers " #: String
@@ -10130,7 +10126,6 @@ module Sigfactory
             result = custom ? (@skeleton.equality || "untyped") : "bool"
             predicate = handler ? LATE_CALL : "() -> #{result}"
             # The bang method uses update!, which can give nil on rollback.
-            bang = "() -> true?"
             if enum.shared
               # A default, a type, or `update_columns` may put any object in
               # the attribute, so the predicate gives what == gives on any
@@ -10138,16 +10133,8 @@ module Sigfactory
               result = @skeleton.equality
               @skeleton.leave_on(@model.name, "enum #{enum.attribute}", "its predicates give what == gives on the attribute's value, which is not known for every value of the app") unless result
               predicate = "() -> #{result || "untyped"}" unless handler
-              moved = SAVING.filter_map { @skeleton.late(@model.name, false, _1) }.first || @skeleton.late(@model.name, true, "with_connection")
-              # The shipped contract holds the bodies on the way of update!.
-              stood = @skeleton.answered(@model.name).to_h
-              moved ||= "no shipped contract gives update! and save! that type here" unless %w[update! save!].all? { stood[_1]&.end_with?("-> true?") }
-              if moved
-                @skeleton.leave_on(@model.name, "enum #{enum.attribute}", "its bang methods give what update! gives, and #{moved}")
-                bang = "() -> untyped"
-              end
             end
-            methods += names.flat_map { [define("#{_1}?", [predicate]), define("#{_1}!", [bang])] }
+            methods += names.flat_map { [define("#{_1}?", [predicate]), define("#{_1}!", ["() -> true?"])] }
           end
           methods
         end
