@@ -518,7 +518,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(polymorphic_readers: {}, stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(polymorphic_readers: {}, posers: [], stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -537,6 +537,7 @@ def self.check_scripts = @check_scripts
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
       facts[:polymorphic_readers] = polymorphic_readers(models)
+      facts[:posers] = facts[:polymorphic_readers].empty? ? [] : posers
       facts[:class_checks] = class_checks((facts[:namespaces] || []).to_set { _1[:name] })
       facts[:other_holders] = other_holders
       facts[:odd_defaults] = odd_defaults
@@ -4487,6 +4488,41 @@ def self.check_scripts = @check_scripts
       file, = Reflect.ask(klass, :instance_method, name).source_location
       finder = Reflect.ask(Reflect.ask(klass, :singleton_class), :instance_method, :polymorphic_class_for)
       file.to_s.end_with?(WRITERS) && Reflect.same?(finder.owner, ActiveRecord::Inheritance::ClassMethods)
+    rescue NameError
+      false
+    end
+
+    # The classes that are no model but whose objects Active Record may take
+    # for a record (RecordCalls): it asks the object for its class, and that
+    # class for its `polymorphic_name`. So these are the classes whose objects
+    # do not answer `class` with Ruby's own method, as BasicObject and every
+    # proxy below it, and the ones that answer any name on the class itself, as
+    # a decorator that hands them on to its model. Rails does that too, for
+    # Current, a mailer, a migration, and a railtie, each of which hands a name
+    # on to an object of its own, and none of these is a model. It is asked
+    # after stand_ins, which loads the classes of Rails.
+    #: () -> Array[String]
+    def self.posers
+      rails = RAILS_GEMS.filter_map { |name| (spec = Gem.loaded_specs[name]) && "#{spec.full_gem_path}/" }
+      ObjectSpace.each_object(Class).filter_map do |klass|
+        next if Reflect.ask(klass, :singleton_class?) || klass <= ActiveRecord::Base
+
+        missing = Reflect.ask(Reflect.ask(klass, :singleton_class), :instance_method, :method_missing)
+        file = missing.source_location&.first.to_s
+        next if answers_class?(klass) && (Reflect.same?(missing.owner, BasicObject) || rails.any? { file.start_with?(_1) })
+
+        name = Namespaces::MODULE_NAME.bind_call(klass)
+        name unless name&.start_with?("Sigfactory::")
+      end.uniq.sort
+    end
+
+    # Whether the objects of the class answer `class` with Ruby's own method.
+    # A delegator holds a copy of it, in a module with no name.
+    # @rbs klass: untyped
+    #: (untyped) -> bool
+    def self.answers_class?(klass)
+      method = Reflect.ask(klass, :instance_method, :class)
+      Reflect.same?(method.owner, Kernel) || (method.source_location == Kernel.instance_method(:class).source_location && Namespaces::MODULE_NAME.bind_call(method.owner).nil?)
     rescue NameError
       false
     end

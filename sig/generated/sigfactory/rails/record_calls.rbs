@@ -11,6 +11,13 @@ module Sigfactory
   # `title` of some model. Which models is not asked, since any may stand
   # there.
   #
+  # Active Record asks the object for its class, so one that answers `class`
+  # with another than its own passes for a record: a presenter with
+  # `def class = __getobj__.class`, or a proxy below BasicObject that hands
+  # every call on. So does one whose class hands its own calls on to a model.
+  # No call is listed where a text writes such a class, or names one that the
+  # booted app holds (posers).
+  #
   # No type comes from it. A reader typed as a bare record would have a check
   # refuse each method that only some models have, and that code is right.
   # PREMISE says what the list takes for granted, and the tool has to print it.
@@ -33,19 +40,60 @@ module Sigfactory
     # A call that gives a class, or its objects, a method_missing.
     MISSING: Array[String]
 
-    # The first text that may keep an object of another class in an
-    # association, for which no call is listed. A class that answers every
-    # call by itself answers Active Record's question too.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> String?
-    def self.held_open: (Hash[String, String]) -> String?
+    # What gives a class, or the objects of one, a method by its name in a
+    # string of code.
+    CLASS_DEF: Regexp
 
-    # Whether some code writes what an association holds, or gives a class
-    # methods for every name: in a `class << self`, on self or a constant,
-    # in a block, or in a module, which may extend a class.
+    # The calls that take the word `class` for a key of data, as
+    # `node["class"]` takes an attribute of HTML. Any other call that is
+    # handed it may make a method of it, or take Ruby's own away.
+    KEYED: Set[Symbol]
+
+    # The calls of a test that put another method in place of the one they
+    # name, on one object or on all of a class: `comment.stub(:subject, box)`,
+    # `allow(comment).to receive(:subject)`, `comment.expects(:subject)`.
+    STUBS: Regexp
+
+    # The first text that may keep an object of another class in an
+    # association, or give a reader of one another answer, for which no call
+    # is listed. A class that answers every call by itself answers Active
+    # Record's question too.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Set[String] -- the associations
+    # @rbs posers: Array[String] -- the classes of the booted app whose objects may pass for a record (Reflect.posers)
+    # : (Hash[String, String], Set[String], Array[String]) -> String?
+    def self.held_open: (Hash[String, String], Set[String], Array[String]) -> String?
+
+    # The first text that names a class whose objects may pass for a record.
+    # BasicObject is one of them, so a class below it is seen where a text
+    # opens it.
+    # @rbs texts: Hash[String, String]
+    # @rbs posers: Array[String]
+    # : (Hash[String, String], Array[String]) -> String?
+    def self.posing: (Hash[String, String], Array[String]) -> String?
+
+    # Whether some code writes what an association holds, gives a class
+    # methods for every name, in a `class << self`, on self or a constant,
+    # in a block, or in a module, which may extend a class, or gives an
+    # object another answer to `class` or to the association's name.
     # @rbs root: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.opens?: (Prism::Node) -> bool
+    # @rbs names: Set[String]
+    # : (Prism::Node, Set[String]) -> bool
+    def self.opens?: (Prism::Node, Set[String]) -> bool
+
+    # The names that a call of STUBS is handed, by themselves or as keys.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.stubbed: (Prism::CallNode) -> Array[String]
+
+    # Whether the node is a call that gives an association itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.association?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
 
     # The calls whose receiver is a call of one of the readers, by the name
     # and the path, each as the line and the column it starts at, in

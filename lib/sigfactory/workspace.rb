@@ -1042,7 +1042,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, posers: empty, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -7954,9 +7954,10 @@ module Sigfactory
       return [] if readers.empty?
 
       whole = other_texts(texts.keys).merge(facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h, texts)
-      return [] if RecordCalls.held_open(whole)
+      names = readers.map { _1.split("#").last.to_s }.to_set #: Set[String]
+      return [] if RecordCalls.held_open(whole, names, facts.posers)
 
-      files, read = yield(Regexp.union(readers.map { _1.split("#").last.to_s }.uniq))
+      files, read = yield(Regexp.union(names.to_a))
       calls = RecordCalls.found(files, readers.to_set, read)
       calls.empty? ? [] : [{ "classes" => ["::ActiveRecord::Base"], "assumes" => RecordCalls::PREMISE, "calls" => calls }]
     end

@@ -68,6 +68,9 @@ module Sigfactory
     # For each model, its polymorphic belongs_to whose reader gives nil or
     # a record of Active Record (Reflect.polymorphic_readers).
     :polymorphic_readers, #: Hash[String, Array[String]]
+    # The classes that are no model and whose objects may pass for a record
+    # there (Reflect.posers), asked only where an app has such a reader.
+    :posers, #: Array[String]
     :stand_ins, #: Array[String]
     # What a test of a class may take for granted (ClassChecks), by "apart",
     # "shadowed", "inside", and "nils". nil where no app was booted.
@@ -1370,6 +1373,7 @@ end
         class_named: class_named.map(&:to_h),
         association_targets: association_targets,
         polymorphic_readers: polymorphic_readers,
+        posers: posers,
         stand_ins: stand_ins,
         class_checks: class_checks,
         core_places: core_places&.to_h,
@@ -1522,6 +1526,7 @@ end
           end,
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           polymorphic_readers: fetch("polymorphic_readers", Hash).to_h { |model, _| [model, self["polymorphic_readers"].names(model)] },
+          posers: each("posers") { _1.as(String) },
           stand_ins: each("stand_ins") { _1.as(String) },
           class_checks: self["class_checks"].value.nil? ? nil : %w[apart shadowed inside nils].to_h { |kind| [kind, self["class_checks"].names(kind)] },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },

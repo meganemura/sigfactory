@@ -2,6 +2,9 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "../closed_world"
+require_relative "../redefined"
+require_relative "../stand_ins"
 require_relative "../trees"
 
 module Sigfactory
@@ -15,6 +18,13 @@ module Sigfactory
   # `title` of some model. Which models is not asked, since any may stand
   # there.
   #
+  # Active Record asks the object for its class, so one that answers `class`
+  # with another than its own passes for a record: a presenter with
+  # `def class = __getobj__.class`, or a proxy below BasicObject that hands
+  # every call on. So does one whose class hands its own calls on to a model.
+  # No call is listed where a text writes such a class, or names one that the
+  # booted app holds (posers).
+  #
   # No type comes from it. A reader typed as a bare record would have a check
   # refuse each method that only some models have, and that code is right.
   # PREMISE says what the list takes for granted, and the tool has to print it.
@@ -23,13 +33,13 @@ module Sigfactory
   # It knows Prism and nothing of files, the checker, or tydy.
   module RecordCalls
     # What a list takes for granted, as a rename tool prints it.
-    PREMISE = "a polymorphic belongs_to gives nil or a record of Active Record, and no library puts another object in its place" #: String
+    PREMISE = "a polymorphic belongs_to gives nil or a record of Active Record, and no library puts another object in its place, as one that stands in for a record" #: String
 
     # What Active Record asks of an object before an association keeps it, and
     # the methods behind that question. A text that spells one of them may keep
     # an object of another class there.
     ASKED = Regexp.union(%w[polymorphic_name polymorphic_class_for replace_keys raise_on_type_mismatch! inversed_from set_inverse_instance
-                            association_instance_set SingularAssociation BelongsToAssociation BelongsToPolymorphicAssociation]) #: Regexp
+                            association_instance_set SingularAssociation BelongsToAssociation BelongsToPolymorphicAssociation] + [/\bclass\s+(?:\w+::)*Association\b/]) #: Regexp
 
     # Names that are common elsewhere, so they count only where Ruby writes
     # by them: `association(:subject).target = value`.
@@ -38,48 +48,126 @@ module Sigfactory
     # A call that gives a class, or its objects, a method_missing.
     MISSING = %w[method_missing delegate_missing_to].freeze #: Array[String]
 
+    # What gives a class, or the objects of one, a method by its name in a
+    # string of code.
+    CLASS_DEF = /\bdef\s+(?:\w+\.)?class\b(?!:)/ #: Regexp
+
+    # The calls that take the word `class` for a key of data, as
+    # `node["class"]` takes an attribute of HTML. Any other call that is
+    # handed it may make a method of it, or take Ruby's own away.
+    KEYED = %i[[] []= delete fetch key? has_key? dig slice except values_at attribute set_attribute remove_attribute].to_set.freeze #: Set[Symbol]
+
+    # The calls of a test that put another method in place of the one they
+    # name, on one object or on all of a class: `comment.stub(:subject, box)`,
+    # `allow(comment).to receive(:subject)`, `comment.expects(:subject)`.
+    STUBS = /stub|receive|expect|allow|mock|double|fake|replace/i #: Regexp
+
     # The first text that may keep an object of another class in an
-    # association, for which no call is listed. A class that answers every
-    # call by itself answers Active Record's question too.
+    # association, or give a reader of one another answer, for which no call
+    # is listed. A class that answers every call by itself answers Active
+    # Record's question too.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> String?
-    def self.held_open(texts)
-      texts.find do |_, text|
+    # @rbs names: Set[String] -- the associations
+    # @rbs posers: Array[String] -- the classes of the booted app whose objects may pass for a record (Reflect.posers)
+    #: (Hash[String, String], Set[String], Array[String]) -> String?
+    def self.held_open(texts, names, posers)
+      found = texts.find do |_, text|
         plain = text.scrub
-        next true if plain.match?(ASKED)
-        next false unless plain.include?("target") || plain.include?("@association_cache") || MISSING.any? { plain.include?(_1) }
+        next true if plain.match?(ASKED) || plain.match?(CLASS_DEF)
 
         parsed = Trees.parse(text)
-        parsed.success? ? opens?(parsed.value) : MISSING.any? { plain.include?(_1) }
+        # A text that is no Ruby runs nowhere here, but a template that did
+        # not compile may hold any of it.
+        parsed.success? ? opens?(parsed.value, names) : (MISSING + %w[.target BasicObject]).any? { plain.include?(_1) }
       end&.first
+      found || Redefined.definitions(texts).find { |each| !each.names.nil? && ClosedWorld.gives?(each, "class") }&.path || posing(texts, posers)
     end
 
-    # Whether some code writes what an association holds, or gives a class
-    # methods for every name: in a `class << self`, on self or a constant,
-    # in a block, or in a module, which may extend a class.
+    # The first text that names a class whose objects may pass for a record.
+    # BasicObject is one of them, so a class below it is seen where a text
+    # opens it.
+    # @rbs texts: Hash[String, String]
+    # @rbs posers: Array[String]
+    #: (Hash[String, String], Array[String]) -> String?
+    def self.posing(texts, posers)
+      return unless StandIns.named?(texts, posers)
+
+      texts.keys.find { |path| StandIns.named?(texts.slice(path), posers) } || texts.keys.first
+    end
+    private_class_method :posing
+
+    # Whether some code writes what an association holds, gives a class
+    # methods for every name, in a `class << self`, on self or a constant,
+    # in a block, or in a module, which may extend a class, or gives an
+    # object another answer to `class` or to the association's name.
     # @rbs root: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.opens?(root)
-      pending = [[root, true]] #: Array[[Prism::Node, bool]]
-      pending.each do |node, open|
+    # @rbs names: Set[String]
+    #: (Prism::Node, Set[String]) -> bool
+    def self.opens?(root, names)
+      pending = [[root, true, nil]] #: Array[[Prism::Node, bool, Prism::CallNode?]]
+      pending.each do |node, open, taker|
+        takes = taker
         case node
         when Prism::DefNode
           return true if node.name == :method_missing && (open || node.receiver)
+
+          takes = nil
         when Prism::CallNode, Prism::CallTargetNode
           return true if node.name == :target= || (open && node.name == :delegate_missing_to)
+
+          if node.is_a?(Prism::CallNode)
+            return true if STUBS.match?(node.name.to_s) && stubbed(node).any? { names.include?(_1) }
+            return true if ClosedWorld::SENDS.include?(node.name) && association?(node.receiver) && !literal?(node.arguments&.arguments&.first)
+
+            takes = node
+          end
         when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
           return true if node.write_name == :target=
+        when Prism::InstanceVariableReadNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          # A block may run on the association, and a module may be mixed in
+          # there. Self in a def of a class is an object of that class.
+          return true if node.name == :@association_cache || (node.name == :@target && open && !node.is_a?(Prism::InstanceVariableReadNode))
+        when Prism::UndefNode
+          return true unless node.names.all? { |each| each.is_a?(Prism::SymbolNode) && each.unescaped != "class" }
         when Prism::SymbolNode, Prism::StringNode
           text = node.unescaped.scrub
-          return true if WRITTEN.include?(text) || MISSING.include?(text) || text.match?(/\.target\s*(?:\|\||&&)?=(?![=~])/)
-        when Prism::ClassNode then open = false
+          return true if WRITTEN.include?(text) || MISSING.include?(text) || text.match?(/(?:\.target|@target)\s*(?:\|\||&&)?=(?![=~])/)
+          return true if text == "class" && !(taker && KEYED.include?(taker.name))
+        when Prism::AssocNode
+          # `class: "price"` is a key.
+          pending << [node.value, open, nil]
+          pending << [node.key, open, nil] unless Outline.spelled(node.key) == "class"
+          next
+        when Prism::ClassNode then open = !(node.superclass.nil? || node.superclass.is_a?(Prism::ConstantReadNode) || node.superclass.is_a?(Prism::ConstantPathNode))
         when Prism::ModuleNode, Prism::SingletonClassNode, Prism::BlockNode, Prism::LambdaNode then open = true
         end
-        pending.concat(node.compact_child_nodes.map { [_1, open] })
+        return true if node.is_a?(Prism::CallNode) && %i[undef_method remove_method].include?(node.name) && !(node.arguments&.arguments || []).all? { literal?(_1) }
+
+        pending.concat(node.compact_child_nodes.map { [_1, open, takes] })
       end
       false
     end
     private_class_method :opens?
+
+    # The names that a call of STUBS is handed, by themselves or as keys.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]
+    def self.stubbed(call)
+      given = call.arguments&.arguments || [] #: Array[Prism::Node]
+      given.flat_map { |one| one.is_a?(Prism::KeywordHashNode) || one.is_a?(Prism::HashNode) ? one.elements.filter_map { |each| each.key if each.is_a?(Prism::AssocNode) } : [one] }.filter_map { Outline.spelled(_1) }
+    end
+    private_class_method :stubbed
+
+    # Whether the node is a call that gives an association itself.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.association?(node) = node.is_a?(Prism::CallNode) && node.name == :association
+    private_class_method :association?
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.literal?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+    private_class_method :literal?
 
     # The calls whose receiver is a call of one of the readers, by the name
     # and the path, each as the line and the column it starts at, in

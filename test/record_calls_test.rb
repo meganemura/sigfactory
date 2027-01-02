@@ -35,11 +35,20 @@ class RecordCallsTest < Minitest::Test
   def test_a_text_that_may_put_another_object_into_an_association_takes_the_list_away
     ["one.association(:commentable).target = box", "one.association(:commentable).target ||= box", "one.association(:commentable).public_send(:target=, box)",
      "one.instance_variable_get(:@association_cache)", "class Box\n  def self.polymorphic_name = 'Box'\nend", "class Box\n  class << self\n    def method_missing(name) = 'Box'\n  end\nend",
-     "module Any\n  def method_missing(name) = 'Box'\nend", "one.send(:association_instance_set, :commentable, box)"].each do |text|
-      assert Sigfactory::RecordCalls.held_open({ "a.rb" => text }), text
+     "module Any\n  def method_missing(name) = 'Box'\nend", "one.send(:association_instance_set, :commentable, box)",
+     "one.association(:commentable).instance_eval { @target = box }", "module Keeps\n  def keep(box) = @target = box\nend", "one.association(:commentable).instance_eval(\"@target = box\")",
+     "one.association(:commentable).send(name, box)", "module ActiveRecord\n  module Associations\n    class Association\n      def keep(box) = @target = box\n    end\n  end\nend",
+     "class Framed < SimpleDelegator\n  def class = __getobj__.class\nend", "class Framed < SimpleDelegator\n  delegate :class, to: :__getobj__\nend", "class Framed\n  def_delegators :@box, :id, :class\nend",
+     "class Framed\n  %w[id class].each { |name| define_method(name) { @box.send(name) } }\nend", "class Framed\n  alias class kind\nend", "Framed.class_eval <<~CODE\n  def class = Comment\nCODE",
+     "class Framed\n  undef_method :class\nend", "class Framed\n  undef class\nend", "class Framed\n  instance_methods.each { |name| undef_method name }\nend",
+     "class Proxy < BasicObject\n  def method_missing(name, *) = @box.public_send(name, *)\nend", "Class.new(BasicObject) { def initialize(box) = @box = box }", "class Proxy < make(1)\n  def method_missing(name) = 1\nend",
+     "one.commentable = Deck::Proxy.new(box)",
+     "one.stub(:commentable, box) { one.commentable.title }", "one.stubs(commentable: box)", "allow(one).to receive(:commentable).and_return(box)", "allow(one).to receive_messages(commentable: box)", "Comment.any_instance.expects(:commentable)"].each do |text|
+      assert Sigfactory::RecordCalls.held_open({ "a.rb" => text }, Set["commentable"], %w[BasicObject Deck::Proxy]), text
     end
-    ["class Box\n  def method_missing(name) = super\nend", "class Comment\n  delegate_missing_to :commentable\nend", "target = box", "one.target == box", "link_to 'x', target: '_blank'"].each do |text|
-      refute Sigfactory::RecordCalls.held_open({ "a.rb" => text }), text
+    ["class Box\n  def method_missing(name) = super\nend", "class Comment\n  delegate_missing_to :commentable\nend", "target = box", "one.target == box", "link_to 'x', target: '_blank'",
+     "class Desk\n  def initialize(box) = @target = box\nend", "node[\"class\"].to_s", "tag.p(\"x\", class: \"price\")", "node.delete(:class)", "one.stubs(:title)", "Comment.includes(:commentable)", "undef_method :title", "one.class.name", "Deck.new"].each do |text|
+      refute Sigfactory::RecordCalls.held_open({ "a.rb" => text }, Set["commentable"], %w[BasicObject Deck::Proxy]), text
     end
   end
 
@@ -76,6 +85,12 @@ class RecordCallsTest < Minitest::Test
   def test_a_class_that_is_no_model_but_passes_for_one_takes_the_list_away
     # The boot sees what no text spells in one piece.
     assert_empty listed("app/models/comment_list.rb" => LIST, "config/initializers/box.rb" => "Object.const_set(:Box, Class.new).define_singleton_method([\"polymorphic\", \"name\"].join(\"_\")) { \"Box\" }\n").fetch("within")
+  end
+
+  def test_an_object_that_gives_the_class_of_a_record_takes_the_list_away
+    framed = "Object.const_set(:Framed, Class.new { define_method([\"cl\", \"ass\"].join) { Comment } })\n"
+    frames = "class Framing\n  def frame(comment) = comment.commentable = Framed.new\nend\n"
+    assert_empty listed("app/models/comment_list.rb" => LIST, "app/models/framing.rb" => frames, "config/initializers/framed.rb" => framed).fetch("within")
   end
 
   def test_a_model_with_a_reader_of_its_own_has_none
