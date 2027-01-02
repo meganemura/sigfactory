@@ -73,6 +73,14 @@ class DurationSumsTest < Minitest::Test
     assert_operator Set[2, 3], :subset?, lines_of(outer, 6).to_set
   end
 
+  # A name that stands as a key is the name of a reader, and not its value.
+  def test_a_key_hands_nothing_to_what_it_is_looked_up_in
+    text = "class CartTest\n  setup do\n    @cart = Cart.new\n  end\n  test \"a\" do\n    LINE\n  end\nend\n"
+    lines = ->(line) { Sums.scan(text.sub("LINE", line), [], Set.new, timed: true, library: ->(_) { true }, given: Set["wait"]).lines.to_a }
+    ["assert_equal 1, response.body[\"wait\"]", "one = response.body; assert_equal 1, one[\"wait\"]", "@cart.fetch(:wait)", "ROWS.dig(\"wait\")"].each { assert_empty lines.(_1) & [2, 3], _1 }
+    ["@cart.add(row[\"wait\"])", "@cart.fetch(:wait) { 1 }", "@cart[:at] = row[\"wait\"]", "@rows.map!(&:wait)", "@cart.push(:wait)", "@cart[row[:wait]]"].each { assert_includes lines.(_1), 3, _1 }
+  end
+
   # The checker gives no call for `v += w`.
   def test_a_write_that_adds
     assert held?([], body: "v += w", dated: Set[2])

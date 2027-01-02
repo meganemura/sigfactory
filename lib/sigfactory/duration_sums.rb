@@ -76,6 +76,9 @@ module Sigfactory
     # The writers of a record of Active Record. No list or hash has one, and
     # what a record gives back has the type of its column.
     RECORD_WRITERS = %i[update! update_attribute update_column update_columns assign_attributes].to_set.freeze #: Set[Symbol]
+    # The calls that only look for a name or a key, so that the receiver gets
+    # nothing of what it gives back under it.
+    LOOKUPS = %i[[] fetch dig].to_set.freeze #: Set[Symbol]
     READS_LOCAL = /\APrism::(?:It)?LocalVariableReadNode\z/ #: Regexp
 
     # The nodes that give a local a value.
@@ -204,6 +207,9 @@ module Sigfactory
       end
       at = around.rindex { _1.is_a?(Prism::StatementsNode) }
       statement = around[at - 1] if at&.positive?
+      # A name written as a key, `params["length"]`, is not the value yet.
+      around.shift(2) if looked_up?(node, around[1], around[2])
+      node = around.first || node
       return NextValues.carriers(scope, scope, lines) if statement.nil? || around.drop(1).zip(around).any? { |outer, inner| inner && kept_by?(outer, inner) }
 
       if locals?(statement)
@@ -225,6 +231,17 @@ module Sigfactory
       end
     end
     private_class_method :carried
+
+    # Whether the node is the name that a lookup asks for (LOOKUPS).
+    # @rbs node: Prism::Node
+    # @rbs arguments: Prism::Node?
+    # @rbs call: Prism::Node?
+    #: (Prism::Node, Prism::Node?, Prism::Node?) -> bool
+    def self.looked_up?(node, arguments, call)
+      (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && arguments.is_a?(Prism::ArgumentsNode) &&
+        call.is_a?(Prism::CallNode) && LOOKUPS.include?(call.name) && call.block.nil?
+    end
+    private_class_method :looked_up?
 
     # Whether the call hands what stands in it to an object that stays after
     # the statement: `@days << Date.today + 1.hour`, where a later statement

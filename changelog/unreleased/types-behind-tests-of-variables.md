@@ -1,2 +1,2 @@
 - The type of a parameter stays where a caller tests the instance variable that it passes, as `@user && greet(@user)`, and the method raises on nil before it does anything else with the value. It was `untyped`, since other code may write the variable between the test and the call.
-- A test that keeps a length of time in a local, as `day = Date.today + 1.hour`, no longer takes the types of every other test of its class away.
+- A test that keeps a length of time in a local, as `day = Date.today + 1.hour`, no longer takes the types of every other test of its class away. Neither does a key that has the name of a method that gives such a length, as `body["timeout"]`.

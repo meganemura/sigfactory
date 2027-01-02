@@ -74,6 +74,10 @@ module Sigfactory
     # what a record gives back has the type of its column.
     RECORD_WRITERS: Set[Symbol]
 
+    # The calls that only look for a name or a key, so that the receiver gets
+    # nothing of what it gives back under it.
+    LOOKUPS: Set[Symbol]
+
     READS_LOCAL: Regexp
 
     # The nodes that give a local a value.
@@ -134,6 +138,13 @@ module Sigfactory
     # @rbs lines: Set[Integer]
     # : (Prism::Node, Prism::Node, Set[Integer]) -> void
     def self.carried: (Prism::Node, Prism::Node, Set[Integer]) -> void
+
+    # Whether the node is the name that a lookup asks for (LOOKUPS).
+    # @rbs node: Prism::Node
+    # @rbs arguments: Prism::Node?
+    # @rbs call: Prism::Node?
+    # : (Prism::Node, Prism::Node?, Prism::Node?) -> bool
+    def self.looked_up?: (Prism::Node, Prism::Node?, Prism::Node?) -> bool
 
     # Whether the call hands what stands in it to an object that stays after
     # the statement: `@days << Date.today + 1.hour`, where a later statement
