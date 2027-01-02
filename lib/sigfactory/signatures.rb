@@ -311,7 +311,7 @@ module Sigfactory
 
     # The methods whose result is the result of `update!` on a record, as
     # Reflect::SAVING names them.
-    SAVING = %w[update! with_transaction_returning_status save! raise_validation_error create_or_update _run_save_callbacks _run_save_callbacks!].freeze #: Array[String]
+    SAVING = %w[update! with_transaction_returning_status save! raise_validation_error create_or_update _run_save_callbacks _run_save_callbacks! run_callbacks raise].freeze #: Array[String]
 
     # The type of a method that such code may give another body.
     LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String

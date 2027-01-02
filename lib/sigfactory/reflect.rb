@@ -5955,7 +5955,7 @@ def self.check_scripts = @check_scripts
     }.freeze #: Hash[String, String]
 
     # The methods whose result is the result of `update!` on a record.
-    SAVING = %w[update! with_transaction_returning_status save! raise_validation_error create_or_update _run_save_callbacks _run_save_callbacks!].freeze #: Array[String]
+    SAVING = %w[update! with_transaction_returning_status save! raise_validation_error create_or_update _run_save_callbacks _run_save_callbacks! run_callbacks raise].freeze #: Array[String]
 
     # Whether the model's enum has the shared bodies that were read.
     # @rbs klass: untyped
@@ -6014,7 +6014,10 @@ def self.check_scripts = @check_scripts
           method = on_class ? Reflect.ask(one, :method, name) : Reflect.ask(one, :instance_method, name) #: untyped
           while method
             file = method.source_location&.first
-            return "#{definer(method.owner)}##{name}" unless records_own?(method) || (file && callbacks && real(file) == callbacks)
+            # An alias of another method of Rails runs that one.
+            same = method.original_name.to_s.delete_suffix("!") == name.delete_suffix("!")
+            own = records_own?(method) || (file && callbacks && real(file) == callbacks) || (name == "raise" && file.nil?)
+            return "#{definer(method.owner)}##{name}" unless same && own
 
             method = method.super_method
           end
