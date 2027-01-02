@@ -297,23 +297,25 @@ module Sigfactory
       def note: (Prism::Node) -> void
     end
 
-    @above: Set[String]
-
-    @enumerators: Symbol?
-
-    @computes: Symbol?
-
-    @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
-
-    @answered: Set[String]?
-
-    @mixed: Hash[String, Set[String]]
+    @found: Kept
 
     @settled: Hash[[ String, Integer ], Array[String]]
 
-    @brought: Set[String?]?
+    @mixed: Hash[String, Set[String]]
 
-    @found: Kept
+    @answered: Set[String]?
+
+    @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
+
+    @computes: Symbol?
+
+    @cached_constants: Hash[String?, Array[Prism::Node?]]?
+
+    @collection_map_safe: Hash[Symbol, bool]
+
+    @enumerators: Symbol?
+
+    @above: Set[String]
 
     @hidden: Set[[ String, String ]]
 
@@ -362,6 +364,8 @@ module Sigfactory
     @sent_modules: Set[String?]?
 
     @makers: Set[String?]?
+
+    @brought: Set[String?]?
 
     # spelled are the names that some text writes as a value, by which a macro
     # may read a method that gives a kept object. hidden are the private
@@ -796,6 +800,36 @@ module Sigfactory
     # What the block of a call gives.
     # : (Source, Prism::BlockNode, Symbol) -> void
     def of_block: (Source, Prism::BlockNode, Symbol) -> void
+
+    # Built-in classes whose `map`, `each`, or `freeze` could alter how a
+    # collection literal's `map` handles block return values.
+    MAP_OWNERS: Set[String]
+
+    MAP_DEFINERS: Array[Symbol]
+
+    MAP_SENSITIVE: Set[String]
+
+    # Whether `call` is Ruby's own `map` on a built-in collection literal
+    # (or an unqualified constant holding only such literals) with no arguments
+    # and no override, mixin, refinement, or dynamic redefinition of `map`
+    # (or `each` for Range/Hash).
+    # : (Source, Prism::CallNode) -> bool
+    def built_in_map?: (Source, Prism::CallNode) -> bool
+
+    # Return `:array`, `:enumerable`, or nil depending on whether a node
+    # definitely evaluates to a built-in Array, Range, or Hash.
+    # : (Source, Prism::Node?, ?Set[String]) -> Symbol?
+    def built_in_collection_kind: (Source, Prism::Node?, ?Set[String]) -> Symbol?
+
+    # Whether a constant may have been altered by const_set, stub_const,
+    # send(:const_set, ...), or `extend` on the constant itself.
+    # : (String) -> bool
+    def constant_mutated?: (String) -> bool
+
+    # Whether the app may override or redefine `method` (`:map`, `:each`, or
+    # `:freeze`) on a built-in collection class or via dynamic definers.
+    # : (Symbol) -> bool
+    def collection_method_altered?: (Symbol) -> bool
 
     # Whether a text makes an enumerator of its own, whose `each` hands what
     # the block gives back.

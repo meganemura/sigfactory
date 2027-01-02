@@ -427,4 +427,34 @@ class UnsharedObjectsTest < Minitest::Test
     ["box.public_send(name)", "box.try(name)", "box.public_send(:other, 1)", "order = Order\nOrder.public_send(name, 1)", "row = { send: 1 }", "click_on \"send\""].each { |text| assert_empty named(text), text }
     assert_equal %w[put], named("\nbox.public_send(name, 1)", settled: { ["1.rb", 2] => %w[put other] })
   end
+
+  def test_built_in_map_follows_array_range_hash_and_stops_on_overrides
+    ["%w[a b].map { Cart.new }", "(1..3).map { Cart.new }", "{ a: 1 }.map { Cart.new }",
+     "%w[a b].freeze.map { Cart.new }", "ITEMS = %w[a b].freeze\nITEMS.map { Cart.new }",
+     "class Route\n  def map = 1\nend\n%w[a b].map { Cart.new }",
+     "obj.public_send(:map)\n%w[a b].map { Cart.new }",
+     "list = %w[a b].map { Cart.new }\nlist.each { |c| c.put(1) }"].each do |text|
+      refute handed?(text), "#{text}: #{cart(text)}"
+    end
+
+    ["Registry.add(%w[a b].map { Cart.new })",
+     "%w[a b].map { Cart.new.tap { |c| Registry.add(c) } }",
+     "%w[a b].map { [Cart.new] }",
+     "%w[a b].map(:arg) { Cart.new }",
+     "class Array\n  def map\n    Registry.add(yield(1))\n  end\nend\n%w[a b].map { Cart.new }",
+     "class Range\n  def each\n    Registry.add(yield(1))\n  end\nend\n(1..3).map { Cart.new }",
+     "class Hash\n  def each\n    Registry.add(yield([:a, 1]))\n  end\nend\n{ a: 1 }.map { Cart.new }",
+     "Array.redefine_method(:map) { Registry.add(yield(1)) }\n%w[a b].map { Cart.new }",
+     "Array.public_send(:define_method, :map) { Registry.add(yield(1)) }\n%w[a b].map { Cart.new }",
+     "target = Array\nm = :define_method\ndyn = \"m\" + \"ap\"\ntarget.public_send(m, dyn) { Registry.add(yield(1)) }\n%w[a b].map { Cart.new }",
+     "class Module\n  alias my_dm define_method\nend\nArray.my_dm(:map) { Registry.add(yield(1)) }\n%w[a b].map { Cart.new }",
+     "Module.alias_method(:my_dm, mod_name)\n%w[a b].map { Cart.new }",
+     "Array.prepend(OtherMod)\n%w[a b].map { Cart.new }",
+     "module App\n  ITEMS = [1]\nend\nOther::ITEMS.map { Cart.new }",
+     "ITEMS = [1]\nObject.public_send(:const_set, :ITEMS, other)\nITEMS.map { Cart.new }",
+     "ITEMS = [1]\nITEMS.extend(OtherMod)\nITEMS.map { Cart.new }",
+     "eval(\"1\")\n%w[a b].map { Cart.new }"].each do |text|
+      assert handed?(text), text
+    end
+  end
 end
