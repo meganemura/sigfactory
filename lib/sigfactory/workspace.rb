@@ -95,6 +95,7 @@ require_relative "library_calls"
 require_relative "names/data_names"
 require_relative "default_values"
 require_relative "names/handed_classes"
+require_relative "names/object_definers"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
@@ -6962,6 +6963,35 @@ module Sigfactory
         files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
         current_marked.call(files)
       end
+      static_hyp = plain? && ENV["SIGFACTORY_STATIC_HYPOTHESIS"] == "1"
+      base_redefined = redefined
+      base_other_input = plain? ? late : Redefined.definitions(every_text)
+      base_late = late
+      object_world = ObjectDefiners.scan_world(every_text)
+      outside_unknown = (facts.outside || []).filter_map do |out|
+        plain_name = out.namespace.name.delete_prefix("::")
+        sup = out.namespace.superclass&.delete_prefix("::")
+        plain_name if sup && !%w[Object BasicObject].include?(sup) && !reached_hosts.lineages.key?(plain_name) && reached_hosts.parents[plain_name].nil?
+      end.to_set #: Set[String]
+      object_extra_mixins = {} #: Hash[String, Array[String]]
+      [*facts.patches, *facts.test_patches].each do |patch|
+        next unless patch.ruby
+
+        patch_name = patch.name.delete_prefix("::")
+        mods = (patch.includes | patch.extends | patch.prepends).map { _1.delete_prefix("::") }
+        object_extra_mixins[patch_name] = (object_extra_mixins.fetch(patch_name, []) | mods) unless mods.empty?
+      end
+      root_class_for_object = lambda do |target|
+        (declared.library?(target) || (facts.read_from == "text" && declared.declared?(target))) &&
+          !declared.module?(target) && !declared.alias?(target) && !declared.superclass?(target) &&
+          !object_world.unknown_parents.include?(target) && !outside_unknown.include?(target)
+      end #: ^(String) -> bool
+      incomplete_for_object = lambda do |target|
+        declared.alias?(target) || outside_unknown.include?(target) ||
+          object_world.unknown_parents.include?(target) ||
+          (declared.superclass?(target) && !reached_hosts.lineages.key?(target) && reached_hosts.parents[target].nil?)
+      end #: ^(String) -> bool
+      lineage_for_object = ->(target) { ObjectDefiners.lineage_of(target, reached_hosts, root_class: root_class_for_object, incomplete: incomplete_for_object) } #: ^(String) -> Array[String]?
       loop do
         @inference_round = rounds + 1
         @round_progress&.advance(rounds + 1)
@@ -7065,7 +7095,15 @@ module Sigfactory
           settled_apart.merge(found.keys & told.keys)
           found.except(*told.keys)
         end #: ^(Hash[[String, Integer], String]) -> Hash[[String, Integer], String]
-        reasons = named.merge(doubted_defs.call(captured.merge(repeats.transform_values(&:why), early)), redefined)
+        narrowed_late = static_hyp ? base_late : ObjectDefiners.narrow(base_late, observed, texts, hierarchy: reached_hosts, lineage_of: lineage_for_object, world: object_world, extra_mixins: object_extra_mixins)
+        round_redefined = if narrowed_late.equal?(base_late)
+                            base_redefined
+                          else
+                            narrowed_other = plain? ? narrowed_late : ObjectDefiners.narrow(base_other_input, observed, texts, hierarchy: reached_hosts, lineage_of: lineage_for_object, world: object_world, extra_mixins: object_extra_mixins)
+                            OtherBodies.reasons(every_text, narrowed_other, elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(ClosedWorld.replaceable_defs(texts, among: narrowed_late))
+                          end
+        @replaceable = round_redefined.keys.to_set
+        reasons = named.merge(doubted_defs.call(captured.merge(repeats.transform_values(&:why), early)), round_redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -7073,7 +7111,8 @@ module Sigfactory
         end
         results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
-          shadowed, affected = shadows.affected(results, observed)
+          shadow_bounds = ObjectDefiners.shadow_bounds(base_late, narrowed_late)
+          shadowed, affected = shadows.affected(results, observed, narrowed: shadow_bounds)
           reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
           other_lines.merge(affected)

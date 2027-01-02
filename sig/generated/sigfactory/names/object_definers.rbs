@@ -1,0 +1,131 @@
+# Generated from lib/sigfactory/names/object_definers.rb with RBS::Inline
+
+module Sigfactory
+  # Narrows open object-level definers (`define_singleton_method` and `extend`
+  # on an expression whose class the AST alone does not name) to the classes
+  # that the checker reports for their receivers.
+  #
+  #   store = Cache.store # typed as ::Store
+  #   store.define_singleton_method(:read) { nil }
+  #
+  # Without the receiver's type, `Redefined` keeps `owners: nil` and clears
+  # every class's `read` method. Once the checker reports `::Store`, only
+  # `Store`, its known subclasses, its known superclasses, and the modules
+  # mixed into them can be answered by that override; unrelated classes such
+  # as `Note` keep their `read` methods.
+  #
+  # Whenever a receiver type is missing, untyped, top, a module, an interface,
+  # Object/BasicObject/Kernel/Module/Class, generic, or unknown in the
+  # hierarchy, or when a constant in the family is reassigned, a dynamic
+  # `const_set` or matching `Class.new(parent)` exists in the scanned texts,
+  # or a line mixes literal and indirect definers, the definition stays open
+  # (`owners: nil`).
+  #
+  # It is pure: definitions, observed calls, texts, and hierarchy callbacks
+  # in; definitions out. It knows Prism and nothing of the checker or files.
+  module ObjectDefiners
+    # Receiver types too wide or abstract to narrow an object definer safely.
+    WIDE: Set[String]
+
+    # Facts scanned once from every text (including `apart` files).
+    class World < Data
+      attr_reader assigned(): Set[String]
+
+      attr_reader dynamic_const_set(): bool
+
+      attr_reader dynamic_class_new(): bool
+
+      attr_reader class_new_parents(): Set[String]
+
+      attr_reader unknown_parents(): Set[String]
+
+      def self.new: (Set[String] assigned, bool dynamic_const_set, bool dynamic_class_new, Set[String] class_new_parents, Set[String] unknown_parents) -> instance
+                  | (assigned: Set[String], dynamic_const_set: bool, dynamic_class_new: bool, class_new_parents: Set[String], unknown_parents: Set[String]) -> instance
+
+      def self.members: () -> [ :assigned, :dynamic_const_set, :dynamic_class_new, :class_new_parents, :unknown_parents ]
+
+      def members: () -> [ :assigned, :dynamic_const_set, :dynamic_class_new, :class_new_parents, :unknown_parents ]
+    end
+
+    # Scan `texts` once for constant reassignments, `const_set`, `Class.new(parent)`,
+    # and classes with non-constant superclass expressions (e.g. `Struct.new`).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> World
+    def self.scan_world: (Hash[String, String]) -> World
+
+    # Compute the known complete superclass chain for a class name, or nil if
+    # any superclass in the chain is unknown, aliased, or missing a declared
+    # superclass.
+    # @rbs target: String
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs root_class: ^(String) -> bool
+    # @rbs incomplete: ^(String) -> bool
+    # : (String, Receivers::Hierarchy, root_class: ^(String) -> bool, ?incomplete: ^(String) -> bool) -> Array[String]?
+    def self.lineage_of: (String, Receivers::Hierarchy, root_class: ^(String) -> bool, ?incomplete: ^(String) -> bool) -> Array[String]?
+
+    # Return `definitions` with object-level `define_singleton_method` and
+    # `extend` entries narrowed to the concrete receiver families observed by
+    # the checker in this round. Returns the same array object when nothing
+    # changes.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs observed: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs lineage_of: ^(String) -> Array[String]?
+    # @rbs world: World?
+    # @rbs extra_mixins: Hash[String, Array[String]]
+    # : (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]]) -> Array[Redefined::Definition]
+    def self.narrow: (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]]) -> Array[Redefined::Definition]
+
+    # Map narrowed object-level `define_singleton_method` labels (`"name at path:line"`)
+    # to their `[owners, singleton]` bounds for PlainShadows. Only emit a bound
+    # when every open `define_singleton_method` definition on that line was narrowed.
+    # @rbs original: Array[Redefined::Definition]
+    # @rbs narrowed: Array[Redefined::Definition]
+    # : (Array[Redefined::Definition], Array[Redefined::Definition]) -> Hash[String, [Array[String], bool?]]
+    def self.shadow_bounds: (Array[Redefined::Definition], Array[Redefined::Definition]) -> Hash[String, [ Array[String], bool? ]]
+
+    # @rbs defn: Redefined::Definition
+    # @rbs texts: Hash[String, String]
+    # : (Redefined::Definition, Hash[String, String]) -> bool
+    def self.open_object_definer?: (Redefined::Definition, Hash[String, String]) -> bool
+
+    # Record start offsets of literal `define_singleton_method` and `extend`
+    # calls per `[line, name]` in a file.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, String], Set[Integer]]
+    def self.call_offsets: (String) -> Hash[[ Integer, String ], Set[Integer]]
+
+    # Resolve all calls on the line to a `[owners, singleton]` pair, or nil if
+    # any call's receiver type cannot be narrowed soundly.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs lineage_of: ^(String) -> Array[String]?
+    # @rbs world: World?
+    # @rbs extra_mixins: Hash[String, Array[String]]
+    # : (Array[Parameters::Call], Receivers::Hierarchy, ^(String) -> Array[String]?, World?, Hash[String, Array[String]]) -> [Array[String], bool?]?
+    def self.resolve_calls: (Array[Parameters::Call], Receivers::Hierarchy, ^(String) -> Array[String]?, World?, Hash[String, Array[String]]) -> [ Array[String], bool? ]?
+
+    # @rbs arm: String
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs lineage_of: ^(String) -> Array[String]?
+    # @rbs world: World?
+    # @rbs extra_mixins: Hash[String, Array[String]]
+    # : (String, Receivers::Hierarchy, ^(String) -> Array[String]?, World?, Hash[String, Array[String]]) -> [Array[String], bool?]?
+    def self.resolve_arm: (String, Receivers::Hierarchy, ^(String) -> Array[String]?, World?, Hash[String, Array[String]]) -> [ Array[String], bool? ]?
+
+    # @rbs name: String
+    # @rbs assigned: Set[String]
+    # : (String, Set[String]) -> bool
+    def self.constant_assigned?: (String, Set[String]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.written_const: (Prism::Node?) -> String?
+
+    # @rbs name: String
+    # @rbs outer: String
+    # : (String, String) -> String
+    def self.qualify: (String, String) -> String
+  end
+end

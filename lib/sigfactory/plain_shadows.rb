@@ -446,8 +446,9 @@ module Sigfactory
     # its last expression. Recompute as receiver types change each round.
     # @rbs rows: Array[Results::Result]
     # @rbs calls: Array[Parameters::Call]
-    #: (Array[Results::Result], Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(rows, calls)
+    # @rbs narrowed: Hash[String, [Array[String], bool?]]
+    #: (Array[Results::Result], Array[Parameters::Call], ?narrowed: Hash[String, [Array[String], bool?]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(rows, calls, narrowed: {})
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       return [reasons, lines] if @names.empty? && @patterns.empty?
@@ -467,8 +468,13 @@ module Sigfactory
                       Results.arms(call.receiver_type.to_s)
                     end
           targets.each do |target|
-            host = target.delete_suffix("?").delete_prefix("::").split("[").first.to_s
-            why = matching(host, call.name) || matching("*", call.name)
+            bare = target.delete_suffix("?")
+            host = if (match = bare.match(/\Asingleton\((.+)\)\z/))
+                     "singleton(::#{match[1].to_s.delete_prefix("::").split("[").first})"
+                   else
+                     bare.delete_prefix("::").split("[").first.to_s
+                   end
+            why = matching(host, call.name) || matching_open(host, call.name, narrowed)
             next unless why
 
             # Where any call may define any name, the calls that may are
@@ -481,6 +487,50 @@ module Sigfactory
         end
       end
       [reasons, lines]
+    end
+
+    private
+
+    # Match wildcard (`"*"`) entries while skipping object-level definers
+    # that ObjectDefiners already narrowed away from `host`.
+    # @rbs host: String
+    # @rbs name: String
+    # @rbs narrowed: Hash[String, [Array[String], bool?]]
+    #: (String, String, Hash[String, [Array[String], bool?]]) -> String?
+    def matching_open(host, name, narrowed)
+      return matching("*", name) if narrowed.empty? || host == "*"
+
+      if (match = host.match(/\Asingleton\((.+)\)\z/))
+        plain = match[1].to_s.delete_prefix("::")
+        is_singleton = true
+      else
+        plain = host
+        is_singleton = false
+      end
+
+      [["*", name], ["*", nil]].each do |key|
+        next unless @names.key?(key)
+
+        kept = @names.fetch(key).uniq.select do |label|
+          bound = narrowed[label]
+          next true unless bound
+
+          owners, singleton = bound
+          (singleton.nil? || singleton == is_singleton) && owners.include?(plain)
+        end
+        return Redefined.shown(kept) unless kept.empty?
+      end
+
+      @patterns.fetch("*", []).each do |prefix, suffix, reason|
+        next unless name.start_with?(prefix) && name.end_with?(suffix)
+
+        bound = narrowed[reason]
+        return reason unless bound
+
+        owners, singleton = bound
+        return reason if (singleton.nil? || singleton == is_singleton) && owners.include?(plain)
+      end
+      nil
     end
   end
 end

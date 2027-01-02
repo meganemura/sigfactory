@@ -118,7 +118,18 @@ module Sigfactory
     # its last expression. Recompute as receiver types change each round.
     # @rbs rows: Array[Results::Result]
     # @rbs calls: Array[Parameters::Call]
-    # : (Array[Results::Result], Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected: (Array[Results::Result], Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+    # @rbs narrowed: Hash[String, [Array[String], bool?]]
+    # : (Array[Results::Result], Array[Parameters::Call], ?narrowed: Hash[String, [Array[String], bool?]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Results::Result], Array[Parameters::Call], ?narrowed: Hash[String, [ Array[String], bool? ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    private
+
+    # Match wildcard (`"*"`) entries while skipping object-level definers
+    # that ObjectDefiners already narrowed away from `host`.
+    # @rbs host: String
+    # @rbs name: String
+    # @rbs narrowed: Hash[String, [Array[String], bool?]]
+    # : (String, String, Hash[String, [Array[String], bool?]]) -> String?
+    def matching_open: (String, String, Hash[String, [ Array[String], bool? ]]) -> String?
   end
 end
