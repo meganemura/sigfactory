@@ -2151,7 +2151,7 @@ module Sigfactory
       # holds the app's helpers.
       booted = makers.any? && !ClosedWorld.own_delegate?(sources, definitions) ? facts.namespaces.select { _1.kind == "class" }.to_set(&:name) : Set.new #: Set[String]
       attached = makers.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
-      moved = Redefined.late_attachment(sources) unless attached.empty?
+      moved = Redefined.late_attachment(sources, ran: ran(facts), mixed:) unless attached.empty?
       attached.each { found[_1.method_name] ||= moved } if moved
       makers.each do |member|
         # The name of a closed member is answered_ahead's to read, which

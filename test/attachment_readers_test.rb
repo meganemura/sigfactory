@@ -75,5 +75,10 @@ class AttachmentReadersTest < Minitest::Test
     assert_nil late.("class A\n  has_one_attached :x\nend\nmodule B\n  included do\n    has_many_attached :y\n  end\nend\n")
     ["class A\n  def self.f = has_many_attached(:x)\nend", "\nA.has_many_attached :x", "\nA.send(:has_many_attached, :x)",
      "\neval \"has_many_attached :x\"", "\n@active_storage_attached[:x] = 1"].each { assert_equal "a.rb:2", late.(_1), _1 }
+    concern = { "a.rb" => "module B\n  included do\n    has_many_attached :y\n  end\nend\n" }
+    assert_nil Sigfactory::Redefined.late_attachment(concern, ran: Set["a.rb"], mixed: Set["C"])
+    assert_equal "a.rb:3", Sigfactory::Redefined.late_attachment(concern, ran: Set.new)
+    assert_equal "a.rb:3", Sigfactory::Redefined.late_attachment(concern, mixed: Set["B"])
+    assert_equal "a.rb:3", Sigfactory::Redefined.late_attachment(concern, mixed: nil)
   end
 end

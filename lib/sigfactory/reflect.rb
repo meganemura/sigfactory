@@ -1453,11 +1453,11 @@ def self.check_scripts = @check_scripts
           end
         end
       end,
+      "attachment_readers" => -> { Attachments.readers },
       # Action Text's has_rich_text defines a reader and a predicate on the
       # model itself and declares the has_one that they read, with the
       # class of the text. The value stands where that has_one is still the
       # one that Active Record's own methods read and build.
-      "attachment_readers" => -> { Attachments.readers },
       "rich_texts" => lambda do
         next [] unless Object.const_defined?(:ActionText) && defined?(ActiveRecord::Base)
 

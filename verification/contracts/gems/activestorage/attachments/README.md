@@ -74,6 +74,7 @@ gives too is left out.
 The type goes where a text of the app names `@active_storage_attached`,
 may define the reader after the boot, calls one of the two macros
 outside the body of a class or module and outside an `included` block,
-or spells a macro's name in a string or a symbol. The proxy hands every
+calls one in a file that the boot did not run or in the `included` block
+of a module that code may mix in later, or spells a macro's name in a string or a symbol. The proxy hands every
 other name to its attachment, so `sigfactory check` reports no unknown
 method on it.
