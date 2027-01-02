@@ -92,11 +92,23 @@ module Sigfactory
     # : (Array[Prism::Node], String, String) -> bool
     def self.eval_forwarder?: (Array[Prism::Node], String, String) -> bool
 
+    # @rbs stmts: Array[Prism::Node]
+    # @rbs names_var: String
+    # @rbs to_var: String
+    # : (Array[Prism::Node], String, String) -> bool
+    def self.each_eval_forwarder?: (Array[Prism::Node], String, String) -> bool
+
     # @rbs node: Prism::Node?
     # @rbs names_var: String
     # @rbs to_var: String
     # : (Prism::Node?, String, String) -> bool
     def self.map_def_lines?: (Prism::Node?, String, String) -> bool
+
+    # @rbs body: Prism::Node?
+    # @rbs n_var: String
+    # @rbs to_var: String
+    # : (Prism::Node?, String, String) -> bool
+    def self.forwarding_def_string?: (Prism::Node?, String, String) -> bool
 
     # @rbs node: Prism::Node?
     # @rbs to_var: String
@@ -117,8 +129,8 @@ module Sigfactory
     def self.single_block_param: (Prism::BlockNode) -> String?
 
     # @rbs block: Prism::BlockNode
-    # : (Prism::BlockNode) -> [String, String, String]?
-    def self.forwarding_block_params: (Prism::BlockNode) -> [ String, String, String ]?
+    # : (Prism::BlockNode) -> [String, String?, String]?
+    def self.forwarding_block_params: (Prism::BlockNode) -> [ String, String?, String ]?
 
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]

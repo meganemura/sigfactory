@@ -248,21 +248,29 @@ module Sigfactory
 
       fwd = forwarding_block_params(inner) or return false
       rest_var, kw_var, blk_var = fwd
-      return false unless [to_var, n_var, rest_var, kw_var, blk_var].uniq.size == 5 && names_var != n_var
+      vars = [to_var, n_var, rest_var, kw_var, blk_var].compact
+      return false unless vars.uniq.size == vars.size && names_var != n_var
 
       inner_body = single_stmt(inner.body) or return false
       return false unless inner_body.is_a?(Prism::CallNode) && SENDERS.include?(inner_body.name)
       return false unless target_receiver?(inner_body.receiver, to_var)
 
       call_args = inner_body.arguments&.arguments || []
-      return false unless call_args.size == 3 && local_var?(call_args[0], n_var)
+      return false unless local_var?(call_args[0], n_var)
 
       splat = call_args[1]
-      kws = call_args[2]
       return false unless splat.is_a?(Prism::SplatNode) && local_var?(splat.expression, rest_var)
-      return false unless kws.is_a?(Prism::KeywordHashNode) && kws.elements.size == 1 &&
-                          kws.elements.first.is_a?(Prism::AssocSplatNode) &&
-                          local_var?(kws.elements.first.value, kw_var)
+
+      if kw_var
+        return false unless call_args.size == 3
+
+        kws = call_args[2]
+        return false unless kws.is_a?(Prism::KeywordHashNode) && kws.elements.size == 1 &&
+                            kws.elements.first.is_a?(Prism::AssocSplatNode) &&
+                            local_var?(kws.elements.first.value, kw_var)
+      else
+        return false unless call_args.size == 2
+      end
 
       blk = inner_body.block
       blk.is_a?(Prism::BlockArgumentNode) && local_var?(blk.expression, blk_var)
@@ -273,6 +281,8 @@ module Sigfactory
     # @rbs to_var: String
     #: (Array[Prism::Node], String, String) -> bool
     def self.eval_forwarder?(stmts, names_var, to_var)
+      return true if each_eval_forwarder?(stmts, names_var, to_var)
+
       code_var = nil #: String?
       case stmts.size
       when 2
@@ -309,6 +319,31 @@ module Sigfactory
       end
     end
 
+    # @rbs stmts: Array[Prism::Node]
+    # @rbs names_var: String
+    # @rbs to_var: String
+    #: (Array[Prism::Node], String, String) -> bool
+    def self.each_eval_forwarder?(stmts, names_var, to_var)
+      return false unless stmts.size == 1
+
+      each_call = stmts.first
+      return false unless each_call.is_a?(Prism::CallNode) && each_call.name == :each &&
+                          each_call.arguments.nil? && local_var?(each_call.receiver, names_var)
+
+      blk = each_call.block
+      return false unless blk.is_a?(Prism::BlockNode)
+
+      n_var = single_block_param(blk) or return false
+      return false unless n_var != to_var && n_var != names_var
+
+      eval_call = single_stmt(blk.body)
+      return false unless eval_call.is_a?(Prism::CallNode) && EVALS.include?(eval_call.name) && eval_call.block.nil?
+      return false unless eval_call.receiver.nil? || eval_call.receiver.is_a?(Prism::SelfNode)
+
+      args = eval_call.arguments&.arguments || []
+      args.size == 1 && forwarding_def_string?(args.first, n_var, to_var)
+    end
+
     # @rbs node: Prism::Node?
     # @rbs names_var: String
     # @rbs to_var: String
@@ -323,7 +358,14 @@ module Sigfactory
       n_var = single_block_param(blk) or return false
       return false unless n_var != to_var && n_var != names_var
 
-      body = single_stmt(blk.body)
+      forwarding_def_string?(single_stmt(blk.body), n_var, to_var)
+    end
+
+    # @rbs body: Prism::Node?
+    # @rbs n_var: String
+    # @rbs to_var: String
+    #: (Prism::Node?, String, String) -> bool
+    def self.forwarding_def_string?(body, n_var, to_var)
       return false unless body.is_a?(Prism::InterpolatedStringNode)
 
       parts = body.parts.map do |part|
@@ -386,7 +428,7 @@ module Sigfactory
     end
 
     # @rbs block: Prism::BlockNode
-    #: (Prism::BlockNode) -> [String, String, String]?
+    #: (Prism::BlockNode) -> [String, String?, String]?
     def self.forwarding_block_params(block)
       params = block.parameters
       return nil unless params.is_a?(Prism::BlockParametersNode) && params.parameters
@@ -394,10 +436,18 @@ module Sigfactory
       p = params.parameters
       return nil unless p.requireds.empty? && p.optionals.empty? && p.posts.empty? && p.keywords.empty?
       return nil unless p.rest.is_a?(Prism::RestParameterNode) && p.rest.name
-      return nil unless p.keyword_rest.is_a?(Prism::KeywordRestParameterNode) && p.keyword_rest.name
       return nil unless p.block.is_a?(Prism::BlockParameterNode) && p.block.name
 
-      [p.rest.name.to_s, p.keyword_rest.name.to_s, p.block.name.to_s]
+      kw_name =
+        if p.keyword_rest.nil?
+          nil
+        elsif p.keyword_rest.is_a?(Prism::KeywordRestParameterNode) && p.keyword_rest.name
+          p.keyword_rest.name.to_s
+        else
+          return nil
+        end
+
+      [p.rest.name.to_s, kw_name, p.block.name.to_s]
     end
 
     # @rbs node: Prism::Node
