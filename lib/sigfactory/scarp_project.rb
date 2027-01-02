@@ -1464,7 +1464,12 @@ module Sigfactory
       @with_hints = hints
       @checked_key = key
       @files = read = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
-      read.each { |path, file| mark_none_passed(path, file) } if results
+      read.each do |path, file|
+        next unless file["kind"] == "ruby" && file["status"] == "typed"
+
+        unnamed = name_computed_keys(path, file)
+        mark_none_passed(path, file, unnamed) if results
+      end
       read
     end
 
@@ -1488,20 +1493,58 @@ module Sigfactory
     # What a write of a variable is in the parser's tree.
     WRITES = %i[ivasgn lvasgn optarg kwoptarg op_asgn or_asgn and_asgn masgn].freeze #: Array[Symbol]
 
+    # The document leaves out a keyword whose name is no symbol written there,
+    # as in `put(key => 1)`, and says nothing of it, so the call would read as
+    # one without. It gets a splat of keywords, since the key may be any of
+    # them. Gives the calls that had one.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> Set[Hash[String, untyped]]
+    def name_computed_keys(path, file)
+      found = Set.new.compare_by_identity #: Set[Hash[String, untyped]]
+      return found unless tree_text(path).match?(/=>|["']:/)
+
+      root, parents = tree(path)
+      return found unless root
+
+      places = [root, *parents.keys].filter_map do |node| #$ [Integer, Integer]
+        next unless node.type == :kwargs && node.children.any? { _1.type == :pair && _1.children[0].type != :sym }
+
+        call = parents.fetch(node)
+        [call.location.line, call.location.column]
+      end.to_set #: Set[[Integer, Integer]]
+      return found if places.empty?
+
+      (file["calls"] || []).each do |entry|
+        next unless places.include?([entry.dig("start", "line"), entry.dig("start", "column")])
+
+        entry["keyword_splats"] = [*entry["keyword_splats"], "untyped"]
+        found << entry
+      end
+      found
+    end
+
     # Marks each value of the document that holds a call whose last arguments
     # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
     # overloads that take the arguments as they stand, and not the ones that
     # take fewer. The mark is scarp's own, of a value whose type one overload
-    # of several gave.
+    # of several gave. A call with a keyword that the document left out
+    # (unnamed) was weighed without it, so its value stands only where every
+    # overload gives one type.
     # @rbs path: String
     # @rbs file: Hash[String, untyped]
-    #: (String, Hash[String, untyped]) -> void
-    def mark_none_passed(path, file)
-      return unless file["kind"] == "ruby" && file["status"] == "typed"
-
+    # @rbs unnamed: Set[Hash[String, untyped]]
+    #: (String, Hash[String, untyped], Set[Hash[String, untyped]]) -> void
+    def mark_none_passed(path, file, unnamed)
       places = (file["calls"] || []).filter_map do |entry| #$ [Integer, Integer]
-        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped" && loose_arguments(entry).positive?
-        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+
+        if unnamed.include?(entry)
+          next if declared_overloads.returns(entry["method_decls"] || [], shapes_of(entry))&.size == 1
+        else
+          next unless loose_arguments(entry).positive?
+          next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+        end
 
         [entry.dig("start", "line").to_i, entry.dig("start", "column").to_i]
       end

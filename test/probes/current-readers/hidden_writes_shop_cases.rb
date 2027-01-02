@@ -24,7 +24,8 @@ FORMS = {
   "the Hash of a reset at the end of a def" => [OWN, serve.("    clean.store(:shopper_n, OddN.new)\n").sub("  def badge =", "  def clean\n    NowN.reset\n  end\n\n  def badge ="), nil, ":odd"],
   "the Hash of a reset at the end of a branch" => [OWN, serve.("    held = if true\n      NowN.reset\n    end\n    held.store(:shopper_n, OddN.new)\n"), nil, ":odd"],
   "the Hash of a reset of its own" => [OWN.sub("\nend\n", "\n\n  def clean = reset.store(:shopper_n, OddN.new)\nend\n"), serve.("    NowN.clean\n"), nil, ":odd"],
-  "the Hash of a reset that a method of its own gives" => [OWN.sub("\nend\n", "\n\n  def clean\n    reset\n  end\nend\n"), serve.("    NowN.clean.store(:shopper_n, OddN.new)\n"), nil, ":odd"]
+  "the Hash of a reset that a method of its own gives" => [OWN.sub("\nend\n", "\n\n  def clean\n    reset\n  end\nend\n"), serve.("    NowN.clean.store(:shopper_n, OddN.new)\n"), nil, ":odd"],
+  "set by a name that the text computes" => [OWN, serve.("    return put(:shopper_n)\n").sub("  def badge =", "  def put(key) = NowN.set(key => OddN.new) { badge }\n\n  def badge ="), nil, ":odd"]
 }.freeze
 FILES = FORMS.each_with_index.map do |(_, (own, desk, page, _)), index|
   at = ("a".ord + index).chr
