@@ -1,0 +1,1 @@
+- A method whose body only sends one required parameter gets the union of the methods every caller names, where the texts write every name and none of the called methods can be replaced.

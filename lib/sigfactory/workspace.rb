@@ -133,6 +133,7 @@ require_relative "ends/text_ends"
 require_relative "ends/tuple_ends"
 require_relative "unsaid_methods"
 require_relative "ends/literal_ends"
+require_relative "ends/sent_ends"
 require_relative "ends/same_ends"
 require_relative "new_lines"
 require_relative "doubts/block_selves"
@@ -7573,6 +7574,7 @@ module Sigfactory
       ruled = decisions
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check
+      decisions = with_sent(decisions, methods, opened, texts.merge(apart), &hinted) if check
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
       decisions = decisions.with(parameters: KeptArguments.taken(decisions.methods, decisions.parameters, decisions.variables))
       decisions = decisions.with(methods: KeptArguments.held(decisions.methods, decisions.variables))
@@ -8212,6 +8214,37 @@ module Sigfactory
 
         type = LiteralEnds.union(each, types.fetch(key, nil)) or next
         NewLines::Written.new(owner: key[0], name: row.name, singleton: row.singleton, type: type, values: each.values)
+      end
+      without_new_lines(decisions, left.uniq, scopes, &check)
+    end
+
+    # The decisions with the union of the methods a send can call, where
+    # every caller writes the name (SentEnds). It comes after the rounds, so
+    # no other type stands on the union, and only those stay that no line of
+    # a check speaks against (without_new_lines).
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_sent(decisions, methods, results, texts, &check)
+      found = SentEnds.scan(texts).to_h { [[_1.path, _1.line, _1.name], _1] }
+      return decisions if found.empty?
+
+      scopes = texts.transform_values { NewLines.scopes(_1) }
+      silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |names, scope| names | scope.names } #: Set[String]
+      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      types = decisions.methods.to_h { [[_1.owner.to_s.delete_prefix("::"), _1.name, _1.singleton], _1.type] }
+      open = decisions.methods.select { _1.type.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      left = results.filter_map do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        each = found.fetch([row.path, row.line, row.name], nil)
+        next unless each && open.include?(key) && alone.include?(key) && !silent.include?(row.name)
+
+        owner = key[0].delete_prefix("::")
+        type = SentEnds.union(each.names.map { types.fetch([owner, _1, each.singleton], nil) }) or next
+        NewLines::Written.new(owner: key[0], name: row.name, singleton: row.singleton, type: type, values: each.names)
       end
       without_new_lines(decisions, left.uniq, scopes, &check)
     end

@@ -1,0 +1,147 @@
+# Generated from lib/sigfactory/ends/sent_ends.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of a project in, each def whose body is one send of a
+  # required parameter, with the method names that every caller writes for
+  # that parameter, out.
+  #
+  # The result of `public_send(kind)` is the union of the methods those names
+  # call, and only where the texts show every name. A name the texts do not
+  # write, a string that code can change, a second definition of a called
+  # method, and a `method_missing` each leave the def out: a type that misses
+  # one name is narrower than a value the send can give.
+  #
+  # A string counts only where the text writes it and nothing writes the
+  # local that holds it. `kind` from `["net"].each` is that string, and
+  # `kind << "x"` would make another name. It knows Prism and nothing of
+  # Steep or files.
+  module SentEnds
+    # A def of the rule: where it is, its name, its owner, whether it is the
+    # class's own, the send it ends with, and the names every caller writes.
+    class Found < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader owner(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader send(): String
+
+      attr_reader names(): Array[String]
+
+      def self.new: (String path, Integer line, String name, String owner, bool singleton, String send, Array[String] names) -> instance
+                  | (path: String, line: Integer, name: String, owner: String, singleton: bool, send: String, names: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :line, :name, :owner, :singleton, :send, :names ]
+
+      def members: () -> [ :path, :line, :name, :owner, :singleton, :send, :names ]
+    end
+
+    SENDS: Array[String]
+
+    # A call that can put a method on a class the text does not name, or
+    # run a name the text does not write.
+    OPEN: Array[String]
+
+    ESCAPES: Array[String]
+
+    # The calls that may write a local of the frame they stand in, as ListedNames lists them.
+    FRAMES: Set[Symbol]
+
+    OTHERS: Array[singleton(Prism::Node)]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Found]
+    def self.scan: (Hash[String, String]) -> Array[Found]
+
+    # The union of the types the named methods give, nil where one of them
+    # has none. The caller looks each name up on the owner.
+    # @rbs types: Array[String?]
+    # : (Array[String?]) -> String?
+    def self.union: (Array[String?]) -> String?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.open?: (Prism::Node) -> bool
+
+    # Names a local holds from a literal list and `each`, symbols and strings
+    # alike, by the offset of each read. A string is left out where the block
+    # calls a method on the parameter, since that call can change the name.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Hash[Integer, Array[String]]
+    def self.names_in: (Prism::Node) -> Hash[Integer, Array[String]]
+
+    # The one plain parameter of a block.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Symbol?
+    def self.block_parameter: (Prism::BlockNode) -> Symbol?
+
+    # @rbs list: Prism::Node?
+    # : (Prism::Node?) -> Array[String]?
+    def self.literals: (Prism::Node?) -> Array[String]?
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.plain: (String) -> String
+
+    # Whether a node can change the string a block parameter holds.
+    # @rbs node: Prism::Node
+    # @rbs param: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.writes_name?: (Prism::Node, Symbol) -> bool
+
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # : (String, Prism::Node) -> Array[Found]
+    def self.sends_in: (String, Prism::Node) -> Array[Found]
+
+    # @rbs node: Prism::Node
+    # @rbs owner: String?
+    # @rbs singleton: bool
+    # : (Prism::Node, String?, bool) { (Prism::DefNode, String?, bool) -> void } -> void
+    def self.walk: (Prism::Node, String?, bool) { (Prism::DefNode, String?, bool) -> void } -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.written: (Prism::Node?) -> String?
+
+    # The send and the parameter, where the body is only that send of one
+    # required parameter and nothing else.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> [String, String]?
+    def self.form: (Prism::DefNode) -> [ String, String ]?
+
+    # @rbs found: Found
+    # @rbs defs: Array[Found]
+    # @rbs spaces: Array[Outline::Namespace]
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs listed: Hash[String, Hash[Integer, Array[String]]]
+    # : (Found, Array[Found], Array[Outline::Namespace], Hash[String, Prism::Node], Hash[String, Hash[Integer, Array[String]]]) -> Found?
+    def self.settle: (Found, Array[Found], Array[Outline::Namespace], Hash[String, Prism::Node], Hash[String, Hash[Integer, Array[String]]]) -> Found?
+
+    # Every name a call of the method passes, nil where one call does not
+    # show its name or the method's own name is in hand.
+    # @rbs found: Found
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs listed: Hash[String, Hash[Integer, Array[String]]]
+    # : (Found, Hash[String, Prism::Node], Hash[String, Hash[Integer, Array[String]]]) -> Array[String]?
+    def self.callers: (Found, Hash[String, Prism::Node], Hash[String, Hash[Integer, Array[String]]]) -> Array[String]?
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.spells?: (Prism::Node, String) -> bool
+
+    # The names at one argument of a call, nil where the call does not show
+    # exactly that argument or the name is not written.
+    # @rbs node: Prism::CallNode
+    # @rbs known: Hash[Integer, Array[String]]
+    # @rbs index: Integer
+    # : (Prism::CallNode, Hash[Integer, Array[String]], Integer) -> Array[String]?
+    def self.passed: (Prism::CallNode, Hash[Integer, Array[String]], Integer) -> Array[String]?
+  end
+end
