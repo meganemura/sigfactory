@@ -122,6 +122,27 @@ module Sigfactory
     # : (Array[Hash[String, untyped]], Set[String], Hash[String, String]) -> Hash[String, Hash[String, Array[[Integer, Integer]]]]
     def self.found: (Array[Hash[String, untyped]], Set[String], Hash[String, String]) -> Hash[String, Hash[String, Array[[ Integer, Integer ]]]]
 
+    # The options of a `delegate` line that leave the name of the call and what
+    # it stands on as they are written.
+    PLAIN: Array[String]
+
+    # The names that a `delegate` line of a model hands on to one of its
+    # readers, as `delegate :title, to: :commentable` calls `title` on what
+    # the reader gives. Each is a symbol, by its name and its own place. Only
+    # a line in the very body of the class counts, since a block there may run
+    # on another class, and none does where a text gives a class a `delegate`
+    # of its own.
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Set[String]
+    # : (Hash[String, String], Set[String]) -> Hash[String, Hash[String, Array[[Integer, Integer]]]]
+    def self.handed: (Hash[String, String], Set[String]) -> Hash[String, Hash[String, Array[[ Integer, Integer ]]]]
+
+    # @rbs line: Prism::CallNode
+    # @rbs owner: String
+    # @rbs readers: Set[String]
+    # : (Prism::CallNode, String, Set[String]) -> Array[Prism::SymbolNode]
+    def self.handed_names: (Prism::CallNode, String, Set[String]) -> Array[Prism::SymbolNode]
+
     # Whether the call reaches nothing but the readers. A call on a value that
     # may be nil is followed past the nil, where the call raises or is not made.
     # @rbs call: Hash[String, untyped]

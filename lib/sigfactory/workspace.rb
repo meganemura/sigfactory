@@ -7978,6 +7978,10 @@ module Sigfactory
 
       files, read = yield(Regexp.union(names.to_a))
       calls = RecordCalls.found(files, readers.to_set, read)
+      unless Redefined.definitions(whole).any? { |each| !each.names.nil? && ClosedWorld.gives?(each, "delegate") }
+        handed = RecordCalls.handed(read, readers.to_set)
+        calls = calls.merge(handed) { |_, called, symbols| called.merge(symbols) { |_, one, other| (one + other).sort } }.sort.to_h
+      end
       calls.empty? ? [] : [{ "classes" => ["::ActiveRecord::Base"], "assumes" => RecordCalls::PREMISE, "calls" => calls }]
     end
 

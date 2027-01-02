@@ -226,6 +226,61 @@ module Sigfactory
       listed.sort.to_h.transform_values { |paths| paths.sort.to_h.transform_values(&:sort) }
     end
 
+    # The options of a `delegate` line that leave the name of the call and what
+    # it stands on as they are written.
+    PLAIN = %w[to allow_nil private].freeze #: Array[String]
+
+    # The names that a `delegate` line of a model hands on to one of its
+    # readers, as `delegate :title, to: :commentable` calls `title` on what
+    # the reader gives. Each is a symbol, by its name and its own place. Only
+    # a line in the very body of the class counts, since a block there may run
+    # on another class, and none does where a text gives a class a `delegate`
+    # of its own.
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Set[String]
+    #: (Hash[String, String], Set[String]) -> Hash[String, Hash[String, Array[[Integer, Integer]]]]
+    def self.handed(texts, readers)
+      listed = {} #: Hash[String, Hash[String, Array[[Integer, Integer]]]]
+      texts.sort.each do |path, text|
+        next unless text.include?("delegate")
+
+        bodies = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node?, String]]
+        bodies.each do |body, owner|
+          body = body.statements if body.is_a?(Prism::ProgramNode)
+          next unless body.is_a?(Prism::StatementsNode)
+
+          body.body.each do |line|
+            case line
+            when Prism::ClassNode, Prism::ModuleNode
+              name = line.constant_path.slice
+              bodies << [line.body, name.start_with?("::") ? name : "#{owner}::#{name}"]
+            when Prism::CallNode
+              handed_names(line, owner, readers).each { |one| ((listed[one.unescaped] ||= {})[path] ||= []) << [one.location.start_line, one.location.start_character_column] }
+            end
+          end
+        end
+      end
+      listed
+    end
+
+    # @rbs line: Prism::CallNode
+    # @rbs owner: String
+    # @rbs readers: Set[String]
+    #: (Prism::CallNode, String, Set[String]) -> Array[Prism::SymbolNode]
+    def self.handed_names(line, owner, readers)
+      return [] unless line.name == :delegate && line.receiver.nil? && line.block.nil?
+
+      *names, options = line.arguments&.arguments || []
+      return [] unless options.is_a?(Prism::KeywordHashNode)
+
+      given = options.elements.to_h { |pair| pair.is_a?(Prism::AssocNode) ? [Outline.spelled(pair.key), pair.value] : [nil, pair] } #: Hash[String?, Prism::Node]
+      to = given["to"]
+      return [] unless (given.keys - PLAIN).empty? && to.is_a?(Prism::SymbolNode) && readers.include?("#{owner}##{to.unescaped}")
+
+      names.filter_map { |name| name if name.is_a?(Prism::SymbolNode) }
+    end
+    private_class_method :handed_names
+
     # Whether the call reaches nothing but the readers. A call on a value that
     # may be nil is followed past the nil, where the call raises or is not made.
     # @rbs call: Hash[String, untyped]
