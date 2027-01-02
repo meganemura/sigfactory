@@ -7011,6 +7011,7 @@ module Sigfactory
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
+      once_typed = Set.new #: Set[Array[String | bool]]
       # What the bodies that the booted app runs give (Reading), the rounds'
       # own answers without it, and whether it may still be asked.
       @program = nil
@@ -7414,6 +7415,9 @@ module Sigfactory
         found = Workspace.answering_views(found, asked_of_views)
         found = Workspace.bodied(found, bodied) unless bodied.empty?
         found = Workspace.without_moving(found, moving) unless moving.empty?
+        typed_now = Results.typed_rows(found)
+        reaches = !typed_now.subset?(once_typed)
+        once_typed.merge(typed_now)
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
@@ -7546,8 +7550,11 @@ module Sigfactory
             next
           end
         end
-        # A type that grows may never end, so those rounds have a number.
-        grows = Results.grew?(decisions, found) || (rounds < LONGEST && Results.grown?(decisions, found))
+        # A type that grows may never end, so those rounds have a number. A
+        # round that gives some row its first type is a link of a chain of
+        # calls, whatever another row lost in it, and each row has one first
+        # type. Stopping there would take the types of the whole chain.
+        grows = Results.grew?(decisions, found) || (rounds < LONGEST && (reaches || Results.grown?(decisions, found)))
         ends = circles || (rounds >= last && !grows)
         if ends && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.

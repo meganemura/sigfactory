@@ -16,6 +16,32 @@ class LongChainsTest < Minitest::Test
     (1..LINKS).each { assert_match(/def link#{_1}: .* -> ::String$/, rbs) }
   end
 
+  # A row that changed its type in the last round took the types of each
+  # link that the same round reached.
+  def test_a_type_that_changes_late_takes_none_of_a_chain_beside_it
+    skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported?
+
+    chain = (1...LINKS).map { "  def link#{_1} = link#{_1 + 1}\n" }.join
+    items = (1..11).map { "  def item#{_1}(value) = item#{_1 - 1}(value)\n" }.join
+    err, rbs = written(<<~RUBY)
+      class Other
+        def item0(value)
+          raise TypeError unless String === value
+          value
+        end
+      #{items}
+        def boxed(value) = [[item11(value)]]
+      end
+
+      class Chain
+      #{chain}  def link#{LINKS} = "end"
+      end
+    RUBY
+    refute_match(/still changed/, err)
+    assert_match(/def boxed: .* -> ::Array\[::Array\[::String\]\]$/, rbs)
+    (1..LINKS).each { assert_match(/def link#{_1}: .* -> ::String$/, rbs) }
+  end
+
   def test_what_counts_as_growing
     none = decisions(a: nil, b: nil)
     one = decisions(a: "::String", b: nil)

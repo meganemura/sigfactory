@@ -1365,6 +1365,16 @@ module Sigfactory
       pairs.any? { |old, current| current.any? { |key, type| type && !(arms(type) - arms(old[key].to_s)).empty? } }
     end
 
+    # The rows with a type, each by what names it, whatever the type is.
+    # @rbs found: Decisions
+    #: (Decisions) -> Set[Array[String | bool]]
+    def self.typed_rows(found)
+      methods = found.methods.filter_map { [_1.owner, _1.name, _1.singleton] if _1.type } #: Array[Array[String | bool]]
+      variables = found.variables.filter_map { [_1.owner, _1.name] if _1.type } #: Array[Array[String | bool]]
+      parameters = found.parameters.filter_map { [_1.owner, _1.method, _1.parameter, "parameter"] if _1.type } #: Array[Array[String | bool]]
+      (methods + variables + parameters).to_set
+    end
+
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.
     # @rbs type: String
