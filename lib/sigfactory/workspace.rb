@@ -95,6 +95,7 @@ require_relative "library_calls"
 require_relative "names/data_names"
 require_relative "default_values"
 require_relative "names/handed_classes"
+require_relative "names/macro_accessors"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
@@ -1038,10 +1039,20 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil, library_macros: nil
       )
       write_facts(facts)
       facts
+    end
+
+    # Enrich `facts` with hash-backed singleton accessor macro base classes
+    # discovered from library source texts.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def library_facts(facts, texts)
+      found = MacroAccessors.macros(texts)
+      found.empty? ? facts : facts.with(library_macros: found)
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -6954,13 +6965,18 @@ module Sigfactory
       current_marked = lambda do |files|
         current_marks.empty? ? files : files.merge(CURRENT_SIGNATURE => Signatures::HEADER + current_marks)
       end
+      macro_accessors = @closed_world && facts.templates.empty? && !facts.library_macros.nil? && !facts.library_macros.empty? ? MacroAccessors.declared(every_text, facts.library_macros) : [] #: Array[MacroAccessors::Accessor]
+      macro_marks = macro_accessors.empty? ? "" : MacroAccessors.signatures(macro_accessors, [], every_text) #: String
+      macro_marked = lambda do |files|
+        macro_marks.empty? ? files : files.merge("_macros.rbs" => Signatures::HEADER + macro_marks)
+      end
       read = lambda do |found|
         files = found.transform_values { Signatures.answering(Signatures.finding_nil(Signatures.unmarked(_1)), alike) }
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
         files = files.merge(RUBY_SIGNATURE => Signatures::HEADER + RubySignatures::SIGNATURE)
         files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
         files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
-        current_marked.call(files)
+        macro_marked.call(current_marked.call(files))
       end
       loop do
         @inference_round = rounds + 1
@@ -7192,6 +7208,9 @@ module Sigfactory
         unless current.empty?
           current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached + paged, names + page_names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
         end
+        previous_macro_marks = macro_marks
+        macro_marks = MacroAccessors.signatures(macro_accessors, reached, every_text) unless macro_accessors.empty?
+        macro_same = previous_macro_marks == macro_marks
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
         concerns.each { |row| written << [row.owner, row.name] }
@@ -7283,7 +7302,7 @@ module Sigfactory
         found = Workspace.without_moving(found, moving) unless moving.empty?
         named_same = raising_next == raising
         raising = raising_next
-        if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
+        if macro_same && named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
           # A cycle of variables that met a value with no type yet starts
           # again now that what it reads has settled, once for each.
           stuck = Results.stuck(assignments, reads, decisions.variables).reject { restarted.include?([_1.owner, _1.name]) }

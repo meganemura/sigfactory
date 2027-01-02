@@ -1,0 +1,239 @@
+# Generated from lib/sigfactory/names/macro_accessors.rb with RBS::Inline
+
+module Sigfactory
+  # Discovers library macros that define hash-backed singleton reader/writer
+  # pairs on subclasses, and infers the union type (plus nil) of each reader
+  # from all observed writes when nothing else can reach the backing store or
+  # invoke the writer dynamically.
+  #
+  #   class Desk
+  #     def self.keep(*names)
+  #       names.each do |name|
+  #         define_singleton_method(name) { kept[name] }
+  #         define_singleton_method(:"#{name}=") { |value| kept[name] = value }
+  #       end
+  #     end
+  #     def self.kept = @kept ||= {}
+  #   end
+  #
+  # No library class, macro, store, or attribute name is hardcoded. Pure:
+  # texts, macro facts, and observed calls in; macro facts or RBS signature
+  # text out.
+  module MacroAccessors
+    # One declared singleton accessor pair on an application class.
+    class Accessor < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader writer(): String
+
+      attr_reader store(): String
+
+      attr_reader base(): String
+
+      def self.new: (String owner, String name, String writer, String store, String base) -> instance
+                  | (owner: String, name: String, writer: String, store: String, base: String) -> instance
+
+      def self.members: () -> [ :owner, :name, :writer, :store, :base ]
+
+      def members: () -> [ :owner, :name, :writer, :store, :base ]
+    end
+
+    # Calls that may redefine, invoke, or mutate methods/stores dynamically.
+    DYNAMIC: Set[Symbol]
+
+    # Dynamic dispatch calls whose target must be inspected closely.
+    SENDS: Set[Symbol]
+
+    # Built-in singleton method names a macro accessor must not collide with.
+    RESERVED: Set[String]
+
+    # Discover hash-backed singleton accessor macro base classes from library texts.
+    # Rejects duplicate definitions, unsafe constructs, and non-self defs in library files.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Facts::LibraryMacro]
+    def self.macros: (Hash[String, String]) -> Array[Facts::LibraryMacro]
+
+    # Discover accessor pairs declared in `texts` by `macros` that are closed
+    # to external store access, dynamic sends to the writer/store/macro, and
+    # unsafe metaprogramming.
+    # @rbs texts: Hash[String, String]
+    # @rbs macros: Array[Facts::LibraryMacro]
+    # : (Hash[String, String], Array[Facts::LibraryMacro]) -> Array[Accessor]
+    def self.declared: (Hash[String, String], Array[Facts::LibraryMacro]) -> Array[Accessor]
+
+    # Build RBS declarations for `accessors` from `reached` calls and AST write
+    # counts. An accessor whose writer has any untyped/unmatched/missing call
+    # keeps `untyped` (only safe concrete unions are emitted).
+    # @rbs accessors: Array[Accessor]
+    # @rbs reached: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # : (Array[Accessor], Array[Parameters::Call], Hash[String, String]) -> String
+    def self.signatures: (Array[Accessor], Array[Parameters::Call], Hash[String, String]) -> String
+
+    # Infer the reader's RBS type (`T | nil` or `nil`) for one accessor, or nil
+    # if any write cannot be typed soundly.
+    # @rbs acc: Accessor
+    # @rbs reached: Array[Parameters::Call]
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Accessor, Array[Parameters::Call], Hash[String, Prism::Node]) -> String?
+    def self.infer_reader_type: (Accessor, Array[Parameters::Call], Hash[String, Prism::Node]) -> String?
+
+    # Verify `type_str` parses as RBS and contains no nested `untyped`, `top`,
+    # `bot`, `void`, `self`, `instance`, `class`, unbound type variables, or
+    # internal Sigfactory CurrentAttributes markers.
+    # @rbs type_str: String
+    # : (String) -> bool
+    def self.safe_rbs_type?: (String) -> bool
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def self.rbs_node_safe?: (untyped) -> bool
+
+    # Count all syntactic calls to `writer_name` across `trees`.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs writer_name: String
+    # : (Hash[String, Prism::Node], String) -> Integer
+    def self.count_writer_calls: (Hash[String, Prism::Node], String) -> Integer
+
+    # Whether any library file outside `own_node` mutates `full_name` or uses
+    # unsafe metaprogramming that could alter the macro class.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs own_node: Prism::ClassNode
+    # @rbs full_name: String
+    # : (Hash[String, Prism::Node], Prism::ClassNode, String) -> bool
+    def self.library_mutates_owner?: (Hash[String, Prism::Node], Prism::ClassNode, String) -> bool
+
+    # Extract a `Facts::LibraryMacro` from a class node, or nil.
+    # @rbs klass: Prism::ClassNode
+    # @rbs full_name: String
+    # @rbs scope: Array[String]
+    # : (Prism::ClassNode, String, Array[String]) -> Facts::LibraryMacro?
+    def self.extract_macro: (Prism::ClassNode, String, Array[String]) -> Facts::LibraryMacro?
+
+    # Match `def self.<store> = @<ivar> ||= {}`.
+    # @rbs singletons: Hash[String, Prism::DefNode]
+    # : (Hash[String, Prism::DefNode]) -> String?
+    def self.find_store_reader: (Hash[String, Prism::DefNode]) -> String?
+
+    # Match:
+    #   def self.<macro>(*names)
+    #     names.each do |name|
+    #       define_singleton_method(name) { <store>[name] }
+    #       define_singleton_method(:"#{name}=") { |value| <store>[name] = value }
+    #     end
+    #   end
+    # @rbs singletons: Hash[String, Prism::DefNode]
+    # @rbs store_name: String
+    # : (Hash[String, Prism::DefNode], String) -> String?
+    def self.find_macro_method: (Hash[String, Prism::DefNode], String) -> String?
+
+    # Match `define_singleton_method(name) { <store>[name] }`.
+    # @rbs node: Prism::Node?
+    # @rbs iter_param: Symbol
+    # @rbs store_name: String
+    # : (Prism::Node?, Symbol, String) -> bool
+    def self.reader_definer?: (Prism::Node?, Symbol, String) -> bool
+
+    # Match `define_singleton_method(:"#{name}=") { |value| <store>[name] = value }`.
+    # @rbs node: Prism::Node?
+    # @rbs iter_param: Symbol
+    # @rbs store_name: String
+    # : (Prism::Node?, Symbol, String) -> bool
+    def self.writer_definer?: (Prism::Node?, Symbol, String) -> bool
+
+    # Match `:"#{name}="`.
+    # @rbs node: Prism::Node?
+    # @rbs iter_param: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.interpolated_setter?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs store_name: String
+    # : (Prism::Node?, String) -> bool
+    def self.store_call?: (Prism::Node?, String) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> bool
+    def self.unsafe_world?: (Hash[String, Prism::Node]) -> bool
+
+    # Reject if any `send`/`public_send`/`__send__`/`try`/`try!` targets the
+    # accessor/writer/store/macro, uses a non-literal name, or uses splats/forwarding.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs attr_name: String
+    # @rbs writer: String
+    # @rbs store: String
+    # @rbs macro_name: String
+    # : (Hash[String, Prism::Node], String, String, String, String) -> bool
+    def self.send_targets_or_dynamic?: (Hash[String, Prism::Node], String, String, String, String) -> bool
+
+    # Reject compound writes (`Now.clerk ||= ...`), multi-assignment targets
+    # (`Now.clerk, x = ...`), and symbol-to-proc references (`&:clerk=`).
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs writer: String
+    # : (Hash[String, Prism::Node], String) -> bool
+    def self.non_plain_write_syntax?: (Hash[String, Prism::Node], String) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs store_name: String
+    # : (Hash[String, Prism::Node], String) -> bool
+    def self.store_touched?: (Hash[String, Prism::Node], String) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs klass: Prism::ClassNode
+    # @rbs macro_name: String
+    # : (Hash[String, Prism::Node], Prism::ClassNode, String) -> bool
+    def self.macro_called_elsewhere?: (Hash[String, Prism::Node], Prism::ClassNode, String) -> bool
+
+    # Parse top-level `<macro>(:a, :b, ...)` calls inside `klass`.
+    # @rbs klass: Prism::ClassNode
+    # @rbs macro: Facts::LibraryMacro
+    # : (Prism::ClassNode, Facts::LibraryMacro) -> Array[String]?
+    def self.parse_macro_class: (Prism::ClassNode, Facts::LibraryMacro) -> Array[String]?
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Hash[String, Array[[Prism::ClassNode, Array[String]]]]
+    def self.collect_all_classes: (Hash[String, Prism::Node]) -> Hash[String, Array[[ Prism::ClassNode, Array[String] ]]]
+
+    # @rbs classes: Hash[String, Array[[Prism::ClassNode, Array[String]]]]
+    # : (Hash[String, Array[[Prism::ClassNode, Array[String]]]]) -> bool
+    def self.ambiguous_short_names?: (Hash[String, Array[[ Prism::ClassNode, Array[String] ]]]) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs param: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.local_read?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.no_params?: (Prism::DefNode) -> bool
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> Symbol?
+    def self.single_rest_param: (Prism::DefNode) -> Symbol?
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Symbol?
+    def self.block_single_param: (Prism::BlockNode) -> Symbol?
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.sole_statement: (Prism::Node?) -> Prism::Node?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.const_name: (Prism::Node?) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (Prism::ClassNode, String, Array[String]) -> void
+    # : (Prism::Node, Array[String]) { (Prism::ClassNode, String, Array[String]) -> void } -> void
+    def self.walk_classes: (Prism::Node, Array[String]) { (Prism::ClassNode, String, Array[String]) -> void } -> void
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def self.walk_nodes: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end
