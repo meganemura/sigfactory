@@ -2121,6 +2121,10 @@ module Sigfactory
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
+      if facts.tested_view && @contracts.any? { _1.tested_views.include?(Signatures::VIEW_TEST_CASE) }
+        fixtures = (facts.expansions&.fetch("fixture_sets", nil) || []).filter_map { _1["accessor"] } #: Array[String]
+        TestedViews.direct_tests(texts.merge(others), fixtures, definitions).each { |name, calls| found["test view #{name}"] = calls }
+      end
       if facts.tested_view && @contracts.any? { !_1.tested_views.empty? } && (place = TestedViews.opened(texts.merge(others)))
         found[Signatures::TESTED_VIEW] = place
       end

@@ -12,6 +12,13 @@ Which helper module a test of Action View calls: `class MoneyHelperTest < Action
 
 The contract writes no signature. It ships as a contract with `helper_tests "ActionView::TestCase"`: its premises are the eight methods of `by:`, and the gem reads the helper of a test only where the app holds the reviewed bodies of all of them. Elsewhere it reads such a test with no helper, and `sigfactory untyped` gives the reason, which names the method that the app holds another body of.
 
+A separate `tested_views` rule checks the reader, controller setup and four methods that build the view.
+After setup, the reader includes the test's helpers on that view's singleton class.
+For a direct test with a known helper, the gem can therefore give the reader the intersection of Action View's base class and the helper.
+It does so only for direct uses it can account for, including a literal send to a private helper method.
+It leaves the reader alone where the view escapes, the test reopens, the controller or memoized view is assigned, or either rule loses a premise.
+The conformance checks the helper on the actual view of each test after setup.
+
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked actionview, actionpack, and activesupport: `tests`, `determine_default_helper_class`, `helper_class`, `new`, `include_helper_modules!`, `helper`, `modules_for_helpers`, and `determine_constant_from_test_name`.

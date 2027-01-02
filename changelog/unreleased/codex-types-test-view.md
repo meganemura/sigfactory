@@ -1,0 +1,1 @@
+- Give a direct Action View helper test a typed `view` when its calls use the helper that Rails includes.

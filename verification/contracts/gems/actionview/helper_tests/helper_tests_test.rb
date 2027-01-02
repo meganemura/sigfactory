@@ -21,6 +21,11 @@ class HelperTestsTest < Minitest::Test
     assert_equal [{ class: "ActionView::TestCase", by: Contracts::HelperTests::BY }], Contracts::HelperTests.helper_tests
   end
 
+  def test_the_reader_has_its_own_premises
+    assert_equal [{ class: "ActionView::TestCase", by: Contracts::HelperTests::VIEW_BY }], Contracts::HelperTests.tested_views
+    assert_empty Contracts::HelperTests::BY & Contracts::HelperTests::VIEW_BY
+  end
+
   # The gem reads the helper of a test of the very class the contract names.
   def test_the_class_is_the_one_the_gem_reads
     require_relative "../../../../../lib/sigfactory/signatures"

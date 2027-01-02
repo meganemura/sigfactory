@@ -1753,6 +1753,7 @@ module Sigfactory
       # @rbs @view_helpers: Hash[Array[String], Set[String]]
       # @rbs @base_helpers: Array[String]
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
+      # @rbs @direct_views: bool
       # @rbs @tested: Hash[String, String]
       # @rbs @read_fixtures: Set[String]?
       # @rbs @mailer_forwards: bool
@@ -1915,6 +1916,8 @@ module Sigfactory
           end
         end
         @written = written
+        view_rules = contracts.select { _1.tested_views.include?(VIEW_TEST_CASE) }
+        @direct_views = Contracts.standing(view_rules, facts.bodies).any?(&:stands?) #: bool
         @late = {} #: Hash[String, Array[[Regexp, String]]]
         written.each do |key, place|
           next unless key.start_with?(LATE)
@@ -2370,6 +2373,26 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> String?
       def tested(name) = @tested.fetch(name, nil)
+
+      # The test controller builds a view and the reader includes the
+      # helpers of this test on it. A literal send can also name one
+      # of the helper's private methods.
+      # @rbs name: String
+      #: (String) -> String?
+      def direct_view(name)
+        return unless @direct_views && @facts.tested_view && view_class?
+        calls = @written["test view #{name}"] or return
+        helper = tested(name) or return
+        space = namespace_named(helper) or return
+        return unless space.kind == "module" && known?(helper)
+        return unless calls.split.all? do |call|
+          call == "controller" || space.defined_methods.any? do |method|
+            !method.singleton && method.name == call.delete_prefix(":") && (call.start_with?(":") || method.visibility == "public")
+          end
+        end
+
+        "private def view: () ?{ (?) -> untyped } -> (::#{VIEW} & ::#{helper})"
+      end
 
       # Whether sigfactory writes the singleton class of Rails.application:
       # the object has methods of its own, and its class is known.
@@ -8235,6 +8258,9 @@ module Sigfactory
       # is refused.
       #: () -> Array[String]
       def test_blocks
+        if @namespace.superclass == VIEW_TEST_CASE && !written?(false, "view") && (reader = @writer.direct_view(@name))
+          return [reader]
+        end
         return [] unless @name == TEST_CASE && @writer.test_blocks?
 
         TEST_BLOCKS.filter_map do |name, parameters|
