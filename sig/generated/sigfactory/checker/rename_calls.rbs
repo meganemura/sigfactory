@@ -7,19 +7,33 @@ module Sigfactory
   # value may pick the overload for an integer. Use neither answer to
   # settle a receiver unless the two readings agree.
   module RenameCalls
-    # The two readings of the same file. Match the whole expression, since
-    # two calls of a chain may start at the same place.
+    # The two readings of the same file.
     # @rbs usual: Hash[String, untyped]
     # @rbs exact: Hash[String, untyped]
     # : (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
     def self.agreed: (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
 
-    # The calls with nil's part of each left out of what it reaches, where a
-    # call of the name raises on nil (NilCalls): no method of nil runs there.
+    # The calls of a file with what each is once a call on nil is taken to
+    # raise (NilCalls), as its `past_nil`, where the file as it is gives it no
+    # type: a call on a value that may be nil, and one behind it. The names
+    # are the ones that raise, and nil's line of one is no method. It stands
+    # beside the plain reading and never in its place, since a rename may put
+    # a name there that nil answers, or code may read the name that the
+    # exception holds: the rename tool has to ask both, and `raises_on_nil`
+    # says for which calls.
     # @rbs file: Hash[String, untyped]
+    # @rbs told: Hash[String, untyped] -- the same file with the calls taken so
     # @rbs names: Set[String]
-    # : (Hash[String, untyped], Set[String]) -> Hash[String, untyped]
-    def self.without_nil: (Hash[String, untyped], Set[String]) -> Hash[String, untyped]
+    # : (Hash[String, untyped], Hash[String, untyped], Set[String]) -> Hash[String, untyped]
+    def self.past_nil: (Hash[String, untyped], Hash[String, untyped], Set[String]) -> Hash[String, untyped]
+
+    # What says that two entries are of one call. Match the whole expression,
+    # since two calls of a chain may start at the same place.
+    PLACE: Array[String]
+
+    # @rbs call: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[untyped]
+    def self.place: (Hash[String, untyped]) -> Array[untyped]
 
     # @rbs left: Hash[String, untyped]
     # @rbs right: Hash[String, untyped]

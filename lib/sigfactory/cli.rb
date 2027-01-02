@@ -1856,13 +1856,14 @@ module Sigfactory
       project.reread
       noted = noted_texts(project)
       checked = project.checked_files.select { Project.ruby?(_1) }
+      as_written = {} #: Hash[String, String]
       raising, told = raising_on_nil(project, facts, declared, all.map(&:checked) + checked)
       (told & checked).each { |path| noted[path] ||= [project.source(path), project.source(path)] }
       paths = all.map(&:checked).sort + noted.keys.sort
-      usual = project.call_files(paths)
-      project.exact_joins(true)
-      exact = project.call_files(paths)
-      files = usual.each_with_index.map { |file, i| RenameCalls.without_nil(RenameCalls.agreed(file, exact.fetch(i)), raising) }
+      past_nil = raising.empty? ? [] : calls_for_renames(project, paths) #: Array[Hash[String, untyped]]
+      project.signing(as_written)
+      files = calls_for_renames(project, paths)
+      files = files.each_with_index.map { |file, i| RenameCalls.past_nil(file, past_nil.fetch(i), raising) } unless past_nil.empty?
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
       files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
       files.sort_by! { _1.fetch("path") }
@@ -1896,6 +1897,19 @@ module Sigfactory
       File.write(File.join(folder, Workspace::CALLS), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
       @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"
       0
+    end
+
+    # The calls of the files that a rename tool may take, as the two ways to
+    # join types agree on them.
+    # @rbs project: Project | ScarpProject
+    # @rbs paths: Array[String]
+    #: (Project | ScarpProject, Array[String]) -> Array[Hash[String, untyped]]
+    def calls_for_renames(project, paths)
+      project.exact_joins(false)
+      usual = project.call_files(paths)
+      project.exact_joins(true)
+      exact = project.call_files(paths)
+      usual.each_with_index.map { |file, i| RenameCalls.agreed(file, exact.fetch(i)) }
     end
 
     # Has the checker read that each call that raises on nil gives nothing

@@ -570,6 +570,13 @@ module Sigfactory
     # : (String, compiled: bool, ?frozen: bool) -> Integer
     def templates: (String, compiled: bool, ?frozen: bool) -> Integer
 
+    # The calls of the files that a rename tool may take, as the two ways to
+    # join types agree on them.
+    # @rbs project: Project | ScarpProject
+    # @rbs paths: Array[String]
+    # : (Project | ScarpProject, Array[String]) -> Array[Hash[String, untyped]]
+    def calls_for_renames: (Project | ScarpProject, Array[String]) -> Array[Hash[String, untyped]]
+
     # Has the checker read that each call that raises on nil gives nothing
     # there, so a call on `Order | nil` has the type it has for the order. A
     # check has to report such a call, and a rename tool has to follow it.
