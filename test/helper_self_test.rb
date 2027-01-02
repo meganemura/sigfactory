@@ -296,6 +296,36 @@ class HelperSelfTest < Minitest::Test
     assert_equal ["total_line"], found.("class Late\n  def total_line(cents) = cents\nend\n")
     assert_empty found.("class Late\n  def total_line(cents) = cents\nend\n", ran: Set["lib/late.rb"])
 
+    # What a file of the boot holds outside the statements of its classes may
+    # run later, or ran on an object that the facts do not list.
+    booted = ->(text) { found.(text, ran: Set["lib/late.rb"]) }
+    loud = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Loud", self_type: nil)
+    quiet = shop
+    shop = shop.with(namespaces: shop.namespaces + [loud])
+    ["class Late\n  include MoneyHelper\n  include Loud\nend\n", "class Late\n  private def total_line(cents) = cents\nend\n", "class Late\n  def size = MoneyHelper.amount(1)\nend\n", "module MoneyHelper\n  def other = MoneyHelper.name\nend\n"].each { assert_empty booted.(_1), _1 }
+    ["view_context.extend(Loud)", "ActionView::Base.prepend(Loud)", "MoneyHelper.prepend(Loud)", "MoneyHelper.include(Loud)", "view.singleton_class.send(:include, Loud)", "view.define_singleton_method(:total_line) { 1 }", "def view.total_line(cents) = cents"].each do |line|
+      assert_includes booted.("class Late\n  def grow(view)\n    #{line}\n  end\nend\n"), "total_line", line
+    end
+    shop = quiet
+    {
+      "an object that a body extends" => "class Late\n  TOOL = Receipt.new.extend(MoneyHelper)\nend\n",
+      "an object that a block extends" => "Rails.application.config.to_prepare { TOOL = Receipt.new.extend(MoneyHelper) }\n",
+      "a copy by a refinement" => "module Late\n  refine(Receipt) { import_methods MoneyHelper }\nend\n",
+      "a copy of one method" => "class Late\n  define_method(:amount, MoneyHelper.instance_method(:amount))\nend\n",
+      "another name" => "class Late\n  Money = MoneyHelper\n  include Money\nend\n",
+      "a list" => "class Late\n  [MoneyHelper].each { |one| include one }\nend\n",
+      "a name as a text" => "class Late\n  define_method(:amount, \"MoneyHelper\".constantize.instance_method(:amount))\nend\n",
+      "the module through a method" => "class Late\n  MoneyHelper.then { |one| include one }\nend\n",
+      "a module that holds it" => "module Kit\n  include MoneyHelper\nend\nclass Late\n  TOOL = Receipt.new.extend(Kit)\nend\n",
+      "another name for one that holds it" => "module Kit\n  include MoneyHelper\nend\nclass Late\n  Tools = Kit\n  include Tools\nend\n"
+    }.each do |label, text|
+      assert_includes [["*<*"], ["*<MoneyHelper"]], found.(text).grep(/\A\*</).first(1), label
+      kit = text.include?("module Kit") ? [loud.with(name: "Kit", includes: ["MoneyHelper"], defined_methods: [])] : []
+      shop = quiet.with(namespaces: quiet.namespaces + kit)
+      assert_includes [["*<*"], ["*<MoneyHelper"]], booted.(text).grep(/\A\*</).first(1), label
+      shop = quiet
+    end
+
     # A method that the class takes from the app's own code stands ahead of a view's.
     concern = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Totals", self_type: nil)
     base = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Ledger", kind: "class", self_type: nil, includes: ["Totals"], defined_methods: [])

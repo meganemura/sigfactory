@@ -48,8 +48,9 @@ module Sigfactory
     # helper, by themselves or from above.
     # @rbs helpers: Set[String]
     # @rbs spaces: Array[Facts::Namespace]
-    # : (Set[String], Array[Facts::Namespace]) -> Set[String]
-    def self.takers: (Set[String], Array[Facts::Namespace]) -> Set[String]
+    # @rbs whole: bool -- their whole names
+    # : (Set[String], Array[Facts::Namespace], ?whole: bool) -> Set[String]
+    def self.takers: (Set[String], Array[Facts::Namespace], ?whole: bool) -> Set[String]
 
     # The tests that hold no helper and that nothing which may hold one
     # inherits from. What such a test defines is on its own objects alone.
@@ -70,8 +71,59 @@ module Sigfactory
     # puts the module ahead of what the signatures give the class.
     # @rbs node: Prism::Node
     # @rbs body: bool -- whether the node is a statement of a class or module
-    # : (Prism::Node, bool) -> Array[[String, String]]
-    def self.mixers: (Prism::Node, bool) -> Array[[ String, String ]]
+    # @rbs settled: Set[Prism::Node] -- the statements whose effect the facts hold
+    # : (Prism::Node, bool, ?Set[Prism::Node]) -> Array[[String, String]]
+    def self.mixers: (Prism::Node, bool, ?Set[Prism::Node]) -> Array[[ String, String ]]
+
+    # The statements of the classes and modules of a file, which the boot ran
+    # once as they stand there, with a def that one of them hands to a macro,
+    # as `private def` does. A statement at the top of the file, in a block, or
+    # in a def is none.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.statements: (Prism::Node) -> Set[Prism::Node]
+
+    # A call on self, as `private helper_method def label`, with the calls and
+    # the def that it is handed first.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.with_handed: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the facts hold what the definition did, or it is one of a class
+    # or module of the booted app that no helper reaches.
+    # @rbs each: Redefined::Definition
+    # @rbs offsets: Set[Integer]? -- the statements of its file, for one that the boot ran
+    # @rbs booted: Set[String] -- the classes and modules of the app that hold no helper
+    # : (Redefined::Definition, Set[Integer]?, Set[String]) -> bool
+    def self.settled_definition?: (Redefined::Definition, Set[Integer]?, Set[String]) -> bool
+
+    # The last name of each helper, and of each module that holds one, with the
+    # last names of the helpers it gives to what takes it.
+    # @rbs helpers: Set[String]
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs spaces: Array[Facts::Namespace]
+    # : (Set[String], Array[Outline::Namespace], Array[Facts::Namespace]) -> Hash[String, Set[String]]
+    def self.kits: (Set[String], Array[Outline::Namespace], Array[Facts::Namespace]) -> Hash[String, Set[String]]
+
+    # The calls that only ask a module, or that say what a test is about.
+    ASKS: Array[Symbol]
+
+    TAKES: Array[Symbol]
+
+    # The modules of the names that the code has in hand, as a value that it
+    # may give another name, copy the methods of, or mix into an object. What
+    # a body takes, what opens the module, and a call of a method of its own
+    # are no such places. A string that spells the whole name is one.
+    # @rbs node: Prism::Node
+    # @rbs names: Set[String]
+    # : (Prism::Node, Set[String]) -> Array[String]
+    def self.mentioned: (Prism::Node, Set[String]) -> Array[String]
+
+    # Whether a call on a module may give its methods, or the module, away: any
+    # of Ruby's own on Module that is not on the list of those that only ask.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.copies?: (Prism::CallNode) -> bool
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
