@@ -29,11 +29,12 @@ module Sigfactory
     # @rbs rebound: Set[String] -- the modules whose methods code binds to another object
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs ran: Set[String] -- the files that the boot ran
-    #: (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
-    def self.found(facts, texts, mixed:, rebound:, definitions:, ran:)
+    # @rbs helped: String? -- where code may give the views another module after the boot, as `self.class.helper(Loud)` does (ViewWrites)
+    #: (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String], ?helped: String?) -> Array[String]
+    def self.found(facts, texts, mixed:, rebound:, definitions:, ran:, helped: nil)
       held = facts.views.flat_map(&:helpers).to_set
       return [] if held.empty?
-      return ["#{ANY}<#{ANY}"] unless mixed
+      return ["#{ANY}<#{ANY}"] if mixed.nil? || helped
 
       lasts = held.to_set { last(_1) }
       taken = mixed.filter_map { |host, name| "#{host || ANY}<#{name}" if lasts.include?(name) }

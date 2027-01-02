@@ -282,8 +282,14 @@ class HelperSelfTest < Minitest::Test
       definitions = Sigfactory::Redefined.definitions(texts)
       boot = Sigfactory::ClosedWorld.boot(texts, [], definitions)
       mixed = Sigfactory::ClosedWorld.mixins_later(texts, ran:, held: Set.new, boot:)
-      Sigfactory::ViewHolders.found(shop, texts, mixed:, rebound: Sigfactory::ClosedWorld.rebound(texts), definitions:, ran:)
+      Sigfactory::ViewHolders.found(shop, texts, mixed:, rebound: Sigfactory::ClosedWorld.rebound(texts), definitions:, ran:, helped: Sigfactory::ViewWrites.place(texts, ran:, hosted: Set.new))
     end
+    ["self.class.helper(Loud)", "ApplicationController.helper(Loud)", "ApplicationController.helper(:loud)", "self.class.helper_method(:total_line)"].each do |line|
+      text = "class Late < ApplicationController\n  def grow = #{line}\nend\n"
+      assert_equal ["*<*"], found.(text), line
+      assert_equal ["*<*"], found.(text, ran: Set["lib/late.rb"]), line
+    end
+    assert_empty found.("class Late < ApplicationController\n  helper Loud\nend\n", ran: Set["lib/late.rb"])
     assert_empty found.("class Late\n  def price = 1\n  include Comparable\nend\n")
     assert_equal ["::Late<MoneyHelper"], found.("class Late\n  include MoneyHelper\nend\n")
     assert_includes found.("class Late\n  prepend MoneyHelper\nend\n"), "*<MoneyHelper"

@@ -30,8 +30,9 @@ module Sigfactory
     # @rbs rebound: Set[String] -- the modules whose methods code binds to another object
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs ran: Set[String] -- the files that the boot ran
-    # : (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
-    def self.found: (Facts, Hash[String, String], mixed: Array[[ String?, String ]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
+    # @rbs helped: String? -- where code may give the views another module after the boot, as `self.class.helper(Loud)` does (ViewWrites)
+    # : (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String], ?helped: String?) -> Array[String]
+    def self.found: (Facts, Hash[String, String], mixed: Array[[ String?, String ]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String], ?helped: String?) -> Array[String]
 
     # The classes and modules whose objects may have a helper: what takes one
     # in its body or by a call, a test of Action View, which Rails gives the

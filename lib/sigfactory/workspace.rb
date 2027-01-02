@@ -2037,7 +2037,7 @@ module Sigfactory
       rebound = ClosedWorld.rebound(whole)
       later = mixed ? (mixed | rebound).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
       found[ClosedWorld::MIXED] = later unless later.empty?
-      holding = ViewHolders.found(facts, whole, mixed: mixins, rebound:, definitions:, ran: ran(facts))
+      holding = ViewHolders.found(facts, whole, mixed: mixins, rebound:, definitions:, ran: ran(facts), helped: helped_later(whole, facts))
       found[ViewHolders::KEY] = holding.join(" ") unless holding.empty?
       grouping = GroupedScopes.found(texts, facts.models, found) if counted
       found[GroupedScopes::KEY] = grouping if grouping
