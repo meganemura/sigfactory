@@ -6608,16 +6608,18 @@ def self.check_scripts = @check_scripts
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
-    # string, which a template renders as a partial. With streams, also
-    # the name of a `partial:` option of a stream action (STREAM_ACTIONS)
+    # string, which a template renders as a partial, and the name of a
+    # `layout:` option there beside a `partial:` or a block. With streams,
+    # also the name of a `partial:` option of a stream action (STREAM_ACTIONS)
     # called on `turbo_stream`, whose first argument is a target and no
     # partial.
     # @rbs node: untyped
     # @rbs bare: bool
     # @rbs streams: bool
+    # @rbs block: bool
     # @rbs found: Array[String]
-    #: (untyped, bare: bool, ?streams: bool, ?found: Array[String]) -> Array[String]
-    def self.partial_names(node, bare:, streams: false, found: [])
+    #: (untyped, bare: bool, ?streams: bool, ?block: bool, ?found: Array[String]) -> Array[String]
+    def self.partial_names(node, bare:, streams: false, block: false, found: [])
       return found unless node.is_a?(Array)
 
       # An action given a block renders the block's content: some versions
@@ -6654,16 +6656,26 @@ def self.check_scripts = @check_scripts
             next unless item.is_a?(Array) && %i[bare_assoc_hash hash].include?(item[0])
 
             pairs = item[0] == :hash ? item[1]&.[](1) : item[1]
-            entries = pairs.is_a?(Array) ? pairs : [] #: Array[untyped]
+            rows = pairs.is_a?(Array) ? pairs : [] #: Array[untyped]
+            entries = rows.select { _1.is_a?(Array) && _1[0] == :assoc_new }
+            given = block || (args[0] == :args_add_block && args[2])
+            framed = bare && !stream && positional.zero? && (given || entries.any? { option_name(_1[1]) == "partial" })
             entries.each do |pair|
-              next unless pair.is_a?(Array) && pair[0] == :assoc_new && option_name(pair[1]) == "partial"
+
+              # A template takes `layout:` for a partial around its block or around
+              # the `partial:`. Beside a page (`template:`) and in a controller it
+              # is a layout, which has no underscore, and after a name it is a
+              # local.
+              option = option_name(pair[1])
+              next unless option == "partial" || (option == "layout" && framed)
 
               (value = string_literal(pair[2])) && found << value
             end
           end
         end
       end
-      node.each { partial_names(_1, bare:, streams:, found:) }
+      held = node[0] == :method_add_block
+      node.each_with_index { |child, at| partial_names(child, bare:, streams:, block: held && at == 1, found:) }
       found
     end
 
