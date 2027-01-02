@@ -66,7 +66,12 @@ module Sigfactory
     # passes it another object.
     HANDED = %w[object as collection].to_set.freeze #: Set[String]
 
+    # A name that starts with an underscore, as the file of a partial does.
+    OWN_FILE = /(?<![\w@$])_[[:alnum:]]|\\[ux0-7]/ #: Regexp
+
     # @rbs @models: Set[String]
+    # @rbs @every_text: Hash[String, String] -- the texts that the checker does not read among them
+    # @rbs @own_files: Hash[String, String]?
     # @rbs @renders: Hash[String, Hash[Integer, [Prism::CallNode, Hash[String, Prism::Node], String?]]]
     # @rbs @texts: Hash[String, String]
     # @rbs @away: PartialPlaces
@@ -94,6 +99,7 @@ module Sigfactory
       @hidden = replaced ? "#{replaced} may change what a render passes" : PartialLocals.hidden(texts.merge(away))
       @unread = away.keys.to_set
       @away = PartialPlaces.new(away) { true }
+      @every_text = texts.merge(away)
     end
 
     # Each local of the templates with its type. The calls are the ones the
@@ -260,6 +266,30 @@ module Sigfactory
 
     private
 
+    # The places that spell the name of a partial with its underscore, by the
+    # bare name. No view renders a partial so, but a controller finds the file
+    # by that name as it finds a page: `render "orders/_row", locals: { order: 1 }`.
+    #: () -> Hash[String, String]
+    def own_files
+      @own_files ||= begin
+        found = {} #: Hash[String, String]
+        @every_text.sort.each do |path, text|
+          next unless text.scrub.match?(OWN_FILE)
+
+          Templates.nodes(Trees.parse(text).value).each do |node|
+            # An action of that name renders it with no name written.
+            spelled = case node
+                      when Prism::StringNode, Prism::SymbolNode then node.unescaped.scrub
+                      when Prism::DefNode then node.name.to_s
+                      end
+            last = spelled&.split("/")&.last or next
+            found[PartialPlaces.name(last)] ||= "#{path}:#{node.location.start_line}" if last.start_with?("_")
+          end
+        end
+        found
+      end
+    end
+
     # @rbs template: Facts::Template
     # @rbs name: String
     # @rbs places: Array[PartialPlaces::Place]
@@ -269,6 +299,9 @@ module Sigfactory
       left = "so sigfactory leaves it untyped"
       return [nil, "Action View counts it itself, #{left}"] if name.match?(COUNTED)
       return [nil, "#{@hidden}, #{left}"] if @hidden
+      if (spelled = own_files[PartialPlaces.name(template.path)])
+        return [nil, "#{spelled} spells the file of the partial, which a controller may render as a page, #{left}"]
+      end
       return [nil, "a library renders the partial with objects of its own, #{left}"] if template.path.match?(LIBRARIES)
       return [nil, "a record may have a partial of another name than its class's, #{left}"] if !@by_class && name == PartialPlaces.name(template.path)
 
@@ -331,7 +364,9 @@ module Sigfactory
       if each.first == name
         found = typed(place.path, call, each.last, calls)
         types = found.map { |type| element_type(type, each.last) }
-      elsif options.key?("locals") && (form != "value" || bang)
+      # A controller takes the locals beside a path in a value, and a view
+      # passes them on as one local.
+      elsif options.key?("locals") && (form != "value" || bang || PartialPlaces.literal(given).nil?)
         return [[], "#{at} passes its locals in a hash"]
       elsif options.key?(name) && (form == "value" || bang)
         types = typed(place.path, call, name, calls)

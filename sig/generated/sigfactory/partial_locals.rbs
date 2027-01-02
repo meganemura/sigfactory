@@ -67,6 +67,9 @@ module Sigfactory
     # passes it another object.
     HANDED: Set[String]
 
+    # A name that starts with an underscore, as the file of a partial does.
+    OWN_FILE: Regexp
+
     # why no render shows all it passes
     @hidden: String?
 
@@ -84,6 +87,11 @@ module Sigfactory
     @texts: Hash[String, String]
 
     @renders: Hash[String, Hash[Integer, [ Prism::CallNode, Hash[String, Prism::Node], String? ]]]
+
+    @own_files: Hash[String, String]?
+
+    # the texts that the checker does not read among them
+    @every_text: Hash[String, String]
 
     @models: Set[String]
 
@@ -158,6 +166,12 @@ module Sigfactory
     def self.partial_of: (Prism::Node) -> String?
 
     private
+
+    # The places that spell the name of a partial with its underscore, by the
+    # bare name. No view renders a partial so, but a controller finds the file
+    # by that name as it finds a page: `render "orders/_row", locals: { order: 1 }`.
+    # : () -> Hash[String, String]
+    def own_files: () -> Hash[String, String]
 
     # @rbs template: Facts::Template
     # @rbs name: String

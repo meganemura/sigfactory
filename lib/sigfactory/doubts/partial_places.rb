@@ -105,7 +105,12 @@ module Sigfactory
       # Beside a page, `layout:` names a layout and no partial.
       partial = pairs.key?("partial") || !call.block.nil?
       pairs.each { |key, value| values += [value] if NAMES.include?(key) && (key == "partial" || (renders && (partial || !literal(value).nil?))) }
-      if renders && others.empty? && !pairs.key?("partial")
+      if renders && others.any?
+        # Rails takes these ahead of the name in front, and a view would pass
+        # them as locals.
+        ahead = pairs.key?("locals") ? %w[template layout] : %w[template]
+        return if pairs.slice(*ahead).each_value.any? { literal(_1).nil? }
+      elsif renders && !pairs.key?("partial")
         inline = pairs["inline"]
         return if inline && literal(inline)&.match?(INSIDE) != false
 
