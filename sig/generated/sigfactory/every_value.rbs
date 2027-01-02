@@ -227,6 +227,13 @@ module Sigfactory
     # : (String) -> bool
     def image?: (String) -> bool
 
+    # image? for one text that names the library, whatever else may hand an
+    # image on.
+    # @rbs text: String
+    # @rbs nodes: Array[Prism::Node] -- every node of the text
+    # : (String, ?Array[Prism::Node]) -> bool
+    def self.holds_image?: (String, ?Array[Prism::Node]) -> bool
+
     # A text without the parts that hand no object on: the comments, what a
     # require or a line of the Gemfile loads, the title of a test, and a
     # class that gets a module of the app's which does not speak of self,

@@ -197,6 +197,16 @@ module Sigfactory
     # take (BlockTypes), and answers the methods whose result their argument
     # decides (ArgumentAnswers), made last. library holds the methods of
     # libraries that no signature types and whose own bodies do (Reading).
+    # The type that the rounds held for a method or an instance variable whose
+    # type the signatures leave untyped, since a check would report its nil.
+    # Only a rename tool reads it (CurrentAttributes.signed).
+    Held = Data.define(
+      :owner, #: String
+      :name, #: String -- with the @ for a variable
+      :singleton, #: bool
+      :type #: String
+    )
+
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
@@ -206,7 +216,8 @@ module Sigfactory
       :answers, #: Array[ArgumentAnswers::Row]
       :library, #: Array[Decision]
       :read, #: Array[[String, String, bool]] -- the places whose type a body gave (Reading): owner, name, and whether it is the class's own
-      :untyped_answers #: Hash[String, String] -- method names whose answer holds for every value (EveryValue)
+      :untyped_answers, #: Hash[String, String] -- method names whose answer holds for every value (EveryValue)
+      :current #: Array[Held] -- what the rounds alone say of a value read straight from a CurrentAttributes attribute
     )
 
     class Decisions
@@ -219,11 +230,12 @@ module Sigfactory
       # @rbs library: Array[Decision]
       # @rbs read: Array[[String, String, bool]]
       # @rbs untyped_answers: Hash[String, String]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]], ?untyped_answers: Hash[String, String]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: [], read: [], untyped_answers: {}) = super
+      # @rbs current: Array[Held]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]], ?untyped_answers: Hash[String, String], ?current: Array[Held]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: [], read: [], untyped_answers: {}, current: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: [], untyped_answers: {}) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: [], untyped_answers: {}, current: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

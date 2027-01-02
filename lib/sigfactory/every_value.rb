@@ -438,9 +438,16 @@ module Sigfactory
     def image?(path)
       text = @texts.fetch(path)
       return true if text.match?(PIPELINES) && code(path).match?(PIPELINES)
-      return false unless text.include?("Vips")
 
-      nodes = tree(path)
+      text.include?("Vips") && EveryValue.holds_image?(text, tree(path))
+    end
+
+    # image? for one text that names the library, whatever else may hand an
+    # image on.
+    # @rbs text: String
+    # @rbs nodes: Array[Prism::Node] -- every node of the text
+    #: (String, ?Array[Prism::Node]) -> bool
+    def self.holds_image?(text, nodes = EveryValue.nodes(Trees.of(text).value))
       objects = KeptObjects.new(nodes, asked: NAMES, plain: PLAIN, joins: JOINS, made: "Vips::Image")
       nodes.any? do |node|
         next true if (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && node.unescaped.match?(/\A(?:::)?Vips(?:::\w+)*\z/)

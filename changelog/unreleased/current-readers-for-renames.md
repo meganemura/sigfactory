@@ -1,0 +1,1 @@
+- `sigfactory templates` and `sigfactory checked` say in `calls.json` which methods a call on the value of a `CurrentAttributes` reader reaches, as `Current.user.name`, so a rename tool no longer refuses such a rename. The written signatures still leave the reader `untyped`, and `sigfactory check` reports what it did.

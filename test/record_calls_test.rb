@@ -23,6 +23,8 @@ class RecordCallsTest < Minitest::Test
 
   def test_two_calls_of_a_name_at_one_place_both_have_to_stand_on_it
     assert_equal({ "a.rb" => [[2, 0]] }, found("one.commentable.close.close\none.commentable.close\n", typed(1, 0, 15), typed(2, 0, 15)).fetch("close"))
+    ["close ||= 3", "close += 3", "close &&= 3"].each { |write| assert_empty found("one.commentable.close.#{write}\n", typed(1, 0, 15)).fetch("close", {}), write }
+    assert_empty found("one.commentable[1][2] ||= 3\n", typed(1, 0, 15))
   end
 
   def test_a_reader_on_a_value_that_may_be_nil_counts_by_what_it_reaches_past_the_nil
@@ -30,6 +32,15 @@ class RecordCallsTest < Minitest::Test
 
     assert_empty found("one.commentable.title\n", call)
     refute_empty found("one.commentable.title\n", call.merge("past_nil" => { "kind" => "typed", "method_decls" => [READER] }))
+  end
+
+  def test_a_delegate_line_of_the_model_calls_the_names_it_hands_on
+    handed = ->(text) { Sigfactory::RecordCalls.handed({ "a.rb" => text }, Set[READER, "::Desk::Comment#commentable"]) }
+    assert_equal({ "title" => { "a.rb" => [[2, 11]] }, "price" => { "a.rb" => [[2, 19]] } }, handed.("class Comment < Base\n  delegate :title, :price, to: :commentable, allow_nil: true\nend\n"))
+    assert_equal({ "title" => { "a.rb" => [[3, 9]] } }, handed.("module Desk\nclass Comment\ndelegate :title, to: :commentable\nend\nend\n"))
+    ["class Comment\n  delegate :title, to: :box\nend", "class Comment\n  delegate :title, to: :commentable, prefix: true\nend", "class Comment\n  delegate :title, to: \"commentable.box\"\nend", "class Box\n  delegate :title, to: :commentable\nend",
+     "class Comment\n  box.delegate :title, to: :commentable\nend", "class Comment\n  box { delegate :title, to: :commentable }\nend", "class Comment\n  delegate :title, to: :commentable, **given\nend", "class Comment\n  delegate :title\nend",
+     "class Comment\n  class Box\n    delegate :title, to: :commentable\n  end\nend", "class Comment\n  class << self\n    delegate :title, to: :commentable\n  end\nend"].each { |text| assert_empty handed.(text), text }
   end
 
   def test_a_text_that_may_put_another_object_into_an_association_takes_the_list_away
@@ -82,6 +93,12 @@ class RecordCallsTest < Minitest::Test
     assert_equal [["::ActiveRecord::Base"], Sigfactory::RecordCalls::PREMISE], row.values_at("classes", "assumes")
     assert_equal({ "title" => { "app/models/comment_list.rb" => [[2, 28]] }, "close" => { "app/models/comment_list.rb" => [[3, 24]] } },
                  row.fetch("calls").transform_values { _1.slice("app/models/comment_list.rb") }.reject { _2.empty? })
+  end
+
+  def test_the_templates_command_lists_a_delegate_line
+    comment = ->(line) { "class Comment < ApplicationRecord\n  belongs_to :commentable, polymorphic: true\n  #{line}\nend\n" }
+    row = listed("app/models/comment.rb" => comment.("delegate :title, to: :commentable")).fetch("within").fetch(0)
+    assert_equal [[3, 11]], row.fetch("calls").fetch("title").fetch("app/models/comment.rb")
   end
 
   def test_a_class_that_is_no_model_but_passes_for_one_takes_the_list_away

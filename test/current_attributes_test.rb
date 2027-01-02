@@ -153,4 +153,24 @@ class CurrentAttributesTest < Minitest::Test
     ["class Object\n  def fill\n    self.attributes = {}\n  end\nend", "class Shelf\n  def fill\n    one.instance_eval { self.attributes = {} }\n  end\nend", "class Shelf\n  def (it).fill\n    self.attributes = {}\n  end\nend",
      "class Shelf\n  one.class_eval do\n    def fill = attributes[:a] = 1\n  end\nend"].each { |text| assert_empty read.(text), text }
   end
+
+  def test_the_signature_a_rename_tool_reads
+    text = <<~RBS
+      class ::Current < ::ActiveSupport::CurrentAttributes
+        @seen: untyped
+        def shopper: () ?{ (?) -> untyped } -> untyped
+        def label: () -> untyped
+                 | (untyped) -> untyped
+        %a{forwards_to: ::Current#shopper} def self.shopper: () ?{ (?) -> untyped } -> untyped
+      end
+      class ::Desk
+        def shopper: () -> untyped
+      end
+    RBS
+    row = ->(name, singleton) { Sigfactory::Results::Held.new(owner: "::Current", name:, singleton:, type: "(::Customer | nil)") }
+    wanted = text.sub("@seen: untyped", "@seen: (::Customer | nil)").sub("def shopper: () ?{ (?) -> untyped } -> untyped", "def shopper: () ?{ (?) -> untyped } -> (::Customer | nil)")
+      .sub("def self.shopper: () ?{ (?) -> untyped } -> untyped", "def self.shopper: () ?{ (?) -> untyped } -> (::Customer | nil)")
+    assert_equal wanted, C.signed(text, [row.("shopper", false), row.("shopper", true), row.("@seen", false), row.("label", false)])
+    assert_nil C.signed(text, [row.("other", false)])
+  end
 end

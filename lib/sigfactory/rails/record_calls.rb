@@ -3,6 +3,8 @@
 
 require "prism"
 require_relative "../closed_world"
+require_relative "../every_value"
+require_relative "../names/held_builders"
 require_relative "../redefined"
 require_relative "../stand_ins"
 require_relative "../trees"
@@ -79,8 +81,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs names: Set[String] -- the associations
     # @rbs posers: Array[String] -- the classes of the booted app whose objects may pass for a record (Reflect.posers)
-    #: (Hash[String, String], Set[String], Array[String]) -> String?
-    def self.held_open(texts, names, posers)
+    # @rbs pages: Set[String] -- the paths of the templates
+    #: (Hash[String, String], Set[String], Array[String], ?Set[String]) -> String?
+    def self.held_open(texts, names, posers, pages = texts.keys.to_set)
       found = texts.find do |_, text|
         plain = text.scrub
         next true if plain.match?(ASKED) || plain.match?(CLASS_DEF) || plain.match?(STRUCT)
@@ -90,20 +93,45 @@ module Sigfactory
         # not compile may hold any of it.
         parsed.success? ? opens?(parsed.value, names) : (MISSING + %w[.target BasicObject]).any? { plain.include?(_1) }
       end&.first
-      found || Redefined.definitions(texts).find { |each| !each.names.nil? && ClosedWorld.gives?(each, "class") }&.path || posing(texts, posers)
+      found || Redefined.definitions(texts).find { |each| !each.names.nil? && ClosedWorld.gives?(each, "class") }&.path || posing(texts, posers, pages)
     end
+
+    # The library classes of posers that a text names without keeping an
+    # object of one: the builder that Jbuilder's handler writes into each
+    # template, and an image that a test makes and only measures.
+    BUILDERS = /\AJbuilder(?:Template)?\z/ #: Regexp
+    IMAGE = "Vips::Image" #: String
 
     # The first text that names a class whose objects may pass for a record.
     # BasicObject is one of them, so a class below it is seen where a text
     # opens it.
     # @rbs texts: Hash[String, String]
     # @rbs posers: Array[String]
-    #: (Hash[String, String], Array[String]) -> String?
-    def self.posing(texts, posers)
-      return unless StandIns.named?(texts, posers)
-
-      texts.keys.find { |path| StandIns.named?(texts.slice(path), posers) } || texts.keys.first
+    # @rbs pages: Set[String]
+    #: (Hash[String, String], Array[String], Set[String]) -> String?
+    def self.posing(texts, posers, pages)
+      builders, rest = posers.partition { _1.match?(BUILDERS) }
+      images, rest = rest.partition { _1 == IMAGE }
+      unless builders.empty?
+        # A page that takes the builder from another one names no class.
+        handing = texts.find { |path, text| pages.include?(path) ? HeldBuilders.held?(text, page: true) : HeldBuilders.reaches?(text) }
+        return handing.first if handing
+      end
+      named(texts, rest) ||
+        named(texts.reject { |_, text| text.include?("Jbuilder") && !HeldBuilders.held?(text, page: true) }, builders) ||
+        named(texts.reject { |_, text| text.include?("Vips") && Trees.parse(text).success? && !EveryValue.holds_image?(text) }, images)
     end
+
+    # The first text that names one of the classes.
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Array[String]
+    #: (Hash[String, String], Array[String]) -> String?
+    def self.named(texts, classes)
+      return if classes.empty? || !StandIns.named?(texts, classes)
+
+      texts.keys.find { |path| StandIns.named?(texts.slice(path), classes) } || texts.keys.first
+    end
+    private_class_method :named
     private_class_method :posing
 
     # Whether some code writes what an association holds, gives a class
@@ -215,16 +243,79 @@ module Sigfactory
         nodes = [Trees.parse(texts.fetch(path)).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
-          next unless node.is_a?(Prism::CallNode)
+          # `one.title.title ||= 3` calls `title` on the value of `title` too,
+          # at the same place, and not by a call node.
+          case node
+          when Prism::CallNode, Prism::CallTargetNode then called = [node.name]
+          when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then called = [node.read_name, node.write_name]
+          when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode then called = %i[[] []=]
+          else next
+          end
 
           at = [node.location.start_line, node.location.start_character_column] #: [Integer, Integer]
           receiver = node.receiver&.location
-          places[[node.name.to_s, at]] << (!receiver.nil? && reads.key?([receiver.start_line, receiver.start_character_column, receiver.end_line, receiver.end_character_column]))
+          stands = node.is_a?(Prism::CallNode) && !receiver.nil? && reads.key?([receiver.start_line, receiver.start_character_column, receiver.end_line, receiver.end_character_column])
+          called.each { places[[_1.to_s, at]] << stands }
         end
         places.select { |_, stands| stands.all? }.each_key { |name, at| ((listed[name] ||= {})[path] ||= []) << at }
       end
       listed.sort.to_h.transform_values { |paths| paths.sort.to_h.transform_values(&:sort) }
     end
+
+    # The options of a `delegate` line that leave the name of the call and what
+    # it stands on as they are written.
+    PLAIN = %w[to allow_nil private].freeze #: Array[String]
+
+    # The names that a `delegate` line of a model hands on to one of its
+    # readers, as `delegate :title, to: :commentable` calls `title` on what
+    # the reader gives. Each is a symbol, by its name and its own place. Only
+    # a line in the very body of the class counts, since a block there may run
+    # on another class, and none does where a text gives a class a `delegate`
+    # of its own.
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Set[String]
+    #: (Hash[String, String], Set[String]) -> Hash[String, Hash[String, Array[[Integer, Integer]]]]
+    def self.handed(texts, readers)
+      listed = {} #: Hash[String, Hash[String, Array[[Integer, Integer]]]]
+      texts.sort.each do |path, text|
+        next unless text.include?("delegate")
+
+        bodies = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node?, String]]
+        bodies.each do |body, owner|
+          body = body.statements if body.is_a?(Prism::ProgramNode)
+          next unless body.is_a?(Prism::StatementsNode)
+
+          body.body.each do |line|
+            case line
+            when Prism::ClassNode, Prism::ModuleNode
+              name = line.constant_path.slice
+              bodies << [line.body, name.start_with?("::") ? name : "#{owner}::#{name}"]
+            when Prism::CallNode
+              handed_names(line, owner, readers).each { |one| ((listed[one.unescaped] ||= {})[path] ||= []) << [one.location.start_line, one.location.start_character_column] }
+            end
+          end
+        end
+      end
+      listed
+    end
+
+    # @rbs line: Prism::CallNode
+    # @rbs owner: String
+    # @rbs readers: Set[String]
+    #: (Prism::CallNode, String, Set[String]) -> Array[Prism::SymbolNode]
+    def self.handed_names(line, owner, readers)
+      return [] unless line.name == :delegate && line.receiver.nil? && line.block.nil?
+
+      *names, options = line.arguments&.arguments || []
+      return [] unless options.is_a?(Prism::KeywordHashNode)
+
+      given = options.elements.to_h { |pair| pair.is_a?(Prism::AssocNode) ? [Outline.spelled(pair.key), pair.value] : [nil, pair] } #: Hash[String?, Prism::Node]
+      to = given["to"]
+      return [] unless (given.keys - PLAIN).empty? && to.is_a?(Prism::SymbolNode) && readers.include?("#{owner}##{to.unescaped}")
+
+      names.filter_map { |name| name if name.is_a?(Prism::SymbolNode) }
+    end
+    private_class_method :handed_names
 
     # Whether the call reaches nothing but the readers. A call on a value that
     # may be nil is followed past the nil, where the call raises or is not made.

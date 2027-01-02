@@ -122,6 +122,27 @@ module Sigfactory
       :handing #: Set[String]
     )
 
+    # A signature file with the types of the rows in place of `untyped`, or
+    # nil where it names none of them. A member of several lines says more
+    # than one thing and stays.
+    # @rbs text: String
+    # @rbs rows: Array[Results::Held]
+    #: (String, Array[Results::Held]) -> String?
+    def self.signed(text, rows)
+      types = rows.to_h { [[_1.owner.delete_prefix("::"), _1.singleton ? "self.#{_1.name}" : _1.name], _1.type] }
+      owner = nil #: String?
+      lines = text.lines
+      read = lines.each_with_index.map do |line, i|
+        owner = line[/\A(?:class|module) (?:::)?([\w:]+)/, 1] || owner unless line.start_with?(" ")
+        next line if owner.nil? || lines[i + 1]&.match?(/\A\s*\|/)
+
+        name = line[/\A\s*(?:%a\{[^}]*\} )*(?:private )?def ((?:self\.)?[^\s:]+): .*-> untyped$/, 1] || line[/\A\s*(@\w+): untyped$/, 1]
+        type = types.fetch([owner, name.to_s], nil) or next line
+        line.sub(/untyped$/) { type }
+      end.join
+      read unless read == text
+    end
+
     # What the texts say of each class that names an attribute or defines a
     # writer, by the name that the class statements around it give.
     # @rbs texts: Array[String]

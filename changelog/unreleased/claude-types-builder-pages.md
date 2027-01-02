@@ -1,0 +1,1 @@
+- The list `within` of `templates.json` no longer goes away in an app that has a Jbuilder template, or a test that makes an image of Vips. Jbuilder's handler writes its own class into each template, which counted as an object that may pass for a record. It counts now only where a template hands its builder on, as in `note.subject = json`.

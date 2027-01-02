@@ -583,7 +583,8 @@ module Sigfactory
     # check has to report such a call, and a rename tool has to follow it.
     # Gives those names, and the paths with such a call. What is read behind
     # one may be another, so it asks again until nothing is new. Where that
-    # takes too long, the checker reads the files as a check does.
+    # takes too long, the checker reads the files as a check does. It also
+    # has the checker read what the rounds held for `Current.user`.
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
     # @rbs declared: Declarations

@@ -1929,7 +1929,8 @@ module Sigfactory
     # check has to report such a call, and a rename tool has to follow it.
     # Gives those names, and the paths with such a call. What is read behind
     # one may be another, so it asks again until nothing is new. Where that
-    # takes too long, the checker reads the files as a check does.
+    # takes too long, the checker reads the files as a check does. It also
+    # has the checker read what the rounds held for `Current.user`.
     # @rbs project: Project | ScarpProject
     # @rbs facts: Facts
     # @rbs declared: Declarations
@@ -1940,7 +1941,9 @@ module Sigfactory
       told = Set.new #: Set[String]
       home = Dir.glob("#{Workspace::SIGNATURES}/*.rbs", base: @workspace.root).min or return [names, []]
       raises = @workspace.nil_calls_for_renames(facts, declared, ruby_texts(project), project) or return [names, []]
-      text = File.read(File.join(@workspace.root, home), encoding: "UTF-8")
+      current = @workspace.current_signatures(project, facts)
+      project.signing(current)
+      text = current.fetch(home) { File.read(File.join(@workspace.root, home), encoding: "UTF-8") }
       # A name that a reading found on nil alone stays out, or it would come
       # back with the next one.
       taken = Set.new #: Set[String]
@@ -1953,7 +1956,7 @@ module Sigfactory
         return [names, told.to_a.sort] if kept == names
 
         names = kept
-        signed = {} #: Hash[String, String]
+        signed = current.dup
         signed[home] = "#{text}\n#{NilCalls.signature(names)}" unless names.empty?
         project.signing(signed)
       end

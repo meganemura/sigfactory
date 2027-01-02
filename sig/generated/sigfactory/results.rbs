@@ -276,6 +276,26 @@ module Sigfactory
     # take (BlockTypes), and answers the methods whose result their argument
     # decides (ArgumentAnswers), made last. library holds the methods of
     # libraries that no signature types and whose own bodies do (Reading).
+    # The type that the rounds held for a method or an instance variable whose
+    # type the signatures leave untyped, since a check would report its nil.
+    # Only a rename tool reads it (CurrentAttributes.signed).
+    class Held < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader type(): String
+
+      def self.new: (String owner, String name, bool singleton, String type) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :type ]
+
+      def members: () -> [ :owner, :name, :singleton, :type ]
+    end
+
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -295,12 +315,14 @@ module Sigfactory
 
       attr_reader untyped_answers(): Hash[String, String]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers, Array[Decision] library, Array[[ String, String, bool ]] read, Hash[String, String] untyped_answers) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row], library: Array[Decision], read: Array[[ String, String, bool ]], untyped_answers: Hash[String, String]) -> instance
+      attr_reader current(): Array[Held]
 
-      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read, :untyped_answers ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers, Array[Decision] library, Array[[ String, String, bool ]] read, Hash[String, String] untyped_answers, Array[Held] current) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row], library: Array[Decision], read: Array[[ String, String, bool ]], untyped_answers: Hash[String, String], current: Array[Held]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read, :untyped_answers ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read, :untyped_answers, :current ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read, :untyped_answers, :current ]
     end
 
     class Decisions
@@ -313,8 +335,9 @@ module Sigfactory
       # @rbs library: Array[Decision]
       # @rbs read: Array[[String, String, bool]]
       # @rbs untyped_answers: Hash[String, String]
-      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]], ?untyped_answers: Hash[String, String]) -> void
-      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[ String, String, bool ]], ?untyped_answers: Hash[String, String]) -> void
+      # @rbs current: Array[Held]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]], ?untyped_answers: Hash[String, String], ?current: Array[Held]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[ String, String, bool ]], ?untyped_answers: Hash[String, String], ?current: Array[Held]) -> void
     end
 
     NONE: Decisions

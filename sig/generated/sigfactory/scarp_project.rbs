@@ -549,15 +549,27 @@ module Sigfactory
     # What a write of a variable is in the parser's tree.
     WRITES: Array[Symbol]
 
+    # The document leaves out a keyword whose name is no symbol written there,
+    # as in `put(key => 1)`, and says nothing of it, so the call would read as
+    # one without. It gets a splat of keywords, since the key may be any of
+    # them. Gives the calls that had one.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Set[Hash[String, untyped]]
+    def name_computed_keys: (String, Hash[String, untyped]) -> Set[Hash[String, untyped]]
+
     # Marks each value of the document that holds a call whose last arguments
     # may be nil and count as none, as `[3, 1].max(x)`: scarp weighs the
     # overloads that take the arguments as they stand, and not the ones that
     # take fewer. The mark is scarp's own, of a value whose type one overload
-    # of several gave.
+    # of several gave. A call with a keyword that the document left out
+    # (unnamed) was weighed without it, so its value stands only where every
+    # overload gives one type.
     # @rbs path: String
     # @rbs file: Hash[String, untyped]
-    # : (String, Hash[String, untyped]) -> void
-    def mark_none_passed: (String, Hash[String, untyped]) -> void
+    # @rbs unnamed: Set[Hash[String, untyped]]
+    # : (String, Hash[String, untyped], Set[Hash[String, untyped]]) -> void
+    def mark_none_passed: (String, Hash[String, untyped], Set[Hash[String, untyped]]) -> void
 
     # How many of a call's positional arguments at the end have no known type,
     # so that each may be nil.

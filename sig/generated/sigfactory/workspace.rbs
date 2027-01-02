@@ -2004,7 +2004,8 @@ module Sigfactory
     # still names a mark of the rounds written untyped: a reader of such
     # an attribute, and a value read straight from one (`@u = Current.user`).
     # A type that reached the value class through a call (`Current.user.books`)
-    # holds no mark and stays, which is the whole point of the rule.
+    # holds no mark and stays, which is the whole point of the rule. The
+    # types go beside the decisions, without the marks, for a rename tool.
     # @rbs decisions: Results::Decisions
     # : (Results::Decisions) -> Results::Decisions
     def self.clear_current: (Results::Decisions) -> Results::Decisions
@@ -2054,6 +2055,16 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # : (Facts, Declarations, Hash[String, String], Project | ScarpProject) -> NilCalls?
     def nil_calls_for_renames: (Facts, Declarations, Hash[String, String], Project | ScarpProject) -> NilCalls?
+
+    # sigfactory's signature files that say what the rounds held for a value
+    # read straight from a CurrentAttributes attribute, as `Current.user`. A
+    # check reads them untyped, since a callback may have shown what the
+    # type cannot say, that the value is there. A rename tool asks which
+    # method the call reaches, and nil reaches none.
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # : (Project | ScarpProject, Facts) -> Hash[String, String]
+    def current_signatures: (Project | ScarpProject, Facts) -> Hash[String, String]
 
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.

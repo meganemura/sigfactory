@@ -1,0 +1,1 @@
+- `sigfactory templates` also lists, among the calls on a polymorphic `belongs_to`, each name that a `delegate` line of the model hands on to the association, as in `delegate :title, to: :commentable`. A rename tool then knows that such a line calls only what the app's models answer.

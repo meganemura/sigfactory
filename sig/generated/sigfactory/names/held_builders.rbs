@@ -1,0 +1,121 @@
+# Generated from lib/sigfactory/names/held_builders.rb with RBS::Inline
+
+module Sigfactory
+  # Says whether a text may hand on the builder that Jbuilder gives each of
+  # its templates. The handler starts every compiled template with
+  # `json ||= JbuilderTemplate.new(self)`, so the class stands in each of them
+  # though no one wrote it, and a rule that looks for its name would see every
+  # app with one such page. A page that only calls its `json` keeps it from
+  # everyone: each method of Jbuilder gives the data it holds, or what the
+  # block gives.
+  #
+  # It follows the builder by its name: `json`, and the parameter of a block
+  # that a call hands the builder. It lists the uses that hand nothing on, so
+  # any other use counts.
+  #
+  # Pure: a text in, an answer out. It knows Prism and nothing of files, and
+  # of Jbuilder only what its methods yield.
+  module HeldBuilders
+    BUILDER: Symbol
+
+    TEMPLATE: Regexp
+
+    # The methods of every object, Jbuilder's own included, that run a block
+    # or a name on the builder itself.
+    RUNS: Array[Symbol]
+
+    # The calls that hand their block the elements of a list. A key does too,
+    # once it has a list beside it: `json.lines(order.lines) { |line| ... }`.
+    LISTS: Array[Symbol]
+
+    # What a page may ask of the locals it was given, by a literal name.
+    ASKS: Array[Symbol]
+
+    # The methods that run a text, or give one a frame, where the locals of the
+    # page are in sight. With a block alone, the page shows what runs.
+    FRAMES: Array[Symbol]
+
+    # The calls that take the name of a method, private ones among them.
+    SENDS: Array[Symbol]
+
+    # What a page has to spell before its builder can leave it.
+    SPELLED: Regexp
+
+    # The same in a page whose Ruby nobody has, where `method: :delete` is an
+    # option of a link.
+    UNREAD: Regexp
+
+    # Whether a text that is no template gets at the locals of one: through
+    # the binding of a block that a page gives it, or by a template that it
+    # makes itself, as `render inline: text, type: :jbuilder`.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.reaches?: (String) -> bool
+
+    # Whether the arguments are of a line that only loads the gem.
+    # @rbs given: Prism::Node?
+    # @rbs nodes: Array[[Prism::Node, Prism::Node?]] -- each node with the one above it
+    # : (Prism::Node?, Array[[Prism::Node, Prism::Node?]]) -> bool
+    def self.loads?: (Prism::Node?, Array[[ Prism::Node, Prism::Node? ]]) -> bool
+
+    # @rbs text: String
+    # @rbs page: bool -- whether it is a template, which a render from a Jbuilder template gives a `json`
+    # : (String, page: bool) -> bool
+    def self.held?: (String, page: bool) -> bool
+
+    # One text, with the names that may hold a builder in it.
+    class Reader
+      @names: Set[Symbol]
+
+      @nodes: Array[Prism::Node]
+
+      @quiet: Set[Prism::Node]
+
+      # @rbs root: Prism::Node
+      # : (Prism::Node) -> void
+      def initialize: (Prism::Node) -> void
+
+      # : () -> bool
+      def held?: () -> bool
+
+      private
+
+      # Whether the node reads a name that may hold a builder. A partial has
+      # its `json` from the render, so there the name looks like a call.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def builder?: (Prism::Node?) -> bool
+
+      # Whether a call on the builder hands it to nothing but a block's own
+      # parameter, which is then followed.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def followed?: (Prism::CallNode) -> bool
+
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def lists?: (Prism::CallNode) -> bool
+
+      # Whether the node gets at a builder by another way than its name: the
+      # class, the binding, or the locals of the page.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def opens?: (Prism::Node) -> bool
+
+      # Whether the call may run a text, or give a frame, in which the
+      # builder has its name.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def framed?: (Prism::CallNode) -> bool
+
+      # Whether the handler wrote the call: the page itself is all it takes.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def own?: (Prism::CallNode) -> bool
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def locals?: (Prism::Node) -> bool
+    end
+  end
+end
