@@ -41,6 +41,9 @@
           "closed": false,
           "makes": [
             "Zip::File"
+          ],
+          "kept_names": [
+            "block_given?"
           ]
         }
       ],

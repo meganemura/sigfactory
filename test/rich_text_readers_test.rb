@@ -27,15 +27,21 @@ class RichTextReadersTest < Minitest::Test
       File.write(schema, File.read(schema).sub(%(  add_foreign_key "line_items", "orders"\n)) { TABLE + _1 })
       letter = File.join(dir, "app/models/letter.rb")
       File.write(letter, %(class Letter < ApplicationRecord\n  self.table_name = "orders"\n  has_rich_text :words\nend\n))
+      config = File.join(dir, "config/sigfactory.rb")
+      File.write(config, "Sigfactory.infer_types = true\n", mode: "a")
+      File.write(File.join(dir, "app/models/desk.rb"), "class Desk\n  def made = Letter.first!.words.created_at\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       read = -> { File.read(Dir[File.join(dir, "sig/sigfactory/**/letter.rbs")].first) }
-      assert_includes read.(), "def words: () -> ::ActionText::RichText"
+      assert_includes read.(), "def words: () -> (::ActionText::RichText & ::ActionText::RichText::_Unsaved)"
+      # The first read builds a record with no row.
+      assert_includes File.read(Dir[File.join(dir, "sig/sigfactory/**/desk.rbs")].first), "def made: () ?{ (?) -> untyped } -> (::ActiveSupport::TimeWithZone | nil)"
+      File.write(config, "Sigfactory.infer_types = false\n", mode: "a")
 
       File.write(File.join(dir, "app/models/later.rb"), "class Later\n  def self.change = Letter.define_method(:rich_text_words) { 1 }\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
-      refute_includes read.(), "def words: () -> ::ActionText::RichText"
+      refute_includes read.(), "def words: () -> (::ActionText::RichText"
     end
   end
 end

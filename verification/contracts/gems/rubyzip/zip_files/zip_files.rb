@@ -29,7 +29,9 @@ module Contracts
     # The block's overload comes first, so that a call with a block never
     # takes the one that gives the archive.
     TYPE = "[A] #{TAKES} { (::Zip::File) -> A } -> A | #{TAKES} -> ::Zip::File"
-    gives OPEN, TYPE, by: [OPEN], makes: ["Zip::File"]
+    # Kernel#block_given? is private and Ruby's own. Another one could make
+    # a call with a block give the archive.
+    gives OPEN, TYPE, by: [OPEN], kept_names: ["block_given?"], makes: ["Zip::File"]
 
     # What each call of the conformance ended with.
     SEEN = { "made" => "archive", "read" => "archive", "missing" => "raised", "damaged" => "raised",

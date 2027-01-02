@@ -2151,14 +2151,12 @@ module Sigfactory
       # holds the app's helpers.
       booted = makers.any? && !ClosedWorld.own_delegate?(sources, definitions) ? facts.namespaces.select { _1.kind == "class" }.to_set(&:name) : Set.new #: Set[String]
       attached = makers.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
-      moved = Redefined.late_attachment(sources, ran: ran(facts), mixed:) unless attached.empty?
-      attached.each { found[_1.method_name] ||= moved } if moved
       makers.each do |member|
         # The name of a closed member is answered_ahead's to read, which
         # knows what each call that spells it does.
         # The macro that makes a reader of an attachment spells its name,
         # and so does each `permit` of it. replaced_readers asks who
-        # takes the name, and a macro that runs after the boot counts.
+        # takes the name, and which macros run after the boot.
         own = member.closed || attached.include?(member) || COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
         { **own, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(sources, name, held: booted)
@@ -2874,6 +2872,16 @@ module Sigfactory
       replaced = Normalizers.replaced(texts, definitions)
       late = late_changes(texts, facts, chains).reject { held.(_1, files) && !replaced.include?([_1.path, _1.offset]) }
       changed_models(late, facts).each { |key, place| record_late(found, key, place) }
+      attached = typed.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
+      # Any macro of Rails may put another reader in place of an attachment's.
+      unless attached.empty?
+        moved = Redefined.attachment_changes(texts).find { !held.(_1, files) }
+        changes = moved ? [] : late_changes(texts, facts, chains, attached.map(&:name).to_set).reject { held.(_1, files) } #: Array[Redefined::Definition]
+        attached.each do |member|
+          change = moved || changes.find { (_1.names.nil? || _1.names&.include?(member.name)) && (_1.owners.nil? || _1.owners&.include?(member.owner)) }
+          found[member.method_name] ||= "#{change.path}:#{change.line}" if change
+        end
+      end
       found
     end
 
@@ -3540,12 +3548,14 @@ module Sigfactory
     end
 
     # The calls that may change what a column or an association of a model
-    # gives (LateChanges), with the ones that the boot ran among them.
+    # gives (LateChanges), or one of the readers `only` names, with the ones
+    # that the boot ran among them.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs chains: Hash[String, Set[String]?]
-    #: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
-    def late_changes(texts, facts, chains)
+    # @rbs only: Set[String]?
+    #: (Hash[String, String], Facts, Hash[String, Set[String]?], ?Set[String]?) -> Array[Redefined::Definition]
+    def late_changes(texts, facts, chains, only = nil)
       return [] if facts.models.empty?
 
       parents = facts.models.to_h { [_1.name, _1.superclass.delete_prefix("::")] } #: Hash[String, String]
@@ -3565,7 +3575,7 @@ module Sigfactory
       holding = facts.models.flat_map(&:associations).group_by(&:name).transform_values do |same|
         above.filter_map { |model, line| model if same.all? { |each| !each.collection && !each.polymorphic && line.include?(each.model.to_s) } }
       end
-      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a), holding:).definitions
+      LateChanges.new(texts, names: only || Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a), holding:).definitions
     end
 
     # Whether a definition of `new` may answer in place of Ruby's own on a

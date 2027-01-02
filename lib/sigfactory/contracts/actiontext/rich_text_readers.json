@@ -44,7 +44,7 @@
           "gem": "actiontext",
           "path": "lib/action_text/attribute.rb",
           "shape": "()",
-          "type": "() -> ::%{text}",
+          "type": "() -> (::%{text} & ::%{text}::_Unsaved)",
           "defined_by": null,
           "statement": "def #{name}",
           "reads": null,

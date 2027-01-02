@@ -48,6 +48,8 @@ class AttachmentReadersTest < Minitest::Test
       schema = File.join(dir, "db/schema.rb")
       File.write(schema, File.read(schema).sub(%(  add_foreign_key "line_items", "orders"\n)) { TABLES + _1 })
       model(dir, "Parcel", "has_one_attached :label do |one|\n  one.variant :small, resize_to_limit: [10, 10]\nend\nhas_many_attached :photos\n")
+      File.write(File.join(dir, "app/models/sealed.rb"), "module Sealed\n  extend ActiveSupport::Concern\n  included do\n    has_one_attached :seal\n  end\nend\n")
+      model(dir, "Envelope", "include Sealed\n")
       model(dir, "Crate", "has_one_attached :lid\ndef lid = 1\n")
       model(dir, "Box", "has_one_attached :tape\n")
       model(dir, "GiftBox", "has_many_attached :tape\n", above: "Box")
@@ -56,12 +58,21 @@ class AttachmentReadersTest < Minitest::Test
       assert_equal 0, status, out
       read = ->(name) { File.read(Dir[File.join(dir, "sig/sigfactory/**/#{name}.rbs")].first) }
       assert_includes read.("parcel"), "def label: #{ONE}"
+      assert_includes read.("envelope"), "def seal: #{ONE}"
       assert_includes read.("parcel"), "def photos: () -> untyped"
       refute_includes read.("crate"), ONE
       refute_includes read.("box"), ONE
       _, out = run_in(dir, "check")
       refute_match(/byte_size/, out)
       assert_match(%r{app/models/desk.rb:3}, out)
+
+      later = File.join(dir, "app/models/later.rb")
+      File.write(later, "class Later\n  def self.go = Parcel.has_many :label, class_name: \"Order\", foreign_key: :customer_id\nend\n")
+      status, out = run_in(dir, "rbs")
+      assert_equal 0, status, out
+      assert_includes read.("parcel"), "def label: () -> untyped"
+      assert_includes read.("envelope"), "def seal: #{ONE}"
+      File.delete(later)
 
       model(dir, "Parcel", "has_one_attached :label\nhas_many_attached :photos\ndef forget = @active_storage_attached = { label: 1 }\n")
       status, out = run_in(dir, "rbs")
@@ -70,15 +81,10 @@ class AttachmentReadersTest < Minitest::Test
     end
   end
 
-  def test_a_late_macro_or_a_mention_of_the_kept_proxies_is_found
-    late = ->(text) { Sigfactory::Redefined.late_attachment({ "a.rb" => text }) }
-    assert_nil late.("class A\n  has_one_attached :x\nend\nmodule B\n  included do\n    has_many_attached :y\n  end\nend\n")
+  def test_only_a_macro_in_a_class_body_is_settled
+    changes = ->(text) { Sigfactory::Redefined.attachment_changes({ "a.rb" => text }).map { [_1.line, _1.settled] } }
+    assert_equal [[2, true], [6, false]], changes.("class A\n  has_one_attached :x\nend\nmodule B\n  included do\n    has_many_attached :y\n  end\nend\n")
     ["class A\n  def self.f = has_many_attached(:x)\nend", "\nA.has_many_attached :x", "\nA.send(:has_many_attached, :x)",
-     "\neval \"has_many_attached :x\"", "\n@active_storage_attached[:x] = 1"].each { assert_equal "a.rb:2", late.(_1), _1 }
-    concern = { "a.rb" => "module B\n  included do\n    has_many_attached :y\n  end\nend\n" }
-    assert_nil Sigfactory::Redefined.late_attachment(concern, ran: Set["a.rb"], mixed: Set["C"])
-    assert_equal "a.rb:3", Sigfactory::Redefined.late_attachment(concern, ran: Set.new)
-    assert_equal "a.rb:3", Sigfactory::Redefined.late_attachment(concern, mixed: Set["B"])
-    assert_equal "a.rb:3", Sigfactory::Redefined.late_attachment(concern, mixed: nil)
+     "\neval \"has_many_attached :x\"", "\n@active_storage_attached[:x] = 1", "module B\n  has_many_attached :x\nend"].each { assert_equal [[2, false]], changes.(_1), _1 }
   end
 end

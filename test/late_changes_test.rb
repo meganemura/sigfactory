@@ -19,6 +19,11 @@ class LateChangesTest < Minitest::Test
     rows.select { _1.path == "app/services/late.rb" }.map { [_1.owners, _1.names] }
   end
 
+  def test_a_signed_finder_changes_nothing
+    assert_empty found("def go(id) = Order.find_signed!(id, purpose: :total)")
+    refute_empty found("def go(id) = Order.find_other!(id, purpose: :total)")
+  end
+
   def test_delegate_reads_the_instance_of_the_declaring_class
     call = "delegate :present?, to: :@attributes"
     plain = "class ShipmentReply; #{call}; end"

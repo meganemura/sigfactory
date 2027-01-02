@@ -1363,12 +1363,14 @@ module Sigfactory
     def changed_models: (Array[Redefined::Definition], Facts) -> Hash[String, String]
 
     # The calls that may change what a column or an association of a model
-    # gives (LateChanges), with the ones that the boot ran among them.
+    # gives (LateChanges), or one of the readers `only` names, with the ones
+    # that the boot ran among them.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs chains: Hash[String, Set[String]?]
-    # : (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
-    def late_changes: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
+    # @rbs only: Set[String]?
+    # : (Hash[String, String], Facts, Hash[String, Set[String]?], ?Set[String]?) -> Array[Redefined::Definition]
+    def late_changes: (Hash[String, String], Facts, Hash[String, Set[String]?], ?Set[String]?) -> Array[Redefined::Definition]
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
     # class: one on a class it inherits from, or one of what Class holds.

@@ -1236,60 +1236,55 @@ module Sigfactory
       found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
     end
 
-    # The first place ("path:line") that may give a model an attachment
-    # after the boot, as a second macro of the same name would put another
-    # reader in place of the first: a call of a macro that is no statement
-    # of a class's or module's body or of its `included` block in a file
-    # that the boot ran (`ran`, every file where nil), and the macro's name
-    # in a string or a symbol. An `included` block of a module that code
-    # may mix in later (`mixed`, by last names, nil for any) runs again
-    # then. Any mention of the hash that keeps the proxies counts too,
-    # since a write of one of its keys puts another value in place of a
-    # proxy.
+    # Each place that may give a model an attachment, as a definition of any
+    # name on any class: a second macro of the same name puts another reader
+    # in place of the first. A call of a macro on self is settled where it is
+    # a statement of a class's body, and the caller says whether the boot ran
+    # it, there or in a concern's block. The macro's name in a string or a
+    # symbol and any mention of the hash that keeps the proxies are never
+    # settled, since a write of one of its keys puts another value in place
+    # of a proxy.
     # @rbs texts: Hash[String, String]
-    # @rbs ran: Set[String]?
-    # @rbs mixed: Set[String]?
-    #: (Hash[String, String], ?ran: Set[String]?, ?mixed: Set[String]?) -> String?
-    def self.late_attachment(texts, ran: nil, mixed: Set.new)
-      texts.sort.each do |path, text|
-        next unless text.include?("_attached")
+    #: (Hash[String, String]) -> Array[Definition]
+    def self.attachment_changes(texts)
+      texts.sort.flat_map do |path, text|
+        next [] unless text.include?("_attached")
 
         kept = text.lines.index { _1.include?("active_storage_attached") }
-        return "#{path}:#{kept + 1}" if kept
+        next [Definition.new(path:, offset: 0, line: kept + 1, owners: nil, singleton: false, names: nil, label: "@active_storage_attached", settled: false, def: false)] if kept
 
         root = Trees.of(text).value
-        calls = ran.nil? || ran.include?(path) ? booted_attachments(root, mixed) : [] #: Array[Prism::Node]
-        booted = calls.to_set.compare_by_identity
-        Trees.nodes(root).each do |node|
-          late = case node
-                 when Prism::CallNode then ATTACHING.include?(node.name) && !booted.include?(node)
-                 when Prism::SymbolNode, Prism::StringNode then ATTACHING.any? { node.unescaped.include?(_1.to_s) }
-                 end
-          return "#{path}:#{node.location.start_line}" if late
+        stated = stated_attachments(root).to_set.compare_by_identity
+        Trees.nodes(root).filter_map do |node|
+          found = case node
+                  when Prism::CallNode then ATTACHING.include?(node.name)
+                  when Prism::SymbolNode, Prism::StringNode then ATTACHING.any? { node.unescaped.include?(_1.to_s) }
+                  end
+          next unless found
+
+          Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: false, names: nil,
+                         label: "an attachment", settled: stated.include?(node), def: false)
         end
       end
-      nil
     end
 
-    # The calls of the macros that run while the app boots.
+    # The calls of the macros on self that stand as statements of a class's
+    # body.
     # @rbs node: Prism::Node
-    # @rbs mixed: Set[String]?
-    # @rbs host: String?
-    #: (Prism::Node, Set[String]?, ?String?) -> Array[Prism::Node]
-    def self.booted_attachments(node, mixed, host = nil)
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.stated_attachments(node)
       case node
-      when Prism::ProgramNode then booted_attachments(node.statements, mixed)
-      when Prism::ClassNode, Prism::ModuleNode then (body = node.body) ? booted_attachments(body, mixed, node.constant_path.slice.split("::").last) : []
-      when Prism::StatementsNode
-        node.body.flat_map do |one|
-          next [one] if one.is_a?(Prism::CallNode) && one.receiver.nil? && ATTACHING.include?(one.name)
-          next booted_attachments(one, mixed) if one.is_a?(Prism::ClassNode) || one.is_a?(Prism::ModuleNode)
-          next [] unless mixed && host && !mixed.include?(host)
+      when Prism::ProgramNode then stated_attachments(node.statements)
+      when Prism::ClassNode, Prism::ModuleNode
+        body = node.body
+        return [] unless body.is_a?(Prism::StatementsNode)
 
-          block = one.block if one.is_a?(Prism::CallNode) && one.receiver.nil? && one.name == :included
-          body = block.body if block.is_a?(Prism::BlockNode)
-          body ? booted_attachments(body, mixed, host) : []
+        body.body.flat_map do |one|
+          next [one] if node.is_a?(Prism::ClassNode) && one.is_a?(Prism::CallNode) && one.receiver.nil? && ATTACHING.include?(one.name)
+
+          stated_attachments(one)
         end
+      when Prism::StatementsNode then node.body.flat_map { stated_attachments(_1) }
       else []
       end
     end

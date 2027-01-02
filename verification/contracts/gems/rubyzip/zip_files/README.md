@@ -12,6 +12,7 @@ What `Zip::File.open` of rubyzip gives, as in `Zip::File.open(path)`.
 ## What it stands on
 
 - `open` makes the archive with `::Zip::File.new`, returns it where `block_given?` is false, and else ends with `yield zf`. The `ensure` that closes the archive does not change that value.
+- The type goes where a text of the application defines a `block_given?`, on any class.
 - `zip_files_conformance.rb` runs on the archives. It makes an archive, reads it again, tries a missing and a damaged one, and opens it with a block.
 
 ## What Lean proves
