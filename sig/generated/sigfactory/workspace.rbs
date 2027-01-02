@@ -2482,6 +2482,16 @@ module Sigfactory
     # : (Facts) -> Set[[String, String]]
     def self.held_defs: (Facts) -> Set[[ String, String ]]
 
+    # Whether the app may give `Array()` another body: by a definition of the
+    # name, by one that runs after the boot under a name the text does not
+    # say, or by any that the booted app shows on a class or a module.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs every: Array[Redefined::Definition]
+    # @rbs late: Array[Redefined::Definition]
+    # : (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> bool
+    def own_lists?: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> bool
+
     # Whether the app may put another method of a name in the place of the
     # one an action's `respond_to` runs through (FormatArms), nil where it
     # may for the methods every arm runs through, so no arm is read. A

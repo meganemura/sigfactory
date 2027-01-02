@@ -6,6 +6,38 @@ require "test_helper"
 # refuses every call on an element. Each refusal that goes has one beside it
 # that stays.
 class WrappedListsTest < Minitest::Test
+  # The text that the rounds read keeps every line and column, and a reason
+  # says the call as the app wrote it.
+  def test_the_lists_of_the_rounds
+    lists = Sigfactory::WrappedLists
+    {
+      "Array(given)" => "[*    given]",
+      "ids = Array(given[:a] || given[:b]).map(&:to_i)" => "ids = [*    given[:a] || given[:b]].map(&:to_i)",
+      "Array(Array(given[0]))" => "[*    [*    given[0]]]",
+      "Array(\n  given\n)" => "[*    \n  given\n]",
+      "Array(*given)" => "Array(*given)",
+      "Array(a: 1)" => "Array(a: 1)",
+      "Array()" => "Array()",
+      "Array given" => "Array given",
+      "Box.Array(given)" => "Box.Array(given)",
+      "Array((given if a))" => "[*    (given if a)]",
+      "Array(\"あ\" + given)" => "[*    \"あ\" + given]",
+    }.each do |source, written|
+      assert_equal(written, lists.in_place(source, Set[1]))
+      assert_equal(source, lists.unwritten(written))
+    end
+    assert_equal("Array(given)\n[*    given]", lists.in_place("Array(given)\nArray(given)", Set[2]))
+  end
+
+  def test_the_lines_of_untyped_lists
+    call = ->(line, type, **given) { Sigfactory::Parameters::Call.new(path: "a.rb", line:, name: "Array", kind: "typed", receiver: nil, receiver_type: "self", reached: ["::Kernel#Array"], arguments: [["send", type]], keywords: {}, spread: nil).with(**given) }
+    found = ->(*calls) { Sigfactory::WrappedLists.untyped(calls) }
+    assert_equal({ "a.rb" => Set[1, 2] }, found.(call.(1, "untyped"), call.(2, "untyped"), call.(3, "::String")))
+    assert_empty found.(call.(1, "untyped"), call.(1, "::String"))
+    assert_empty found.(call.(1, "untyped", reached: ["::Shop#Array"]))
+    assert_empty found.(call.(1, "untyped", receiver: "const"))
+  end
+
   # Each call, with whether it stays refused.
   CALLS = {
     "Array(given).map(&:to_i)" => false,

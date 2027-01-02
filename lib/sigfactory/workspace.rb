@@ -165,6 +165,7 @@ require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
 require_relative "refusals/old_migrations"
+require_relative "refusals/wrapped_lists"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -5929,6 +5930,20 @@ module Sigfactory
       facts.namespaces.flat_map { |space| space.defined_methods.reject(&:singleton).map { ["::#{space.name.delete_prefix("::")}", _1.name] } }.to_set #: Set[[String, String]]
     end
 
+    # Whether the app may give `Array()` another body: by a definition of the
+    # name, by one that runs after the boot under a name the text does not
+    # say, or by any that the booted app shows on a class or a module.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs every: Array[Redefined::Definition]
+    # @rbs late: Array[Redefined::Definition]
+    #: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> bool
+    def own_lists?(texts, facts, every, late)
+      return true if ClosedWorld.may_define?(texts, "Array", definitions: late) || ClosedWorld.defined_names(every, texts, ["Array"]).any?
+
+      [*facts.namespaces, *(facts.outside || []).map(&:namespace)].any? { |space| (space.defined_methods + space.generated_methods).any? { _1.name == "Array" } }
+    end
+
     # Whether the app may put another method of a name in the place of the
     # one an action's `respond_to` runs through (FormatArms), nil where it
     # may for the methods every arm runs through, so no arm is read. A
@@ -7036,6 +7051,7 @@ module Sigfactory
       displaced = displaced_arms(texts, facts, late, Redefined.definitions(apart.merge(texts)))
       # The locals that no type can settle have their note from the first
       # round on.
+      lists_asked = false
       local_notes = LocalNotes::Rounds.new(texts)
       unsaid_writes = UnsaidWrites.new(texts.slice(*typed))
       open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
@@ -7401,6 +7417,19 @@ module Sigfactory
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
+          # The checker takes `Array(value)` of an untyped value for the empty
+          # list, whose elements no type can stand on. Where the value is
+          # still untyped now, the rounds go on with a list of untyped ones.
+          unless lists_asked
+            lists_asked = true
+            lists = own_lists?(whole, facts, definitions, late) ? {} : WrappedLists.untyped(observed) #: Hash[String, Set[Integer]]
+            unless lists.empty?
+              project.lists_at(lists)
+              last = rounds + ROUNDS
+              earlier = nil
+              next
+            end
+          end
           # A cycle of variables that met a value with no type yet starts
           # again now that what it reads has settled, once for each.
           stuck = Results.stuck(assignments, reads, decisions.variables).reject { restarted.include?([_1.owner, _1.name]) }
@@ -7753,6 +7782,7 @@ module Sigfactory
       project.plain_inference(false) if plain?
       project.generic_tails(false)
       project.locals_at({})
+      project.lists_at({})
       project.widened_at({})
       project.exact_joins(false)
       project.untyped_answers({})

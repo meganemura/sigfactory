@@ -18,6 +18,10 @@ module Sigfactory
   # or on any other value stays refused. So does every call on what `raise`
   # gives, which is a `bot` too.
   #
+  # The rounds of body inference read `[*    value]` in place of the lists that
+  # are still of an untyped value once the types have settled (in_place), since
+  # no type stands on a list whose elements are `bot`.
+  #
   # It is pure: a text, the calls the checker found in it, and the diagnostics
   # in. It knows Prism and nothing of Steep or files.
   class WrappedLists
@@ -29,6 +33,9 @@ module Sigfactory
 
     REACHED: String
 
+    # What in_place writes, up to the bracket that ends it.
+    IN_PLACE: Regexp
+
     @text: String
 
     @places: Array[Prism::Location]
@@ -37,6 +44,31 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
     def self.speaks?: (Diagnostic) -> bool
+
+    # The lines of each file on which every `Array()` is Ruby's own and takes
+    # one untyped value. A call has no column, so every one of a line must
+    # agree. An `Array` that the app defines is none.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Hash[String, Set[Integer]]
+    def self.untyped: (Array[Parameters::Call]) -> Hash[String, Set[Integer]]
+
+    # The text with the same list in the place of each `Array()` on the lines,
+    # every line and column kept, for the rounds alone.
+    # @rbs text: String
+    # @rbs lines: Set[Integer]
+    # : (String, Set[Integer]) -> String
+    def self.in_place: (String, Set[Integer]) -> String
+
+    # A piece of such a text as the app wrote it, for a reason.
+    # @rbs source: String
+    # : (String) -> String
+    def self.unwritten: (String) -> String
+
+    # The calls of `Array()` with parentheses on the lines.
+    # @rbs text: String
+    # @rbs lines: Set[Integer]
+    # : (String, Set[Integer]) -> Array[Prism::CallNode]
+    def self.in_calls: (String, Set[Integer]) -> Array[Prism::CallNode]
 
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]

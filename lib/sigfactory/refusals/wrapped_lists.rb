@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 require_relative "../diagnosis"
 require_relative "../parameters"
 require_relative "../trees"
@@ -24,6 +25,10 @@ module Sigfactory
   # or on any other value stays refused. So does every call on what `raise`
   # gives, which is a `bot` too.
   #
+  # The rounds of body inference read `[*    value]` in place of the lists that
+  # are still of an untyped value once the types have settled (in_place), since
+  # no type stands on a list whose elements are `bot`.
+  #
   # It is pure: a text, the calls the checker found in it, and the diagnostics
   # in. It knows Prism and nothing of Steep or files.
   class WrappedLists
@@ -34,6 +39,9 @@ module Sigfactory
     WRAPS = :Array #: Symbol
     REACHED = "::Kernel#Array" #: String
 
+    # What in_place writes, up to the bracket that ends it.
+    IN_PLACE = /\[\*    ((?:[^\[\]]|(\[(?:[^\[\]]|\g<2>)*\]))*)\]/ #: Regexp
+
     # @rbs @text: String
     # @rbs @places: Array[Prism::Location]
 
@@ -42,24 +50,71 @@ module Sigfactory
     #: (Diagnostic) -> bool
     def self.speaks?(diagnostic) = SPEAKS.match?(diagnostic.message)
 
-    # @rbs text: String
+    # The lines of each file on which every `Array()` is Ruby's own and takes
+    # one untyped value. A call has no column, so every one of a line must
+    # agree. An `Array` that the app defines is none.
     # @rbs calls: Array[Parameters::Call]
-    #: (String, Array[Parameters::Call]) -> void
-    def initialize(text, calls)
-      @text = text
-      # A call has no column, so every `Array()` of a line must agree. An
-      # `Array` that the app defines is none.
-      untyped = calls.select { _1.name == WRAPS.to_s && _1.receiver.nil? }.group_by(&:line).select do |_, found|
-        found.all? { |call| call.reached == [REACHED] && call.spread.nil? && call.arguments.map(&:last) == ["untyped"] }
+    #: (Array[Parameters::Call]) -> Hash[String, Set[Integer]]
+    def self.untyped(calls)
+      lines = {} #: Hash[String, Set[Integer]]
+      calls.select { _1.name == WRAPS.to_s && _1.receiver.nil? }.group_by { [_1.path, _1.line] }.each_value do |each|
+        next unless each.all? { |call| call.reached == [REACHED] && call.spread.nil? && call.arguments.map(&:last) == ["untyped"] }
+
+        (lines[each.first&.path.to_s] ||= Set.new) << each.first&.line.to_i
       end
-      @places = [] #: Array[Prism::Location]
+      lines
+    end
+
+    # The text with the same list in the place of each `Array()` on the lines,
+    # every line and column kept, for the rounds alone.
+    # @rbs text: String
+    # @rbs lines: Set[Integer]
+    #: (String, Set[Integer]) -> String
+    def self.in_place(text, lines)
+      bytes = text.b
+      in_calls(text, lines).each do |node|
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        next unless given.size == 1 && !given.first.is_a?(Prism::KeywordHashNode) && !given.first.is_a?(Prism::SplatNode)
+
+        bytes[node.location.start_offset, WRAPS.size + 1] = "[*    "
+        bytes[node.location.end_offset - 1, 1] = "]"
+      end
+      written = bytes.force_encoding(text.encoding)
+      Prism.parse_success?(written) ? written : text
+    end
+
+    # A piece of such a text as the app wrote it, for a reason.
+    # @rbs source: String
+    #: (String) -> String
+    def self.unwritten(source)
+      source = source.sub(IN_PLACE) { "Array(#{Regexp.last_match(1)})" } while source.match?(IN_PLACE)
+      source
+    end
+
+    # The calls of `Array()` with parentheses on the lines.
+    # @rbs text: String
+    # @rbs lines: Set[Integer]
+    #: (String, Set[Integer]) -> Array[Prism::CallNode]
+    def self.in_calls(text, lines)
+      found = [] #: Array[Prism::CallNode]
       waiting = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && node.name == WRAPS && node.receiver.nil? && node.closing == ")" && node.block.nil?
 
-        @places << node.location if untyped.key?(node.location.start_line)
+        found << node if lines.include?(node.location.start_line)
       end
+      found
+    end
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> void
+    def initialize(text, calls)
+      @text = text
+      # One text, whatever path the calls give for it.
+      lines = WrappedLists.untyped(calls).values.reduce(Set.new) { |all, each| all | each } #: Set[Integer]
+      @places = WrappedLists.in_calls(text, lines).map(&:location)
     end
 
     # The text the checker is to read, or nil where it holds no such list.
