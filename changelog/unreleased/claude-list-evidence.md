@@ -1,0 +1,1 @@
+- Leave the elements of an array untyped after a store such as `rows[3] = row`, which fills the places before it in a shorter array with nil.

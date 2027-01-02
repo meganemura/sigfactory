@@ -260,6 +260,16 @@ module Sigfactory
       below.empty? ? COLLECTION : /#{COLLECTION}|(?<![\w:])(?:#{Regexp.union(below.sort)})(?![\w:\[])/
     end
 
+    # Whether a store may also put nil in a list whose type holds none:
+    # `rows[3] = row` fills the places before it in a shorter list. The
+    # signature of Ruby does not say so, and the checker accepts the store.
+    # @rbs row: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def self.pads?(row)
+      held = row.receiver_type.to_s[/\A::Array\[(.*)\]\z/m, 1]
+      row.name == "[]=" && !held.nil? && !Results.arms(held).any? { _1 == "nil" || _1.match?(/\A(?!:[^:]).*\?\z/m) }
+    end
+
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
     # @rbs writes: Array[Reassigned::LocalWrite]
@@ -276,7 +286,7 @@ module Sigfactory
       stored.each_value do |rows|
         sure = rows.all? do |row|
           given = [row.receiver_type.to_s, *row.arguments.map(&:last), *row.keywords.values]
-          row.kind == "typed" && row.spread.nil? && row.receiver_type.to_s.match?(/\A::(?:Array|Hash|Set)\[/) && given.none? { _1.include?("untyped") }
+          row.kind == "typed" && row.spread.nil? && row.receiver_type.to_s.match?(/\A::(?:Array|Hash|Set)\[/) && given.none? { _1.include?("untyped") } && !pads?(row)
         end
         if sure then accepted.merge(rows.map { [_1.path, _1.line, _1.name] })
         elsif rows.any? { _1.receiver_type.to_s.match?(collection) } then refused.merge(rows.map { [_1.path, _1.line, _1.name] })

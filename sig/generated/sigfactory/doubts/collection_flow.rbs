@@ -255,6 +255,13 @@ module Sigfactory
     # : (Array[Parameters::Call], ?^(String) -> bool) -> Regexp
     def self.holding: (Array[Parameters::Call], ?^(String) -> bool) -> Regexp
 
+    # Whether a store may also put nil in a list whose type holds none:
+    # `rows[3] = row` fills the places before it in a shorter list. The
+    # signature of Ruby does not say so, and the checker accepts the store.
+    # @rbs row: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.pads?: (Parameters::Call) -> bool
+
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
     # @rbs writes: Array[Reassigned::LocalWrite]
