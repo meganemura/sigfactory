@@ -46,11 +46,41 @@ module Sigfactory
       :dynamic_const_set, #: bool
       :dynamic_class_new, #: bool
       :class_new_parents, #: Set[String]
-      :unknown_parents #: Set[String]
+      :unknown_parents, #: Set[String]
+      :rebinds_block_self, #: Set[Symbol]
+      :overridden_type_tests, #: bool
+      :array_mutated, #: bool
+      :binding_escapes, #: bool
+      :defs_by_name #: Hash[Symbol, Array[Prism::DefNode]]
     )
 
+    BLOCK_REBINDERS = %i[
+      instance_exec instance_eval class_exec class_eval module_exec module_eval
+      define_method define_singleton_method
+    ].to_set.freeze #: Set[Symbol]
+
+    TYPE_TEST_METHODS = %i[
+      is_a? kind_of? instance_of? === class nil? respond_to? deconstruct
+      deconstruct_keys equal? eql? ==
+    ].to_set.freeze #: Set[Symbol]
+
+    COLLECTION_MUTATORS = %i[
+      replace []= concat << push unshift insert fill map! collect! compact!
+      flatten! slice! delete clear append prepend pop shift rotate! reverse!
+      sort! shuffle! merge! update store delete_at uniq! select! reject!
+      delete_if keep_if transform_values! transform_keys! yield
+    ].to_set.freeze #: Set[Symbol]
+
+    COLLECTION_READERS = %i[
+      [] first last sample fetch at pop shift values values_at take slice
+      dig max min minmax assoc rassoc bsearch find detect drop reverse dup
+      clone fetch_values next peek
+    ].to_set.freeze #: Set[Symbol]
+
     # Scan `texts` once for constant reassignments, `const_set`, `Class.new(parent)`,
-    # and classes with non-constant superclass expressions (e.g. `Struct.new`).
+    # classes with non-constant superclass expressions (e.g. `Struct.new`),
+    # block-self rebinding methods, overridden type-test predicates, collection
+    # mutations, and `local_variable_set` / `binding` / `eval`.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> World
     def self.scan_world(texts)
@@ -59,20 +89,34 @@ module Sigfactory
       dynamic_class_new = false
       class_new_parents = Set.new #: Set[String]
       unknown_parents = Set.new #: Set[String]
+      overridden_type_tests = false
+      array_mutated = false
+      binding_escapes = false
+      defs_by_name = Hash.new { |h, k| h[k] = [] } #: Hash[Symbol, Array[Prism::DefNode]]
+      block_storing_defs = Set.new #: Set[Symbol]
+      rebind_call_seen = false
 
       texts.each_value do |source|
-        next unless source.match?(/[A-Z]|const_set|Class\.new/)
-
         parsed = Trees.of(source)
         next unless parsed.success?
 
-        stack = [[parsed.value, ""]] #: Array[[Prism::Node, String]]
+        stack = [[parsed.value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
         until stack.empty?
-          pair = stack.pop or next
-          node, outer = pair
+          triple = stack.pop or next
+          node, outer, cur_def = triple
           inner = outer
+          next_def = cur_def
 
           case node
+          when Prism::DefNode
+            next_def = node
+            defs_by_name[node.name] << node
+            overridden_type_tests = true if TYPE_TEST_METHODS.include?(node.name)
+            block_storing_defs << node.name if node.parameters&.block
+          when Prism::AliasMethodNode
+            old_n = node.old_name.is_a?(Prism::SymbolNode) ? node.old_name.unescaped.to_sym : nil
+            new_n = node.new_name.is_a?(Prism::SymbolNode) ? node.new_name.unescaped.to_sym : nil
+            overridden_type_tests = true if old_n.nil? || new_n.nil? || TYPE_TEST_METHODS.include?(old_n) || TYPE_TEST_METHODS.include?(new_n)
           when Prism::ClassNode, Prism::ModuleNode
             name = written_const(node.constant_path)
             inner = qualify(name, outer) if name
@@ -81,11 +125,61 @@ module Sigfactory
             end
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantTargetNode
             assigned << node.name.to_s
+            dynamic_class_new = true if !node.is_a?(Prism::ConstantTargetNode) && %w[Class ::Class].include?(written_const(node.value).to_s)
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode
             assigned << node.target.name.to_s
             path = written_const(node.target)
             assigned << path.delete_prefix("::") if path
+          when Prism::LocalVariableWriteNode
+            dynamic_class_new = true if %w[Class ::Class].include?(written_const(node.value).to_s)
           when Prism::CallNode
+            array_mutated = true if COLLECTION_MUTATORS.include?(node.name)
+            binding_escapes = true if %i[local_variable_set binding eval].include?(node.name)
+            if cur_def && (node.name == :block_given? || (node.name == :new && %w[Proc ::Proc].include?(written_const(node.receiver).to_s)))
+              block_storing_defs << cur_def.name
+            end
+            if BLOCK_REBINDERS.include?(node.name)
+              args = node.arguments&.arguments || []
+              if node.block.is_a?(Prism::BlockArgumentNode) ||
+                 args.any? { !_1.is_a?(Prism::SymbolNode) && !_1.is_a?(Prism::StringNode) }
+                rebind_call_seen = true
+              end
+            end
+            if %i[send public_send __send__].include?(node.name)
+              args = node.arguments&.arguments || []
+              first = args.first
+              if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+                sym = first.unescaped.to_sym
+                binding_escapes = true if %i[local_variable_set binding eval].include?(sym)
+                dynamic_const_set = true if sym == :const_set
+                rebind_call_seen = true if BLOCK_REBINDERS.include?(sym)
+                if %i[define_method define_singleton_method alias_method].include?(sym)
+                  rest = args.drop(1)
+                  if rest.empty? || rest.any? { !_1.is_a?(Prism::SymbolNode) && !_1.is_a?(Prism::StringNode) } ||
+                     rest.any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && TYPE_TEST_METHODS.include?(_1.unescaped.to_sym) }
+                    overridden_type_tests = true
+                  end
+                end
+              else
+                binding_escapes = true
+                dynamic_const_set = true
+                rebind_call_seen = true
+                overridden_type_tests = true
+              end
+            end
+            if %i[define_method define_singleton_method alias_method].include?(node.name)
+              args = node.arguments&.arguments || []
+              first = args.first
+              if !(first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+                overridden_type_tests = true
+              else
+                args.each do |arg|
+                  if arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode)
+                    overridden_type_tests = true if TYPE_TEST_METHODS.include?(arg.unescaped.to_sym)
+                  end
+                end
+              end
+            end
             if node.name == :const_set
               first = node.arguments&.arguments&.first
               if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
@@ -106,11 +200,23 @@ module Sigfactory
             end
           end
 
-          node.compact_child_nodes.each { stack << [_1, inner] }
+          node.compact_child_nodes.each { stack << [_1, inner, next_def] }
         end
       end
 
-      World.new(assigned:, dynamic_const_set:, dynamic_class_new:, class_new_parents:, unknown_parents:)
+      rebinds_block_self = rebind_call_seen ? block_storing_defs : Set.new #: Set[Symbol]
+      World.new(
+        assigned:,
+        dynamic_const_set:,
+        dynamic_class_new:,
+        class_new_parents:,
+        unknown_parents:,
+        rebinds_block_self:,
+        overridden_type_tests:,
+        array_mutated:,
+        binding_escapes:,
+        defs_by_name:
+      )
     end
 
     # Compute the known complete superclass chain for a class name, or nil if
@@ -161,8 +267,10 @@ module Sigfactory
     # @rbs lineage_of: ^(String) -> Array[String]?
     # @rbs world: World?
     # @rbs extra_mixins: Hash[String, Array[String]]
-    #: (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]]) -> Array[Redefined::Definition]
-    def self.narrow(definitions, observed, texts, hierarchy:, lineage_of:, world: nil, extra_mixins: {})
+    # @rbs replaced: Array[Redefined::Definition]
+    # @rbs doubted: Set[[String, Integer]]
+    #: (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]], ?replaced: Array[Redefined::Definition], ?doubted: Set[[String, Integer]]) -> Array[Redefined::Definition]
+    def self.narrow(definitions, observed, texts, hierarchy:, lineage_of:, world: nil, extra_mixins: {}, replaced: [], doubted: Set.new)
       return definitions if observed.empty? || texts.empty?
       return definitions if world&.dynamic_const_set || world&.dynamic_class_new
 
@@ -171,10 +279,30 @@ module Sigfactory
       return definitions if by_def_place.empty?
 
       ast_offsets = {} #: Hash[String, Hash[[Integer, String], Set[Integer]]]
+      ast_contexts = {} #: Hash[String, Hash[Integer, Context]]
+      replaced_names = Set.new #: Set[String]
+      replaced_patterns = [] #: Array[Regexp]
+      replaced_open = false
+      replaced.each do |r|
+        next if r.def
+
+        if r.names.nil?
+          replaced_open = true
+        else
+          r.names.each do |entry|
+            if entry.is_a?(Regexp)
+              replaced_patterns << entry
+            else
+              replaced_names << entry
+            end
+          end
+        end
+      end
       changed = false
 
       result = definitions.map do |defn|
         next defn unless open_object_definer?(defn, texts)
+        next defn if doubted.include?([defn.path, defn.line])
 
         call_name = defn.label == Redefined::EXTENDED ? "extend" : "define_singleton_method"
         offsets_map = (ast_offsets[defn.path] ||= call_offsets(texts.fetch(defn.path)))
@@ -187,6 +315,10 @@ module Sigfactory
 
         calls = by_place[[defn.path, defn.line, call_name]] || []
         next defn unless calls.size == offsets.size
+
+        ctx_map = (ast_contexts[defn.path] ||= call_contexts(texts.fetch(defn.path)))
+        ctx = ctx_map[defn.offset]
+        next defn unless ctx && receiver_trusted?(ctx, defn.path, world, replaced_names, replaced_patterns, replaced_open, doubted)
 
         narrowed = resolve_calls(calls, hierarchy, lineage_of, world, extra_mixins)
         next defn unless narrowed
@@ -235,6 +367,231 @@ module Sigfactory
       owners.nil? || owners.include?(Redefined::OBJECT)
     end
     private_class_method :open_object_definer?
+
+    # Syntactic context around one `define_singleton_method` / `extend` call.
+    Context = Data.define(
+      :receiver, #: Prism::Node?
+      :scope, #: Prism::Node
+      :enclosing_blocks, #: Array[Symbol?] -- call names enclosing blocks (nil for lambda/proc)
+      :in_conditional, #: bool
+      :block_params, #: Set[Symbol]
+      :local_writes, #: Hash[Symbol, Array[Prism::Node]]
+      :tainted_locals #: Set[Symbol]
+    )
+
+    # Collect syntactic context for every literal `define_singleton_method` /
+    # `extend` call in a file, keyed by start_offset.
+    # @rbs text: String
+    #: (String) -> Hash[Integer, Context]
+    def self.call_contexts(text)
+      contexts = {} #: Hash[Integer, Context]
+      parsed = Trees.of(text)
+      return contexts unless parsed.success?
+
+      tainted = scope_tainted_locals(parsed.value)
+      walk_context(parsed.value, parsed.value, [], false, Set.new, {}, tainted, contexts)
+      contexts
+    end
+    private_class_method :call_contexts
+
+    # Collect locals written via multi-assign, pattern/for/rescue targets,
+    # operator-write, or inside loops/retries anywhere within `node`.
+    # @rbs root: Prism::Node
+    #: (Prism::Node) -> Set[Symbol]
+    def self.scope_tainted_locals(root)
+      tainted = Set.new #: Set[Symbol]
+      stack = [[root, false]] #: Array[[Prism::Node, bool]]
+      until stack.empty?
+        pair = stack.pop or next
+        node, in_loop = pair
+        next_loop = in_loop || node.is_a?(Prism::WhileNode) || node.is_a?(Prism::UntilNode) ||
+                    node.is_a?(Prism::ForNode) || node.is_a?(Prism::RetryNode) ||
+                    (node.is_a?(Prism::CallNode) && !node.block.nil? && %i[loop times each map upto downto step].include?(node.name))
+        case node
+        when Prism::LocalVariableTargetNode
+          tainted << node.name
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode,
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
+          tainted << node.name if next_loop || node.is_a?(Prism::LocalVariableOperatorWriteNode)
+        end
+        node.compact_child_nodes.each { stack << [_1, next_loop] }
+      end
+      tainted
+    end
+    private_class_method :scope_tainted_locals
+
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # @rbs blocks: Array[Symbol?]
+    # @rbs cond: bool
+    # @rbs block_params: Set[Symbol]
+    # @rbs local_writes: Hash[Symbol, Array[Prism::Node]]
+    # @rbs tainted: Set[Symbol]
+    # @rbs out: Hash[Integer, Context]
+    #: (Prism::Node, Prism::Node, Array[Symbol?], bool, Set[Symbol], Hash[Symbol, Array[Prism::Node]], Set[Symbol], Hash[Integer, Context]) -> void
+    def self.walk_context(node, scope, blocks, cond, block_params, local_writes, tainted, out)
+      if node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        scope = node
+        local_writes = {} #: Hash[Symbol, Array[Prism::Node]]
+        block_params = Set.new
+        blocks = [] #: Array[Symbol?]
+        cond = false
+        tainted = scope_tainted_locals(node)
+      end
+
+      if node.is_a?(Prism::LocalVariableWriteNode) || node.is_a?(Prism::LocalVariableOrWriteNode) || node.is_a?(Prism::LocalVariableAndWriteNode)
+        (local_writes[node.name] ||= []) << node.value
+      elsif node.is_a?(Prism::ForNode)
+        next_params = block_params.dup
+        next_params << node.index.name if node.index.is_a?(Prism::LocalVariableTargetNode)
+        walk_context(node.collection, scope, blocks, true, block_params, local_writes, tainted, out)
+        walk_context(node.statements, scope, blocks, true, next_params, local_writes, tainted, out) if node.statements
+        return
+      elsif node.is_a?(Prism::CallNode) && %i[define_singleton_method extend].include?(node.name)
+        out[node.location.start_offset] = Context.new(
+          receiver: node.receiver,
+          scope:,
+          enclosing_blocks: blocks.dup,
+          in_conditional: cond,
+          block_params: block_params.dup,
+          local_writes: local_writes.transform_values(&:dup),
+          tainted_locals: tainted
+        )
+      end
+
+      next_cond = cond || node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode) ||
+                  node.is_a?(Prism::CaseNode) || node.is_a?(Prism::CaseMatchNode) ||
+                  node.is_a?(Prism::AndNode) || node.is_a?(Prism::OrNode)
+
+      if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
+        walk_context(node.receiver, scope, blocks, next_cond, block_params, local_writes, tainted, out) if node.receiver
+        walk_context(node.arguments, scope, blocks, next_cond, block_params, local_writes, tainted, out) if node.arguments
+        blk = node.block #: Prism::BlockNode
+        next_params = block_params | extract_block_params(blk)
+        walk_context(blk, scope, [*blocks, node.name], next_cond, next_params, local_writes, tainted, out)
+        return
+      elsif node.is_a?(Prism::LambdaNode)
+        walk_context(node.body, scope, [*blocks, nil], next_cond, block_params, local_writes, tainted, out) if node.body
+        return
+      end
+
+      node.compact_child_nodes.each do |child|
+        walk_context(child, scope, blocks, next_cond, block_params, local_writes, tainted, out)
+      end
+    end
+    private_class_method :walk_context
+
+    # @rbs block: Prism::BlockNode
+    #: (Prism::BlockNode) -> Set[Symbol]
+    def self.extract_block_params(block)
+      params = block.parameters
+      names = Set.new #: Set[Symbol]
+      case params
+      when Prism::NumberedParametersNode
+        (1..9).each { names << :"_#{_1}" }
+      when Prism::ItParametersNode
+        names << :it
+      when Prism::BlockParametersNode
+        inner = params.parameters or return names
+        collect_param_names = lambda do |node|
+          case node
+          when Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+               Prism::RestParameterNode, Prism::RequiredKeywordParameterNode,
+               Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode,
+               Prism::LocalVariableTargetNode
+            names << node.name if node.name
+          when Prism::MultiTargetNode
+            (node.lefts + node.rights).each { collect_param_names.call(_1) }
+            collect_param_names.call(node.rest) if node.rest
+          end
+        end #: ^(untyped) -> void
+        inner.requireds.each { collect_param_names.call(_1) }
+        inner.optionals.each { collect_param_names.call(_1) }
+        collect_param_names.call(inner.rest) if inner.rest
+        inner.posts.each { collect_param_names.call(_1) }
+        inner.keywords.each { collect_param_names.call(_1) }
+        collect_param_names.call(inner.keyword_rest) if inner.keyword_rest
+      end
+      names
+    end
+    private_class_method :extract_block_params
+
+    # Reject narrowing when the receiver expression depends on an untrusted
+    # block `self`, a replaced method (such as `Store.new`), `local_variable_set`
+    # / `binding`, an overridden `is_a?` / `===` predicate, a tainted local, or
+    # a block parameter / collection element when collections are mutated.
+    # @rbs ctx: Context
+    # @rbs path: String
+    # @rbs world: World?
+    # @rbs replaced_names: Set[String]
+    # @rbs replaced_patterns: Array[Regexp]
+    # @rbs replaced_open: bool
+    # @rbs doubted: Set[[String, Integer]]
+    #: (Context, String, World?, Set[String], Array[Regexp], bool, Set[[String, Integer]]) -> bool
+    def self.receiver_trusted?(ctx, path, world, replaced_names, replaced_patterns, replaced_open, doubted)
+      return true unless world
+
+      # 1 & 2: Block whose `self` may be rebound via `instance_exec` or `define_method`.
+      if ctx.enclosing_blocks.any? { |name| name.nil? || %i[proc lambda new].include?(name) || world.rebinds_block_self.include?(name) }
+        return false
+      end
+
+      recv = ctx.receiver or return false
+      return false if replaced_open
+
+      # Walk the receiver expression, local variable RHSs in scope, and
+      # direct app method bodies returned by calls in the receiver.
+      seen_locals = Set.new #: Set[Symbol]
+      seen_methods = Set.new #: Set[Symbol]
+      stack = [recv] #: Array[Prism::Node]
+      reads_local = false
+      reads_collection = false
+
+      until stack.empty?
+        cur = stack.pop or next
+        case cur
+        when Prism::ItLocalVariableReadNode
+          reads_local = true
+          return false if world.array_mutated
+        when Prism::LocalVariableReadNode
+          reads_local = true
+          return false if ctx.tainted_locals.include?(cur.name)
+          return false if ctx.block_params.include?(cur.name) && world.array_mutated
+
+          if seen_locals.add?(cur.name)
+            (ctx.local_writes[cur.name] || []).each do |rhs|
+              return false if doubted.include?([path, rhs.location.start_line])
+
+              stack << rhs
+            end
+          end
+        when Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode
+          return false
+        when Prism::CallNode
+          name_s = cur.name.to_s
+          return false if replaced_names.include?(name_s) || replaced_patterns.any? { _1.match?(name_s) }
+          return false if COLLECTION_READERS.include?(cur.name) && world.array_mutated
+
+          if seen_methods.add?(cur.name)
+            (world.defs_by_name[cur.name] || []).each do |defn|
+              stack << defn.body if defn.body
+            end
+          end
+        when Prism::BlockNode, Prism::LambdaNode
+          reads_collection = true
+        end
+        stack.concat(cur.compact_child_nodes) unless cur.is_a?(Prism::DefNode)
+      end
+
+      return false if reads_collection && world.array_mutated
+      # 4: `binding.local_variable_set` / `eval` can rewrite any local variable.
+      return false if reads_local && world.binding_escapes
+      # 5: Overridden `is_a?` / `kind_of?` / `instance_of?` / `===` / `class` / `nil?` / etc.
+      return false if world.overridden_type_tests && (ctx.in_conditional || reads_local)
+
+      true
+    end
+    private_class_method :receiver_trusted?
 
     # Record start offsets of literal `define_singleton_method` and `extend`
     # calls per `[line, name]` in a file.

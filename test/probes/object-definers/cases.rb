@@ -90,4 +90,40 @@ CASES = [
     "s14.read",
     "OD14Sub#read"
   ],
+  [
+    "OD15 instance_exec block rebinds self",
+    "class OD15Note\n  def read = \"a\"\n  def label = read\n  def self.one = @one ||= new\nend\nclass OD15Store\n  def read = \"b\"\nend\nclass OD15Box\n  def store = OD15Note.one\n  def on(&block) = instance_exec(&block)\nend\nclass OD15Shop\n  def store = OD15Store.new\n  def run = OD15Box.new.on { store.define_singleton_method(:read) { nil } }\nend\nOD15Shop.new.run\n",
+    "OD15Note.one.label",
+    "OD15Note#label"
+  ],
+  [
+    "OD16 define_method block rebinds self",
+    "class OD16Note\n  def read = \"a\"\n  def label = read\n  def self.one = @one ||= new\nend\nclass OD16Store\n  def read = \"b\"\nend\nclass OD16Box\n  def store = OD16Note.one\n  def on(&block)\n    self.class.define_method(:go, &block)\n    go\n  end\nend\nclass OD16Shop\n  def store = OD16Store.new\n  def run = OD16Box.new.on { store.define_singleton_method(:read) { nil } }\nend\nOD16Shop.new.run\n",
+    "OD16Note.one.label",
+    "OD16Note#label"
+  ],
+  [
+    "OD17 Store.define_singleton_method(:new) replaced",
+    "class OD17Note\n  def read = \"a\"\n  def label = read\n  def self.one = @one ||= new\nend\nclass OD17Store\n  def read = \"b\"\nend\nOD17Store.define_singleton_method(:new) { OD17Note.one }\nOD17Store.new.define_singleton_method(:read) { nil }\n",
+    "OD17Note.one.label",
+    "OD17Note#label"
+  ],
+  [
+    "OD18 binding.local_variable_set rewrites receiver",
+    "class OD18Note\n  def read = \"a\"\n  def label = read\n  def self.one = @one ||= new\nend\nclass OD18Store\n  def read = \"b\"\nend\nclass OD18Shop\n  def run\n    store = OD18Store.new\n    binding.local_variable_set(:store, OD18Note.one)\n    store.define_singleton_method(:read) { nil }\n  end\nend\nOD18Shop.new.run\n",
+    "OD18Note.one.label",
+    "OD18Note#label"
+  ],
+  [
+    "OD19 lying is_a? narrows receiver",
+    "class OD19Note\n  def read = \"a\"\n  def label = read\n  def is_a?(klass) = true\n  def self.one = @one ||= new\nend\nclass OD19Store\n  def read = \"b\"\nend\nclass OD19Shop\n  def run(any)\n    any.is_a?(OD19Store) ? any.define_singleton_method(:read) { nil } : nil\n  end\nend\nOD19Shop.new.run(OD19Note.one)\n",
+    "OD19Note.one.label",
+    "OD19Note#label"
+  ],
+  [
+    "OD20 replaced array element receiver",
+    "class OD20Note\n  def read = \"a\"\n  def label = read\n  def self.one = @one ||= new\nend\nclass OD20Store\n  def read = \"b\"\nend\nclass OD20Shop\n  def fill(all) = all.replace([OD20Note.one])\n  def run\n    stores = [OD20Store.new]\n    fill(stores)\n    stores.each { |s| s.define_singleton_method(:read) { nil } }\n  end\nend\nOD20Shop.new.run\n",
+    "OD20Note.one.label",
+    "OD20Note#label"
+  ],
 ]

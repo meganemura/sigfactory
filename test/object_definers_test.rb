@@ -318,4 +318,134 @@ class ObjectDefinersTest < Minitest::Test
     generic_reasons, = generic_shadows.affected(generic_rows, generic_calls, narrowed: generic_narrowed)
     assert_includes generic_reasons.keys, ["lib/g.rb", 7]
   end
+
+  def test_keeps_open_on_six_untrusted_receiver_counterexamples
+    cases = {
+      "instance_exec block rebinds self" => <<~RUBY,
+        class Note
+          def read = "a"
+          def self.one = @one ||= new
+        end
+        class Store
+          def read = "b"
+        end
+        class Box
+          def store = Note.one
+          def on(&block) = instance_exec(&block)
+        end
+        class Shop
+          def store = Store.new
+          def run = Box.new.on { store.define_singleton_method(:read) { nil } }
+        end
+      RUBY
+      "define_method block rebinds self" => <<~RUBY,
+        class Note
+          def read = "a"
+          def self.one = @one ||= new
+        end
+        class Store
+          def read = "b"
+        end
+        class Box
+          def store = Note.one
+          def on(&block)
+            self.class.define_method(:go, &block)
+            go
+          end
+        end
+        class Shop
+          def store = Store.new
+          def run = Box.new.on { store.define_singleton_method(:read) { nil } }
+        end
+      RUBY
+      "Store.define_singleton_method(:new) replaced" => <<~RUBY,
+        class Note
+          def read = "a"
+          def self.one = @one ||= new
+        end
+        class Store
+          def read = "b"
+        end
+        Store.define_singleton_method(:new) { Note.one }
+        Store.new.define_singleton_method(:read) { nil }
+      RUBY
+      "binding.local_variable_set rewrites local" => <<~RUBY,
+        class Note
+          def read = "a"
+          def self.one = @one ||= new
+        end
+        class Store
+          def read = "b"
+        end
+        class Shop
+          def run
+            store = Store.new
+            binding.local_variable_set(:store, Note.one)
+            store.define_singleton_method(:read) { nil }
+          end
+        end
+      RUBY
+      "overridden is_a? narrows receiver" => <<~RUBY,
+        class Note
+          def read = "a"
+          def is_a?(klass) = true
+        end
+        class Store
+          def read = "b"
+        end
+        class Shop
+          def run(any)
+            any.is_a?(Store) ? any.define_singleton_method(:read) { nil } : nil
+          end
+        end
+      RUBY
+      "replaced array element receiver" => <<~RUBY
+        class Note
+          def read = "a"
+          def self.one = @one ||= new
+        end
+        class Store
+          def read = "b"
+        end
+        class Shop
+          def fill(all) = all.replace([Note.one])
+          def run
+            stores = [Store.new]
+            fill(stores)
+            stores.each { |s| s.define_singleton_method(:read) { nil } }
+          end
+        end
+      RUBY
+    }
+
+    hierarchy = Sigfactory::Receivers.hierarchy(
+      parents: { "Note" => nil, "Store" => nil, "Box" => nil, "Shop" => nil },
+      modules: Set.new,
+      mixins: {}
+    )
+    cases.each do |name, text|
+      texts = { "lib/app.rb" => text }
+      defs = Sigfactory::Redefined.definitions(texts)
+      target_def = defs.find { _1.label == "define_singleton_method" && _1.names&.include?("read") }
+      refute_nil target_def, name
+      observed = [
+        Sigfactory::Parameters::Call.new(
+          path: "lib/app.rb", line: target_def.line, name: "define_singleton_method",
+          kind: "typed", receiver: "lvar", receiver_type: "::Store",
+          reached: ["::Kernel#define_singleton_method"], arguments: [["sym", "::Symbol"]],
+          keywords: {}, spread: nil, placed: nil, gives: "::Symbol", beside: nil
+        )
+      ]
+      world = Sigfactory::ObjectDefiners.scan_world(texts)
+      narrowed = Sigfactory::ObjectDefiners.narrow(
+        defs, observed, texts,
+        hierarchy:,
+        lineage_of: ->(n) { Sigfactory::ObjectDefiners.lineage_of(n, hierarchy, root_class: ->(_) { false }) },
+        world:,
+        replaced: defs
+      )
+      after = narrowed.find { _1.line == target_def.line && _1.offset == target_def.offset }
+      assert_nil after.owners, "expected open for #{name}, got #{after.owners.inspect}"
+    end
+  end
 end

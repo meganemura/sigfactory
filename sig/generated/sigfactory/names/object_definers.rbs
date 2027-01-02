@@ -39,16 +39,36 @@ module Sigfactory
 
       attr_reader unknown_parents(): Set[String]
 
-      def self.new: (Set[String] assigned, bool dynamic_const_set, bool dynamic_class_new, Set[String] class_new_parents, Set[String] unknown_parents) -> instance
-                  | (assigned: Set[String], dynamic_const_set: bool, dynamic_class_new: bool, class_new_parents: Set[String], unknown_parents: Set[String]) -> instance
+      attr_reader rebinds_block_self(): Set[Symbol]
 
-      def self.members: () -> [ :assigned, :dynamic_const_set, :dynamic_class_new, :class_new_parents, :unknown_parents ]
+      attr_reader overridden_type_tests(): bool
 
-      def members: () -> [ :assigned, :dynamic_const_set, :dynamic_class_new, :class_new_parents, :unknown_parents ]
+      attr_reader array_mutated(): bool
+
+      attr_reader binding_escapes(): bool
+
+      attr_reader defs_by_name(): Hash[Symbol, Array[Prism::DefNode]]
+
+      def self.new: (Set[String] assigned, bool dynamic_const_set, bool dynamic_class_new, Set[String] class_new_parents, Set[String] unknown_parents, Set[Symbol] rebinds_block_self, bool overridden_type_tests, bool array_mutated, bool binding_escapes, Hash[Symbol, Array[Prism::DefNode]] defs_by_name) -> instance
+                  | (assigned: Set[String], dynamic_const_set: bool, dynamic_class_new: bool, class_new_parents: Set[String], unknown_parents: Set[String], rebinds_block_self: Set[Symbol], overridden_type_tests: bool, array_mutated: bool, binding_escapes: bool, defs_by_name: Hash[Symbol, Array[Prism::DefNode]]) -> instance
+
+      def self.members: () -> [ :assigned, :dynamic_const_set, :dynamic_class_new, :class_new_parents, :unknown_parents, :rebinds_block_self, :overridden_type_tests, :array_mutated, :binding_escapes, :defs_by_name ]
+
+      def members: () -> [ :assigned, :dynamic_const_set, :dynamic_class_new, :class_new_parents, :unknown_parents, :rebinds_block_self, :overridden_type_tests, :array_mutated, :binding_escapes, :defs_by_name ]
     end
 
+    BLOCK_REBINDERS: Set[Symbol]
+
+    TYPE_TEST_METHODS: Set[Symbol]
+
+    COLLECTION_MUTATORS: Set[Symbol]
+
+    COLLECTION_READERS: Set[Symbol]
+
     # Scan `texts` once for constant reassignments, `const_set`, `Class.new(parent)`,
-    # and classes with non-constant superclass expressions (e.g. `Struct.new`).
+    # classes with non-constant superclass expressions (e.g. `Struct.new`),
+    # block-self rebinding methods, overridden type-test predicates, collection
+    # mutations, and `local_variable_set` / `binding` / `eval`.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> World
     def self.scan_world: (Hash[String, String]) -> World
@@ -74,8 +94,10 @@ module Sigfactory
     # @rbs lineage_of: ^(String) -> Array[String]?
     # @rbs world: World?
     # @rbs extra_mixins: Hash[String, Array[String]]
-    # : (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]]) -> Array[Redefined::Definition]
-    def self.narrow: (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]]) -> Array[Redefined::Definition]
+    # @rbs replaced: Array[Redefined::Definition]
+    # @rbs doubted: Set[[String, Integer]]
+    # : (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]], ?replaced: Array[Redefined::Definition], ?doubted: Set[[String, Integer]]) -> Array[Redefined::Definition]
+    def self.narrow: (Array[Redefined::Definition], Array[Parameters::Call], Hash[String, String], hierarchy: Receivers::Hierarchy, lineage_of: ^(String) -> Array[String]?, ?world: World?, ?extra_mixins: Hash[String, Array[String]], ?replaced: Array[Redefined::Definition], ?doubted: Set[[ String, Integer ]]) -> Array[Redefined::Definition]
 
     # Map narrowed object-level `define_singleton_method` labels (`"name at path:line"`)
     # to their `[owners, singleton]` bounds for PlainShadows. Only emit a bound
@@ -89,6 +111,71 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Redefined::Definition, Hash[String, String]) -> bool
     def self.open_object_definer?: (Redefined::Definition, Hash[String, String]) -> bool
+
+    # Syntactic context around one `define_singleton_method` / `extend` call.
+    class Context < Data
+      attr_reader receiver(): Prism::Node?
+
+      attr_reader scope(): Prism::Node
+
+      attr_reader enclosing_blocks(): Array[Symbol?]
+
+      attr_reader in_conditional(): bool
+
+      attr_reader block_params(): Set[Symbol]
+
+      attr_reader local_writes(): Hash[Symbol, Array[Prism::Node]]
+
+      attr_reader tainted_locals(): Set[Symbol]
+
+      def self.new: (Prism::Node? receiver, Prism::Node scope, Array[Symbol?] enclosing_blocks, bool in_conditional, Set[Symbol] block_params, Hash[Symbol, Array[Prism::Node]] local_writes, Set[Symbol] tainted_locals) -> instance
+                  | (receiver: Prism::Node?, scope: Prism::Node, enclosing_blocks: Array[Symbol?], in_conditional: bool, block_params: Set[Symbol], local_writes: Hash[Symbol, Array[Prism::Node]], tainted_locals: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :receiver, :scope, :enclosing_blocks, :in_conditional, :block_params, :local_writes, :tainted_locals ]
+
+      def members: () -> [ :receiver, :scope, :enclosing_blocks, :in_conditional, :block_params, :local_writes, :tainted_locals ]
+    end
+
+    # Collect syntactic context for every literal `define_singleton_method` /
+    # `extend` call in a file, keyed by start_offset.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, Context]
+    def self.call_contexts: (String) -> Hash[Integer, Context]
+
+    # Collect locals written via multi-assign, pattern/for/rescue targets,
+    # operator-write, or inside loops/retries anywhere within `node`.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.scope_tainted_locals: (Prism::Node) -> Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # @rbs blocks: Array[Symbol?]
+    # @rbs cond: bool
+    # @rbs block_params: Set[Symbol]
+    # @rbs local_writes: Hash[Symbol, Array[Prism::Node]]
+    # @rbs tainted: Set[Symbol]
+    # @rbs out: Hash[Integer, Context]
+    # : (Prism::Node, Prism::Node, Array[Symbol?], bool, Set[Symbol], Hash[Symbol, Array[Prism::Node]], Set[Symbol], Hash[Integer, Context]) -> void
+    def self.walk_context: (Prism::Node, Prism::Node, Array[Symbol?], bool, Set[Symbol], Hash[Symbol, Array[Prism::Node]], Set[Symbol], Hash[Integer, Context]) -> void
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Set[Symbol]
+    def self.extract_block_params: (Prism::BlockNode) -> Set[Symbol]
+
+    # Reject narrowing when the receiver expression depends on an untrusted
+    # block `self`, a replaced method (such as `Store.new`), `local_variable_set`
+    # / `binding`, an overridden `is_a?` / `===` predicate, a tainted local, or
+    # a block parameter / collection element when collections are mutated.
+    # @rbs ctx: Context
+    # @rbs path: String
+    # @rbs world: World?
+    # @rbs replaced_names: Set[String]
+    # @rbs replaced_patterns: Array[Regexp]
+    # @rbs replaced_open: bool
+    # @rbs doubted: Set[[String, Integer]]
+    # : (Context, String, World?, Set[String], Array[Regexp], bool, Set[[String, Integer]]) -> bool
+    def self.receiver_trusted?: (Context, String, World?, Set[String], Array[Regexp], bool, Set[[ String, Integer ]]) -> bool
 
     # Record start offsets of literal `define_singleton_method` and `extend`
     # calls per `[line, name]` in a file.

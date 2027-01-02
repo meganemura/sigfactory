@@ -7095,11 +7095,11 @@ module Sigfactory
           settled_apart.merge(found.keys & told.keys)
           found.except(*told.keys)
         end #: ^(Hash[[String, Integer], String]) -> Hash[[String, Integer], String]
-        narrowed_late = static_hyp ? base_late : ObjectDefiners.narrow(base_late, observed, texts, hierarchy: reached_hosts, lineage_of: lineage_for_object, world: object_world, extra_mixins: object_extra_mixins)
+        narrowed_late = static_hyp ? base_late : ObjectDefiners.narrow(base_late, observed, texts, hierarchy: reached_hosts, lineage_of: lineage_for_object, world: object_world, extra_mixins: object_extra_mixins, replaced: base_other_input, doubted: unfollowed_lines)
         round_redefined = if narrowed_late.equal?(base_late)
                             base_redefined
                           else
-                            narrowed_other = plain? ? narrowed_late : ObjectDefiners.narrow(base_other_input, observed, texts, hierarchy: reached_hosts, lineage_of: lineage_for_object, world: object_world, extra_mixins: object_extra_mixins)
+                            narrowed_other = plain? ? narrowed_late : ObjectDefiners.narrow(base_other_input, observed, texts, hierarchy: reached_hosts, lineage_of: lineage_for_object, world: object_world, extra_mixins: object_extra_mixins, replaced: base_other_input, doubted: unfollowed_lines)
                             OtherBodies.reasons(every_text, narrowed_other, elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(ClosedWorld.replaceable_defs(texts, among: narrowed_late))
                           end
         @replaceable = round_redefined.keys.to_set
