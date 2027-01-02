@@ -621,6 +621,11 @@ module Sigfactory
       # : () -> Array[Assigned::Def]
       def guarded: () -> Array[Assigned::Def]
 
+      # Whether every test that may find a nil in the def loses nothing where
+      # a note hides that nil (OpenTests).
+      # : (Assigned::Def) -> bool
+      def open_tests?: (Assigned::Def) -> bool
+
       # The defs where a read of the variable needs a value, each with the
       # offsets of the reads that are guarded and of the ones that are not.
       # : () -> Array[[Assigned::Def, Set[Integer], Set[Integer]]]
@@ -951,6 +956,13 @@ module Sigfactory
       # How many reads need a value.
       attr_reader needed: Integer
 
+      # The offsets of the tests of the variable that may find a nil.
+      attr_reader tests: Set[Integer]
+
+      # Whether the way ends in the first side of each branch and in its other
+      # one, by the offset of the branch.
+      attr_reader ends: Hash[Integer, [ bool, bool ]]
+
       @raising: ^(String) -> bool
 
       @asked: Set[Integer]
@@ -1035,8 +1047,12 @@ module Sigfactory
       # : (Prism::Node, state) -> [state, state]
       def paths: (Prism::Node, state) -> [ state, state ]
 
-      # : (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
-      def branch: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
+      # : (Prism::IfNode | Prism::UnlessNode, state, Prism::Node?, Prism::Node?) -> state
+      def branch: (Prism::IfNode | Prism::UnlessNode, state, Prism::Node?, Prism::Node?) -> state
+
+      # Keeps the reads of the variable in a test that no guard stands ahead of.
+      # : (Prism::Node, state) -> void
+      def asked: (Prism::Node, state) -> void
 
       # : (Prism::Node?, state) -> state
       def step: (Prism::Node?, state) -> state

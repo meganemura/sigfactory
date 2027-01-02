@@ -1,0 +1,101 @@
+# Generated from lib/sigfactory/doubts/open_tests.rb with RBS::Inline
+
+module Sigfactory
+  # Says where a note that a variable holds no nil would change what the
+  # checker makes of a test of that variable.
+  #
+  # Guarded puts such a note on a def whose reads that need a value all have
+  # one. A test may still find the nil, and with the note the checker takes
+  # the nil's side of it for code that never runs: `@customer && label` loses
+  # the nil, and after `x = 1 unless @customer` the local is what it was
+  # before. So a type may stand on the note only where each test that may
+  # find a nil loses nothing:
+  #
+  # - its answer is used as a value, as in `@customer.nil?`, which is no nil;
+  # - or it is the predicate of an `if`, an `unless` or a ternary whose side
+  #   for nil ends the way there (return, raise), or which ends the def, so
+  #   nothing reads what that side left, or whose sides write no local and
+  #   ask nothing.
+  #
+  # It lists these, and any other place of a test counts.
+  #
+  # It is pure: the body of a def, the places of the tests, and which sides
+  # of its branches end the way in. It knows Prism and nothing of the
+  # checkers, types, or files.
+  class OpenTests
+    # The questions that are true for nil.
+    EMPTY: Set[Symbol]
+
+    # The nodes that may change what the checker knows after them: a write
+    # of a local, a question, or a way out.
+    TELLING: Array[singleton(Prism::Node)]
+
+    # The ways out that go on in the same def.
+    LEAVING: Array[singleton(Prism::Node)]
+
+    # The writes among them.
+    WRITES: Array[singleton(Prism::Node)]
+
+    @ends: Hash[Integer, [ bool, bool ]]
+
+    @body: Prism::Node
+
+    @above: Hash[Prism::Node, Prism::Node]
+
+    # Whether no test at the places may lose a nil to the note. ends holds,
+    # for the place of each branch, whether the way ends in its first side
+    # and in its other one.
+    # @rbs body: Prism::Node
+    # @rbs places: Set[Integer]
+    # @rbs ends: Hash[Integer, [bool, bool]]
+    # : (Prism::Node, Set[Integer], Hash[Integer, [bool, bool]]) -> bool
+    def self.harmless?: (Prism::Node, Set[Integer], Hash[Integer, [ bool, bool ]]) -> bool
+
+    # : (Prism::Node, Hash[Integer, [bool, bool]]) -> void
+    def initialize: (Prism::Node, Hash[Integer, [ bool, bool ]]) -> void
+
+    # @rbs places: Set[Integer]
+    # : (Set[Integer]) -> bool
+    def harmless?: (Set[Integer]) -> bool
+
+    private
+
+    # : (Prism::Node) -> bool
+    def variable?: (Prism::Node) -> bool
+
+    # : (Prism::Node) -> bool
+    def test?: (Prism::Node) -> bool
+
+    # A loop goes on or ends by its test, which no side of it shows.
+    # : (Prism::Node?) -> bool
+    def loop?: (Prism::Node?) -> bool
+
+    # Whether the value of a node decides a branch or is one side of an
+    # operator, through the parentheses and negations around it.
+    # : (Prism::Node) -> bool
+    def joined?: (Prism::Node) -> bool
+
+    # Whether a branch loses nothing when the checker drops its side for
+    # nil, or takes another question of the predicate for answered there.
+    # : (Prism::IfNode | Prism::UnlessNode, bool, bool) -> bool
+    def branch?: (Prism::IfNode | Prism::UnlessNode, bool, bool) -> bool
+
+    # Whether a side reads nothing that a question ahead of it may have
+    # narrowed.
+    # : (Prism::Node) -> bool
+    def plain?: (Prism::Node) -> bool
+
+    # : (Prism::Node) -> bool
+    def quiet?: (Prism::Node) -> bool
+
+    # : (Prism::Node) -> bool
+    def writes?: (Prism::Node) -> bool
+
+    # Whether nothing of the def runs after the node.
+    # : (Prism::Node) -> bool
+    def last?: (Prism::Node) -> bool
+
+    # : (Prism::Node) { (Prism::Node) -> boolish } -> bool
+    def any?: (Prism::Node) { (Prism::Node) -> boolish } -> bool
+  end
+end
