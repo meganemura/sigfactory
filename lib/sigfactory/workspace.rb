@@ -2128,7 +2128,10 @@ module Sigfactory
       ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
       # A member that a macro makes keeps the name of its own reader, which
       # each model of it has.
-      made_by_models(facts, typed.reject(&:defined_by).flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] ||= place }
+      # The has_one that has_rich_text declares is the one its readers
+      # read, and the booted app showed it to be Active Record's own.
+      declared_with = Signatures.rich_text_readers(facts).map { "rich_text_#{_1.last}" }
+      made_by_models(facts, typed.reject(&:defined_by).flat_map(&:kept_names).uniq, declared_with).each { |name, place| found["def #{name}"] ||= place }
       # What a record holds comes from its builder, or from data that a text
       # loads into an object of any class.
       if typed.any? { _1.kept_names.include?(RECORD_BUILDER) } && (place = filled_unnamed(every.merge(uncompiled)))
@@ -2305,16 +2308,20 @@ module Sigfactory
 
     # The names that a record of the app answers with a method Rails made for
     # it, as `tap` in a model with `has_one :tap`, each with what made it: no
-    # text has a def of such a name.
+    # text has a def of such a name. The associations in `own` are the
+    # ones that the members read, so they and what Rails made for them
+    # do not count.
     # @rbs facts: Facts
     # @rbs names: Array[String]
-    #: (Facts, Array[String]) -> Hash[String, String]
-    def made_by_models(facts, names)
+    # @rbs own: Array[String]
+    #: (Facts, Array[String], ?Array[String]) -> Hash[String, String]
+    def made_by_models(facts, names, own = [])
       return {} if names.empty?
 
       facts.models.each_with_object({}) do |model, found| #$ Hash[String, String]
         columns = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
-        { "column" => columns, "association" => model.associations.map(&:name), "store" => model.accessors, "macro" => model.generated_methods.reject(&:singleton).map(&:name) }.each do |kind, made|
+        { "column" => columns, "association" => model.associations.map(&:name) - own, "store" => model.accessors,
+          "macro" => model.generated_methods.reject(&:singleton).map(&:name) - own.flat_map { [_1, "build_#{_1}"] } }.each do |kind, made|
           (names & made).each { found[_1] ||= "a #{kind} of #{model.name}" }
         end
       end

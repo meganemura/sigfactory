@@ -862,11 +862,14 @@ module Sigfactory
 
     # The names that a record of the app answers with a method Rails made for
     # it, as `tap` in a model with `has_one :tap`, each with what made it: no
-    # text has a def of such a name.
+    # text has a def of such a name. The associations in `own` are the
+    # ones that the members read, so they and what Rails made for them
+    # do not count.
     # @rbs facts: Facts
     # @rbs names: Array[String]
-    # : (Facts, Array[String]) -> Hash[String, String]
-    def made_by_models: (Facts, Array[String]) -> Hash[String, String]
+    # @rbs own: Array[String]
+    # : (Facts, Array[String], ?Array[String]) -> Hash[String, String]
+    def made_by_models: (Facts, Array[String], ?Array[String]) -> Hash[String, String]
 
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
