@@ -241,6 +241,123 @@ class HelperSelfTest < Minitest::Test
     refute_match(/def content_tag:/, interface.([tag]))
   end
 
+  # The signatures say that the classes which hold a helper are all that its
+  # interface stands for, and only where the texts show that nothing else runs
+  # its methods: a tool renames a method of a view on that word.
+  def test_the_interface_of_a_helper_says_when_the_views_alone_stand_behind_it
+    page = Sigfactory::Facts::Template.new(default_render: [], path: "app/views/receipt_mailer/receipt.html.erb", handler: "erb", format: "html", owner: "::ReceiptMailer", owners: ["::ReceiptMailer"], rendered_by: nil, locals: nil,
+                                            undeclared_locals: nil, streamed: nil, unrendered: nil, code: "amount(1)", unread: nil)
+    shop = Shop.facts.with(templates: [page])
+    test = Sigfactory::Outline.of("class MoneyHelperTest < ActionView::TestCase\nend\n")
+    marked = lambda do |found = nil, facts: shop, outlines: []|
+      written = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines + outlines, [], Sigfactory::Results::NONE, written: found ? { Sigfactory::ViewHolders::KEY => found } : {})
+      written.fetch("money_helper.rbs").include?("%a{implemented_by_includers}\ninterface ::MoneyHelper::_View\n")
+    end
+    assert marked.()
+    assert marked.("Order<OtherHelper other_line")
+    refute marked.("Order<MoneyHelper")
+    refute marked.("*<MoneyHelper")
+    refute marked.("*<*")
+    refute marked.("total_line")
+    assert marked.("MoneyHelperTest<MoneyHelper", outlines: test)
+    holding = Sigfactory::Outline.of("class Late\n  include MoneyHelper\nend\n")
+    assert marked.("::Late<MoneyHelper", outlines: holding)
+    refute marked.("::Late<MoneyHelper")
+    refute marked.("MoneyHelperTest<MoneyHelper")
+    # A last name that two classes have does not say which of them it is.
+    twice = Sigfactory::Outline.of("module Old\n  class MoneyHelperTest\n  end\nend\n")
+    refute marked.("MoneyHelperTest<MoneyHelper", outlines: test + twice)
+
+    patch = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "ActionController::Base", kind: "class", self_type: nil)
+    %i[includes prepends extends].each do |way|
+      refute marked.(facts: shop.with(patches: [patch.with(way => ["MoneyHelper"])])), way
+    end
+  end
+
+  # What the texts show to hold a helper of a view beside the views.
+  def test_what_else_may_hold_a_helper_of_a_view
+    shop = Shop.facts
+    found = lambda do |text, ran: Set.new|
+      texts = { "lib/late.rb" => text }
+      definitions = Sigfactory::Redefined.definitions(texts)
+      boot = Sigfactory::ClosedWorld.boot(texts, [], definitions)
+      mixed = Sigfactory::ClosedWorld.mixins_later(texts, ran:, held: Set.new, boot:)
+      Sigfactory::ViewHolders.found(shop, texts, mixed:, rebound: Sigfactory::ClosedWorld.rebound(texts), definitions:, ran:, helped: Sigfactory::ViewWrites.place(texts, ran:, hosted: Set.new))
+    end
+    ["self.class.helper(Loud)", "ApplicationController.helper(Loud)", "ApplicationController.helper(:loud)", "self.class.helper_method(:total_line)"].each do |line|
+      text = "class Late < ApplicationController\n  def grow = #{line}\nend\n"
+      assert_equal ["*<*"], found.(text), line
+      assert_equal ["*<*"], found.(text, ran: Set["lib/late.rb"]), line
+    end
+    assert_empty found.("class Late < ApplicationController\n  helper Loud\nend\n", ran: Set["lib/late.rb"])
+    assert_empty found.("class Late\n  def price = 1\n  include Comparable\nend\n")
+    assert_equal ["::Late<MoneyHelper"], found.("class Late\n  include MoneyHelper\nend\n")
+    assert_includes found.("class Late\n  prepend MoneyHelper\nend\n"), "*<MoneyHelper"
+    assert_includes found.("class Late\n  include MoneyHelper if ENV[\"LATE\"]\nend\n"), "*<MoneyHelper"
+    assert_includes found.("Late.include(MoneyHelper)\n"), "Late<MoneyHelper"
+    assert_includes found.("Class.new { include MoneyHelper }\n"), "*<MoneyHelper"
+    assert_includes found.("def grow(object) = object.extend(MoneyHelper)\n"), "*<MoneyHelper"
+    assert_equal ["*<*"], found.("def grow(object, mod) = object.extend(mod)\n")
+    assert_includes found.("MoneyHelper.instance_method(:total_line).bind_call(self)\n"), "*<MoneyHelper"
+    assert_equal ["total_line"], found.("class Late\n  def total_line(cents) = cents\nend\n")
+    assert_empty found.("class Late\n  def total_line(cents) = cents\nend\n", ran: Set["lib/late.rb"])
+
+    # What a file of the boot holds outside the statements of its classes may
+    # run later, or ran on an object that the facts do not list.
+    booted = ->(text) { found.(text, ran: Set["lib/late.rb"]) }
+    loud = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Loud", self_type: nil)
+    quiet = shop
+    shop = shop.with(namespaces: shop.namespaces + [loud])
+    ["class Late\n  include MoneyHelper\n  include Loud\nend\n", "class Late\n  private def total_line(cents) = cents\nend\n", "class Late\n  def size = MoneyHelper.amount(1)\nend\n", "module MoneyHelper\n  def other = MoneyHelper.name\nend\n"].each { assert_empty booted.(_1), _1 }
+    ["view_context.extend(Loud)", "ActionView::Base.prepend(Loud)", "MoneyHelper.prepend(Loud)", "MoneyHelper.include(Loud)", "view.singleton_class.send(:include, Loud)", "view.define_singleton_method(:total_line) { 1 }", "def view.total_line(cents) = cents"].each do |line|
+      assert_includes booted.("class Late\n  def grow(view)\n    #{line}\n  end\nend\n"), "total_line", line
+    end
+    shop = quiet
+    {
+      "an object that a body extends" => "class Late\n  TOOL = Receipt.new.extend(MoneyHelper)\nend\n",
+      "an object that a block extends" => "Rails.application.config.to_prepare { TOOL = Receipt.new.extend(MoneyHelper) }\n",
+      "a copy by a refinement" => "module Late\n  refine(Receipt) { import_methods MoneyHelper }\nend\n",
+      "a copy of one method" => "class Late\n  define_method(:amount, MoneyHelper.instance_method(:amount))\nend\n",
+      "another name" => "class Late\n  Money = MoneyHelper\n  include Money\nend\n",
+      "a list" => "class Late\n  [MoneyHelper].each { |one| include one }\nend\n",
+      "a name as a text" => "class Late\n  define_method(:amount, \"MoneyHelper\".constantize.instance_method(:amount))\nend\n",
+      "the module through a method" => "class Late\n  MoneyHelper.then { |one| include one }\nend\n",
+      "a module that holds it" => "module Kit\n  include MoneyHelper\nend\nclass Late\n  TOOL = Receipt.new.extend(Kit)\nend\n",
+      "another name for one that holds it" => "module Kit\n  include MoneyHelper\nend\nclass Late\n  Tools = Kit\n  include Tools\nend\n"
+    }.each do |label, text|
+      assert_includes [["*<*"], ["*<MoneyHelper"]], found.(text).grep(/\A\*</).first(1), label
+      kit = text.include?("module Kit") ? [loud.with(name: "Kit", includes: ["MoneyHelper"], defined_methods: [])] : []
+      shop = quiet.with(namespaces: quiet.namespaces + kit)
+      assert_includes [["*<*"], ["*<MoneyHelper"]], booted.(text).grep(/\A\*</).first(1), label
+      shop = quiet
+    end
+
+    # A method that the class takes from the app's own code stands ahead of a view's.
+    concern = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Totals", self_type: nil)
+    base = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Ledger", kind: "class", self_type: nil, includes: ["Totals"], defined_methods: [])
+    shop = shop.with(namespaces: shop.namespaces + [concern, base])
+    assert_includes found.("class LateTest < ActionView::TestCase\n  include Totals\nend\n"), "total_line"
+    assert_includes found.("class Late < Ledger\n  include MoneyHelper\nend\n"), "total_line"
+    assert_includes found.("module Kit\n  include MoneyHelper\nend\nclass Near\n  include Kit\nend\nclass Late < Near\n  include Totals\nend\n"), "total_line"
+    assert_includes found.("class LateTest < ActiveSupport::TestCase\n  include Totals\nend\nclass ActiveSupport::TestCase\n  include MoneyHelper\nend\n"), "total_line"
+    holder = base.with(name: "Booted", includes: ["MoneyHelper"])
+    shop = shop.with(namespaces: shop.namespaces + [holder])
+    assert_includes found.("class Late < Booted\n  include Totals\nend\n"), "total_line"
+    # An object that holds no helper answers no call of one.
+    assert_empty found.("class Late < Ledger\nend\n")
+    assert_empty found.("class LateTest < ActiveSupport::TestCase\n  include Totals\nend\n")
+    %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].each do |above|
+      own = "class LateTest < #{above}\n  def total_line(cents) = cents\nend\n"
+      assert_empty found.(own)
+      assert_includes found.("#{own}class LateTest\n  include MoneyHelper\nend\n"), "total_line"
+      assert_includes found.("#{own}class BelowTest < LateTest\nend\n"), "total_line"
+      assert_includes found.("#{own}class #{above}\n  include MoneyHelper\nend\n"), "total_line"
+    end
+    # Another class of the same last name, as Ledger::Base beside ActionView::Base, brings nothing.
+    shop = shop.with(namespaces: shop.namespaces + [concern.with(name: "Ledger::Base", kind: "class")])
+    refute_includes found.("class Late < Shelf::Base\n  include MoneyHelper\nend\n"), "total_line"
+  end
+
   # The interface of a helper asks each view for the methods of helper_method.
   # Where a view takes no argument for one, an interface that takes any is
   # more than the view answers, and the checker refused each helper of each
