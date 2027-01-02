@@ -3750,9 +3750,21 @@ module Sigfactory
         end
       end
 
+      # The known superclasses of every namespace, nearest first.
+      #: () -> Hash[String, Array[String]]
+      def superclass_map = @facts.namespaces.to_h { [_1.name.delete_prefix("::"), superclasses(_1.name.delete_prefix("::"))] }
+
       # What an exception of the app inherits from in Ruby. Its code makes a
       # new object of the class only by `exception`, which runs `initialize`.
       THROWN = %w[Exception StandardError RuntimeError ArgumentError].freeze #: Array[String]
+
+      # Core Ruby exception classes whose only singleton method that builds an
+      # instance is Exception.exception (invoked by `raise Klass, msg`).
+      RUBY_EXCEPTIONS = %w[
+        Exception ArgumentError EOFError EncodingError FiberError FloatDomainError FrozenError IOError IndexError Interrupt KeyError LoadError LocalJumpError
+        NameError NoMatchingPatternError NoMatchingPatternKeyError NoMemoryError NoMethodError NotImplementedError RangeError RegexpError RuntimeError ScriptError
+        SecurityError SignalException StandardError StopIteration SyntaxError SystemExit SystemStackError ThreadError TypeError UncaughtThrowError ZeroDivisionError
+      ].to_set.freeze #: Set[String]
 
       # The classes and modules of the app that stand above each one of it, on
       # either side: its superclasses, and what it, or one of those, mixes in.
@@ -4001,22 +4013,56 @@ module Sigfactory
         return "#{owner} is a #{found.record&.kind} class, whose new hands initialize what it takes" if found.record
 
         outside = superclasses(owner).find { namespace_named(_1).nil? || outside?(_1) }
-        return "#{owner} inherits from #{outside}, whose code may build it" if outside
+        ruby_exc = outside && ruby_exception_safe?(outside)
+        return "#{owner} inherits from #{outside}, whose code may build it" if outside && !ruby_exc
 
         # A class below hands initialize what its own new passes to super,
         # which need not be what its callers pass, so its new counts as much
         # as the owner's. A module extended into any of them may define new.
         line = [owner, *superclasses(owner)] | callers
-        maker = line.find { |name| namespace_of(name).defined_methods.any? { _1.singleton && %w[new allocate].include?(_1.name) } }
-        return "#{maker} defines its own new or allocate" if maker
+        # Exclude outside/library classes when checking namespace_of(name).
+        app_line = line.reject { namespace_named(_1).nil? || outside?(_1) }
+        blocked_singletons = ruby_exc ? %w[new allocate exception] : %w[new allocate]
+        maker_name = nil #: String?
+        maker = app_line.find do |name|
+          hit = namespace_of(name).defined_methods.find { _1.singleton && blocked_singletons.include?(_1.name) }
+          maker_name = hit&.name
+          !hit.nil?
+        end
+        return "#{maker} defines its own #{maker_name}" if maker
 
-        extended = line.find { !namespace_of(_1).extends.empty? }
+        extended = app_line.find { !namespace_of(_1).extends.empty? }
         return "#{extended} extends #{namespace_of(extended).extends.first}, whose new may hand initialize other values" if extended
 
         below = callers.find { |name| name != owner && namespace_of(name).defined_methods.any? { !_1.singleton && _1.name == "initialize" } }
         return "the initialize of #{below} may reach it through super" if below
 
         nil
+      end
+
+      # Whether a library superclass is a core Ruby exception whose exception,
+      # new, and allocate singleton methods have not been replaced by patches.
+      # @rbs name: String
+      #: (String) -> bool
+      def ruby_exception_safe?(name)
+        return false unless RUBY_EXCEPTIONS.include?(name)
+
+        checked = (RUBY_EXCEPTIONS | %w[Object BasicObject Kernel Class Module]).to_set
+        return false if @facts.namespaces.any? do |space|
+          clean = space.name.delete_prefix("::")
+          next false unless checked.include?(clean)
+
+          space.defined_methods.any? { _1.singleton && %w[new allocate exception].include?(_1.name) } ||
+            (RUBY_EXCEPTIONS.include?(clean) && !(space.extends + space.prepends).empty?)
+        end
+
+        (@facts.patches || []).each do |patch|
+          clean = patch.name.delete_prefix("::")
+          next unless checked.include?(clean)
+          return false if (patch.defined_methods + patch.library_methods).any? { _1.singleton && %w[new allocate exception].include?(_1.name) }
+          return false if RUBY_EXCEPTIONS.include?(clean) && !(patch.extends + patch.prepends).empty?
+        end
+        true
       end
 
       # Why a private method's calls cannot decide its parameters because

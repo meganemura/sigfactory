@@ -8,13 +8,13 @@ class HandedClassesTest < Minitest::Test
 
   def test_a_class_given_to_a_call_goes_on
     ["use Guard", "use(kind: Guard)", "use([Guard, 1])", "kind = Guard", "KINDS = { a: Guard }.freeze", "def kind = Guard", "Guard.then { use(_1) }", "use(\"Kit::Guard\")", "ok ? Guard : nil",
-     "[Guard].each { use(_1) }", "[Guard].map { use(it) }", "[Guard].map { |one| one }", "[Guard].map(&use)", "use(&Guard)", "Guard.method(:new)", "[Guard].find { _1.name }"].each do |text|
+     "[Guard].each { use(_1) }", "[Guard].map { use(it) }", "[Guard].map { |one| one }", "[Guard].map(&use)", "use(&Guard)", "Guard.method(:new)", "[Guard].find { _1.name }", "raise Guard, 1", "Guard.exception(\"x\")"].each do |text|
       assert_equal({ "Guard" => "a.rb:1" }, found(text), text)
     end
   end
 
   def test_a_class_that_a_text_calls_or_asks_about_stays
-    ["Guard.new(1)", "Kit::Guard.go", "class Big < Guard\nend", "x.is_a?(Guard)", "x.is_a?(Kit::Guard)", "case x\nwhen Guard then 1\nend", "begin\nrescue Guard\nend", "raise Guard, 1", "assert_equal Guard, x.class",
+    ["Guard.new(1)", "Kit::Guard.go", "class Big < Guard\nend", "x.is_a?(Guard)", "x.is_a?(Kit::Guard)", "case x\nwhen Guard then 1\nend", "begin\nrescue Guard\nend", "assert_equal Guard, x.class",
      "Guard === x", "x == Guard", "Guard::SIZE.size", "x in Guard", "[Guard].map { _1.new(1) }", "[Guard].map { it.new(1) }", "[Guard].any? { |one| one.fits?(x) }", "[Guard].include?(x)", "title(\"Guard\")"].each do |text|
       assert_empty found(text), text
     end

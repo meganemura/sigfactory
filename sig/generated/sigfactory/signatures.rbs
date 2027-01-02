@@ -2265,9 +2265,17 @@ module Sigfactory
       # : (Facts::Method, bool, ?kept: bool) -> String?
       def library_runs: (Facts::Method, bool, ?kept: bool) -> String?
 
+      # The known superclasses of every namespace, nearest first.
+      # : () -> Hash[String, Array[String]]
+      def superclass_map: () -> Hash[String, Array[String]]
+
       # What an exception of the app inherits from in Ruby. Its code makes a
       # new object of the class only by `exception`, which runs `initialize`.
       THROWN: Array[String]
+
+      # Core Ruby exception classes whose only singleton method that builds an
+      # instance is Exception.exception (invoked by `raise Klass, msg`).
+      RUBY_EXCEPTIONS: Set[String]
 
       # The classes and modules of the app that stand above each one of it, on
       # either side: its superclasses, and what it, or one of those, mixes in.
@@ -2382,6 +2390,12 @@ module Sigfactory
       # @rbs callers: Array[String]
       # : (String, Array[String]) -> String?
       def built: (String, Array[String]) -> String?
+
+      # Whether a library superclass is a core Ruby exception whose exception,
+      # new, and allocate singleton methods have not been replaced by patches.
+      # @rbs name: String
+      # : (String) -> bool
+      def ruby_exception_safe?: (String) -> bool
 
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none

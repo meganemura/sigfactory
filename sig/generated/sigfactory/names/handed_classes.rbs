@@ -24,15 +24,16 @@ module Sigfactory
   # Pure: texts in, the last name of each such class with the first place out.
   # It knows Prism, and nothing of the checker, files, or Rails.
   class HandedClasses
-    # What asks about a class, or raises it, and keeps none. Ruby and the test
-    # libraries give each of these names one meaning.
+    # What asks about a class and keeps none. Ruby and the test libraries give
+    # each of these names one meaning. `raise` and `fail` are omitted because
+    # passing a class to them calls `exception`, which builds one with `new`.
     ASKS: Set[Symbol]
 
     # The checks of Minitest and Active Support, by the start of the name.
     CHECKS: Regexp
 
-    # The calls on a class that give it back or something that holds it, and
-    # `extend`, whose module may build one by `new`.
+    # The calls on a class that give it back, something that holds it, or may
+    # build one through reflection or exception creation.
     GIVES: Set[Symbol]
 
     # The calls that give the class of an object.
@@ -57,13 +58,21 @@ module Sigfactory
 
       attr_reader itself(): bool
 
-      def self.new: (Array[Prism::Node] around, String? host, bool itself) -> instance
-                  | (around: Array[Prism::Node], host: String?, itself: bool) -> instance
+      attr_reader nesting(): Array[String]
 
-      def self.members: () -> [ :around, :host, :itself ]
+      def self.new: (Array[Prism::Node] around, String? host, bool itself, Array[String] nesting) -> instance
+                  | (around: Array[Prism::Node], host: String?, itself: bool, nesting: Array[String]) -> instance
 
-      def members: () -> [ :around, :host, :itself ]
+      def self.members: () -> [ :around, :host, :itself, :nesting ]
+
+      def members: () -> [ :around, :host, :itself, :nesting ]
     end
+
+    @superclasses: Hash[String, Array[String]]
+
+    @rescue_from_owners: Set[String]
+
+    @compare_only: Hash[String, Array[{ owner: String, index: Integer }]]
 
     @unnamed: Array[[ String, String? ]]
 
@@ -75,8 +84,18 @@ module Sigfactory
     attr_reader found: Hash[String, String]
 
     # @rbs texts: Hash[String, String] -- by path, a template as the Ruby its handler wrote
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs compare_only: Array[CompareOnlyClasses::Entry]
+    # @rbs rescue_from_owners: Set[String]
+    # @rbs superclasses: Hash[String, Array[String]]
+    # : (Hash[String, String], ?compare_only: Array[CompareOnlyClasses::Entry], ?rescue_from_owners: Set[String], ?superclasses: Hash[String, Array[String]]) -> void
+    def initialize: (Hash[String, String], ?compare_only: Array[CompareOnlyClasses::Entry], ?rescue_from_owners: Set[String], ?superclasses: Hash[String, Array[String]]) -> void
+
+    # Drops any compare-only entry whose reader, method, or owner is touched
+    # in app texts in a way that could expose or redefine the container.
+    # @rbs texts: Hash[String, String]
+    # @rbs compare_only: Array[CompareOnlyClasses::Entry]
+    # : (Hash[String, String], Array[CompareOnlyClasses::Entry]) -> Hash[String, Array[{ owner: String, index: Integer }]]
+    def safe_compare_only: (Hash[String, String], Array[CompareOnlyClasses::Entry]) -> Hash[String, Array[{ owner: String, index: Integer }]]
 
     # The method, open where one of the classes whose `new` runs it is handed
     # on. Only an initialize is asked about.
@@ -116,9 +135,22 @@ module Sigfactory
 
     # Whether the place leaves the class with the code around it.
     # @rbs node: Prism::Node
-    # @rbs around: Array[Prism::Node]
-    # : (Prism::Node, Array[Prism::Node]) -> bool
-    def kept?: (Prism::Node, Array[Prism::Node]) -> bool
+    # @rbs place: Place
+    # : (Prism::Node, Place) -> bool
+    def kept?: (Prism::Node, Place) -> bool
+
+    # Whether node is a direct positional argument to Active Support's
+    # rescue_from or a proven compare-only library class method.
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # : (Prism::Node, Place) -> bool
+    def compare_only_arg?: (Prism::Node, Place) -> bool
+
+    # Resolves a constant receiver without matching a shadowed outer name.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> String?
+    def resolve_receiver: (Prism::Node, Array[String]) -> String?
 
     # @rbs call: Prism::Node?
     # : (Prism::Node?) -> bool

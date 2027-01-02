@@ -21,6 +21,7 @@ require_relative "init"
 require_relative "association_writes"
 require_relative "block_answers"
 require_relative "names/builder_keys"
+require_relative "names/compare_only_classes"
 require_relative "names/computed_files"
 require_relative "block_types"
 require_relative "interfaces"
@@ -1044,10 +1045,18 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, posers: empty, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil, library_compare_only: nil
       )
       write_facts(facts)
       facts
+    end
+
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def library_facts(facts, texts)
+      entries = CompareOnlyClasses.entries(texts).map { Facts::CompareOnlyCall.new(owner: _1.owner, name: _1.name, index: _1.index, reader: _1.reader) }
+      entries.empty? ? facts : facts.with(library_compare_only: entries)
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -6806,7 +6815,20 @@ module Sigfactory
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       handing = handing.merge(helper_takes(forwards, methods, writer, facts, apart.merge(texts)))
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
-      classes_handed = HandedClasses.new(every)
+      compare_only = (facts.library_compare_only || []).map { CompareOnlyClasses::Entry.new(owner: _1.owner, name: _1.name, index: _1.index, reader: _1.reader) }
+      super_map = writer.superclass_map
+      rescue_from_owners = Set.new #: Set[String]
+      if !plain? && (facts.patches || []).none? { |patch| (patch.defined_methods + patch.library_methods).any? { _1.name == "rescue_from" && patch.name.delete_prefix("::") != "ActiveSupport::Rescuable::ClassMethods" } } &&
+         late.none? { _1.names&.include?("rescue_from") }
+        facts.namespaces.each do |space|
+          clean = space.name.delete_prefix("::")
+          super_chain = super_map[clean] || []
+          if space.includes.include?("ActiveSupport::Rescuable") || super_chain.any? { %w[ActionController::Base ActionController::API ActionController::Metal ActiveJob::Base ActionMailer::Base].include?(_1) }
+            rescue_from_owners << clean
+          end
+        end
+      end
+      classes_handed = HandedClasses.new(every, compare_only:, rescue_from_owners:, superclasses: super_map)
       takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.

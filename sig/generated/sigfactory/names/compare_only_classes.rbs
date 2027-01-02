@@ -1,0 +1,190 @@
+# Generated from lib/sigfactory/names/compare_only_classes.rb with RBS::Inline
+
+module Sigfactory
+  # Finds library class methods whose positional parameter is only stored to
+  # compare against raised exceptions (never instantiated, raised, called with
+  # unknown methods, or handed onward).
+  #
+  # Pure: Prism AST analysis over library texts only. Any unrecognized use,
+  # reopening, dynamic dispatch, alias, or unsafe container read anywhere in
+  # the library texts disqualifies the method so callers fall back to opening
+  # the class's initialize.
+  module CompareOnlyClasses
+    class Entry < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader index(): Integer
+
+      attr_reader reader(): String?
+
+      def self.new: (String owner, String name, Integer index, String? reader) -> instance
+                  | (owner: String, name: String, index: Integer, reader: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :index, :reader ]
+
+      def members: () -> [ :owner, :name, :index, :reader ]
+    end
+
+    CORE_NAMES: Set[String]
+
+    COMPARISONS: Set[Symbol]
+
+    HASH_READ_ONLY: Set[Symbol]
+
+    ARRAY_PREDS: Set[Symbol]
+
+    ARRAY_FINDS: Set[Symbol]
+
+    FORBIDDEN_CALLS: Set[Symbol]
+
+    SEND_CALLS: Set[Symbol]
+
+    CONTAINER_OPS: Set[Symbol]
+
+    class Container < Data
+      attr_reader kind(): Symbol
+
+      attr_reader ivar(): Symbol
+
+      attr_reader reader(): String?
+
+      attr_reader slot(): Integer?
+
+      def self.new: (Symbol kind, Symbol ivar, String? reader, Integer? slot) -> instance
+                  | (kind: Symbol, ivar: Symbol, reader: String?, slot: Integer?) -> instance
+
+      def self.members: () -> [ :kind, :ivar, :reader, :slot ]
+
+      def members: () -> [ :kind, :ivar, :reader, :slot ]
+    end
+
+    # Returns proven compare-only singleton method parameters from library texts.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Entry]
+    def self.entries: (Hash[String, String]) -> Array[Entry]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.core_reopened?: (Hash[String, String]) -> bool
+
+    # @rbs texts: Hash[String, String]
+    # @rbs reader: String
+    # : (Hash[String, String], String) -> bool
+    def self.reader_exposed_in_symbols?: (Hash[String, String], String) -> bool
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }]
+    def self.collect_classes: (Hash[String, String]) -> Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs classes: Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }]
+    # : (Prism::Node, Array[String], Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }]) -> void
+    def self.walk_classes: (Prism::Node, Array[String], Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs info: { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }
+    # @rbs classes: Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }]
+    # @rbs singleton: bool
+    # : (Prism::Node, Array[String], { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }, Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }], singleton: bool) -> void
+    def self.scan_class_body: (Prism::Node, Array[String], { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }, Hash[String, { singles: Hash[String, Array[Prism::DefNode]], instances: Hash[String, Array[Prism::DefNode]], unsafe: bool }], singleton: bool) -> void
+
+    # @rbs node: Prism::Node?
+    # @rbs allow_self_send: bool
+    # : (Prism::Node?, allow_self_send: bool) -> bool
+    def self.contains_forbidden?: (Prism::Node?, allow_self_send: bool) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> String?
+    def self.resolve_const: (Prism::Node, Array[String]) -> String?
+
+    # @rbs singles: Hash[String, Array[Prism::DefNode]]
+    # : (Hash[String, Array[Prism::DefNode]]) -> Hash[String, [Symbol, Symbol]]
+    def self.extract_readers: (Hash[String, Array[Prism::DefNode]]) -> Hash[String, [ Symbol, Symbol ]]
+
+    # @rbs params: Prism::ParametersNode
+    # : (Prism::ParametersNode) -> bool
+    def self.simple_required_params?: (Prism::ParametersNode) -> bool
+
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def self.single_stmt: (Prism::Node) -> Prism::Node?
+
+    # @rbs param: Symbol
+    # @rbs mdef: Prism::DefNode
+    # @rbs owner: String
+    # @rbs singles: Hash[String, Array[Prism::DefNode]]
+    # @rbs instances: Hash[String, Array[Prism::DefNode]]
+    # @rbs readers: Hash[String, [Symbol, Symbol]]
+    # @rbs texts: Hash[String, String]
+    # : (Symbol, Prism::DefNode, String, Hash[String, Array[Prism::DefNode]], Hash[String, Array[Prism::DefNode]], Hash[String, [Symbol, Symbol]], Hash[String, String]) -> (Container | false | nil)
+    def self.compare_only_container: (Symbol, Prism::DefNode, String, Hash[String, Array[Prism::DefNode]], Hash[String, Array[Prism::DefNode]], Hash[String, [ Symbol, Symbol ]], Hash[String, String]) -> (Container | false | nil)
+
+    # @rbs node: Prism::Node?
+    # @rbs readers: Hash[String, [Symbol, Symbol]]
+    # : (Prism::Node?, Hash[String, [Symbol, Symbol]]) -> Container?
+    def self.container_of: (Prism::Node?, Hash[String, [ Symbol, Symbol ]]) -> Container?
+
+    # @rbs node: Prism::Node?
+    # @rbs param: Symbol
+    # @rbs ignore: Prism::Node?
+    # : (Prism::Node?, Symbol, ?ignore: Prism::Node?) -> bool
+    def self.reads_local?: (Prism::Node?, Symbol, ?ignore: Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs container: Container
+    # : (Prism::Node?, Container) -> bool
+    def self.mentions_container?: (Prism::Node?, Container) -> bool
+
+    # @rbs container: Container
+    # @rbs owner: String
+    # @rbs writer_def: Prism::DefNode
+    # @rbs singles: Hash[String, Array[Prism::DefNode]]
+    # @rbs instances: Hash[String, Array[Prism::DefNode]]
+    # @rbs texts: Hash[String, String]
+    # : (Container, String, Prism::DefNode, Hash[String, Array[Prism::DefNode]], Hash[String, Array[Prism::DefNode]], Hash[String, String]) -> bool
+    def self.safe_container?: (Container, String, Prism::DefNode, Hash[String, Array[Prism::DefNode]], Hash[String, Array[Prism::DefNode]], Hash[String, String]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.self_class?: (Prism::Node?) -> bool
+
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Hash[Prism::Node, Prism::Node]
+    def self.build_parents: (Prism::Node) -> Hash[Prism::Node, Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs container: Container
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # @rbs root: Prism::Node
+    # : (Prism::Node, Container, Hash[Prism::Node, Prism::Node], Prism::Node) -> bool
+    def self.safe_container_use?: (Prism::Node, Container, Hash[Prism::Node, Prism::Node], Prism::Node) -> bool
+
+    # @rbs block: Prism::Node?
+    # @rbs slot: Integer?
+    # : (Prism::Node?, Integer?) -> bool
+    def self.safe_block?: (Prism::Node?, Integer?) -> bool
+
+    # @rbs find_call: Prism::CallNode
+    # @rbs slot: Integer?
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # @rbs root: Prism::Node
+    # : (Prism::CallNode, Integer?, Hash[Prism::Node, Prism::Node], Prism::Node) -> bool
+    def self.safe_find_result?: (Prism::CallNode, Integer?, Hash[Prism::Node, Prism::Node], Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # : (Prism::Node, Hash[Prism::Node, Prism::Node]) -> bool
+    def self.value_discarded?: (Prism::Node, Hash[Prism::Node, Prism::Node]) -> bool
+
+    # @rbs body: Prism::Node
+    # @rbs param: Symbol
+    # @rbs ignore_target: Prism::Node?
+    # : (Prism::Node, Symbol, ?ignore_target: Prism::Node?) -> bool
+    def self.body_only_compares?: (Prism::Node, Symbol, ?ignore_target: Prism::Node?) -> bool
+  end
+end
