@@ -1,0 +1,1 @@
+- A lambda with an unresolved type no longer selects a return type just because the first overload supplied its input type.

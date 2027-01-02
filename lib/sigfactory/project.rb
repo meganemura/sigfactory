@@ -4622,6 +4622,11 @@ module Sigfactory
     # @rbs sure: bool
     #: (String, untyped, untyped, bool) -> bool
     def fits_parameter?(text, expected, subtyping, sure)
+      # A lambda can borrow its input type from the first overload.
+      # When its result is unknown, that input cannot rule out a
+      # competing callback signature or establish the first one.
+      return !sure if text.start_with?("^") && SteepJoins.open?(text) && expected.is_a?(::RBS::Types::Proc)
+
       return true if expected.is_a?(::RBS::Types::Bases::Any)
 
       given = ::RBS::Parser.parse_type(text, require_eof: true) or return !sure
