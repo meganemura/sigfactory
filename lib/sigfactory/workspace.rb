@@ -510,7 +510,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
-        expanded = expanded | ["current_instance_keys"] if @contracts.any? { _1.forwards.include?(CURRENT_METHOD_ADDED) }
+        expanded = expanded | ["current_instance_keys"] if @contracts.any? { _1.forwards.include?(Signatures::CURRENT_METHOD_ADDED) }
         closed = @closed_world && !brief
         sent = brief ? [] : sent_by_parameter #: Array[String]
         # What an earlier boot answered says nothing of this one.
@@ -2061,6 +2061,7 @@ module Sigfactory
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
       ModelLists.found(whole, facts.models.map(&:name)).each { |model, place| found[Signatures::LISTED + model] = place }
+      shared_current(facts, whole)&.then { found[Signatures::SHARED_CURRENT] = _1 }
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       # A name that a text computes and does not spell counts for each type
@@ -4798,9 +4799,6 @@ module Sigfactory
       definer(facts, above.delete_prefix("::"), name)
     end
 
-    # The library method that writes the class methods of current_forwards.
-    CURRENT_METHOD_ADDED = "ActiveSupport::CurrentAttributes::<<self#method_added" #: String
-
     # Each class method that Active Support writes on a subclass of
     # CurrentAttributes for an instance method the subclass's own files
     # define, with that instance method: the class method calls it once on
@@ -4814,28 +4812,40 @@ module Sigfactory
     #: (Facts, Array[String]) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def current_forwards(facts, checked)
       found = {} #: Hash[[String, String], [String, String]]
-      shared_key = (facts.expansions&.fetch("current_instance_keys", nil) || []).empty?
       facts.namespaces.each do |namespace|
         next unless namespace.kind == "class" && current_attributes?(facts, namespace)
 
-        # Rails caches the instance under name.to_sym. An override can
-        # make either class return the other's value, in either call order.
-        shared_key ||= namespace.defined_methods.any? { _1.singleton && %w[name current_instances_key].include?(_1.name) }
         defined = namespace.defined_methods.reject { _1.singleton || _1.visibility != "public" || namespace.gem_method?(_1) }.map(&:name).to_set
         made = namespace.generated_methods.select(&:singleton).map(&:name)
         made.each { found[["::#{namespace.name}", _1]] = ["::#{namespace.name}", _1] if defined.include?(_1) }
       end
       return [found, {}] if found.empty?
 
-      # The key or the backing table can change after the boot.
-      shared_key ||= checked.any? do |path|
-        code_text(path).match?(/@current_instances_key\b|\bcurrent_attributes_instances\b|\bcurrent_instances\b/)
-      end
-      why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED)
-      why ||= "a CurrentAttributes class overrides its instance key and may share its instance with another class" if shared_key
+      why = Contracts.unforwarded(@contracts, facts.bodies, Signatures::CURRENT_METHOD_ADDED)
+      why ||= "a CurrentAttributes class overrides its instance key and may share its instance with another class" if shared_current(facts, checked.to_h { [_1, code_text(_1)] })
       return [found, {}] unless why
 
       [{}, found.transform_values { why }]
+    end
+
+    # Where two subclasses of CurrentAttributes may share one instance, so
+    # that a class method of the one may run the method of the other. Rails
+    # caches the instance under name.to_sym, and an override can make either
+    # class return the other's value, in either call order. The key or the
+    # backing table can also change after the boot.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> String?
+    def shared_current(facts, texts)
+      return "the booted app" if (facts.expansions&.fetch("current_instance_keys", nil) || []).empty?
+
+      keyed = facts.namespaces.find do |namespace|
+        namespace.kind == "class" && current_attributes?(facts, namespace) &&
+          namespace.defined_methods.any? { _1.singleton && %w[name current_instances_key].include?(_1.name) }
+      end
+      return keyed.name if keyed
+
+      texts.find { |_, text| text.match?(/@current_instances_key\b|\bcurrent_attributes_instances\b|\bcurrent_instances\b/) }&.first
     end
 
     # Whether the class descends from CurrentAttributes, through the
@@ -7862,47 +7872,18 @@ module Sigfactory
     # by method name and by the path that calls.json gives the text. A
     # template is read at its compiled path, whose line 1 starts with what
     # Templates writes in front.
+    #
+    # The rounds ask the same reader which results are void, and take code from
+    # outside to change nothing, and a send to call by the names of the app's
+    # own callers alone. So does this, and the rows name both premises: without
+    # them one `load ARGV.first` in a script leaves no row.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
     # @rbs pages: Array[Templates::Read]
     #: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
     def apart_calls(texts, facts, writer, pages)
-      others = other_texts(texts.keys)
-      # The checker alone runs the Steepfile, and a tool may put the one of the
-      # folder in its place.
-      files = ([*texts.keys, *others.keys].uniq - ["Steepfile"]).sort.select { File.file?(File.join(@root, _1)) }
-      read = files.to_h { [_1, Digest::SHA256.file(File.join(@root, _1)).hexdigest] }
-      controller = ->(name) { writer.held_with?(name.delete_prefix("::"), "ActionController::Metal") }
-      # A view may hold a module of its controller's too.
-      viewed = facts.views.flat_map { |view| view.helpers.map { |name| "::#{name.delete_prefix("::")}" } }
-      owners = facts.namespaces.select { |space| space.defined_methods.any? { !_1.singleton } }.map { "::#{_1.name.delete_prefix("::")}" }.select(&controller) - viewed
-      return { "read" => read, "rows" => [] } if owners.empty?
-
-      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
-      ruby = texts.merge(code)
-      compiled = facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h
-      unread = others.slice(*facts.templates.map(&:path)).except(*compiled.keys)
-      return { "read" => read, "rows" => [] } if ApartCalls.loading(ruby.merge(compiled), words.merge(unread))
-
-      reach = void_reader(texts, writer, facts, {}).reach
-      held = ApartCalls.held(owners, reach.leaks, meeting(writer))
-      names = facts.namespaces.select { held.include?("::#{_1.name.delete_prefix("::")}") }.flat_map { |space| space.defined_methods.reject(&:singleton).map(&:name) }.to_set
-      calls = Hash.new { |hash, key| hash[key] = {} } #: Hash[String, Hash[String, Array[[Integer, Integer]]]]
-      ruby.each do |path, text|
-        # A text with other names in it (by_own_names) has other columns.
-        next unless File.read(File.join(@root, path), encoding: "UTF-8") == text
-
-        ApartCalls.in_text(text, names) { reach.apart?(path, _1) }.each { |name, places| calls[name][path] = places }
-      end
-      pages.each do |page|
-        text = compiled[page.path] or next
-        front = page.text.index(text) or next
-        ApartCalls.in_text(text, names) { reach.apart?(page.path, _1) }.each do |name, places|
-          calls[name][page.checked] = places.map { |line, column| [line, line == 1 ? column + front : column] }
-        end
-      end
-      { "read" => read, "rows" => held.empty? || calls.empty? ? [] : [{ "owners" => held.sort, "assumes" => ControllerReach::PREMISE, "calls" => calls.sort.to_h }] }
+      Redefined.from_bodies(on: @outside_code) { knowing(texts.keys, facts) { apart_rows(texts, facts, writer, pages) } }
     end
 
     # The reader of the places that name the app's methods.
@@ -10095,6 +10076,51 @@ module Sigfactory
     end
 
     private
+
+    # What apart_calls gives, under the premises that it sets.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs pages: Array[Templates::Read]
+    #: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+    def apart_rows(texts, facts, writer, pages)
+      others = other_texts(texts.keys)
+      # The checker alone runs the Steepfile, and a tool may put the one of the
+      # folder in its place. A file that never runs beside the app's code
+      # (ToolFiles) counts as read, since the tool asks for every Ruby file.
+      files = ([*texts.keys, *others.keys, *tool_files].uniq - ["Steepfile"]).sort.select { File.file?(File.join(@root, _1)) }
+      read = files.to_h { [_1, Digest::SHA256.file(File.join(@root, _1)).hexdigest] }
+      controller = ->(name) { writer.held_with?(name.delete_prefix("::"), "ActionController::Metal") }
+      # A view may hold a module of its controller's too.
+      viewed = facts.views.flat_map { |view| view.helpers.map { |name| "::#{name.delete_prefix("::")}" } }
+      owners = facts.namespaces.select { |space| space.defined_methods.any? { !_1.singleton } }.map { "::#{_1.name.delete_prefix("::")}" }.select(&controller) - viewed
+      return { "read" => read, "rows" => [] } if owners.empty?
+
+      code, words = others.except(*facts.templates.map(&:path)).partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.parse(text).success? }.map(&:to_h) #: [Hash[String, String], Hash[String, String]]
+      ruby = texts.merge(code)
+      compiled = facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h
+      unread = others.slice(*facts.templates.map(&:path)).except(*compiled.keys)
+      return { "read" => read, "rows" => [] } if ApartCalls.loading(ruby.merge(compiled), words.merge(unread))
+
+      reach = void_reader(texts, writer, facts, {}).reach
+      held = ApartCalls.held(owners, reach.leaks, meeting(writer))
+      names = facts.namespaces.select { held.include?("::#{_1.name.delete_prefix("::")}") }.flat_map { |space| space.defined_methods.reject(&:singleton).map(&:name) }.to_set
+      calls = Hash.new { |hash, key| hash[key] = {} } #: Hash[String, Hash[String, Array[[Integer, Integer]]]]
+      ruby.each do |path, text|
+        # A text with other names in it (by_own_names) has other columns.
+        next unless File.read(File.join(@root, path), encoding: "UTF-8") == text
+
+        ApartCalls.in_text(text, names) { reach.apart?(path, _1) }.each { |name, places| calls[name][path] = places }
+      end
+      pages.each do |page|
+        text = compiled[page.path] or next
+        front = page.text.index(text) or next
+        ApartCalls.in_text(text, names) { reach.apart?(page.path, _1) }.each do |name, places|
+          calls[name][page.checked] = places.map { |line, column| [line, line == 1 ? column + front : column] }
+        end
+      end
+      { "read" => read, "rows" => held.empty? || calls.empty? ? [] : [{ "owners" => held.sort, "assumes" => [ControllerReach::PREMISE, (ClosedWorld::OUTSIDE if @outside_code), (GivenNames::PREMISE if @library_names)].compact.join("; "), "calls" => calls.sort.to_h }] }
+    end
 
     # @rbs key: String
     # @rbs decisions: Results::Decisions

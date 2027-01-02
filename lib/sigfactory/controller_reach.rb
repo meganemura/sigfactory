@@ -91,6 +91,8 @@ module Sigfactory
     # are called on, and the macros that hand theirs the record they run for. The
     # macros of validation are not among them: Active Model gives them to any class.
     RECORDS = %w[find_each find_in_batches in_batches].freeze #: Array[String]
+    # The statements of a schema that hand their block the definition of a table.
+    TABLES = %w[create_table change_table create_join_table].freeze #: Array[String]
     RECORD_CALLBACKS = /\A(?:before|after|around)_(?:save|create|update|destroy|commit|rollback|find|initialize|touch)\z|\Aafter_(?:save|create|update|destroy)_commit\z/ #: Regexp
     # What gives a class macros of those names for objects of another kind.
     CHAINS = %w[define_callbacks define_model_callbacks].freeze #: Array[String]
@@ -725,15 +727,15 @@ module Sigfactory
       read(block.body, inner, true)
     end
 
-    # Whether a call of the name hands its block a record of a model, or a
-    # list of them. A name that the app gives a body of its own may hand it
-    # anything.
+    # Whether a call of the name hands its block a record of a model, a
+    # list of them, or the definition of a table. A name that the app gives a
+    # body of its own may hand it anything.
     # @rbs name: String
     #: (String) -> bool
     def records?(name)
       return false if @defs.key?(name) || @made.call(name) || @spelled.include?(name)
 
-      RECORDS.include?(name) || (name.match?(RECORD_CALLBACKS) && CHAINS.none? { @calls.key?(_1) || @spelled.include?(_1) })
+      RECORDS.include?(name) || TABLES.include?(name) || (name.match?(RECORD_CALLBACKS) && CHAINS.none? { @calls.key?(_1) || @spelled.include?(_1) })
     end
 
     # Whether the call may give a controller of any class.

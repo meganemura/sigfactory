@@ -78,6 +78,21 @@ class SkeletonTest < Minitest::Test
     refute_includes unshipped, "forwards_to"
   end
 
+  # Active Support writes Current.customer_name for the instance method, so
+  # the two are one for a rename tool. An attribute's reader is written by
+  # `attribute`, whose body no contract reads. Where two such classes may
+  # share one instance, the class method may run the other's.
+  def test_a_class_method_of_current_attributes_is_marked_as_forwarding_to_the_instance_method
+    rbs = File.read(File.join(Shop::DIR, "sig/sigfactory/current.rbs"))
+    assert_includes rbs, "  %a{forwards_to: ::Current#customer_name} def self.customer_name: "
+    assert_equal 1, rbs.scan("forwards_to").size
+    written = lambda do |found|
+      Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: found).to_h.fetch("current.rbs")
+    end
+    assert_includes written.({}), "%a{forwards_to: ::Current#customer_name}"
+    refute_includes written.({ Sigfactory::Signatures::SHARED_CURRENT => "app/models/other.rb" }), "forwards_to"
+  end
+
   def test_a_method_the_app_declares_keeps_the_apps_type
     assert_equal [
       "app/probe.rb:3:14: [error] Type `::String` does not have method `cents`",

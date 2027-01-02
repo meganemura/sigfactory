@@ -96,6 +96,9 @@ module Sigfactory
     # macros of validation are not among them: Active Model gives them to any class.
     RECORDS: Array[String]
 
+    # The statements of a schema that hand their block the definition of a table.
+    TABLES: Array[String]
+
     RECORD_CALLBACKS: Regexp
 
     # What gives a class macros of those names for objects of another kind.
@@ -415,9 +418,9 @@ module Sigfactory
     # : (Prism::CallNode, Scope, bool) -> void
     def call: (Prism::CallNode, Scope, bool) -> void
 
-    # Whether a call of the name hands its block a record of a model, or a
-    # list of them. A name that the app gives a body of its own may hand it
-    # anything.
+    # Whether a call of the name hands its block a record of a model, a
+    # list of them, or the definition of a table. A name that the app gives a
+    # body of its own may hand it anything.
     # @rbs name: String
     # : (String) -> bool
     def records?: (String) -> bool

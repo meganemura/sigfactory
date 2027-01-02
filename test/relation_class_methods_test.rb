@@ -65,11 +65,13 @@ class RelationClassMethodsTest < Minitest::Test
 
   # @rbs outside: Array[Facts::Outside]
   # @rbs models: Array[Facts::Model]
-  def written(outside, models: [])
+  # @rbs namespaces: Array[Facts::Namespace]
+  # @rbs contracts: Array[Sigfactory::Contracts::Contract]
+  def written(outside, models: [], namespaces: [], contracts: [])
     Dir.mktmpdir do |dir|
       Probe.write(dir, "sig/core.rbs", CORE)
-      facts = Shop.facts.with(models: models, namespaces: [], outside: outside, patches: [object])
-      Sigfactory::Signatures.of(facts, Sigfactory::Declarations.read(dir, []), []).to_h
+      facts = Shop.facts.with(models: models, namespaces: namespaces, outside: outside, patches: [object])
+      Sigfactory::Signatures.of(facts, Sigfactory::Declarations.read(dir, []), [], contracts).to_h
     end
   end
 
@@ -94,6 +96,33 @@ class RelationClassMethodsTest < Minitest::Test
         def label: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
       end
     RBS
+  end
+
+  # A concern that the app includes into the base class gives every relation
+  # its class methods. The relation's one runs the concern's, so it has the
+  # mark of a model's own (Model#forwards_to), only where that def is the
+  # one of the name and is the app's: not where the gem defines the method
+  # of a module that the app opens, nor where a module of Active Record
+  # defines it too, whichever Ruby asks first, and not without the contract.
+  def test_the_class_method_of_a_concern_of_the_app_is_marked_as_forwarding
+    extended = lambda do |&order|
+      outside.map do |entry|
+        next entry unless entry.namespace.name == "ActiveRecord::Base"
+
+        entry.with(namespace: entry.namespace.with(extends: order.(entry.namespace.extends, ["Labels::ClassMethods"])))
+      end
+    end
+    concern = namespace("Labels::ClassMethods", "module", methods: [method_fact("has_label", ["name"]), method_fact("label"), method_fact("of_gem"), method_fact("label=", ["value"])]).with(gem_methods: ["of_gem"])
+    relation = lambda do |contracts, &order|
+      written(extended.(&order), namespaces: [namespace("Labels", "module"), concern], contracts:).fetch("active_record/relation.rbs")
+    end
+    [->(gem, app) { gem + app }, ->(gem, app) { app + gem }].each do |order|
+      text = relation.(Sigfactory::Contracts.shipped, &order)
+      assert_includes text, "  %a{forwards_to: ::Labels::ClassMethods#has_label} def has_label: (untyped name) "
+      assert_equal 1, text.scan("forwards_to").size, text
+      assert_includes text, "  def of_gem: () "
+      refute_includes relation.([], &order), "forwards_to"
+    end
   end
 
   # The relation with the methods of Active Record that Enumerable has

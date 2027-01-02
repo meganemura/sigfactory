@@ -94,6 +94,9 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK: String
 
+    # The names that the mark of a forwarding method spells.
+    MARKED: Regexp
+
     # graphql-ruby runs the block of these with instance_exec on the field,
     # the argument, or the enum's value it makes, so a call in it with no
     # receiver is not one on the class around it. Which class that object
@@ -211,6 +214,13 @@ module Sigfactory
     LATE_CALL: String
 
     PLAIN_INITIALIZERS: String
+
+    # The library method that writes a class method on a subclass of
+    # CurrentAttributes for each instance method that the subclass defines.
+    CURRENT_METHOD_ADDED: String
+
+    # The key of the place where two such classes may share one instance.
+    SHARED_CURRENT: String
 
     # @rbs owner: String
     # @rbs name: String | Regexp
@@ -1055,7 +1065,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @facts: Facts
+      @helper_views: Hash[String, Array[Facts::View]]
 
       @models: Hash[String, Model]
 
@@ -1063,7 +1073,7 @@ module Sigfactory
 
       @nil_names: Set[String]?
 
-      @model_class_methods: Array[[ String, String ]]?
+      @model_class_methods: Array[[ String, String, String? ]]?
 
       @before_enumerable: Hash[String, Array[[ String, String ]]]
 
@@ -1106,7 +1116,7 @@ module Sigfactory
 
       @test_lines: Raises::Lines?
 
-      @helper_views: Hash[String, Array[Facts::View]]
+      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @handed_parameters: Hash[[ String, String ], String]
 
@@ -1156,7 +1166,7 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @base_helpers: Array[String]
+      @facts: Facts
 
       @mixed_helper_holders: Hash[String, Array[String]]?
 
@@ -1175,6 +1185,8 @@ module Sigfactory
       @string_ids: bool
 
       @relation_forwards: bool
+
+      @current_forwards: bool
 
       @namespaces_by_name: Hash[String, Facts::Namespace]?
 
@@ -1205,8 +1217,6 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
@@ -1256,6 +1266,8 @@ module Sigfactory
 
       @view_helpers: Hash[Array[String], Set[String]]
 
+      @base_helpers: Array[String]
+
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -1286,6 +1298,10 @@ module Sigfactory
       attr_reader string_ids: bool
 
       attr_reader relation_forwards: bool
+
+      # Whether a class method that Active Support wrote for an instance
+      # method of a CurrentAttributes class runs that one and nothing else.
+      attr_reader current_forwards: bool
 
       # @rbs facts: Facts
       # @rbs declared: Declarations
@@ -2878,8 +2894,11 @@ module Sigfactory
       # itself or as any object does. The two reports do not say which of
       # two modules Ruby asks first, so a method that they give different
       # parameters takes any arguments.
-      # : () -> Array[[String, String]]
-      def model_class_methods: () -> Array[[ String, String ]]
+      # The last one of each is the module of the app's own that alone defines
+      # the method, where one does, as a concern that an initializer includes
+      # into Active Record does.
+      # : () -> Array[[String, String, String?]]
+      def model_class_methods: () -> Array[[ String, String, String? ]]
 
       # The public methods that the relation class named, or a class or
       # module Ruby asks for it before Enumerable, defines and Enumerable

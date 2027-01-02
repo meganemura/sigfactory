@@ -927,6 +927,7 @@ end
       assert_empty facts.expansions.fetch("current_instance_keys")
       text = File.read(File.join(dir, "sig/sigfactory/other_context.rbs"))
       assert_match(/def self\.marker: .* -> untyped$/, text)
+      refute_includes text, "forwards_to", "the class method may run on the instance of another class"
       assert_match(/def marker: .* -> ::Integer$/, text)
     end
   end

@@ -5,5 +5,5 @@ class ::Current < ::ActiveSupport::CurrentAttributes
   def customer=: (untyped value) ?{ (?) -> untyped } -> untyped
   def self.customer: () ?{ (?) -> untyped } -> untyped
   def self.customer=: (untyped value) ?{ (?) -> untyped } -> untyped
-  def self.customer_name: () ?{ (?) -> untyped } -> untyped
+  %a{forwards_to: ::Current#customer_name} def self.customer_name: () ?{ (?) -> untyped } -> untyped
 end

@@ -64,6 +64,14 @@ class ApartCallsTest < Minitest::Test
     end
   end
 
+  def test_the_definition_of_a_table_is_no_controller
+    %w[create_table change_table create_join_table].each do |name|
+      assert apart?("#{name}(:orders) { |t| t.update }"), name
+      refute apart?("#{name}(:orders) { |t| t.update }", "app/models/two.rb" => "class Two\n  def #{name}(*) = yield(CouponsController.new)\nend\n"), name
+    end
+    refute apart?("make_table(:orders) { |t| t.update }")
+  end
+
   def test_what_the_whole_rack_env_holds_is_held
     assert apart?('env["order"].update')
     assert apart?('row.env.fetch("order").update')
@@ -103,6 +111,8 @@ class ApartCallsTest < Minitest::Test
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      # A file whose path no text settles counts as code from outside.
+      File.write(File.join(dir, "bin/run_one"), "#!/usr/bin/env ruby\nload ARGV.first\n")
       { **texts, "app/models/concerns/shared.rb" => SHARED, "app/models/shelf_box.rb" => "class ShelfBox\n  include Shared\nend\n" }.each do |path, text|
         text = text.sub("include Voided", "include Voided\n  include Shared") if path.end_with?("coupons_controller.rb")
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
@@ -116,7 +126,8 @@ class ApartCallsTest < Minitest::Test
       assert_includes row.fetch("owners"), "::CouponsController"
       assert_includes row.fetch("owners"), "::Voided"
       refute_includes row.fetch("owners"), "::Shared", "a class that is no controller holds it"
-      assert_equal Sigfactory::ControllerReach::PREMISE, row.fetch("assumes")
+      assert_equal [Sigfactory::ControllerReach::PREMISE, Sigfactory::ClosedWorld::OUTSIDE, Sigfactory::GivenNames::PREMISE].join("; "), row.fetch("assumes")
+      assert apart.fetch("read").key?("Gemfile"), "a rename tool asks for every Ruby file"
       assert_equal [[3, 16], [6, 4]], row.fetch("calls").fetch("update").fetch("app/models/box.rb")
       assert_equal [[4, 15]], row.fetch("calls").fetch("void").fetch("app/models/box.rb")
       refute row.fetch("calls").key?("close")

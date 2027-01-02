@@ -1903,9 +1903,6 @@ module Sigfactory
     # : (Facts, String, String) -> String?
     def definer: (Facts, String, String) -> String?
 
-    # The library method that writes the class methods of current_forwards.
-    CURRENT_METHOD_ADDED: String
-
     # Each class method that Active Support writes on a subclass of
     # CurrentAttributes for an instance method the subclass's own files
     # define, with that instance method: the class method calls it once on
@@ -1918,6 +1915,16 @@ module Sigfactory
     # @rbs checked: Array[String]
     # : (Facts, Array[String]) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def current_forwards: (Facts, Array[String]) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
+
+    # Where two subclasses of CurrentAttributes may share one instance, so
+    # that a class method of the one may run the method of the other. Rails
+    # caches the instance under name.to_sym, and an override can make either
+    # class return the other's value, in either call order. The key or the
+    # backing table can also change after the boot.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> String?
+    def shared_current: (Facts, Hash[String, String]) -> String?
 
     # Whether the class descends from CurrentAttributes, through the
     # superclasses the facts name.
@@ -2718,6 +2725,11 @@ module Sigfactory
     # by method name and by the path that calls.json gives the text. A
     # template is read at its compiled path, whose line 1 starts with what
     # Templates writes in front.
+    #
+    # The rounds ask the same reader which results are void, and take code from
+    # outside to change nothing, and a send to call by the names of the app's
+    # own callers alone. So does this, and the rows name both premises: without
+    # them one `load ARGV.first` in a script leaves no row.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
@@ -3595,6 +3607,14 @@ module Sigfactory
     def route_parameters_text: () -> String?
 
     private
+
+    # What apart_calls gives, under the premises that it sets.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs pages: Array[Templates::Read]
+    # : (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+    def apart_rows: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
 
     # @rbs key: String
     # @rbs decisions: Results::Decisions
