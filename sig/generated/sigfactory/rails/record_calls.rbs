@@ -54,6 +54,15 @@ module Sigfactory
     # `allow(comment).to receive(:subject)`, `comment.expects(:subject)`.
     STUBS: Regexp
 
+    # The ones of Mocha, RSpec, and Minitest that take the names as data, so a
+    # name that the text does not write may be any: `stub_everything(**given)`.
+    # The place is the one of the last argument that may hold names.
+    NAMING: Hash[Symbol, Integer]
+
+    # An OpenStruct answers each name it was given, `class` among them, and
+    # nil to any other.
+    STRUCT: Regexp
+
     # The first text that may keep an object of another class in an
     # association, or give a reader of one another answer, for which no call
     # is listed. A class that answers every call by itself answers Active
@@ -81,10 +90,18 @@ module Sigfactory
     # : (Prism::Node, Set[String]) -> bool
     def self.opens?: (Prism::Node, Set[String]) -> bool
 
-    # The names that a call of STUBS is handed, by themselves or as keys.
+    # Whether a call of STUBS is handed an association's name, or `class`, by
+    # itself or as a key, or a name that the text does not write.
     # @rbs call: Prism::CallNode
-    # : (Prism::CallNode) -> Array[String]
-    def self.stubbed: (Prism::CallNode) -> Array[String]
+    # @rbs names: Set[String]
+    # : (Prism::CallNode, Set[String]) -> bool
+    def self.stubbed?: (Prism::CallNode, Set[String]) -> bool
+
+    # Whether the node names a class, as the first argument of
+    # `instance_double(Order)` does.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
 
     # Whether the node is a call that gives an association itself.
     # @rbs node: Prism::Node?

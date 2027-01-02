@@ -62,6 +62,16 @@ module Sigfactory
     # `allow(comment).to receive(:subject)`, `comment.expects(:subject)`.
     STUBS = /stub|receive|expect|allow|mock|double|fake|replace/i #: Regexp
 
+    # The ones of Mocha, RSpec, and Minitest that take the names as data, so a
+    # name that the text does not write may be any: `stub_everything(**given)`.
+    # The place is the one of the last argument that may hold names.
+    NAMING = { stub: 0, stubs: 0, stub_everything: 1, mock: 1, expects: 0, double: 1, instance_double: 1, class_double: 1, object_double: 1, spy: 1, instance_spy: 1, class_spy: 1, object_spy: 1,
+               receive: 0, receive_messages: 0, receive_message_chain: 0 }.freeze #: Hash[Symbol, Integer]
+
+    # An OpenStruct answers each name it was given, `class` among them, and
+    # nil to any other.
+    STRUCT = /\bOpenStruct\b/ #: Regexp
+
     # The first text that may keep an object of another class in an
     # association, or give a reader of one another answer, for which no call
     # is listed. A class that answers every call by itself answers Active
@@ -73,7 +83,7 @@ module Sigfactory
     def self.held_open(texts, names, posers)
       found = texts.find do |_, text|
         plain = text.scrub
-        next true if plain.match?(ASKED) || plain.match?(CLASS_DEF)
+        next true if plain.match?(ASKED) || plain.match?(CLASS_DEF) || plain.match?(STRUCT)
 
         parsed = Trees.parse(text)
         # A text that is no Ruby runs nowhere here, but a template that did
@@ -116,7 +126,7 @@ module Sigfactory
           return true if node.name == :target= || (open && node.name == :delegate_missing_to)
 
           if node.is_a?(Prism::CallNode)
-            return true if STUBS.match?(node.name.to_s) && stubbed(node).any? { names.include?(_1) }
+            return true if STUBS.match?(node.name.to_s) && stubbed?(node, names)
             return true if ClosedWorld::SENDS.include?(node.name) && association?(node.receiver) && !literal?(node.arguments&.arguments&.first)
 
             takes = node
@@ -149,14 +159,31 @@ module Sigfactory
     end
     private_class_method :opens?
 
-    # The names that a call of STUBS is handed, by themselves or as keys.
+    # Whether a call of STUBS is handed an association's name, or `class`, by
+    # itself or as a key, or a name that the text does not write.
     # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> Array[String]
-    def self.stubbed(call)
+    # @rbs names: Set[String]
+    #: (Prism::CallNode, Set[String]) -> bool
+    def self.stubbed?(call, names)
       given = call.arguments&.arguments || [] #: Array[Prism::Node]
-      given.flat_map { |one| one.is_a?(Prism::KeywordHashNode) || one.is_a?(Prism::HashNode) ? one.elements.filter_map { |each| each.key if each.is_a?(Prism::AssocNode) } : [one] }.filter_map { Outline.spelled(_1) }
+      last = NAMING.fetch(call.name, -1) # no place of any other call
+      given.each_with_index.any? do |one, place|
+        pairs = one.elements if one.is_a?(Prism::KeywordHashNode) || one.is_a?(Prism::HashNode)
+        each = pairs ? pairs.map { _1.key if _1.is_a?(Prism::AssocNode) } : [one] #: Array[Prism::Node?]
+        each.any? do |name|
+          text = name && Outline.spelled(name)
+          text ? names.include?(text) || text == "class" : last >= 0 && (!pairs.nil? || place <= last) && !constant?(name)
+        end
+      end
     end
-    private_class_method :stubbed
+    private_class_method :stubbed?
+
+    # Whether the node names a class, as the first argument of
+    # `instance_double(Order)` does.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+    private_class_method :constant?
 
     # Whether the node is a call that gives an association itself.
     # @rbs node: Prism::Node?

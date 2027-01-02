@@ -4466,7 +4466,7 @@ def self.check_scripts = @check_scripts
     def self.polymorphic_readers(models)
       asked = %i[polymorphic_name polymorphic_class_for]
       others = ObjectSpace.each_object(Class).any? do |klass|
-        !Reflect.ask(klass, :singleton_class?) && !(klass <= ActiveRecord::Base) && asked.any? { Reflect.ask(Reflect.ask(klass, :singleton_class), :method_defined?, _1) }
+        !Reflect.ask(klass, :singleton_class?) && !Reflect.ask(klass, :<=, ActiveRecord::Base) && asked.any? { Reflect.ask(Reflect.ask(klass, :singleton_class), :method_defined?, _1) }
       end
       return {} if others
 
@@ -4505,7 +4505,7 @@ def self.check_scripts = @check_scripts
     def self.posers
       rails = RAILS_GEMS.filter_map { |name| (spec = Gem.loaded_specs[name]) && "#{spec.full_gem_path}/" }
       ObjectSpace.each_object(Class).filter_map do |klass|
-        next if Reflect.ask(klass, :singleton_class?) || klass <= ActiveRecord::Base
+        next if Reflect.ask(klass, :singleton_class?) || Reflect.ask(klass, :<=, ActiveRecord::Base)
 
         missing = Reflect.ask(Reflect.ask(klass, :singleton_class), :instance_method, :method_missing)
         file = missing.source_location&.first.to_s

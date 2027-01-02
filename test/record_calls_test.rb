@@ -43,11 +43,13 @@ class RecordCallsTest < Minitest::Test
      "class Framed\n  undef_method :class\nend", "class Framed\n  undef class\nend", "class Framed\n  instance_methods.each { |name| undef_method name }\nend",
      "class Proxy < BasicObject\n  def method_missing(name, *) = @box.public_send(name, *)\nend", "Class.new(BasicObject) { def initialize(box) = @box = box }", "class Proxy < make(1)\n  def method_missing(name) = 1\nend",
      "one.commentable = Deck::Proxy.new(box)",
-     "one.stub(:commentable, box) { one.commentable.title }", "one.stubs(commentable: box)", "allow(one).to receive(:commentable).and_return(box)", "allow(one).to receive_messages(commentable: box)", "Comment.any_instance.expects(:commentable)"].each do |text|
+     "one.stub(:commentable, box) { one.commentable.title }", "one.stubs(commentable: box)", "allow(one).to receive(:commentable).and_return(box)", "allow(one).to receive_messages(commentable: box)", "Comment.any_instance.expects(:commentable)",
+     "stub_everything(class: Order, title: 'stub')", "stub('box', class: Order)", "double('box', { class: Order })", "stub_everything(**given)", "mock(given)", "double('box', given)", "allow(one).to receive(name)", "stub(key => 1)",
+     "OpenStruct.new(class: Order, id: 1)", "box = OpenStruct.new; box[:class] = Order"].each do |text|
       assert Sigfactory::RecordCalls.held_open({ "a.rb" => text }, Set["commentable"], %w[BasicObject Deck::Proxy]), text
     end
     ["class Box\n  def method_missing(name) = super\nend", "class Comment\n  delegate_missing_to :commentable\nend", "target = box", "one.target == box", "link_to 'x', target: '_blank'",
-     "class Desk\n  def initialize(box) = @target = box\nend", "node[\"class\"].to_s", "tag.p(\"x\", class: \"price\")", "node.delete(:class)", "one.stubs(:title)", "Comment.includes(:commentable)", "undef_method :title", "one.class.name", "Deck.new"].each do |text|
+     "class Desk\n  def initialize(box) = @target = box\nend", "node[\"class\"].to_s", "tag.p(\"x\", class: \"price\")", "node.delete(:class)", "one.stubs(:title)", "stub(title: box)", "one.stub(:title, box) { one.title }", "expect(page).to eq(other)", "instance_double(Order, title: box)", "stub_request(:get, address)", "Comment.includes(:commentable)", "undef_method :title", "one.class.name", "Deck.new"].each do |text|
       refute Sigfactory::RecordCalls.held_open({ "a.rb" => text }, Set["commentable"], %w[BasicObject Deck::Proxy]), text
     end
   end
