@@ -25,9 +25,13 @@ module Sigfactory
   # or on any other value stays refused. So does every call on what `raise`
   # gives, which is a `bot` too.
   #
-  # The rounds of body inference read `[*    value]` in place of the lists that
-  # are still of an untyped value once the types have settled (in_place), since
-  # no type stands on a list whose elements are `bot`.
+  # The rounds of body inference read `[*    value]` in `find(Array(value))`
+  # where the value is still untyped once the types have settled (in_place),
+  # since the checker takes the empty list for no choice among the overloads
+  # of `find`. They read it so nowhere else: `Array()` hands on the value
+  # itself where that is a list, of any class, and asks any other for more than
+  # a splat is known to, while the records that `find` gives for a list depend
+  # on neither.
   #
   # It is pure: a text, the calls the checker found in it, and the diagnostics
   # in. It knows Prism and nothing of Steep or files.
@@ -37,6 +41,8 @@ module Sigfactory
     SPEAKS = /`(?:[^`]*[^`\w:])?bot(?:[^`\w][^`]*)?`/ #: Regexp
 
     WRAPS = :Array #: Symbol
+    # The one call whose result the rounds read from such a list.
+    FIND = :find #: Symbol
     REACHED = "::Kernel#Array" #: String
 
     # What in_place writes, up to the bracket that ends it.
@@ -65,14 +71,15 @@ module Sigfactory
       lines
     end
 
-    # The text with the same list in the place of each `Array()` on the lines,
-    # every line and column kept, for the rounds alone.
+    # The text with the same list in the place of each `Array()` on the lines
+    # that is all a `find` takes, every line and column kept, for the rounds
+    # alone.
     # @rbs text: String
     # @rbs lines: Set[Integer]
     #: (String, Set[Integer]) -> String
     def self.in_place(text, lines)
       bytes = text.b
-      in_calls(text, lines).each do |node|
+      in_calls(text, lines, finds: true).each do |node|
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
         next unless given.size == 1 && !given.first.is_a?(Prism::KeywordHashNode) && !given.first.is_a?(Prism::SplatNode)
 
@@ -91,18 +98,39 @@ module Sigfactory
       source
     end
 
-    # The calls of `Array()` with parentheses on the lines.
+    # What stands alone in the arguments of a `find` with a receiver and no
+    # block, which Rails would run over every record.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Set[Prism::Node]
+    def self.found_by(tree)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      waiting = [tree] #: Array[Prism::Node]
+      while (node = waiting.shift)
+        waiting.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && node.name == FIND && node.receiver && node.block.nil?
+
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        given.each { found << _1 } if given.size == 1
+      end
+      found
+    end
+
+    # The calls of `Array()` with parentheses on the lines, of all or of those
+    # that a `find` takes.
     # @rbs text: String
     # @rbs lines: Set[Integer]
-    #: (String, Set[Integer]) -> Array[Prism::CallNode]
-    def self.in_calls(text, lines)
+    # @rbs finds: bool
+    #: (String, Set[Integer], ?finds: bool) -> Array[Prism::CallNode]
+    def self.in_calls(text, lines, finds: false)
       found = [] #: Array[Prism::CallNode]
-      waiting = [Trees.parse(text).value] #: Array[Prism::Node]
+      tree = Trees.parse(text).value
+      only = found_by(tree) if finds
+      waiting = [tree] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::CallNode) && node.name == WRAPS && node.receiver.nil? && node.closing == ")" && node.block.nil?
 
-        found << node if lines.include?(node.location.start_line)
+        found << node if lines.include?(node.location.start_line) && (only.nil? || only.include?(node))
       end
       found
     end

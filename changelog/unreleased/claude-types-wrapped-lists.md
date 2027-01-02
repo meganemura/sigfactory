@@ -1,1 +1,1 @@
-- Types from bodies read `Array(value)` of an untyped value as a list of untyped elements. The checker took it for an empty list, so no type stood on what the code made of it.
+- Types from bodies read `Order.find(Array(value))` with an untyped value as a list of orders. The checker takes `Array(value)` for an empty list and chose no overload of `find`.

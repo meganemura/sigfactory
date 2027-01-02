@@ -2482,9 +2482,10 @@ module Sigfactory
     # : (Facts) -> Set[[String, String]]
     def self.held_defs: (Facts) -> Set[[ String, String ]]
 
-    # Whether the app may give `Array()` another body: by a definition of the
-    # name, by one that runs after the boot under a name the text does not
-    # say, or by any that the booted app shows on a class or a module.
+    # Whether the app may give `Array()` or `find` another body: by a
+    # definition of the name, by one that runs after the boot under a name the
+    # text does not say, or by any that the booted app shows on a class or a
+    # module, where that is no library's own `find`.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every: Array[Redefined::Definition]

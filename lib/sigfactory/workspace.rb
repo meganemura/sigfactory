@@ -5930,18 +5930,21 @@ module Sigfactory
       facts.namespaces.flat_map { |space| space.defined_methods.reject(&:singleton).map { ["::#{space.name.delete_prefix("::")}", _1.name] } }.to_set #: Set[[String, String]]
     end
 
-    # Whether the app may give `Array()` another body: by a definition of the
-    # name, by one that runs after the boot under a name the text does not
-    # say, or by any that the booted app shows on a class or a module.
+    # Whether the app may give `Array()` or `find` another body: by a
+    # definition of the name, by one that runs after the boot under a name the
+    # text does not say, or by any that the booted app shows on a class or a
+    # module, where that is no library's own `find`.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs every: Array[Redefined::Definition]
     # @rbs late: Array[Redefined::Definition]
     #: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> bool
     def own_lists?(texts, facts, every, late)
-      return true if ClosedWorld.may_define?(texts, "Array", definitions: late) || ClosedWorld.defined_names(every, texts, ["Array"]).any?
+      names = [WrappedLists::WRAPS, WrappedLists::FIND].map(&:to_s)
+      return true if names.any? { ClosedWorld.may_define?(texts, _1, definitions: late) } || ClosedWorld.defined_names(every, texts, names).any?
 
-      [*facts.namespaces, *(facts.outside || []).map(&:namespace)].any? { |space| (space.defined_methods + space.generated_methods).any? { _1.name == "Array" } }
+      written = ->(spaces, given) { spaces.any? { |space| (space.defined_methods + space.generated_methods).any? { given.include?(_1.name) } } }
+      written.call(facts.namespaces, names) || written.call((facts.outside || []).map(&:namespace), names.first(1))
     end
 
     # Whether the app may put another method of a name in the place of the
@@ -7422,8 +7425,8 @@ module Sigfactory
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
           # The checker takes `Array(value)` of an untyped value for the empty
-          # list, whose elements no type can stand on. Where the value is
-          # still untyped now, the rounds go on with a list of untyped ones.
+          # list and says nothing of `find(Array(value))`. Where the value is
+          # still untyped now, the rounds go on with a list there.
           unless lists_asked
             lists_asked = true
             lists = own_lists?(whole, facts, definitions, late) ? {} : WrappedLists.untyped(observed) #: Hash[String, Set[Integer]]

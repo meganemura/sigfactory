@@ -11,22 +11,19 @@ class WrappedListsTest < Minitest::Test
   def test_the_lists_of_the_rounds
     lists = Sigfactory::WrappedLists
     {
-      "Array(given)" => "[*    given]",
-      "ids = Array(given[:a] || given[:b]).map(&:to_i)" => "ids = [*    given[:a] || given[:b]].map(&:to_i)",
-      "Array(Array(given[0]))" => "[*    [*    given[0]]]",
-      "Array(\n  given\n)" => "[*    \n  given\n]",
-      "Array(*given)" => "Array(*given)",
-      "Array(a: 1)" => "Array(a: 1)",
-      "Array()" => "Array()",
-      "Array given" => "Array given",
-      "Box.Array(given)" => "Box.Array(given)",
-      "Array((given if a))" => "[*    (given if a)]",
-      "Array(\"あ\" + given)" => "[*    \"あ\" + given]",
+      "Order.find(Array(given))" => "Order.find([*    given])",
+      "orders.find(Array(given[:a] || given[:b])).map(&:to_i)" => "orders.find([*    given[:a] || given[:b]]).map(&:to_i)",
+      "Order.find Array(Array(given[0]))" => "Order.find [*    Array(given[0])]",
+      "Order.find(Array(\n  given\n))" => "Order.find([*    \n  given\n])",
+      "Order.find(Array((given if a)))" => "Order.find([*    (given if a)])",
+      "Order.find(Array(\"あ\" + given))" => "Order.find([*    \"あ\" + given])"
     }.each do |source, written|
       assert_equal(written, lists.in_place(source, Set[1]))
       assert_equal(source, lists.unwritten(written))
     end
-    assert_equal("Array(given)\n[*    given]", lists.in_place("Array(given)\nArray(given)", Set[2]))
+    ["Array(given)", "Order.find(Array(*given))", "Order.find(Array(a: 1))", "Order.find(Array())", "Order.find(Box.Array(given))", "find(Array(given))", "Order.find(Array(given).first)", "Order.find(Array(given), 1)",
+     "Order.find(Array(given)) { _1 }", "Order.find(Array(given), &one)", "Order.find(*Array(given))", "Order.find(a: Array(given))", "Order.where(Array(given))"].each { assert_equal(_1, lists.in_place(_1, Set[1])) }
+    assert_equal("a.find(Array(given))\na.find([*    given])", lists.in_place("a.find(Array(given))\na.find(Array(given))", Set[2]))
   end
 
   def test_the_lines_of_untyped_lists
