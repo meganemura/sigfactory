@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "../ends/format_arms"
 require_relative "../next_values"
 require_relative "captured_self"
 require_relative "../specs"
@@ -29,7 +30,10 @@ module Sigfactory
   #   block or calls it;
   # - a call that opens an example group of RSpec with a class of its own
   #   (Specs): the block runs on that class, and a note in the text says so to
-  #   the checkers.
+  #   the checkers;
+  # - a call that names a format on what `respond_to` hands its block:
+  #   Action Controller keeps that block and calls it. The caller says which
+  #   names of a format still reach Action Pack's own methods (arms).
   #
   # The value may leave the block by `return` or `break`, by a local from
   # outside it, by an instance variable, or as an argument of a call.
@@ -47,14 +51,16 @@ module Sigfactory
     # One block with a value of self that leaves it: the call that gets it,
     # by its line and its name, the line of the def around it, nil where the
     # value stays on lines of its own, those lines, and whether the block is
-    # the body of an example group.
+    # the body of an example group. arm is the line of the `respond_to` whose
+    # format the call names, nil for any other call.
     Block = Data.define(
       :path, #: String
       :line, #: Integer
       :name, #: String
       :scope, #: Integer?
       :lines, #: Set[Integer]
-      :grouped #: bool
+      :grouped, #: bool
+      :arm #: Integer?
     )
 
     # The calls on a block parameter that run the block as it is, or ask
@@ -64,6 +70,9 @@ module Sigfactory
     # The methods that a gem for stand-ins gives every object: `Time.stub(:now,
     # noon) { ... }` calls the block as it was written.
     STUBS = %w[::Object#stub].freeze #: Array[String]
+
+    # The names of an arm whose own bodies no contract reads.
+    BOTH = %i[any all].freeze #: Array[Symbol]
 
     # texts are the texts whose calls the checker answers, others the rest
     # of the code that may run. typed says of a method as the checker names
@@ -93,10 +102,13 @@ module Sigfactory
 
     # The defs whose result may stand on such a block, each with the reason,
     # and the lines of the calls and the instance variable writes whose
-    # value may.
+    # value may. displaced says whether the app may answer a format's name in
+    # place of Action Pack, and is nil where no `respond_to` is known to run
+    # its arms on the self around them.
     # @rbs calls: Array[Parameters::Call]
-    #: (Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(calls)
+    # @rbs displaced: (^(Symbol) -> bool)?
+    #: (Array[Parameters::Call], ?displaced: (^(Symbol) -> bool)?) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls, displaced: nil)
       defs = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       return [defs, lines] if @blocks.empty?
@@ -105,6 +117,7 @@ module Sigfactory
       @kept = {}
       @blocks.each do |block|
         next if keeps?(block.path, block.line, block.name, grouped: block.grouped)
+        next if displaced && arm?(block, displaced)
 
         defs[[block.path, block.scope]] ||= "`#{block.name}` on line #{block.line} may run its block on another object, and a value of the block that stands on self leaves it" if block.scope
         block.lines.each { lines << [block.path, _1] }
@@ -113,6 +126,67 @@ module Sigfactory
     end
 
     private
+
+    # Whether a call names a format on what Action Controller's `respond_to`
+    # handed its block. No signature of the collector says how it runs the
+    # block, so only the names that Action Pack defines count, and only
+    # where no text defines one of them.
+    # @rbs block: Block
+    # @rbs displaced: ^(Symbol) -> bool
+    #: (Block, ^(Symbol) -> bool) -> bool
+    def arm?(block, displaced)
+      arm = block.arm or return false
+      name = block.name.to_sym
+      return false if !FormatArms::FORMATS.include?(name) || BOTH.include?(name) || @defs.key?(block.name) || displaced.(name)
+
+      responding = @calls.fetch([block.path, arm, "respond_to"], []) #: Array[Parameters::Call]
+      named = @calls.fetch([block.path, block.line, block.name], []) #: Array[Parameters::Call]
+      !responding.empty? && responding.all? { _1.reached == [FormatArms::MIME_RESPONDS] } &&
+        !named.empty? && named.all? { _1.reached == ["::AbstractController::Collector##{block.name}"] }
+    end
+
+    # The calls that name a format on the one parameter of the block that a
+    # `respond_to` on self gets, by the node, each with the line of the
+    # `respond_to`.
+    # @rbs scope: Prism::Node
+    #: (Prism::Node) -> Hash[Prism::Node, Integer]
+    def arms(scope)
+      empty = {} #: Hash[Prism::Node, Integer]
+      found = empty.compare_by_identity
+      each_in(scope, scope) do |node, _|
+        next unless node.is_a?(Prism::CallNode) && node.name == :respond_to && node.receiver.nil?
+
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode)
+
+        taken = block.parameters
+        parameters = taken.parameters if taken.is_a?(Prism::BlockParametersNode)
+        format = parameters.requireds.first if parameters && parameters.compact_child_nodes.size == 1
+        next unless format.is_a?(Prism::RequiredParameterNode)
+
+        inner = [] #: Array[[Prism::Node, Integer]]
+        each_in(block, block) { |each, depth| inner << [each, depth] }
+        next if inner.any? { |each, _| written?(each, format.name) }
+
+        inner.each do |each, depth|
+          receiver = each.receiver if each.is_a?(Prism::CallNode)
+          found[each] = node.location.start_line if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == format.name && receiver.depth == depth
+        end
+      end
+      found
+    end
+
+    # Whether a node gives a local of the name another value.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def written?(node, name)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode
+        node.name == name
+      else false
+      end
+    end
 
     # Whether every method that a call at the place reaches runs the block
     # it gets on the self around it.
@@ -246,6 +320,7 @@ module Sigfactory
     # @rbs path: String
     #: (Prism::Node, String) -> void
     def scan(scope, path)
+      named = arms(scope)
       each_in(scope, scope) do |node, _|
         body, line, name =
           case node
@@ -260,7 +335,7 @@ module Sigfactory
         left, lines = exits(scope, body)
         next unless left || !lines.empty?
 
-        @blocks << Block.new(path: path, line: line, name: name, scope: (scope.location.start_line if left), lines: lines, grouped: grouped?(node, path))
+        @blocks << Block.new(path: path, line: line, name: name, scope: (scope.location.start_line if left), lines: lines, grouped: grouped?(node, path), arm: named[node])
       end
     end
 

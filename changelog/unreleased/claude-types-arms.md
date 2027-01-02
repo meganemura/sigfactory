@@ -1,0 +1,1 @@
+- A value that code in `format.html { ... }` of a `respond_to` reads from the controller and hands on gives its type to what takes it. Action Controller runs that block on the controller, where the app puts no method of its own in the way.
