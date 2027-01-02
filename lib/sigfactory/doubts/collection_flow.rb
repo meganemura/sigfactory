@@ -211,6 +211,11 @@ module Sigfactory
                each_char each_byte each_line times upto downto step].freeze #: Array[Symbol]
     DROPPERS = /\A(?:\[(?!\])|::(?:Array|Hash|Set|Range)\[|::(?:Integer|String)\z)/ #: Regexp
 
+    # The ones of them that Enumerable runs on the receiver's `each`, which
+    # gets what their block ends with. The `each` of a subclass may keep it,
+    # and the checker may know an object of one as an Array alone.
+    BY_EACH = %i[each_with_index each_with_object each_entry each_slice each_cons reverse_each cycle].freeze #: Array[Symbol]
+
     # The comparisons that ask the other value, where it answers to_ary or
     # to_hash, and so hand it the receiver.
     ASKING = %i[== != === eql? <=>].freeze #: Array[Symbol]
@@ -1504,11 +1509,16 @@ module Sigfactory
 
     # Whether a call is an iterator of Ruby's own that takes no notice of what
     # its block ends with. A def of the name in the texts may be one of a
-    # subclass, or take the place of Ruby's.
+    # subclass, or take the place of Ruby's, and so may one of the `each` that
+    # the iterator runs.
     # @rbs entry: Assigned::Def
     # @rbs call: Prism::CallNode
     #: (Assigned::Def, Prism::CallNode) -> bool
-    def drops?(entry, call) = @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s]) && !@code.defines?(call.name)
+    def drops?(entry, call)
+      return false if @code.defines?(call.name) || (BY_EACH.include?(call.name) && @code.defines?(:each))
+
+      @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s])
+    end
 
     # The name a scan gives the variable a node reads or writes.
     # @rbs entry: Assigned::Def
