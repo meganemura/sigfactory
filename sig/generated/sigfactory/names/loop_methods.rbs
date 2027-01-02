@@ -1,0 +1,145 @@
+# Generated from lib/sigfactory/names/loop_methods.rb with RBS::Inline
+
+module Sigfactory
+  # The methods that a loop over a literal array of symbols in a class body
+  # defines with `define_method`, written out as defs behind the loop.
+  #
+  #   class Order
+  #     [:open, :paid].each do |name|
+  #       define_method(:"#{name}?") { @state == name }
+  #     end
+  #   end
+  #
+  # becomes, on the same lines,
+  #
+  #   class Order
+  #     [:open, :paid].each do |name|
+  #       "_".to_sym
+  #     end; def open?; @state == :open; end; def paid?; @state == :paid; end
+  #   end
+  #
+  # It leaves the loop alone whenever the array is not a literal list of
+  # symbols, the loop body holds anything besides `define_method` calls,
+  # a name is computed from anything other than the loop parameter, two
+  # generated names collide, a generated block reads or writes another outer
+  # local or uses a construct whose meaning changes in a def, the loop is
+  # the last statement of the class body, or the definitions in the texts
+  # may redefine, prepend over, alias, or remove a generated method, `each`,
+  # or `define_method`.
+  #
+  # It is pure: texts in, texts out, with every line kept. It knows Prism
+  # and nothing of the checker, files, or Rails.
+  module LoopMethods
+    # A text that may hold a loop defining methods.
+    MAY: Regexp
+
+    # Owners whose `each` may be the one an Array literal runs.
+    ARRAY_OWNERS: Set[String]
+
+    # Owners whose `define_method` may be the one a class body runs.
+    MODULE_OWNERS: Set[String]
+
+    # Owners whose definitions may reach any class's instance methods.
+    GLOBAL_OWNERS: Set[String]
+
+    # One loop in a class body whose `define_method` calls are candidates.
+    class Loop < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String
+
+      attr_reader call(): Prism::CallNode
+
+      attr_reader definers(): Array[Prism::CallNode]
+
+      attr_reader names(): Array[String]
+
+      attr_reader codes(): Array[String]
+
+      def self.new: (String path, String owner, Prism::CallNode call, Array[Prism::CallNode] definers, Array[String] names, Array[String] codes) -> instance
+                  | (path: String, owner: String, call: Prism::CallNode, definers: Array[Prism::CallNode], names: Array[String], codes: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :owner, :call, :definers, :names, :codes ]
+
+      def members: () -> [ :path, :owner, :call, :definers, :names, :codes ]
+    end
+
+    # The texts that change, by path.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.of: (Hash[String, String]) -> Hash[String, String]
+
+    # Collect candidate loops directly inside class bodies.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, String, String, ?Array[String]) -> Array[Loop]
+    def self.loops_in: (Prism::Node, String, String, ?Array[String]) -> Array[Loop]
+
+    # Resolve a static class or module constant path against the current nesting.
+    # @rbs path_node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[String]?
+    def self.next_nesting: (Prism::Node, Array[String]) -> Array[String]?
+
+    # Build a candidate Loop when statement is a literal symbol array `each`
+    # whose body contains only `define_method` calls expandable to defs.
+    # @rbs statement: Prism::Node
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs owner: String
+    # : (Prism::Node, String, String, String) -> Loop?
+    def self.candidate_loop: (Prism::Node, String, String, String) -> Loop?
+
+    # Return the parameter name when block parameters declare exactly one
+    # required local and no block-local variables.
+    # @rbs parameters: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.single_parameter: (Prism::Node?) -> Symbol?
+
+    # Match a `define_method(name) { ... }` call whose name depends only on
+    # literals and the loop parameter.
+    # @rbs node: Prism::Node
+    # @rbs param: Symbol
+    # : (Prism::Node, Symbol) -> Prism::CallNode?
+    def self.definer_call: (Prism::Node, Symbol) -> Prism::CallNode?
+
+    # @rbs node: Prism::Node
+    # @rbs param: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.name_node?: (Prism::Node, Symbol) -> bool
+
+    # @rbs unread: Array[String]
+    # @rbs candidate: Loop
+    # : (Array[String], Loop) -> bool
+    def self.unread_mentions?: (Array[String], Loop) -> bool
+
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs candidate: Loop
+    # @rbs all_modules: Set[String]
+    # : (Array[Redefined::Definition], Loop, Set[String]) -> bool
+    def self.redefined?: (Array[Redefined::Definition], Loop, Set[String]) -> bool
+
+    # @rbs defn: Redefined::Definition
+    # @rbs targets: Array[String]
+    # : (Redefined::Definition, Array[String]) -> bool
+    def self.matches_any?: (Redefined::Definition, Array[String]) -> bool
+
+    # @rbs defn: Redefined::Definition
+    # @rbs base_owners: Set[String]
+    # @rbs all_modules: Set[String]
+    # : (Redefined::Definition, Set[String], Set[String]) -> bool
+    def self.reaches_any?: (Redefined::Definition, Set[String], Set[String]) -> bool
+
+    # @rbs defn: Redefined::Definition
+    # @rbs owner: String
+    # @rbs owner_last: String
+    # : (Redefined::Definition, String, String) -> bool
+    def self.reaches_target?: (Redefined::Definition, String, String) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Set[String]
+    def self.module_names: (Array[[ String, Prism::Node ]]) -> Set[String]
+  end
+end

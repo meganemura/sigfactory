@@ -97,6 +97,7 @@ require_relative "default_values"
 require_relative "names/handed_classes"
 require_relative "self_arguments"
 require_relative "same_named"
+require_relative "names/loop_methods"
 require_relative "names/settled_sends"
 require_relative "names/table_sends"
 require_relative "doubts/local_notes"
@@ -1686,8 +1687,10 @@ module Sigfactory
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
       mixed = [] #: Array[[String, String, Outline::Reference]]
       prepended = [] #: Array[String]
-      found = (checked | extra).sort.flat_map do |path|
-        text = Inputs.text(File.join(@root, path))
+      raw = (checked | extra).sort.to_h { |path| [path, Inputs.text(File.join(@root, path))] }
+      rewritten = LoopMethods.of(raw)
+      found = raw.flat_map do |path, original|
+        text = rewritten.fetch(path, original)
         prepended.concat(Outline.prepended(text))
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
@@ -6250,6 +6253,7 @@ module Sigfactory
       texts = others.merge(templates, uncompiled, uncompiled_code(uncompiled), checked.to_h { [_1, code_text(_1)] })
       written = {} #: Hash[String, String]
       written = WrittenOut.of(texts, facts.library_calls, placed) unless plain?
+      written = written.merge(LoopMethods.of(texts.merge(written)))
       # A template stands here as its Ruby, which is not the text of its file.
       written = written.merge(TableSends.of(texts.merge(written)).slice(*checked, *others.keys))
       return yield if written.empty?
