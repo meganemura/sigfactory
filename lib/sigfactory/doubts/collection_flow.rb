@@ -22,9 +22,6 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @typed: Typed
-    # @rbs @beside: Hash[String, String]
-    # @rbs @beside_definitions: Array[Redefined::Definition]?
-    # @rbs @replaced: Hash[Symbol, bool]
     # @rbs @flat_reads: Hash[Array[untyped], bool]
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
     # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
@@ -116,14 +113,12 @@ module Sigfactory
     )
     class Typed
       # The same with what another check said beside it. A store stands only
-      # as the last check accepted it, and an iterator takes no notice of its
-      # block only where the last check knew whose it is: the rounds start with
-      # no call, so what every check said of one would be nothing.
+      # as the last check accepted it.
       # @rbs other: Typed
       #: (Typed) -> Typed
       def with_more(other)
         Typed.new(locals: locals | other.locals, variables: variables | other.variables, stores: other.stores, refused: refused | other.refused,
-                  handed: handed | other.handed, places: places | other.places, nested: nested | other.nested, loose: loose | other.loose, drops: other.drops,
+                  handed: handed | other.handed, places: places | other.places, nested: nested | other.nested, loose: loose | other.loose, drops: drops & other.drops,
                   sets: sets | other.sets, flat: other.flat - full, full: full | other.full, rows: other.rows)
       end
 
@@ -214,11 +209,6 @@ module Sigfactory
                each_char each_byte each_line times upto downto step].freeze #: Array[Symbol]
     DROPPERS = /\A(?:\[(?!\])|::(?:Array|Hash|Set|Range)\[|::(?:Integer|String)\z)/ #: Regexp
 
-    # The ones of them that Enumerable runs on the receiver's `each`, which
-    # gets what their block ends with. The `each` of a subclass may keep it,
-    # and the checker may know an object of one as an Array alone.
-    BY_EACH = %i[each_with_index each_with_object each_entry each_slice each_cons reverse_each cycle].freeze #: Array[Symbol]
-
     # The comparisons that ask the other value, where it answers to_ary or
     # to_hash, and so hand it the receiver.
     ASKING = %i[== != === eql? <=>].freeze #: Array[Symbol]
@@ -277,7 +267,7 @@ module Sigfactory
     #: (Parameters::Call) -> bool
     def self.pads?(row)
       held = row.receiver_type.to_s[/\A::Array\[(.*)\]\z/m, 1]
-      row.name == "[]=" && !held.nil? && !Results.arms(held).any? { _1 == "nil" || _1.end_with?("?") }
+      row.name == "[]=" && !held.nil? && !Results.arms(held).any? { _1 == "nil" || _1.match?(/\A(?!:[^:]).*\?\z/m) }
     end
 
     # A store of an untyped value may store anything, and one in a union
@@ -785,14 +775,11 @@ module Sigfactory
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
-    # @rbs beside: Hash[String, String] -- the texts of Ruby that the check leaves out
     # @rbs typed: Typed
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?beside: Hash[String, String], ?typed: Typed) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, beside: {}, typed: UNTYPED)
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, typed: UNTYPED)
       @code = code
       @typed = typed
-      @beside = beside
-      @replaced = {}
       @flat_reads = {}
       listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values } #: Array[Assigned::Def]
       others = CollectionFlow.unlisted(texts, listed)
@@ -1514,28 +1501,12 @@ module Sigfactory
     end
 
     # Whether a call is an iterator of Ruby's own that takes no notice of what
-    # its block ends with. A method of the name that the code gives may be one
-    # of a subclass, or take the place of Ruby's, and so may one of the `each`
-    # that the iterator runs.
+    # its block ends with. A def of the name in the texts may be one of a
+    # subclass, or take the place of Ruby's.
     # @rbs entry: Assigned::Def
     # @rbs call: Prism::CallNode
     #: (Assigned::Def, Prism::CallNode) -> bool
-    def drops?(entry, call)
-      return false unless @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s])
-
-      !replaced?(call.name) && !(BY_EACH.include?(call.name) && replaced?(:each))
-    end
-
-    # Whether any code of the app may give a method the name: by a def, an
-    # alias, a macro such as `def_delegators`, or a `send` of one of them, in
-    # a file that the check reads or in one that it leaves out.
-    #: (Symbol) -> bool
-    def replaced?(name)
-      @replaced.fetch(name) do
-        definitions = (@beside_definitions ||= Redefined.definitions(@beside))
-        @replaced[name] = @code.may_define?(name) || ClosedWorld.may_define?(@beside, name.to_s, definitions:)
-      end
-    end
+    def drops?(entry, call) = @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s]) && !@code.defines?(call.name)
 
     # The name a scan gives the variable a node reads or writes.
     # @rbs entry: Assigned::Def

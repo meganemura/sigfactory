@@ -6782,7 +6782,7 @@ module Sigfactory
       compares = elsewhere.gives?(%w[<=>])
       literal_orders = compares && !elsewhere.on_library?("<=>") ? RubySignatures.literal_orders(texts) : Set.new #: Set[[String, Integer]]
       made = CollectionFlow::UNTYPED
-      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, beside: apart)
+      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:)
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
       widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), kept: kept_lists(facts), apart: lone_objects(hierarchy, elsewhere))
@@ -7002,7 +7002,7 @@ module Sigfactory
         if grown != made
           made = grown
           unless collections.same_answers?(grown)
-            collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, beside: apart, typed: grown)
+            collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
           end
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]

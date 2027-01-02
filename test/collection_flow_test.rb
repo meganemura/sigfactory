@@ -61,16 +61,6 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
-  # A store gives the list back, so a block that ends with one hands the list
-  # on, unless the last check knew the iterator as Ruby's own. The rounds
-  # start with no call, and that says nothing of the iterators.
-  def test_what_the_last_check_said_of_an_iterator_stands
-    each = ["a.rb", 3, "each"]
-    known = Sigfactory::CollectionFlow::UNTYPED.with_more(Sigfactory::CollectionFlow::UNTYPED.with(drops: Set[each]))
-    assert_includes known.drops, each
-    refute_includes known.with_more(Sigfactory::CollectionFlow::UNTYPED).drops, each
-  end
-
   # `rows[3] = row` leaves nil in the places before it in a shorter list.
   def test_a_store_at_a_place_of_a_list_may_leave_nil_in_others
     stores = lambda do |receiver, name, *given|
@@ -81,6 +71,7 @@ class CollectionFlowTest < Minitest::Test
     refute stores.("::Array[::Array[::Integer | nil]]", "[]=", "::Integer", "::Array[::Integer | nil]")
     assert stores.("::Array[::Integer | nil]", "[]=", "::Integer", "::Integer")
     assert stores.("::Array[::Integer?]", "[]=", "::Integer", "::Integer")
+    refute stores.("::Array[:big?]", "[]=", "::Integer", ":big?")
     assert stores.("::Hash[::Integer, ::Integer]", "[]=", "::Integer", "::Integer")
     assert stores.("::Array[::Integer]", "<<", "::Integer")
   end
@@ -794,7 +785,7 @@ end
             @given = Hash.new([1])
             kept = [1]
             kept << nil
-            [kept].map { |k| @last = k }
+            [kept].each { |k| @last = k }
           end
         end
       APP
