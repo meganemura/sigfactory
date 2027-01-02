@@ -10139,6 +10139,9 @@ module Sigfactory
               @skeleton.leave_on(@model.name, "enum #{enum.attribute}", "its predicates give what == gives on the attribute's value, which is not known for every value of the app") unless result
               predicate = "() -> #{result || "untyped"}" unless handler
               moved = SAVING.filter_map { @skeleton.late(@model.name, false, _1) }.first || @skeleton.late(@model.name, true, "with_connection")
+              # The shipped contract holds the bodies on the way of update!.
+              stood = @skeleton.answered(@model.name).to_h
+              moved ||= "no shipped contract gives update! and save! that type here" unless %w[update! save!].all? { stood[_1]&.end_with?("-> true?") }
               if moved
                 @skeleton.leave_on(@model.name, "enum #{enum.attribute}", "its bang methods give what update! gives, and #{moved}")
                 bang = "() -> untyped"
