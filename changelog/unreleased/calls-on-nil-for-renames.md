@@ -1,0 +1,1 @@
+- `sigfactory templates` and `sigfactory checked` give a rename tool the method that a call reaches on a value that may be nil, as `customer` in `Order.find_by(note: "gift").customer`, where a call of that name on nil can only raise, and the calls read behind it. tydy refused to rename such a method. `sigfactory check` still reports the nil.

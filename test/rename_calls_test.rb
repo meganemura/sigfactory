@@ -14,6 +14,15 @@ class RenameCallsTest < Minitest::Test
     { "path" => "app/view.rb", "status" => "typed", "calls" => calls }
   end
 
+  def test_nil_leaves_a_call_that_raises_on_it
+    call = entry(10, "(::Order | nil)").merge("method_name" => "label", "method_decls" => ["::NilClass#label", "::Order#label"])
+    size = entry(15, "(::Shelf | nil)").merge("method_decls" => ["::NilClass#size", "::Shelf#size"])
+    read = Sigfactory::RenameCalls.without_nil(file(call, size), Set["label"]).fetch("calls")
+    assert_equal [["::Order#label"], ["::NilClass#size", "::Shelf#size"]], read.map { _1.fetch("method_decls") }
+    unread = { "path" => "app/view.rb", "status" => "unread" }
+    assert_equal unread, Sigfactory::RenameCalls.without_nil(unread, Set["label"])
+  end
+
   def test_each_call_of_a_chain_needs_its_own_agreement
     list = entry(10, "::Array")
     size = entry(15, "::Integer")

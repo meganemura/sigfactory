@@ -14,6 +14,13 @@ module Sigfactory
     # : (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
     def self.agreed: (Hash[String, untyped], Hash[String, untyped]) -> Hash[String, untyped]
 
+    # The calls with nil's part of each left out of what it reaches, where a
+    # call of the name raises on nil (NilCalls): no method of nil runs there.
+    # @rbs file: Hash[String, untyped]
+    # @rbs names: Set[String]
+    # : (Hash[String, untyped], Set[String]) -> Hash[String, untyped]
+    def self.without_nil: (Hash[String, untyped], Set[String]) -> Hash[String, untyped]
+
     # @rbs left: Hash[String, untyped]
     # @rbs right: Hash[String, untyped]
     # : (Hash[String, untyped], Hash[String, untyped]) -> bool

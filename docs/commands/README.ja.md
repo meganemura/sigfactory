@@ -584,6 +584,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   `def x = value` 内に注釈が必要な場合は、`def x ; value` と書き換えたうえで `end;` を次の行の空白に配置します。
   元ファイルに直接型検査器をかけるツールはこれらの注釈を読めないため、注釈があって初めて解決できる呼び出しが見えなくなります。
   出力された本文は、元ファイルの SHA-256 が `original` と一致しているあいだだけ使ってください。
+  nil に対して呼ぶと例外になる呼び出しを含むファイルも、注釈が不要なら元の本文のまま一覧に入ります。
 - `apart` は、レシーバの型がわからなくても、アプリのコントローラのインスタンスメソッドには届かない呼び出しの一覧です。
   これにより、`@hat.update` のような呼び出しがアクション `update` のリネームを妨げなくなります。
   `read` は、一覧の作成時に読んだ各ファイルの SHA-256 です。
@@ -593,6 +594,9 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   アプリ自身がコントローラを他へ渡す場合や、`Marshal.load` のようにデータから任意のオブジェクトを作れる場合は、一覧が空になります。
 - `calls.json`: `{"version": 1, "files": [...]}`。
   `check` と同じシグネチャを用いて、型検査器がコンパイル済みファイルと注釈付き本文から検出した呼び出しの一覧です。
+  違いは 1 つです。
+  nil にそのメソッドを与えるものがないとき、nil かもしれない値への呼び出し（`Order.find_by(note: "gift").customer`）は、nil なら例外になるため、もう一方のクラスのメソッドだけに届くものとします。
+  `check` はこの nil をこれまでどおり報告します。
   各呼び出しには位置と種類が記録され、型が付いた呼び出しには解決先の宣言が含まれます。
   `Steepfile` の検査対象外ファイルの status は `unread` になります。
 

@@ -4988,6 +4988,21 @@ module Sigfactory
       end
     end
 
+    # What says which calls raise on nil for a rename tool, where the modules
+    # that code mixes in later are counted as the signatures count them.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs project: Project | ScarpProject
+    #: (Facts, Declarations, Hash[String, String], Project | ScarpProject) -> NilCalls?
+    def nil_calls_for_renames(facts, declared, texts, project)
+      others, compiled, uncompiled = other_code(texts.keys, facts)
+      apart = others.merge(compiled, uncompiled_code(uncompiled))
+      whole = apart.merge(texts)
+      boot = ClosedWorld.boot(whole, hooks(facts), Redefined.definitions(whole))
+      nil_calls(facts, declared, texts, apart, ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot:), project)
+    end
+
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
     # @rbs facts: Facts

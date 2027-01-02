@@ -570,6 +570,23 @@ module Sigfactory
     # : (String, compiled: bool, ?frozen: bool) -> Integer
     def templates: (String, compiled: bool, ?frozen: bool) -> Integer
 
+    # Has the checker read that each call that raises on nil gives nothing
+    # there, so a call on `Order | nil` has the type it has for the order. A
+    # check has to report such a call, and a rename tool has to follow it.
+    # Gives those names, and the paths with such a call. What is read behind
+    # one may be another, so it asks again until nothing is new. Where that
+    # takes too long, the checker reads the files as a check does.
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs paths: Array[String]
+    # : (Project | ScarpProject, Facts, Declarations, Array[String]) -> [Set[String], Array[String]]
+    def raising_on_nil: (Project | ScarpProject, Facts, Declarations, Array[String]) -> [ Set[String], Array[String] ]
+
+    # How many readings at the most find the calls that raise on nil: each
+    # one reads one call further along a chain of them.
+    NIL_READINGS: Integer
+
     # The folder of the noted texts, in the folder the templates command
     # writes.
     NOTED: String

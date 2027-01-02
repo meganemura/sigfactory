@@ -1855,11 +1855,14 @@ module Sigfactory
       project.exact_joins(false)
       project.reread
       noted = noted_texts(project)
-      paths = all.map(&:checked).sort + noted.keys
+      checked = project.checked_files.select { Project.ruby?(_1) }
+      raising, told = raising_on_nil(project, facts, declared, all.map(&:checked) + checked)
+      (told & checked).each { |path| noted[path] ||= [project.source(path), project.source(path)] }
+      paths = all.map(&:checked).sort + noted.keys.sort
       usual = project.call_files(paths)
       project.exact_joins(true)
       exact = project.call_files(paths)
-      files = usual.each_with_index.map { |file, i| RenameCalls.agreed(file, exact.fetch(i)) }
+      files = usual.each_with_index.map { |file, i| RenameCalls.without_nil(RenameCalls.agreed(file, exact.fetch(i)), raising) }
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
       files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
       files.sort_by! { _1.fetch("path") }
@@ -1894,6 +1897,48 @@ module Sigfactory
       @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"
       0
     end
+
+    # Has the checker read that each call that raises on nil gives nothing
+    # there, so a call on `Order | nil` has the type it has for the order. A
+    # check has to report such a call, and a rename tool has to follow it.
+    # Gives those names, and the paths with such a call. What is read behind
+    # one may be another, so it asks again until nothing is new. Where that
+    # takes too long, the checker reads the files as a check does.
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs paths: Array[String]
+    #: (Project | ScarpProject, Facts, Declarations, Array[String]) -> [Set[String], Array[String]]
+    def raising_on_nil(project, facts, declared, paths)
+      names = Set.new #: Set[String]
+      told = Set.new #: Set[String]
+      home = Dir.glob("#{Workspace::SIGNATURES}/*.rbs", base: @workspace.root).min or return [names, []]
+      raises = @workspace.nil_calls_for_renames(facts, declared, ruby_texts(project), project) or return [names, []]
+      text = File.read(File.join(@workspace.root, home), encoding: "UTF-8")
+      # A name that a reading found on nil alone stays out, or it would come
+      # back with the next one.
+      taken = Set.new #: Set[String]
+      NIL_READINGS.times do
+        calls = project.calls(paths)
+        taken.merge(raises.taken(calls))
+        refused = calls.select { |call| NilCalls.refused([call]).any? { raises.raises?(_1) } }
+        told.merge(refused.map(&:path))
+        kept = (names | refused.map(&:name)) - taken
+        return [names, told.to_a.sort] if kept == names
+
+        names = kept
+        signed = {} #: Hash[String, String]
+        signed[home] = "#{text}\n#{NilCalls.signature(names)}" unless names.empty?
+        project.signing(signed)
+      end
+      read_as_written = {} #: Hash[String, String]
+      project.signing(read_as_written)
+      [Set.new, []]
+    end
+
+    # How many readings at the most find the calls that raise on nil: each
+    # one reads one call further along a chain of them.
+    NIL_READINGS = 6 #: Integer
 
     # The folder of the noted texts, in the folder the templates command
     # writes.
