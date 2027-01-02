@@ -737,6 +737,46 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # A call that raises on nil calls the other class's method wherever it
+  # calls one at all, so a rename tool can follow it and what is read behind
+  # it. The plain reading stays beside that, and a check still reports the
+  # nil.
+  def test_a_call_that_raises_on_nil_says_what_it_reaches_past_nil
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = "app/models/front_desk.rb"
+      File.write(File.join(dir, path), <<~RUBY)
+        class FrontDesk
+          def latest = Order.find_by(note: "gift").customer.name.strip
+          def label = Order.find_by(note: "gift").to_s
+          def maybe = Order.find_by(note: "gift")&.summary
+        end
+      RUBY
+      calls = reached_at(dir, path)
+      assert_equal [["::Order#customer"], ["::Customer#name"], ["::String#strip"]], %w[customer name strip].map { calls.fetch([2, _1]) }
+      refute calls.key?([3, "to_s"]), "nil has a method of the name"
+      listed = JSON.parse(File.read(File.join(dir, "tmp/compiled/templates.json"))).fetch("noted").find { _1["path"] == path }
+      assert_equal File.read(File.join(dir, path)), File.read(File.join(dir, "tmp/compiled", listed.fetch("text")))
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_match(/^#{path}:2:.*customer/, out)
+
+      # Where the app gives nil the name, nil's own method may run.
+      FileUtils.mkdir_p(File.join(dir, "config/initializers"))
+      File.write(File.join(dir, "config/initializers/blank_order.rb"), "class NilClass\n  def customer = nil\nend\n")
+      assert_empty reached_at(dir, path)
+    end
+  end
+
+  # The methods that each call of a file reaches past a nil, as the
+  # templates command writes them, by its line and its name.
+  def reached_at(dir, path)
+    status, _, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
+    assert_equal [0, ""], [status, err]
+    files = JSON.parse(File.read(File.join(dir, "tmp/compiled/calls.json"))).fetch("files")
+    (files.find { _1["path"] == "noted/#{path}" } || { "calls" => [] }).fetch("calls").select { _1["past_nil"] }.to_h { |call| [[call.dig("start", "line"), call["method_name"]], call.dig("past_nil", "method_decls")] }
+  end
+
   # The folder a rename tool reads: each template compiled, with its lines
   # kept, the calls the checker found in it, and a template with no Ruby
   # listed with the reason. It is written whole each time, from the app
