@@ -277,6 +277,16 @@ module Sigfactory
     # @rbs @mixes: Array[[String, String]] -- the classes, each with a module that it mixes in
     # @rbs @homes: Set[Prism::Node] -- those of them that a method of the class around them calls on self
     # @rbs @open: Array[[place, String?, Prism::CallNode, Prism::Node?]] -- those calls, each with the class and the method around it
+    # @rbs @writer_inits: Set[String] -- library classes whose initialize only calls writers for the keys given
+    # @rbs @lends_own: Set[String] -- classes whose own body calls a LENDS_ALL macro or defines method_missing
+    # @rbs @call_keys: Hash[place, Set[String]] -- literal keyword names written at each call site (nil if unspelled key present)
+    # @rbs @unspelled_call: Set[place] -- calls that pass a hash whose keys are not all spelled out
+    # @rbs @unsafe_inits: String? -- reason an init-only call cannot be proven by key matching alone
+    # @rbs @own_new_defs: Set[String] -- classes that define their own singleton `new`
+    # @rbs @any_mixes: Set[String] -- classes that include/prepend/extend any module
+    # @rbs @explicit_object_only: Set[String] -- classes with no superclass or literally Object
+    # @rbs @class_new_bases: Set[String] -- classes passed to `Class.new(Base)`
+    # @rbs @non_plain_supers: Set[String] -- classes with any superclass other than Object
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -287,10 +297,21 @@ module Sigfactory
     # @rbs mixed: Set[String]
     # @rbs answers: Hash[String, Set[String]]
     # @rbs lasting: ^(String, Integer) -> bool
-    #: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
-    def initialize(texts, mixed: Set.new, answers: {}, lasting: ->(_path, _line) { true })
+    # @rbs writer_inits: Set[String]
+    #: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool, ?writer_inits: Set[String]) -> void
+    def initialize(texts, mixed: Set.new, answers: {}, lasting: ->(_path, _line) { true }, writer_inits: Set.new)
       @mixed = mixed
       @answers = answers
+      @writer_inits = writer_inits
+      @lends_own = Set.new
+      @call_keys = {}
+      @unspelled_call = Set.new
+      @unsafe_inits = nil
+      @own_new_defs = Set.new
+      @any_mixes = Set.new
+      @explicit_object_only = Set.new
+      @class_new_bases = Set.new
+      @non_plain_supers = Set.new
       @modules = Set.new
       @words = {}
       @swapped = {}
@@ -370,6 +391,7 @@ module Sigfactory
       @mixes.each { |name, mixed| @lent << name unless own.include?(mixed.split("::").last.to_s) || mixed.match?(PLAIN) }
       @open.each do |place, around, node, scope|
         @scope = scope
+        record_call_keys(place, around, node) unless @writer_inits.empty?
         filled(place, around, node)
       end
     end
@@ -435,12 +457,24 @@ module Sigfactory
       return "the write at #{place[0]}:#{place[1]} calls #{writer}, and the checker gives no type of what it passes" if place
 
       record = !above.all? { QUIET.include?(_1) }
+      init_only = !@writer_inits.empty? && above.any? { @writer_inits.include?(_1) } && above.all? { QUIET.include?(_1) || @writer_inits.include?(_1) }
       keyed = record || builds?(family)
-      spelled = @swapped[word] || (@words[word] if keyed)
+      spelled = @swapped[word] || (@words[word] if keyed && !init_only)
       return "a hash may hand it to #{writer} by the name at #{spelled}" if spelled
       return "#{@swaps} may hand it to #{writer} by a key that no text spells" if @swaps
       return unless keyed
       return "#{@handed} hands on the name of a method that fills an object from a hash" if @handed
+
+      if init_only
+        return "#{@unsafe_inits} may call #{writer}" if @unsafe_inits
+
+        hit = @call_keys.find do |at, keys|
+          next false unless keys.include?(word) || @unspelled_call.include?(at)
+
+          init_call_reaches?(at, above, family, calls)
+        end&.first
+        return "the call of #{hit[2]} at #{hit[0]}:#{hit[1]} may hand #{word} to #{writer}" if hit
+      end
 
       filled = @fills.each_key.find { |at| @shaped.fetch(at, nil)&.none? { _1.match?(word) } ? false : fills?(at, above, family, calls) }
       filled ||= @merged.find { |at, around| record && merges?(at, around, above, family, calls) }&.first
@@ -548,6 +582,29 @@ module Sigfactory
     #: (String) -> String
     def plain(name) = name.delete_prefix("::").gsub("/", "::").delete("_").downcase
 
+    # Whether a `new(...)` call site recorded for writer-initializer matching
+    # can construct an object of `family` (ignoring whether its keywords are
+    # spelled out, because spelled keys already matched `word`).
+    # @rbs place: place
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    #: (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def init_call_reaches?(place, above, family, calls)
+      asked = @asked[place]
+      kin = @selves.include?(place) ? over(family) + family : family
+      if asked && plain_constructor?(asked, self_call: @selves.include?(place)) && kin.none? { _1.split("::").last == asked.split("::").last }
+        return false
+      end
+      if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
+        return false
+      end
+
+      calls.fetch(place) { return true }.any? do |call|
+        call.kind != "typed" || on?(call, @fills[place], above, family)
+      end
+    end
+
     # Whether the call may give a hash of unknown keys to an object of the
     # family. A call with no answer of the checker may.
     # @rbs place: place
@@ -560,6 +617,9 @@ module Sigfactory
       return own?(@fills[place], family) if place[2] == "super"
       # Self may be a class below the one around the call.
       kin = @selves.include?(place) ? over(family) + family : family
+      if asked && place[2] == "new" && plain_constructor?(asked, self_call: @selves.include?(place)) && kin.none? { _1.split("::").last == asked.split("::").last }
+        return false
+      end
       return false if asked && own_new?(asked) && !nested?(asked.split("::").last.to_s) && kin.none? { _1.split("::").last == asked.split("::").last }
 
       calls.fetch(place) { return true }.any? do |call|
@@ -745,6 +805,56 @@ module Sigfactory
       !seen.include?(last) && above.any? && above.all? { _1 == RECORD || record_class?(_1, seen + [last]) }
     end
 
+    # Whether a class is a plain non-record class whose initialize methods only
+    # exist locally and do not delegate, use dynamic dispatch, or fill records.
+    # This holds even when an unrelated module elsewhere uses method_missing.
+    # @rbs name: String
+    # @rbs self_call: bool
+    # @rbs seen: Set[String]
+    #: (String, ?self_call: bool, ?seen: Set[String]) -> bool
+    def plain_constructor?(name, self_call: false, seen: Set.new)
+      return false if assigned?(name)
+
+      last = name.split("::").last.to_s
+      return false if last.empty? || seen.include?(last) || @lends_own.include?(last) || @lent.include?(last)
+      return false if @own_new_defs.include?(last) || @any_mixes.include?(last) || @non_plain_supers.include?(last)
+      return false unless @explicit_object_only.include?(last)
+
+      above = @supers.fetch(last, nil)
+      return false if above.nil? || above.empty? || !above.all? { _1 == "" }
+
+      # For a bare `new(**row)` inside a class, subclasses could override initialize.
+      return false if self_call && (@class_new_bases.include?(last) || @supers.any? { |sub, parents| sub != last && parents.include?(last) })
+
+      return false if @starts.nil?
+
+      next_seen = seen | [last]
+      inits = (@defs["initialize"] || []).select { |m| @owners[m]&.split("::")&.last == last }
+      return false if inits.empty? || inits.any? { @fleeting[_1] }
+
+      inits.all? { plain_initializer_body?(_1.parameters) && plain_initializer_body?(_1.body) } && above.all? { _1.empty? || plain_constructor?(_1, self_call: false, seen: next_seen) }
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def plain_initializer_body?(node)
+      return true unless node
+
+      stack = [node] #: Array[Prism::Node]
+      while (cur = stack.pop)
+        case cur
+        when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::AliasMethodNode,
+             Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+          return false
+        when Prism::CallNode
+          return false if cur.name.match?(FILLS) || RUNS.include?(cur.name) || EVALS.include?(cur.name) ||
+                          %i[instance_variable_set public_send send __send__ instance_exec class_exec module_exec method public_method instance_method bind_call define_method define_singleton_method].include?(cur.name)
+        end
+        cur.compact_child_nodes.each { stack << _1 }
+      end
+      true
+    end
+
     # Whether a call on the constant makes and fills objects of that class
     # alone. A class that no text opens is a library's, which knows no record
     # of the app. One of the app's does where the texts show all that stands
@@ -806,8 +916,12 @@ module Sigfactory
         key = node.key
         (@pairs[key.unescaped] ||= []) << node.value if key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
       when Prism::CallTargetNode then written(node.name, path, line)
-      when Prism::SuperNode then above(path, line) unless (node.arguments&.arguments || []).all? { spelled?(_1) || passed?(_1) }
-      when Prism::ForwardingSuperNode then above(path, line) unless passes?
+      when Prism::SuperNode
+        above(path, line) unless (node.arguments&.arguments || []).all? { spelled?(_1) || passed?(_1) }
+        @unsafe_inits ||= "super at #{place}" unless @writer_inits.empty?
+      when Prism::ForwardingSuperNode
+        above(path, line) unless passes?
+        @unsafe_inits ||= "super at #{place}" unless @writer_inits.empty?
       when Prism::AliasMethodNode then @handed ||= "the alias at #{place}" if fills_name?(node.old_name)
       when Prism::BlockArgumentNode
         expression = node.expression
@@ -829,7 +943,23 @@ module Sigfactory
       when Prism::CallNode
         lent(node)
         if %i[include extend prepend].include?(node.name) && node.receiver.nil? && !@nesting.empty?
-          (node.arguments&.arguments || []).each { @mixes << [@nesting.last.to_s.split("::").last.to_s, _1.slice] }
+          last_name = @nesting.last.to_s.split("::").last.to_s
+          @any_mixes << last_name
+          (node.arguments&.arguments || []).each { @mixes << [last_name, _1.slice] }
+        elsif %i[include extend prepend].include?(node.name) && node.receiver
+          @any_mixes << node.receiver.slice.delete_prefix("::").split("::").last.to_s
+        end
+        if node.name == :new && node.receiver&.slice&.delete_prefix("::") == "Class"
+          first = node.arguments&.arguments&.first
+          @class_new_bases << first.slice.delete_prefix("::").split("::").last.to_s if first.is_a?(Prism::ConstantReadNode) || first.is_a?(Prism::ConstantPathNode)
+        end
+        if !@writer_inits.empty? && %i[send public_send __send__ try try!].include?(node.name)
+          first = node.arguments&.arguments&.first
+          if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            @unsafe_inits ||= "#{node.name} at #{place}" if %w[new initialize].include?(first.unescaped)
+          else
+            @unsafe_inits ||= "#{node.name} at #{place}"
+          end
         end
         @framed = true if node.name.match?(BINDS)
         evaluators(node) if node.name == :factory && node.receiver.nil? && node.block
@@ -876,9 +1006,16 @@ module Sigfactory
         written = node.constant_path.slice
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         if node.is_a?(Prism::ClassNode)
-          name = above.nil? ? "" : above.slice.delete_prefix("::")
+          raw_super = above&.slice&.delete_prefix("::")
+          last_written = written.split("::").last.to_s
+          if raw_super.nil? || raw_super == "Object"
+            @explicit_object_only << last_written
+          else
+            @non_plain_supers << last_written
+          end
+          name = above.nil? ? "" : raw_super.to_s
           name = name.match?(MAKERS) ? "" : name.split("::").last.to_s if name != RECORD
-          (@supers[written.split("::").last.to_s] ||= Set.new) << name
+          (@supers[last_written] ||= Set.new) << name
         end
         sure = @nesting.empty? || !written.include?("::")
         @nesting += [written.delete_prefix("::")]
@@ -979,8 +1116,12 @@ module Sigfactory
     #: () -> void
     def nests
       name = @around
-      if name && !@modules.include?(name) && !@nesting.empty? then @nested&.add(name.split("::").last.to_s)
-      else @nested = nil
+      if name && !@modules.include?(name) && !@nesting.empty?
+        last = name.split("::").last.to_s
+        @lends_own.add(last)
+        @nested&.add(last)
+      else
+        @nested = nil
       end
     end
 
@@ -1277,6 +1418,43 @@ module Sigfactory
       end
     end
 
+    # Records literal keyword names (or marks unspelled) for calls that may
+    # construct a writer-initializer class.
+    # @rbs place: place
+    # @rbs around: String?
+    # @rbs node: Prism::CallNode
+    #: (place, String?, Prism::CallNode) -> void
+    def record_call_keys(place, around, node)
+      return unless place[2] == "new"
+
+      given = node.arguments&.arguments || []
+      keys = (@call_keys[place] ||= Set.new)
+      given.each do |arg|
+        if arg.is_a?(Prism::KeywordHashNode) || arg.is_a?(Prism::HashNode)
+          arg.elements.each do |pair|
+            if pair.is_a?(Prism::AssocNode) && (pair.key.is_a?(Prism::SymbolNode) || pair.key.is_a?(Prism::StringNode))
+              keys << pair.key.unescaped
+            else
+              @unspelled_call << place
+            end
+          end
+        else
+          @unspelled_call << place
+        end
+      end
+      on = node.receiver
+      name = on.slice.delete_prefix("::") if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
+      if @homes.include?(node)
+        name = around
+        @selves << place
+      end
+      if name && (!@call_keys.key?(place) || @asked[place] == name)
+        @asked[place] = name
+      else
+        @asked.delete(place)
+      end
+    end
+
     # Keeps the call where it may give a hash that holds a key no text spells.
     # @rbs place: place
     # @rbs around: String?
@@ -1352,6 +1530,9 @@ module Sigfactory
         (@defs[node.name.to_s] ||= []) << node
         @fleeting[node] = true unless @lasts.call(@reading, node.location.start_line)
         @adrift << node if block
+        if node.name == :new && !node.receiver.nil? && nesting
+          @own_new_defs << nesting.last.to_s.split("::").last.to_s
+        end
         if HANDED.include?(node.name.to_s)
           owner = nesting&.last if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
           owner ? @starts&.add(owner.split("::").last.to_s) : @starts = nil

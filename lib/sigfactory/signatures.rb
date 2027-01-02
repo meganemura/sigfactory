@@ -3848,7 +3848,10 @@ module Sigfactory
       #: (String) -> String?
       def runs_by_name(owner)
         above = superclasses(owner).find { |name| outside?(name) || @facts.namespaces.none? { |space| space.name == name } }
-        above unless above.nil? || GIVEN_NAMES.include?(above)
+        return nil if above.nil? || GIVEN_NAMES.include?(above)
+        return nil if @facts.library_writer_inits&.include?(above)
+
+        above
       end
 
       # The class methods of the app's own classes and modules, private ones

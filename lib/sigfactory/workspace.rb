@@ -22,6 +22,7 @@ require_relative "association_writes"
 require_relative "block_answers"
 require_relative "names/builder_keys"
 require_relative "names/computed_files"
+require_relative "names/writer_initializers"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
@@ -1044,10 +1045,18 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, posers: empty, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil, library_writer_inits: nil
       )
       write_facts(facts)
       facts
+    end
+
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def library_facts(facts, texts)
+      inits = WriterInitializers.classes(texts)
+      inits.empty? ? facts : facts.with(library_writer_inits: inits)
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -6700,7 +6709,9 @@ module Sigfactory
         redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
       @replaceable = redefined.keys.to_set
-      keyed_writers = KeyedWriters.new(checked_sources.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }, lasting: ->(path, line) { texts.key?(path) && !redefined.key?([path, line]) }) if (generated + publics).any? { _1.name.end_with?("=") }
+      raw_writer_inits = facts.library_writer_inits || []
+      writer_inits = WriterInitializers.filter_for_app(checked_sources.merge(unseen), raw_writer_inits).to_set
+      keyed_writers = KeyedWriters.new(checked_sources.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }, lasting: ->(path, line) { texts.key?(path) && !redefined.key?([path, line]) }, writer_inits:) if (generated + publics).any? { _1.name.end_with?("=") }
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)
       shown = shown_mixers(apart.merge(texts), facts)

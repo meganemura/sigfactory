@@ -1,0 +1,81 @@
+# Generated from lib/sigfactory/names/writer_initializers.rb with RBS::Inline
+
+module Sigfactory
+  # Finds library classes whose `initialize(**values)` only calls attribute
+  # writers on `self` for the keys of `values` (directly or through one mixed-in
+  # helper method), with no other dynamic dispatch or escaping of `values`.
+  #
+  # Pure: Prism AST analysis over library texts only.
+  module WriterInitializers
+    SEND_CALLS: Set[Symbol]
+
+    FORBIDDEN: Set[Symbol]
+
+    CORE_NAMES: Set[String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[String]
+    def self.classes: (Hash[String, String]) -> Array[String]
+
+    # Checks whether app texts reopen a writer-initializer class, override
+    # dispatch/container methods it relies on, or use dynamic patching on it.
+    # @rbs app_texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # : (Hash[String, String], Array[String]) -> Array[String]
+    def self.filter_for_app: (Hash[String, String], Array[String]) -> Array[String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.unsafe_library?: (Hash[String, String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs inside_type: bool
+    # : (Prism::Node, Array[String], inside_type: bool) -> bool
+    def self.scan_unsafe: (Prism::Node, Array[String], inside_type: bool) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> String?
+    def self.resolve_const: (Prism::Node, Array[String]) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs classes: Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]
+    # @rbs modules: Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]
+    # : (Prism::Node, Array[String], Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }], Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]) -> void
+    def self.collect: (Prism::Node, Array[String], Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }], Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs info: { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }
+    # : (Prism::Node, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }) -> void
+    def self.scan_body: (Prism::Node, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }) -> void
+
+    # @rbs info: { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }
+    # @rbs modules: Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]
+    # : ({ defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }, Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]) -> bool
+    def self.safe_writer_init?: ({ defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }, Hash[String, { defs: Hash[String, Array[Prism::DefNode]], includes: Array[String], unsafe: bool }]) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def self.single_stmt: (Prism::Node) -> Prism::Node?
+
+    # @rbs stmt: Prism::Node
+    # @rbs hash_var: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.writer_loop?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs key_var: Symbol
+    # @rbs val_var: Symbol?
+    # @rbs hash_var: Symbol
+    # @rbs writer_var: Symbol?
+    # : (Prism::Node, Symbol, Symbol?, Symbol, Symbol?) -> bool
+    def self.send_writer?: (Prism::Node, Symbol, Symbol?, Symbol, Symbol?) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs key_var: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.writer_name_expr?: (Prism::Node, Symbol) -> bool
+  end
+end

@@ -199,155 +199,185 @@ module Sigfactory
 
     type place = [ String, Integer, String ]
 
-    # what the keys that a call joins from parts look like, where it has no other unspelled key
-    @shaped: Hash[place, Array[Regexp]]
+    @answers: Hash[String, Set[String]]
 
-    # the calls that hand on a key that no text spells, whatever the checker says of the types
-    @sure: Set[place]
+    @builds: bool
 
-    # the last names of the classes, each with those of the classes written above it
-    @supers: Hash[String, Set[String]]
-
-    # the last names of the classes whose hash writes to another record too, nil where a text does not show them
-    @nested: Set[String]?
-
-    # a factory takes a record that an association gives
-    @records: bool
-
-    @assigned: Set[String]
-
-    @other_names: Hash[String, Set[String]]
-
-    # in a method of a class of the app, outside every block
-    @inside: bool
+    @defined: Set[String]
 
     # the names that the factories build by, nil where a text does not show them all
     @built: Array[String]?
 
-    @defined: Set[String]
+    # in a method of a class of the app, outside every block
+    @inside: bool
 
-    @builds: bool
+    @other_names: Hash[String, Set[String]]
 
-    @answers: Hash[String, Set[String]]
+    @assigned: Set[String]
 
-    # how often the texts define each name
-    @defines: Hash[String, Integer]
+    # a factory takes a record that an association gives
+    @records: bool
 
-    # the calls in those
-    @loose_requests: Set[place]
+    # the last names of the classes whose hash writes to another record too, nil where a text does not show them
+    @nested: Set[String]?
 
-    # the defs in a block, which may stand in a class that a call makes
-    @adrift: Set[Prism::Node]
+    # the last names of the classes, each with those of the classes written above it
+    @supers: Hash[String, Set[String]]
 
-    @given_params: String?
+    # the calls that hand on a key that no text spells, whatever the checker says of the types
+    @sure: Set[place]
 
-    @permits: String?
+    # what the keys that a call joins from parts look like, where it has no other unspelled key
+    @shaped: Hash[place, Array[Regexp]]
 
-    @mixed: Set[String]
-
-    @modules: Set[String]
-
-    @around: String?
-
-    @sent_builders: Hash[place, Set[String]]
-
-    @builders: Hash[String, Set[String]]
-
-    @nesting: Array[String]
-
-    # with the class the call stands in, nil where the text does not say one
-    @fills: Hash[place, String?]
-
-    @counts: Hash[place, Integer]
-
-    @written: Hash[String, Array[place]]
-
-    @swapped: Hash[String, String]
-
-    @words: Hash[String, String]
-
-    # those calls, each with the class and the method around it
-    @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
-
-    # those of them that a method of the class around them calls on self
-    @homes: Set[Prism::Node]
-
-    # the classes, each with a module that it mixes in
-    @mixes: Array[[ String, String ]]
-
-    # the last names of the classes that mix in a module of a library's
-    @lent: Set[String]
-
-    # the classes and modules that the texts open, by their last names
-    @stated: Hash[String, Set[String]]
-
-    @framed: bool
-
-    # how often the texts spell a name as a symbol or a string
-    @spells: Hash[String, Integer]
-
-    # the calls on the evaluator of a factory for a name of its own
-    @evaluated: Hash[Prism::Node, bool]
-
-    # the class whose statement a def of an instance stands in
-    @owners: Hash[Prism::Node, String]
-
-    # the last names of the classes with a method of their own that takes the hash (HANDED), nil where a text may give any class one
-    @starts: Set[String]?
-
-    # the arguments of the calls that fill a record, each with the call
-    @given: Hash[Prism::Node, Prism::CallNode]
-
-    # what the texts give each key and each factory's block of the name
-    @pairs: Hash[String, Array[Prism::Node]]
-
-    # the defs that another method may replace while the app runs
-    @fleeting: Hash[Prism::Node, bool]
-
-    # the file whose defs are read
-    @reading: String
-
-    @lasts: ^(String, Integer) -> bool
-
-    @defs: Hash[String, Array[Prism::DefNode]]
-
-    # the block of the last iterator, which runs on the self around it
-    @iterated: Prism::Node?
-
-    @locals: Hash[Prism::Node, Hash[String, bool]]
-
-    @scope: Prism::Node?
-
-    # those of them that are written on self in a method of that class
-    @selves: Set[place]
-
-    # the constant that the call is written on
-    @asked: Hash[place, String]
-
-    # the class of the record that each association of one record gives, by the association's name, "" where the text does not say
-    @ones: Hash[String, Set[String]]
-
-    # the associations that give one record, and that no text defines a method for
-    @linked: Set[String]
-
-    # the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
-    @shells: Set[String]
-
-    @over: Hash[Array[String], Set[String]]
-
-    @open_requests: String?
-
-    # the calls of ADDS with keys no text spells
-    @added: Array[place]
-
-    # the calls of MERGES with keys no text spells, each with the class it stands in
-    @merged: Array[[ place, String? ]]
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
 
     # a call of Object#with whose keys no text spells
     @swaps: String?
 
-    # a place that hands on the name of a call of FILLS
-    @handed: String?
+    # the calls of MERGES with keys no text spells, each with the class it stands in
+    @merged: Array[[ place, String? ]]
+
+    # the calls of ADDS with keys no text spells
+    @added: Array[place]
+
+    @open_requests: String?
+
+    # classes with any superclass other than Object
+    @non_plain_supers: Set[String]
+
+    @words: Hash[String, String]
+
+    @swapped: Hash[String, String]
+
+    @written: Hash[String, Array[place]]
+
+    @counts: Hash[place, Integer]
+
+    # with the class the call stands in, nil where the text does not say one
+    @fills: Hash[place, String?]
+
+    @nesting: Array[String]
+
+    @builders: Hash[String, Set[String]]
+
+    @sent_builders: Hash[place, Set[String]]
+
+    @around: String?
+
+    @modules: Set[String]
+
+    @mixed: Set[String]
+
+    @permits: String?
+
+    @given_params: String?
+
+    # the defs in a block, which may stand in a class that a call makes
+    @adrift: Set[Prism::Node]
+
+    # the calls in those
+    @loose_requests: Set[place]
+
+    # how often the texts define each name
+    @defines: Hash[String, Integer]
+
+    # the calls on the evaluator of a factory for a name of its own
+    @evaluated: Hash[Prism::Node, bool]
+
+    # how often the texts spell a name as a symbol or a string
+    @spells: Hash[String, Integer]
+
+    @framed: bool
+
+    # the classes and modules that the texts open, by their last names
+    @stated: Hash[String, Set[String]]
+
+    # the last names of the classes that mix in a module of a library's
+    @lent: Set[String]
+
+    # the classes, each with a module that it mixes in
+    @mixes: Array[[ String, String ]]
+
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
+
+    # those calls, each with the class and the method around it
+    @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
+
+    # library classes whose initialize only calls writers for the keys given
+    @writer_inits: Set[String]
+
+    # classes whose own body calls a LENDS_ALL macro or defines method_missing
+    @lends_own: Set[String]
+
+    # literal keyword names written at each call site (nil if unspelled key present)
+    @call_keys: Hash[place, Set[String]]
+
+    # calls that pass a hash whose keys are not all spelled out
+    @unspelled_call: Set[place]
+
+    # reason an init-only call cannot be proven by key matching alone
+    @unsafe_inits: String?
+
+    # classes that define their own singleton `new`
+    @own_new_defs: Set[String]
+
+    # classes that include/prepend/extend any module
+    @any_mixes: Set[String]
+
+    # classes with no superclass or literally Object
+    @explicit_object_only: Set[String]
+
+    # classes passed to `Class.new(Base)`
+    @class_new_bases: Set[String]
+
+    @over: Hash[Array[String], Set[String]]
+
+    # the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
+    @shells: Set[String]
+
+    # the associations that give one record, and that no text defines a method for
+    @linked: Set[String]
+
+    # the class of the record that each association of one record gives, by the association's name, "" where the text does not say
+    @ones: Hash[String, Set[String]]
+
+    # the constant that the call is written on
+    @asked: Hash[place, String]
+
+    # those of them that are written on self in a method of that class
+    @selves: Set[place]
+
+    @scope: Prism::Node?
+
+    @locals: Hash[Prism::Node, Hash[String, bool]]
+
+    # the block of the last iterator, which runs on the self around it
+    @iterated: Prism::Node?
+
+    @defs: Hash[String, Array[Prism::DefNode]]
+
+    @lasts: ^(String, Integer) -> bool
+
+    # the file whose defs are read
+    @reading: String
+
+    # the defs that another method may replace while the app runs
+    @fleeting: Hash[Prism::Node, bool]
+
+    # what the texts give each key and each factory's block of the name
+    @pairs: Hash[String, Array[Prism::Node]]
+
+    # the arguments of the calls that fill a record, each with the call
+    @given: Hash[Prism::Node, Prism::CallNode]
+
+    # the last names of the classes with a method of their own that takes the hash (HANDED), nil where a text may give any class one
+    @starts: Set[String]?
+
+    # the class whose statement a def of an instance stands in
+    @owners: Hash[Prism::Node, String]
 
     # mixed names each module that the booted app mixes into something. A
     # module that is not one of them may still be put into any class. answers
@@ -358,8 +388,9 @@ module Sigfactory
     # @rbs mixed: Set[String]
     # @rbs answers: Hash[String, Set[String]]
     # @rbs lasting: ^(String, Integer) -> bool
-    # : (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
-    def initialize: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
+    # @rbs writer_inits: Set[String]
+    # : (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool, ?writer_inits: Set[String]) -> void
+    def initialize: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool, ?writer_inits: Set[String]) -> void
 
     # The methods with a reason where one is a writer that a call the checker
     # does not show may run. around gives, for each writer, what
@@ -438,6 +469,16 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> String
     def plain: (String) -> String
+
+    # Whether a `new(...)` call site recorded for writer-initializer matching
+    # can construct an object of `family` (ignoring whether its keywords are
+    # spelled out, because spelled keys already matched `word`).
+    # @rbs place: place
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def init_call_reaches?: (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
 
     # Whether the call may give a hash of unknown keys to an object of the
     # family. A call with no answer of the checker may.
@@ -535,6 +576,19 @@ module Sigfactory
     # @rbs seen: Array[String]
     # : (String, ?Array[String]) -> bool
     def record_class?: (String, ?Array[String]) -> bool
+
+    # Whether a class is a plain non-record class whose initialize methods only
+    # exist locally and do not delegate, use dynamic dispatch, or fill records.
+    # This holds even when an unrelated module elsewhere uses method_missing.
+    # @rbs name: String
+    # @rbs self_call: bool
+    # @rbs seen: Set[String]
+    # : (String, ?self_call: bool, ?seen: Set[String]) -> bool
+    def plain_constructor?: (String, ?self_call: bool, ?seen: Set[String]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def plain_initializer_body?: (Prism::Node?) -> bool
 
     # Whether a call on the constant makes and fills objects of that class
     # alone. A class that no text opens is a library's, which knows no record
@@ -728,6 +782,14 @@ module Sigfactory
     # @rbs place: String
     # : (Prism::KeywordHashNode | Prism::HashNode, String) -> void
     def keys: (Prism::KeywordHashNode | Prism::HashNode, String) -> void
+
+    # Records literal keyword names (or marks unspelled) for calls that may
+    # construct a writer-initializer class.
+    # @rbs place: place
+    # @rbs around: String?
+    # @rbs node: Prism::CallNode
+    # : (place, String?, Prism::CallNode) -> void
+    def record_call_keys: (place, String?, Prism::CallNode) -> void
 
     # Keeps the call where it may give a hash that holds a key no text spells.
     # @rbs place: place

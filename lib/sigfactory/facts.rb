@@ -105,7 +105,8 @@ module Sigfactory
     :required_constants, #: Hash[String, Array[String]]
     :library_files, #: Facts::LibraryFiles?
     :library_calls, #: Hash[String, Array[Array[String?]?]]
-    :library_runs #: Array[Facts::LibraryRun]?
+    :library_runs, #: Array[Facts::LibraryRun]?
+    :library_writer_inits #: Array[String]?
   )
 
   class Facts
@@ -1406,6 +1407,7 @@ end
         required_constants: required_constants,
         library_calls: library_calls,
         library_runs: library_runs&.map(&:to_h),
+        library_writer_inits: library_writer_inits,
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1559,6 +1561,7 @@ end
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
           library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
+          library_writer_inits: as(Hash).key?("library_writer_inits") && !self["library_writer_inits"].value.nil? ? names("library_writer_inits") : nil,
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )
