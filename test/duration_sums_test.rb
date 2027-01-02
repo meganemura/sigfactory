@@ -58,14 +58,16 @@ class DurationSumsTest < Minitest::Test
   def test_a_local_of_a_block_holds_the_statement_alone
     text = "class CartTest\n  setup do\n    @cart = Cart.new\n  end\n  test \"a\" do\n    day = now + 1.hour\n    cart.pack(user)\n  end\n  test \"b\" do\n    cart.ship(user)\n  end\nend\n"
     ["assert_equal day, cart.day", "@cart.update!(day: day)", "@day = day", "user.name.start_with?(\"a\")", "cart.pack(user)",
-     "body = cart.pack(user); Order.find_by(note: body[:note])", "[1, 2].each { |each| days.push(each) }"].each do |line|
+     "body = cart.pack(user); Order.find_by(note: body[:note])", "Cart.ship(day)", "Cart.find_by(day: day).ship(day)", "[day].map(&:to_s)", "Cart.find(1).public_send(:ship, day)", "one, two = day, 1", "[1, 2].each { |each| days.push(each) }"].each do |line|
       assert_empty lines_of(text.sub("cart.pack(user)", line), 6) & [2, 3, 9, 10], line
     end
     ["@days << day", "days.push(day)", "DAYS[0] = day", "@days.concat([day])", "one = @days; one << day", "@days.each { |each| each << day }", "@days.each { _1 << day }",
      "@days.each { it << day }", "@cart.day += day", "@days[0] ||= day", "@cart&.add(day: day)", "@days.first[0] = day",
      "one = { at: day }; two = one.to_a; @days.concat(two)", "one, two = [1, day]; days.push(two)", "[day].each { |each| days.push(each) }", "[day].each { days.push(_1) }", "[day].each { days.push(it) }",
      "for one in [day] do days.push(one) end", "case { at: day }; in { at: one } then days.push(one) end", "one ||= day; days.push(one)", "day.then { |one| two = one }; days.push(day)",
-     "keep = ->(one) { @days << one }; keep.call(day)"].each do |line|
+     "keep = ->(one) { @days << one }; keep.call(day)", "HOLD.day, _ = day, 1", "DAYS[0], _ = day, 1", "DAYS.map! { day }", "@days.map! { day }", "@days.fill { day }", "@rows.merge!(other) { day }",
+     "@rows.transform_values! { day }", "@days.sort_by! { day }", "[day].each(&DAYS.method(:<<))", "day.then(&@days.method(:push))", "Cart.days << day", "Shop::Cart.list.push(day)", "Cart.const_get(:DAYS) << day",
+     "Cart.days.public_send(:<<, day)", "Cart.days.method(:push).call(day)", "Cart.find(1).days.replace([day])", "Cart.day = day", "Cart.rows[:at] = day", "Cart.rows.store(:at, day)"].each do |line|
       assert_operator Set[2, 3], :subset?, lines_of(text.sub("cart.pack(user)", line), 6).to_set, line
     end
     assert_operator Set[2, 3], :subset?, lines_of(text.sub("cart.pack(user)", "one = @days; one << now + 1.hour"), 7).to_set

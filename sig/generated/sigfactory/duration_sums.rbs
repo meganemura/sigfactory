@@ -74,6 +74,10 @@ module Sigfactory
     # what a record gives back has the type of its column.
     RECORD_WRITERS: Set[Symbol]
 
+    # The methods by which a collection of Ruby's own keeps what it is given,
+    # beside the ones whose names end in `!` or `=`.
+    STORES: Set[Symbol]
+
     # The calls that only look for a name or a key, so that the receiver gets
     # nothing of what it gives back under it.
     LOOKUPS: Set[Symbol]
@@ -158,10 +162,34 @@ module Sigfactory
 
     # Whether a call in the statement may hand the value, or a local that may
     # hold it, to an object that stays (kept_by?), or to what a local holds.
+    # It may do so by an argument, by what its block gives, by a method handed
+    # on as a block, and as a target of a multiple write.
     # @rbs statement: Prism::Node
     # @rbs value: Prism::Node
     # : (Prism::Node, Prism::Node) -> bool
     def self.kept_in?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether a call hands the value to an object that stays.
+    # @rbs call: Prism::CallNode
+    # @rbs value: Prism::Node
+    # @rbs held: Set[Symbol]
+    # : (Prism::CallNode, Prism::Node, Set[Symbol]) -> bool
+    def self.handed_by_call?: (Prism::CallNode, Prism::Node, Set[Symbol]) -> bool
+
+    # Whether a list, a hash, or a set may keep what a call of the name gets.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def self.stores?: (Symbol) -> bool
+
+    # Whether the value of a node is made there.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.fresh?: (Prism::Node) -> bool
+
+    # A node and every node below it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes_in: (Prism::Node) -> Array[Prism::Node]
 
     # The names of the locals that may hold the value, or what holds it: the
     # ones written from it, and the parameters of a block that a call on it or
