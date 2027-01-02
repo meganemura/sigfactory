@@ -1683,7 +1683,7 @@ module Sigfactory
 
     # @rbs path: String
     #: (String) -> String
-    def tree_text(path) = @templates.key?(path) ? own_text(path) : with_picks(own_text(path))
+    def tree_text(path) = @templates.key?(path) ? own_text(path) : with_picks(own_text(path), path)
 
     # The parser's tree of a file and each node's parent, read once a check,
     # and again only where the text is another than the last one: most files

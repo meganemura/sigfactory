@@ -1,0 +1,1 @@
+- Types from bodies read `Order.find(Array(value))` with an untyped value as a list of orders. The checker takes `Array(value)` for an empty list and chose no overload of `find`.

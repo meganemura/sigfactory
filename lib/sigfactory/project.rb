@@ -33,6 +33,7 @@ require_relative "checker/rake_files"
 require_relative "raises"
 require_relative "refusals/lent_nils"
 require_relative "refusals/missed_nils"
+require_relative "refusals/wrapped_lists"
 require_relative "reader_tests"
 require_relative "doubts/reassigned"
 require_relative "unchecked"
@@ -376,6 +377,7 @@ module Sigfactory
     # @rbs @widened_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs @lists_at: Hash[String, Set[Integer]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @missed_nils: bool
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
@@ -519,6 +521,7 @@ module Sigfactory
       @widened_at = {}
       @guarded_at = {}
       @locals_at = {}
+      @lists_at = {}
       @told_at = {}
       @missed_nils = false
       @setups = {}
@@ -790,6 +793,22 @@ module Sigfactory
       reread
     end
 
+    # The lines of each file whose `Array()` the checker reads as a list of
+    # untyped elements (WrappedLists.in_place).
+    #: () -> Hash[String, Set[Integer]]
+    def lists = @lists_at
+
+    # Names those lines, for the rounds of body inference alone.
+    # @rbs lines: Hash[String, Set[Integer]]
+    #: (Hash[String, Set[Integer]]) -> void
+    def lists_at(lines)
+      return if @lists_at == lines
+
+      @lists_at = lines
+      @service = nil
+      reread
+    end
+
     # The notes of locals_at that the text the checker reads holds. A note on
     # self may take the same line, and the checker then reads neither.
     #: () -> Hash[String, Hash[Integer, [String, String]]]
@@ -1045,10 +1064,14 @@ module Sigfactory
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
-    # a request's value.
+    # a request's value, and an untyped list in place of each `Array()` of
+    # lists_at.
     # @rbs text: String
-    #: (String) -> String
-    def with_picks(text)
+    # @rbs path: String
+    #: (String, String) -> String
+    def with_picks(text, path)
+      lists = @lists_at[path]
+      text = WrappedLists.in_place(text, lists) if lists
       picked = PickedValues.written(text, @picks, rounds: !@unmarked.nil?)
       @unmarked ? RequestConversions.written(picked, @conversions) : picked
     end
@@ -1185,7 +1208,7 @@ module Sigfactory
       return @signed.fetch(path, text) unless path.end_with?(".rb")
 
       text = @in_place.fetch(path) { @setups[path]&.text || text }
-      text = with_picks(Project.literal_calls(text))
+      text = with_picks(Project.literal_calls(text), path)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
@@ -1887,6 +1910,7 @@ module Sigfactory
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
       @locals_at = other.locals_notes
+      @lists_at = other.lists
       @mixed_at = other.mixed_notes
       @modules_at = other.module_notes
       @templates = other.templates
@@ -2810,7 +2834,7 @@ module Sigfactory
     # again at its dots.
     # @rbs node: untyped
     #: (untyped) -> String
-    def one_line(node) = RequestConversions.unwritten(PickedValues.unwritten(node.location.expression.source)).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
+    def one_line(node) = RequestConversions.unwritten(PickedValues.unwritten(WrappedLists.unwritten(node.location.expression.source))).gsub(/\s*\n\s*(?=[.&])/, "").gsub(/\s*\n\s*/, " ")
 
     #: () -> Hash[Pathname, Array[untyped]]
     def load

@@ -822,6 +822,11 @@ module Sigfactory
     # : (Decisions, Decisions) -> bool
     def self.grown?: (Decisions, Decisions) -> bool
 
+    # The rows with a type, each by what names it, whatever the type is.
+    # @rbs found: Decisions
+    # : (Decisions) -> Set[Array[String | bool]]
+    def self.typed_rows: (Decisions) -> Set[Array[String | bool]]
+
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.
     # @rbs type: String

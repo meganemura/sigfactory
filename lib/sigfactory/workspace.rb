@@ -165,6 +165,7 @@ require_relative "doubts/view_assigns"
 require_relative "class_state"
 require_relative "placed"
 require_relative "refusals/old_migrations"
+require_relative "refusals/wrapped_lists"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -5929,6 +5930,23 @@ module Sigfactory
       facts.namespaces.flat_map { |space| space.defined_methods.reject(&:singleton).map { ["::#{space.name.delete_prefix("::")}", _1.name] } }.to_set #: Set[[String, String]]
     end
 
+    # Whether the app may give `Array()` or `find` another body: by a
+    # definition of the name, by one that runs after the boot under a name the
+    # text does not say, or by any that the booted app shows on a class or a
+    # module, where that is no library's own `find`.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs every: Array[Redefined::Definition]
+    # @rbs late: Array[Redefined::Definition]
+    #: (Hash[String, String], Facts, Array[Redefined::Definition], Array[Redefined::Definition]) -> bool
+    def own_lists?(texts, facts, every, late)
+      names = [WrappedLists::WRAPS, WrappedLists::FIND].map(&:to_s)
+      return true if names.any? { ClosedWorld.may_define?(texts, _1, definitions: late) } || ClosedWorld.defined_names(every, texts, names).any?
+
+      written = ->(spaces, given) { spaces.any? { |space| (space.defined_methods + space.generated_methods).any? { given.include?(_1.name) } } }
+      written.call(facts.namespaces, names) || written.call((facts.outside || []).map(&:namespace), names.first(1))
+    end
+
     # Whether the app may put another method of a name in the place of the
     # one an action's `respond_to` runs through (FormatArms), nil where it
     # may for the methods every arm runs through, so no arm is read. A
@@ -6996,6 +7014,7 @@ module Sigfactory
       stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
+      once_typed = Set.new #: Set[Array[String | bool]]
       # What the bodies that the booted app runs give (Reading), the rounds'
       # own answers without it, and whether it may still be asked.
       @program = nil
@@ -7036,6 +7055,7 @@ module Sigfactory
       displaced = displaced_arms(texts, facts, late, Redefined.definitions(apart.merge(texts)))
       # The locals that no type can settle have their note from the first
       # round on.
+      lists_asked = false
       local_notes = LocalNotes::Rounds.new(texts)
       unsaid_writes = UnsaidWrites.new(texts.slice(*typed))
       open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
@@ -7398,9 +7418,25 @@ module Sigfactory
         found = Workspace.answering_views(found, asked_of_views)
         found = Workspace.bodied(found, bodied) unless bodied.empty?
         found = Workspace.without_moving(found, moving) unless moving.empty?
+        typed_now = Results.typed_rows(found)
+        reaches = !typed_now.subset?(once_typed)
+        once_typed.merge(typed_now)
         named_same = raising_next == raising
         raising = raising_next
         if named_same && had_notes == local_notes.notes && Results.settled?(decisions, found) && !again
+          # The checker takes `Array(value)` of an untyped value for the empty
+          # list and says nothing of `find(Array(value))`. Where the value is
+          # still untyped now, the rounds go on with a list there.
+          unless lists_asked
+            lists_asked = true
+            lists = own_lists?(whole, facts, definitions, late) ? {} : WrappedLists.untyped(observed) #: Hash[String, Set[Integer]]
+            unless lists.empty?
+              project.lists_at(lists)
+              last = rounds + ROUNDS
+              earlier = nil
+              next
+            end
+          end
           # A cycle of variables that met a value with no type yet starts
           # again now that what it reads has settled, once for each.
           stuck = Results.stuck(assignments, reads, decisions.variables).reject { restarted.include?([_1.owner, _1.name]) }
@@ -7517,8 +7553,11 @@ module Sigfactory
             next
           end
         end
-        # A type that grows may never end, so those rounds have a number.
-        grows = Results.grew?(decisions, found) || (rounds < LONGEST && Results.grown?(decisions, found))
+        # A type that grows may never end, so those rounds have a number. A
+        # round that gives some row its first type is a link of a chain of
+        # calls, whatever another row lost in it, and each row has one first
+        # type. Stopping there would take the types of the whole chain.
+        grows = Results.grew?(decisions, found) || (rounds < LONGEST && (reaches || Results.grown?(decisions, found)))
         ends = circles || (rounds >= last && !grows)
         if ends && unhanded && !yielded.empty?
           # What the blocks are handed did not settle, so nothing stands on it.
@@ -7753,6 +7792,7 @@ module Sigfactory
       project.plain_inference(false) if plain?
       project.generic_tails(false)
       project.locals_at({})
+      project.lists_at({})
       project.widened_at({})
       project.exact_joins(false)
       project.untyped_answers({})

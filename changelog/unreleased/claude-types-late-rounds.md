@@ -1,0 +1,1 @@
+- A type that is lost or changes in the last round of inference no longer takes the types of a long chain of calls that the same round reached. The rounds go on while each gives some place its first type.

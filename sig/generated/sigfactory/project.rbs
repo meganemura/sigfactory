@@ -206,8 +206,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @overloads: DeclaredOverloads?
-
     @self_of: ^(String) -> String?
 
     @instance_of: ^(String) -> String?
@@ -221,6 +219,8 @@ module Sigfactory
     @guarded_at: Hash[String, Hash[Integer, String]]
 
     @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @lists_at: Hash[String, Set[Integer]]
 
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
@@ -244,7 +244,9 @@ module Sigfactory
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @modules_at: Hash[String, Hash[Integer, String]]
+    @alias_builder: untyped
+
+    @overloads: DeclaredOverloads?
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -284,8 +286,6 @@ module Sigfactory
 
     @known: ^(String) -> bool
 
-    @alias_builder: untyped
-
     @unmarked: String?
 
     @failed: Hash[String, String]
@@ -315,6 +315,8 @@ module Sigfactory
     @file_owners: Hash[String, String]
 
     @raking: bool
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -530,6 +532,16 @@ module Sigfactory
     # : (Hash[String, Hash[Integer, [String, String]]]) -> void
     def locals_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
 
+    # The lines of each file whose `Array()` the checker reads as a list of
+    # untyped elements (WrappedLists.in_place).
+    # : () -> Hash[String, Set[Integer]]
+    def lists: () -> Hash[String, Set[Integer]]
+
+    # Names those lines, for the rounds of body inference alone.
+    # @rbs lines: Hash[String, Set[Integer]]
+    # : (Hash[String, Set[Integer]]) -> void
+    def lists_at: (Hash[String, Set[Integer]]) -> void
+
     # The notes of locals_at that the text the checker reads holds. A note on
     # self may take the same line, and the checker then reads neither.
     # : () -> Hash[String, Hash[Integer, [String, String]]]
@@ -670,10 +682,12 @@ module Sigfactory
 
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
-    # a request's value.
+    # a request's value, and an untyped list in place of each `Array()` of
+    # lists_at.
     # @rbs text: String
-    # : (String) -> String
-    def with_picks: (String) -> String
+    # @rbs path: String
+    # : (String, String) -> String
+    def with_picks: (String, String) -> String
 
     # Inspect all original sources for replacements. Only the temporary
     # project receives the refined signatures, including any draft edits.
