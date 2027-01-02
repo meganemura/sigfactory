@@ -2718,6 +2718,11 @@ module Sigfactory
     # by method name and by the path that calls.json gives the text. A
     # template is read at its compiled path, whose line 1 starts with what
     # Templates writes in front.
+    #
+    # The rounds ask the same reader which results are void, and take code from
+    # outside to change nothing, and a send to call by the names of the app's
+    # own callers alone. So does this, and the rows name both premises: without
+    # them one `load ARGV.first` in a script leaves no row.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs writer: Signatures::Writer
@@ -3595,6 +3600,14 @@ module Sigfactory
     def route_parameters_text: () -> String?
 
     private
+
+    # What apart_calls gives, under the premises that it sets.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs pages: Array[Templates::Read]
+    # : (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
+    def apart_rows: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
 
     # @rbs key: String
     # @rbs decisions: Results::Decisions
