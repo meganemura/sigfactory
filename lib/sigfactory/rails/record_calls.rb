@@ -243,11 +243,19 @@ module Sigfactory
         nodes = [Trees.parse(texts.fetch(path)).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
-          next unless node.is_a?(Prism::CallNode)
+          # `one.title.title ||= 3` calls `title` on the value of `title` too,
+          # at the same place, and not by a call node.
+          case node
+          when Prism::CallNode, Prism::CallTargetNode then called = [node.name]
+          when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then called = [node.read_name, node.write_name]
+          when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode then called = %i[[] []=]
+          else next
+          end
 
           at = [node.location.start_line, node.location.start_character_column] #: [Integer, Integer]
           receiver = node.receiver&.location
-          places[[node.name.to_s, at]] << (!receiver.nil? && reads.key?([receiver.start_line, receiver.start_character_column, receiver.end_line, receiver.end_character_column]))
+          stands = node.is_a?(Prism::CallNode) && !receiver.nil? && reads.key?([receiver.start_line, receiver.start_character_column, receiver.end_line, receiver.end_character_column])
+          called.each { places[[_1.to_s, at]] << stands }
         end
         places.select { |_, stands| stands.all? }.each_key { |name, at| ((listed[name] ||= {})[path] ||= []) << at }
       end

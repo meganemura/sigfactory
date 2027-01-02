@@ -1,0 +1,1 @@
+- The list `within` of `templates.json` no longer names a call on what a listed call gives where both have one name and the second is a write, as in `comment.commentable.title.title ||= "a"`. Both start at one place, so a rename tool took the list for both.

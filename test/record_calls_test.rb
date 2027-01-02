@@ -23,6 +23,8 @@ class RecordCallsTest < Minitest::Test
 
   def test_two_calls_of_a_name_at_one_place_both_have_to_stand_on_it
     assert_equal({ "a.rb" => [[2, 0]] }, found("one.commentable.close.close\none.commentable.close\n", typed(1, 0, 15), typed(2, 0, 15)).fetch("close"))
+    ["close ||= 3", "close += 3", "close &&= 3"].each { |write| assert_empty found("one.commentable.close.#{write}\n", typed(1, 0, 15)).fetch("close", {}), write }
+    assert_empty found("one.commentable[1][2] ||= 3\n", typed(1, 0, 15))
   end
 
   def test_a_reader_on_a_value_that_may_be_nil_counts_by_what_it_reaches_past_the_nil
