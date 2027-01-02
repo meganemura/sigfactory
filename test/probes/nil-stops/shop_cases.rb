@@ -3,7 +3,9 @@
 # the controls shows it to a line of its own, so its type must hold nil, or
 # the parameter stays untyped. The controls end in a NoMethodError for nil.
 # The Steepfile names no test, since a caller in a file that a check reports on
-# keeps its nil: TellerJob has such a caller in app/.
+# keeps its nil: TellerJob has such a caller in app/. A caller there that tests
+# the variable itself is asked about like one in a test, and here the call
+# between the test and the use takes the value away (Seller).
 # [name, nil, run-time value, target]
 BODIES = {
   "Kept" => "def perform(customer)\n    @kept = customer\n    customer.email\n  end",
@@ -30,6 +32,7 @@ CONTROLS = {
   "Behind" => "def perform(customer)\n    return if !@late && held?(customer)\n\n    mail = customer.email\n    Rails.logger.info([customer, mail])\n  end\n\n  private\n\n  def held?(customer) = customer.email.nil?",
   "Elsewhere" => "def perform(customer) = closed_for?(customer)\n\n  def closed_for?(customer) = customer.email.nil?"
 }.freeze
+TESTED = BODIES.merge(CONTROLS).except("Stubbed", "Above").transform_keys { "Tested#{_1}" }.freeze
 JOBS = BODIES.merge(CONTROLS).freeze
 SHOP = {
   "write" => {
@@ -48,7 +51,21 @@ SHOP = {
         def ready? = !@customer.nil?
       end
     RUBY
-    **JOBS.to_h { |name, body| ["app/jobs/#{name.downcase}_job.rb", "class #{name}Job < #{name == "Super" ? "BaseJob" : "ActiveJob::Base"}\n  #{body}\nend\n"] },
+    "app/models/seller.rb" => <<~RUBY,
+      class Seller
+        def initialize = @customer = Customer.first
+
+        #{TESTED.keys.map { "def #{_1.downcase} = @customer && drop && #{_1}Job.new.perform(@customer)" }.join("\n\n  ")}
+
+        private
+
+        def drop
+          @customer = nil
+          true
+        end
+      end
+    RUBY
+    **JOBS.merge(TESTED).to_h { |name, body| ["app/jobs/#{name.sub(/(?<=Tested)/, "_").downcase}_job.rb", "class #{name}Job < #{name.end_with?("Super") ? "BaseJob" : "ActiveJob::Base"}\n  #{body}\nend\n"] },
     "app/jobs/base_job.rb" => "class BaseJob < ActiveJob::Base\n  def perform(customer) = Rails.logger.info(customer)\nend\n",
     "app/jobs/lower_job.rb" => "class LowerJob < AboveJob\n  def skip?(customer) = customer.nil?\nend\n",
     "app/jobs/concerns/skips_none.rb" => "module SkipsNone\n  def skip?(customer) = customer.nil?\nend\n",
@@ -76,5 +93,7 @@ SHOP = {
 CASES = [
   ["a caller that a check reports on", nil, "nil", "TellerJob#perform(customer)"],
   *BODIES.keys.map { |name| ["#{name}Job shows the nil", nil, "nil", "#{name}Job#perform(customer)"] },
+  *TESTED.keys.reject { CONTROLS.key?(_1.delete_prefix("Tested")) }.map { |name| ["#{name}Job shows the nil", nil, "nil", "#{name}Job#perform(customer)"] },
+  *TESTED.keys.select { CONTROLS.key?(_1.delete_prefix("Tested")) }.map { |name| ["#{name}Job control", nil, "Instance[%w[Customer]]", "#{name}Job#perform(customer)"] },
   *CONTROLS.keys.map { |name| ["#{name}Job control", nil, "Instance[%w[Customer]]", "#{name}Job#perform(customer)"] }
 ].freeze

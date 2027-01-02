@@ -1,0 +1,1 @@
+- Types from bodies keep the nil of `@customer && @customer.name`, and what a method does where the variable it tests is nil, as in `x = 1 unless @customer`. Where every other read of the variable had a value, the checker took the test for always true, and the type left the nil's side out.

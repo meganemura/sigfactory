@@ -65,6 +65,26 @@ class NilStopsTest < Minitest::Test
     refute stops?("def perform(order, last = order) = order.pack")
   end
 
+  # The test is in the text of the caller, where a check reads it.
+  def test_a_call_behind_a_test_of_the_variable
+    tested = lambda do |body|
+      text = "class Desk\ndef run\n#{body}\nend\nend"
+      Sigfactory::NilStops.new({ "desk.rb" => text }, [], {}, above: ->(_) { false }, hides: ->(_) { true }, from: Set.new) { true }.tested?("desk.rb", 3, "pack")
+    end
+    assert tested.("halt if @order && !Shop.pack(@order)")
+    assert tested.("@order ? Shop.pack(@order) : nil")
+    assert tested.("Shop.pack(@order) unless @order.nil?")
+    assert tested.("@order && Shop.late? && Shop.pack(order: @order)")
+    assert tested.("@order && @box && Shop.pack(@order, @box)")
+    refute tested.("@order && Shop.pack(@order, @box)")
+    refute tested.("@order || Shop.pack(@order)")
+    refute tested.("Shop.pack(@order)")
+    refute tested.("@box && Shop.pack(@order)")
+    refute tested.("@order && Shop.each { Shop.pack(@order) }"), "a block may run later"
+    refute tested.("@order && Shop.pack(@order); Shop.pack(@order)")
+    refute tested.("@order && Shop.hold(@order)"), "another call"
+  end
+
   def test_another_method_of_the_name
     job = "def perform(order) = skip?(order)\ndef skip?(order) = order.held?"
     assert stops?(job, { "shop.rb" => "class Shop\ndef skip?(order) = order.nil?\nend" })

@@ -10,6 +10,7 @@ require_relative "away_modules"
 require_relative "closed_world"
 require_relative "doubts/foreign_defs"
 require_relative "doubts/frame_writes"
+require_relative "doubts/open_tests"
 require_relative "held_blocks"
 require_relative "helper_self"
 require_relative "results"
@@ -163,8 +164,11 @@ module Sigfactory
         asked&.ask(name, family) { |page| walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) }
         asked&.load(name, family) { |page| walk.page_type(page, groups.fetch([owner, name], [])) if walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) } if loaded
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
-        walk.guarded.each { |found| choices[found] ||= held } if held
-        walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
+        noted = held ? walk.guarded : [] #: Array[Assigned::Def]
+        noted += walk.reading if held && built.include?([owner, name])
+        # The checker drops what a test does for a nil that the note hides.
+        noted = noted.select { walk.open_tests?(_1) } if typing
+        noted.each { |found| choices[found] ||= held } if held
         # A false that the variable may hold is no nil, and `||` would drop it.
         walks[name] ||= walk
         if single && held && !Results.arms(held).intersect?(%w[nil bool false])
@@ -1281,6 +1285,21 @@ module Sigfactory
         end
       end
 
+      # Whether every test that may find a nil in the def loses nothing where
+      # a note hides that nil (OpenTests).
+      #: (Assigned::Def) -> bool
+      def open_tests?(found)
+        entries = entries()
+        all_defs.all? do |klass, name, one|
+          next true unless one.equal?(found)
+
+          walk = Path.new(self, klass, @name, found.path, halts: false)
+          walk.run(found.node.body, entries.fetch([klass, name]))
+          body = found.node.body
+          body.nil? || OpenTests.harmless?(body, walk.tests, walk.ends)
+        end
+      end
+
       # The defs where a read of the variable needs a value, each with the
       # offsets of the reads that are guarded and of the ones that are not.
       #: () -> Array[[Assigned::Def, Set[Integer], Set[Integer]]]
@@ -2038,6 +2057,13 @@ module Sigfactory
       # How many reads need a value.
       attr_reader :needed #: Integer
 
+      # The offsets of the tests of the variable that may find a nil.
+      attr_reader :tests #: Set[Integer]
+
+      # Whether the way ends in the first side of each branch and in its other
+      # one, by the offset of the branch.
+      attr_reader :ends #: Hash[Integer, [bool, bool]]
+
       # @rbs @walk: Walk
       # @rbs @klass: String
       # @rbs @name: Symbol
@@ -2065,6 +2091,8 @@ module Sigfactory
         @returns = :gone
         @bare = []
         @safe = Set.new
+        @tests = Set.new
+        @ends = {}
         @needed = 0
       end
 
@@ -2223,6 +2251,7 @@ module Sigfactory
           end
 
           said = test(node)
+          asked(node, state) if said
           at = said ? tested(node, state) : step(node, state)
           return [:gone, :gone] if at == :gone
 
@@ -2232,10 +2261,22 @@ module Sigfactory
         end
       end
 
-      #: (Prism::Node, state, Prism::Node?, Prism::Node?) -> state
-      def branch(predicate, state, yes, no)
-        truthy, falsey = paths(predicate, state)
-        meet(step(yes, truthy), step(no, falsey))
+      #: (Prism::IfNode | Prism::UnlessNode, state, Prism::Node?, Prism::Node?) -> state
+      def branch(node, state, yes, no)
+        truthy, falsey = paths(node.predicate, state)
+        first = step(yes, truthy)
+        other = step(no, falsey)
+        was = @ends.fetch(node.location.start_offset, [true, true])
+        @ends[node.location.start_offset] = [was.first && first == :gone, was.last && other == :gone]
+        meet(first, other)
+      end
+
+      # Keeps the reads of the variable in a test that no guard stands ahead of.
+      #: (Prism::Node, state) -> void
+      def asked(node, state)
+        return if state == true || state == :gone
+
+        node.breadth_first_search_all { _1.is_a?(Prism::InstanceVariableReadNode) && _1.name == @name }.each { @tests << _1.location.start_offset }
       end
 
       #: (Prism::Node?, state) -> state
@@ -2269,6 +2310,7 @@ module Sigfactory
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : @walk.holds?(@path, node.location.start_line)
         when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          @tests << node.location.start_offset if node.name == @name && state == false && !node.is_a?(Prism::InstanceVariableOperatorWriteNode)
           after = node.is_a?(Prism::InstanceVariableOperatorWriteNode) ? step(node.value, state) : maybe(node.value, state)
           after == :gone || node.name != @name ? after : false
         when Prism::MultiWriteNode
@@ -2294,8 +2336,8 @@ module Sigfactory
           @returns = meet(@returns, false)
           met == :gone ? :gone : false
         when Prism::RescueModifierNode then meet(step(node.expression, state), step(node.rescue_expression, false))
-        when Prism::IfNode then branch(node.predicate, state, node.statements, node.subsequent)
-        when Prism::UnlessNode then branch(node.predicate, state, node.else_clause, node.statements)
+        when Prism::IfNode then branch(node, state, node.statements, node.subsequent)
+        when Prism::UnlessNode then branch(node, state, node.else_clause, node.statements)
         when Prism::ElseNode then step(node.statements, state)
         when Prism::CaseNode, Prism::CaseMatchNode
           at = step(node.predicate, state)
@@ -2413,6 +2455,7 @@ module Sigfactory
       def call(node, state)
         receiver = node.receiver
         at = if ours?(receiver) && (TESTS.include?(node.name) || node.safe_navigation?)
+               asked(node, state)
                state
              else
                step(receiver, state)

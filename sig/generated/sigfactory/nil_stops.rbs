@@ -24,8 +24,11 @@ module Sigfactory
   # - behind a statement that surely makes a call that raises.
   #
   # The caller's own file then gets a refusal where the checker reads a nil
-  # that a test in front of the call rules out, so only a caller that no check
-  # reports on is asked about (from).
+  # that a guard somewhere else rules out, so only a caller that no check
+  # reports on is asked about (from), and one whose own text tests the
+  # variable in front of the call (tested?), as `@user && skip?(@user)` does:
+  # a check reads that test. The test is no reason for the type, since other
+  # code may write the variable behind it. The body is.
   #
   # Any other read may see the nil: a test of it, a variable that keeps it, a
   # method of a library. Code that reads the parameter through a Binding is
@@ -35,6 +38,8 @@ module Sigfactory
   # each other's methods in, whether a parameter is such a one out. It knows
   # Prism and nothing of Steep, Rails, or files.
   class NilStops
+    @passing: Hash[String, Array[Passing]]
+
     @found: Hash[[ String, String, String ], bool]
 
     @defs: Hash[String, Hash[Integer, Prism::DefNode]]
@@ -91,6 +96,14 @@ module Sigfactory
     # : (String) -> bool
     def from?: (String) -> bool
 
+    # Whether the text tests each instance variable that a call of the name on
+    # the line hands on, in front of the call and in the same def.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> bool
+    def tested?: (String, Integer, String) -> bool
+
     # Whether no code sees a nil that a call passes for the parameter. A
     # class method is named `self.name`, as Parameters names it.
     # @rbs owner: String
@@ -100,6 +113,36 @@ module Sigfactory
     def stops?: (String, String, String) -> bool
 
     private
+
+    # A call that hands on instance variables.
+    class Passing < Data
+      attr_reader name(): String
+
+      attr_reader lines(): Range[Integer]
+
+      attr_reader tested(): bool
+
+      def self.new: (String name, Range[Integer] lines, bool tested) -> instance
+                  | (name: String, lines: Range[Integer], tested: bool) -> instance
+
+      def self.members: () -> [ :name, :lines, :tested ]
+
+      def members: () -> [ :name, :lines, :tested ]
+    end
+
+    # @rbs path: String
+    # : (String) -> Array[Passing]
+    def variable_calls: (String) -> Array[Passing]
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol]
+    def variables_in: (Prism::CallNode) -> Array[Symbol]
+
+    # The variable that the test shows to hold a value: `@user` where it is
+    # true, and `@user.nil?` where it is not.
+    # @rbs held: Conditions::Held
+    # : (Conditions::Held) -> Symbol?
+    def held_variable: (Conditions::Held) -> Symbol?
 
     # Asks each place that the value may come to, once. Two methods that
     # hand the value to each other show it to nobody else.
