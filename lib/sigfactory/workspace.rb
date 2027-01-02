@@ -3901,7 +3901,7 @@ module Sigfactory
 
     # The methods whose name is a word of many an option, as `env: "test"`,
     # so spelling it says nothing. replaced_readers asks who takes the name.
-    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page", "ActionDispatch::Response#headers", "ActionController::Metal#headers"].freeze #: Array[String]
+    COMMON_WORDS = ["Rails::<<self#env", "Capybara::DSL#page", "ActionDispatch::Response#headers", "ActionController::Metal#headers", "Zip::File::<<self#open"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).

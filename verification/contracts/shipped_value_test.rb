@@ -37,6 +37,14 @@ class ShippedValueTest < Minitest::Test
     assert_empty missed("::Hash[untyped, untyped]", "Hash")
   end
 
+  def test_a_call_with_no_block_is_held_to_its_overload
+    assert_empty missed("::String | [A] () { () -> A } -> A", "String")
+    assert_equal %w[Integer], missed("::String | () { () -> untyped } -> untyped", "Integer")
+    assert_empty missed("(::String | ::Symbol)", "Symbol")
+    assert_raises(ArgumentError) { missed("::String | (untyped) -> ::Symbol", "String") }
+    assert_raises(ArgumentError) { missed("::String | () ?{ () -> untyped } -> untyped", "String") }
+  end
+
   def test_a_question_that_shows_nothing_is_refused
     assert_match(/name what the conformance saw/, assert_raises(ArgumentError) { missed("::String") }.message)
     assert_match(/no type that an observation can be held to/, assert_raises(ArgumentError) { missed("untyped", "String") }.message)

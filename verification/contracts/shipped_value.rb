@@ -28,9 +28,24 @@ module Contracts
     def missed(contract, method, seen)
       row = contract.gives.find { _1.fetch(:method) == method } or raise ArgumentError, "#{contract.name} gives no #{method}"
       raise ArgumentError, "#{method}: name what the conformance saw" if seen.empty?
-      type = RBS::Parser.parse_method_type(row.fetch(:type), require_eof: true)
+      type = without_block(row.fetch(:type))
       raise ArgumentError, "#{method} has type parameters, which no name of a class fills" if type.type_params.any?
       seen.reject { holds?(type.type.return_type, _1) }
+    end
+
+    # The one overload of a type, or the one that a call with no block
+    # takes where every other overload needs a block, as File.open has.
+    # Overloads that the arguments choose between stay refused.
+    def without_block(text)
+      return RBS::Parser.parse_method_type(text, require_eof: true) unless text.include?("|")
+
+      overloads = RBS::Parser.parse_signature("class A\n  def a: #{text}\nend\n").last.first.members.first.overloads.map(&:method_type)
+      return overloads.first if overloads.one?
+
+      plain, blocked = overloads.partition { _1.block.nil? }
+      raise ArgumentError, "#{text}: only one overload with no block beside overloads that need one is read" unless plain.one? && blocked.all? { _1.block&.required }
+
+      plain.first
     end
 
     def holds?(type, seen)
