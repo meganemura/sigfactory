@@ -1,2 +1,3 @@
 - Keep the types of a list whose store ends the block of one of Ruby's own iterators, as `rows` in `orders.each { |order| rows << order.total }`. The rule was there, and its evidence was thrown away after each round.
 - Leave the elements of an array untyped after a store such as `rows[3] = row`, which fills the places before it in a shorter array with nil.
+- Type the elements of a local array that starts as `[]` from the calls that fill it. In `lines = []; 3.times { lines << Line.new }; lines.last`, the result is `Line?`. The type stands only where the checker accepts every store with it, under each name of the array, and no other code may change the array.

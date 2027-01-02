@@ -22,6 +22,7 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @typed: Typed
+    # @rbs @filled: Set[[String, Integer, Integer]]
     # @rbs @flat_reads: Hash[Array[untyped], bool]
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
     # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
@@ -778,9 +779,11 @@ module Sigfactory
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
     # @rbs typed: Typed
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, typed: UNTYPED)
+    # @rbs filled: Set[[String, Integer, Integer]] -- the writes of an empty list whose type the checker read in a note (FilledLists)
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed, ?filled: Set[[String, Integer, Integer]]) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, typed: UNTYPED, filled: Set.new)
       @code = code
+      @filled = filled
       @typed = typed
       @flat_reads = {}
       listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values } #: Array[Assigned::Def]
@@ -879,7 +882,7 @@ module Sigfactory
             made = if node.is_a?(Prism::LocalVariableWriteNode) then @typed.locals.include?([entry.path, node.location.start_line, node.location.start_character_column])
                    else @typed.variables.include?([entry.path, node.location.start_line, node.name.to_s])
                    end
-            literal << to if container?(node.value)
+            literal << to if container?(node.value) && !filled?(entry.path, node)
             at = node.is_a?(Prism::LocalVariableWriteNode) ? node.location.start_character_column : node.name.to_s
             sets << to if @typed.sets.include?([entry.path, node.location.start_line, at])
             arrays << to if made || container?(node.value)
@@ -1156,6 +1159,14 @@ module Sigfactory
         @defs << [entry.path, loc.start_line]
       end
       variables
+    end
+
+    # Whether the checker read the type of the list that a write makes in a
+    # note, and so held each store in it to that type.
+    #: (String, Prism::Node) -> bool
+    def filled?(path, node)
+      at = node.location
+      node.is_a?(Prism::LocalVariableWriteNode) && @filled.include?([path, at.start_line, at.start_character_column])
     end
 
     # A class is scanned twice, and two defs may open on one line, which no

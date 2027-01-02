@@ -85,6 +85,18 @@ class CollectionFlowTest < Minitest::Test
     assert stores.("::Array[::Integer]", "<<", "::Integer")
   end
 
+  # A store in a list that a literal made counts as a change, but for one
+  # whose type the checker read in a note.
+  def test_a_store_in_a_noted_list_is_held_to_the_note
+    texts = { "a.rb" => "class Desk\n  def read\n    rows = []\n    rows << 1\n    rows.last\n  end\nend\n" }
+    code = Sigfactory::Assigned::Code.new(texts)
+    typed = Sigfactory::CollectionFlow::UNTYPED.with(stores: Set[["a.rb", 4, "<<"]], locals: Set[["a.rb", 3, 4]], rows: { ["a.rb", 4, "<<"] => 1 })
+    assert_includes Sigfactory::CollectionFlow.new(code, texts:, typed:).doubtful.keys, ["a.rb", 2]
+    assert_empty Sigfactory::CollectionFlow.new(code, texts:, typed:, filled: Set[["a.rb", 3, 4]]).doubtful
+    refused = typed.with(stores: Set.new, refused: typed.stores)
+    assert_includes Sigfactory::CollectionFlow.new(code, texts:, typed: refused, filled: Set[["a.rb", 3, 4]]).doubtful.keys, ["a.rb", 2]
+  end
+
   def test_each_target_of_a_multiple_assignment_with_its_element
     pairs = lambda do |text|
       node = Prism.parse(text).value.statements.body.first

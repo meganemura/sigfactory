@@ -1,0 +1,139 @@
+# Generated from lib/sigfactory/doubts/filled_lists.rb with RBS::Inline
+
+module Sigfactory
+  # A list that starts as `[]` says nothing of what it will hold, so the
+  # checker reads untyped from it, though each element goes in by a call that
+  # the checker typed. This guesses the type of the elements from those calls
+  # and has the checker read the def once more with a note that says the local
+  # is an `::Array[::Line]`.
+  #
+  # The guess proves nothing. The note stays only where the check that read
+  # it accepted every store and CollectionFlow, which follows each name of
+  # the list, found no change that the type leaves out. So a store under
+  # another name needs no rule here: the checker gives that name the same
+  # type and refuses the store. A list with such a doubt loses its note and
+  # is read as before.
+  #
+  # It is pure: texts and what the checker said in, notes out. It knows Prism
+  # and nothing of Steep, files, or Rails.
+  class FilledLists
+    @texts: Hash[String, String]
+
+    @lines: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @failed: Hash[List, Set[Integer]]
+
+    @notes: Hash[List, [ Integer, String ]]
+
+    @lists: Hash[String, Array[List]]
+
+    # A local that one statement of the def's own body sets to `[]` before
+    # anything names it, and that nothing else writes.
+    class List < Data
+      attr_reader path(): String
+
+      attr_reader fn(): Prism::DefNode
+
+      attr_reader write(): Prism::LocalVariableWriteNode
+
+      attr_reader stores(): Array[Prism::CallNode]
+
+      def self.new: (String path, Prism::DefNode fn, Prism::LocalVariableWriteNode write, Array[Prism::CallNode] stores) -> instance
+                  | (path: String, fn: Prism::DefNode, write: Prism::LocalVariableWriteNode, stores: Array[Prism::CallNode]) -> instance
+
+      def self.members: () -> [ :path, :fn, :write, :stores ]
+
+      def members: () -> [ :path, :fn, :write, :stores ]
+    end
+
+    class List
+      # : () -> [String, Integer]
+      def place: () -> [ String, Integer ]
+
+      # : () -> [String, Integer, Integer]
+      def at: () -> [ String, Integer, Integer ]
+
+      # Two lists with the same write are one.
+      # : () -> Integer
+      def hash: () -> Integer
+
+      # : (untyped) -> bool
+      def eql?: (untyped) -> bool
+    end
+
+    # The calls whose arguments are the new elements. `[]=`, `insert`, and
+    # `fill` are not here: each can leave a nil in a place that no call
+    # names, which Ruby's signatures do not say.
+    ADDS: Array[Symbol]
+
+    # The calls that put nil in the places before the one they write.
+    PADS: Array[Symbol]
+
+    # What a type of an element must not name: nothing is known of it, or it
+    # has another meaning where the note is read.
+    VAGUE: Regexp
+
+    # How often a list may get a note. The types of its stores change while
+    # the rounds type more, and a note that never settles would hold up the
+    # rounds of every other def.
+    TRIES: Integer
+
+    # The notes the checker is to read the next time.
+    attr_reader lines: Hash[String, Hash[Integer, [ String, String ]]]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The writes that the checker read with a note: what it says of them
+    # comes from the stores and not from the literal.
+    # : () -> Set[[String, Integer, Integer]]
+    def noted: () -> Set[[ String, Integer, Integer ]]
+
+    # Decides from what the checker said, with the notes of the last call in
+    # place, which notes the next check reads. The answer is whether they
+    # changed, so that the caller checks again.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: ^([String, Integer]) -> bool -- whether a def reads a collection that changes in a way its type does not say
+    # @rbs taken: Hash[String, Hash[Integer, [String, String]]] -- the other notes, each on a line of its own
+    # : (Array[Parameters::Call], ^([String, Integer]) -> bool, Hash[String, Hash[Integer, [String, String]]]) -> bool
+    def read: (Array[Parameters::Call], ^([ String, Integer ]) -> bool, Hash[String, Hash[Integer, [ String, String ]]]) -> bool
+
+    # The notes of two rules, where a name of a def takes the one of this
+    # rule: each says what the whole of its list holds.
+    # @rbs others: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]]) -> Hash[String, Hash[Integer, [String, String]]]
+    def with: (Hash[String, Hash[Integer, [ String, String ]]]) -> Hash[String, Hash[Integer, [ String, String ]]]
+
+    # The lists of a text that the rule reads.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[List]
+    def self.of: (String, String) -> Array[List]
+
+    # The type of the elements from the types that the stores were given, nil
+    # where it says too little.
+    # @rbs given: Array[Array[String]]
+    # : (Array[Array[String]]) -> String?
+    def self.type: (Array[Array[String]]) -> String?
+
+    private
+
+    # The types one store was given, nil where the checker did not say them,
+    # or said them of two calls that a line and a name do not tell apart.
+    # @rbs rows: Hash[[String, Integer, String], Array[Parameters::Call]]
+    # @rbs list: List
+    # @rbs store: Prism::CallNode
+    # : (Hash[[String, Integer, String], Array[Parameters::Call]], List, Prism::CallNode) -> Array[String]?
+    def elements: (Hash[[ String, Integer, String ], Array[Parameters::Call]], List, Prism::CallNode) -> Array[String]?
+
+    # The lines of a def where a note can go, without those of other notes.
+    # A note of another rule on one of these names makes way.
+    # @rbs path: String
+    # @rbs fn: Prism::DefNode?
+    # @rbs taken: Hash[Integer, [String, String]]
+    # @rbs names: Array[String]
+    # : (String, Prism::DefNode?, Hash[Integer, [String, String]], Array[String]) -> Array[Integer]
+    def open_lines: (String, Prism::DefNode?, Hash[Integer, [ String, String ]], Array[String]) -> Array[Integer]
+  end
+end

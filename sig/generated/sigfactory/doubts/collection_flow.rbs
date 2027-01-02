@@ -22,6 +22,8 @@ module Sigfactory
 
     @typed: Typed
 
+    @filled: Set[[ String, Integer, Integer ]]
+
     @flat_reads: Hash[Array[untyped], bool]
 
     @apart: Hash[[ String, Integer, String ], Prism::Node]
@@ -454,13 +456,19 @@ module Sigfactory
     # @rbs unheld: Set[String]
     # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
     # @rbs typed: Typed
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+    # @rbs filled: Set[[String, Integer, Integer]] -- the writes of an empty list whose type the checker read in a note (FilledLists)
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed, ?filled: Set[[String, Integer, Integer]]) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed, ?filled: Set[[ String, Integer, Integer ]]) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
     # : (Array[Assigned::Def], ?Set[String]) ?{ () -> void } -> Set[String]
     def scan: (Array[Assigned::Def], ?Set[String]) ?{ () -> void } -> Set[String]
+
+    # Whether the checker read the type of the list that a write makes in a
+    # note, and so held each store in it to that type.
+    # : (String, Prism::Node) -> bool
+    def filled?: (String, Prism::Node) -> bool
 
     # A class is scanned twice, and two defs may open on one line, which no
     # row of the checker tells apart.

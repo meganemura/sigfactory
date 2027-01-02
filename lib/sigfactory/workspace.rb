@@ -99,6 +99,7 @@ require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
 require_relative "names/table_sends"
+require_relative "doubts/filled_lists"
 require_relative "doubts/local_notes"
 require_relative "doubts/unsaid_writes"
 require_relative "written_out"
@@ -6786,6 +6787,10 @@ module Sigfactory
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
       widened = Widened.new(constants: class_constants(code, apart.merge(texts), hierarchy), kept: kept_lists(facts), apart: lone_objects(hierarchy, elsewhere))
+      # A list that starts empty gets the type of what its calls put in, and
+      # noted_lists are the ones the checker read with it.
+      filled = FilledLists.new(texts)
+      noted_lists = Set.new #: Set[[String, Integer, Integer]]
 
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       ahead = nil #: WrittenFirst?
@@ -6953,7 +6958,7 @@ module Sigfactory
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
-        project.widened_at(Widened.beside(widened.lines, local_notes.notes))
+        project.widened_at(filled.with(Widened.beside(widened.lines, local_notes.notes)))
         moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded)
         project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         project.reread if moved_views
@@ -6999,15 +7004,15 @@ module Sigfactory
         # A note takes the elements' types away, so what an earlier round
         # called a collection stays one.
         grown = made.with_more(now)
-        if grown != made
-          made = grown
-          unless collections.same_answers?(grown)
-            collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
-          end
+        if (grown != made && !collections.same_answers?(grown)) || filled.noted != noted_lists
+          noted_lists = filled.noted
+          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown, filled: noted_lists)
         end
+        made = grown
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
         given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
         again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
+        again |= filled.read(observed, ->(place) { collections.doubtful.key?(place) }, widened.lines.merge(local_notes.notes) { |_, one, other| one.merge(other) })
         changed_defs, doubts = collections.without { widened.stands?(_1) }
         result_apart = apart_results(project, results, observed, collections.doubtful.select { |place, _| changed_defs.include?(place) }, given)
         write_apart = apart_writes_of(project, assigned, observed, collections.doubtful.reject { |place, _| widened.stands?(place) }, given)
@@ -7347,7 +7352,7 @@ module Sigfactory
           # none stands where they do not settle.
           if guards && guard_asks < GUARD_ASKS
             guard_asks += 1
-            lines = local_notes.notes.merge(widened.lines) { |_, one, other| one.merge(other) }.transform_values { _1.keys.to_set }
+            lines = local_notes.notes.merge(filled.with(widened.lines)) { |_, one, other| one.merge(other) }.transform_values { _1.keys.to_set }
             told_now = guards.call(unwritten.call(decisions), lines)
             told_now = told_now.clear if guard_asks == GUARD_ASKS && told_now != guarded
             if told_now != guarded
