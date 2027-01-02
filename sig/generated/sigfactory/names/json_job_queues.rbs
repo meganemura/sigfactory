@@ -1,0 +1,231 @@
+# Generated from lib/sigfactory/names/json_job_queues.rb with RBS::Inline
+
+module Sigfactory
+  # Recognizes self-contained JSON-backed job queue classes whose `enqueue`
+  # pushes `JSON.generate([klass.name, *args])` into a private Array ivar and
+  # whose `work` reads it back with `JSON.parse` and calls
+  # `Object.const_get(name).new(*args)`.
+  #
+  # When no definition or dynamic call can break the queue or the JSON
+  # round-trip, this provides:
+  # - the `enqueue` call sites whose first argument (a static class constant)
+  #   does not escape to unknown code (`HandedClasses`), and
+  # - synthetic `klass.new` calls whose arguments carry the JSON round-tripped
+  #   types (for instance, `Symbol` becomes `String`, while `Integer`, `Float`,
+  #   `String`, `bool`, and `nil` stay as they are).
+  #
+  # It never hardcodes class, method, or ivar names. It is pure: texts and
+  # calls in, queue facts and synthetic calls out. It knows Prism and nothing
+  # of the checker, files, or Rails.
+  module JsonJobQueues
+    # A class matching the closed JSON queue pattern.
+    class Queue < Data
+      attr_reader owner(): String
+
+      attr_reader push(): String
+
+      attr_reader work(): String
+
+      attr_reader ivar(): Symbol
+
+      attr_reader path(): String
+
+      attr_reader work_line(): Integer
+
+      def self.new: (String owner, String push, String work, Symbol ivar, String path, Integer work_line) -> instance
+                  | (owner: String, push: String, work: String, ivar: Symbol, path: String, work_line: Integer) -> instance
+
+      def self.members: () -> [ :owner, :push, :work, :ivar, :path, :work_line ]
+
+      def members: () -> [ :owner, :push, :work, :ivar, :path, :work_line ]
+    end
+
+    # One verified enqueue call site `receiver.push(Klass, *args)`.
+    class Site < Data
+      attr_reader queue(): Queue
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader klass(): String
+
+      attr_reader arg_offset(): Integer
+
+      def self.new: (Queue queue, String path, Integer line, String klass, Integer arg_offset) -> instance
+                  | (queue: Queue, path: String, line: Integer, klass: String, arg_offset: Integer) -> instance
+
+      def self.members: () -> [ :queue, :path, :line, :klass, :arg_offset ]
+
+      def members: () -> [ :queue, :path, :line, :klass, :arg_offset ]
+    end
+
+    # All resolved queues and their enqueue call sites.
+    class Result < Data
+      attr_reader queues(): Array[Queue]
+
+      attr_reader sites(): Array[Site]
+
+      def self.new: (Array[Queue] queues, Array[Site] sites) -> instance
+                  | (queues: Array[Queue], sites: Array[Site]) -> instance
+
+      def self.members: () -> [ :queues, :sites ]
+
+      def members: () -> [ :queues, :sites ]
+    end
+
+    # Empty result when no queue matches.
+    EMPTY: Result
+
+    # Methods whose redefinition anywhere breaks the JSON round-trip or queue contract.
+    GUARDED: Set[String]
+
+    # Owners whose redefinition may affect Array, Hash, Module, Class, JSON, or Object.
+    BASE_OWNERS: Set[String]
+
+    # Calls that may load extensions, add singleton methods, or observe/mutate state dynamically.
+    FORBIDDEN_CALLS: Set[Symbol]
+
+    # Analyze the checked texts for closed JSON job queue classes.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Result
+    def self.find: (Hash[String, String]) -> Result
+
+    # The `[path, offset]` pairs of class constants handed only to a queue's
+    # verified enqueue method, so `HandedClasses` does not treat them as escaped.
+    # @rbs result: Result
+    # : (Result) -> Set[[String, Integer]]
+    def self.kept_offsets: (Result) -> Set[[ String, Integer ]]
+
+    # Append synthetic `::Klass.new(*roundtripped_args)` calls corresponding to
+    # resolved `queue.push` calls, and return any job classes whose static site
+    # failed to resolve so callers keep those classes' `initialize` open.
+    # @rbs result: Result
+    # @rbs calls: Array[Parameters::Call]
+    # : (Result, Array[Parameters::Call]) -> [Array[Parameters::Call], Set[String]]
+    def self.expand_calls: (Result, Array[Parameters::Call]) -> [ Array[Parameters::Call], Set[String] ]
+
+    # Convert a static RBS type into what survives `JSON.parse(JSON.generate(x))`.
+    # Anything that may serialize via custom `to_json` or lose precision/structure
+    # becomes `untyped`.
+    # @rbs type: String
+    # : (String) -> String
+    def self.roundtrip_type: (String) -> String
+
+    # @rbs arm: String
+    # : (String) -> String
+    def self.roundtrip_arm: (String) -> String
+
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # : (String, Prism::Node) -> Array[Queue]
+    def self.queues_in: (String, Prism::Node) -> Array[Queue]
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.empty_array_init: (Prism::Node?) -> Symbol?
+
+    # @rbs defs: Array[Prism::DefNode]
+    # @rbs ivar: Symbol
+    # : (Array[Prism::DefNode], Symbol) -> [Prism::DefNode?, Prism::DefNode?]
+    def self.match_push_and_work: (Array[Prism::DefNode], Symbol) -> [ Prism::DefNode?, Prism::DefNode? ]
+
+    # Matches `def push(job, *arguments) = @ivar << JSON.generate([job.name, *arguments])`.
+    # @rbs node: Prism::DefNode
+    # @rbs ivar: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def self.push_def?: (Prism::DefNode, Symbol) -> bool
+
+    # Matches `def work; @ivar.each { |text| name, *args = JSON.parse(text); Object.const_get(name).new(*args) }; end`.
+    # @rbs node: Prism::DefNode
+    # @rbs ivar: Symbol
+    # : (Prism::DefNode, Symbol) -> Integer?
+    def self.work_const_get_line: (Prism::DefNode, Symbol) -> Integer?
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.json_call?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.single_statement: (Prism::Node?) -> Prism::Node?
+
+    # @rbs queue: Queue
+    # @rbs all_classes: Hash[String, Integer]
+    # @rbs nested_classes: Set[String]
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Queue, Hash[String, Integer], Set[String], Array[[String, Prism::Node]], Array[Redefined::Definition]) -> bool
+    def self.unique_queue?: (Queue, Hash[String, Integer], Set[String], Array[[ String, Prism::Node ]], Array[Redefined::Definition]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs queues: Array[Queue]
+    # @rbs all_classes: Hash[String, Integer]
+    # @rbs nested_classes: Set[String]
+    # : (Array[[String, Prism::Node]], Array[Queue], Hash[String, Integer], Set[String]) -> Array[Site]?
+    def self.collect_sites: (Array[[ String, Prism::Node ]], Array[Queue], Hash[String, Integer], Set[String]) -> Array[Site]?
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs work_places: Set[[String, Integer]]
+    # : (Array[[String, Prism::Node]], Set[[String, Integer]]) -> bool
+    def self.extra_new_on_work_line?: (Array[[ String, Prism::Node ]], Set[[ String, Integer ]]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> bool
+    def self.singleton_definitions?: (Array[[ String, Prism::Node ]]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> bool
+    def self.constant_reassigned?: (Array[[ String, Prism::Node ]]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs allowed_const_get: Set[[String, Integer]]
+    # : (Array[[String, Prism::Node]], Set[[String, Integer]]) -> bool
+    def self.unsafe_dynamic_calls?: (Array[[ String, Prism::Node ]], Set[[ String, Integer ]]) -> bool
+
+    # Reject if any guarded method (including `to_json`, `as_json`, `name`,
+    # `generate`, `parse`, `const_get`, `<<`, `each`, `method_missing`) is
+    # defined or redefined anywhere, including on subclasses or Fake* classes.
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Array[Redefined::Definition]) -> bool
+    def self.guarded_redefined?: (Array[Redefined::Definition]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs all_modules: Set[String]
+    # : (Array[[String, Prism::Node]], Set[String]) -> bool
+    def self.visibility_changed?: (Array[[ String, Prism::Node ]], Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs targets: Set[String]
+    # : (Prism::Node, Array[String], Set[String]) -> bool
+    def self.visibility_in?: (Prism::Node, Array[String], Set[String]) -> bool
+
+    # @rbs defn: Redefined::Definition
+    # @rbs target: String
+    # : (Redefined::Definition, String) -> bool
+    def self.matches_name?: (Redefined::Definition, String) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Set[String]
+    def self.module_names: (Array[[ String, Prism::Node ]]) -> Set[String]
+
+    # Collect counts of top-level class definitions and the last names of any
+    # nested or path-qualified class definitions (`class ::Foo`, `class A::B`).
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> [Hash[String, Integer], Set[String]]
+    def self.class_defs: (Array[[ String, Prism::Node ]]) -> [ Hash[String, Integer], Set[String] ]
+
+    # @rbs node: Prism::Node
+    # @rbs depth: Integer
+    # @rbs counts: Hash[String, Integer]
+    # @rbs nested: Set[String]
+    # : (Prism::Node, Integer, Hash[String, Integer], Set[String]) -> void
+    def self.collect_class_defs: (Prism::Node, Integer, Hash[String, Integer], Set[String]) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.each_node: (Prism::Node) -> Array[Prism::Node]
+  end
+end

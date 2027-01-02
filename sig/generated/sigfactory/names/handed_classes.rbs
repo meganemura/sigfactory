@@ -65,6 +65,8 @@ module Sigfactory
       def members: () -> [ :around, :host, :itself ]
     end
 
+    @kept_offsets: Set[[ String, Integer ]]
+
     @unnamed: Array[[ String, String? ]]
 
     @written: Set[String]
@@ -75,8 +77,9 @@ module Sigfactory
     attr_reader found: Hash[String, String]
 
     # @rbs texts: Hash[String, String] -- by path, a template as the Ruby its handler wrote
-    # : (Hash[String, String]) -> void
-    def initialize: (Hash[String, String]) -> void
+    # @rbs kept_offsets: Set[[String, Integer]] -- `[path, start_offset]` pairs known not to escape
+    # : (Hash[String, String], ?kept_offsets: Set[[String, Integer]]) -> void
+    def initialize: (Hash[String, String], ?kept_offsets: Set[[ String, Integer ]]) -> void
 
     # The method, open where one of the classes whose `new` runs it is handed
     # on. Only an initialize is asked about.

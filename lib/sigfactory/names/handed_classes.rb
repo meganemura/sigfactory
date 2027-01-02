@@ -72,16 +72,19 @@ module Sigfactory
     # @rbs @found: Hash[String, String]
     # @rbs @written: Set[String]
     # @rbs @unnamed: Array[[String, String?]]
+    # @rbs @kept_offsets: Set[[String, Integer]]
 
     # The place each class is handed on at first, by its last name.
     attr_reader :found #: Hash[String, String]
 
     # @rbs texts: Hash[String, String] -- by path, a template as the Ruby its handler wrote
-    #: (Hash[String, String]) -> void
-    def initialize(texts)
+    # @rbs kept_offsets: Set[[String, Integer]] -- `[path, start_offset]` pairs known not to escape
+    #: (Hash[String, String], ?kept_offsets: Set[[String, Integer]]) -> void
+    def initialize(texts, kept_offsets: Set.new)
       @found = {}
       @written = Set.new
       @unnamed = []
+      @kept_offsets = kept_offsets
       texts.each { |path, text| read(path, Trees.parse(text).value, Place.new(around: [], host: nil, itself: false)) if text.scrub.match?(/[A-Z]|\bself\b|class\b/) }
     end
 
@@ -113,7 +116,7 @@ module Sigfactory
     def read(path, node, place)
       name = named(node, place)
       if name
-        @found[name] ||= "#{path}:#{node.location.start_line}" unless kept?(node, place.around)
+        @found[name] ||= "#{path}:#{node.location.start_line}" unless kept?(node, place.around) || @kept_offsets.include?([path, node.location.start_offset])
       elsif node.is_a?(Prism::CallNode) && CLASSES.include?(node.name) && !spelled?(place.around) && !kept?(node, place.around)
         @unnamed << ["#{path}:#{node.location.start_line}", root(node)]
       end

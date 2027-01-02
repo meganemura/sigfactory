@@ -95,6 +95,7 @@ require_relative "library_calls"
 require_relative "names/data_names"
 require_relative "default_values"
 require_relative "names/handed_classes"
+require_relative "names/json_job_queues"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
@@ -6736,7 +6737,8 @@ module Sigfactory
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       handing = handing.merge(helper_takes(forwards, methods, writer, facts, apart.merge(texts)))
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
-      classes_handed = HandedClasses.new(every)
+      json_queues = JsonJobQueues.find(every)
+      classes_handed = HandedClasses.new(every, kept_offsets: JsonJobQueues.kept_offsets(json_queues))
       takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
@@ -7227,13 +7229,17 @@ module Sigfactory
         variables = Placed.agreed(Placed.settle(variables, shown_writes, reached_hosts, placed), reached_hosts)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
+        reached_with_queues, unmatched_jobs = JsonJobQueues.expand_calls(json_queues, reached + paged)
+        round_takers = unmatched_jobs.empty? ? takers : takers.map do |method|
+          method.name == "initialize" && unmatched_jobs.include?(method.owner.delete_prefix("::")) ? method.with(open: "a queue call did not resolve to the verified queue class") : method
+        end
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    writers: kept_arguments, viewed: viewed) + current_rows,
           variables: variables,
-          parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
+          parameters: Parameters.decide(round_takers, reached_with_queues, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: literals, kept: unshared, indexed: parameter_names) + public_rows +
                       (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: [],
