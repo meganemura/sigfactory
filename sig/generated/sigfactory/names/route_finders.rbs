@@ -1,0 +1,174 @@
+# Generated from lib/sigfactory/names/route_finders.rb with RBS::Inline
+
+module Sigfactory
+  # Detects library record-finder methods that return one instance for a single
+  # non-Array argument (e.g. `Row.get`), paired with library desk/controller
+  # classes that parse `:key` segments from a route pattern and merge them over
+  # query params before instantiating and calling the action.
+  module RouteFinders
+    MUTATORS: Set[String]
+
+    CORE_OWNERS: Set[String]
+
+    class Resolved < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader result_type(): String
+
+      def self.new: (String path, Integer line, String owner, String name, String result_type) -> instance
+                  | (path: String, line: Integer, owner: String, name: String, result_type: String) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :name, :result_type ]
+
+      def members: () -> [ :path, :line, :owner, :name, :result_type ]
+    end
+
+    # @rbs texts: Hash[String, String] -- library source texts by path
+    # : (Hash[String, String]) -> Array[Facts::LibraryRoute]
+    def self.routes: (Hash[String, String]) -> Array[Facts::LibraryRoute]
+
+    # Resolves `<Model>.<finder>(<params>[:key])` defs on direct subclasses of
+    # `desk_owner` when `:key` is a required path segment on that subclass and
+    # no code tampers with params, models, core classes, or calls outside visit.
+    # @rbs texts: Hash[String, String]
+    # @rbs routes: Array[Facts::LibraryRoute]
+    # : (Hash[String, String], Array[Facts::LibraryRoute]) -> Array[Resolved]
+    def self.resolved: (Hash[String, String], Array[Facts::LibraryRoute]) -> Array[Resolved]
+
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.unsafe_library?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs direct: bool
+    # @rbs finders: Array[[String, String]]
+    # @rbs desks: Array[[String, String, String, String]]
+    # @rbs class_counts: Hash[String, Integer]
+    # @rbs blocked: Set[String]
+    # : (Prism::Node, Array[String], bool, Array[[String, String]], Array[[String, String, String, String]], Hash[String, Integer], Set[String]) -> void
+    def self.collect_library: (Prism::Node, Array[String], bool, Array[[ String, String ]], Array[[ String, String, String, String ]], Hash[String, Integer], Set[String]) -> void
+
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> [Array[Prism::DefNode], Array[Prism::DefNode], Array[String], bool, bool]
+    def self.class_members: (Prism::Node) -> [ Array[Prism::DefNode], Array[Prism::DefNode], Array[String], bool, bool ]
+
+    # Strictly matches either:
+    # - LIB1: `def self.get(*numbers); return rows.values_at(...) if numbers.size > 1 || numbers.first.is_a?(Array); rows.fetch(numbers.first.to_i); end`
+    # - LIB2: `def get(number, *others); many = number.is_a?(Array) || others.any?; many ? ... : row(number); end` with `def row(number) = rows.fetch(Integer(number))`
+    # @rbs class_defs: Array[Prism::DefNode]
+    # : (Array[Prism::DefNode]) -> String?
+    def self.finder_method: (Array[Prism::DefNode]) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs rname: String
+    # : (Prism::Node, String) -> bool
+    def self.rest_many_guard?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs rname: String
+    # : (Prism::Node, String) -> bool
+    def self.rows_fetch_first?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs var: String
+    # : (Prism::Node, String) -> bool
+    def self.array_check?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs var: String
+    # : (Prism::Node, String) -> bool
+    def self.any_check?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def self.local_var?: (Prism::Node?, String) -> bool
+
+    # @rbs helper: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.helper_rows_fetch?: (Prism::DefNode) -> bool
+
+    # Strictly recognizes a desk class where `path` stores the route string,
+    # `visit(text, **query)` merges parsed `:key` segments OVER `query` and
+    # returns `new(params).<action>`, and `<params>` is a read-only reader.
+    # @rbs class_defs: Array[Prism::DefNode]
+    # @rbs inst_defs: Array[Prism::DefNode]
+    # @rbs attr_readers: Array[String]
+    # @rbs has_writer: bool
+    # : (Array[Prism::DefNode], Array[Prism::DefNode], Array[String], bool) -> [String, String, String]?
+    def self.desk_methods: (Array[Prism::DefNode], Array[Prism::DefNode], Array[String], bool) -> [ String, String, String ]?
+
+    # @rbs all_parsed: Hash[String, Prism::Node]
+    # @rbs rt: Facts::LibraryRoute
+    # @rbs models: Set[String]
+    # @rbs desk_names: Set[String]
+    # : (Hash[String, Prism::Node], Facts::LibraryRoute, Set[String], Set[String]) -> bool
+    def self.app_unsafe?: (Hash[String, Prism::Node], Facts::LibraryRoute, Set[String], Set[String]) -> bool
+
+    # @rbs nesting: Array[String]
+    # @rbs desk_names: Set[String]
+    # : (Array[String], Set[String]) -> bool
+    def self.nesting_matches_desk?: (Array[String], Set[String]) -> bool
+
+    # @rbs all_parsed: Hash[String, Prism::Node]
+    # @rbs base: String
+    # : (Hash[String, Prism::Node], String) -> Set[String]
+    def self.direct_subclasses: (Hash[String, Prism::Node], String) -> Set[String]
+
+    # @rbs all_parsed: Hash[String, Prism::Node]
+    # @rbs base: String
+    # : (Hash[String, Prism::Node], String) -> [Array[[String, String, Prism::Node]], Hash[String, Integer]]
+    def self.direct_subclass_nodes: (Hash[String, Prism::Node], String) -> [ Array[[ String, String, Prism::Node ]], Hash[String, Integer] ]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) { (Prism::ClassNode, String, String?, Prism::Node?) -> void } -> void
+    def self.walk_direct_classes: (Prism::Node, Array[String]) { (Prism::ClassNode, String, String?, Prism::Node?) -> void } -> void
+
+    # Extracts required `:key` segments from a single literal `path "/..."` call.
+    # Rejects regex metacharacters so patterns like `/eggs|other/:id` stay open.
+    # @rbs body: Prism::Node
+    # @rbs path_method: String
+    # : (Prism::Node, String) -> Set[String]?
+    def self.required_segments: (Prism::Node, String) -> Set[String]?
+
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Array[Prism::DefNode]
+    def self.direct_instance_defs: (Prism::Node) -> Array[Prism::DefNode]
+
+    # Matches `Model.get(params[:id])` where `:id` is in `segs`.
+    # @rbs defn: Prism::DefNode
+    # @rbs owner: String
+    # @rbs models: Set[String]
+    # @rbs segs: Set[String]
+    # @rbs finder_name: String
+    # @rbs params_reader: String
+    # : (Prism::DefNode, String, Set[String], Set[String], String, String) -> String?
+    def self.match_find_call: (Prism::DefNode, String, Set[String], Set[String], String, String) -> String?
+
+    # @rbs node: Prism::Node?
+    # @rbs nesting: Array[String]
+    # @rbs known: Set[String]
+    # : (Prism::Node?, Array[String], Set[String]) -> String?
+    def self.resolve_const: (Prism::Node?, Array[String], Set[String]) -> String?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.root_const?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.normalized_const: (Prism::Node?) -> String?
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.single_stmt: (Prism::Node?) -> Prism::Node?
+  end
+end

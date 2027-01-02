@@ -105,10 +105,20 @@ module Sigfactory
     :required_constants, #: Hash[String, Array[String]]
     :library_files, #: Facts::LibraryFiles?
     :library_calls, #: Hash[String, Array[Array[String?]?]]
-    :library_runs #: Array[Facts::LibraryRun]?
+    :library_runs, #: Array[Facts::LibraryRun]?
+    :library_routes #: Array[Facts::LibraryRoute]?
   )
 
   class Facts
+    LibraryRoute = Data.define(
+      :finder_owner, #: String
+      :finder_name, #: String
+      :desk_owner, #: String
+      :path_method, #: String
+      :params_reader, #: String
+      :action_name #: String
+    )
+
     # The facts format. A change that an older sigfactory cannot read raises it.
     FORMAT = 151 #: Integer
 
@@ -1406,6 +1416,7 @@ end
         required_constants: required_constants,
         library_calls: library_calls,
         library_runs: library_runs&.map(&:to_h),
+        library_routes: library_routes&.map(&:to_h),
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1559,6 +1570,7 @@ end
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
           library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
+          library_routes: as(Hash).key?("library_routes") && !self["library_routes"].value.nil? ? each("library_routes") { |row| LibraryRoute.new(finder_owner: row.fetch("finder_owner", String), finder_name: row.fetch("finder_name", String), desk_owner: row.fetch("desk_owner", String), path_method: row.fetch("path_method", String), params_reader: row.fetch("params_reader", String), action_name: row.fetch("action_name", String)) } : nil,
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )

@@ -448,6 +448,14 @@ module Sigfactory
     # : (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
     def read_text: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
 
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Facts
+    def library_facts: (Facts, Hash[String, String]) -> Facts
+
+    # : () -> Hash[String, String]
+    def all_code_texts: () -> Hash[String, String]
+
     # The facts, read again from the app when they are missing, when a
     # file they depend on changed, or when the claims of the app's own
     # signature files name something the facts do not answer. When only a
