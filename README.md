@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/sigfactory.svg" alt="sigfactory" width="256">
+</p>
+
 # sigfactory
 
 **Verified RBS Generation for Ruby and Rails**
