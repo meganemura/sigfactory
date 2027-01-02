@@ -1,1 +1,2 @@
 - The interface of a helper module (`MoneyHelper::_View`) says with `%a{implemented_by_includers}` that the classes which include the helper are all that stand behind it, where neither the booted app nor its code shows another object. A tool such as tydy can then rename a method that a helper calls on its view.
+- A partial that a template names in `render layout: "shared/frame" do`, or in the `layout:` beside a `partial:`, runs in the view of that template, so the checker reads it. Before, such a partial counted as one that nothing renders.

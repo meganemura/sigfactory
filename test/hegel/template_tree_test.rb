@@ -38,4 +38,16 @@ class TemplateTreeTest < Minitest::Test
       assert contains?(tree, [:@ident, "render", [line + 1, column]])
     end
   end
+
+  def test_a_layout_counts_as_a_partial_in_a_template_alone
+    reader = Sigfactory::Reflect
+    Hegel.test(test_cases: 40, seed: 11) do |tc|
+      options = { "layout" => "orders/frame", "partial" => "orders/total", "locals" => nil }.keys.select { tc.draw(booleans) }
+      names = { "layout" => "orders/frame", "partial" => "orders/total" }.slice(*options)
+      written = options.map { |key| tc.draw(booleans) ? "#{key}: #{names[key]&.inspect || "{}"}" : ":#{key} => #{names[key]&.inspect || "{}"}" }.join(", ")
+      tree = Ripper.sexp(tc.draw(booleans) ? "render(#{written})" : "render(#{written}) { 1 }")
+      assert_equal names.values, reader.partial_names(tree, bare: true)
+      assert_equal names.values_at("partial").compact, reader.partial_names(tree, bare: false)
+    end
+  end
 end

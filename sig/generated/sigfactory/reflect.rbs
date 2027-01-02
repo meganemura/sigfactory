@@ -2565,7 +2565,8 @@ module Sigfactory
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
-    # string, which a template renders as a partial. With streams, also
+    # string, which a template renders as a partial, and the name of a
+    # `layout:` option there. With streams, also
     # the name of a `partial:` option of a stream action (STREAM_ACTIONS)
     # called on `turbo_stream`, whose first argument is a target and no
     # partial.

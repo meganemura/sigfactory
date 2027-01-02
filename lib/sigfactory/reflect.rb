@@ -6533,7 +6533,8 @@ def self.check_scripts = @check_scripts
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
-    # string, which a template renders as a partial. With streams, also
+    # string, which a template renders as a partial, and the name of a
+    # `layout:` option there. With streams, also
     # the name of a `partial:` option of a stream action (STREAM_ACTIONS)
     # called on `turbo_stream`, whose first argument is a target and no
     # partial.
@@ -6581,7 +6582,13 @@ def self.check_scripts = @check_scripts
             pairs = item[0] == :hash ? item[1]&.[](1) : item[1]
             entries = pairs.is_a?(Array) ? pairs : [] #: Array[untyped]
             entries.each do |pair|
-              next unless pair.is_a?(Array) && pair[0] == :assoc_new && option_name(pair[1]) == "partial"
+              next unless pair.is_a?(Array) && pair[0] == :assoc_new
+
+              # A template takes `layout:` for a partial too, around its
+              # block or around the `partial:`. A controller takes it for
+              # a layout, which has no underscore.
+              option = option_name(pair[1])
+              next unless option == "partial" || (option == "layout" && bare && !stream)
 
               (value = string_literal(pair[2])) && found << value
             end

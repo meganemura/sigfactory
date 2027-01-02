@@ -543,6 +543,35 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # `render layout: "shared/frame" do` in a template renders the partial
+  # around its block, and beside a `partial:` the partial around that one. A
+  # controller's `layout:` has no underscore, so it renders no partial.
+  def test_a_layout_that_a_template_renders_is_a_partial
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      {
+        "app/controllers/orders_controller.rb" => "class OrdersController < ActionController::Base\n  helper_method :badge\n  def show = render(layout: \"shared/outer\")\n  def badge(count) = count.to_s\nend\n",
+        "app/views/orders/show.html.erb" => "<%= render layout: \"shared/frame\" do %>in<% end %>\n<%= render partial: \"row\", layout: \"shared/line\" %>\n<%= render layout: @frame do %>in<% end %>\n",
+        "app/views/orders/_row.html.erb" => "row\n",
+        "app/views/shared/outer.html.erb" => "<%= yield %>\n",
+        "app/views/shared/_frame.html.erb" => "<%= badge(1) %><%= yield %>\n",
+        "app/views/shared/_line.html.erb" => "<%= badge(2) %><%= yield %>\n",
+        "app/views/shared/_outer.html.erb" => "<%= badge(3) %>\n"
+      }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      templates = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).templates.to_h { [_1.path, _1] }
+      %w[frame line].each do |name|
+        framed = templates.fetch("app/views/shared/_#{name}.html.erb")
+        assert_equal [["::OrdersController"], ["app/views/orders/show.html.erb"]], [framed.owners, framed.rendered_by], name
+      end
+      assert_nil templates.fetch("app/views/shared/_outer.html.erb").code
+    end
+  end
+
   STREAMED = {
     "app/controllers/orders_controller.rb" => <<~RUBY,
       class OrdersController < ActionController::Base
