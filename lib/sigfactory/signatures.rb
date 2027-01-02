@@ -169,6 +169,9 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # The names that the mark of a forwarding method spells.
+    MARKED = /\A[a-z_]\w*[?!]?\z/ #: Regexp
+
     # graphql-ruby runs the block of these with instance_exec on the field,
     # the argument, or the enum's value it makes, so a call in it with no
     # receiver is not one on the class around it. Which class that object
@@ -313,6 +316,13 @@ module Sigfactory
     # The type of a method that such code may give another body.
     LATE_CALL = "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> untyped" #: String
     PLAIN_INITIALIZERS = "plain enum initializers " #: String
+
+    # The library method that writes a class method on a subclass of
+    # CurrentAttributes for each instance method that the subclass defines.
+    CURRENT_METHOD_ADDED = "ActiveSupport::CurrentAttributes::<<self#method_added" #: String
+
+    # The key of the place where two such classes may share one instance.
+    SHARED_CURRENT = "shared current instance" #: String
 
     # @rbs owner: String
     # @rbs name: String | Regexp
@@ -1707,7 +1717,7 @@ module Sigfactory
       # @rbs @models: Hash[String, Model]
       # @rbs @shared: Hash[String, Array[String]]
       # @rbs @nil_names: Set[String]?
-      # @rbs @model_class_methods: Array[[String, String]]?
+      # @rbs @model_class_methods: Array[[String, String, String?]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @asked: Hash[String, Array[String]]
       # @rbs @strategy_collections: Array[[String, String]]?
@@ -1763,6 +1773,7 @@ module Sigfactory
       # @rbs @delegates: bool
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
+      # @rbs @current_forwards: bool
       # @rbs @namespaces_by_name: Hash[String, Facts::Namespace]?
       # @rbs @held_above: Hash[String, Set[String]]?
       # @rbs @ancestors_of: Hash[[String, bool], Array[[String, Symbol]]]?
@@ -1802,6 +1813,9 @@ module Sigfactory
       attr_reader :extended #: ExtendedRelations
       attr_reader :string_ids #: bool
       attr_reader :relation_forwards #: bool
+      # Whether a class method that Active Support wrote for an instance
+      # method of a CurrentAttributes class runs that one and nothing else.
+      attr_reader :current_forwards #: bool
 
       # @rbs facts: Facts
       # @rbs declared: Declarations
@@ -1845,6 +1859,7 @@ module Sigfactory
         @graphql_break = Contracts.unforwarded(contracts, facts.bodies, GRAPHQL)
         @graphql_rules = contracts.select { _1.forwards.include?(GRAPHQL) }
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
+        @current_forwards = !written.key?(SHARED_CURRENT) && Contracts.unforwarded(contracts, facts.bodies, CURRENT_METHOD_ADDED).nil?
         @tested = Signatures.helpers_under_test(facts, declared, outlines, held.flat_map(&:helper_tests), view_tests: untested.nil?)
         # A spec group is a class of our own. Including its helper here
         # also gives the helper to the nested groups that inherit it.
@@ -5043,21 +5058,29 @@ module Sigfactory
       # itself or as any object does. The two reports do not say which of
       # two modules Ruby asks first, so a method that they give different
       # parameters takes any arguments.
-      #: () -> Array[[String, String]]
+      # The last one of each is the module of the app's own that alone defines
+      # the method, where one does, as a concern that an initializer includes
+      # into Active Record does.
+      #: () -> Array[[String, String, String?]]
       def model_class_methods
         @model_class_methods ||= begin
           found = {} #: Hash[String, Array[String]]
+          sources = {} #: Hash[String, Array[String?]]
           if outside?(RELATION) && outside?(RECORD)
             base = namespace_of(RECORD)
-            methods = base.defined_methods.select(&:singleton) + lineage(base.extends).flat_map { |name| namespace_of(name).defined_methods.reject(&:singleton) }
+            methods = base.defined_methods.select(&:singleton).map { [_1, nil] } + lineage(base.extends).flat_map do |name|
+              namespace = namespace_of(name)
+              namespace.defined_methods.reject(&:singleton).map { [_1, (name unless outside?(name) || namespace.gem_method?(_1))] }
+            end #: Array[[Facts::Method, String?]]
             answered = lineage([RELATION, *OBJECT_ANCESTORS])
-            methods.each do |method|
+            methods.each do |method, source|
               next if method.visibility != "public" || answered.any? { instance_method?(_1, method.name) }
 
+              (sources[method.name] ||= []) << source
               (found[method.name] ||= []) << Signatures.parameters(method.parameters)
             end
           end
-          found.sort.map { |name, shapes| [name, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)"] }
+          found.sort.map { |name, shapes| [name, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)", sources.fetch(name).then { _1.first if _1.one? }] }
         end
       end
 
@@ -8248,11 +8271,12 @@ module Sigfactory
       def model_class_methods
         return [] unless @name == RELATION
 
-        written = @writer.model_class_methods.filter_map do |name, parameters|
+        written = @writer.model_class_methods.filter_map do |name, parameters, source|
           next if written?(false, name)
 
           spelled = spell(name) or next
-          "def #{spelled}: #{parameters} #{LIBRARY_BLOCK} -> untyped"
+          mark = "%a{forwards_to: ::#{source}##{name}} " if source && @writer.relation_forwards && name.match?(MARKED)
+          "#{mark}def #{spelled}: #{parameters} #{LIBRARY_BLOCK} -> untyped"
         end
         unless written.empty?
           leave("class methods of a model", "a relation answers a class method of its model by calling it, and no signature declares the #{written.size} that every model has from Active Record, so sigfactory writes them untyped, as the booted app reports them")
@@ -8447,7 +8471,9 @@ module Sigfactory
             next "%a{pure} def #{name}: #{typed}"
           end
           result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
-          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
+          # A rename tool reads the mark, and renames the two as one method.
+          mark = "%a{forwards_to: ::#{@name}##{method.name}} " if forwarded && @writer.current_forwards && method.name.match?(MARKED)
+          "#{mark}#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
       end
 
@@ -10522,7 +10548,7 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::MethodOwner?, String) -> String
       def forwards_to(owner, name)
-        return "" unless owner && @skeleton.relation_forwards? && name.match?(/\A[a-z_]\w*[?!]?\z/)
+        return "" unless owner && @skeleton.relation_forwards? && name.match?(MARKED)
 
         "%a{forwards_to: ::#{owner.owner}#{owner.singleton ? "." : "#"}#{name}} "
       end

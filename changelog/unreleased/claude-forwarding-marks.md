@@ -1,0 +1,1 @@
+- Two more methods have the mark `%a{forwards_to: ...}`, which a rename tool such as tydy reads to rename a method with the one that it runs: the class method that Active Support writes for an instance method of a `CurrentAttributes` class, and the method of every relation that runs a class method of a concern of the app that Active Record includes.
