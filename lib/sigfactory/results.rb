@@ -327,8 +327,8 @@ module Sigfactory
     # viewed gives what a view answers under a name, where a delegate's
     # target is a view that the code hands on as one of its helper modules.
     # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [], viewed: ->(_klass, _name, _decisions) {})
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?, ?overridden_below: ^(String, String) -> bool, ?macro_delegations: Set[[String, String]]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [], viewed: ->(_klass, _name, _decisions) {}, overridden_below: ->(_klass, _name) { false }, macro_delegations: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -390,9 +390,9 @@ module Sigfactory
         followed = followed.map do |decision|
           delegation = made[[decision.owner, decision.name]]
           next decision if delegation.nil? || decision.singleton || read.key?([decision.owner, decision.name, false])
-          next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated
+          next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated && !macro_delegations.include?([decision.owner, decision.name])
 
-          delegated(decision, delegation, final, held, nil_answers, written, viewed:)
+          delegated(decision, delegation, final, held, nil_answers, written, viewed:, overridden_below:)
         end #: Array[Decision]
         passes = made.size + 1 if followed == before
       end
@@ -508,8 +508,9 @@ module Sigfactory
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
     # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
-    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Decision
-    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {}, viewed: ->(_klass, _name, _decisions) {})
+    # @rbs overridden_below: ^(String, String) -> bool
+    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?, ?overridden_below: ^(String, String) -> bool) -> Decision
+    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {}, viewed: ->(_klass, _name, _decisions) {}, overridden_below: ->(_klass, _name) { false })
       left = "so sigfactory leaves its result untyped"
       owner = delegation.owner
       to = delegation.to
@@ -529,6 +530,8 @@ module Sigfactory
             steady = found.pure
             found.type or return untyped.("and #{owner}##{to} stays untyped: #{found.reason}")
           else
+            return untyped.("and a subclass of #{owner} overrides #{to}") if overridden_below.(owner, to)
+
             written[[owner, to]] or return untyped.("and sigfactory decides no type for #{owner}##{to}")
           end
         else
@@ -543,11 +546,15 @@ module Sigfactory
       called = decisions.fetch([klass, delegation.method, false], nil)
       type =
         if called
+          return untyped.("and a subclass of #{klass} overrides #{delegation.method}") if overridden_below.(klass, delegation.method)
+
           steady &&= called.pure
           called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
 
         else
           given = written.fetch([klass, delegation.method], nil)
+          return untyped.("and a subclass of #{klass} overrides #{delegation.method}") if given && overridden_below.(klass, delegation.method)
+
           if given.nil? && (view = viewed.(klass, delegation.method, decisions))
             steady = false
             # The shapes of such a method stand in its own line.
