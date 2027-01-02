@@ -22,6 +22,7 @@ require_relative "association_writes"
 require_relative "block_answers"
 require_relative "names/builder_keys"
 require_relative "names/computed_files"
+require_relative "names/inherited_class_methods"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
@@ -1044,10 +1045,18 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, posers: empty, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil, library_bases: nil
       )
       write_facts(facts)
       facts
+    end
+
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def library_facts(facts, texts)
+      bases = InheritedClassMethods.bases(texts)
+      bases.empty? ? facts : facts.with(library_bases: bases)
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -5213,9 +5222,18 @@ module Sigfactory
       compiled = (facts.templates || []).filter_map { |page| [page.path, page.code] if page.code && page.handler != "erb" }.to_h #: Hash[String, String]
       # The strings that a class ran as code are in no file (StringBodies).
       every = unseen.merge(ruby, templates, rest, compiled)
-      kept, = UnsharedObjects.new(every, spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(writer.kept_families)
+      bases = facts.library_bases
+      safe = bases && !bases.empty? ? InheritedClassMethods.safe_bases(every, bases) : Set.new #: Set[String]
+      plain_families = writer.kept_families
+      plain_names = plain_families.flat_map(&:names).to_set
+      extra_families = safe.empty? ? [] : writer.kept_families(extra_bases: safe).reject { _1.names.any? { |n| plain_names.include?(n) } } #: Array[UnsharedObjects::Family]
+      kept, = UnsharedObjects.new(every, spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set, mixed: writer.own_lineages, settled:).of(plain_families + extra_families)
+      extra_names = extra_families.flat_map(&:names).to_set
       kept.flat_map do |family, found|
-        family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
+        family.names.flat_map do |name|
+          only_class = extra_names.include?(name)
+          (found.objects && !only_class ? [true, false] : [true]).map { |own| [["::#{name}", own], found] }
+        end
       end.to_h
     end
 

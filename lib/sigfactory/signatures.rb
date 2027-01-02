@@ -3772,8 +3772,8 @@ module Sigfactory
       # The app's own modules, and its classes that stand on nothing but Ruby's
       # Object, Struct, and Data, or on an exception of Ruby's, each with every
       # class of the app below it.
-      #: () -> Array[UnsharedObjects::Family]
-      def kept_families
+      #: (?extra_bases: Set[String]) -> Array[UnsharedObjects::Family]
+      def kept_families(extra_bases: Set.new)
         own = @facts.namespaces.reject { outside?(_1.name) || @declared.library?(_1.name) }
         names = own.to_set(&:name)
         alone = [nil, "Object"] #: Array[String?]
@@ -3783,7 +3783,7 @@ module Sigfactory
         end
         roots.filter_map do |root, spaces|
           top = spaces.find { _1.name == root } or next
-          next unless plain.include?(top.superclass)
+          next unless plain.include?(top.superclass) || extra_bases.include?(top.superclass)
           next unless spaces.all? { |space| (space.includes + space.prepends + space.extends).all? { names.include?(_1) || UnsharedObjects::MIXED.include?(_1) } }
 
           singles, objects = spaces.flat_map(&:defined_methods).partition(&:singleton)

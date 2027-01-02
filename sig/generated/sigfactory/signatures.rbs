@@ -2277,8 +2277,8 @@ module Sigfactory
       # The app's own modules, and its classes that stand on nothing but Ruby's
       # Object, Struct, and Data, or on an exception of Ruby's, each with every
       # class of the app below it.
-      # : () -> Array[UnsharedObjects::Family]
-      def kept_families: () -> Array[UnsharedObjects::Family]
+      # : (?extra_bases: Set[String]) -> Array[UnsharedObjects::Family]
+      def kept_families: (?extra_bases: Set[String]) -> Array[UnsharedObjects::Family]
 
       # The private methods of the app's own objects, by class and name.
       # : () -> Set[[String, String]]

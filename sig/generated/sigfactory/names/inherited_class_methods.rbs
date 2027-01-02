@@ -1,0 +1,107 @@
+# Generated from lib/sigfactory/names/inherited_class_methods.rb with RBS::Inline
+
+module Sigfactory
+  # Detects library base classes whose `inherited` hook only appends each
+  # subclass to a single private class-owned array that neither the library
+  # nor the application reads or exposes. When verified, a subclass's class
+  # methods can be checked by UnsharedObjects as class-only kept families
+  # (still rejecting any direct handoff of the subclass constant or any read
+  # of the base class's list).
+  module InheritedClassMethods
+    MUTATORS: Set[String]
+
+    PUSH_METHODS: Array[Symbol]
+
+    HOOK_AND_PUSH: Array[String]
+
+    CORE_OWNERS: Array[String]
+
+    FORBIDDEN_CONSTS: Array[String]
+
+    # @rbs texts: Hash[String, String] -- library source texts by path
+    # : (Hash[String, String]) -> Array[Facts::LibraryBase]
+    def self.bases: (Hash[String, String]) -> Array[Facts::LibraryBase]
+
+    # @rbs texts: Hash[String, String] -- all app texts visible to UnsharedObjects
+    # @rbs bases: Array[Facts::LibraryBase]
+    # : (Hash[String, String], Array[Facts::LibraryBase]) -> Set[String]
+    def self.safe_bases: (Hash[String, String], Array[Facts::LibraryBase]) -> Set[String]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.normalized_const: (Prism::Node?) -> String?
+
+    # @rbs root: Prism::Node
+    # @rbs out: Set[String]
+    # : (Prism::Node, Set[String]) -> void
+    def self.collect_aliases: (Prism::Node, Set[String]) -> void
+
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.unsafe_library?: (Prism::Node) -> bool
+
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.defines_hook_or_push?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs direct: bool
+    # @rbs candidates: Hash[String, [Facts::LibraryBase, Set[Integer]]]
+    # @rbs seen_classes: Hash[String, Integer]
+    # @rbs blocked: Set[String]
+    # : (Prism::Node, Array[String], bool, Hash[String, [Facts::LibraryBase, Set[Integer]]], Hash[String, Integer], Set[String]) -> void
+    def self.collect_bases: (Prism::Node, Array[String], bool, Hash[String, [ Facts::LibraryBase, Set[Integer] ]], Hash[String, Integer], Set[String]) -> void
+
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.defines_inherited?: (Prism::Node) -> bool
+
+    # @rbs owner: String
+    # @rbs body: Prism::Node
+    # : (String, Prism::Node) -> [Facts::LibraryBase, Set[Integer]]?
+    def self.extract_base: (String, Prism::Node) -> [ Facts::LibraryBase, Set[Integer] ]?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.empty_array?: (Prism::Node?) -> bool
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> String?
+    def self.reader_storage: (Prism::DefNode) -> String?
+
+    # @rbs defn: Prism::DefNode
+    # @rbs owner: String
+    # @rbs reader_name: String
+    # @rbs storage: String
+    # : (Prism::DefNode, String, String, String) -> bool
+    def self.valid_inherited?: (Prism::DefNode, String, String, String) -> bool
+
+    # @rbs stmt: Prism::Node
+    # @rbs owner: String
+    # @rbs reader_name: String
+    # @rbs storage: String
+    # @rbs param_name: String
+    # : (Prism::Node, String, String, String, String) -> bool
+    def self.push_to_list?: (Prism::Node, String, String, String, String) -> bool
+
+    # Verifies no other node in any library file reads, writes, or calls
+    # `base.storage` or `base.reader` outside the exact accepted DefNodes.
+    # @rbs roots: Array[Prism::Node]
+    # @rbs base: Facts::LibraryBase
+    # @rbs accepted_ids: Set[Integer]
+    # : (Array[Prism::Node], Facts::LibraryBase, Set[Integer]) -> bool
+    def self.storage_isolated?: (Array[Prism::Node], Facts::LibraryBase, Set[Integer]) -> bool
+
+    # @rbs root: Prism::Node
+    # @rbs names: Set[String]
+    # @rbs readers: Set[String]
+    # @rbs storages: Set[String]
+    # : (Prism::Node, Set[String], Set[String], Set[String]) -> bool
+    def self.app_reads_or_mutates?: (Prism::Node, Set[String], Set[String], Set[String]) -> bool
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.single_stmt: (Prism::Node?) -> Prism::Node?
+  end
+end
