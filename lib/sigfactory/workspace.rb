@@ -94,6 +94,7 @@ require_relative "unshared_objects"
 require_relative "library_calls"
 require_relative "names/data_names"
 require_relative "default_values"
+require_relative "names/guard_chains"
 require_relative "names/handed_classes"
 require_relative "self_arguments"
 require_relative "same_named"
@@ -1038,10 +1039,20 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil, library_guards: nil
       )
       write_facts(facts)
       facts
+    end
+
+    # Enrich `facts` with guard-chain base classes discovered from library
+    # source texts.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Facts
+    def library_facts(facts, texts)
+      runners = GuardChains.runners(texts)
+      runners.empty? ? facts : facts.with(library_guards: runners)
     end
 
     # The facts, read again from the app when they are missing, when a
@@ -7179,6 +7190,7 @@ module Sigfactory
 
           settled_apart.include?(place) || [row.body, *row.returns].include?("untyped") ? row.with(body: type, returns: [], input: nil) : row
         end
+        results = GuardChains.narrow(results, every_text, facts.library_guards || [], library_runs: facts.library_runs) unless facts.library_guards.nil? || facts.library_guards.empty?
         opened = results
         called = reached
         seen = [results, reached, assignments, paged]

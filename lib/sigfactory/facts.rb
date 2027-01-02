@@ -99,7 +99,8 @@ module Sigfactory
     :required_constants, #: Hash[String, Array[String]]
     :library_files, #: Facts::LibraryFiles?
     :library_calls, #: Hash[String, Array[Array[String?]?]]
-    :library_runs #: Array[Facts::LibraryRun]?
+    :library_runs, #: Array[Facts::LibraryRun]?
+    :library_guards #: Array[Facts::LibraryGuard]?
   )
 
   class Facts
@@ -465,6 +466,18 @@ module Sigfactory
       #: () -> Hash[Symbol, untyped]
       def to_h = super().merge(parameters: parameters.map { [_1.kind, _1.name].compact })
     end
+
+    # A guard-chain base class discovered in a library source file.
+    # register appends a step symbol to list; halt marks the current run as
+    # stopped; run iterates self.class.<list>, invokes each step, stops when
+    # halted, and otherwise invokes the action.
+    LibraryGuard = Data.define(
+      :owner, #: String
+      :register, #: String
+      :list, #: String
+      :halt, #: String
+      :run #: String
+    )
 
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name
@@ -1398,6 +1411,7 @@ end
         required_constants: required_constants,
         library_calls: library_calls,
         library_runs: library_runs&.map(&:to_h),
+        library_guards: library_guards&.map(&:to_h),
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1549,6 +1563,7 @@ end
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
           library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
+          library_guards: as(Hash)["library_guards"].nil? ? nil : each("library_guards") { |row| LibraryGuard.new(owner: row.fetch("owner", String), register: row.fetch("register", String), list: row.fetch("list", String), halt: row.fetch("halt", String), run: row.fetch("run", String)) },
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )

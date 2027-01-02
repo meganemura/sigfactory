@@ -1,0 +1,282 @@
+# Generated from lib/sigfactory/names/guard_chains.rb with RBS::Inline
+
+module Sigfactory
+  # Discovers guard-chain runner base classes from library source files and
+  # narrows nilable class-ivar readers returned by guarded actions when every
+  # non-halting path through the registered steps writes a non-nil value and
+  # nothing clears it or bypasses the runner.
+  #
+  # Implements the condition formalized in CurrentGuard.lean:
+  #   - Each step registered on the class either halts the runner or leaves
+  #     the target reader non-nil (`guardsAttr`).
+  #   - Subsequent steps and the action prefix before the read preserve that
+  #     non-nil guarantee (`preservesAttr`).
+  #   - No code calls the guarded action directly outside the runner.
+  #
+  # No library class or method name is hardcoded. Pure: texts, facts, and
+  # result rows in; runner facts or narrowed result rows out.
+  module GuardChains
+    # A class-ivar reader/writer pair on a holder class (e.g. `Now.clerk` / `Now.clerk=`).
+    class Slot < Data
+      attr_reader owner(): String
+
+      attr_reader reader(): String
+
+      attr_reader writer(): String
+
+      attr_reader ivar(): String
+
+      def self.new: (String owner, String reader, String writer, String ivar) -> instance
+                  | (owner: String, reader: String, writer: String, ivar: String) -> instance
+
+      def self.members: () -> [ :owner, :reader, :writer, :ivar ]
+
+      def members: () -> [ :owner, :reader, :writer, :ivar ]
+    end
+
+    # Calls that may redefine, invoke, or mutate methods/ivars/mixins dynamically.
+    DYNAMIC: Set[Symbol]
+
+    # Constants whose `.new` / `.start` spawns concurrent execution sharing class state.
+    CONCURRENT: Set[String]
+
+    # Calls that unconditionally exit a guard step without continuing the runner
+    # (when not overridden anywhere in the scanned texts).
+    RAISERS: Set[Symbol]
+
+    # Discover guard-chain runner base classes from library source texts.
+    # A runner class defines:
+    #   - a singleton list reader `def self.<list> = @<list_ivar> ||= []`
+    #   - a singleton registration method `def self.<register>(step) = <list> << step`
+    #   - an instance halt method `def <halt> = @<flag> = true`
+    #   - an instance run method `def <run>(action)` that iterates
+    #     `self.class.<list>.each { |step| send(step); return if @<flag> }`
+    #     and then calls `send(action)`.
+    # Duplicate definitions of the same class across library files disqualify it.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Facts::LibraryGuard]
+    def self.runners: (Hash[String, String]) -> Array[Facts::LibraryGuard]
+
+    # Narrow `results` for action methods guarded by `runners`. Returns the
+    # same array object when nothing changes.
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String] -- all checked and unchecked source texts
+    # @rbs runners: Array[Facts::LibraryGuard]
+    # @rbs library_runs: Array[Facts::LibraryRun]?
+    # : (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> Array[Results::Result]
+    def self.narrow: (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> Array[Results::Result]
+
+    # Extract a `Facts::LibraryGuard` from a class node, or nil.
+    # @rbs klass: Prism::ClassNode
+    # @rbs full_name: String
+    # @rbs scope: Array[String]
+    # : (Prism::ClassNode, String, Array[String]) -> Facts::LibraryGuard?
+    def self.extract_runner: (Prism::ClassNode, String, Array[String]) -> Facts::LibraryGuard?
+
+    # Collect `[singleton_defs, instance_defs]` at the top level of a class body.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> [Hash[String, Prism::DefNode], Hash[String, Prism::DefNode]]?
+    def self.collect_defs: (Prism::Node?) -> [ Hash[String, Prism::DefNode], Hash[String, Prism::DefNode] ]?
+
+    # Match `def self.<list> = @<ivar> ||= []`.
+    # @rbs singletons: Hash[String, Prism::DefNode]
+    # : (Hash[String, Prism::DefNode]) -> [String, Symbol]?
+    def self.find_list_reader: (Hash[String, Prism::DefNode]) -> [ String, Symbol ]?
+
+    # Match `def self.<register>(step) = <list> << step`.
+    # @rbs singletons: Hash[String, Prism::DefNode]
+    # @rbs list_name: String
+    # : (Hash[String, Prism::DefNode], String) -> String?
+    def self.find_register: (Hash[String, Prism::DefNode], String) -> String?
+
+    # Match `def <halt> = @<flag> = true`.
+    # @rbs instances: Hash[String, Prism::DefNode]
+    # : (Hash[String, Prism::DefNode]) -> [String, Symbol]?
+    def self.find_halt: (Hash[String, Prism::DefNode]) -> [ String, Symbol ]?
+
+    # Match:
+    #   def <run>(action)
+    #     self.class.<list>.each { |step| send(step); return if @<flag> }
+    #     send(action)
+    #   end
+    # @rbs instances: Hash[String, Prism::DefNode]
+    # @rbs list_name: String
+    # @rbs flag_ivar: Symbol
+    # : (Hash[String, Prism::DefNode], String, Symbol) -> String?
+    def self.find_run: (Hash[String, Prism::DefNode], String, Symbol) -> String?
+
+    # @rbs node: Prism::Node?
+    # @rbs list_name: String
+    # @rbs flag_ivar: Symbol
+    # : (Prism::Node?, String, Symbol) -> bool
+    def self.each_guard_loop?: (Prism::Node?, String, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs param: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.bare_dispatch_call?: (Prism::Node?, Symbol) -> bool
+
+    # Check for global dynamic, concurrent, or metaprogramming constructs that
+    # could break guard soundness.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> bool
+    def self.unsafe_world?: (Hash[String, Prism::Node]) -> bool
+
+    # Collect all ClassNodes keyed by full qualified name.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Hash[String, Array[Prism::ClassNode]]
+    def self.collect_all_classes: (Hash[String, Prism::Node]) -> Hash[String, Array[Prism::ClassNode]]
+
+    # Whether two distinct classes share the same unqualified short name.
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # : (Hash[String, Array[Prism::ClassNode]]) -> bool
+    def self.ambiguous_short_names?: (Hash[String, Array[Prism::ClassNode]]) -> bool
+
+    # Discover classes that expose a simple class-ivar getter/setter pair
+    # (`def self.<r> = @<iv>` and `def self.<r>=(v); @<iv> = v; end`) with no
+    # other reads/writes of `@<iv>` in the class.
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # : (Hash[String, Array[Prism::ClassNode]]) -> Hash[[String, String], Slot]
+    def self.discover_slots: (Hash[String, Array[Prism::ClassNode]]) -> Hash[[ String, String ], Slot]
+
+    # Find `[owner, action]` pairs whose returned slot read is provably non-nil
+    # on every non-halting execution through `runner`.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs runners: Array[Facts::LibraryGuard]
+    # @rbs slots: Hash[[String, String], Slot]
+    # @rbs library_runs: Array[Facts::LibraryRun]?
+    # : (Hash[String, Prism::Node], Hash[String, Array[Prism::ClassNode]], Array[Facts::LibraryGuard], Hash[[String, String], Slot], Array[Facts::LibraryRun]?) -> Set[[String, String]]
+    def self.guarded_actions: (Hash[String, Prism::Node], Hash[String, Array[Prism::ClassNode]], Array[Facts::LibraryGuard], Hash[[ String, String ], Slot], Array[Facts::LibraryRun]?) -> Set[[ String, String ]]
+
+    # Collect every method name defined anywhere in `trees`.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Set[Symbol]
+    def self.collect_app_def_names: (Hash[String, Prism::Node]) -> Set[Symbol]
+
+    # Reject if anything in `trees` calls `runner.list` or calls `runner.register`
+    # outside `klass`'s own direct body.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs klass: Prism::ClassNode
+    # @rbs runner: Facts::LibraryGuard
+    # : (Hash[String, Prism::Node], Prism::ClassNode, Facts::LibraryGuard) -> bool
+    def self.runner_state_touched?: (Hash[String, Prism::Node], Prism::ClassNode, Facts::LibraryGuard) -> bool
+
+    # Parse top-level statements of a runner subclass: registration calls and
+    # instance def nodes. Returns nil on any unexpected class-body statement.
+    # @rbs klass: Prism::ClassNode
+    # @rbs runner: Facts::LibraryGuard
+    # : (Prism::ClassNode, Facts::LibraryGuard) -> [Array[String], Hash[String, Prism::DefNode]]?
+    def self.parse_guarded_class: (Prism::ClassNode, Facts::LibraryGuard) -> [ Array[String], Hash[String, Prism::DefNode] ]?
+
+    # Whether `action_name` is called directly anywhere (outside `runner.run(:action)`).
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs action_name: String
+    # : (Hash[String, Prism::Node], String) -> bool
+    def self.called_directly?: (Hash[String, Prism::Node], String) -> bool
+
+    # Check by AST node identity that no writer call for `slot` exists outside
+    # the registered step bodies.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs slot: Slot
+    # @rbs step_nodes: Array[Prism::DefNode]
+    # : (Hash[String, Prism::Node], Slot, Array[Prism::DefNode]) -> bool
+    def self.slot_writers_inside_steps?: (Hash[String, Prism::Node], Slot, Array[Prism::DefNode]) -> bool
+
+    # Thread `known` through the ordered `steps` using CurrentGuard.lean's rules.
+    # @rbs steps: Array[String]
+    # @rbs methods: Hash[String, Prism::DefNode]
+    # @rbs slot: Slot
+    # @rbs runner: Facts::LibraryGuard
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs app_defs: Set[Symbol]
+    # @rbs raisers_safe: bool
+    # : (Array[String], Hash[String, Prism::DefNode], Slot, Facts::LibraryGuard, Hash[String, Array[Prism::ClassNode]], Set[Symbol], bool) -> bool
+    def self.steps_guard_slot?: (Array[String], Hash[String, Prism::DefNode], Slot, Facts::LibraryGuard, Hash[String, Array[Prism::ClassNode]], Set[Symbol], bool) -> bool
+
+    # Abstract execution matching CurrentGuard.lean `check`:
+    # returns `true` (guaranteed non-nil), `false` (unknown/may be nil),
+    # `:halted` (every path halts the runner), or `:fail` (unproven control flow).
+    # @rbs node: Prism::Node
+    # @rbs known: bool
+    # @rbs slot: Slot
+    # @rbs halt_name: String
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs app_defs: Set[Symbol]
+    # @rbs raisers_safe: bool
+    # : (Prism::Node, bool, Slot, String, Hash[String, Array[Prism::ClassNode]], Set[Symbol], bool) -> (bool | Symbol)
+    def self.check_node: (Prism::Node, bool, Slot, String, Hash[String, Array[Prism::ClassNode]], Set[Symbol], bool) -> (bool | Symbol)
+
+    # Whether an expression contains no slot writes, halt calls, blocks,
+    # nested defs, or calls to app-defined methods (which might mutate the slot
+    # or flag as a side effect).
+    # @rbs node: Prism::Node?
+    # @rbs slot: Slot
+    # @rbs halt_name: String
+    # @rbs app_defs: Set[Symbol]
+    # : (Prism::Node?, Slot, String, Set[Symbol]) -> bool
+    def self.pure_expr?: (Prism::Node?, Slot, String, Set[Symbol]) -> bool
+
+    # @rbs a: bool | Symbol
+    # @rbs b: bool | Symbol
+    # : (bool | Symbol, bool | Symbol) -> (bool | Symbol)
+    def self.combine_branches: (bool | Symbol, bool | Symbol) -> (bool | Symbol)
+
+    # @rbs node: Prism::Node?
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # : (Prism::Node?, Hash[String, Array[Prism::ClassNode]]) -> bool
+    def self.guaranteed_non_nil?: (Prism::Node?, Hash[String, Array[Prism::ClassNode]]) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs slots: Hash[[String, String], Slot]
+    # : (Prism::Node?, Hash[[String, String], Slot]) -> Slot?
+    def self.match_slot_read: (Prism::Node?, Hash[[ String, String ], Slot]) -> Slot?
+
+    # @rbs node: Prism::CallNode
+    # @rbs slot: Slot
+    # : (Prism::CallNode, Slot) -> bool
+    def self.match_slot_write?: (Prism::CallNode, Slot) -> bool
+
+    # Strip `nil` from a concrete union type using `Results.arms`, returning nil
+    # if it is not a nilable concrete type.
+    # @rbs body: String
+    # : (String) -> String?
+    def self.strip_nil: (String) -> String?
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.no_params?: (Prism::DefNode) -> bool
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> Symbol?
+    def self.single_required_param: (Prism::DefNode) -> Symbol?
+
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Symbol?
+    def self.block_single_param: (Prism::BlockNode) -> Symbol?
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.sole_statement: (Prism::Node?) -> Prism::Node?
+
+    # @rbs receiver: Prism::Node?
+    # @rbs list_name: String
+    # : (Prism::Node?, String) -> bool
+    def self.receiver_is_list?: (Prism::Node?, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.const_name: (Prism::Node?) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (Prism::ClassNode, String, Array[String]) -> void
+    # : (Prism::Node, Array[String]) { (Prism::ClassNode, String, Array[String]) -> void } -> void
+    def self.walk_classes: (Prism::Node, Array[String]) { (Prism::ClassNode, String, Array[String]) -> void } -> void
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def self.walk_nodes: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end
