@@ -2338,6 +2338,17 @@ module Sigfactory
     # : (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
     def self.replaced: (untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[String, String]
 
+    # The names under which a later Active Record keeps the body of an
+    # enum's `?` and `!`, which every model with the same attribute and
+    # value shares. Such a name spells the attribute, the value, and the
+    # ending, so an alias of another enum method does not match it.
+    # @rbs klass: untyped
+    # @rbs attribute: String
+    # @rbs base: String
+    # @rbs label: String
+    # : (untyped, String, String, String) -> Hash[String, String]
+    def self.shared_enum_methods: (untyped, String, String, String) -> Hash[String, String]
+
     # The methods that Active Record gives a relation, an association's
     # collection, or a model's class, and that something else answers here:
     # a module that is mixed into `ActiveRecord::Relation`, say. Each query

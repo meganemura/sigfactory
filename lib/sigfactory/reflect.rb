@@ -5899,10 +5899,14 @@ def self.check_scripts = @check_scripts
       # the enum, or the prefix or suffix may have changed after Rails
       # defined the methods. In either case a concern can answer first.
       generated = Set.new #: Set[String]
+      shared = {} #: Hash[String, String]
       enums.each do |enum|
         next unless enum[:instance_methods]
 
-        enum_names(enum).each { |base| generated.merge(["#{base}?", "#{base}!"]) }
+        enum_names(enum).zip(enum[:values]).each do |base, label|
+          generated.merge(["#{base}?", "#{base}!"])
+          shared.merge!(shared_enum_methods(klass, enum[:attribute], base, label))
+        end
       end
       # The generated column reader delegates to this method. A module
       # can replace it without replacing the column reader itself.
@@ -5928,13 +5932,31 @@ def self.check_scripts = @check_scripts
         # location, but it does not run the predicate.
         if records_own?(method)
           next unless generated.include?(name)
-          next if method.original_name == method.name && method.source_location.first.end_with?("/active_record/enum.rb")
+          own = method.original_name == method.name || shared[name] == method.original_name.to_s
+          next if own && method.source_location.first.end_with?("/active_record/enum.rb")
         elsif Reflect.same?(method.owner, klass) && !outside?(method, dirs)
           next
         end
 
         [name, definer(method.owner)]
       end.to_h
+    end
+
+    # The names under which a later Active Record keeps the body of an
+    # enum's `?` and `!`, which every model with the same attribute and
+    # value shares. Such a name spells the attribute, the value, and the
+    # ending, so an alias of another enum method does not match it.
+    # @rbs klass: untyped
+    # @rbs attribute: String
+    # @rbs base: String
+    # @rbs label: String
+    #: (untyped, String, String, String) -> Hash[String, String]
+    def self.shared_enum_methods(klass, attribute, base, label)
+      mapping = klass.defined_enums[attribute]
+      return {} unless mapping&.key?(label)
+
+      body = "__temp__#{"#{attribute}\0#{mapping[label].inspect}".unpack1("h*")}"
+      { "#{base}?" => "#{body}?", "#{base}!" => "#{body}!" }
     end
 
     # The methods that Active Record gives a relation, an association's
