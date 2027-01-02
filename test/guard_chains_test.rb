@@ -90,7 +90,9 @@ class GuardChainsTest < Minitest::Test
     return_skip = <<~RUBY
       class Now
         def self.clerk = @clerk
-        def self.clerk=(clerk) = @clerk = clerk
+        def self.clerk=(clerk)
+          @clerk = clerk
+        end
       end
       class Clerk; end
       class Shop < BaseRunner
@@ -123,7 +125,9 @@ class GuardChainsTest < Minitest::Test
     in_arm = <<~RUBY
       class Now
         def self.clerk = @clerk
-        def self.clerk=(clerk) = @clerk = clerk
+        def self.clerk=(clerk)
+          @clerk = clerk
+        end
       end
       class Clerk; end
       class Shop < BaseRunner
@@ -164,7 +168,9 @@ class GuardChainsTest < Minitest::Test
     helper_write = <<~RUBY
       class Now
         def self.clerk = @clerk
-        def self.clerk=(clerk) = @clerk = clerk
+        def self.clerk=(clerk)
+          @clerk = clerk
+        end
       end
       class Clerk; end
       class Shop < BaseRunner
@@ -185,5 +191,103 @@ class GuardChainsTest < Minitest::Test
       end
     RUBY
     assert_equal "::Clerk | nil", narrow({ "lib/app.rb" => helper_write })
+  end
+
+  def test_narrow_with_notes_and_implements_typed_lines
+    good = <<~RUBY
+      class Now
+        def self.clerk = @clerk
+        def self.clerk=(clerk)
+          @clerk = clerk
+        end
+      end
+      class Clerk; end
+      class Shop < BaseRunner
+        before_step :sign_in
+        def initialize(name) = @name = name
+        def sign_in
+          if @name.empty?
+            abort_run
+          else
+            Now.clerk = Clerk.new
+          end
+        end
+        def seller = Now.clerk
+      end
+    RUBY
+    rows = [
+      Sigfactory::Results::Result.new(
+        path: "lib/app.rb", line: 18, owner: "::Shop", singleton: false, name: "seller",
+        body: "::Clerk | nil", body_text: nil, returns: [], input: nil
+      )
+    ]
+    next_rows, notes = Sigfactory::GuardChains.narrow_with_notes(rows, { "lib/app.rb" => good }, runners)
+    assert_equal "::Clerk", next_rows.first.body
+    assert_equal({ "lib/app.rb" => { 18 => "::Clerk" } }, notes)
+
+    annotated = Sigfactory::Implements.typed_lines(good, notes.fetch("lib/app.rb"))
+    assert_includes annotated, "  def seller = Now.clerk #: ::Clerk\n"
+    assert_equal good.lines.size, annotated.lines.size
+  end
+
+  def test_guarded_controller_actions_for_rails_before_action_and_current_attributes
+    source = <<~RUBY
+      class User; end
+      class Current
+        def self.user = @user
+        def self.user=(u)
+          @user = u
+        end
+      end
+      class BooksController
+        def require_authentication
+          resume_session
+        end
+
+        def resume_session
+          if @token.nil?
+            redirect_to "/login"
+          else
+            Current.user = User.new
+          end
+        end
+
+        def reset_user
+          Current.user = nil
+        end
+
+        def viewer = Current.user
+        def public_viewer = Current.user
+      end
+    RUBY
+    files = { "app/controllers/books_controller.rb" => source }
+    place = ->(line) { Sigfactory::Facts::Place.new(path: "app/controllers/books_controller.rb", line:) }
+    defined = {
+      "require_authentication" => place.(9),
+      "resume_session" => place.(13),
+      "reset_user" => place.(21),
+      "viewer" => place.(25),
+      "public_viewer" => place.(26)
+    }
+    cb_auth = Sigfactory::Facts::ActionCallback.new(method: "require_authentication", only: ["viewer"], except: [], conditional: false)
+    ctrl = Sigfactory::Facts::Controller.new(
+      name: "BooksController", actions: %w[viewer public_viewer], callbacks: [cb_auth], defined:
+    )
+    readers = [["::Current", "user", "::User | nil"]]
+
+    narrowed, notes = Sigfactory::GuardChains.guarded_controller_actions(files, [ctrl], readers)
+    assert_equal({ ["BooksController", "viewer"] => "::User" }, narrowed)
+    assert_equal({ "app/controllers/books_controller.rb" => { 25 => "::User" } }, notes)
+
+    # Conditional before_action is rejected.
+    cb_cond = cb_auth.with(conditional: true)
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions(files, [ctrl.with(callbacks: [cb_cond])], readers).first
+
+    # around_action is rejected.
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions(files, [ctrl.with(arounds: [cb_auth])], readers).first
+
+    # Subsequent before_action resetting Current.user breaks the guard.
+    cb_reset = Sigfactory::Facts::ActionCallback.new(method: "reset_user", only: nil, except: [], conditional: false)
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions(files, [ctrl.with(callbacks: [cb_auth, cb_reset])], readers).first
   end
 end

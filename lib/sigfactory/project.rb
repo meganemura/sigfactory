@@ -375,6 +375,7 @@ module Sigfactory
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @widened_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @narrowed_at: Hash[String, Hash[Integer, String]]
     # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @missed_nils: bool
@@ -517,6 +518,7 @@ module Sigfactory
       @held_at = {}
       @widened_at = {}
       @guarded_at = {}
+      @narrowed_at = {}
       @locals_at = {}
       @told_at = {}
       @missed_nils = false
@@ -772,6 +774,23 @@ module Sigfactory
     #: (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at(notes)
       @guarded_at = notes
+    end
+
+    # Names the lines whose expression is guaranteed non-nil by a guard chain,
+    # by path, each with the narrowed RBS type (GuardChains).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def narrowed_at(notes)
+      @narrowed_at = notes
+    end
+
+    # Merge additional narrowed line notes into the existing map.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def merge_narrowed_at(notes)
+      return if notes.empty?
+
+      @narrowed_at = @narrowed_at.merge(notes) { |_, a, b| a.merge(b) }
     end
 
     # Names the lines of defs that say the type of a local the checker reads
@@ -1187,6 +1206,8 @@ module Sigfactory
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
       text = Implements.noted(text, guarded) if guarded
+      narrowed = @narrowed_at[path]
+      text = Implements.typed_lines(text, narrowed) if narrowed
       mixed = @mixed_at[path]
       text = Implements.noted(text, mixed) if mixed
       modules = @modules_at[path]
@@ -1876,6 +1897,7 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @narrowed_at = other.narrowed_notes
       @locals_at = other.locals_notes
       @mixed_at = other.mixed_notes
       @modules_at = other.module_notes
@@ -2035,6 +2057,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def narrowed_notes = @narrowed_at
 
     #: () -> Hash[String, Hash[Integer, [String, String]]]
     def locals_notes = @locals_at

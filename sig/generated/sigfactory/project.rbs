@@ -220,6 +220,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @narrowed_at: Hash[String, Hash[Integer, String]]
+
     @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     @told_at: Hash[String, Array[ReaderTests::Place]]
@@ -243,8 +245,6 @@ module Sigfactory
     @written_out: Hash[String, String]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @alias_builder: untyped
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -283,6 +283,8 @@ module Sigfactory
     @beside: Set[String]
 
     @known: ^(String) -> bool
+
+    @alias_builder: untyped
 
     @unmarked: String?
 
@@ -519,6 +521,17 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines whose expression is guaranteed non-nil by a guard chain,
+    # by path, each with the narrowed RBS type (GuardChains).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def narrowed_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Merge additional narrowed line notes into the existing map.
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def merge_narrowed_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Names the lines of defs that say the type of a local the checker reads
     # wrong, by path, each with the local's name and that type (LocalNotes).
@@ -1138,6 +1151,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def narrowed_notes: () -> Hash[String, Hash[Integer, String]]
 
     # : () -> Hash[String, Hash[Integer, [String, String]]]
     def locals_notes: () -> Hash[String, Hash[Integer, [ String, String ]]]

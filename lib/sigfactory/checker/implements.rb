@@ -81,6 +81,23 @@ module Sigfactory
       lines.join
     end
 
+    # The text with a `#: <type>` comment appended to each named line so the
+    # checker accepts a narrowed return type where a guard chain guarantees it
+    # is non-nil. Moves no line and no column.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, String]
+    #: (String, Hash[Integer, String]) -> String
+    def self.typed_lines(text, notes)
+      return text if notes.empty?
+
+      lines = text.lines
+      notes.each do |line, type|
+        at = lines[line - 1] or next
+        lines[line - 1] = "#{at.chomp.sub(Specs::DIRECTIVE, "")} #: #{bare(type)}#{"\n" if at.end_with?("\n")}"
+      end
+      lines.join
+    end
+
     # The text with a note at the end of each named line that gives an
     # instance variable its type in the def the line belongs to: the line,
     # and the variable's name and type. The checker never narrows an

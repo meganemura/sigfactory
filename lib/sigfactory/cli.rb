@@ -2289,6 +2289,22 @@ module Sigfactory
     def guarded_code(project, facts, declared, sources, unsaved, reads: [], files: nil)
       notes, refusals = guard_notes(project, facts, declared, sources, unsaved, reads:, files:)
       project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      runners = facts.library_guards
+      if runners && !runners.empty?
+        checked_files = files || ruby_texts(project)
+        all_files = @workspace.other_texts(checked_files.keys + facts.templates.map(&:path)).merge(checked_files)
+        signatures_text = Dir[File.join(project.root, "sig/sigfactory/**/*.rbs")].filter_map { File.read(_1) if File.file?(_1) }.join("\n")
+        return_type_of = lambda do |owner, method_name|
+          found = nil #: String?
+          signatures_text.scan(/class ::#{Regexp.escape(owner)}\b.*?^end/m) do |block|
+            match = block.to_s.match(/def #{Regexp.escape(method_name)}: \(\)(?: \?\{[^}]*\})? -> ([^\r\n]+)/)
+            found = match[1].strip if match
+          end
+          found
+        end #: ^(String, String) -> String?
+        found_notes = GuardChains.runner_notes(all_files, runners, return_type_of, library_runs: facts.library_runs)
+        project.merge_narrowed_at(found_notes) unless found_notes.empty?
+      end
       [notes, refusals]
     end
 

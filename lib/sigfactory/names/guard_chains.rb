@@ -89,28 +89,42 @@ module Sigfactory
     # @rbs library_runs: Array[Facts::LibraryRun]?
     #: (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> Array[Results::Result]
     def self.narrow(results, texts, runners, library_runs: nil)
-      return results if results.empty? || texts.empty? || runners.empty?
+      narrow_with_notes(results, texts, runners, library_runs:).first
+    end
+
+    # Narrow `results` for action methods guarded by `runners` and return
+    # `[next_results, notes]` where `notes` maps `path => { line => type }` for
+    # inline `#: <type>` narrowing in the checker.
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs runners: Array[Facts::LibraryGuard]
+    # @rbs library_runs: Array[Facts::LibraryRun]?
+    #: (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> [Array[Results::Result], Hash[String, Hash[Integer, String]]]
+    def self.narrow_with_notes(results, texts, runners, library_runs: nil)
+      empty_notes = {} #: Hash[String, Hash[Integer, String]]
+      return [results, empty_notes] if results.empty? || texts.empty? || runners.empty?
 
       trees = {} #: Hash[String, Prism::Node]
       texts.each do |path, source|
         parsed = Trees.of(source)
-        return results unless parsed.success?
+        return [results, empty_notes] unless parsed.success?
 
         trees[path] = parsed.value
       end
 
-      return results if unsafe_world?(trees)
+      return [results, empty_notes] if unsafe_world?(trees)
 
       all_classes = collect_all_classes(trees)
       # Reject ambiguous short constant names so lexical nesting can never be misresolved.
-      return results if ambiguous_short_names?(all_classes)
+      return [results, empty_notes] if ambiguous_short_names?(all_classes)
 
       slots = discover_slots(all_classes)
-      return results if slots.empty?
+      return [results, empty_notes] if slots.empty?
 
       guarded = guarded_actions(trees, all_classes, runners, slots, library_runs)
-      return results if guarded.empty?
+      return [results, empty_notes] if guarded.empty?
 
+      notes = {} #: Hash[String, Hash[Integer, String]]
       changed = false
       next_results = results.map do |row|
         owner = row.owner&.delete_prefix("::")
@@ -119,10 +133,147 @@ module Sigfactory
         non_nil = strip_nil(row.body)
         next row unless non_nil
 
+        if (source = texts[row.path])
+          line_text = source.lines[row.line - 1].to_s
+          (notes[row.path] ||= {})[row.line] = non_nil unless line_text.match?(/\s#/)
+        end
         changed = true
         row.with(body: non_nil)
       end
-      changed ? next_results : results
+      [changed ? next_results : results, notes]
+    end
+
+    # Compute `#: <type>` line notes for `sigfactory check` from already-written
+    # signatures (without rerunning inference). Only annotates lines that
+    # `GuardChains` itself proves guarded and whose signature is non-nil.
+    # @rbs files: Hash[String, String]
+    # @rbs runners: Array[Facts::LibraryGuard]
+    # @rbs return_type_of: ^(String, String) -> String?
+    # @rbs library_runs: Array[Facts::LibraryRun]?
+    #: (Hash[String, String], Array[Facts::LibraryGuard], ^(String, String) -> String?, ?library_runs: Array[Facts::LibraryRun]?) -> Hash[String, Hash[Integer, String]]
+    def self.runner_notes(files, runners, return_type_of, library_runs: nil)
+      notes = {} #: Hash[String, Hash[Integer, String]]
+      return notes if files.empty? || runners.empty?
+
+      trees = {} #: Hash[String, Prism::Node]
+      files.each do |path, source|
+        parsed = Trees.of(source)
+        return notes unless parsed.success?
+
+        trees[path] = parsed.value
+      end
+
+      return notes if unsafe_world?(trees)
+
+      all_classes = collect_all_classes(trees)
+      return notes if ambiguous_short_names?(all_classes)
+
+      slots = discover_slots(all_classes)
+      return notes if slots.empty?
+
+      guarded = guarded_actions(trees, all_classes, runners, slots, library_runs)
+      return notes if guarded.empty?
+
+      trees.each do |path, tree|
+        walk_classes(tree, []) do |klass, full_name, _|
+          next unless klass.body.is_a?(Prism::StatementsNode)
+
+          klass.body.body.each do |stmt|
+            next unless stmt.is_a?(Prism::DefNode) && stmt.receiver.nil?
+
+            action_name = stmt.name.to_s
+            next unless guarded.include?([full_name, action_name])
+
+            type = return_type_of.call(full_name, action_name) or next
+            next if %w[nil untyped top bot void].include?(type) || Results.arms(type).include?("nil")
+
+            line = stmt.location.start_line
+            line_text = files[path].to_s.lines[line - 1].to_s
+            (notes[path] ||= {})[line] = type unless line_text.match?(/\s#/)
+          end
+        end
+      end
+      notes
+    end
+
+    # Rails `before_action` guard integration for `CurrentAttributes` readers.
+    # For each controller action whose unconditional `before_action` chain
+    # (following up to 2 hops of helper methods on self) satisfies
+    # CurrentGuard.lean's `guardsAttr` for a nilable `Current.<attr>` reader,
+    # return `[narrowed_actions, line_notes]`:
+    #   - `narrowed_actions`: `{ [controller_name, action_name] => non_nil_type }`
+    #     for actions whose body is solely `Current.<attr>` (and no reset/overwrite).
+    #   - `line_notes`: `{ path => { line => non_nil_type } }` for `#: <type>`
+    #     annotations so the checker accepts the narrowed return type.
+    # @rbs files: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs readers: Array[[String, String, String]] -- `[owner, reader_name, plain_type]`
+    # @rbs replaced: Set[Symbol]?
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?replaced: Set[Symbol]?) -> [Hash[[String, String], String], Hash[String, Hash[Integer, String]]]
+    def self.guarded_controller_actions(files, controllers, readers, replaced: nil)
+      narrowed = {} #: Hash[[String, String], String]
+      notes = {} #: Hash[String, Hash[Integer, String]]
+      return [narrowed, notes] if files.empty? || controllers.empty? || readers.empty?
+
+      nilable_readers = readers.filter_map do |owner, reader_name, plain_type|
+        non_nil = strip_nil(plain_type)
+        next unless non_nil
+
+        [owner.delete_prefix("::"), reader_name, non_nil] #: [String, String, String]
+      end
+      return [narrowed, notes] if nilable_readers.empty?
+
+      trees = {} #: Hash[String, Prism::Node]
+      files.each do |path, source|
+        parsed = Trees.of(source)
+        next unless parsed.success?
+
+        trees[path] = parsed.value
+      end
+
+      all_classes = collect_all_classes(trees)
+      app_defs = collect_app_def_names(trees)
+      halts = (%i[redirect_to head render raise fail] - (replaced ? replaced.to_a : [])).to_set
+      halts_safe = halts.reject { app_defs.include?(_1) }.to_set
+
+      # Index all controller method DefNodes by [path, line].
+      defs_by_place = {} #: Hash[[String, Integer], Prism::DefNode]
+      trees.each do |path, tree|
+        walk_nodes(tree) do |node|
+          defs_by_place[[path, node.location.start_line]] = node if node.is_a?(Prism::DefNode)
+        end
+      end
+
+      controllers.each do |controller|
+        next unless controller.arounds.empty?
+
+        ctrl_name = controller.name.delete_prefix("::")
+        controller.actions.each do |action_name|
+          action_place = controller.defined[action_name] or next
+          action_def = defs_by_place[[action_place.path, action_place.line]] or next
+          next unless no_params?(action_def)
+
+          running = controller.callbacks.select { _1.runs?(action_name) }
+          next if running.empty?
+          next if running.any? { _1.conditional || _1.method.nil? || !controller.defined.key?(_1.method.to_s) }
+
+          slot_call = sole_statement(action_def.body) or next
+          nilable_readers.each do |owner, reader_name, non_nil|
+            next unless slot_call.is_a?(Prism::CallNode) && slot_call.name.to_s == reader_name &&
+                        slot_call.arguments.nil? && slot_call.block.nil? &&
+                        const_name(slot_call.receiver)&.delete_prefix("::") == owner
+
+            slot = Slot.new(owner:, reader: reader_name, writer: "#{reader_name}=", ivar: "@#{reader_name}")
+            next unless controller_callbacks_guard?(running, controller, defs_by_place, slot, all_classes, halts_safe, app_defs)
+
+            narrowed[[ctrl_name, action_name]] = non_nil
+            line_text = files[action_place.path].to_s.lines[action_place.line - 1].to_s
+            (notes[action_place.path] ||= {})[action_place.line] = non_nil unless line_text.match?(/\s#/)
+            break
+          end
+        end
+      end
+      [narrowed, notes]
     end
 
     # Extract a `Facts::LibraryGuard` from a class node, or nil.
@@ -636,6 +787,114 @@ module Sigfactory
       true
     end
     private_class_method :slot_writers_inside_steps?
+
+    # Thread `known` through a controller's ordered `before_action` callbacks,
+    # allowing up to 2 hops into controller helper methods defined in `controller.defined`.
+    # @rbs callbacks: Array[Facts::ActionCallback]
+    # @rbs controller: Facts::Controller
+    # @rbs defs_by_place: Hash[[String, Integer], Prism::DefNode]
+    # @rbs slot: Slot
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs halts_safe: Set[Symbol]
+    # @rbs app_defs: Set[Symbol]
+    #: (Array[Facts::ActionCallback], Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol]) -> bool
+    def self.controller_callbacks_guard?(callbacks, controller, defs_by_place, slot, classes, halts_safe, app_defs)
+      known = false #: bool | Symbol
+      callbacks.each do |cb|
+        name = cb.method or return false
+        place = controller.defined[name] or return false
+        defn = defs_by_place[[place.path, place.line]] or return false
+        return false unless no_params?(defn) && defn.body
+
+        state = check_controller_node(defn.body, known == true, controller, defs_by_place, slot, classes, halts_safe, app_defs, 2)
+        return false if state == :fail
+        return true if state == :halted
+
+        known = state
+      end
+      known == true
+    end
+    private_class_method :controller_callbacks_guard?
+
+    # Abstract execution for Rails controller `before_action` callbacks using
+    # CurrentGuard.lean's rules, with bounded 2-hop helper inlining on self.
+    # @rbs node: Prism::Node
+    # @rbs known: bool
+    # @rbs controller: Facts::Controller
+    # @rbs defs_by_place: Hash[[String, Integer], Prism::DefNode]
+    # @rbs slot: Slot
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs halts_safe: Set[Symbol]
+    # @rbs app_defs: Set[Symbol]
+    # @rbs hops: Integer
+    #: (Prism::Node, bool, Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Integer) -> (bool | Symbol)
+    def self.check_controller_node(node, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops)
+      case node
+      when Prism::StatementsNode
+        state = known #: bool | Symbol
+        node.body.each_with_index do |stmt, index|
+          state = check_controller_node(stmt, state == true, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops)
+          return :fail if state == :fail
+          if state == :halted
+            return index == node.body.size - 1 ? :halted : :fail
+          end
+        end
+        state
+      when Prism::IfNode
+        return :fail unless pure_expr?(node.predicate, slot, "", app_defs)
+
+        yes = node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        no = node.subsequent ? check_controller_node(node.subsequent, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        combine_branches(yes, no)
+      when Prism::UnlessNode
+        return :fail unless pure_expr?(node.predicate, slot, "", app_defs)
+
+        yes = node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        no = node.else_clause ? check_controller_node(node.else_clause, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        combine_branches(yes, no)
+      when Prism::ElseNode
+        node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+      when Prism::ReturnNode
+        :fail
+      when Prism::CallNode
+        if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && halts_safe.include?(node.name) && !node.block
+          args = node.arguments&.arguments || []
+          return args.all? { pure_expr?(_1, slot, "", app_defs) } ? :halted : :fail
+        end
+
+        if match_slot_write?(node, slot)
+          args = node.arguments&.arguments || []
+          return :fail unless args.size == 1 && pure_expr?(args.first, slot, "", app_defs)
+
+          return guaranteed_non_nil?(args.first, classes)
+        end
+
+        # Follow up to `hops` levels into no-arg helper methods on self.
+        if hops.positive? && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && node.arguments.nil? && !node.block
+          place = controller.defined[node.name.to_s]
+          helper = place && defs_by_place[[place.path, place.line]]
+          if helper && no_params?(helper) && helper.body
+            return check_controller_node(helper.body, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops - 1)
+          end
+        end
+
+        return :fail if node.block || app_defs.include?(node.name)
+        return :fail unless pure_expr?(node, slot, "", app_defs)
+
+        known
+      when Prism::InstanceVariableWriteNode, Prism::LocalVariableWriteNode
+        return :fail unless pure_expr?(node.value, slot, "", app_defs)
+
+        known
+      when Prism::InstanceVariableReadNode, Prism::LocalVariableReadNode,
+           Prism::StringNode, Prism::IntegerNode, Prism::FloatNode,
+           Prism::SymbolNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode
+        known
+      else
+        :fail
+      end
+    end
+    private_class_method :check_controller_node
 
     # Thread `known` through the ordered `steps` using CurrentGuard.lean's rules.
     # @rbs steps: Array[String]

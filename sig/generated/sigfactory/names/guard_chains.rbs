@@ -66,6 +66,42 @@ module Sigfactory
     # : (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> Array[Results::Result]
     def self.narrow: (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> Array[Results::Result]
 
+    # Narrow `results` for action methods guarded by `runners` and return
+    # `[next_results, notes]` where `notes` maps `path => { line => type }` for
+    # inline `#: <type>` narrowing in the checker.
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs runners: Array[Facts::LibraryGuard]
+    # @rbs library_runs: Array[Facts::LibraryRun]?
+    # : (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> [Array[Results::Result], Hash[String, Hash[Integer, String]]]
+    def self.narrow_with_notes: (Array[Results::Result], Hash[String, String], Array[Facts::LibraryGuard], ?library_runs: Array[Facts::LibraryRun]?) -> [ Array[Results::Result], Hash[String, Hash[Integer, String]] ]
+
+    # Compute `#: <type>` line notes for `sigfactory check` from already-written
+    # signatures (without rerunning inference). Only annotates lines that
+    # `GuardChains` itself proves guarded and whose signature is non-nil.
+    # @rbs files: Hash[String, String]
+    # @rbs runners: Array[Facts::LibraryGuard]
+    # @rbs return_type_of: ^(String, String) -> String?
+    # @rbs library_runs: Array[Facts::LibraryRun]?
+    # : (Hash[String, String], Array[Facts::LibraryGuard], ^(String, String) -> String?, ?library_runs: Array[Facts::LibraryRun]?) -> Hash[String, Hash[Integer, String]]
+    def self.runner_notes: (Hash[String, String], Array[Facts::LibraryGuard], ^(String, String) -> String?, ?library_runs: Array[Facts::LibraryRun]?) -> Hash[String, Hash[Integer, String]]
+
+    # Rails `before_action` guard integration for `CurrentAttributes` readers.
+    # For each controller action whose unconditional `before_action` chain
+    # (following up to 2 hops of helper methods on self) satisfies
+    # CurrentGuard.lean's `guardsAttr` for a nilable `Current.<attr>` reader,
+    # return `[narrowed_actions, line_notes]`:
+    #   - `narrowed_actions`: `{ [controller_name, action_name] => non_nil_type }`
+    #     for actions whose body is solely `Current.<attr>` (and no reset/overwrite).
+    #   - `line_notes`: `{ path => { line => non_nil_type } }` for `#: <type>`
+    #     annotations so the checker accepts the narrowed return type.
+    # @rbs files: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs readers: Array[[String, String, String]] -- `[owner, reader_name, plain_type]`
+    # @rbs replaced: Set[Symbol]?
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?replaced: Set[Symbol]?) -> [Hash[[String, String], String], Hash[String, Hash[Integer, String]]]
+    def self.guarded_controller_actions: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?replaced: Set[Symbol]?) -> [ Hash[[ String, String ], String], Hash[String, Hash[Integer, String]] ]
+
     # Extract a `Facts::LibraryGuard` from a class node, or nil.
     # @rbs klass: Prism::ClassNode
     # @rbs full_name: String
@@ -182,6 +218,32 @@ module Sigfactory
     # @rbs step_nodes: Array[Prism::DefNode]
     # : (Hash[String, Prism::Node], Slot, Array[Prism::DefNode]) -> bool
     def self.slot_writers_inside_steps?: (Hash[String, Prism::Node], Slot, Array[Prism::DefNode]) -> bool
+
+    # Thread `known` through a controller's ordered `before_action` callbacks,
+    # allowing up to 2 hops into controller helper methods defined in `controller.defined`.
+    # @rbs callbacks: Array[Facts::ActionCallback]
+    # @rbs controller: Facts::Controller
+    # @rbs defs_by_place: Hash[[String, Integer], Prism::DefNode]
+    # @rbs slot: Slot
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs halts_safe: Set[Symbol]
+    # @rbs app_defs: Set[Symbol]
+    # : (Array[Facts::ActionCallback], Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol]) -> bool
+    def self.controller_callbacks_guard?: (Array[Facts::ActionCallback], Facts::Controller, Hash[[ String, Integer ], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol]) -> bool
+
+    # Abstract execution for Rails controller `before_action` callbacks using
+    # CurrentGuard.lean's rules, with bounded 2-hop helper inlining on self.
+    # @rbs node: Prism::Node
+    # @rbs known: bool
+    # @rbs controller: Facts::Controller
+    # @rbs defs_by_place: Hash[[String, Integer], Prism::DefNode]
+    # @rbs slot: Slot
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs halts_safe: Set[Symbol]
+    # @rbs app_defs: Set[Symbol]
+    # @rbs hops: Integer
+    # : (Prism::Node, bool, Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Integer) -> (bool | Symbol)
+    def self.check_controller_node: (Prism::Node, bool, Facts::Controller, Hash[[ String, Integer ], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Integer) -> (bool | Symbol)
 
     # Thread `known` through the ordered `steps` using CurrentGuard.lean's rules.
     # @rbs steps: Array[String]

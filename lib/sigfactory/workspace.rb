@@ -7190,7 +7190,26 @@ module Sigfactory
 
           settled_apart.include?(place) || [row.body, *row.returns].include?("untyped") ? row.with(body: type, returns: [], input: nil) : row
         end
-        results = GuardChains.narrow(results, every_text, facts.library_guards || [], library_runs: facts.library_runs) unless facts.library_guards.nil? || facts.library_guards.empty?
+        unless facts.library_guards.nil? || facts.library_guards.empty?
+          results, guard_notes = GuardChains.narrow_with_notes(results, every_text, facts.library_guards, library_runs: facts.library_runs)
+          project.narrowed_at(guard_notes) unless guard_notes.empty?
+        end
+        if !facts.controllers.empty? && !current_rows.empty?
+          reader_tuples = current_rows.filter_map do |row|
+            plain_type = row.type && Workspace.current_plain(row.type)
+            [row.owner, row.name, plain_type] if plain_type
+          end #: Array[[String, String, String]]
+          ctrl_narrowed, ctrl_notes = GuardChains.guarded_controller_actions(every_text, facts.controllers, reader_tuples)
+          unless ctrl_narrowed.empty?
+            results = results.map do |row|
+              next row if row.singleton || !row.owner
+
+              non_nil = ctrl_narrowed[[row.owner.delete_prefix("::"), row.name]]
+              non_nil ? row.with(body: non_nil) : row
+            end
+            project.merge_narrowed_at(ctrl_notes) unless ctrl_notes.empty?
+          end
+        end
         opened = results
         called = reached
         seen = [results, reached, assignments, paged]
