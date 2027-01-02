@@ -71,6 +71,20 @@ class CollectionFlowTest < Minitest::Test
     refute_includes known.with_more(Sigfactory::CollectionFlow::UNTYPED).drops, each
   end
 
+  # `rows[3] = row` leaves nil in the places before it in a shorter list.
+  def test_a_store_at_a_place_of_a_list_may_leave_nil_in_others
+    stores = lambda do |receiver, name, *given|
+      call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name:, kind: "typed", receiver: "lvar", receiver_type: receiver, reached: ["::Array##{name}"], arguments: given.map { ["send", _1] }, keywords: {}, spread: nil)
+      Sigfactory::CollectionFlow.typed([], [], [call]).stores.any?
+    end
+    refute stores.("::Array[::Integer]", "[]=", "::Integer", "::Integer")
+    refute stores.("::Array[::Array[::Integer | nil]]", "[]=", "::Integer", "::Array[::Integer | nil]")
+    assert stores.("::Array[::Integer | nil]", "[]=", "::Integer", "::Integer")
+    assert stores.("::Array[::Integer?]", "[]=", "::Integer", "::Integer")
+    assert stores.("::Hash[::Integer, ::Integer]", "[]=", "::Integer", "::Integer")
+    assert stores.("::Array[::Integer]", "<<", "::Integer")
+  end
+
   def test_each_target_of_a_multiple_assignment_with_its_element
     pairs = lambda do |text|
       node = Prism.parse(text).value.statements.body.first
