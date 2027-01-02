@@ -113,12 +113,14 @@ module Sigfactory
     )
     class Typed
       # The same with what another check said beside it. A store stands only
-      # as the last check accepted it.
+      # as the last check accepted it, and an iterator takes no notice of its
+      # block only where the last check knew whose it is: the rounds start with
+      # no call, so what every check said of one would be nothing.
       # @rbs other: Typed
       #: (Typed) -> Typed
       def with_more(other)
         Typed.new(locals: locals | other.locals, variables: variables | other.variables, stores: other.stores, refused: refused | other.refused,
-                  handed: handed | other.handed, places: places | other.places, nested: nested | other.nested, loose: loose | other.loose, drops: drops & other.drops,
+                  handed: handed | other.handed, places: places | other.places, nested: nested | other.nested, loose: loose | other.loose, drops: other.drops,
                   sets: sets | other.sets, flat: other.flat - full, full: full | other.full, rows: other.rows)
       end
 

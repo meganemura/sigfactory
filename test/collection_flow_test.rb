@@ -61,6 +61,16 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
+  # A store gives the list back, so a block that ends with one hands the list
+  # on, unless the last check knew the iterator as Ruby's own. The rounds
+  # start with no call, and that says nothing of the iterators.
+  def test_what_the_last_check_said_of_an_iterator_stands
+    each = ["a.rb", 3, "each"]
+    known = Sigfactory::CollectionFlow::UNTYPED.with_more(Sigfactory::CollectionFlow::UNTYPED.with(drops: Set[each]))
+    assert_includes known.drops, each
+    refute_includes known.with_more(Sigfactory::CollectionFlow::UNTYPED).drops, each
+  end
+
   def test_each_target_of_a_multiple_assignment_with_its_element
     pairs = lambda do |text|
       node = Prism.parse(text).value.statements.body.first
@@ -770,7 +780,7 @@ end
             @given = Hash.new([1])
             kept = [1]
             kept << nil
-            [kept].each { |k| @last = k }
+            [kept].map { |k| @last = k }
           end
         end
       APP
