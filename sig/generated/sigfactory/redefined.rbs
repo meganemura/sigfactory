@@ -668,32 +668,6 @@ module Sigfactory
     # : (Hash[String, String], Array[String], ?Set[String]) -> Hash[[String, Integer], Array[String]]
     def self.attachment_sends: (Hash[String, String], Array[String], ?Set[String]) -> Hash[[ String, Integer ], Array[String]]
 
-    # Each place that may give a model an attachment, as a definition of any
-    # name on any class: a second macro of the same name puts another reader
-    # in place of the first. A call of a macro on self is settled where it is
-    # a statement of a class's body, and the caller says whether the boot ran
-    # it, there or in a concern's block. The macro's name in a string or a
-    # symbol and any mention of the hash that keeps the proxies are never
-    # settled, since a write of one of its keys puts another value in place
-    # of a proxy.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Array[Definition]
-    def self.attachment_changes: (Hash[String, String]) -> Array[Definition]
-
-    # The modules that come along with the ones in `mixed`, by last names,
-    # or nil for any. A concern keeps the concerns it includes apart from
-    # its ancestors until a class includes it, so the texts say which.
-    # @rbs texts: Hash[String, String]
-    # @rbs mixed: Set[String]
-    # : (Hash[String, String], Set[String]) -> Set[String]?
-    def self.brought_along: (Hash[String, String], Set[String]) -> Set[String]?
-
-    # The calls of the macros on self that stand as statements of a class's
-    # body.
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> Array[Prism::Node]
-    def self.stated_attachments: (Prism::Node) -> Array[Prism::Node]
-
     # The reads of the hash attachment_reflections gives that change
     # nothing, so a call on it that is none of them may change its keys.
     ATTACHMENT_READS: Array[Symbol]

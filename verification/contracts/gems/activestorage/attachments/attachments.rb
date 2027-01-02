@@ -40,7 +40,7 @@ module Contracts
         "ActiveStorage::Attached::Many#attachments: change.present? ? change.attachments : record.public_send(\"\#{name}_attachments\")",
         "ActiveStorage::Attached::Many#attached?: attachments.any?"
       ]
-    at_run_time "@active_storage_attached", guarded: "the generated reader keeps the proxy on the record, and a file of the application that names that hash takes the type away"
+    at_run_time "@active_storage_attached", assumed: "the generated reader keeps the proxy on the record, and no application file writes that hash"
     at_run_time "the attachment associations", assumed: "name_attachment and name_attachments are the associations has_one_attached and has_many_attached declare"
     observed_by "attachments_conformance", on: :archives
     assumes "no file of the application defines the reader again on a model that calls the macro",
@@ -55,12 +55,6 @@ module Contracts
       empty_one: false, empty_many: false, filled_one: true, filled_many: true
     }.freeze
     RETURNS = { "one" => ONE, "many" => MANY }.freeze
-
-    # The gem ships the reader of has_one_attached. The readers of
-    # has_many_attached stay with the pipeline.
-    GENERATOR = "ActiveStorage::Attached::Model#has_one_attached"
-    gives "%{model}#%{accessor}", "() -> #{ONE}", by: [GENERATOR], generator: GENERATOR, expands: "attachment_readers",
-      defined_by: 'def #{name}', shape: "()", keeps: "@active_storage_attached", makes: ["ActiveStorage::Attached::One"]
     MACROS = { has_one_attached: "one", has_many_attached: "many" }.freeze
 
     def self.write(page)

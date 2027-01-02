@@ -292,13 +292,6 @@ module Sigfactory
     # : (Module, Symbol) -> UnboundMethod?
     def self.own_method: (Module, Symbol) -> UnboundMethod?
 
-    # The method of the name that Active Storage's macro defined in the
-    # module of generated methods that the model holds itself.
-    # @rbs holder: Module
-    # @rbs name: Symbol
-    # : (Module, Symbol) -> UnboundMethod?
-    def self.made_beside: (Module, Symbol) -> UnboundMethod?
-
     # The first of the method and the ones behind it that the class or
     # module defines itself.
     # @rbs found: UnboundMethod?

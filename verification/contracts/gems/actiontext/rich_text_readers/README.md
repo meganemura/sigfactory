@@ -4,7 +4,7 @@ What a model with `has_rich_text :body` reads: `message.body` and `message.body?
 
 | Method | Type |
 | --- | --- |
-| `<name>` | `() -> (::ActionText::RichText & ::ActionText::RichText::_Unsaved)`, or the same of `::ActionText::EncryptedRichText` with `encrypted: true`. The first read builds a record with no row, on a saved model too |
+| `<name>` | `() -> ::ActionText::RichText`, or `::ActionText::EncryptedRichText` with `encrypted: true` |
 | `<name>?` | `() -> bool` |
 
 ## Why each body gives that

@@ -2129,10 +2129,7 @@ module Sigfactory
       ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
       # A member that a macro makes keeps the name of its own reader, which
       # each model of it has.
-      # The has_one that has_rich_text declares is the one its readers
-      # read, and the booted app showed it to be Active Record's own.
-      declared_with = Signatures.rich_text_readers(facts).map { "rich_text_#{_1.last}" }
-      made_by_models(facts, typed.reject(&:defined_by).flat_map(&:kept_names).uniq, declared_with).each { |name, place| found["def #{name}"] ||= place }
+      made_by_models(facts, typed.reject(&:defined_by).flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] ||= place }
       # What a record holds comes from its builder, or from data that a text
       # loads into an object of any class.
       if typed.any? { _1.kept_names.include?(RECORD_BUILDER) } && (place = filled_unnamed(every.merge(uncompiled)))
@@ -2150,14 +2147,10 @@ module Sigfactory
       # a class that nothing had made then, as the class of a view that
       # holds the app's helpers.
       booted = makers.any? && !ClosedWorld.own_delegate?(sources, definitions) ? facts.namespaces.select { _1.kind == "class" }.to_set(&:name) : Set.new #: Set[String]
-      attached = makers.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
       makers.each do |member|
         # The name of a closed member is answered_ahead's to read, which
         # knows what each call that spells it does.
-        # The macro that makes a reader of an attachment spells its name,
-        # and so does each `permit` of it. replaced_readers asks who
-        # takes the name, and which macros run after the boot.
-        own = member.closed || attached.include?(member) || COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
+        own = member.closed || COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
         { **own, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(sources, name, held: booted)
           found[key] ||= place if place
@@ -2313,20 +2306,16 @@ module Sigfactory
 
     # The names that a record of the app answers with a method Rails made for
     # it, as `tap` in a model with `has_one :tap`, each with what made it: no
-    # text has a def of such a name. The associations in `own` are the
-    # ones that the members read, so they and what Rails made for them
-    # do not count.
+    # text has a def of such a name.
     # @rbs facts: Facts
     # @rbs names: Array[String]
-    # @rbs own: Array[String]
-    #: (Facts, Array[String], ?Array[String]) -> Hash[String, String]
-    def made_by_models(facts, names, own = [])
+    #: (Facts, Array[String]) -> Hash[String, String]
+    def made_by_models(facts, names)
       return {} if names.empty?
 
       facts.models.each_with_object({}) do |model, found| #$ Hash[String, String]
         columns = (model.attributes + model.virtual_attributes).map(&:name) + model.aliases.keys
-        { "column" => columns, "association" => model.associations.map(&:name) - own, "store" => model.accessors,
-          "macro" => model.generated_methods.reject(&:singleton).map(&:name) - own.flat_map { [_1, "build_#{_1}"] } }.each do |kind, made|
+        { "column" => columns, "association" => model.associations.map(&:name), "store" => model.accessors, "macro" => model.generated_methods.reject(&:singleton).map(&:name) }.each do |kind, made|
           (names & made).each { found[_1] ||= "a #{kind} of #{model.name}" }
         end
       end
@@ -2872,18 +2861,6 @@ module Sigfactory
       replaced = Normalizers.replaced(texts, definitions)
       late = late_changes(texts, facts, chains).reject { held.(_1, files) && !replaced.include?([_1.path, _1.offset]) }
       changed_models(late, facts).each { |key, place| record_late(found, key, place) }
-      attached = typed.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
-      # Any macro of Rails may put another reader in place of an attachment's.
-      unless attached.empty?
-        along = mixed && Redefined.brought_along(texts, mixed)
-        kept = lambda { |change| (concern = hosted[[change.path, change.offset]]&.first) && along&.include?(concern) ? false : held.(change, files) } #: ^(Redefined::Definition) -> bool
-        moved = Redefined.attachment_changes(texts).find { !kept.(_1) }
-        changes = moved ? [] : late_changes(texts, facts, chains, attached.map(&:name).to_set).reject { kept.(_1) } #: Array[Redefined::Definition]
-        attached.each do |member|
-          change = moved || changes.find { (_1.names.nil? || _1.names&.include?(member.name)) && (_1.owners.nil? || _1.owners&.include?(member.owner)) }
-          found[member.method_name] ||= "#{change.path}:#{change.line}" if change
-        end
-      end
       found
     end
 
@@ -3550,14 +3527,12 @@ module Sigfactory
     end
 
     # The calls that may change what a column or an association of a model
-    # gives (LateChanges), or one of the readers `only` names, with the ones
-    # that the boot ran among them.
+    # gives (LateChanges), with the ones that the boot ran among them.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs chains: Hash[String, Set[String]?]
-    # @rbs only: Set[String]?
-    #: (Hash[String, String], Facts, Hash[String, Set[String]?], ?Set[String]?) -> Array[Redefined::Definition]
-    def late_changes(texts, facts, chains, only = nil)
+    #: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
+    def late_changes(texts, facts, chains)
       return [] if facts.models.empty?
 
       parents = facts.models.to_h { [_1.name, _1.superclass.delete_prefix("::")] } #: Hash[String, String]
@@ -3577,7 +3552,7 @@ module Sigfactory
       holding = facts.models.flat_map(&:associations).group_by(&:name).transform_values do |same|
         above.filter_map { |model, line| model if same.all? { |each| !each.collection && !each.polymorphic && line.include?(each.model.to_s) } }
       end
-      LateChanges.new(texts, names: only || Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a), holding:).definitions
+      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a), holding:).definitions
     end
 
     # Whether a definition of `new` may answer in place of Ruby's own on a

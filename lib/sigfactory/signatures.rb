@@ -6059,22 +6059,12 @@ module Sigfactory
         singleton = base != owner
         methods = if outside?(base) then namespace_of(base).defined_methods
                   # Beside its readers, what a library's macro defined on the model's own object.
-                  elsif (model = @facts.model(base)) then attached(model, name) || model.generated_methods
+                  elsif (model = @facts.model(base)) then model.generated_methods
                   elsif (patch = patch_named(base)) then patch.library_methods
                   end
         return unless methods
 
         methods.find { _1.singleton == singleton && _1.name == name }
-      end
-
-      # The readers of the model's attachments that a contract may type.
-      # @rbs model: Facts::Model
-      # @rbs name: String
-      #: (Facts::Model, String) -> Array[Facts::Method]?
-      def attached(model, name)
-        return unless model.accessors.include?(name) && Signatures.attachment_readers(@facts, model.name).include?(name)
-
-        [Facts::Method.new(name: name, singleton: false, visibility: "public", attribute_writer: false, parameters: [])]
       end
 
       # Why a def whose type names a class the booted app decides stays
@@ -9002,12 +8992,6 @@ module Sigfactory
       files.to_h { |path, text| [path, path == NEEDS_PATH ? text : answering(text, kept)] }
     end
 
-    # The names of the readers that has_one_attached made for the model.
-    # @rbs facts: Facts
-    # @rbs model: String
-    #: (Facts, String) -> Array[String]
-    def self.attachment_readers(facts, model) = (facts.expansions&.fetch("attachment_readers", nil) || []).filter_map { _1.fetch("accessor") if _1["model"] == model }
-
     # The model and the name of each reader that has_rich_text made.
     # @rbs facts: Facts
     #: (Facts) -> Array[[String, String]]
@@ -10029,12 +10013,7 @@ module Sigfactory
 
       #: () -> Array[String?]
       def accessor_methods
-        typed = Signatures.attachment_readers(@facts, @model.name)
-        @model.accessors.flat_map do |name|
-          method = Facts::Method.new(name: name, singleton: false, visibility: "public", attribute_writer: false, parameters: []) if typed.include?(name)
-          type = method && @skeleton.contract_type(method)
-          [define(name, [type || "() -> untyped"]), define("#{name}=", ["(untyped) -> untyped"])]
-        end
+        @model.accessors.flat_map { [define(_1, ["() -> untyped"]), define("#{_1}=", ["(untyped) -> untyped"])] }
       end
 
       #: () -> Array[String?]

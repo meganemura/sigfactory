@@ -61,26 +61,3 @@ and activate the locked version. Otherwise the verification environment
 must supply the adapter. A missing required dependency or a checksum
 mismatch still stops the check. This exercise provides no evidence about
 the target database adapter.
-
-## What the gem ships
-
-The gem ships the reader of `has_one_attached` alone, as
-`() -> ::ActiveStorage::Attached::One`. The booted app names each such
-reader (the `attachment_readers` expansion) where the model and every
-model below it answer the name with the method that the macro defined
-in the model's own module of generated methods. A name that a store
-gives too is left out.
-
-The type goes where a text of the app names `@active_storage_attached`,
-may define the reader after the boot, or may give it another one then
-with a macro such as `has_many`, `composed_of`, or `has_rich_text`. It
-also goes where a text spells the name of an attachment macro in a
-string or a symbol, or calls one anywhere but as a statement that the
-boot ran: in the body of a class, or in the `included` block of a
-concern that no code mixes in later, directly or through another module.
-The premise that no file of the application defines the reader again
-covers what these guards do not see, such as a macro that takes a
-computed name on a value whose class the text does not show.
-The proxy hands every
-other name to its attachment, so `sigfactory check` reports no unknown
-method on it.

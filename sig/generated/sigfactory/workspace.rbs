@@ -862,14 +862,11 @@ module Sigfactory
 
     # The names that a record of the app answers with a method Rails made for
     # it, as `tap` in a model with `has_one :tap`, each with what made it: no
-    # text has a def of such a name. The associations in `own` are the
-    # ones that the members read, so they and what Rails made for them
-    # do not count.
+    # text has a def of such a name.
     # @rbs facts: Facts
     # @rbs names: Array[String]
-    # @rbs own: Array[String]
-    # : (Facts, Array[String], ?Array[String]) -> Hash[String, String]
-    def made_by_models: (Facts, Array[String], ?Array[String]) -> Hash[String, String]
+    # : (Facts, Array[String]) -> Hash[String, String]
+    def made_by_models: (Facts, Array[String]) -> Hash[String, String]
 
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
@@ -1363,14 +1360,12 @@ module Sigfactory
     def changed_models: (Array[Redefined::Definition], Facts) -> Hash[String, String]
 
     # The calls that may change what a column or an association of a model
-    # gives (LateChanges), or one of the readers `only` names, with the ones
-    # that the boot ran among them.
+    # gives (LateChanges), with the ones that the boot ran among them.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs chains: Hash[String, Set[String]?]
-    # @rbs only: Set[String]?
-    # : (Hash[String, String], Facts, Hash[String, Set[String]?], ?Set[String]?) -> Array[Redefined::Definition]
-    def late_changes: (Hash[String, String], Facts, Hash[String, Set[String]?], ?Set[String]?) -> Array[Redefined::Definition]
+    # : (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
+    def late_changes: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
     # class: one on a class it inherits from, or one of what Class holds.

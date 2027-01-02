@@ -40,7 +40,7 @@ module Sigfactory
       annotate arel_table attribute_method? attribute_names column_for_attribute column_names connected_to connection connection_pool count_by_sql
       create_after_unfurling! create_and_upload! create_before_direct_upload! build_after_unfurling
       create_or_find_by create_or_find_by! decrement_counter delete delete_all destroy destroy_all distinct excluding extending fifth
-      find_by_sql find_each find_in_batches find_signed! find_sole_by forty_two fourth from has_attribute? having human_attribute_name ids in_batches in_order_of
+      find_by_sql find_each find_in_batches find_sole_by forty_two fourth from has_attribute? having human_attribute_name ids in_batches in_order_of
       increment_counter insert insert! insert_all insert_all! instance_method instance_methods instantiate is_a? kind_of? lock logger method_defined? model_name
       name optimizer_hints primary_key public_instance_method public_method_defined? readonly references reflect_on_all_associations reflect_on_association
       reflections regroup reorder reselect reset_counters respond_to? sanitize_sql sanitize_sql_array sanitize_sql_for_assignment

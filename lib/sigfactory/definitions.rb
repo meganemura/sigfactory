@@ -277,11 +277,6 @@ module Sigfactory
               elsif row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
               else holder && own_method(holder, name.to_sym)
               end
-        answering = ancestor || holder
-        if own.nil? && holder && row["beside"] && (made = made_beside(holder, name.to_sym))
-          own = made
-          answering = made.owner
-        end
         # A constructor outside the bundle and the app has no recorded
         # path either. Check the body before written loses that distinction.
         if own && name == "new" && row["answered_by"] == "Class"
@@ -299,7 +294,7 @@ module Sigfactory
                                  else definition(file, line, name, original: own.original_name.to_s, reader: !reads(own).nil?)
                                  end
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
-                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, answering || holder, shared || under.fetch(holder)) : [] } #: Hash[Symbol, untyped]
+                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, shared || under.fetch(holder)) : [] } #: Hash[Symbol, untyped]
         answer[:parameters] = own.parameters.map { |kind, parameter| [kind, parameter].compact.map(&:to_s) } if own && (row["answered_by"] || row["public_call"])
         answer
       end
@@ -694,18 +689,6 @@ module Sigfactory
       behind(Module.instance_method(:instance_method).bind_call(holder, name), holder)
     rescue NameError
       nil
-    end
-
-    # The method of the name that Active Storage's macro defined in the
-    # module of generated methods that the model holds itself.
-    # @rbs holder: Module
-    # @rbs name: Symbol
-    #: (Module, Symbol) -> UnboundMethod?
-    def self.made_beside(holder, name)
-      return unless Module.instance_method(:const_defined?).bind_call(holder, :GeneratedAssociationMethods, false)
-
-      made = Module.instance_method(:const_get).bind_call(holder, :GeneratedAssociationMethods, false)
-      own_method(made, name) if Module === made
     end
 
     # The first of the method and the ones behind it that the class or

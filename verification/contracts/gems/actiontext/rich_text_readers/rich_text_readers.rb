@@ -36,8 +36,7 @@ module Contracts
     # These put a record in an association with no question of its class.
     TARGETS = %w[target= inversed_from].map { "ActiveRecord::Associations::Association##{_1}" }.freeze
     READER = { generator: GENERATOR, expands: "rich_texts", shape: "()", writers: TARGETS.map { _1.split("#").last } }.freeze
-    # The first read builds a record with no row, on a saved model too.
-    gives "%{model}#%{reader}", "() -> (::%{text} & ::%{text}::_Unsaved)", by: [GENERATOR, *TARGETS], defined_by: 'def #{name}', kept_names: %w[rich_text_%{reader} build_rich_text_%{reader}], **READER
+    gives "%{model}#%{reader}", "() -> ::%{text}", by: [GENERATOR, *TARGETS], defined_by: 'def #{name}', kept_names: %w[rich_text_%{reader} build_rich_text_%{reader}], **READER
     gives "%{model}#%{reader}?", "() -> bool", by: [GENERATOR, "Object#present?", *TARGETS], defined_by: 'def #{name}?', kept_names: %w[rich_text_%{reader} present?], **READER
 
     # The class that the reader and the predicate gave: on a new record, on

@@ -599,13 +599,6 @@ module Sigfactory
     module Attachments
       NAME: Regexp
 
-      # Each reader that has_one_attached made in a model's own module of
-      # generated methods. A model that answers the name with another
-      # method, itself or below it, is left out, and so is a name that a
-      # store gives too.
-      # : () -> Array[Hash[String, String]]
-      def self.readers: () -> Array[Hash[String, String]]
-
       # : () -> Array[String]?
       def self.names: () -> Array[String]?
 
