@@ -70,8 +70,7 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    # the pages, as the last rounds read them
-    @page_views: ViewVariables::Decision?
+    @file_pages: Set[String]
 
     @code_texts: [ Hash[String, String], Set[String] ]?
 
@@ -106,6 +105,9 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
+
     # what the last rounds read of the controllers
     @written_first: WrittenFirst?
 
@@ -128,6 +130,8 @@ module Sigfactory
 
     @asked_classes: bool
 
+    @partial_locals: bool
+
     @outside_code: bool
 
     @unread_premises: Set[Symbol]
@@ -137,8 +141,6 @@ module Sigfactory
     @closed_world_unread: Hash[String, String]?
 
     @other_texts: Hash[String, String]?
-
-    @file_pages: Set[String]
 
     # The contracts given, with those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
@@ -2015,6 +2017,21 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # : (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
     def raising: (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
+
+    # The place of a definition that may put another body in the place of one
+    # that a render runs on its way to a partial (PartialLocals). A class that
+    # the booted app holds and that has nothing of Rails above it renders in its own way. A name
+    # that no definition spells is asked of the words of the texts there.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Facts) -> String?
+    def replaced_renders: (Array[Redefined::Definition], Facts) -> String?
+
+    # Whether nothing above the class is known to render, or is unknown.
+    # @rbs owner: String
+    # @rbs above: Hash[String, Array[String]]
+    # : (String, Hash[String, Array[String]]) -> bool
+    def own_way?: (String, Hash[String, Array[String]]) -> bool
 
     # What says which calls raise on nil for a rename tool, where the modules
     # that code mixes in later are counted as the signatures count them.

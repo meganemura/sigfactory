@@ -631,6 +631,15 @@ module Sigfactory
         members.to_h { |template| [template.path, @pages.key?(template.path) ? @pages[template.path] : @pages[template.path] = pages_of(template, Set.new)] }
       end
 
+      # Every place that may render the partial, by the types of the round
+      # that `variables` last read.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[PartialPlaces::Place]
+      def renders_of(template)
+        known = template.rendered_by || []
+        (further_places(template) + places.named(PartialPlaces.name(template.path)).select { known.include?(_1.path) }).uniq
+      end
+
       private
 
       # @rbs members: Array[Facts::Template]

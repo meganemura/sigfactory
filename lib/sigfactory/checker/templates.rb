@@ -178,6 +178,20 @@ module Sigfactory
       read.with(text: text.force_encoding(read.text.encoding), start: read.start + assignments.bytesize, named: found)
     end
 
+    # The partial with a note of the type of each local that every render
+    # passes a value of that type for (PartialLocals). A note needs a line of
+    # its own, as in with_locals.
+    # @rbs read: Read
+    # @rbs types: Hash[String, String]
+    #: (Read, Hash[String, String]) -> Read
+    def self.with_passed(read, types)
+      return read if types.empty?
+
+      text = read.text.b
+      text.insert(-ENDS.bytesize - 1, types.sort.map { |name, type| "# @type var #{name}: #{type}\n" }.join.b)
+      read.with(text: text.force_encoding(read.text.encoding))
+    end
+
     # The local that stands for the variable in the code of a template, nil
     # where the code uses that name, or asks of the variable what a local
     # answers otherwise.
@@ -212,7 +226,6 @@ module Sigfactory
       found = [tree] #: Array[Prism::Node]
       found.each { |node| found.concat(node.compact_child_nodes) }
     end
-    private_class_method :nodes
 
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment

@@ -34,6 +34,18 @@ module Sigfactory
     # The options that name a partial.
     NAMES: Set[String]
 
+    # The options of a render that say nothing of which template runs. Any
+    # other option with a value may name one: `template: path` takes a partial
+    # by its path and hands it the locals beside it.
+    # Rails hands on the text of `file:` as it is.
+    APART: Set[String]
+
+    # The options that say the answer itself, with options of their own.
+    PRINTED: Set[String]
+
+    # A template in a string may render a partial, and nobody reads it.
+    INSIDE: Regexp
+
     # The files whose paths are addresses.
     ROUTES: Regexp
 
@@ -82,6 +94,13 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> Array[Prism::Node]?
     def self.values: (Prism::CallNode) -> Array[Prism::Node]?
+
+    # The values of a render's options that may name a template by its path. A
+    # literal path is found by its own text, and a name with no folder is a
+    # page's. What a view hands `layout:` gets the locals too.
+    # @rbs pairs: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Array[Prism::Node]
+    def self.named_by_value: (Hash[String, Prism::Node]) -> Array[Prism::Node]
 
     # What a literal names, "" where that is nothing, and nil for any other
     # node.

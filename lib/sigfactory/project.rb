@@ -396,6 +396,7 @@ module Sigfactory
     # @rbs @pages_as_files: bool
     # @rbs @moved: Set[Diagnostic]
     # @rbs @view_locals: Hash[String, Array[String]]
+    # @rbs @view_passed: Hash[String, Hash[String, String]]
     # @rbs @view_loaded: Hash[String, Hash[String, String]]
     # @rbs @view_held: Hash[String, Array[String]]
     # @rbs @loaded: bool
@@ -537,6 +538,7 @@ module Sigfactory
       @pages_as_files = false
       @moved = Set.new
       @view_locals = {}
+      @view_passed = {}
       @view_held = {}
       @view_loaded = {}
       @loaded = false
@@ -892,7 +894,11 @@ module Sigfactory
     #: (Array[Templates::Read]) -> void
     def templating(reads)
       @pages = reads
-      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []), @view_held.fetch(_1.path, []), @view_loaded[_1.path])] }
+      none = {} #: Hash[String, String]
+      @templates = reads.to_h do |read|
+        text = Templates.with_locals(read, @view_locals.fetch(read.view.to_s, []), @view_held.fetch(read.path, []), @view_loaded[read.path])
+        [read.checked, Templates.with_passed(text, @view_passed.fetch(read.path, none))]
+      end
     end
 
     # Yields while each template is a Ruby file like the others, at the path
@@ -931,17 +937,21 @@ module Sigfactory
     # changed what the checker reads. The notes name, for the path of a
     # template, the ones that hold a value wherever it renders (Guarded), and
     # loaded the ones that hold a record of a class that a query loaded.
+    # passed gives the types of the locals that the renders hand a partial
+    # (PartialLocals).
     # @rbs names: Hash[String, Array[String]]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # @rbs loaded: Hash[String, Hash[String, String]]
-    #: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]], ?Hash[String, Hash[String, String]]) -> bool
-    def view_locals(names, notes = {}, loaded = {})
+    # @rbs passed: Hash[String, Hash[String, String]]
+    #: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]], ?Hash[String, Hash[String, String]], ?passed: Hash[String, Hash[String, String]]) -> bool
+    def view_locals(names, notes = {}, loaded = {}, passed: {})
       held = notes.slice(*@pages.map(&:path)).transform_values { _1.each_value.map(&:first).sort }
-      return false if @view_locals == names && @view_held == held && @view_loaded == loaded
+      return false if @view_locals == names && @view_held == held && @view_loaded == loaded && @view_passed == passed
 
       @view_locals = names
       @view_held = held
       @view_loaded = loaded
+      @view_passed = passed
       templating(@pages)
       !@pages.empty?
     end

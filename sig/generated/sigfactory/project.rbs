@@ -244,7 +244,7 @@ module Sigfactory
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
-    @alias_builder: untyped
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -284,6 +284,8 @@ module Sigfactory
 
     @known: ^(String) -> bool
 
+    @alias_builder: untyped
+
     @unmarked: String?
 
     @failed: Hash[String, String]
@@ -295,6 +297,8 @@ module Sigfactory
     @view_held: Hash[String, Array[String]]
 
     @view_loaded: Hash[String, Hash[String, String]]
+
+    @view_passed: Hash[String, Hash[String, String]]
 
     @view_locals: Hash[String, Array[String]]
 
@@ -311,8 +315,6 @@ module Sigfactory
     @file_owners: Hash[String, String]
 
     @raking: bool
-
-    @modules_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -622,11 +624,14 @@ module Sigfactory
     # changed what the checker reads. The notes name, for the path of a
     # template, the ones that hold a value wherever it renders (Guarded), and
     # loaded the ones that hold a record of a class that a query loaded.
+    # passed gives the types of the locals that the renders hand a partial
+    # (PartialLocals).
     # @rbs names: Hash[String, Array[String]]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # @rbs loaded: Hash[String, Hash[String, String]]
-    # : (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]], ?Hash[String, Hash[String, String]]) -> bool
-    def view_locals: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [ String, String ]]], ?Hash[String, Hash[String, String]]) -> bool
+    # @rbs passed: Hash[String, Hash[String, String]]
+    # : (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]], ?Hash[String, Hash[String, String]], ?passed: Hash[String, Hash[String, String]]) -> bool
+    def view_locals: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [ String, String ]]], ?Hash[String, Hash[String, String]], ?passed: Hash[String, Hash[String, String]]) -> bool
 
     # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends
