@@ -15,6 +15,8 @@ module Sigfactory
   module ViewHolders
     KEY = "what may hold a helper beside the views" #: String
     ANY = "*" #: String
+    # The test cases of Rails that hold no helper of the app.
+    PLAIN_TESTS = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase ActionController::TestCase ActiveJob::TestCase ActionMailer::TestCase ActionCable::TestCase ActionCable::Channel::TestCase ActionCable::Connection::TestCase].freeze #: Array[String]
 
     # The words of the answer: "Host<Helper" for a module that something takes,
     # with ANY for a host or a helper that no text shows, "::Host<Helper" with
@@ -40,19 +42,83 @@ module Sigfactory
       bodies = late.flat_map { Outline.of(_1) }
       taken += bodies.flat_map { |body| parts(body).filter_map { "::#{body.name}<#{_1}" if lasts.include?(_1) } }
 
-      answered = facts.views.flat_map { |view| view.helper_methods.map(&:name) }.to_set
       spaces = facts.namespaces + (facts.outside || []).map(&:namespace)
-      spaces.each { |space| answered.merge(space.defined_methods.map(&:name)) if held.include?(space.name) }
-      named = definitions.reject { ran.include?(_1.path) }.flat_map { _1.names.to_a.map(&:to_s) }
+      own = facts.namespaces.flat_map { |space| space.defined_methods.map(&:name) }.to_set
+      answered = facts.views.flat_map { |view| view.helper_methods.map(&:name) }.to_set & own
+      # A name that libraries alone give is none that a rename may change, and
+      # a test may have its own of it, as it has of `cookies`.
+      facts.namespaces.each { |space| answered.merge(space.defined_methods.map(&:name)) if held.include?(space.name) }
       written = late.flat_map { |text| mixers(Trees.of(text).value, false) }
-      taken += written.filter_map { |host, name| "#{host}<#{name}" if lasts.include?(name) }
-      above = (bodies.flat_map { |body| parts(body) + [body.superclass].compact.map { last(_1.path) } } + written.map(&:last)).to_set
-      named += brought(above - lasts, spaces)
+      taken += written.filter_map { |host, name| "#{host}<#{last(name)}" if lasts.include?(last(name)) }
+      holding = holders(bodies, written, lasts | takers(held, spaces))
+      apart = tests(bodies, holding)
+      named = definitions.reject { |each| ran.include?(each.path) || (!(owners = each.owners || []).empty? && owners.all? { apart.include?(_1.delete_prefix("::")) }) }.flat_map { _1.names.to_a.map(&:to_s) }
+      above = holding.flat_map { |body| (body.includes + body.extends + [body.superclass].compact).map(&:path) } + written.map(&:last)
+      named += brought(above.reject { lasts.include?(last(_1)) }, spaces)
       (taken + named.select { answered.include?(_1) }).uniq.sort
     end
 
-    # Each module that a call below the node mixes into something, after what
-    # takes it, both by their last names, but for the `include` and `extend`
+    # The classes and modules whose objects may have a helper: what takes one
+    # in its body or by a call, a test of Action View, which Rails gives the
+    # helper of its name, and what inherits from one of these or takes one. An
+    # object of another class answers no call in a helper, whatever it has.
+    # A call whose host no text shows may give it to any of them.
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs written: Array[[String, String]] -- what calls mix in, after the host
+    # @rbs helpers: Set[String] -- the last names of the helpers and of what holds one in the booted app
+    #: (Array[Outline::Namespace], Array[[String, String]], Set[String]) -> Array[Outline::Namespace]
+    def self.holders(bodies, written, helpers)
+      held = helpers | ["TestCase"]
+      loop do
+        given = written.filter_map { |host, name| host if held.include?(last(name)) }
+        return bodies if given.include?(ANY)
+
+        more = held | given
+        bodies.each { |body| more << key(body.name) if (parts(body) + [body.superclass].compact.map { key(_1.path) }).any? { held.include?(_1) } }
+        return bodies.select { held.include?(key(_1.name)) } if more == held
+
+        held = more
+      end
+    end
+    private_class_method :holders
+
+    # The last names of the classes and modules of the booted app that hold a
+    # helper, by themselves or from above.
+    # @rbs helpers: Set[String]
+    # @rbs spaces: Array[Facts::Namespace]
+    #: (Set[String], Array[Facts::Namespace]) -> Set[String]
+    def self.takers(helpers, spaces)
+      held = helpers.dup
+      loop do
+        more = held | spaces.select { |space| (space.includes + space.prepends + space.extends + [space.superclass].compact).any? { held.include?(_1) } }.map(&:name)
+        return held.map { last(_1) }.to_set if more == held
+
+        held = more
+      end
+    end
+    private_class_method :takers
+
+    # The tests that hold no helper and that nothing which may hold one
+    # inherits from. What such a test defines is on its own objects alone.
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs holding: Array[Outline::Namespace]
+    #: (Array[Outline::Namespace], Array[Outline::Namespace]) -> Set[String]
+    def self.tests(bodies, holding)
+      parents = bodies.filter_map(&:superclass).to_set { last(_1.path) }
+      held = holding.to_set { last(_1.name) }
+      bodies.select { |body| (above = body.superclass) && PLAIN_TESTS.include?(key(above.path)) && !(parents | held).include?(last(body.name)) }.to_set(&:name)
+    end
+    private_class_method :tests
+
+    # The last name of a class, and the whole one for the test cases of Rails
+    # that hold no helper, which a text may open to take one.
+    # @rbs path: String
+    #: (String) -> String
+    def self.key(path) = PLAIN_TESTS.find { _1 == path.delete_prefix("::") } || last(path)
+    private_class_method :key
+
+    # Each module, as written, that a call below the node mixes into something,
+    # after the last name of what takes it, but for the `include` and `extend`
     # that stand in a body themselves, which its outline holds. A `prepend`
     # puts the module ahead of what the signatures give the class.
     # @rbs node: Prism::Node
@@ -67,7 +133,7 @@ module Sigfactory
       if node.is_a?(Prism::CallNode) && Outline::MIXERS.include?(node.name) && !(body && node.receiver.nil? && node.name != :prepend)
         receiver = node.receiver
         host = constant?(receiver) ? last(receiver&.slice.to_s) : ANY
-        found = (node.arguments&.arguments || []).filter_map { |given| [host, last(given.slice)] if constant?(given) } #: Array[[String, String]]
+        found = (node.arguments&.arguments || []).filter_map { |given| [host, given.slice] if constant?(given) } #: Array[[String, String]]
       end
       found + node.compact_child_nodes.flat_map { mixers(_1, false) }
     end
@@ -84,22 +150,24 @@ module Sigfactory
     def self.parts(body) = (body.includes + body.extends).map { last(_1.path) }
     private_class_method :parts
 
-    # The names of the methods that the classes and modules give, by their last
-    # names, with what those inherit and include: a test that holds a helper may
-    # take a method of a view's name from a concern of the app.
-    # @rbs names: Set[String]
+    # The names of the methods that the classes and modules give, with what
+    # those inherit and include: a test that holds a helper may take a method
+    # of a view's name from a concern of the app. A name that a text writes
+    # may be any whose end it is, and the booted app gives the others in full.
+    # @rbs written: Array[String]
     # @rbs spaces: Array[Facts::Namespace]
-    #: (Set[String], Array[Facts::Namespace]) -> Array[String]
-    def self.brought(names, spaces)
-      by_last = spaces.group_by { last(_1.name) }
+    #: (Array[String], Array[Facts::Namespace]) -> Array[String]
+    def self.brought(written, spaces)
+      ends = written.to_set { _1.delete_prefix("::") }
+      by_name = spaces.group_by(&:name)
       seen = Set.new #: Set[String]
-      queue = names.to_a
+      queue = by_name.keys.select { |name| parts = name.split("::"); parts.each_index.any? { ends.include?(parts.drop(_1).join("::")) } }
       while (name = queue.shift)
         next unless seen.add?(name)
 
-        by_last.fetch(name, []).each { |space| queue.concat((space.includes + space.prepends + [space.superclass].compact).map { last(_1) }) }
+        by_name.fetch(name, []).each { |space| queue.concat(space.includes + space.prepends + [space.superclass].compact) }
       end
-      seen.flat_map { by_last.fetch(_1, []) }.flat_map { |space| space.defined_methods.map(&:name) }
+      seen.flat_map { by_name.fetch(_1, []) }.flat_map { |space| space.defined_methods.map(&:name) }
     end
     private_class_method :brought
 

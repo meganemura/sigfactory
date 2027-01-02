@@ -16,6 +16,9 @@ module Sigfactory
 
     ANY: String
 
+    # The test cases of Rails that hold no helper of the app.
+    PLAIN_TESTS: Array[String]
+
     # The words of the answer: "Host<Helper" for a module that something takes,
     # with ANY for a host or a helper that no text shows, "::Host<Helper" with
     # the whole name of a class or module whose own body takes it, and a plain
@@ -30,8 +33,39 @@ module Sigfactory
     # : (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
     def self.found: (Facts, Hash[String, String], mixed: Array[[ String?, String ]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
 
-    # Each module that a call below the node mixes into something, after what
-    # takes it, both by their last names, but for the `include` and `extend`
+    # The classes and modules whose objects may have a helper: what takes one
+    # in its body or by a call, a test of Action View, which Rails gives the
+    # helper of its name, and what inherits from one of these or takes one. An
+    # object of another class answers no call in a helper, whatever it has.
+    # A call whose host no text shows may give it to any of them.
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs written: Array[[String, String]] -- what calls mix in, after the host
+    # @rbs helpers: Set[String] -- the last names of the helpers and of what holds one in the booted app
+    # : (Array[Outline::Namespace], Array[[String, String]], Set[String]) -> Array[Outline::Namespace]
+    def self.holders: (Array[Outline::Namespace], Array[[ String, String ]], Set[String]) -> Array[Outline::Namespace]
+
+    # The last names of the classes and modules of the booted app that hold a
+    # helper, by themselves or from above.
+    # @rbs helpers: Set[String]
+    # @rbs spaces: Array[Facts::Namespace]
+    # : (Set[String], Array[Facts::Namespace]) -> Set[String]
+    def self.takers: (Set[String], Array[Facts::Namespace]) -> Set[String]
+
+    # The tests that hold no helper and that nothing which may hold one
+    # inherits from. What such a test defines is on its own objects alone.
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs holding: Array[Outline::Namespace]
+    # : (Array[Outline::Namespace], Array[Outline::Namespace]) -> Set[String]
+    def self.tests: (Array[Outline::Namespace], Array[Outline::Namespace]) -> Set[String]
+
+    # The last name of a class, and the whole one for the test cases of Rails
+    # that hold no helper, which a text may open to take one.
+    # @rbs path: String
+    # : (String) -> String
+    def self.key: (String) -> String
+
+    # Each module, as written, that a call below the node mixes into something,
+    # after the last name of what takes it, but for the `include` and `extend`
     # that stand in a body themselves, which its outline holds. A `prepend`
     # puts the module ahead of what the signatures give the class.
     # @rbs node: Prism::Node
@@ -48,13 +82,14 @@ module Sigfactory
     # : (Outline::Namespace) -> Array[String]
     def self.parts: (Outline::Namespace) -> Array[String]
 
-    # The names of the methods that the classes and modules give, by their last
-    # names, with what those inherit and include: a test that holds a helper may
-    # take a method of a view's name from a concern of the app.
-    # @rbs names: Set[String]
+    # The names of the methods that the classes and modules give, with what
+    # those inherit and include: a test that holds a helper may take a method
+    # of a view's name from a concern of the app. A name that a text writes
+    # may be any whose end it is, and the booted app gives the others in full.
+    # @rbs written: Array[String]
     # @rbs spaces: Array[Facts::Namespace]
-    # : (Set[String], Array[Facts::Namespace]) -> Array[String]
-    def self.brought: (Set[String], Array[Facts::Namespace]) -> Array[String]
+    # : (Array[String], Array[Facts::Namespace]) -> Array[String]
+    def self.brought: (Array[String], Array[Facts::Namespace]) -> Array[String]
 
     # Whether the views are all that may answer in the helper module's place,
     # or the signatures show what else holds it: each object of a test that

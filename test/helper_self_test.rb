@@ -301,7 +301,25 @@ class HelperSelfTest < Minitest::Test
     base = shop.namespaces.find { _1.name == "ReceiptsHelper" }.with(name: "Ledger", kind: "class", self_type: nil, includes: ["Totals"], defined_methods: [])
     shop = shop.with(namespaces: shop.namespaces + [concern, base])
     assert_includes found.("class LateTest < ActionView::TestCase\n  include Totals\nend\n"), "total_line"
-    assert_includes found.("class Late < Ledger\nend\n"), "total_line"
+    assert_includes found.("class Late < Ledger\n  include MoneyHelper\nend\n"), "total_line"
+    assert_includes found.("module Kit\n  include MoneyHelper\nend\nclass Near\n  include Kit\nend\nclass Late < Near\n  include Totals\nend\n"), "total_line"
+    assert_includes found.("class LateTest < ActiveSupport::TestCase\n  include Totals\nend\nclass ActiveSupport::TestCase\n  include MoneyHelper\nend\n"), "total_line"
+    holder = base.with(name: "Booted", includes: ["MoneyHelper"])
+    shop = shop.with(namespaces: shop.namespaces + [holder])
+    assert_includes found.("class Late < Booted\n  include Totals\nend\n"), "total_line"
+    # An object that holds no helper answers no call of one.
+    assert_empty found.("class Late < Ledger\nend\n")
+    assert_empty found.("class LateTest < ActiveSupport::TestCase\n  include Totals\nend\n")
+    %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].each do |above|
+      own = "class LateTest < #{above}\n  def total_line(cents) = cents\nend\n"
+      assert_empty found.(own)
+      assert_includes found.("#{own}class LateTest\n  include MoneyHelper\nend\n"), "total_line"
+      assert_includes found.("#{own}class BelowTest < LateTest\nend\n"), "total_line"
+      assert_includes found.("#{own}class #{above}\n  include MoneyHelper\nend\n"), "total_line"
+    end
+    # Another class of the same last name, as Ledger::Base beside ActionView::Base, brings nothing.
+    shop = shop.with(namespaces: shop.namespaces + [concern.with(name: "Ledger::Base", kind: "class")])
+    refute_includes found.("class Late < Shelf::Base\n  include MoneyHelper\nend\n"), "total_line"
   end
 
   # The interface of a helper asks each view for the methods of helper_method.
