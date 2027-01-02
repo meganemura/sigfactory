@@ -1550,6 +1550,19 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
     def modules_shown: (Hash[String, String], Facts) -> ^(String, String, Integer) -> bool
 
+    # The classes of Rails and Minitest that tests stand below. None of
+    # them is below Class.
+    TEST_CASES: Array[String]
+
+    # The classes that the tests alone open below one of TEST_CASES. The
+    # booted app does not hold them, and a def for their instances answers
+    # no call on a class either. A name that another text opens, or that
+    # may hold another value, is left out.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Array[String]
+    def test_classes: (Hash[String, String], Facts) -> Array[String]
+
     # Whether a definition in a file that the check leaves out, such as a test
     # or a Rake task, is on classes that have nothing to do with the owners of
     # a member's methods: the booted app gives every ancestor of each class of

@@ -2112,6 +2112,7 @@ module Sigfactory
       alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
       lines = closed.empty? ? {} : ancestries(facts, texts, alone, shown ? derived_classes(shown, facts, every.values) : {}) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
+      plain.merge(test_classes(whole, facts)) unless closed.empty?
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
@@ -3988,6 +3989,42 @@ module Sigfactory
           one.includes.empty? && one.prepends.empty? && one.extends.empty? && one.defined_methods.all? { methods.include?([_1.name, _1.singleton]) }
         end
       end
+    end
+
+    # The classes of Rails and Minitest that tests stand below. None of
+    # them is below Class.
+    TEST_CASES = %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest ActionController::TestCase ActionView::TestCase
+                    ActionMailer::TestCase ActiveJob::TestCase ActionCable::Channel::TestCase ActionCable::Connection::TestCase
+                    ActiveStorage::TestCase Minitest::Test Minitest::TestCase].freeze #: Array[String]
+
+    # The classes that the tests alone open below one of TEST_CASES. The
+    # booted app does not hold them, and a def for their instances answers
+    # no call on a class either. A name that another text opens, or that
+    # may hold another value, is left out.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Array[String]
+    def test_classes(texts, facts)
+      named, settled = known_classes(facts)
+      known = [*named.keys, *settled.keys].to_set { _1.split("::").last.to_s } #: Set[String]
+      opened = texts.select { |path, _| path.start_with?("test/") }.values.flat_map { Outline.of(_1, hooks: HOOKS) }.group_by { _1.name.delete_prefix("::") }
+      found = opened.filter_map do |name, spaces|
+        last = name.split("::").last.to_s
+        next if known.include?(last) || spaces.any? { _1.kind != "class" }
+
+        above = spaces.filter_map { _1.superclass&.path&.delete_prefix("::") }.uniq
+        next unless above.size == 1 && TEST_CASES.include?(above.first.to_s)
+        next if opened.keys.any? { _1 != name && _1.split("::").last == last }
+        next if texts.any? { |path, text| !path.start_with?("test/") && text.include?(last) && text.match?(/\b(?:class|module)\s+(?:::)?(?:\w+::)*#{last}\b/) }
+
+        name
+      end
+      return found if found.empty?
+
+      given = ClosedWorld.constants_given(texts.values, [*found.map { _1.split("::").last.to_s }, "TestCase", "IntegrationTest"], beside: true)
+      return [] if given.intersect?(%w[TestCase IntegrationTest])
+
+      found.reject { given.include?(_1.split("::").last.to_s) }
     end
 
     # Whether a definition in a file that the check leaves out, such as a test
