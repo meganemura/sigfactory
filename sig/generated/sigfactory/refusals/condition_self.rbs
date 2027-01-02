@@ -98,6 +98,12 @@ module Sigfactory
     # : (String, Array[Diagnostic], ?extended: Hash[String, String], ?loaded: Hash[String, String]) -> void
     def initialize: (String, Array[Diagnostic], ?extended: Hash[String, String], ?loaded: Hash[String, String]) -> void
 
+    # Rails runs a configure block with the application as self. Only qualify
+    # a bare config at the start of a statement's receiver chain. A block
+    # nested inside may run with a different self.
+    # : (String, Array[Diagnostic]) -> [String, Array[Diagnostic]]?
+    def self.configured: (String, Array[Diagnostic]) -> [ String, Array[Diagnostic] ]?
+
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
     def written: () -> String?

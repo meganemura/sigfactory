@@ -1,0 +1,1 @@
+- `sigfactory check` checks a direct `config` call in a top-level `Rails.application.configure` block on the application. A setting the checker refuses still gets a finding.

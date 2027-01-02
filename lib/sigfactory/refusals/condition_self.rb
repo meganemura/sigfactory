@@ -132,6 +132,45 @@ module Sigfactory
       end
     end
 
+    # Rails runs a configure block with the application as self. Only qualify
+    # a bare config at the start of a statement's receiver chain. A block
+    # nested inside may run with a different self.
+    #: (String, Array[Diagnostic]) -> [String, Array[Diagnostic]]?
+    def self.configured(text, rows)
+      positions = {} #: Hash[[Integer, Integer], Integer]
+      Trees.parse(text).value.statements.body.each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name == :configure && !node.arguments
+        next unless node.receiver&.slice&.delete_prefix("::") == "Rails.application"
+
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && !block.parameters
+
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |statement|
+          next unless statement.is_a?(Prism::CallNode)
+          next unless statement.location.start_line == statement.location.end_line
+
+          call = statement
+          while (receiver = call.receiver).is_a?(Prism::CallNode)
+            call = receiver
+          end
+          next unless call.name == :config && !call.receiver && !call.arguments && !call.block
+
+          loc = call.location
+          positions[[loc.start_line, loc.start_character_column]] = loc.start_offset
+        end
+      end
+      selected = rows.select { positions.key?([_1.line, _1.column]) }
+      return if selected.empty?
+
+      bytes = text.b
+      selected.map { positions.fetch([_1.line, _1.column]) }.uniq.sort.reverse_each { bytes.insert(_1, "::Rails.application.") }
+      written = bytes.force_encoding(text.encoding)
+      [written, selected] if Prism.parse_success?(written)
+    end
+
     # The text the checker is to read, or nil where it holds no such call.
     #: () -> String?
     def written
