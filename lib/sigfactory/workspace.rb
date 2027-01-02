@@ -4992,6 +4992,41 @@ module Sigfactory
       end
     end
 
+    # The place of a definition that may put another body in the place of one
+    # that a render runs on its way to a partial (PartialLocals). A class that
+    # the booted app holds and that has nothing of Rails above it renders in its own way. A name
+    # that no definition spells is asked of the words of the texts there.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    #: (Array[Redefined::Definition], Facts) -> String?
+    def replaced_renders(definitions, facts)
+      above = Signatures.above_each(facts).transform_keys { _1.delete_prefix("::") }
+      classes = facts.namespaces.select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }
+      found = definitions.find do |each|
+        next false unless PartialLocals::ON_THE_WAY.any? { |name| ClosedWorld.gives?(each, name) }
+
+        owners = each.owners
+        owners.nil? || !owners.all? { |owner| classes.include?(owner.delete_prefix("::")) && own_way?(owner.delete_prefix("::"), above) }
+      end
+      "#{found.path}:#{found.line}" if found
+    end
+
+    # Whether nothing above the class is known to render, or is unknown.
+    # @rbs owner: String
+    # @rbs above: Hash[String, Array[String]]
+    #: (String, Hash[String, Array[String]]) -> bool
+    def own_way?(owner, above)
+      seen = Set.new #: Set[String]
+      waiting = [owner]
+      while (one = waiting.pop)
+        next unless seen.add?(one)
+        return false if one.match?(/\A(?:Action(?!Cable|Dispatch)|Abstract|Jbuilder|Turbo|ViewComponent)/)
+
+        waiting.concat(above.fetch(one, []).map { _1.delete_prefix("::") })
+      end
+      true
+    end
+
     # What says which calls raise on nil for a rename tool, where the modules
     # that code mixes in later are counted as the signatures count them.
     # @rbs facts: Facts
@@ -6858,7 +6893,8 @@ module Sigfactory
       # No controller's view runs these as the facts tell it, but a render in
       # one counts all the same.
       unrun = page_codes(facts).except(*facts.templates.select(&:code).map(&:path))
-      partial_locals = PartialLocals.new(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(texts), facts.models.to_set(&:name), away: apart.except(*facts.templates.map(&:path)).merge(unrun).select { |_, text| Trees.parse(text).success? })
+      partial_locals = PartialLocals.new(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(texts), facts.models.to_set(&:name), away: apart.except(*facts.templates.map(&:path)).merge(unrun).select { |_, text| Trees.parse(text).success? },
+                                         replaced: replaced_renders(Redefined.definitions(whole), facts))
       # The defs that give a new list of one fixed length (TupleEnds), and
       # those typed as a tuple, each with the Array type it had.
       listed = {} #: Hash[[String, Integer, String], Integer]

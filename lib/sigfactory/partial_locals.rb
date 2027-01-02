@@ -22,6 +22,8 @@ module Sigfactory
   class PartialLocals
     # What `sigfactory assumed` says of these types.
     PREMISE = "no gem renders a partial of the app by its path with other locals than the app's own renders pass; one that renders a record alone is counted" #: String
+    # The options that say which partial a render takes.
+    NAMING = (PartialPlaces::NAMES + ["collection"]).freeze #: Set[String]
     # The calls that hand their options to a partial as Action View's render
     # does.
     RENDERS = %i[render render_to_string partial!].to_set.freeze #: Set[Symbol]
@@ -32,10 +34,37 @@ module Sigfactory
     # the checker does not follow, and no finding may stand on that.
     PLAIN = /\A(?:::[A-Z]\w*(?:::[A-Z]\w*)*|\(?::[A-Z]\w*(?:::\w+)* & ::[A-Z]\w*(?:::\w+)*\)?|bool|true|false)\z/ #: Regexp
     # A text that may give a record the partial of another name than its
-    # class's.
-    PATHS = /\bto_partial_path\b|(?:\bdef\s+(?:self\.)?|[:"'])model_name\b/ #: Regexp
-    # The locals that Action View makes itself beside one for an element.
-    COUNTED = /_(?:counter|iteration)\z/ #: Regexp
+    # class's, or a partial of its name to another object: Action Text hands
+    # the partial of an attachable the attachment around the record.
+    PATHS = /\bto_partial_path\b|(?:\bdef\s+(?:self\.)?|[:"'])model_name\b|\bAttachable\b|attachable_partial_path\b|^[^#\n]*\bacronym\b/ #: Regexp
+    # The locals that Action View or Jbuilder makes itself beside one for an
+    # element.
+    COUNTED = /_(?:counter|iteration)\z|\Ajson\z/ #: Regexp
+    # The folders of partials that a library renders with objects of its own.
+    LIBRARIES = %r{\Aapp/views/(?:action_text|active_storage|layouts)/} #: Regexp
+    # The methods on the way from a render to its partial. Another body of one
+    # may add a local that no render shows.
+    ON_THE_WAY = %w[
+      render render_to_string render_to_body render_to_response partial! view_renderer in_rendering_context
+      _render_template _normalize_render _normalize_args _normalize_options _process_options _process_render_template_options _render_to_body_with_renderer
+      render_partial render_partial_to_object render_to_object render_partial_template render_object_with_partial render_object_derive_partial
+      render_collection_with_partial render_collection_derive_partial render_collection find_template
+      _render_partial _render_partial_with_options _render_explicit_partial _render_active_model_partial
+    ].freeze #: Array[String]
+    # The calls whose block runs on an object of another kind, or hands it on:
+    # `with_options(order: one)` adds its options to each call in the block.
+    TURNS = %i[with_options instance_eval instance_exec class_eval class_exec module_eval module_exec].to_set.freeze #: Set[Symbol]
+    # The words that a text may hand to what defines or calls by a name, and
+    # the key that hands locals on. PartialPlaces asks for `render` itself.
+    SPELLED = (ON_THE_WAY - ["render"] + %w[locals with_options]).to_set.freeze #: Set[String]
+    # Code in a string that writes such a body.
+    WRITTEN = /\bdef\s+(?:self\.)?(?:#{Regexp.union(ON_THE_WAY)})(?![\w?=])/ #: Regexp
+    MAY_HIDE = /\bbroadcast|(?<!\w)(?:#{Regexp.union((SPELLED + %w[render]).to_a)})(?![\w?=])/ #: Regexp
+    # The receivers of a render that hand on what they are given.
+    PLAIN_RECEIVERS = %w[json helpers view_context controller self].to_set.freeze #: Set[String]
+    # The options by which a library that renders a record's own partial
+    # passes it another object.
+    HANDED = %w[object as collection].to_set.freeze #: Set[String]
 
     # @rbs @models: Set[String]
     # @rbs @renders: Hash[String, Hash[Integer, [Prism::CallNode, Hash[String, Prism::Node], String?]]]
@@ -44,20 +73,25 @@ module Sigfactory
     # @rbs @unread: Set[String] -- the paths of the texts of away
     # @rbs @by_class: bool
     # @rbs @options_named: bool?
+    # @rbs @replaced: bool
+    # @rbs @hidden: String? -- why no render shows all it passes
 
     # texts holds the Ruby of each file and template by its own path, and
     # models the names of the classes whose objects are records. away holds
     # the Ruby that the checker does not read: a render there passes what
-    # nobody typed.
+    # nobody typed. replaced is the place of a definition that may put another
+    # body in the place of one ON_THE_WAY.
     # @rbs texts: Hash[String, String]
     # @rbs models: Set[String]
     # @rbs away: Hash[String, String]
-    #: (Hash[String, String], Set[String], ?away: Hash[String, String]) -> void
-    def initialize(texts, models, away: {})
+    # @rbs replaced: String?
+    #: (Hash[String, String], Set[String], ?away: Hash[String, String], ?replaced: String?) -> void
+    def initialize(texts, models, away: {}, replaced: nil)
       @texts = texts
       @models = models
       @renders = {}
       @by_class = [texts, away].none? { |each| each.each_value.any? { _1.scrub.match?(PATHS) } }
+      @hidden = replaced ? "#{replaced} may change what a render passes" : PartialLocals.hidden(texts.merge(away))
       @unread = away.keys.to_set
       @away = PartialPlaces.new(away) { true }
     end
@@ -109,21 +143,24 @@ module Sigfactory
       nodes = Templates.nodes(Trees.parse(template.code.to_s).value)
       return names if nodes.any? { |node| node.is_a?(Prism::CallNode) && %i[binding eval instance_eval instance_exec].include?(node.name) }
 
+      # A partial's own name for a local reads as a call, since its text writes
+      # no such local. So any other node of the name is one that the text
+      # gives a value: a write, a pattern, or a parameter of any kind.
       written = nodes.filter_map do |node|
-        case node
-        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
-          Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::BlockLocalVariableNode then node.name.to_s
-        end
+        node.public_send(:name).to_s if !node.is_a?(Prism::CallNode) && node.respond_to?(:name)
       end
+      # In a block, these stand for its parameter.
+      written += %w[it _1 _2 _3 _4 _5 _6 _7 _8 _9]
       names & written
     end
 
-    # Whether a text writes `partial` as data that may reach a render: a key
+    # Whether a text writes `partial`, or another option that names one, as
+    # data that may reach a render: a key
     # of a hash with no literal behind it, a symbol, or a string.
     # @rbs text: String
     #: (String) -> bool
     def self.names_partials?(text)
-      return false unless text.scrub.include?("partial")
+      return false unless NAMING.any? { text.scrub.include?(_1) }
 
       nodes = Templates.nodes(Trees.parse(text).value)
       plain = nodes.flat_map do |node|
@@ -132,11 +169,93 @@ module Sigfactory
           next [] unless RENDERS.include?(node.name)
 
           (node.arguments&.arguments || []).grep(Prism::KeywordHashNode).flat_map(&:compact_child_nodes).filter_map { _1.key if _1.is_a?(Prism::AssocNode) }
-        when Prism::AssocNode then PartialPlaces.literal(node.value) ? [node.key] : []
+        when Prism::AssocNode then PartialPlaces.literal(node.value)&.match?(%r{\A\z|/}) ? [node.key] : []
         else []
         end
       end
-      nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == "partial" && plain.none? { _1.equal?(node) } }
+      nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && NAMING.include?(node.unescaped.scrub) && plain.none? { _1.equal?(node) } }
+    end
+
+    # Why a render of the texts may pass a partial what its own text does not
+    # show, or nil: each such place may reach any partial of the app.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.hidden(texts)
+      merging = texts.each_value.any? { _1.scrub.match?(/\bwith_options\b|\bOptionMerger\b/) }
+      texts.sort.each do |path, text|
+        next unless text.scrub.match?(MAY_HIDE) || (merging && text.scrub.match?(/\brender|\bpartial!/))
+
+        line = hiding_line(Trees.parse(text).value, merging) or next
+        return "#{path}:#{line} may pass a partial what no render shows"
+      end
+      nil
+    end
+
+    # The line of the first such place at or below the node.
+    # @rbs tree: Prism::Node
+    # @rbs merging: bool -- whether some text adds options to the calls on an object
+    #: (Prism::Node, bool) -> Integer?
+    def self.hiding_line(tree, merging)
+      told = Set.new.compare_by_identity #: Set[Prism::Node?]
+      waiting = [[tree, false]] #: Array[[Prism::Node, bool]]
+      while (node, turned = waiting.pop)
+        case node
+        when Prism::CallNode
+          return node.location.start_line if adds?(node, merging, turned)
+
+          turned ||= merging && TURNS.include?(node.name)
+          hashes = (node.arguments&.arguments || []).select { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
+          hashes.each { |hash| told << key(hash, "locals") if RENDERS.include?(node.name) || !partial_of(hash).to_s.empty? }
+        when Prism::HashNode
+          # A path names its partial, which then stays untyped.
+          told << key(node, "locals") if partial_of(node).to_s.include?("/")
+        when Prism::SymbolNode, Prism::StringNode
+          word = node.unescaped.scrub
+          return node.location.start_line if SPELLED.include?(word) && !told.include?(node)
+          return node.location.start_line if word.include?("def ") && word.match?(WRITTEN)
+        end
+        node.compact_child_nodes.each { waiting << [_1, turned] }
+      end
+    end
+
+    # Whether the call may add to what a render passes, or be a render that
+    # something else adds to.
+    # @rbs call: Prism::CallNode
+    # @rbs merging: bool
+    # @rbs turned: bool
+    #: (Prism::CallNode, bool, bool) -> bool
+    def self.adds?(call, merging, turned)
+      return call.block.is_a?(Prism::BlockArgumentNode) if call.name == :with_options
+
+      if RENDERS.include?(call.name)
+        from = call.receiver&.slice
+        return turned || (merging && !from.nil? && !PLAIN_RECEIVERS.include?(from) && !from.match?(/\A[A-Z][\w:]*(?:\.renderer)?\z/))
+      end
+      return false unless call.name.start_with?("broadcast")
+
+      # Turbo renders the record's own partial where the call names none.
+      pairs = (call.arguments&.arguments || []).grep(Prism::KeywordHashNode).flat_map(&:compact_child_nodes)
+      return true unless pairs.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) }
+
+      hash = (call.arguments&.arguments || []).grep(Prism::KeywordHashNode).first
+      !hash.nil? && partial_of(hash).to_s.empty? && HANDED.any? { key(hash, _1) }
+    end
+
+    # The key of that name in a hash.
+    # @rbs hash: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> Prism::Node?
+    def self.key(hash, name)
+      hash.compact_child_nodes.filter_map { _1.key if _1.is_a?(Prism::AssocNode) }.find { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == name }
+    end
+
+    # What a hash writes out for `partial:`, nil where it does not.
+    # @rbs hash: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.partial_of(hash)
+      named = key(hash, "partial") or return
+      pair = hash.compact_child_nodes.find { _1.is_a?(Prism::AssocNode) && _1.key.equal?(named) }
+      PartialPlaces.literal(pair.value) if pair.is_a?(Prism::AssocNode)
     end
 
     private
@@ -149,6 +268,9 @@ module Sigfactory
     def decide(template, name, places, calls)
       left = "so sigfactory leaves it untyped"
       return [nil, "Action View counts it itself, #{left}"] if name.match?(COUNTED)
+      return [nil, "#{@hidden}, #{left}"] if @hidden
+      return [nil, "a library renders the partial with objects of its own, #{left}"] if template.path.match?(LIBRARIES)
+      return [nil, "a record may have a partial of another name than its class's, #{left}"] if !@by_class && name == PartialPlaces.name(template.path)
 
       # A library that is given a record alone, as `turbo_stream.replace(order)`,
       # renders the partial that the class of the record names.
@@ -180,7 +302,7 @@ module Sigfactory
     # @rbs name: String
     #: (String) -> Array[String]
     def named_by(name)
-      @models.select { |model| model.split("::").last.to_s.gsub(/([a-z\d])([A-Z])|([A-Z])(?=[A-Z][a-z])/) { "#{$1 || $3}_#{$2}" }.downcase == name }.map { "::#{_1}" }.sort
+      @models.select { |model| model.split("::").last.to_s.gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").downcase == name }.map { "::#{_1}" }.sort
     end
 
     # The types that the render at the place passes for the name, none where
@@ -203,12 +325,13 @@ module Sigfactory
       each = element(call, given, options, form, own)
       return [[], "#{at} names the local of each record by a value"] if each.nil?
 
+      bang = call.name == :partial!
       if each.first == name
         found = typed(place.path, call, each.last, calls)
         types = found.map { |type| element_type(type, each.last) }
-      elsif options.key?("locals") && (form != "value" || call.name == :partial!)
+      elsif options.key?("locals") && (form != "value" || bang)
         return [[], "#{at} passes its locals in a hash"]
-      elsif options.key?(name) && form == "value"
+      elsif options.key?(name) && (form == "value" || bang)
         types = typed(place.path, call, name, calls)
       else
         return [[], nil]
@@ -217,7 +340,7 @@ module Sigfactory
 
       # Action View finds the partial by the name of the record's own class, so
       # the record it passes here is of a class of that name (named_by).
-      return [[], nil] if @by_class && each.first == name && PartialPlaces.literal(given).nil? && name == own
+      return [[], nil] if each.first == name && PartialPlaces.literal(given).nil? && name == own && named_by(name).any?
 
       arms = types.flat_map { Results.arms(_1.to_s) }.uniq
       odd = arms.find { !_1.match?(PLAIN) }
@@ -239,8 +362,9 @@ module Sigfactory
     def element(call, given, options, form, own)
       literal = PartialPlaces.literal(given)
       key = if literal.nil? then form == "value" ? :first : "partial"
-            elsif form == "value" && !call.name.end_with?("!") then nil
+            elsif form == "value" && call.name != :partial! then nil
             elsif options.key?("collection") then "collection"
+            elsif form == "value" then nil
             elsif options.key?("object") then "object"
             end
       return ["", ""] unless key

@@ -81,6 +81,55 @@ class PartialLocalsTest < Minitest::Test
     end
   end
 
+  # Each of these passes an order by its name on line 1, and something else in
+  # a way that no render of the partial shows.
+  def test_what_adds_a_local_unseen_leaves_every_local_untyped
+    good = "render \"orders/order\", owner: @order\n"
+    found = [call(1, { "owner" => "::Order" })]
+
+    assert_equal({ "owner" => "::Order" }, decide(good, found, undeclared: ["owner"]))
+    ["with_options(owner: 1) { |v| v.render(\"orders/order\") }", "with_options(owner: 1) { render(\"orders/order\") }", "with_options(owner: 1, &shown)", "send(:with_options, owner: 1)",
+     "with_options(owner: 1).render(\"orders/order\")", "options = { partial: \"plain\", spacer_template: path, locals: { owner: 1 } }; render(options)",
+     "options = { layout: path, locals: { owner: 1 } }; render(options) { 1 }", "options = { collection: rows, locals: { owner: 1 } }; render(options)", "options = { partial: path, locals: { owner: 1 } }; render(options)",
+     "options = { partial: \"order\", locals: { owner: 1 } }; render(options)", "json.partial! partial: \"orders/order\", owner: 1",
+     "order.broadcast_append_to \"orders\", locals: { owner: 1 }", "order.broadcast_append_to \"orders\", object: 1, as: :owner", "order.broadcast_append_to \"orders\", **all",
+     "all[:locals] = { owner: 1 }", "class_eval \"def render(one, two = {}) = super(one, two.merge(owner: 1))\"", "define_method(:view_renderer) { 1 }", "stream.replace(order, partial: order, locals: { owner: 1 })"].each do |other|
+      refute_equal "::Order", decide(good + other, [*found, call(2, { "owner" => "1" })], undeclared: ["owner"]).fetch("owner"), other
+    end
+  end
+
+  def test_calls_that_add_nothing_keep_the_types
+    good = "render \"orders/order\", owner: @order\n"
+    ["with_options(on: :create) { |v| v.validates(:title) }", "stream.replace \"card\", partial: \"orders/other\", locals: { leaf: 1 }", "render(partial: \"orders/other\", locals: { leaf: 1 })",
+     "order.broadcast_append_to \"orders\", target: \"rows\"", "printer.render(text)", "json.partial! \"orders/other\", leaf: 1"].each do |other|
+      assert_equal "::Order", decide(good + other, [call(1, { "owner" => "::Order" })], undeclared: ["owner"]).fetch("owner"), other
+    end
+  end
+
+  def test_a_parameter_of_the_name_in_the_partial_keeps_it_untyped
+    page = "render \"orders/order\", owner: @order"
+    ["|owner|", "|owner: 1|", "|owner:|", "|*owner|", "|**owner|", "|&owner|", "|(a, owner)|", "|(a, *owner)|", "|a; owner|"].each do |taken|
+      assert_empty decide(page, [call(1, { "owner" => "::Order" })], card: "owner.total\neach { #{taken} owner.total }", undeclared: ["owner"]), taken
+    end
+    assert_empty decide(page, [call(1, { "owner" => "::Order" })], card: "owner.total\ncase a\nin { owner: } then owner\nend", undeclared: ["owner"])
+  end
+
+  def test_the_name_of_a_partial_follows_rails_underscore
+    locals = Sigfactory::PartialLocals.new({}, Set["PlanBOrder", "Shop::HTMLPage", "Order2Go"])
+
+    assert_equal [["::PlanBOrder"], ["::Shop::HTMLPage"], ["::Order2Go"]], %w[plan_b_order html_page order2_go].map { locals.send(:named_by, _1) }
+  end
+
+  def test_a_record_shown_by_another_partial_leaves_the_partials_own_name_untyped
+    page = "render \"orders/order\", order: @order"
+    found = [call(1, { "order" => "::Order" })]
+
+    assert_equal({ "order" => "::Order" }, decide(page, found, away: { "config/initializers/inflections.rb" => "# inflect.acronym \"HTML\"\n" }))
+    ["inflect.acronym \"HTML\"", "class Order\n  include ActionText::Attachable\nend", "class Bill\n  def model_name = Order.model_name\nend"].each do |text|
+      assert_nil decide(page, found, away: { "app/models/other.rb" => text }).fetch("order")[/\A::Order/], text
+    end
+  end
+
   def test_two_renders_on_one_line_each_count
     page = "render(\"orders/order\", owner: @order); render(\"orders/other\", owner: @customer)"
 
@@ -116,14 +165,14 @@ class PartialLocalsTest < Minitest::Test
 
     assert_equal({ "order" => "::Order" }, decide(page, found))
     ["def to_partial_path = PATH", "def self.model_name = Order.model_name"].each do |path|
-      assert_equal({ "order" => "::Customer | ::Order" }, decide(page, found, away: { "lib/paths.rb" => path }), path)
+      assert_match(/another name than its class's/, decide(page, found, away: { "lib/paths.rb" => path }).fetch("order"), path)
     end
   end
 
   def test_a_hash_of_options_that_names_a_partial_by_a_value_leaves_it_untyped
     card = "orders/order"
     given = { "owner" => "::Order" }
-    ["options = { partial: path, locals: { owner: 1 } }", "options[:partial] = path", "options.store(\"partial\", path)"].each do |line|
+    ["options = { partial: path }", "options[:partial] = path", "options.store(\"partial\", path)"].each do |line|
       page = "render \"#{card}\", owner: @order\n#{line}; render(options)"
 
       assert_equal({ "owner" => "a hash of options in the app's code names a partial by a value" }, decide(page, [call(1, given), call(2)], undeclared: ["owner"]), line)

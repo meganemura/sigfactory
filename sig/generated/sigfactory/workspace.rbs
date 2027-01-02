@@ -2011,6 +2011,21 @@ module Sigfactory
     # : (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
     def raising: (Facts, Declarations, Hash[String, String], Hash[String, String], Project | ScarpProject) -> ^(String) -> bool
 
+    # The place of a definition that may put another body in the place of one
+    # that a render runs on its way to a partial (PartialLocals). A class that
+    # the booted app holds and that has nothing of Rails above it renders in its own way. A name
+    # that no definition spells is asked of the words of the texts there.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Facts) -> String?
+    def replaced_renders: (Array[Redefined::Definition], Facts) -> String?
+
+    # Whether nothing above the class is known to render, or is unknown.
+    # @rbs owner: String
+    # @rbs above: Hash[String, Array[String]]
+    # : (String, Hash[String, Array[String]]) -> bool
+    def own_way?: (String, Hash[String, Array[String]]) -> bool
+
     # What says which calls raise on nil for a rename tool, where the modules
     # that code mixes in later are counted as the signatures count them.
     # @rbs facts: Facts
