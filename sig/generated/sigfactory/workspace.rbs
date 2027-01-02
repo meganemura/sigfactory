@@ -448,6 +448,11 @@ module Sigfactory
     # : (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
     def read_text: (Array[String]?, Array[Facts::Reference]?, Array[String], Array[String]) -> Facts
 
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Facts
+    def library_facts: (Facts, Hash[String, String]) -> Facts
+
     # The facts, read again from the app when they are missing, when a
     # file they depend on changed, or when the claims of the app's own
     # signature files name something the facts do not answer. When only a
@@ -2115,6 +2120,9 @@ module Sigfactory
     # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
     def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
+
+    # : () -> Hash[String, String]
+    def all_code_texts: () -> Hash[String, String]
 
     # The classes and modules of the app that no text hands to a library
     # (UnsharedObjects), by name and whether the methods are the class's own.

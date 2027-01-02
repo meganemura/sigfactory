@@ -1,0 +1,156 @@
+# Generated from lib/sigfactory/names/rescued_blocks.rb with RBS::Inline
+
+module Sigfactory
+  # Detects library methods that return the value of their block and return
+  # nil only when rescuing a specific exception class (for example `Row.together`
+  # rescuing `Undo`). Also verifies whether an app neither raises/references
+  # that exception nor exits a call's block early with `next`/`break`, passes
+  # a block variable, or redefines the method or its forwarding helper.
+  module RescuedBlocks
+    MUTATORS: Set[String]
+
+    ERROR_BYPASS: Set[String]
+
+    CALL_BYPASS: Set[String]
+
+    class BodyCall < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader call_name(): String
+
+      attr_reader call_line(): Integer
+
+      attr_reader owner(): String
+
+      attr_reader singleton(): bool
+
+      def self.new: (String path, Integer line, String name, String call_name, Integer call_line, String owner, bool singleton) -> instance
+                  | (path: String, line: Integer, name: String, call_name: String, call_line: Integer, owner: String, singleton: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :name, :call_name, :call_line, :owner, :singleton ]
+
+      def members: () -> [ :path, :line, :name, :call_name, :call_line, :owner, :singleton ]
+    end
+
+    # @rbs texts: Hash[String, String] -- library source texts by path
+    # : (Hash[String, String]) -> Array[Facts::LibraryBlock]
+    def self.blocks: (Hash[String, String]) -> Array[Facts::LibraryBlock]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs blocks: Array[Facts::LibraryBlock]
+    # : (Hash[String, String], Array[Facts::LibraryBlock]) -> Array[Facts::LibraryBlock]
+    def self.safe_blocks: (Hash[String, String], Array[Facts::LibraryBlock]) -> Array[Facts::LibraryBlock]
+
+    # Whether no app text names, raises, or dynamically resolves `error`.
+    # @rbs texts: Hash[String, String]
+    # @rbs error: String
+    # : (Hash[String, String], String) -> bool
+    def self.safe_error?: (Hash[String, String], String) -> bool
+
+    # Whether every call to `method_name` passes a literal block with no
+    # `next`/`break` exiting that block and no forwarding `...` or `&blk`.
+    # @rbs texts: Hash[String, String]
+    # @rbs method_name: String
+    # : (Hash[String, String], String) -> bool
+    def self.safe_calls?: (Hash[String, String], String) -> bool
+
+    # @rbs texts: Hash[String, String]
+    # @rbs method_name: String
+    # : (Hash[String, String], String) -> bool
+    def self.no_app_redef?: (Hash[String, String], String) -> bool
+
+    # Defs whose body is a single implicit-self call to one of `blocks` with a
+    # literal block and no arguments. Calls sharing a line are skipped.
+    # @rbs texts: Hash[String, String]
+    # @rbs blocks: Array[Facts::LibraryBlock]
+    # : (Hash[String, String], Array[Facts::LibraryBlock]) -> Array[BodyCall]
+    def self.body_calls: (Hash[String, String], Array[Facts::LibraryBlock]) -> Array[BodyCall]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs in_singleton: bool
+    # @rbs path: String
+    # @rbs by_name: Hash[String, Array[Facts::LibraryBlock]]
+    # @rbs found: Array[BodyCall]
+    # : (Prism::Node, Array[String], bool, String, Hash[String, Array[Facts::LibraryBlock]], Array[BodyCall]) -> void
+    def self.walk_body_calls: (Prism::Node, Array[String], bool, String, Hash[String, Array[Facts::LibraryBlock]], Array[BodyCall]) -> void
+
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.unsafe_library?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs in_singleton: bool
+    # @rbs direct: bool
+    # @rbs seen_defs: Hash[[String, String, bool], Integer]
+    # @rbs found: Array[[Facts::LibraryBlock, Set[Integer]]]
+    # @rbs blocked: Set[[String, String, bool]]
+    # : (Prism::Node, Array[String], bool, bool, Hash[[String, String, bool], Integer], Array[[Facts::LibraryBlock, Set[Integer]]], Set[[String, String, bool]]) -> void
+    def self.collect_blocks: (Prism::Node, Array[String], bool, bool, Hash[[ String, String, bool ], Integer], Array[[ Facts::LibraryBlock, Set[Integer] ]], Set[[ String, String, bool ]]) -> void
+
+    # @rbs owner: String
+    # @rbs singleton: bool
+    # @rbs defs: Array[Prism::DefNode]
+    # @rbs seen_defs: Hash[[String, String, bool], Integer]
+    # @rbs found: Array[[Facts::LibraryBlock, Set[Integer]]]
+    # @rbs blocked: Set[[String, String, bool]]
+    # : (String, bool, Array[Prism::DefNode], Hash[[String, String, bool], Integer], Array[[Facts::LibraryBlock, Set[Integer]]], Set[[String, String, bool]]) -> void
+    def self.scan_def_group: (String, bool, Array[Prism::DefNode], Hash[[ String, String, bool ], Integer], Array[[ Facts::LibraryBlock, Set[Integer] ]], Set[[ String, String, bool ]]) -> void
+
+    # @rbs defn: Prism::DefNode
+    # : (Prism::DefNode) -> [String, Prism::Node]?
+    def self.direct_rescued_yield: (Prism::DefNode) -> [ String, Prism::Node ]?
+
+    # @rbs defn: Prism::DefNode
+    # @rbs by_name: Hash[String, Array[Prism::DefNode]]
+    # : (Prism::DefNode, Hash[String, Array[Prism::DefNode]]) -> [String, String, Prism::Node]?
+    def self.forwarded_rescued_call: (Prism::DefNode, Hash[String, Array[Prism::DefNode]]) -> [ String, String, Prism::Node ]?
+
+    # @rbs helper: Prism::DefNode
+    # : (Prism::DefNode) -> [String, Prism::Node]?
+    def self.helper_rescued_error: (Prism::DefNode) -> [ String, Prism::Node ]?
+
+    # @rbs rc: Prism::RescueNode?
+    # : (Prism::RescueNode?) -> [String, Prism::Node]?
+    def self.rescue_nil_error: (Prism::RescueNode?) -> [ String, Prism::Node ]?
+
+    # @rbs node: Prism::Node?
+    # @rbs work_var: String
+    # : (Prism::Node?, String) -> bool
+    def self.work_call?: (Prism::Node?, String) -> bool
+
+    # Requires that `error` never appears in the library outside its own class
+    # definition or the single accepted rescue clause.
+    # @rbs roots: Array[Prism::Node]
+    # @rbs error: String
+    # @rbs allowed_ids: Set[Integer]
+    # : (Array[Prism::Node], String, Set[Integer]) -> bool
+    def self.error_isolated_in_library?: (Array[Prism::Node], String, Set[Integer]) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.class_new_error?: (Prism::Node) -> bool
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.early_exit?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.normalized_const: (Prism::Node?) -> String?
+
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def self.local_var?: (Prism::Node?, String) -> bool
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.single_stmt: (Prism::Node?) -> Prism::Node?
+  end
+end
