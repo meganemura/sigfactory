@@ -207,6 +207,10 @@ module Sigfactory
     # class, its own object marked as SINGLETON, and the name as a pattern.
     LATE: String
 
+    # The methods whose result is the result of `update!` on a record, as
+    # Reflect::SAVING names them.
+    SAVING: Array[String]
+
     # The type of a method that such code may give another body.
     LATE_CALL: String
 

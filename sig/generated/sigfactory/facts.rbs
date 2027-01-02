@@ -472,7 +472,9 @@ module Sigfactory
       def initialize: (name: String, macro: String, model: String?, foreign_key: String | Array[String], optional: bool, scoped: bool, defaulted: bool, held: bool, collection: bool, inverse_of: bool, polymorphic: bool, disable_joins: bool, ids: String?, extensions: Array[String], extended: bool, ?keyed: bool) -> void
     end
 
-    # plural is the class method that returns the mapping.
+    # plural is the class method that returns the mapping. shared says that
+    # the enum's methods run the bodies that Active Record shares between
+    # models, whose types stand only on what those bodies call.
     class Enum < Data
       attr_reader attribute(): String
 
@@ -488,12 +490,22 @@ module Sigfactory
 
       attr_reader instance_methods(): bool
 
-      def self.new: (String attribute, String plural, Array[String] values, String? prefix, String? suffix, bool scopes, bool instance_methods) -> instance
-                  | (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool) -> instance
+      attr_reader shared(): bool
 
-      def self.members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods ]
+      def self.new: (String attribute, String plural, Array[String] values, String? prefix, String? suffix, bool scopes, bool instance_methods, bool shared) -> instance
+                  | (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, shared: bool) -> instance
 
-      def members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods ]
+      def self.members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods, :shared ]
+
+      def members: () -> [ :attribute, :plural, :values, :prefix, :suffix, :scopes, :instance_methods, :shared ]
+    end
+
+    class Enum
+      def self.new: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?shared: bool) -> instance
+                  | ...
+
+      # : (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?shared: bool) -> void
+      def initialize: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?shared: bool) -> void
     end
 
     # A model class of the app's whose table does not exist in the database

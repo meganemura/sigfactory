@@ -29,19 +29,42 @@ class ReflectTest < Minitest::Test
       shared = Module.new
       shared.module_eval(<<~RUBY, file, 1)
         def __temp__3747164757370003? = true
-        def __temp__3747164757370003! = true
+        def __temp__3747164757370003!; true; end
         alias_method :paid?, :__temp__3747164757370003?
-        alias_method :paid!, :__temp__3747164757370003?
+        alias_method :paid!, :__temp__3747164757370003!
+        def update!(attributes) = true
+        def save!; true; end
+        def with_connection = true
       RUBY
-      model = Class.new do
-        include shared
-        undef_method :method_missing
+      build = lambda do |below = []|
+        model = Class.new do
+          include shared
+          undef_method :method_missing
+        end
+        model.extend(shared)
+        model.define_singleton_method(:abstract_class?) { true }
+        model.define_singleton_method(:reflect_on_all_associations) { [] }
+        model.define_singleton_method(:defined_enums) { { "status" => { "paid" => 0 } } }
+        model.define_singleton_method(:descendants) { below }
+        model
       end
-      model.define_singleton_method(:abstract_class?) { true }
-      model.define_singleton_method(:reflect_on_all_associations) { [] }
-      model.define_singleton_method(:defined_enums) { { "status" => { "paid" => 0 } } }
-      assert_equal({ "paid!" => "a module with no name" },
-                   reflect.replaced(model, [], [{ attribute: "status", values: ["paid"], instance_methods: true }]))
+      enum = { attribute: "status", values: ["paid"], instance_methods: true, shared: true }
+      assert_equal({}, reflect.replaced(build.call, [], [enum]))
+
+      other = build.call
+      other.alias_method(:paid!, :paid?)
+      assert_equal({ "paid!" => "a module with no name" }, reflect.replaced(other, [], [enum]))
+
+      # A body of Active Record's that nobody read is not taken.
+      refute reflect.shared_enum?(build.call, enum)
+      assert_equal %w[paid! paid?], reflect.replaced(build.call, [], [enum.merge(shared: false)]).keys
+
+      saver = build.call
+      saver.class_eval("def save!; 42; end", __FILE__, __LINE__)
+      assert_equal({ "paid!" => "a module with no name#save!" }, reflect.replaced(build.call([saver]), [], [enum]))
+      reader = build.call
+      reader.class_eval("def attribute_for_database(name) = 42", __FILE__, __LINE__)
+      assert_equal "a module with no name#attribute_for_database", reflect.replaced(build.call([reader]), [], [enum])["paid?"]
     ensure
       Sigfactory::Reflect.instance_variable_set(:@record_folders, before)
     end

@@ -321,7 +321,9 @@ module Sigfactory
       def initialize(name:, macro:, model:, foreign_key:, optional:, scoped:, defaulted:, held:, collection:, inverse_of:, polymorphic:, disable_joins:, ids:, extensions:, extended:, keyed: false) = super
     end
 
-    # plural is the class method that returns the mapping.
+    # plural is the class method that returns the mapping. shared says that
+    # the enum's methods run the bodies that Active Record shares between
+    # models, whose types stand only on what those bodies call.
     Enum = Data.define(
       :attribute, #: String
       :plural, #: String
@@ -329,8 +331,18 @@ module Sigfactory
       :prefix, #: String?
       :suffix, #: String?
       :scopes, #: bool
-      :instance_methods #: bool
+      :instance_methods, #: bool
+      :shared #: bool
     )
+
+    class Enum
+      # @rbs!
+      #   def self.new: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?shared: bool) -> instance
+      #               | ...
+
+      #: (attribute: String, plural: String, values: Array[String], prefix: String?, suffix: String?, scopes: bool, instance_methods: bool, ?shared: bool) -> void
+      def initialize(attribute:, plural:, values:, prefix:, suffix:, scopes:, instance_methods:, shared: false) = super
+    end
 
     # A model class of the app's whose table does not exist in the database
     # Reflect read, so it has no columns to read.
@@ -1934,7 +1946,8 @@ end
           prefix: optional("prefix", String),
           suffix: optional("suffix", String),
           scopes: boolean("scopes"),
-          instance_methods: boolean("instance_methods")
+          instance_methods: boolean("instance_methods"),
+          shared: as(Hash).key?("shared") && boolean("shared")
         )
       end
 

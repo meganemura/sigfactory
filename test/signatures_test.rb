@@ -651,6 +651,21 @@ class SignaturesTest < Minitest::Test
     refute_match(/^  def (torn|tap):/, unsaved)
   end
 
+  def test_shared_enum_methods_stand_on_what_their_bodies_call
+    require "sigfactory/reflect"
+    assert_equal Sigfactory::Reflect::SAVING, Sigfactory::Signatures::SAVING
+    facts = Shop.facts.with(models: Shop.facts.models.map { |model| model.with(enums: model.enums.map { _1.with(shared: true) }) })
+    written = lambda do |answers, late = {}|
+      decisions = Sigfactory::Results::NONE.with(untyped_answers: answers)
+      text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions, written: late).fetch("order.rbs")
+      [text[/^  def paid\?: .*$/].strip, text[/^  def paid!: .*$/].strip]
+    end
+    assert_equal ["def paid?: () -> bool?", "def paid!: () -> true?"], written.call({ "==" => "bool?" })
+    assert_equal "def paid?: () -> untyped", written.call({}).first
+    late = { Sigfactory::Signatures.late_key("Order", "save!") => "lib/late.rake:2" }
+    assert_equal "def paid!: () -> untyped", written.call({}, late).last
+  end
+
   # Rails' predicate ends with `==` on a value that may be any object on a
   # new record, so it has what every value gives there, and no type where
   # that is not known or another method answers the name.
