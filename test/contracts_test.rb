@@ -392,6 +392,7 @@ class ContractsTest < Minitest::Test
       activerecord/record_states: ActiveRecord::Persistence#previously_persisted?
       activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
       activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
+      activestorage/attachments: %{model}#%{accessor}
       activestorage/filenames: ActiveStorage::Blob#filename
       activesupport/durations: ActiveSupport::Duration#%
       activesupport/durations: ActiveSupport::Duration#*
