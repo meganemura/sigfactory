@@ -131,6 +131,26 @@ class ContractTypesTest < Minitest::Test
     end
   end
 
+  def test_a_def_for_the_instances_of_a_test_class_leaves_a_class_method_typed
+    instance = MEMBER.with(closed: true)
+    singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
+    keys = [[instance, "controller_path"], [singleton, "lookup"]].map { |member, name| Sigfactory::Signatures.call_key(member, name) }
+    Dir.mktmpdir do |root|
+      workspace = Sigfactory::Workspace.new(root, contracts: [PATHS.with(typed: [instance, singleton])])
+      File.write(File.join(root, "app.rb"), "")
+      FileUtils.mkdir_p(File.join(root, "test"))
+      given = facts
+      check = lambda do |text|
+        File.write(File.join(root, "test/card_test.rb"), text)
+        workspace.send(:written_variables, ["app.rb"], given).slice(*keys)
+      end
+      assert_equal({ keys.first => "test/card_test.rb:2" }, check.("class CardTest < ActiveSupport::TestCase\n  def controller_path = 1\n  def lookup = 2\nend\n"))
+      assert_equal({ keys.last => "test/card_test.rb:2" }, check.("class CardTest < ActiveSupport::TestCase\n  def self.lookup = 2\nend\n"))
+      assert_equal({ keys.last => "test/card_test.rb:2" }, check.("module CardTest\n  def lookup = 2\nend\n"))
+      assert_equal({ keys.last => "test/card_test.rb:2" }, check.("class CardTest < Other\n  def lookup = 2\nend\n"))
+    end
+  end
+
   def test_a_contract_that_stands_types_its_method_and_nothing_else
     bare = written(Shop.facts, [])
     typed = written(facts)
