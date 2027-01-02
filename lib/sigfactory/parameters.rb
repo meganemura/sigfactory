@@ -1333,7 +1333,7 @@ module Sigfactory
         end
         lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
         given.each do |name, type|
-          type = without_nil(type) if type && held.include?(type) && !lists.include?(name) && (stops = method.stops) && stops.from?(call.path) && stops.stops?(method.owner, method.name, name)
+          type = without_nil(type) if type && held.include?(type) && !lists.include?(name) && (stops = method.stops) && (stops.from?(call.path) || stops.tested?(call.path, call.line, method.name)) && stops.stops?(method.owner, method.name, name)
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
           elsif lists.include?(name) && type.match?(CHANGEABLE)

@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "closed_world"
+require_relative "conditions"
 require_relative "outline"
 require_relative "redefined"
 require_relative "trees"
@@ -31,8 +32,11 @@ module Sigfactory
   # - behind a statement that surely makes a call that raises.
   #
   # The caller's own file then gets a refusal where the checker reads a nil
-  # that a test in front of the call rules out, so only a caller that no check
-  # reports on is asked about (from).
+  # that a guard somewhere else rules out, so only a caller that no check
+  # reports on is asked about (from), and one whose own text tests the
+  # variable in front of the call (tested?), as `@user && skip?(@user)` does:
+  # a check reads that test. The test is no reason for the type, since other
+  # code may write the variable behind it. The body is.
   #
   # Any other read may see the nil: a test of it, a variable that keeps it, a
   # method of a library. Code that reads the parameter through a Binding is
@@ -52,6 +56,7 @@ module Sigfactory
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @defs: Hash[String, Hash[Integer, Prism::DefNode]]
     # @rbs @found: Hash[[String, String, String], bool]
+    # @rbs @passing: Hash[String, Array[Passing]]
 
     # The classes whose methods Redefined gives a module made in place.
     ROOTS = %w[Object BasicObject].freeze #: Array[String]
@@ -85,12 +90,25 @@ module Sigfactory
       named.each { |each| (each.names || []).each { |name| (@named[name.to_s] ||= []) << each } }
       @defs = {} #: Hash[String, Hash[Integer, Prism::DefNode]]
       @found = {} #: Hash[[String, String, String], bool]
+      @passing = {} #: Hash[String, Array[Passing]]
     end
 
     # Whether a nil that a call in the file passes may be left out.
     # @rbs path: String
     #: (String) -> bool
     def from?(path) = @from.include?(path)
+
+    # Whether the text tests each instance variable that a call of the name on
+    # the line hands on, in front of the call and in the same def.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    #: (String, Integer, String) -> bool
+    def tested?(path, line, name)
+      word = name.delete_prefix("self.")
+      calls = variable_calls(path).select { |each| each.name == word && each.lines.cover?(line) }
+      calls.any? && calls.all?(&:tested)
+    end
 
     # Whether no code sees a nil that a call passes for the parameter. A
     # class method is named `self.name`, as Parameters names it.
@@ -104,6 +122,52 @@ module Sigfactory
     end
 
     private
+
+    # A call that hands on instance variables.
+    Passing = Data.define(
+      :name, #: String
+      :lines, #: Range[Integer]
+      :tested #: bool -- whether a test in front of it rules out the nil of each
+    )
+
+    # @rbs path: String
+    #: (String) -> Array[Passing]
+    def variable_calls(path)
+      @passing[path] ||= begin
+        found = [] #: Array[Passing]
+        text = @texts.fetch(path, nil)
+        waiting = text ? [[Trees.of(text).value, []]] : [] #: Array[[Prism::Node, Array[Prism::Node]]]
+        while (node, around = waiting.pop)
+          inside = node.is_a?(Prism::DefNode) ? [node] : around + [node] #: Array[Prism::Node]
+          if node.is_a?(Prism::CallNode) && (read = variables_in(node)).any?
+            held = Conditions.holding(inside).reject(&:outside).filter_map { held_variable(_1) }
+            found << Passing.new(name: node.name.to_s, lines: node.location.start_line..node.location.end_line, tested: (read - held).empty?)
+          end
+          node.compact_child_nodes.each { waiting << [_1, inside] }
+        end
+        found
+      end
+    end
+
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Symbol]
+    def variables_in(call)
+      given = (call.arguments&.arguments || []).flat_map { |one| one.is_a?(Prism::KeywordHashNode) ? one.elements.grep(Prism::AssocNode).map(&:value) : [one] }
+      given.filter_map { _1.name if _1.is_a?(Prism::InstanceVariableReadNode) }
+    end
+
+    # The variable that the test shows to hold a value: `@user` where it is
+    # true, and `@user.nil?` where it is not.
+    # @rbs held: Conditions::Held
+    #: (Conditions::Held) -> Symbol?
+    def held_variable(held)
+      test = held.test
+      if held.truth
+        test.name if test.is_a?(Prism::InstanceVariableReadNode)
+      elsif test.is_a?(Prism::CallNode) && test.name == :nil? && test.receiver.is_a?(Prism::InstanceVariableReadNode)
+        test.receiver.name
+      end
+    end
 
     # Asks each place that the value may come to, once. Two methods that
     # hand the value to each other show it to nobody else.
