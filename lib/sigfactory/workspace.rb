@@ -97,6 +97,7 @@ require_relative "default_values"
 require_relative "names/handed_classes"
 require_relative "self_arguments"
 require_relative "same_named"
+require_relative "names/keyword_splat_rows"
 require_relative "names/settled_sends"
 require_relative "names/table_sends"
 require_relative "doubts/local_notes"
@@ -6250,6 +6251,7 @@ module Sigfactory
       texts = others.merge(templates, uncompiled, uncompiled_code(uncompiled), checked.to_h { [_1, code_text(_1)] })
       written = {} #: Hash[String, String]
       written = WrittenOut.of(texts, facts.library_calls, placed) unless plain?
+      written = written.merge(KeywordSplatRows.of(texts.merge(written)))
       # A template stands here as its Ruby, which is not the text of its file.
       written = written.merge(TableSends.of(texts.merge(written)).slice(*checked, *others.keys))
       return yield if written.empty?

@@ -1,0 +1,150 @@
+# Generated from lib/sigfactory/names/keyword_splat_rows.rb with RBS::Inline
+
+module Sigfactory
+  # Expands `each` over a literal array of literal hashes whose parameter is
+  # passed only through `**param` into explicit keyword calls, one per hash,
+  # keeping each line and the returned array value (including element identity).
+  #
+  #   [{ name: "tea" }, { name: "cup", tags: ["gift"] }].each { |row| Order.new(**row) }
+  #
+  # becomes, on the same line,
+  #
+  #   [(__sf_kw_0_0_0 = "tea"; __sf_kw_0_0 = { name: __sf_kw_0_0_0 }; Order.new(name: __sf_kw_0_0_0); __sf_kw_0_0), (__sf_kw_0_1_0 = "cup"; __sf_kw_0_1_1 = ["gift"]; __sf_kw_0_1 = { name: __sf_kw_0_1_0, tags: __sf_kw_0_1_1 }; Order.new(name: __sf_kw_0_1_0, tags: __sf_kw_0_1_1); __sf_kw_0_1)]
+  #
+  # It leaves the loop alone whenever the receiver is not a non-empty literal
+  # array of literal hashes with unique identifier symbol keys and pure static
+  # values, the block parameter is used or written anywhere outside a sole
+  # `**param` argument of a call, the block contains frames or control-flow
+  # jumps, the loop spans multiple lines, or `each` / `to_hash` may be
+  # redefined.
+  #
+  # It is pure: texts in, texts out. It knows Prism and nothing of the checker,
+  # files, or Rails.
+  module KeywordSplatRows
+    # A text that may hold a double-splat call inside an `each`.
+    MAY: Regexp
+
+    # Owners whose `each` may answer on an Array literal.
+    ARRAY_OWNERS: Set[String]
+
+    # Owners whose `to_hash` may answer when splatting a Hash.
+    HASH_OWNERS: Set[String]
+
+    # Identifier-shaped symbol keys safe to print as `key: value` (`?`/`!` are syntax errors in Ruby).
+    KEY_NAME: Regexp
+
+    # Nodes that cannot be moved into sequential expressions or duplicated safely.
+    BLOCKED: Array[Class]
+
+    # Words whose presence lets code observe synthetic locals, frames, or `:each` calls.
+    OBSERVED: Regexp
+
+    # Prefix for synthetic locals introduced by expansion.
+    PREFIX: String
+
+    # One `**param` occurrence that can be rewritten per hash element.
+    class SplatSite < Data
+      attr_reader splat(): Prism::AssocSplatNode
+
+      attr_reader replace_start(): Integer
+
+      attr_reader replace_end(): Integer
+
+      def self.new: (Prism::AssocSplatNode splat, Integer replace_start, Integer replace_end) -> instance
+                  | (splat: Prism::AssocSplatNode, replace_start: Integer, replace_end: Integer) -> instance
+
+      def self.members: () -> [ :splat, :replace_start, :replace_end ]
+
+      def members: () -> [ :splat, :replace_start, :replace_end ]
+    end
+
+    # The texts that change, by path.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.of: (Hash[String, String]) -> Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String
+    def self.fresh_prefix: (Hash[String, String]) -> String
+
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs all_modules: Set[String]
+    # : (Array[Redefined::Definition], Set[String]) -> bool
+    def self.replaced?: (Array[Redefined::Definition], Set[String]) -> bool
+
+    # @rbs defn: Redefined::Definition
+    # @rbs target: String
+    # : (Redefined::Definition, String) -> bool
+    def self.matches_name?: (Redefined::Definition, String) -> bool
+
+    # @rbs defn: Redefined::Definition
+    # @rbs base_owners: Set[String]
+    # @rbs all_modules: Set[String]
+    # : (Redefined::Definition, Set[String], Set[String]) -> bool
+    def self.reaches_any?: (Redefined::Definition, Set[String], Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs text: String
+    # @rbs prefix: String
+    # @rbs counter: Array[Integer]
+    # : (Prism::Node, String, String, Array[Integer]) -> Array[WrittenOut::Edit]
+    def self.collect_edits: (Prism::Node, String, String, Array[Integer]) -> Array[WrittenOut::Edit]
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs all_modules: Set[String]
+    # : (Array[[String, Prism::Node]], Set[String]) -> bool
+    def self.visibility_changed?: (Array[[ String, Prism::Node ]], Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs targets: Set[String]
+    # : (Prism::Node, Array[String], Set[String]) -> bool
+    def self.visibility_in?: (Prism::Node, Array[String], Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs text: String
+    # @rbs prefix: String
+    # @rbs counter: Array[Integer]
+    # : (Prism::Node, String, String, Array[Integer]) -> String?
+    def self.expand_call: (Prism::Node, String, String, Array[Integer]) -> String?
+
+    # Extract `[key, value_node]` pairs from a literal hash with unique
+    # identifier symbol keys and pure static literal values.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[String, Prism::Node]]?
+    def self.literal_hash: (Prism::Node) -> Array[[ String, Prism::Node ]]?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.pure_value?: (Prism::Node) -> bool
+
+    # @rbs parameters: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.single_parameter: (Prism::Node?) -> Symbol?
+
+    # Return every `**param` site inside body if `param` is never read, written,
+    # or captured anywhere else and the body contains no blocked construct or
+    # local variable write that would leak out of the block scope.
+    # @rbs body: Prism::Node
+    # @rbs param: Symbol
+    # @rbs text: String
+    # : (Prism::Node, Symbol, String) -> Array[SplatSite]?
+    def self.valid_sites: (Prism::Node, Symbol, String) -> Array[SplatSite]?
+
+    # @rbs node: Prism::Node
+    # @rbs param: Symbol
+    # @rbs level: Integer
+    # @rbs parent: Prism::Node?
+    # @rbs grandparent: Prism::Node?
+    # @rbs great_grandparent: Prism::Node?
+    # @rbs sites: Array[SplatSite]
+    # @rbs allowed_reads: Set[Integer]
+    # @rbs text: String
+    # : (Prism::Node, Symbol, Integer, Prism::Node?, Prism::Node?, Prism::Node?, Array[SplatSite], Set[Integer], String) -> bool
+    def self.scan_body: (Prism::Node, Symbol, Integer, Prism::Node?, Prism::Node?, Prism::Node?, Array[SplatSite], Set[Integer], String) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Set[String]
+    def self.module_names: (Array[[ String, Prism::Node ]]) -> Set[String]
+  end
+end
