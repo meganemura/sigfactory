@@ -7,7 +7,8 @@
 #
 #   check.sh          everything
 #   check.sh --fast   what takes seconds and needs no Lean: the layout, the
-#                     counts, and the shipped contracts against their folders
+#                     counts, and the contracts against what ships and each
+#                     other
 #
 # CI runs --fast on a pull request that touches verification/ or what it
 # reads most (the verified job of ci.yml), and everything once a day.
@@ -159,7 +160,9 @@ step ruby dependencies/method_review.rb check
 if [[ ${1:-} == --fast ]]; then
   # What the gem ships is what the contract folders give.
   step bundle exec ruby contracts/shipped_test.rb
-  finish 'Passed: the layout, the counts, and the shipped contracts'
+  # Two contracts that each pass by themselves can still not stand together.
+  step bundle exec ruby contracts/written_once_test.rb
+  finish 'Passed: the layout, the counts, and the contracts beside each other'
   exit
 fi
 

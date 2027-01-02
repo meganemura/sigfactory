@@ -20,7 +20,7 @@ module Contracts
 
     def self.write(page)
       page.observed(urls: SEEN)
-      page.add("module ::Rack::Request::Helpers\n  def base_url: #{TYPE}\nend\n")
+      page.add("module ::Rack\nend\nclass ::Rack::Request\nend\nmodule ::Rack::Request::Helpers\n  def base_url: #{TYPE}\nend\n")
     end
 
     def self.certify(lean, report, signatures)
