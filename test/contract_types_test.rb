@@ -136,13 +136,12 @@ class ContractTypesTest < Minitest::Test
     singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
     keys = [[instance, "controller_path"], [singleton, "lookup"]].map { |member, name| Sigfactory::Signatures.call_key(member, name) }
     Dir.mktmpdir do |root|
-      workspace = Sigfactory::Workspace.new(root, contracts: [PATHS.with(typed: [instance, singleton])])
       File.write(File.join(root, "app.rb"), "")
       FileUtils.mkdir_p(File.join(root, "test"))
       given = facts
       check = lambda do |text|
         File.write(File.join(root, "test/card_test.rb"), text)
-        workspace.send(:written_variables, ["app.rb"], given).slice(*keys)
+        Sigfactory::Workspace.new(root, contracts: [PATHS.with(typed: [instance, singleton])]).send(:written_variables, ["app.rb"], given).slice(*keys)
       end
       assert_equal({ keys.first => "test/card_test.rb:2" }, check.("class CardTest < ActiveSupport::TestCase\n  def controller_path = 1\n  def lookup = 2\nend\n"))
       assert_equal({ keys.last => "test/card_test.rb:2" }, check.("class CardTest < ActiveSupport::TestCase\n  def self.lookup = 2\nend\n"))
