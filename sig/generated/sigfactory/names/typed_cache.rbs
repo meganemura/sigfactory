@@ -1,0 +1,214 @@
+# Generated from lib/sigfactory/names/typed_cache.rb with RBS::Inline
+
+module Sigfactory
+  # Rewrites literal-key `fetch` calls on a private, unshared instance of a
+  # closed `Hash`-backed memoizing cache (`@values[key] ||= yield`) into
+  # per-key memoized instance variables on the owning class.
+  #
+  #   class Shop
+  #     def initialize = @cache = Cache.new
+  #     def size = @cache.fetch("size") { 3 }
+  #     def motto = @cache.fetch("motto") { "fresh tea" }
+  #   end
+  #
+  # becomes, on the same lines,
+  #
+  #   class Shop
+  #     def initialize = @cache = Cache.new
+  #     def size = (@__sf_c0_0 ||= (3))
+  #     def motto = (@__sf_c0_1 ||= ("fresh tea"))
+  #   end
+  #
+  # Two calls using the same literal key map to the same synthetic ivar, so
+  # their value types join (`::Integer | ::String`) rather than trusting a
+  # bogus generic signature. Any non-literal key, escaping cache ivar, block
+  # local write, control-flow jump, extra cache method, or redefinition of
+  # `[]`, `[]=`, or the cache class leaves the owner untouched.
+  #
+  # It never hardcodes class, method, or ivar names. It is pure: texts in,
+  # texts out, with every line kept. It knows Prism and nothing of the checker,
+  # files, or Rails.
+  module TypedCache
+    # Methods whose redefinition anywhere breaks the cache's Hash lookup, assignment, or allocation.
+    GUARDED: Set[String]
+
+    # Owners whose redefinition may affect Hash, String, Symbol, or Object.
+    BASE_OWNERS: Set[String]
+
+    # Calls that may observe synthetic ivars, mutate the cache, or alter behavior dynamically.
+    FORBIDDEN_CALLS: Set[Symbol]
+
+    # Nodes whose meaning changes or that cannot safely move out of a block.
+    BLOCKED: Array[Class]
+
+    # Prefix for synthetic per-key memoized instance variables.
+    PREFIX: String
+
+    # A closed cache class matching `initialize: @ivar = {}` and `fetch(k): @ivar[k] ||= yield`.
+    class CacheClass < Data
+      attr_reader owner(): String
+
+      attr_reader fetch(): String
+
+      attr_reader ivar(): Symbol
+
+      def self.new: (String owner, String fetch, Symbol ivar) -> instance
+                  | (owner: String, fetch: String, ivar: Symbol) -> instance
+
+      def self.members: () -> [ :owner, :fetch, :ivar ]
+
+      def members: () -> [ :owner, :fetch, :ivar ]
+    end
+
+    # One safe `fetch` call site on an owning class's private cache ivar.
+    class CallSite < Data
+      attr_reader path(): String
+
+      attr_reader key(): [ String, String, String ]
+
+      attr_reader call(): Prism::CallNode
+
+      attr_reader body(): Prism::Node
+
+      def self.new: (String path, [ String, String, String ] key, Prism::CallNode call, Prism::Node body) -> instance
+                  | (path: String, key: [ String, String, String ], call: Prism::CallNode, body: Prism::Node) -> instance
+
+      def self.members: () -> [ :path, :key, :call, :body ]
+
+      def members: () -> [ :path, :key, :call, :body ]
+    end
+
+    # The texts that change, by path.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.of: (Hash[String, String]) -> Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String
+    def self.fresh_prefix: (Hash[String, String]) -> String
+
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]], Hash[String, String]) -> bool
+    def self.unsafe_program?: (Array[[ String, Prism::Node ]], Hash[String, String]) -> bool
+
+    # Reject any constant write touching a base class or aliasing one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.constant_write?: (Prism::Node) -> bool
+
+    # Reject constant aliases pointing at any cache class.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs cache_names: Set[String]
+    # : (Array[[String, Prism::Node]], Set[String]) -> bool
+    def self.dynamic_subclass_or_alias?: (Array[[ String, Prism::Node ]], Set[String]) -> bool
+
+    # Reject any constant write targeting or reading `name` (aliasing or shadowing).
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs name: String
+    # : (Array[[String, Prism::Node]], String) -> bool
+    def self.constant_aliased?: (Array[[ String, Prism::Node ]], String) -> bool
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[CacheClass]
+    def self.caches_in: (Prism::Node) -> Array[CacheClass]
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.empty_hash_init: (Prism::Node?) -> Symbol?
+
+    # Matches `def fetch(key) = @ivar[key] ||= yield`.
+    # @rbs node: Prism::DefNode
+    # @rbs ivar: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def self.memo_fetch_def?: (Prism::DefNode, Symbol) -> bool
+
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.single_statement: (Prism::Node?) -> Prism::Node?
+
+    # @rbs cache: CacheClass
+    # @rbs all_classes: Hash[String, Integer]
+    # @rbs nested_classes: Set[String]
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (CacheClass, Hash[String, Integer], Set[String], Array[[String, Prism::Node]], Array[Redefined::Definition]) -> bool
+    def self.unique_cache?: (CacheClass, Hash[String, Integer], Set[String], Array[[ String, Prism::Node ]], Array[Redefined::Definition]) -> bool
+
+    # @rbs name: String
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (String, Array[[String, Prism::Node]]) -> bool
+    def self.subclassed_or_mixed?: (String, Array[[ String, Prism::Node ]]) -> bool
+
+    # @rbs owner_node: Prism::ClassNode
+    # @rbs owner_name: String
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Prism::ClassNode, String, Array[Redefined::Definition]) -> bool
+    def self.owner_defs_reopened?: (Prism::ClassNode, String, Array[Redefined::Definition]) -> bool
+
+    # @rbs tree: Prism::Node
+    # @rbs &block: (Prism::ClassNode, String) -> void
+    # : (Prism::Node) { (Prism::ClassNode, String) -> void } -> void
+    def self.each_class_owner: (Prism::Node) { (Prism::ClassNode, String) -> void } -> void
+
+    # Collect all `cache_ivar.fetch(literal_key) { body }` sites inside owner
+    # when `cache_ivar` is initialized only to `Cache.new` in `initialize` and
+    # never escapes or receives any other call.
+    # @rbs owner_node: Prism::ClassNode
+    # @rbs owner_name: String
+    # @rbs cache: CacheClass
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Prism::ClassNode, String, CacheClass, Array[[String, Prism::Node]]) -> Array[CallSite]?
+    def self.owner_cache_sites: (Prism::ClassNode, String, CacheClass, Array[[ String, Prism::Node ]]) -> Array[CallSite]?
+
+    # @rbs node: Prism::Node?
+    # @rbs cache_owner: String
+    # : (Prism::Node?, String) -> bool
+    def self.cache_new?: (Prism::Node?, String) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [String, String, String]?
+    def self.literal_key: (Prism::Node) -> [ String, String, String ]?
+
+    # @rbs body: Prism::Node
+    # @rbs cache_ivar: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.safe_block_body?: (Prism::Node, Symbol) -> bool
+
+    # Reject if any guarded method (`[]`, `[]=`, `hash`, `eql?`, `new`,
+    # `method_missing`, `respond_to_missing?`) is defined or redefined anywhere.
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Array[Redefined::Definition]) -> bool
+    def self.guarded_redefined?: (Array[Redefined::Definition]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs all_modules: Set[String]
+    # : (Array[[String, Prism::Node]], Set[String]) -> bool
+    def self.visibility_changed?: (Array[[ String, Prism::Node ]], Set[String]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs targets: Set[String]
+    # : (Prism::Node, Array[String], Set[String]) -> bool
+    def self.visibility_in?: (Prism::Node, Array[String], Set[String]) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Set[String]
+    def self.module_names: (Array[[ String, Prism::Node ]]) -> Set[String]
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> [Hash[String, Integer], Set[String]]
+    def self.class_defs: (Array[[ String, Prism::Node ]]) -> [ Hash[String, Integer], Set[String] ]
+
+    # @rbs node: Prism::Node
+    # @rbs depth: Integer
+    # @rbs counts: Hash[String, Integer]
+    # @rbs nested: Set[String]
+    # : (Prism::Node, Integer, Hash[String, Integer], Set[String]) -> void
+    def self.collect_class_defs: (Prism::Node, Integer, Hash[String, Integer], Set[String]) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.each_node: (Prism::Node) -> Array[Prism::Node]
+  end
+end
