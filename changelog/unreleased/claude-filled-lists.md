@@ -1,0 +1,1 @@
+- Keep the types of a list whose store ends the block of one of Ruby's own iterators, as `rows` in `orders.each { |order| rows << order.total }`. The rule was there, and its evidence was thrown away after each round.
