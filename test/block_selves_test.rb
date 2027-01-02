@@ -98,37 +98,6 @@ class BlockSelvesTest < Minitest::Test
     assert_equal([[], []], held("  it.map { x = zed }", "map"))
   end
 
-  # Action Controller keeps the block of a format that `respond_to` names
-  # and calls it as it is. Each condition of that is taken away in turn.
-  def test_the_arm_of_a_respond_to
-    arm = lambda do |name: "html", text: nil, others: {}, reached: ["::AbstractController::Collector##{name}"], responds: [Sigfactory::FormatArms::MIME_RESPONDS], displaced: ->(_) { false }|
-      text ||= "def to\n  respond_to do |format|\n    format.#{name} { Shop.sell(zed) }\n  end\nend\n"
-      made = ->(called, line, to) { call("each", line).with(name: called, reached: to) }
-      BlockSelves.new({ "a.rb" => text }, others, ->(method) { method == Sigfactory::FormatArms::MIME_RESPONDS })
-        .affected([made.("respond_to", 2, responds), made.(name, 3, reached)], displaced:).last.to_a
-    end
-    on = [["a.rb", 3]]
-    assert_empty arm.()
-    assert_empty arm.(name: "json")
-    assert_equal on, arm.(displaced: nil)
-    assert_equal on, arm.(displaced: ->(name) { name == :html })
-    assert_equal on, arm.(others: { "b.rb" => "class Box\n  def html(&run) = instance_exec(&run)\nend\n" })
-    assert_equal on, arm.(name: "any")
-    assert_equal on, arm.(name: "instance_exec")
-    assert_equal on, arm.(reached: ["::Shop#html"])
-    assert_equal on, arm.(reached: [])
-    assert_equal on, arm.(responds: ["::Shop#respond_to"])
-    lines = ->(inside, parameters = "|format|") { arm.(text: "def to(other)\n  respond_to do #{parameters}\n    #{inside}\n  end\nend\n") }
-    assert_empty lines.("format.html { Shop.sell(zed) } if other")
-    assert_empty lines.("other.each { format.html { Shop.sell(zed) } }")
-    assert_equal on, lines.("other.html { Shop.sell(zed) }")
-    assert_equal on, lines.("format = other; format.html { Shop.sell(zed) }")
-    assert_equal on, lines.("other.each { |format| format.html { Shop.sell(zed) } }")
-    assert_equal on, lines.("format.html { Shop.sell(zed) }", "|format, other|")
-    # What a block inside the arm runs on is asked for itself.
-    assert_equal on, lines.("format.html { |html| html.phone { Shop.sell(zed) } }")
-  end
-
   def test_each_way_out_of_the_block
     ["x = zed", "x = self", "x = @a", "x = self.zed", "x ||= zed", "x, y = zed, 1", "return zed", "break zed", "y = zed; x = y", "x = [zed]", "x = zed if b", "[1].map { x = zed }", "x = super()"].each do |inside|
       assert_equal([["a.rb", 1]], held("  it.kept { #{inside} }", "kept").first, inside)

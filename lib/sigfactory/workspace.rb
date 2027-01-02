@@ -7211,7 +7211,7 @@ module Sigfactory
           other_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        turned_calls, turned_lines = blocks.affected(observed, displaced:)
+        turned_calls, turned_lines = blocks.affected(observed)
         by_file = observed.group_by(&:path)
         dated = DurationSums.dated([*project.local_writes(typed), *assigned])
         columns = DurationSums.columns(facts)
