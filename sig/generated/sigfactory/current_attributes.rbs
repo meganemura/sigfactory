@@ -124,6 +124,14 @@ module Sigfactory
       def members: () -> [ :names, :handing ]
     end
 
+    # A signature file with the types of the rows in place of `untyped`, or
+    # nil where it names none of them. A member of several lines says more
+    # than one thing and stays.
+    # @rbs text: String
+    # @rbs rows: Array[Results::Held]
+    # : (String, Array[Results::Held]) -> String?
+    def self.signed: (String, Array[Results::Held]) -> String?
+
     # What the texts say of each class that names an attribute or defines a
     # writer, by the name that the class statements around it give.
     # @rbs texts: Array[String]

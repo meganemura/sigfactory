@@ -466,6 +466,8 @@ end
       def self.start = Current.customer = Customer.first!
 
       def who = Current.customer&.name
+
+      def label = Current.customer.name
     end
   VISIT
 
@@ -492,6 +494,17 @@ end
       assert_match(/def customer_name: .* -> \(::String \| nil\)\n/, current)
       visit = section_of(File.read(File.join(dir, "sig/sigfactory/visit.rbs")), "class ::Visit")
       assert_match(/def who: .* -> \(::String \| nil\)\n/, visit)
+
+      # A rename tool has to know the method behind the reader, and a nil
+      # there reaches none. The files and the check stay as they are.
+      status, _out, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
+      assert_equal 0, status, err
+      files = JSON.parse(File.read(File.join(dir, "tmp/compiled/calls.json"))).fetch("files")
+      names = files.find { _1["path"] == "noted/app/models/visit.rb" }.fetch("calls").select { _1["method_name"] == "name" }.sort_by { _1.dig("start", "line") }
+      assert_equal [["untyped", ["::Customer#name"], nil], ["untyped", ["::Customer#name"], true]], names.map { [_1["kind"], _1.dig("past_nil", "method_decls"), _1.dig("past_nil", "raises_on_nil")] }
+      assert_equal current, File.read(File.join(dir, "sig/sigfactory/current.rbs"))
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      refute_match(/visit\.rb/, out)
     end
   end
 end

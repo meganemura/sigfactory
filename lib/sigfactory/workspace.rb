@@ -4948,7 +4948,8 @@ module Sigfactory
     # still names a mark of the rounds written untyped: a reader of such
     # an attribute, and a value read straight from one (`@u = Current.user`).
     # A type that reached the value class through a call (`Current.user.books`)
-    # holds no mark and stays, which is the whole point of the rule.
+    # holds no mark and stays, which is the whole point of the rule. The
+    # types go beside the decisions, without the marks, for a rename tool.
     # @rbs decisions: Results::Decisions
     #: (Results::Decisions) -> Results::Decisions
     def self.clear_current(decisions)
@@ -4959,7 +4960,9 @@ module Sigfactory
         variables: decisions.variables.map { held.call(_1.type) ? _1.with(type: nil, reason: why) : _1 },
         parameters: decisions.parameters.map { held.call(_1.type) ? _1.with(type: nil, reason: why) : _1 },
         blocks: decisions.blocks.reject { |block| block.types.any? { held.call(_1) } },
-        interfaces: decisions.interfaces.map { |row| row.with(passes: row.passes.map { current_plain(_1) }) }
+        interfaces: decisions.interfaces.map { |row| row.with(passes: row.passes.map { current_plain(_1) }) },
+        current: decisions.methods.select { held.call(_1.type) }.map { Results::Held.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: current_plain(_1.type.to_s)) } +
+          decisions.variables.select { held.call(_1.type) }.map { Results::Held.new(owner: _1.owner, name: _1.name, singleton: false, type: current_plain(_1.type.to_s)) }
       )
     end
 
@@ -5056,6 +5059,21 @@ module Sigfactory
       whole = apart.merge(texts)
       boot = ClosedWorld.boot(whole, hooks(facts), Redefined.definitions(whole))
       nil_calls(facts, declared, texts, apart, ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot:), project)
+    end
+
+    # sigfactory's signature files that say what the rounds held for a value
+    # read straight from a CurrentAttributes attribute, as `Current.user`. A
+    # check reads them untyped, since a callback may have shown what the
+    # type cannot say, that the value is there. A rename tool asks which
+    # method the call reaches, and nil reaches none.
+    # @rbs project: Project | ScarpProject
+    # @rbs facts: Facts
+    #: (Project | ScarpProject, Facts) -> Hash[String, String]
+    def current_signatures(project, facts)
+      rows = kept_decisions(project, facts)&.current || [] #: Array[Results::Held]
+      return {} if rows.empty?
+
+      written_signatures.filter_map { |path| (text = CurrentAttributes.signed(held_text(path).to_s, rows)) && [path, text] }.to_h
     end
 
     # What says which calls raise on nil, nil where nothing does: only the
@@ -7317,7 +7335,8 @@ module Sigfactory
           answers: [],
           library: decisions.library,
           read: [],
-          untyped_answers: alike
+          untyped_answers: alike,
+          current: []
         )
         # Parameters names the rests of a delegate too where Ruby or a gem may
         # call its name. One row says why.
@@ -9776,7 +9795,8 @@ module Sigfactory
         answers: found.fetch("answers", []).map { ArgumentAnswers::Row.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), parameter: _1.fetch("parameter"), chain: _1.fetch("chain")) },
         library: found.fetch("library", []).map { Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1.fetch("type"), reason: nil, pure: false, steady: false, takes: nil) },
         read: found.fetch("read", []).map { |owner, name, singleton| [owner, name, singleton] },
-        untyped_answers: (answers = found.fetch("untyped_answers", nil)).nil? ? {} : (answers.is_a?(Hash) ? answers : raise(TypeError)).to_h { |name, type| [name.is_a?(String) ? name : raise(TypeError), type.is_a?(String) ? type : raise(TypeError)] }
+        untyped_answers: (answers = found.fetch("untyped_answers", nil)).nil? ? {} : (answers.is_a?(Hash) ? answers : raise(TypeError)).to_h { |name, type| [name.is_a?(String) ? name : raise(TypeError), type.is_a?(String) ? type : raise(TypeError)] },
+        current: found.fetch("current", []).map { Results::Held.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1.fetch("type")) }
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
       nil
@@ -10230,6 +10250,7 @@ module Sigfactory
       written[:library] = decisions.library.map { _1.to_h.slice(:owner, :name, :singleton, :type) } unless decisions.library.empty?
       written[:read] = decisions.read unless decisions.read.empty?
       written[:untyped_answers] = decisions.untyped_answers unless decisions.untyped_answers.empty?
+      written[:current] = decisions.current.map(&:to_h) unless decisions.current.empty?
       written[:interfaces] = decisions.interfaces.map { |each| (each.kept ? each.to_h : each.to_h.except(:kept)).merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
