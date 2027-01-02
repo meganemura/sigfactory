@@ -720,12 +720,23 @@ module Sigfactory
 
       attr_reader store(): String
 
-      def self.new: (String owner, String macro, String store) -> instance
-                  | (owner: String, macro: String, store: String) -> instance
+      attr_reader extra(): String?
 
-      def self.members: () -> [ :owner, :macro, :store ]
+      def self.new: (String owner, String macro, String store, String? extra) -> instance
+                  | (owner: String, macro: String, store: String, extra: String?) -> instance
 
-      def members: () -> [ :owner, :macro, :store ]
+      def self.members: () -> [ :owner, :macro, :store, :extra ]
+
+      def members: () -> [ :owner, :macro, :store, :extra ]
+    end
+
+    class LibraryMacro
+      # @rbs owner: String
+      # @rbs macro: String
+      # @rbs store: String
+      # @rbs extra: String?
+      # : (owner: String, macro: String, store: String, ?extra: String?) -> void
+      def initialize: (owner: String, macro: String, store: String, ?extra: String?) -> void
     end
 
     # What the booted app holds of a method of a library that a shipped

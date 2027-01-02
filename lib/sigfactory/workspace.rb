@@ -6965,11 +6965,14 @@ module Sigfactory
       current_marked = lambda do |files|
         current_marks.empty? ? files : files.merge(CURRENT_SIGNATURE => Signatures::HEADER + current_marks)
       end
-      macro_accessors = @closed_world && facts.templates.empty? && !facts.library_macros.nil? && !facts.library_macros.empty? ? MacroAccessors.declared(every_text, facts.library_macros) : [] #: Array[MacroAccessors::Accessor]
+      macro_accessors = @closed_world && !facts.library_macros.nil? && !facts.library_macros.empty? ? MacroAccessors.declared(every_text, facts.library_macros, templates: facts.templates) : [] #: Array[MacroAccessors::Accessor]
       macro_marks = macro_accessors.empty? ? "" : MacroAccessors.signatures(macro_accessors, [], every_text) #: String
       macro_marked = lambda do |files|
         macro_marks.empty? ? files : files.merge("_macros.rbs" => Signatures::HEADER + macro_marks)
       end
+      cable_ids = @closed_world && !plain? ? MacroAccessors.cable_identifiers(facts) : [] #: Array[MacroAccessors::CableIdentifier]
+      cable_rows = [] #: Array[Results::Decision]
+      cable_types = {} #: Hash[[String, String], String]
       read = lambda do |found|
         files = found.transform_values { Signatures.answering(Signatures.finding_nil(Signatures.unmarked(_1)), alike) }
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
@@ -7210,7 +7213,14 @@ module Sigfactory
         end
         previous_macro_marks = macro_marks
         macro_marks = MacroAccessors.signatures(macro_accessors, reached, every_text) unless macro_accessors.empty?
-        macro_same = previous_macro_marks == macro_marks
+        previous_cable_types = cable_types
+        unless cable_ids.empty?
+          cable_types = MacroAccessors.cable_types(cable_ids, reached + paged, every_text, templates: facts.templates)
+          cable_rows = cable_types.map do |(owner, name), type|
+            Results::Decision.new(owner: "::#{owner}", name:, singleton: false, type:, reason: nil, pure: false, steady: false, takes: nil)
+          end
+        end
+        macro_same = previous_macro_marks == macro_marks && previous_cable_types == cable_types
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
         concerns.each { |row| written << [row.owner, row.name] }
@@ -7265,7 +7275,7 @@ module Sigfactory
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
-                                   writers: kept_arguments, viewed: viewed) + current_rows,
+                                   writers: kept_arguments, viewed: viewed) + current_rows + cable_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: literals, kept: unshared, indexed: parameter_names) + public_rows +

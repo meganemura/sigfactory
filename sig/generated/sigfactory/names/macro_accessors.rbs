@@ -40,6 +40,34 @@ module Sigfactory
       def members: () -> [ :owner, :name, :writer, :store, :base ]
     end
 
+    # One Action Cable `identified_by` identifier read from booted app facts:
+    # the connection class defining the reader/writer pair and the channel
+    # classes receiving the reader method.
+    class CableIdentifier < Data
+      attr_reader connection(): String
+
+      attr_reader name(): String
+
+      attr_reader writer(): String
+
+      attr_reader channels(): Array[String]
+
+      def self.new: (String connection, String name, String writer, Array[String] channels) -> instance
+                  | (connection: String, name: String, writer: String, channels: Array[String]) -> instance
+
+      def self.members: () -> [ :connection, :name, :writer, :channels ]
+
+      def members: () -> [ :connection, :name, :writer, :channels ]
+    end
+
+    # Sentinel `LibraryMacro#store` for macros backed by singleton-class
+    # `attr_accessor` (an ivar `@<name>`) rather than a Hash reader method.
+    IVAR_STORE: String
+
+    CONNECTION_BASE: String
+
+    CHANNEL_BASE: String
+
     # Calls that may redefine, invoke, or mutate methods/stores dynamically.
     DYNAMIC: Set[Symbol]
 
@@ -55,13 +83,33 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[Facts::LibraryMacro]
     def self.macros: (Hash[String, String]) -> Array[Facts::LibraryMacro]
 
+    # Discover Action Cable `identified_by` identifiers from booted app facts.
+    # Reads only the generated instance reader/writer pair on connection
+    # subclasses and the matching generated reader on channel subclasses.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[CableIdentifier]
+    def self.cable_identifiers: (Facts) -> Array[CableIdentifier]
+
+    # Infer `T | nil` (or `nil`) for each Action Cable identifier whose writes
+    # are all observed cleanly and whose name/owner are not touched by
+    # templates, dynamic sends, direct ivar access, or eval.
+    # Returns `{ [owner, name] => rbs_type }` for both connection and channels.
+    # @rbs identifiers: Array[CableIdentifier]
+    # @rbs reached: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs templates: Array[Facts::Template]
+    # : (Array[CableIdentifier], Array[Parameters::Call], Hash[String, String], ?templates: Array[Facts::Template]) -> Hash[[String, String], String]
+    def self.cable_types: (Array[CableIdentifier], Array[Parameters::Call], Hash[String, String], ?templates: Array[Facts::Template]) -> Hash[[ String, String ], String]
+
     # Discover accessor pairs declared in `texts` by `macros` that are closed
     # to external store access, dynamic sends to the writer/store/macro, and
-    # unsafe metaprogramming.
+    # unsafe metaprogramming. Templates only block an accessor whose name,
+    # writer, store, or owner they touch.
     # @rbs texts: Hash[String, String]
     # @rbs macros: Array[Facts::LibraryMacro]
-    # : (Hash[String, String], Array[Facts::LibraryMacro]) -> Array[Accessor]
-    def self.declared: (Hash[String, String], Array[Facts::LibraryMacro]) -> Array[Accessor]
+    # @rbs templates: Array[Facts::Template]
+    # : (Hash[String, String], Array[Facts::LibraryMacro], ?templates: Array[Facts::Template]) -> Array[Accessor]
+    def self.declared: (Hash[String, String], Array[Facts::LibraryMacro], ?templates: Array[Facts::Template]) -> Array[Accessor]
 
     # Build RBS declarations for `accessors` from `reached` calls and AST write
     # counts. An accessor whose writer has any untyped/unmatched/missing call
@@ -72,13 +120,29 @@ module Sigfactory
     # : (Array[Accessor], Array[Parameters::Call], Hash[String, String]) -> String
     def self.signatures: (Array[Accessor], Array[Parameters::Call], Hash[String, String]) -> String
 
-    # Infer the reader's RBS type (`T | nil` or `nil`) for one accessor, or nil
-    # if any write cannot be typed soundly.
+    # Infer the reader's RBS type (`T | nil` or `nil`) for one singleton accessor.
     # @rbs acc: Accessor
     # @rbs reached: Array[Parameters::Call]
     # @rbs trees: Hash[String, Prism::Node]
     # : (Accessor, Array[Parameters::Call], Hash[String, Prism::Node]) -> String?
     def self.infer_reader_type: (Accessor, Array[Parameters::Call], Hash[String, Prism::Node]) -> String?
+
+    # Infer the reader's RBS type (`T | nil` or `nil`) for one instance accessor.
+    # @rbs owner: String
+    # @rbs writer: String
+    # @rbs reached: Array[Parameters::Call]
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs allow_zero: bool
+    # : (String, String, Array[Parameters::Call], Hash[String, Prism::Node], ?allow_zero: bool) -> String?
+    def self.infer_instance_reader_type: (String, String, Array[Parameters::Call], Hash[String, Prism::Node], ?allow_zero: bool) -> String?
+
+    # @rbs receiver_type: String
+    # @rbs writer: String
+    # @rbs reached: Array[Parameters::Call]
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs allow_zero: bool
+    # : (String, String, Array[Parameters::Call], Hash[String, Prism::Node], ?allow_zero: bool) -> String?
+    def self.infer_for_receiver: (String, String, Array[Parameters::Call], Hash[String, Prism::Node], ?allow_zero: bool) -> String?
 
     # Verify `type_str` parses as RBS and contains no nested `untyped`, `top`,
     # `bot`, `void`, `self`, `instance`, `class`, unbound type variables, or
@@ -224,6 +288,74 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> String?
     def self.const_name: (Prism::Node?) -> String?
+
+    # Extract a `Facts::LibraryMacro` from a class whose sole statement is
+    # `extend <Mod>` where `<Mod>` defines a single method calling
+    # `singleton_class.attr_accessor(*names)`.
+    # @rbs klass: Prism::ClassNode
+    # @rbs full_name: String
+    # @rbs scope: Array[String]
+    # @rbs modules_by_name: Hash[String, Array[[Prism::ModuleNode, Array[String]]]]
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Prism::ClassNode, String, Array[String], Hash[String, Array[[Prism::ModuleNode, Array[String]]]], Hash[String, Prism::Node]) -> Facts::LibraryMacro?
+    def self.extract_attr_macro: (Prism::ClassNode, String, Array[String], Hash[String, Array[[ Prism::ModuleNode, Array[String] ]]], Hash[String, Prism::Node]) -> Facts::LibraryMacro?
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> bool
+    def self.core_attr_methods_redefined?: (Hash[String, Prism::Node]) -> bool
+
+    # @rbs classes: Hash[String, Array[[Prism::ClassNode, Array[String]]]]
+    # @rbs owner: String
+    # : (Hash[String, Array[[Prism::ClassNode, Array[String]]]], String) -> bool
+    def self.cable_subclass_exists?: (Hash[String, Array[[ Prism::ClassNode, Array[String] ]]], String) -> bool
+
+    # Verify the connection class explicitly calls `identified_by :<name>`.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs classes: Hash[String, Array[[Prism::ClassNode, Array[String]]]]
+    # @rbs id: CableIdentifier
+    # : (Hash[String, Prism::Node], Hash[String, Array[[Prism::ClassNode, Array[String]]]], CableIdentifier) -> bool
+    def self.declared_by_identified_by?: (Hash[String, Prism::Node], Hash[String, Array[[ Prism::ClassNode, Array[String] ]]], CableIdentifier) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs blocked_owners: Set[String]
+    # : (Hash[String, Prism::Node], Set[String]) -> bool
+    def self.cable_eval_present?: (Hash[String, Prism::Node], Set[String]) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs id: CableIdentifier
+    # : (Hash[String, Prism::Node], CableIdentifier) -> bool
+    def self.cable_send_or_dynamic?: (Hash[String, Prism::Node], CableIdentifier) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs ivar_name: String
+    # : (Hash[String, Prism::Node], String) -> bool
+    def self.ivar_touched?: (Hash[String, Prism::Node], String) -> bool
+
+    # @rbs templates: Array[Facts::Template]
+    # @rbs id: CableIdentifier
+    # : (Array[Facts::Template], CableIdentifier) -> bool
+    def self.cable_template_touches?: (Array[Facts::Template], CableIdentifier) -> bool
+
+    # @rbs templates: Array[Facts::Template]
+    # @rbs terms: Array[String]
+    # : (Array[Facts::Template], Array[String]) -> bool
+    def self.template_mentions?: (Array[Facts::Template], Array[String]) -> bool
+
+    # @rbs classes: Hash[String, Array[[Prism::ClassNode, Array[String]]]]
+    # @rbs name: String
+    # : (Hash[String, Array[[Prism::ClassNode, Array[String]]]], String) -> bool
+    def self.short_name_ambiguous?: (Hash[String, Array[[ Prism::ClassNode, Array[String] ]]], String) -> bool
+
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs owner: String
+    # : (Hash[String, Prism::Node], String) -> bool
+    def self.owner_aliased?: (Hash[String, Prism::Node], String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs &block: (Prism::ModuleNode, String, Array[String]) -> void
+    # : (Prism::Node, Array[String]) { (Prism::ModuleNode, String, Array[String]) -> void } -> void
+    def self.walk_modules: (Prism::Node, Array[String]) { (Prism::ModuleNode, String, Array[String]) -> void } -> void
 
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]

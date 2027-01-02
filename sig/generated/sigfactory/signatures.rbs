@@ -3246,6 +3246,13 @@ module Sigfactory
       # : (String, Facts::Method) -> bool
       def current_attribute?: (String, Facts::Method) -> bool
 
+      # True for an Action Cable `identified_by` generated instance reader on a
+      # connection or channel class.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def cable_identifier?: (String, Facts::Method) -> bool
+
       # The attributes of every subclass of ActiveSupport::CurrentAttributes
       # the app defines, each as a reader Rails generates on the instance
       # and on the class. The rounds type the reader from its writes

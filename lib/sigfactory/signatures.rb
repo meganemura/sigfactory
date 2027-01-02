@@ -5715,6 +5715,18 @@ module Sigfactory
         !method.name.end_with?("=") && superclasses(owner).include?(CURRENT_ATTRIBUTES)
       end
 
+      # True for an Action Cable `identified_by` generated instance reader on a
+      # connection or channel class.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> bool
+      def cable_identifier?(owner, method)
+        return false if method.singleton || method.name.end_with?("=")
+
+        chain = superclasses(owner)
+        chain.include?("ActionCable::Connection::Base") || chain.include?("ActionCable::Channel::Base")
+      end
+
       # The attributes of every subclass of ActiveSupport::CurrentAttributes
       # the app defines, each as a reader Rails generates on the instance
       # and on the class. The rounds type the reader from its writes
@@ -8409,13 +8421,14 @@ module Sigfactory
           # only through a hidden mark that clear_current later removes,
           # so a direct read of the reader is untyped in the file.
           attribute = @writer.current_attribute?(@name, method)
+          cable = @writer.cable_identifier?(@name, method)
           if (typed = @writer.form_method(@name, method))
             next "#{typed.fetch(:pure) ? "%a{pure} " : ""}def #{name}: #{typed.fetch(:type)}"
           end
           if (typed = @writer.graphql_reader(@name, method))
             next "%a{pure} def #{name}: #{typed}"
           end
-          result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
+          result = (@writer.result_type(@name, method) if forwarded || attribute || cable) || "untyped"
           "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
       end
