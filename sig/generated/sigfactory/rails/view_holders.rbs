@@ -1,0 +1,75 @@
+# Generated from lib/sigfactory/rails/view_holders.rb with RBS::Inline
+
+module Sigfactory
+  # What else than the views of the booted app may hold a helper module of
+  # theirs: a test that includes it, and a method that code which the boot did
+  # not run defines under a name that a view answers, since an object with such
+  # a method answers a call in the helper in the place of the view's own.
+  # Where nothing else does, the signatures may say that the classes behind the
+  # interface of the helper are the views alone, and a tool that renames a
+  # method follows its calls in the helpers.
+  #
+  # Boundary: pure. It reads what ClosedWorld found of the mixins and what
+  # Redefined found of the definitions, and knows nothing of files or Steep.
+  module ViewHolders
+    KEY: String
+
+    ANY: String
+
+    # The words of the answer: "Host<Helper" for a module that something takes,
+    # with ANY for a host or a helper that no text shows, "::Host<Helper" with
+    # the whole name of a class or module whose own body takes it, and a plain
+    # name for a method that code may put ahead of a view's after the boot.
+    # Empty where nothing does.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String] -- every text of the app by its path
+    # @rbs mixed: Array[[String?, String]]? -- what ClosedWorld.mixins_later gives
+    # @rbs rebound: Set[String] -- the modules whose methods code binds to another object
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs ran: Set[String] -- the files that the boot ran
+    # : (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
+    def self.found: (Facts, Hash[String, String], mixed: Array[[ String?, String ]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String]) -> Array[String]
+
+    # Each module that a call below the node mixes into something, after what
+    # takes it, both by their last names, but for the `include` and `extend`
+    # that stand in a body themselves, which its outline holds. A `prepend`
+    # puts the module ahead of what the signatures give the class.
+    # @rbs node: Prism::Node
+    # @rbs body: bool -- whether the node is a statement of a class or module
+    # : (Prism::Node, bool) -> Array[[String, String]]
+    def self.mixers: (Prism::Node, bool) -> Array[[ String, String ]]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
+
+    # The modules that the body takes, by their last names.
+    # @rbs body: Outline::Namespace
+    # : (Outline::Namespace) -> Array[String]
+    def self.parts: (Outline::Namespace) -> Array[String]
+
+    # The names of the methods that the classes and modules give, by their last
+    # names, with what those inherit and include: a test that holds a helper may
+    # take a method of a view's name from a concern of the app.
+    # @rbs names: Set[String]
+    # @rbs spaces: Array[Facts::Namespace]
+    # : (Set[String], Array[Facts::Namespace]) -> Array[String]
+    def self.brought: (Set[String], Array[Facts::Namespace]) -> Array[String]
+
+    # Whether the views are all that may answer in the helper module's place,
+    # or the signatures show what else holds it: each object of a test that
+    # holds it answers every method of the interface with the body the views
+    # have, or not at all.
+    # @rbs words: Array[String]
+    # @rbs helper: String
+    # @rbs methods: Array[String] -- the methods of the interface
+    # @rbs tests: Array[String] -- the last names of the tests of Action View
+    # @rbs shown: ^(String) -> bool -- whether the signatures say that the class or module holds the helper
+    # : (Array[String], String, methods: Array[String], tests: Array[String], shown: ^(String) -> bool) -> bool
+    def self.views_alone?: (Array[String], String, methods: Array[String], tests: Array[String], shown: ^(String) -> bool) -> bool
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.last: (String) -> String
+  end
+end

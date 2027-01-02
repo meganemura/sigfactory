@@ -49,7 +49,7 @@ class ReplacedReadersTest < Minitest::Test
       File.write(full, text)
       facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge(path => ""))) if ran
       facts = facts.with(templates: [template(path, text)]) if path.end_with?(".erb") && !text.include?("uncompiled")
-      Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts).except(Sigfactory::ClosedWorld::MIXED)
+      Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts).except(Sigfactory::ClosedWorld::MIXED, Sigfactory::ViewHolders::KEY)
     end
   end
 

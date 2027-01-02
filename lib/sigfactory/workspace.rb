@@ -147,6 +147,7 @@ require_relative "rails/jar_writes"
 require_relative "request_values"
 require_relative "request_writes"
 require_relative "rails/tested_views"
+require_relative "rails/view_holders"
 require_relative "rails/view_writes"
 require_relative "rails/url_helper_uses"
 require_relative "kept_arguments"
@@ -2020,7 +2021,7 @@ module Sigfactory
       # alone where it is not closed: a class of the app may have its own def
       # of the member's name, which the signatures list.
       closed = typed.select { _1.closed || _1.core.any? }
-      return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && facts.graphql.nil? && (facts.endpoints&.inputs || []).empty?
+      return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && facts.graphql.nil? && (facts.endpoints&.inputs || []).empty? && facts.views.all? { _1.helpers.empty? }
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
       every = texts.merge(others, compiled)
@@ -2028,12 +2029,16 @@ module Sigfactory
       whole = every.merge(uncompiled_code(uncompiled))
       definitions = Redefined.definitions(whole)
       boot = ClosedWorld.boot(whole, hooks(facts), definitions)
-      mixed = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot:)
+      mixins = ClosedWorld.mixins_later(whole, ran: ran(facts), held: booted_names(facts), boot:)
+      mixed = mixins&.to_set(&:last)
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
-      later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
+      rebound = ClosedWorld.rebound(whole)
+      later = mixed ? (mixed | rebound).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
       found[ClosedWorld::MIXED] = later unless later.empty?
+      holding = ViewHolders.found(facts, whole, mixed: mixins, rebound:, definitions:, ran: ran(facts))
+      found[ViewHolders::KEY] = holding.join(" ") unless holding.empty?
       grouping = GroupedScopes.found(texts, facts.models, found) if counted
       found[GroupedScopes::KEY] = grouping if grouping
       facts.models.each do |model|
