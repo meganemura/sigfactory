@@ -299,15 +299,19 @@ module Sigfactory
 
     @found: Kept
 
-    @settled: Hash[[ String, Integer ], Array[String]]
-
-    @mixed: Hash[String, Set[String]]
-
     @answered: Set[String]?
 
     @looked: Array[[ Source, Prism::Node, [ String?, String? ] ]]
 
     @computes: Symbol?
+
+    @undef_names: [ Set[String], bool ]?
+
+    @module_defs: Hash[String, Array[[ String, Prism::Node ]]]?
+
+    @map_owner_reassigned: Symbol?
+
+    @array_subclass: Symbol?
 
     @cached_constants: Hash[String?, Array[Prism::Node?]]?
 
@@ -366,6 +370,10 @@ module Sigfactory
     @makers: Set[String?]?
 
     @brought: Set[String?]?
+
+    @settled: Hash[[ String, Integer ], Array[String]]
+
+    @mixed: Hash[String, Set[String]]
 
     # spelled are the names that some text writes as a value, by which a macro
     # may read a method that gives a kept object. hidden are the private
@@ -801,18 +809,24 @@ module Sigfactory
     # : (Source, Prism::BlockNode, Symbol) -> void
     def of_block: (Source, Prism::BlockNode, Symbol) -> void
 
-    # Built-in classes whose `map`, `each`, or `freeze` could alter how a
-    # collection literal's `map` handles block return values.
+    # Built-in classes whose `map`, `filter_map`, `select`, `each`, or `freeze`
+    # could alter how a collection expression's `map` / `filter_map` handles
+    # block return values.
     MAP_OWNERS: Set[String]
+
+    MAP_CHAIN_METHODS: Array[Symbol]
+
+    MAP_ARRAY_METHODS: Array[Symbol]
 
     MAP_DEFINERS: Array[Symbol]
 
     MAP_SENSITIVE: Set[String]
 
-    # Whether `call` is Ruby's own `map` on a built-in collection literal
-    # (or an unqualified constant holding only such literals) with no arguments
-    # and no override, mixin, refinement, or dynamic redefinition of `map`
-    # (or `each` for Range/Hash).
+    # Whether `call` is Ruby's own `map` / `filter_map` on a built-in
+    # collection literal, a frozen literal constant, `Array(x)` (with no Array
+    # subclass), or a `filter_map` / `select` / `filter` / `reject` / `map`
+    # chain over one, with no override, unknown-owner def/mixin, refinement,
+    # or dynamic redefinition.
     # : (Source, Prism::CallNode) -> bool
     def built_in_map?: (Source, Prism::CallNode) -> bool
 
@@ -821,13 +835,49 @@ module Sigfactory
     # : (Source, Prism::Node?, ?Set[String]) -> Symbol?
     def built_in_collection_kind: (Source, Prism::Node?, ?Set[String]) -> Symbol?
 
-    # Whether a constant may have been altered by const_set, stub_const,
-    # send(:const_set, ...), or `extend` on the constant itself.
+    # Require constant collection values to be explicitly frozen so `extend`
+    # cannot alter them through any alias or helper method.
+    # : (Source, Prism::Node?, Set[String]) -> Symbol?
+    def frozen_collection_kind: (Source, Prism::Node?, Set[String]) -> Symbol?
+
+    # Strip parens, leading `::`, and leading `Object::` prefixes from a constant expression.
+    # : (Prism::Node?) -> String?
+    def unwrapped_const_name: (Prism::Node?) -> String?
+
+    # Collect all ClassNode and ModuleNode definitions keyed by short name.
+    # : () -> Hash[String, Array[[String, Prism::Node]]]
+    def collection_module_defs: () -> Hash[String, Array[[ String, Prism::Node ]]]
+
+    # Collect all `undef` target names across @texts, plus whether any target is dynamic.
+    # : () -> [Set[String], bool]
+    def undef_targets: () -> [ Set[String], bool ]
+
+    # Whether any class in the texts inherits from Array (or creates a class
+    # via `Class.new(Array)` or a dynamic superclass), which `Array(x)` returns
+    # unchanged.
+    # : () -> bool
+    def array_subclass_present?: () -> bool
+
+    # Whether any constant matching a built-in collection owner is reassigned
+    # or referenced in a constant alias (e.g. `List = Array`, `List = Object::Array`,
+    # `List = (Array)`, or `A, B = Array, Hash`).
+    # : () -> bool
+    def map_owner_reassigned?: () -> bool
+
+    # Whether a constant may have been altered by const_set, remove_const, or stub_const.
+    # Unfrozen constants are already rejected by `frozen_collection_kind`.
     # : (String) -> bool
     def constant_mutated?: (String) -> bool
 
-    # Whether the app may override or redefine `method` (`:map`, `:each`, or
-    # `:freeze`) on a built-in collection class or via dynamic definers.
+    # Whether a module mixed in by `call` is uniquely defined in `@texts` and
+    # neither defines `method` nor uses `undef`, `alias`, receiver defs, or
+    # sensitive definers/mixins.
+    # : (Source, Prism::CallNode, Symbol) -> bool
+    def safe_mixin_for?: (Source, Prism::CallNode, Symbol) -> bool
+
+    # Whether the app may override or redefine `method` (`:map`, `:filter_map`,
+    # `:select`, `:each`, `:freeze`, `:Array`, etc.) on a built-in collection
+    # class or via an unknown owner / mixin / dynamic definer.
     # : (Symbol) -> bool
     def collection_method_altered?: (Symbol) -> bool
 
@@ -879,8 +929,8 @@ module Sigfactory
     # Whether a def gives its method to what the text around it does not name:
     # one in a block (`Taker.class_eval do`, `included do`, `refine Taker do`),
     # or in `class << Taker`.
-    # : (Source, Prism::DefNode) -> bool
-    def loose_body?: (Source, Prism::DefNode) -> bool
+    # : (Source, Prism::Node) -> bool
+    def loose_body?: (Source, Prism::Node) -> bool
 
     # : (Prism::Node) -> bool
     def constant?: (Prism::Node) -> bool

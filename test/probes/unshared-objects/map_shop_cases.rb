@@ -1,70 +1,97 @@
 # frozen_string_literal: true
 
-# Built-in collection `map` keeps block return values inside the returned Array
-# until that Array leaves the app. Counterexamples where the Array or a block
-# value leaves the app must widen the parameter type instead of trusting String.
+# Built-in collection `map` / `filter_map` keeps block return values inside the
+# returned Array until that Array leaves the app. Using `cast` (a method name
+# that gems in shop's bundle invoke) and `@kept = word` ensures origin/main
+# leaves the parameter untyped while this rule types it as String.
 SHOP = {
   "write" => {
     "app/models/bm_array_price.rb" => <<~RUBY,
       class BmArrayPrice
-        def self.all = %w[egg tea].map { |name| new(name) }
+        def self.items = %w[egg tea].map { |name| new(name) }
         def initialize(name) = @name = name
-        def holds?(word) = @name == word
+        def cast(word) = @kept = word
       end
       class BmArrayCaller
-        def run = BmArrayPrice.all.each { |p| p.holds?("egg") }
+        def run
+          BmArrayPrice.items.each { |p| p.cast("egg") }
+          nil
+        end
+      end
+    RUBY
+    "app/models/bm_chain_price.rb" => <<~RUBY,
+      class BmChainPrice
+        def self.items(entries) = Array(entries).filter_map { |entry| pick(entry) }.map { |made| new(**made) }.freeze
+        def self.pick(entry) = { name: entry }
+        def initialize(name:) = @name = name
+        def cast(word) = @kept = word
+      end
+      class BmChainCaller
+        def run
+          BmChainPrice.items(["egg"]).each { |p| p.cast("egg") }
+          nil
+        end
+      end
+    RUBY
+    "app/models/bm_frozen_price.rb" => <<~RUBY,
+      class BmFrozenPrice
+        BM_KINDS = %w[egg tea].freeze
+        def self.items = BM_KINDS.map { |name| new(name) }
+        def initialize(name) = @name = name
+        def cast(word) = @kept = word
+      end
+      class BmFrozenCaller
+        def run
+          BmFrozenPrice.items.each { |p| p.cast("egg") }
+          nil
+        end
       end
     RUBY
     "app/models/bm_escaped_price.rb" => <<~RUBY,
       class BmEscapedPrice
-        def self.all = %w[egg tea].map { |name| new(name) }
+        def self.items = %w[egg tea].map { |name| new(name) }
         def initialize(name) = @name = name
-        def holds?(word) = @name == word
+        def cast(word) = @kept = word
       end
       class BmEscapedCaller
-        def run
-          BmEscapedPrice.all.each { |p| p.holds?("egg") }
-          BmEscapedPrice.all.each { |p| p.holds?(1) }
-        end
+        def run = Rails.cache.write("bm_escaped", BmEscapedPrice.items)
       end
     RUBY
     "app/models/bm_block_escape_price.rb" => <<~RUBY,
       class BmBlockEscapePrice
-        def self.all = %w[egg tea].map { |name| new(name).tap { |p| p.holds?(1) } }
+        def self.items = %w[egg tea].map { |name| new(name).tap { |p| Rails.cache.write("bm_block", p) } }
         def initialize(name) = @name = name
-        def holds?(word) = @name == word
+        def cast(word) = @kept = word
       end
       class BmBlockEscapeCaller
-        def run = BmBlockEscapePrice.all.each { |p| p.holds?("egg") }
+        def run
+          BmBlockEscapePrice.items.each { |p| p.cast("egg") }
+          nil
+        end
       end
     RUBY
-    "app/models/bm_range_price.rb" => <<~RUBY,
-      class BmRangePrice
-        def self.all = (1..2).map { |n| new(n) }
-        def initialize(n) = @n = n
-        def holds?(word) = @n == word
-      end
-      class BmRangeCaller
-        def run = BmRangePrice.all.each { |p| p.holds?("egg") }
-      end
-    RUBY
-    "app/models/bm_nested_price.rb" => <<~RUBY,
-      class BmNestedPrice
-        def self.all = %w[egg tea].map { |name| [new(name)] }
+    "app/models/bm_unfrozen_price.rb" => <<~RUBY,
+      class BmUnfrozenPrice
+        BM_OPEN_KINDS = %w[egg tea]
+        def self.items = BM_OPEN_KINDS.map { |name| new(name) }
         def initialize(name) = @name = name
-        def holds?(word) = @name == word
+        def cast(word) = @kept = word
       end
-      class BmNestedCaller
-        def run = BmNestedPrice.all.flatten.each { |p| p.holds?("egg") }
+      class BmUnfrozenCaller
+        def run
+          BmUnfrozenPrice.items.each { |p| p.cast("egg") }
+          nil
+        end
       end
     RUBY
   }
 }.freeze
 
 CASES = [
-  ["BM0 array map stays local", nil, "\"egg\"", "BmArrayPrice#holds?(word)"],
-  ["BM1 escaped array widens to Integer", nil, "1", "BmEscapedPrice#holds?(word)"],
-  ["BM2 block escape widens to Integer", nil, "1", "BmBlockEscapePrice#holds?(word)"],
-  ["BM3 range map stays local", nil, "\"egg\"", "BmRangePrice#holds?(word)"],
-  ["BM4 nested array widens conservatively", nil, "\"egg\"", "BmNestedPrice#holds?(word)"]
+  ["BM0 array map stays local", nil, "\"egg\"", "BmArrayPrice#cast(word)"],
+  ["BM1 Array(x).filter_map.map.freeze stays local", nil, "\"egg\"", "BmChainPrice#cast(word)"],
+  ["BM2 frozen constant array map stays local", nil, "\"egg\"", "BmFrozenPrice#cast(word)"],
+  ["BM3 escaped array widens", nil, "1", "BmEscapedPrice#cast(word)"],
+  ["BM4 block escape widens", nil, "1", "BmBlockEscapePrice#cast(word)"],
+  ["BM5 unfrozen constant array stays open", nil, "1", "BmUnfrozenPrice#cast(word)"]
 ].freeze

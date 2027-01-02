@@ -377,6 +377,10 @@ module Sigfactory
     # @rbs @enumerators: Symbol?
     # @rbs @collection_map_safe: Hash[Symbol, bool]
     # @rbs @cached_constants: Hash[String?, Array[Prism::Node?]]?
+    # @rbs @array_subclass: Symbol?
+    # @rbs @map_owner_reassigned: Symbol?
+    # @rbs @module_defs: Hash[String, Array[[String, Prism::Node]]]?
+    # @rbs @undef_names: [Set[String], bool]?
     # @rbs @computes: Symbol?
     # @rbs @looked: Array[[Source, Prism::Node, [String?, String?]]]
     # @rbs @answered: Set[String]?
@@ -420,6 +424,10 @@ module Sigfactory
       @looked = []
       @collection_map_safe = {}
       @cached_constants = nil
+      @array_subclass = nil
+      @map_owner_reassigned = nil
+      @module_defs = nil
+      @undef_names = nil
       @above = above
       @spelled = spelled
       @hidden = hidden
@@ -1856,7 +1864,7 @@ module Sigfactory
         push(source, call, LISTS.fetch(kind) { handed(source, block, "puts it in a list of lists") }) if %i[map flat_map filter_map].include?(name)
         return if EACH.include?(name)
       end
-      if call.is_a?(Prism::CallNode) && name == :map && built_in_map?(source, call)
+      if call.is_a?(Prism::CallNode) && %i[map filter_map].include?(name) && built_in_map?(source, call)
         push(source, call, LISTS.fetch(kind) { handed(source, block, "puts it in a list of lists") })
         return
       end
@@ -1872,25 +1880,36 @@ module Sigfactory
       end
     end
 
-    # Built-in classes whose `map`, `each`, or `freeze` could alter how a
-    # collection literal's `map` handles block return values.
+    # Built-in classes whose `map`, `filter_map`, `select`, `each`, or `freeze`
+    # could alter how a collection expression's `map` / `filter_map` handles
+    # block return values.
     MAP_OWNERS = (EVERYONE | %w[Array Enumerable Range Hash]).freeze #: Set[String]
-    MAP_DEFINERS = %i[define_method alias_method redefine_method define_singleton_method redefine_singleton_method remove_method undef_method def_delegator def_delegators delegate].freeze #: Array[Symbol]
-    MAP_SENSITIVE = %w[define_method redefine_method alias_method define_singleton_method redefine_singleton_method remove_method undef_method
-                       def_delegator def_delegators delegate eval class_eval module_eval instance_eval send public_send __send__
-                       include prepend extend using refine const_set stub_const].to_set.freeze #: Set[String]
+    MAP_CHAIN_METHODS = %i[map collect filter_map select filter reject].freeze #: Array[Symbol]
+    MAP_ARRAY_METHODS = %i[map collect filter_map].freeze #: Array[Symbol]
+    MAP_DEFINERS = %i[define_method alias_method redefine_method define_singleton_method redefine_singleton_method
+                      remove_method undef_method def_delegator def_delegators delegate
+                      def_instance_delegator def_instance_delegators def_single_delegator def_single_delegators
+                      instance_delegate single_delegate].freeze #: Array[Symbol]
+    MAP_SENSITIVE = %w[define_method redefine_method alias_method define_singleton_method redefine_singleton_method
+                       remove_method undef_method def_delegator def_delegators delegate
+                       def_instance_delegator def_instance_delegators def_single_delegator def_single_delegators
+                       instance_delegate single_delegate eval class_eval module_eval instance_eval
+                       class_exec module_exec instance_exec send public_send __send__
+                       include prepend extend prepend_features append_features extend_object
+                       using refine const_set remove_const stub_const].to_set.freeze #: Set[String]
 
-    # Whether `call` is Ruby's own `map` on a built-in collection literal
-    # (or an unqualified constant holding only such literals) with no arguments
-    # and no override, mixin, refinement, or dynamic redefinition of `map`
-    # (or `each` for Range/Hash).
+    # Whether `call` is Ruby's own `map` / `filter_map` on a built-in
+    # collection literal, a frozen literal constant, `Array(x)` (with no Array
+    # subclass), or a `filter_map` / `select` / `filter` / `reject` / `map`
+    # chain over one, with no override, unknown-owner def/mixin, refinement,
+    # or dynamic redefinition.
     #: (Source, Prism::CallNode) -> bool
     def built_in_map?(source, call)
       return false unless call.arguments.nil? && call.call_operator != "&."
 
       kind = built_in_collection_kind(source, call.receiver)
       return false unless kind
-      return false if collection_method_altered?(:map)
+      return false if collection_method_altered?(call.name)
       return false if kind != :array && collection_method_altered?(:each)
 
       true
@@ -1911,19 +1930,32 @@ module Sigfactory
         body = node.body
         body.is_a?(Prism::StatementsNode) && body.body.one? ? built_in_collection_kind(source, body.body.first, seen) : nil
       when Prism::CallNode
-        return nil unless node.name == :freeze && node.arguments.nil? && node.block.nil? && node.call_operator != "&."
-        return nil if collection_method_altered?(:freeze)
+        if node.name == :freeze && node.arguments.nil? && node.block.nil? && node.call_operator != "&."
+          return nil if collection_method_altered?(:freeze)
 
-        built_in_collection_kind(source, node.receiver, seen)
+          built_in_collection_kind(source, node.receiver, seen)
+        elsif node.name == :Array && (node.receiver.nil? || %w[Kernel ::Kernel].include?(node.receiver.slice)) &&
+              node.block.nil? && node.call_operator != "&." && (node.arguments&.arguments || []).size == 1
+          return nil if collection_method_altered?(:Array) || array_subclass_present?
+
+          :array
+        elsif MAP_CHAIN_METHODS.include?(node.name) && node.arguments.nil? && node.call_operator != "&." && !node.block.nil?
+          parent_kind = built_in_collection_kind(source, node.receiver, seen) or return nil
+          return nil if collection_method_altered?(node.name)
+          return nil if parent_kind != :array && collection_method_altered?(:each)
+
+          MAP_ARRAY_METHODS.include?(node.name) ? :array : parent_kind
+        end
       when Prism::ConstantReadNode
         name = node.name.to_s
         return nil if name.empty? || seen.include?(name) || constant_mutated?(name)
+        return nil if collection_module_defs.key?(name)
 
         writes = (@cached_constants ||= constant_values)[name]
         return nil if writes.nil? || writes.empty? || writes.any?(&:nil?)
 
         next_seen = seen | [name]
-        kinds = writes.map { |value| built_in_collection_kind(source, value, next_seen) }
+        kinds = writes.map { |value| frozen_collection_kind(source, value, next_seen) }
         return nil if kinds.any?(&:nil?)
 
         kinds.all?(:array) ? :array : :enumerable
@@ -1932,33 +1964,235 @@ module Sigfactory
       end
     end
 
-    # Whether a constant may have been altered by const_set, stub_const,
-    # send(:const_set, ...), or `extend` on the constant itself.
+    # Require constant collection values to be explicitly frozen so `extend`
+    # cannot alter them through any alias or helper method.
+    #: (Source, Prism::Node?, Set[String]) -> Symbol?
+    def frozen_collection_kind(source, node, seen)
+      return nil unless node
+
+      case node
+      when Prism::ParenthesesNode
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.one? ? frozen_collection_kind(source, body.body.first, seen) : nil
+      when Prism::CallNode
+        return nil unless node.name == :freeze && node.arguments.nil? && node.block.nil? && node.call_operator != "&."
+        return nil if collection_method_altered?(:freeze)
+
+        built_in_collection_kind(source, node.receiver, seen)
+      when Prism::ConstantReadNode
+        built_in_collection_kind(source, node, seen)
+      else
+        nil
+      end
+    end
+
+    # Strip parens, leading `::`, and leading `Object::` prefixes from a constant expression.
+    #: (Prism::Node?) -> String?
+    def unwrapped_const_name(node)
+      return nil unless node
+
+      while node.is_a?(Prism::ParenthesesNode)
+        body = node.body
+        return nil unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+        node = body.body.first
+      end
+      return nil unless node && constant?(node)
+
+      node.slice.delete_prefix("::").sub(/\A(?:Object::)+/, "")
+    end
+
+    # Collect all ClassNode and ModuleNode definitions keyed by short name.
+    #: () -> Hash[String, Array[[String, Prism::Node]]]
+    def collection_module_defs
+      @module_defs ||= begin
+        found = Hash.new { |h, k| h[k] = [] } #: Hash[String, Array[[String, Prism::Node]]]
+        @texts.each do |path, text|
+          stack = Elsewhere.trees(path, text).map { [_1, ""] } #: Array[[Prism::Node, String]]
+          until stack.empty?
+            pair = stack.pop or next
+            node, outer = pair
+            inner = outer
+            if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+              raw = node.constant_path.slice.delete_prefix("::")
+              full = outer.empty? || node.constant_path.slice.start_with?("::") ? raw : "#{outer}::#{raw}"
+              short = full.split("::").last.to_s
+              found[short] << [full, node] unless short.empty?
+              inner = full
+            end
+            node.compact_child_nodes.each { stack << [_1, inner] }
+          end
+        end
+        found
+      end
+    end
+
+    # Collect all `undef` target names across @texts, plus whether any target is dynamic.
+    #: () -> [Set[String], bool]
+    def undef_targets
+      @undef_names ||= begin
+        names = Set.new #: Set[String]
+        dynamic = false
+        @texts.each do |path, text|
+          stack = Elsewhere.trees(path, text)
+          until stack.empty?
+            node = stack.pop or next
+            if node.is_a?(Prism::UndefNode)
+              node.names.each do |entry|
+                if entry.is_a?(Prism::SymbolNode)
+                  names << entry.unescaped
+                else
+                  dynamic = true
+                end
+              end
+            end
+            stack.concat(node.compact_child_nodes)
+          end
+        end
+        [names, dynamic]
+      end
+    end
+
+    # Whether any class in the texts inherits from Array (or creates a class
+    # via `Class.new(Array)` or a dynamic superclass), which `Array(x)` returns
+    # unchanged.
+    #: () -> bool
+    def array_subclass_present?
+      if @array_subclass.nil?
+        found = false
+        @texts.each do |path, text|
+          nodes = Elsewhere.trees(path, text)
+          nodes.each do |node|
+            nodes.concat(node.compact_child_nodes)
+            case node
+            when Prism::ClassNode
+              sup = node.superclass
+              if sup
+                data_or_struct = sup.is_a?(Prism::CallNode) &&
+                                 %i[define new].include?(sup.name) &&
+                                 sup.receiver &&
+                                 %w[Data ::Data Struct ::Struct].include?(unwrapped_const_name(sup.receiver))
+                next if data_or_struct
+
+                name = unwrapped_const_name(sup)
+                found = true if name.nil? || name == "Array" || name.split("::").last == "Array" || (@cached_constants ||= constant_values).key?(name.split("::").last)
+              end
+            when Prism::CallNode
+              if node.name == :new && node.receiver
+                recv_name = unwrapped_const_name(node.receiver)
+                if recv_name == "Class" || recv_name&.split("::")&.last == "Class"
+                  first = node.arguments&.arguments&.first
+                  if first
+                    arg_name = unwrapped_const_name(first)
+                    found = true if arg_name.nil? || arg_name == "Array" || arg_name.split("::").last == "Array" || (@cached_constants ||= constant_values).key?(arg_name.split("::").last)
+                  end
+                end
+              end
+            end
+          end
+        end
+        @array_subclass = found ? :yes : :no
+      end
+      @array_subclass == :yes
+    end
+
+    # Whether any constant matching a built-in collection owner is reassigned
+    # or referenced in a constant alias (e.g. `List = Array`, `List = Object::Array`,
+    # `List = (Array)`, or `A, B = Array, Hash`).
+    #: () -> bool
+    def map_owner_reassigned?
+      if @map_owner_reassigned.nil?
+        values = (@cached_constants ||= constant_values)
+        found = values.key?(nil)
+        found ||= values.any? do |name, writes|
+          next false unless name
+
+          MAP_OWNERS.include?(name) || writes.any? do |w|
+            next true if w.nil?
+
+            const = unwrapped_const_name(w)
+            const && (MAP_OWNERS.include?(const) || MAP_OWNERS.include?(const.split("::").last.to_s))
+          end
+        end
+        @map_owner_reassigned = found ? :yes : :no
+      end
+      @map_owner_reassigned == :yes
+    end
+
+    # Whether a constant may have been altered by const_set, remove_const, or stub_const.
+    # Unfrozen constants are already rejected by `frozen_collection_kind`.
     #: (String) -> bool
     def constant_mutated?(name)
       return true if (@cached_constants ||= constant_values).key?(nil)
-
       return true if holding("stub_const").any? { |src| !src.calls.fetch(:stub_const, []).empty? }
-      return true if holding("extend").any? do |src|
-        src.calls.fetch(:extend, []).any? do |call|
-          call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::ConstantReadNode) && call.receiver.name.to_s == name
-        end
-      end
+      return true if holding("remove_const").any? { |src| !src.calls.fetch(:remove_const, []).empty? }
 
-      false
+      name.empty?
     end
 
-    # Whether the app may override or redefine `method` (`:map`, `:each`, or
-    # `:freeze`) on a built-in collection class or via dynamic definers.
+    # Whether a module mixed in by `call` is uniquely defined in `@texts` and
+    # neither defines `method` nor uses `undef`, `alias`, receiver defs, or
+    # sensitive definers/mixins.
+    #: (Source, Prism::CallNode, Symbol) -> bool
+    def safe_mixin_for?(_source, call, method)
+      return false if call.block
+
+      args = call.arguments&.arguments || []
+      return false if args.empty?
+
+      all_defs = collection_module_defs
+      args.all? do |arg|
+        full = unwrapped_const_name(arg) or next false
+        mod_name = full.split("::").last.to_s
+        next false if mod_name.empty?
+
+        entries = all_defs[mod_name]
+        next false unless entries.size == 1
+
+        entry_full, mod_node = entries.first
+        next false unless entry_full == full && (mod_node.is_a?(Prism::ModuleNode) || mod_node.is_a?(Prism::ClassNode))
+
+        bad_inside = false
+        pending = mod_node.compact_child_nodes
+        until pending.empty?
+          inner = pending.pop or next
+          if inner.is_a?(Prism::DefNode) && (inner.name == method || !inner.receiver.nil?)
+            bad_inside = true
+          elsif inner.is_a?(Prism::CallNode) && MAP_SENSITIVE.include?(inner.name.to_s)
+            concern_extend = inner.name == :extend && inner.receiver.nil? && inner.block.nil? &&
+                             (inner.arguments&.arguments || []).size == 1 &&
+                             %w[ActiveSupport::Concern ::ActiveSupport::Concern].include?(inner.arguments&.arguments&.first&.slice)
+            bad_inside = true unless concern_extend
+          elsif inner.is_a?(Prism::AliasMethodNode) || inner.is_a?(Prism::UndefNode)
+            bad_inside = true
+          end
+          pending.concat(inner.compact_child_nodes) unless inner.is_a?(Prism::DefNode)
+        end
+        !bad_inside
+      end
+    end
+
+    # Whether the app may override or redefine `method` (`:map`, `:filter_map`,
+    # `:select`, `:each`, `:freeze`, `:Array`, etc.) on a built-in collection
+    # class or via an unknown owner / mixin / dynamic definer.
     #: (Symbol) -> bool
     def collection_method_altered?(method)
       return @collection_map_safe.fetch(method) if @collection_map_safe.key?(method)
 
       target = method.to_s
-      bad = renamed.include?(target) || renamed.any? { MAP_SENSITIVE.include?(_1) }
+      undefs, dyn_undef = undef_targets
+      bad = map_owner_reassigned? || dyn_undef || undefs.include?(target) ||
+            renamed.include?(target) || renamed.any? { MAP_SENSITIVE.include?(_1) }
+      bad ||= %i[prepend_features append_features extend_object].any? do |hook|
+        holding(hook.to_s).any? { |src| !src.calls.fetch(hook, []).empty? }
+      end
       bad ||= holding(target).any? do |src|
         src.defs.fetch(method, []).any? do |defn|
-          MAP_OWNERS.include?(src.class_of(defn)) || loose_body?(src, defn)
+          owner = src.class_of(defn)
+          short = owner&.split("::")&.last.to_s
+          method == :Array || !defn.receiver.nil? ||
+            owner.nil? || owner.empty? || MAP_OWNERS.include?(owner) || MAP_OWNERS.include?(short) ||
+            loose_body?(src, defn) || (@cached_constants ||= constant_values).key?(short)
         end
       end
       bad ||= %i[include prepend extend].any? do |mixin|
@@ -1966,20 +2200,53 @@ module Sigfactory
           src.calls.fetch(mixin, []).any? do |call|
             next false unless call.is_a?(Prism::CallNode)
 
-            owner = call.receiver ? call.receiver.slice.delete_prefix("::") : src.class_of(call)
-            MAP_OWNERS.include?(owner)
+            owner = call.receiver ? unwrapped_const_name(call.receiver) : src.class_of(call)
+            short = owner&.split("::")&.last.to_s
+            unsafe_owner = owner.nil? || owner.empty? || loose_body?(src, call) ||
+                           (@cached_constants ||= constant_values).key?(short)
+            if unsafe_owner || MAP_OWNERS.include?(owner) || MAP_OWNERS.include?(short)
+              !safe_mixin_for?(src, call, method)
+            else
+              false
+            end
           end
         end
       end
       bad ||= holding("using").any? { |src| !src.calls.fetch(:using, []).empty? }
       bad ||= holding("refine").any? do |src|
         src.calls.fetch(:refine, []).any? do |call|
-          call.is_a?(Prism::CallNode) && (arg = call.arguments&.arguments&.first) && MAP_OWNERS.include?(arg.slice.delete_prefix("::"))
+          next false unless call.is_a?(Prism::CallNode)
+
+          arg = call.arguments&.arguments&.first
+          name = unwrapped_const_name(arg)
+          arg && (name.nil? || MAP_OWNERS.include?(name) || MAP_OWNERS.include?(name.split("::").last.to_s))
         end
       end
-      bad ||= %i[eval class_eval module_eval instance_eval].any? do |name|
+      bad ||= %i[eval class_eval module_eval instance_eval class_exec module_exec instance_exec].any? do |name|
         holding(name.to_s).any? do |src|
-          src.calls.fetch(name, []).any? { _1.is_a?(Prism::CallNode) && !(_1.arguments&.arguments || []).empty? }
+          src.calls.fetch(name, []).any? do |call|
+            next false unless call.is_a?(Prism::CallNode)
+            next true unless (call.arguments&.arguments || []).empty?
+
+            blk = call.block
+            next true if blk && !blk.is_a?(Prism::BlockNode)
+            next false unless blk.is_a?(Prism::BlockNode)
+
+            bad_blk = false
+            pending = blk.compact_child_nodes
+            until pending.empty?
+              inner = pending.pop or next
+              if inner.is_a?(Prism::DefNode) && (inner.name == method || !inner.receiver.nil?)
+                bad_blk = true
+              elsif inner.is_a?(Prism::CallNode) && MAP_SENSITIVE.include?(inner.name.to_s)
+                bad_blk = true
+              elsif inner.is_a?(Prism::AliasMethodNode) || inner.is_a?(Prism::UndefNode)
+                bad_blk = true
+              end
+              pending.concat(inner.compact_child_nodes)
+            end
+            bad_blk
+          end
         end
       end
       bad ||= MAP_DEFINERS.any? do |name|
@@ -1993,10 +2260,8 @@ module Sigfactory
                 arg.unescaped == target || MAP_SENSITIVE.include?(arg.unescaped)
               elsif name == :delegate && arg.is_a?(Prism::KeywordHashNode)
                 false
-              elsif name == :def_delegator || name == :def_delegators
-                true
               else
-                name == :alias_method || name == :define_method || name == :redefine_method || name == :define_singleton_method || name == :redefine_singleton_method
+                true
               end
             end
           end
@@ -2015,8 +2280,9 @@ module Sigfactory
             if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
               MAP_SENSITIVE.include?(first.unescaped)
             else
+              owner = call.receiver ? unwrapped_const_name(call.receiver) : src.class_of(call)
               !call.block.nil? || args.size > 1 ||
-                MAP_OWNERS.include?(call.receiver ? call.receiver.slice.delete_prefix("::") : src.class_of(call))
+                owner.nil? || MAP_OWNERS.include?(owner) || MAP_OWNERS.include?(owner.split("::").last.to_s)
             end
           end
         end
@@ -2241,7 +2507,7 @@ module Sigfactory
     # Whether a def gives its method to what the text around it does not name:
     # one in a block (`Taker.class_eval do`, `included do`, `refine Taker do`),
     # or in `class << Taker`.
-    #: (Source, Prism::DefNode) -> bool
+    #: (Source, Prism::Node) -> bool
     def loose_body?(source, method)
       node = method #: Prism::Node
       while (up = source.parent(node))
