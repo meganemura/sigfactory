@@ -209,8 +209,9 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs readers: Array[[String, String, String]] -- `[owner, reader_name, plain_type]`
     # @rbs replaced: Set[Symbol]?
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?replaced: Set[Symbol]?) -> [Hash[[String, String], String], Hash[String, Hash[Integer, String]]]
-    def self.guarded_controller_actions(files, controllers, readers, replaced: nil)
+    # @rbs model_names: Set[String]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?replaced: Set[Symbol]?, ?model_names: Set[String]) -> [Hash[[String, String], String], Hash[String, Hash[Integer, String]]]
+    def self.guarded_controller_actions(files, controllers, readers, replaced: nil, model_names: Set.new)
       narrowed = {} #: Hash[[String, String], String]
       notes = {} #: Hash[String, Hash[Integer, String]]
       return [narrowed, notes] if files.empty? || controllers.empty? || readers.empty?
@@ -226,15 +227,20 @@ module Sigfactory
       trees = {} #: Hash[String, Prism::Node]
       files.each do |path, source|
         parsed = Trees.of(source)
-        next unless parsed.success?
+        return [narrowed, notes] unless parsed.success?
 
         trees[path] = parsed.value
       end
 
       all_classes = collect_all_classes(trees)
+      ctrl_names = controllers.to_set { _1.name.delete_prefix("::") }
+      return [narrowed, notes] if ctrl_names.any? { ambiguous_short_name?(all_classes, _1) }
+      return [narrowed, notes] if dynamic_eval_present?(trees, ctrl_names, nilable_readers.to_set { _1[0] })
+
       app_defs = collect_app_def_names(trees)
+      dynamic_defs = collect_dynamic_def_names(trees)
       halts = (%i[redirect_to head render raise fail] - (replaced ? replaced.to_a : [])).to_set
-      halts_safe = halts.reject { app_defs.include?(_1) }.to_set
+      halts_safe = halts.reject { app_defs.include?(_1) || dynamic_defs.include?(_1) }.to_set
 
       # Index all controller method DefNodes by [path, line].
       defs_by_place = {} #: Hash[[String, Integer], Prism::DefNode]
@@ -252,24 +258,53 @@ module Sigfactory
           action_place = controller.defined[action_name] or next
           action_def = defs_by_place[[action_place.path, action_place.line]] or next
           next unless no_params?(action_def)
+          next if controller_action_called_directly?(trees, controller, controllers, all_classes, action_name)
 
           running = controller.callbacks.select { _1.runs?(action_name) }
           next if running.empty?
-          next if running.any? { _1.conditional || _1.method.nil? || !controller.defined.key?(_1.method.to_s) }
 
-          slot_call = sole_statement(action_def.body) or next
+          body = action_def.body or next
+          lines = files[action_place.path].to_s.lines
           nilable_readers.each do |owner, reader_name, non_nil|
-            next unless slot_call.is_a?(Prism::CallNode) && slot_call.name.to_s == reader_name &&
-                        slot_call.arguments.nil? && slot_call.block.nil? &&
-                        const_name(slot_call.receiver)&.delete_prefix("::") == owner
-
             slot = Slot.new(owner:, reader: reader_name, writer: "#{reader_name}=", ivar: "@#{reader_name}")
-            next unless controller_callbacks_guard?(running, controller, defs_by_place, slot, all_classes, halts_safe, app_defs)
+            next if ambiguous_short_name?(all_classes, owner)
+            next if slot_owner_aliased?(trees, owner)
 
-            narrowed[[ctrl_name, action_name]] = non_nil
-            line_text = files[action_place.path].to_s.lines[action_place.line - 1].to_s
-            (notes[action_place.path] ||= {})[action_place.line] = non_nil unless line_text.match?(/\s#/)
-            break
+            mutators = slot_mutators(trees, slot) | dynamic_defs
+            next unless controller_callbacks_guard?(running, controller, defs_by_place, slot, all_classes, halts_safe, mutators, model_names)
+
+            slot_call = sole_statement(body)
+            if match_slot_read?(slot_call, owner, reader_name)
+              narrowed[[ctrl_name, action_name]] = non_nil
+              note_line = slot_call&.location&.end_line
+              if note_line && note_line == action_def.location.start_line
+                line_text = lines[note_line - 1].to_s
+                (notes[action_place.path] ||= {})[note_line] = non_nil unless line_text.match?(/\s#/)
+              end
+              break
+            end
+
+            # Otherwise narrow single-line `@ivar = Owner.<reader>` / `local = Owner.<reader>`
+            # statements before any statement that may mutate or reset the slot.
+            stmts = body.is_a?(Prism::StatementsNode) ? body.body : [body]
+            marked = false
+            stmts.each do |stmt|
+              if stmt.is_a?(Prism::InstanceVariableWriteNode) || stmt.is_a?(Prism::LocalVariableWriteNode)
+                if match_slot_read?(stmt.value, owner, reader_name) && stmt.location.start_line == stmt.location.end_line
+                  line_text = lines[stmt.location.start_line - 1].to_s
+                  after = line_text.byteslice(stmt.location.end_column..).to_s.strip
+                  if after.empty? && !line_text.match?(/\s#/)
+                    (notes[action_place.path] ||= {})[stmt.location.start_line] = non_nil
+                    marked = true
+                  end
+                  next
+                end
+                break unless pure_expr?(stmt.value, slot, "", mutators)
+              else
+                break unless pure_expr?(stmt, slot, "", mutators)
+              end
+            end
+            break if marked
           end
         end
       end
@@ -297,25 +332,30 @@ module Sigfactory
 
       register_name = find_register(singleton_defs, list_name) or return nil
       halt_info = find_halt(instance_defs) or return nil
-      halt_name, flag_ivar = halt_info
+      halt_name, flag_ivar, halt_sym = halt_info
 
-      run_name = find_run(instance_defs, list_name, flag_ivar) or return nil
+      run_info = find_run(instance_defs, list_name, flag_ivar, halt_sym) or return nil
+      run_name, pred_name = run_info
 
-      # Require exactly those 4 methods on their exact sides (singleton vs instance).
+      # Require exactly those 4 methods (plus the exact predicate method referenced by `until`).
       return nil unless singleton_defs.keys.sort == [list_name, register_name].sort
-      return nil unless instance_defs.keys.sort == [halt_name, run_name].sort
+      expected_instances = pred_name ? [halt_name, run_name, pred_name].sort : [halt_name, run_name].sort
+      return nil unless instance_defs.keys.sort == expected_instances
 
       Facts::LibraryGuard.new(
         owner: full_name,
         register: register_name,
         list: list_name,
         halt: halt_name,
-        run: run_name
+        run: run_name,
+        pred: pred_name
       )
     end
     private_class_method :extract_runner
 
-    # Collect `[singleton_defs, instance_defs]` at the top level of a class body.
+    # Collect `[singleton_defs, instance_defs]` at the top level of a class body,
+    # also flattening `class << self` blocks for singleton definitions and
+    # skipping bare `private` / `protected` / `public` visibility calls.
     # @rbs body: Prism::Node?
     #: (Prism::Node?) -> [Hash[String, Prism::DefNode], Hash[String, Prism::DefNode]]?
     def self.collect_defs(body)
@@ -324,18 +364,35 @@ module Sigfactory
       singletons = {} #: Hash[String, Prism::DefNode]
       instances = {} #: Hash[String, Prism::DefNode]
       body.body.each do |stmt|
-        return nil unless stmt.is_a?(Prism::DefNode)
+        case stmt
+        when Prism::DefNode
+          if stmt.receiver.is_a?(Prism::SelfNode)
+            name = stmt.name.to_s
+            return nil if singletons.key?(name)
 
-        if stmt.receiver.is_a?(Prism::SelfNode)
-          name = stmt.name.to_s
-          return nil if singletons.key?(name)
+            singletons[name] = stmt
+          elsif stmt.receiver.nil?
+            name = stmt.name.to_s
+            return nil if instances.key?(name)
 
-          singletons[name] = stmt
-        elsif stmt.receiver.nil?
-          name = stmt.name.to_s
-          return nil if instances.key?(name)
+            instances[name] = stmt
+          else
+            return nil
+          end
+        when Prism::SingletonClassNode
+          return nil unless stmt.expression.is_a?(Prism::SelfNode)
+          return nil unless stmt.body.is_a?(Prism::StatementsNode)
 
-          instances[name] = stmt
+          stmt.body.body.each do |inner|
+            return nil unless inner.is_a?(Prism::DefNode) && inner.receiver.nil?
+
+            name = inner.name.to_s
+            return nil if singletons.key?(name)
+
+            singletons[name] = inner
+          end
+        when Prism::CallNode
+          return nil unless stmt.receiver.nil? && stmt.arguments.nil? && stmt.block.nil? && %i[private protected public].include?(stmt.name)
         else
           return nil
         end
@@ -344,7 +401,8 @@ module Sigfactory
     end
     private_class_method :collect_defs
 
-    # Match `def self.<list> = @<ivar> ||= []`.
+    # Match `def self.<list> = @<ivar> ||= []` OR
+    #   `def <list>; @<ivar> = [] unless @<ivar>; @<ivar>; end`.
     # @rbs singletons: Hash[String, Prism::DefNode]
     #: (Hash[String, Prism::DefNode]) -> [String, Symbol]?
     def self.find_list_reader(singletons)
@@ -352,19 +410,33 @@ module Sigfactory
       singletons.each do |name, defn|
         next unless no_params?(defn)
 
-        stmt = sole_statement(defn.body) or next
-        next unless stmt.is_a?(Prism::InstanceVariableOrWriteNode)
-        next unless stmt.value.is_a?(Prism::ArrayNode) && stmt.value.elements.empty?
+        ivar = nil #: Symbol?
+        if (stmt = sole_statement(defn.body))
+          if stmt.is_a?(Prism::InstanceVariableOrWriteNode) && stmt.value.is_a?(Prism::ArrayNode) && stmt.value.elements.empty?
+            ivar = stmt.name
+          end
+        elsif defn.body.is_a?(Prism::StatementsNode) && defn.body.body.size == 2
+          first, second = defn.body.body
+          if first.is_a?(Prism::UnlessNode) && first.else_clause.nil? &&
+             first.predicate.is_a?(Prism::InstanceVariableReadNode) &&
+             (assign = sole_statement(first.statements)) &&
+             assign.is_a?(Prism::InstanceVariableWriteNode) && assign.name == first.predicate.name &&
+             assign.value.is_a?(Prism::ArrayNode) && assign.value.elements.empty? &&
+             second.is_a?(Prism::InstanceVariableReadNode) && second.name == first.predicate.name
+            ivar = first.predicate.name
+          end
+        end
+        next unless ivar
 
         return nil if found
 
-        found = [name, stmt.name]
+        found = [name, ivar]
       end
       found
     end
     private_class_method :find_list_reader
 
-    # Match `def self.<register>(step) = <list> << step`.
+    # Match `def self.<register>(step) = <list> << step` or `<list>.push(step)`.
     # @rbs singletons: Hash[String, Prism::DefNode]
     # @rbs list_name: String
     #: (Hash[String, Prism::DefNode], String) -> String?
@@ -373,7 +445,7 @@ module Sigfactory
       singletons.each do |name, defn|
         param = single_required_param(defn) or next
         stmt = sole_statement(defn.body) or next
-        next unless stmt.is_a?(Prism::CallNode) && stmt.name == :<< && !stmt.block
+        next unless stmt.is_a?(Prism::CallNode) && %i[<< push].include?(stmt.name) && !stmt.block
         next unless receiver_is_list?(stmt.receiver, list_name)
 
         args = stmt.arguments&.arguments || []
@@ -388,20 +460,27 @@ module Sigfactory
     end
     private_class_method :find_register
 
-    # Match `def <halt> = @<flag> = true`.
+    # Match `def <halt> = @<flag> = true` OR `def <halt> = @<flag> = :<sym>`
+    # paired with a predicate `def <pred> = @<flag> == :<sym>`.
+    # Returns `[halt_name, flag_ivar, halt_sym]` (`halt_sym` is nil for `true`).
     # @rbs instances: Hash[String, Prism::DefNode]
-    #: (Hash[String, Prism::DefNode]) -> [String, Symbol]?
+    #: (Hash[String, Prism::DefNode]) -> [String, Symbol, String?]?
     def self.find_halt(instances)
-      found = nil #: [String, Symbol]?
+      found = nil #: [String, Symbol, String?]?
       instances.each do |name, defn|
         next unless no_params?(defn)
 
         stmt = sole_statement(defn.body) or next
-        next unless stmt.is_a?(Prism::InstanceVariableWriteNode) && stmt.value.is_a?(Prism::TrueNode)
+        next unless stmt.is_a?(Prism::InstanceVariableWriteNode)
+        halt_sym = case stmt.value
+                   when Prism::TrueNode then nil
+                   when Prism::SymbolNode then stmt.value.unescaped
+                   else next
+                   end
 
         return nil if found
 
-        found = [name, stmt.name]
+        found = [name, stmt.name, halt_sym]
       end
       found
     end
@@ -412,27 +491,118 @@ module Sigfactory
     #     self.class.<list>.each { |step| send(step); return if @<flag> }
     #     send(action)
     #   end
+    # OR:
+    #   def <run>(action)
+    #     chain = [*self.class.<list>, action]
+    #     public_send(chain.shift) until chain.empty? || <pred>
+    #   end
+    # Returns `[run_name, pred_name]` (`pred_name` is nil when reading `@<flag>` directly).
     # @rbs instances: Hash[String, Prism::DefNode]
     # @rbs list_name: String
     # @rbs flag_ivar: Symbol
-    #: (Hash[String, Prism::DefNode], String, Symbol) -> String?
-    def self.find_run(instances, list_name, flag_ivar)
-      found = nil #: String?
+    # @rbs halt_sym: String?
+    #: (Hash[String, Prism::DefNode], String, Symbol, String?) -> [String, String?]?
+    def self.find_run(instances, list_name, flag_ivar, halt_sym)
+      found = nil #: [String, String?]?
       instances.each do |name, defn|
         param = single_required_param(defn) or next
         body = defn.body
         next unless body.is_a?(Prism::StatementsNode) && body.body.size == 2
 
-        next unless each_guard_loop?(body.body[0], list_name, flag_ivar)
-        next unless bare_dispatch_call?(body.body[1], param)
+        pred_name = nil #: String?
+        ok = if halt_sym.nil? && each_guard_loop?(body.body[0], list_name, flag_ivar) && bare_dispatch_call?(body.body[1], param)
+               true
+             else
+               matched, pred_name = until_guard_loop(body.body[0], body.body[1], param, list_name, flag_ivar, halt_sym, instances)
+               matched
+             end
+        next unless ok
 
         return nil if found
 
-        found = name
+        found = [name, pred_name]
       end
       found
     end
     private_class_method :find_run
+
+    # @rbs first: Prism::Node
+    # @rbs second: Prism::Node
+    # @rbs param: Symbol
+    # @rbs list_name: String
+    # @rbs flag_ivar: Symbol
+    # @rbs halt_sym: String?
+    # @rbs instances: Hash[String, Prism::DefNode]
+    #: (Prism::Node, Prism::Node, Symbol, String, Symbol, String?, Hash[String, Prism::DefNode]) -> [bool, String?]
+    def self.until_guard_loop(first, second, param, list_name, flag_ivar, halt_sym, instances)
+      return [false, nil] unless first.is_a?(Prism::LocalVariableWriteNode) && first.value.is_a?(Prism::ArrayNode)
+
+      chain = first.name
+      elems = first.value.elements
+      return [false, nil] unless elems.size == 2
+      return [false, nil] unless elems[0].is_a?(Prism::SplatNode) && self_class_list?(elems[0].expression, list_name)
+      return [false, nil] unless elems[1].is_a?(Prism::LocalVariableReadNode) && elems[1].name == param
+      return [false, nil] unless second.is_a?(Prism::UntilNode)
+
+      pred = second.predicate
+      return [false, nil] unless pred.is_a?(Prism::OrNode)
+      return [false, nil] unless call_on_local?(pred.left, chain, :empty?)
+
+      ok_pred, pred_name = halted_predicate(pred.right, flag_ivar, halt_sym, instances)
+      return [false, nil] unless ok_pred
+
+      call = sole_statement(second.statements)
+      return [false, nil] unless call.is_a?(Prism::CallNode) && call.block.nil?
+      return [false, nil] unless (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) && %i[send public_send __send__].include?(call.name)
+
+      args = call.arguments&.arguments || []
+      [args.size == 1 && call_on_local?(args.first, chain, :shift), pred_name]
+    end
+    private_class_method :until_guard_loop
+
+    # @rbs node: Prism::Node?
+    # @rbs list_name: String
+    #: (Prism::Node?, String) -> bool
+    def self.self_class_list?(node, list_name)
+      return false unless node.is_a?(Prism::CallNode) && node.name.to_s == list_name && node.arguments.nil? && node.block.nil?
+
+      cls_call = node.receiver
+      cls_call.is_a?(Prism::CallNode) && cls_call.name == :class && cls_call.arguments.nil? && cls_call.block.nil? && cls_call.receiver.is_a?(Prism::SelfNode)
+    end
+    private_class_method :self_class_list?
+
+    # @rbs node: Prism::Node?
+    # @rbs local: Symbol
+    # @rbs name: Symbol
+    #: (Prism::Node?, Symbol, Symbol) -> bool
+    def self.call_on_local?(node, local, name)
+      node.is_a?(Prism::CallNode) && node.name == name && node.arguments.nil? && node.block.nil? &&
+        node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.name == local
+    end
+    private_class_method :call_on_local?
+
+    # @rbs node: Prism::Node
+    # @rbs flag_ivar: Symbol
+    # @rbs halt_sym: String?
+    # @rbs instances: Hash[String, Prism::DefNode]
+    #: (Prism::Node, Symbol, String?, Hash[String, Prism::DefNode]) -> [bool, String?]
+    def self.halted_predicate(node, flag_ivar, halt_sym, instances)
+      if node.is_a?(Prism::InstanceVariableReadNode)
+        return [halt_sym.nil? && node.name == flag_ivar, nil]
+      end
+      return [false, nil] unless halt_sym && node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && node.arguments.nil? && node.block.nil?
+
+      pred_name = node.name.to_s
+      defn = instances[pred_name] or return [false, nil]
+      stmt = sole_statement(defn.body) or return [false, nil]
+      args = stmt.arguments&.arguments || [] if stmt.is_a?(Prism::CallNode)
+      arg = args&.first
+      ok = no_params?(defn) && stmt.is_a?(Prism::CallNode) && stmt.name == :== && stmt.block.nil? &&
+           stmt.receiver.is_a?(Prism::InstanceVariableReadNode) && stmt.receiver.name == flag_ivar &&
+           args&.size == 1 && arg.is_a?(Prism::SymbolNode) && arg.unescaped == halt_sym
+      [ok, ok ? pred_name : nil]
+    end
+    private_class_method :halted_predicate
 
     # @rbs node: Prism::Node?
     # @rbs list_name: String
@@ -522,6 +692,16 @@ module Sigfactory
       classes
     end
     private_class_method :collect_all_classes
+
+    # Whether two distinct classes share the same unqualified short name as `name`.
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs name: String
+    #: (Hash[String, Array[Prism::ClassNode]], String) -> bool
+    def self.ambiguous_short_name?(classes, name)
+      short = name.delete_prefix("::").split("::").last
+      classes.keys.count { _1.split("::").last == short } > 1
+    end
+    private_class_method :ambiguous_short_name?
 
     # Whether two distinct classes share the same unqualified short name.
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
@@ -638,6 +818,7 @@ module Sigfactory
         # Reject if the subclass overrides any runner method, or if anything
         # outside the class body calls register/list directly.
         forbidden = [runner.register, runner.list, runner.halt, runner.run]
+        forbidden << runner.pred if runner.pred
         next if forbidden.any? { methods.key?(_1) }
         next if runner_state_touched?(trees, klass, runner)
 
@@ -747,6 +928,285 @@ module Sigfactory
     end
     private_class_method :parse_guarded_class
 
+    # Reject dynamic eval / const_set / redefine constructs that could change
+    # methods or mutate Current outside static def bodies. A literal-block
+    # `class_eval` / `module_eval` on an unrelated constant class is allowed
+    # because its block body is still scanned by the checks below.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs ctrl_names: Set[String]
+    # @rbs owner_names: Set[String]
+    #: (Hash[String, Prism::Node], Set[String], Set[String]) -> bool
+    def self.dynamic_eval_present?(trees, ctrl_names, owner_names)
+      hard = %i[eval const_set redefine_method redefine_singleton_method].to_set
+      block_evals = %i[class_eval module_eval instance_eval].to_set
+      roots = %w[Object BasicObject Module Class Kernel].to_set
+      trees.each_value do |tree|
+        found = false
+        walk_nodes(tree) do |cur|
+          next unless cur.is_a?(Prism::CallNode)
+
+          if hard.include?(cur.name)
+            found = true
+          elsif block_evals.include?(cur.name)
+            recv = const_name(cur.receiver)&.delete_prefix("::")
+            safe = cur.arguments.nil? && cur.block.is_a?(Prism::BlockNode) &&
+                   !recv.nil? && !roots.include?(recv) &&
+                   !ctrl_names.include?(recv) && !owner_names.include?(recv)
+            found = true unless safe
+          end
+        end
+        return true if found
+      end
+      false
+    end
+    private_class_method :dynamic_eval_present?
+
+    # Method names created dynamically via `define_method`, `alias_method`,
+    # `define_singleton_method`, or `delegate`, whose bodies are not DefNodes.
+    # @rbs trees: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Set[Symbol]
+    def self.collect_dynamic_def_names(trees)
+      names = Set.new #: Set[Symbol]
+      trees.each_value do |tree|
+        walk_nodes(tree) do |cur|
+          case cur
+          when Prism::AliasMethodNode
+            names << cur.new_name.unescaped.to_sym if cur.new_name.is_a?(Prism::SymbolNode)
+          when Prism::CallNode
+            if %i[define_method define_singleton_method alias_method delegate].include?(cur.name)
+              args = cur.arguments&.arguments || []
+              args.each do |arg|
+                names << arg.unescaped.to_sym if arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode)
+              end
+            end
+          end
+        end
+      end
+      names
+    end
+    private_class_method :collect_dynamic_def_names
+
+    # Whether any constant assignment aliases `owner` (e.g. `C = Current`).
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs owner: String
+    #: (Hash[String, Prism::Node], String) -> bool
+    def self.slot_owner_aliased?(trees, owner)
+      trees.each_value do |tree|
+        found = false
+        walk_nodes(tree) do |cur|
+          val = case cur
+                when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+                     Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+                  cur.value
+                end
+          found = true if val && const_name(val)&.delete_prefix("::") == owner
+        end
+        return true if found
+      end
+      false
+    end
+    private_class_method :slot_owner_aliased?
+
+    # Method names that may directly or transitively mutate or reset `slot`
+    # (calling `slot.writer`, calling anything on `slot.owner` other than `slot.reader`,
+    # aliasing `slot.owner`, or calling a dynamic dispatch method).
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs slot: Slot
+    #: (Hash[String, Prism::Node], Slot) -> Set[Symbol]
+    def self.slot_mutators(trees, slot)
+      defs = Hash.new { |h, k| h[k] = [] } #: Hash[Symbol, Array[Prism::DefNode]]
+      trees.each_value do |tree|
+        walk_nodes(tree) { |n| defs[n.name] << n if n.is_a?(Prism::DefNode) }
+      end
+
+      writer_sym = slot.writer.to_sym
+      mutators = Set.new #: Set[Symbol]
+      calls_of = {} #: Hash[Symbol, Set[Symbol]]
+      defs.each do |name, nodes|
+        called = Set.new #: Set[Symbol]
+        direct = false
+        nodes.each do |defn|
+          owner_reads = Set.new.compare_by_identity #: Set[Prism::Node]
+          [defn.parameters, defn.body].compact.each do |part|
+            walk_nodes(part) do |cur|
+              case cur
+              when Prism::CallNode
+                called << cur.name
+                if cur.name == writer_sym || DYNAMIC.include?(cur.name)
+                  direct = true
+                elsif const_name(cur.receiver)&.delete_prefix("::") == slot.owner
+                  if cur.name.to_s == slot.reader && cur.arguments.nil? && cur.block.nil?
+                    owner_reads << cur.receiver if cur.receiver
+                  else
+                    direct = true
+                  end
+                end
+              when Prism::ConstantReadNode, Prism::ConstantPathNode
+                direct = true if const_name(cur)&.delete_prefix("::") == slot.owner && !owner_reads.include?(cur)
+              when Prism::BlockArgumentNode
+                expr = cur.expression
+                direct = true if expr.is_a?(Prism::SymbolNode) && (expr.unescaped == slot.writer || expr.unescaped == "reset" || DYNAMIC.include?(expr.unescaped.to_sym))
+              end
+            end
+          end
+        end
+        calls_of[name] = called
+        mutators << name if direct
+      end
+
+      loop do
+        added = false
+        calls_of.each do |name, called|
+          next if mutators.include?(name)
+          next unless called.any? { mutators.include?(_1) }
+
+          mutators << name
+          added = true
+        end
+        break unless added
+      end
+      mutators
+    end
+    private_class_method :slot_mutators
+
+    # Match `Owner.<reader>` with no arguments and no block.
+    # @rbs node: Prism::Node?
+    # @rbs owner: String
+    # @rbs reader_name: String
+    #: (Prism::Node?, String, String) -> bool
+    def self.match_slot_read?(node, owner, reader_name)
+      node.is_a?(Prism::CallNode) && node.name.to_s == reader_name &&
+        node.arguments.nil? && node.block.nil? &&
+        const_name(node.receiver)&.delete_prefix("::") == owner
+    end
+    private_class_method :match_slot_read?
+
+    # Whether a controller action may be called directly outside Rails dispatch.
+    # Unlike `called_directly?` (which is global), a bare/self call in an unrelated
+    # controller class does not disqualify this controller's action with the same name.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs controller: Facts::Controller
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs all_classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs action_name: String
+    #: (Hash[String, Prism::Node], Facts::Controller, Array[Facts::Controller], Hash[String, Array[Prism::ClassNode]], String) -> bool
+    def self.controller_action_called_directly?(trees, controller, controllers, all_classes, action_name)
+      target = action_name.to_sym
+      ctrl_name = controller.name.delete_prefix("::")
+      controller_names = controllers.to_set { _1.name.delete_prefix("::") }
+      family = controller_family(ctrl_name, all_classes)
+
+      trees.each_value do |tree|
+        return true if direct_action_call_in?(tree, [], controller_names, family, target, action_name)
+      end
+      false
+    end
+    private_class_method :controller_action_called_directly?
+
+    # Ancestors and descendants of `ctrl_name` across `all_classes`.
+    # @rbs ctrl_name: String
+    # @rbs all_classes: Hash[String, Array[Prism::ClassNode]]
+    #: (String, Hash[String, Array[Prism::ClassNode]]) -> Set[String]
+    def self.controller_family(ctrl_name, all_classes)
+      parents = Hash.new { |h, k| h[k] = [] } #: Hash[String, Array[String]]
+      children = Hash.new { |h, k| h[k] = [] } #: Hash[String, Array[String]]
+      all_classes.each do |name, nodes|
+        nodes.each do |node|
+          next unless node.superclass
+
+          sup = const_name(node.superclass)&.delete_prefix("::") or next
+          parents[name] << sup
+          children[sup] << name
+        end
+      end
+      descendants = Set[ctrl_name]
+      queue = [ctrl_name]
+      until queue.empty?
+        cur = queue.shift.to_s
+        children[cur].each do |c|
+          next if descendants.include?(c) || !all_classes.key?(c)
+
+          descendants << c
+          queue << c
+        end
+      end
+      ancestors = Set[ctrl_name]
+      queue = [ctrl_name]
+      until queue.empty?
+        cur = queue.shift.to_s
+        parents[cur].each do |p|
+          next if ancestors.include?(p) || !all_classes.key?(p)
+
+          ancestors << p
+          queue << p
+        end
+      end
+      ancestors | descendants
+    end
+    private_class_method :controller_family
+
+    # Check `ctrl_name` and its direct family for bare calls or unknown receivers.
+    # @rbs node: Prism::Node
+    # @rbs scope: Array[String]
+    # @rbs controller_names: Set[String]
+    # @rbs family: Set[String]
+    # @rbs target: Symbol
+    # @rbs action_name: String
+    #: (Prism::Node, Array[String], Set[String], Set[String], Symbol, String) -> bool
+    def self.direct_action_call_in?(node, scope, controller_names, family, target, action_name)
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        raw = const_name(node.constant_path)
+        next_scope = if raw&.start_with?("::")
+                       raw.delete_prefix("::").split("::")
+                     elsif raw
+                       scope + raw.split("::")
+                     else
+                       scope
+                     end
+        return node.child_nodes.compact.any? { direct_action_call_in?(_1, next_scope, controller_names, family, target, action_name) }
+      end
+
+      current_class = scope.join("::")
+      if node.is_a?(Prism::BlockArgumentNode)
+        expr = node.expression
+        return true if expr.is_a?(Prism::SymbolNode) && expr.unescaped == action_name
+      elsif node.is_a?(Prism::AliasMethodNode)
+        return true if node.old_name.is_a?(Prism::SymbolNode) && node.old_name.unescaped == action_name
+        return true if node.new_name.is_a?(Prism::SymbolNode) && node.new_name.unescaped == action_name
+      elsif node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+        return true if family.include?(current_class)
+      elsif node.is_a?(Prism::CallNode)
+        if node.name == :alias_method
+          args = node.arguments&.arguments || []
+          return true if args.any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == action_name }
+        end
+        if %i[send public_send __send__ method public_method instance_method try try! instance_exec instance_eval eval].include?(node.name)
+          first = node.arguments&.arguments&.first
+          if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            return true if first.unescaped == action_name
+          else
+            return true
+          end
+        end
+
+        if node.name == target
+          if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            # Inside an unrelated controller class, bare `show` calls that controller's own action.
+            unrelated_ctrl = controller_names.include?(current_class) && !family.include?(current_class)
+            return true unless unrelated_ctrl
+          else
+            recv = node.receiver
+            other = recv.is_a?(Prism::CallNode) && recv.name == :new && const_name(recv.receiver)&.delete_prefix("::")
+            unrelated_new = other && controller_names.include?(other) && !family.include?(other)
+            return true unless unrelated_new
+          end
+        end
+      end
+
+      node.child_nodes.compact.any? { direct_action_call_in?(_1, scope, controller_names, family, target, action_name) }
+    end
+    private_class_method :direct_action_call_in?
+
     # Whether `action_name` is called directly anywhere (outside `runner.run(:action)`).
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs action_name: String
@@ -797,17 +1257,29 @@ module Sigfactory
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
     # @rbs halts_safe: Set[Symbol]
     # @rbs app_defs: Set[Symbol]
-    #: (Array[Facts::ActionCallback], Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol]) -> bool
-    def self.controller_callbacks_guard?(callbacks, controller, defs_by_place, slot, classes, halts_safe, app_defs)
+    # @rbs model_names: Set[String]
+    #: (Array[Facts::ActionCallback], Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Set[String]) -> bool
+    def self.controller_callbacks_guard?(callbacks, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names)
       known = false #: bool | Symbol
       callbacks.each do |cb|
-        name = cb.method or return false
-        place = controller.defined[name] or return false
-        defn = defs_by_place[[place.path, place.line]] or return false
-        return false unless no_params?(defn) && defn.body
+        name = cb.method
+        if cb.conditional || name.nil? || !controller.defined.key?(name)
+          known = false
+          next
+        end
 
-        state = check_controller_node(defn.body, known == true, controller, defs_by_place, slot, classes, halts_safe, app_defs, 2)
-        return false if state == :fail
+        place = controller.defined.fetch(name)
+        defn = defs_by_place[[place.path, place.line]]
+        unless defn && no_params?(defn) && defn.body
+          known = false
+          next
+        end
+
+        state = check_controller_node(defn.body, known == true, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, 2)
+        if state == :fail
+          known = false
+          next
+        end
         return true if state == :halted
 
         known = state
@@ -826,14 +1298,15 @@ module Sigfactory
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
     # @rbs halts_safe: Set[Symbol]
     # @rbs app_defs: Set[Symbol]
+    # @rbs model_names: Set[String]
     # @rbs hops: Integer
-    #: (Prism::Node, bool, Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Integer) -> (bool | Symbol)
-    def self.check_controller_node(node, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops)
+    #: (Prism::Node, bool, Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Set[String], Integer) -> (bool | Symbol)
+    def self.check_controller_node(node, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops)
       case node
       when Prism::StatementsNode
         state = known #: bool | Symbol
         node.body.each_with_index do |stmt, index|
-          state = check_controller_node(stmt, state == true, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops)
+          state = check_controller_node(stmt, state == true, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops)
           return :fail if state == :fail
           if state == :halted
             return index == node.body.size - 1 ? :halted : :fail
@@ -843,17 +1316,17 @@ module Sigfactory
       when Prism::IfNode
         return :fail unless pure_expr?(node.predicate, slot, "", app_defs)
 
-        yes = node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
-        no = node.subsequent ? check_controller_node(node.subsequent, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        yes = node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops) : known
+        no = node.subsequent ? check_controller_node(node.subsequent, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops) : known
         combine_branches(yes, no)
       when Prism::UnlessNode
         return :fail unless pure_expr?(node.predicate, slot, "", app_defs)
 
-        yes = node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
-        no = node.else_clause ? check_controller_node(node.else_clause, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        yes = node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops) : known
+        no = node.else_clause ? check_controller_node(node.else_clause, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops) : known
         combine_branches(yes, no)
       when Prism::ElseNode
-        node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops) : known
+        node.statements ? check_controller_node(node.statements, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops) : known
       when Prism::ReturnNode
         :fail
       when Prism::CallNode
@@ -866,15 +1339,18 @@ module Sigfactory
           args = node.arguments&.arguments || []
           return :fail unless args.size == 1 && pure_expr?(args.first, slot, "", app_defs)
 
-          return guaranteed_non_nil?(args.first, classes)
+          return guaranteed_non_nil?(args.first, classes, model_names:)
         end
+
+        # Reject any other call on the slot owner (e.g. Current.reset / set / with).
+        return :fail if const_name(node.receiver)&.delete_prefix("::") == slot.owner && node.name.to_s != slot.reader
 
         # Follow up to `hops` levels into no-arg helper methods on self.
         if hops.positive? && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && node.arguments.nil? && !node.block
           place = controller.defined[node.name.to_s]
           helper = place && defs_by_place[[place.path, place.line]]
           if helper && no_params?(helper) && helper.body
-            return check_controller_node(helper.body, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, hops - 1)
+            return check_controller_node(helper.body, known, controller, defs_by_place, slot, classes, halts_safe, app_defs, model_names, hops - 1)
           end
         end
 
@@ -1026,12 +1502,21 @@ module Sigfactory
       ok = true
       writer_sym = slot.writer.to_sym
       halt_sym = halt_name.to_sym
+      owner_reads = Set.new.compare_by_identity #: Set[Prism::Node]
       walk_nodes(node) do |cur|
         case cur
         when Prism::CallNode
           if cur.block || cur.name == writer_sym || cur.name == halt_sym || app_defs.include?(cur.name) || DYNAMIC.include?(cur.name)
             ok = false
+          elsif const_name(cur.receiver)&.delete_prefix("::") == slot.owner
+            if cur.name.to_s == slot.reader && cur.arguments.nil? && cur.block.nil?
+              owner_reads << cur.receiver if cur.receiver
+            else
+              ok = false
+            end
           end
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          ok = false if const_name(cur)&.delete_prefix("::") == slot.owner && !owner_reads.include?(cur)
         when Prism::DefNode, Prism::LambdaNode, Prism::BlockNode
           ok = false
         end
@@ -1055,34 +1540,60 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
-    #: (Prism::Node?, Hash[String, Array[Prism::ClassNode]]) -> bool
-    def self.guaranteed_non_nil?(node, classes)
+    # @rbs model_names: Set[String]
+    #: (Prism::Node?, Hash[String, Array[Prism::ClassNode]], ?model_names: Set[String]) -> bool
+    def self.guaranteed_non_nil?(node, classes, model_names: Set.new)
       case node
       when Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::SymbolNode,
            Prism::TrueNode, Prism::FalseNode, Prism::ArrayNode, Prism::HashNode
         true
       when Prism::ParenthesesNode
         inner = sole_statement(node.body)
-        guaranteed_non_nil?(inner, classes)
+        guaranteed_non_nil?(inner, classes, model_names:)
       when Prism::CallNode
         return false unless node.name == :new && node.block.nil?
 
         klass_name = const_name(node.receiver)&.delete_prefix("::") or return false
+        return false if ambiguous_short_name?(classes, klass_name)
+
         nodes = classes[klass_name]
         return false unless nodes.size == 1
 
         klass = nodes.first
-        # Require no superclass (or Object/BasicObject) so an inherited `self.new` cannot return nil.
-        if klass.superclass
+        # Require no superclass (or Object/BasicObject, or a known Rails model
+        # whose ancestors do not redefine `new`) so `self.new` cannot return nil.
+        to_check = [klass] #: Array[Prism::ClassNode]
+        if model_names.include?(klass_name)
+          seen_anc = Set[klass_name]
+          cur_node = klass
+          while cur_node.superclass
+            sup = const_name(cur_node.superclass)&.delete_prefix("::") or break
+            break if seen_anc.include?(sup)
+
+            seen_anc << sup
+            anc_nodes = classes[sup]
+            break unless anc_nodes.size == 1
+
+            cur_node = anc_nodes.first
+            to_check << cur_node
+          end
+        elsif klass.superclass
           sup = const_name(klass.superclass)&.delete_prefix("::")
           return false unless %w[Object BasicObject].include?(sup)
         end
 
-        body = klass.body
-        return true if body.nil?
-        return false unless body.is_a?(Prism::StatementsNode)
+        to_check.all? do |node_to_check|
+          body = node_to_check.body
+          next true if body.nil?
+          next false unless body.is_a?(Prism::StatementsNode)
 
-        body.body.none? { |stmt| stmt.is_a?(Prism::DefNode) && stmt.receiver.is_a?(Prism::SelfNode) && stmt.name == :new }
+          body.body.none? do |stmt|
+            (stmt.is_a?(Prism::DefNode) && stmt.receiver.is_a?(Prism::SelfNode) && stmt.name == :new) ||
+              stmt.is_a?(Prism::SingletonClassNode) ||
+              stmt.is_a?(Prism::AliasMethodNode) ||
+              (stmt.is_a?(Prism::CallNode) && %i[extend define_singleton_method alias_method].include?(stmt.name))
+          end
+        end
       else
         false
       end

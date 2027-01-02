@@ -289,5 +289,105 @@ class GuardChainsTest < Minitest::Test
     # Subsequent before_action resetting Current.user breaks the guard.
     cb_reset = Sigfactory::Facts::ActionCallback.new(method: "reset_user", only: nil, except: [], conditional: false)
     assert_empty Sigfactory::GuardChains.guarded_controller_actions(files, [ctrl.with(callbacks: [cb_auth, cb_reset])], readers).first
+
+    # Direct Current.reset inside action body before @user = Current.user breaks narrowing.
+    action_reset = source.sub("def viewer = Current.user", "def viewer\n    Current.reset\n    @user = Current.user\n  end")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => action_reset }, [ctrl], readers).last
+
+    # Direct Current.reset inside callback expression (if/local assign) breaks guard.
+    cb_expr_reset = source.sub("Current.user = User.new", "Current.user = User.new\n      x = Current.reset")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => cb_expr_reset }, [ctrl], readers).first
+
+    # Constant alias `C = Current` breaks narrowing.
+    aliased = "#{source}\nC = Current\n"
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => aliased }, [ctrl], readers).first
+
+    # `define_method` defining a mutating helper breaks guard.
+    dyn_def = source.sub("def reset_user", "define_method(:wipe) { Current.reset }\n  def reset_user").sub("Current.user = User.new", "Current.user = User.new\n      wipe")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => dyn_def }, [ctrl], readers).first
+
+    # Default parameter calling Current.reset breaks guard.
+    def_param = source.sub("def reset_user", "def helper(x = Current.reset) = x\n  def reset_user").sub("Current.user = User.new", "Current.user = User.new\n      helper")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => def_param }, [ctrl], readers).first
+
+    # `alias_method` exposing the guarded action breaks guard.
+    aliased_action = source.sub("def viewer = Current.user", "def viewer = Current.user\n  alias_method :bypass_viewer, :viewer")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => aliased_action }, [ctrl], readers).first
+
+    # Multibyte characters before assignment with trailing `; Current.reset` must not be narrowed.
+    utf8_trail = source.sub("def viewer = Current.user", "def viewer\n    あ = Current.user; Current.reset\n  end")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => utf8_trail }, [ctrl], readers).last
+
+    # `class << self; def new` must disqualify guaranteed_non_nil?.
+    evil_new = source.sub("class User; end", "class User\n  class << self\n    def new = nil\n  end\nend")
+    assert_empty Sigfactory::GuardChains.guarded_controller_actions({ "app/controllers/books_controller.rb" => evil_new }, [ctrl], readers).first
+  end
+
+  def test_discovers_until_loop_runner_and_forbids_overriding_predicate
+    until_runner = <<~RUBY
+      class LoopRunner
+        class << self
+          def steps
+            @steps = [] unless @steps
+            @steps
+          end
+
+          def before(step)
+            steps.push(step)
+          end
+        end
+
+        def run(action)
+          chain = [*self.class.steps, action]
+          public_send(chain.shift) until chain.empty? || stopped?
+        end
+
+        def stop
+          @state = :stopped
+        end
+
+        private
+
+        def stopped?
+          @state == :stopped
+        end
+      end
+    RUBY
+    found = Sigfactory::GuardChains.runners({ "library_2.rb" => until_runner })
+    assert_equal 1, found.size
+    assert_equal "stopped?", found.first.pred
+
+    good = <<~RUBY
+      class Now
+        def self.clerk = @clerk
+        def self.clerk=(clerk)
+          @clerk = clerk
+        end
+      end
+      class Clerk; end
+      class Shop < LoopRunner
+        before :sign_in
+        def initialize(name) = @name = name
+        def sign_in
+          if @name.empty?
+            stop
+          else
+            Now.clerk = Clerk.new
+          end
+        end
+        def seller = Now.clerk
+      end
+    RUBY
+    rows = [
+      Sigfactory::Results::Result.new(
+        path: "lib/app.rb", line: 18, owner: "::Shop", singleton: false, name: "seller",
+        body: "::Clerk | nil", body_text: nil, returns: [], input: nil
+      )
+    ]
+    assert_equal "::Clerk", Sigfactory::GuardChains.narrow(rows, { "lib/app.rb" => good }, found).first.body
+
+    # Overriding the halt predicate must keep the action nilable.
+    bad_pred = good.sub("def seller = Now.clerk", "def stopped? = false\n  def seller = Now.clerk")
+    assert_equal "::Clerk | nil", Sigfactory::GuardChains.narrow(rows, { "lib/app.rb" => bad_pred }, found).first.body
   end
 end

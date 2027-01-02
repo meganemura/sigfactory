@@ -726,12 +726,25 @@ module Sigfactory
 
       attr_reader run(): String
 
-      def self.new: (String owner, String register, String list, String halt, String run) -> instance
-                  | (owner: String, register: String, list: String, halt: String, run: String) -> instance
+      attr_reader pred(): String?
 
-      def self.members: () -> [ :owner, :register, :list, :halt, :run ]
+      def self.new: (String owner, String register, String list, String halt, String run, String? pred) -> instance
+                  | (owner: String, register: String, list: String, halt: String, run: String, pred: String?) -> instance
 
-      def members: () -> [ :owner, :register, :list, :halt, :run ]
+      def self.members: () -> [ :owner, :register, :list, :halt, :run, :pred ]
+
+      def members: () -> [ :owner, :register, :list, :halt, :run, :pred ]
+    end
+
+    class LibraryGuard
+      # @rbs owner: String
+      # @rbs register: String
+      # @rbs list: String
+      # @rbs halt: String
+      # @rbs run: String
+      # @rbs pred: String?
+      # : (owner: String, register: String, list: String, halt: String, run: String, ?pred: String?) -> void
+      def initialize: (owner: String, register: String, list: String, halt: String, run: String, ?pred: String?) -> void
     end
 
     # What the booted app holds of a method of a library that a shipped

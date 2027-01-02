@@ -476,8 +476,20 @@ module Sigfactory
       :register, #: String
       :list, #: String
       :halt, #: String
-      :run #: String
+      :run, #: String
+      :pred #: String?
     )
+
+    class LibraryGuard
+      # @rbs owner: String
+      # @rbs register: String
+      # @rbs list: String
+      # @rbs halt: String
+      # @rbs run: String
+      # @rbs pred: String?
+      #: (owner: String, register: String, list: String, halt: String, run: String, ?pred: String?) -> void
+      def initialize(owner:, register:, list:, halt:, run:, pred: nil) = super
+    end
 
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name
@@ -1563,7 +1575,7 @@ end
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
           library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
-          library_guards: as(Hash)["library_guards"].nil? ? nil : each("library_guards") { |row| LibraryGuard.new(owner: row.fetch("owner", String), register: row.fetch("register", String), list: row.fetch("list", String), halt: row.fetch("halt", String), run: row.fetch("run", String)) },
+          library_guards: as(Hash)["library_guards"].nil? ? nil : each("library_guards") { |row| LibraryGuard.new(owner: row.fetch("owner", String), register: row.fetch("register", String), list: row.fetch("list", String), halt: row.fetch("halt", String), run: row.fetch("run", String), pred: row.optional("pred", String)) },
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )

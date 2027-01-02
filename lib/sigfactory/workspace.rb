@@ -7199,7 +7199,8 @@ module Sigfactory
             plain_type = row.type && Workspace.current_plain(row.type)
             [row.owner, row.name, plain_type] if plain_type
           end #: Array[[String, String, String]]
-          ctrl_narrowed, ctrl_notes = GuardChains.guarded_controller_actions(every_text, facts.controllers, reader_tuples)
+          model_names = facts.models.to_set { _1.name.delete_prefix("::") }
+          ctrl_narrowed, ctrl_notes = GuardChains.guarded_controller_actions(every_text, facts.controllers, reader_tuples, replaced: replaced_halts(every_text, facts), model_names:)
           unless ctrl_narrowed.empty?
             results = results.map do |row|
               next row if row.singleton || !row.owner
@@ -7207,8 +7208,8 @@ module Sigfactory
               non_nil = ctrl_narrowed[[row.owner.delete_prefix("::"), row.name]]
               non_nil ? row.with(body: non_nil) : row
             end
-            project.merge_narrowed_at(ctrl_notes) unless ctrl_notes.empty?
           end
+          project.merge_narrowed_at(ctrl_notes) unless ctrl_notes.empty?
         end
         opened = results
         called = reached

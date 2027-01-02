@@ -99,8 +99,9 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs readers: Array[[String, String, String]] -- `[owner, reader_name, plain_type]`
     # @rbs replaced: Set[Symbol]?
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?replaced: Set[Symbol]?) -> [Hash[[String, String], String], Hash[String, Hash[Integer, String]]]
-    def self.guarded_controller_actions: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?replaced: Set[Symbol]?) -> [ Hash[[ String, String ], String], Hash[String, Hash[Integer, String]] ]
+    # @rbs model_names: Set[String]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?replaced: Set[Symbol]?, ?model_names: Set[String]) -> [Hash[[String, String], String], Hash[String, Hash[Integer, String]]]
+    def self.guarded_controller_actions: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?replaced: Set[Symbol]?, ?model_names: Set[String]) -> [ Hash[[ String, String ], String], Hash[String, Hash[Integer, String]] ]
 
     # Extract a `Facts::LibraryGuard` from a class node, or nil.
     # @rbs klass: Prism::ClassNode
@@ -109,37 +110,77 @@ module Sigfactory
     # : (Prism::ClassNode, String, Array[String]) -> Facts::LibraryGuard?
     def self.extract_runner: (Prism::ClassNode, String, Array[String]) -> Facts::LibraryGuard?
 
-    # Collect `[singleton_defs, instance_defs]` at the top level of a class body.
+    # Collect `[singleton_defs, instance_defs]` at the top level of a class body,
+    # also flattening `class << self` blocks for singleton definitions and
+    # skipping bare `private` / `protected` / `public` visibility calls.
     # @rbs body: Prism::Node?
     # : (Prism::Node?) -> [Hash[String, Prism::DefNode], Hash[String, Prism::DefNode]]?
     def self.collect_defs: (Prism::Node?) -> [ Hash[String, Prism::DefNode], Hash[String, Prism::DefNode] ]?
 
-    # Match `def self.<list> = @<ivar> ||= []`.
+    # Match `def self.<list> = @<ivar> ||= []` OR
+    #   `def <list>; @<ivar> = [] unless @<ivar>; @<ivar>; end`.
     # @rbs singletons: Hash[String, Prism::DefNode]
     # : (Hash[String, Prism::DefNode]) -> [String, Symbol]?
     def self.find_list_reader: (Hash[String, Prism::DefNode]) -> [ String, Symbol ]?
 
-    # Match `def self.<register>(step) = <list> << step`.
+    # Match `def self.<register>(step) = <list> << step` or `<list>.push(step)`.
     # @rbs singletons: Hash[String, Prism::DefNode]
     # @rbs list_name: String
     # : (Hash[String, Prism::DefNode], String) -> String?
     def self.find_register: (Hash[String, Prism::DefNode], String) -> String?
 
-    # Match `def <halt> = @<flag> = true`.
+    # Match `def <halt> = @<flag> = true` OR `def <halt> = @<flag> = :<sym>`
+    # paired with a predicate `def <pred> = @<flag> == :<sym>`.
+    # Returns `[halt_name, flag_ivar, halt_sym]` (`halt_sym` is nil for `true`).
     # @rbs instances: Hash[String, Prism::DefNode]
-    # : (Hash[String, Prism::DefNode]) -> [String, Symbol]?
-    def self.find_halt: (Hash[String, Prism::DefNode]) -> [ String, Symbol ]?
+    # : (Hash[String, Prism::DefNode]) -> [String, Symbol, String?]?
+    def self.find_halt: (Hash[String, Prism::DefNode]) -> [ String, Symbol, String? ]?
 
     # Match:
     #   def <run>(action)
     #     self.class.<list>.each { |step| send(step); return if @<flag> }
     #     send(action)
     #   end
+    # OR:
+    #   def <run>(action)
+    #     chain = [*self.class.<list>, action]
+    #     public_send(chain.shift) until chain.empty? || <pred>
+    #   end
+    # Returns `[run_name, pred_name]` (`pred_name` is nil when reading `@<flag>` directly).
     # @rbs instances: Hash[String, Prism::DefNode]
     # @rbs list_name: String
     # @rbs flag_ivar: Symbol
-    # : (Hash[String, Prism::DefNode], String, Symbol) -> String?
-    def self.find_run: (Hash[String, Prism::DefNode], String, Symbol) -> String?
+    # @rbs halt_sym: String?
+    # : (Hash[String, Prism::DefNode], String, Symbol, String?) -> [String, String?]?
+    def self.find_run: (Hash[String, Prism::DefNode], String, Symbol, String?) -> [ String, String? ]?
+
+    # @rbs first: Prism::Node
+    # @rbs second: Prism::Node
+    # @rbs param: Symbol
+    # @rbs list_name: String
+    # @rbs flag_ivar: Symbol
+    # @rbs halt_sym: String?
+    # @rbs instances: Hash[String, Prism::DefNode]
+    # : (Prism::Node, Prism::Node, Symbol, String, Symbol, String?, Hash[String, Prism::DefNode]) -> [bool, String?]
+    def self.until_guard_loop: (Prism::Node, Prism::Node, Symbol, String, Symbol, String?, Hash[String, Prism::DefNode]) -> [ bool, String? ]
+
+    # @rbs node: Prism::Node?
+    # @rbs list_name: String
+    # : (Prism::Node?, String) -> bool
+    def self.self_class_list?: (Prism::Node?, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs local: Symbol
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol, Symbol) -> bool
+    def self.call_on_local?: (Prism::Node?, Symbol, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs flag_ivar: Symbol
+    # @rbs halt_sym: String?
+    # @rbs instances: Hash[String, Prism::DefNode]
+    # : (Prism::Node, Symbol, String?, Hash[String, Prism::DefNode]) -> [bool, String?]
+    def self.halted_predicate: (Prism::Node, Symbol, String?, Hash[String, Prism::DefNode]) -> [ bool, String? ]
 
     # @rbs node: Prism::Node?
     # @rbs list_name: String
@@ -162,6 +203,12 @@ module Sigfactory
     # @rbs trees: Hash[String, Prism::Node]
     # : (Hash[String, Prism::Node]) -> Hash[String, Array[Prism::ClassNode]]
     def self.collect_all_classes: (Hash[String, Prism::Node]) -> Hash[String, Array[Prism::ClassNode]]
+
+    # Whether two distinct classes share the same unqualified short name as `name`.
+    # @rbs classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs name: String
+    # : (Hash[String, Array[Prism::ClassNode]], String) -> bool
+    def self.ambiguous_short_name?: (Hash[String, Array[Prism::ClassNode]], String) -> bool
 
     # Whether two distinct classes share the same unqualified short name.
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
@@ -205,6 +252,70 @@ module Sigfactory
     # : (Prism::ClassNode, Facts::LibraryGuard) -> [Array[String], Hash[String, Prism::DefNode]]?
     def self.parse_guarded_class: (Prism::ClassNode, Facts::LibraryGuard) -> [ Array[String], Hash[String, Prism::DefNode] ]?
 
+    # Reject dynamic eval / const_set / redefine constructs that could change
+    # methods or mutate Current outside static def bodies. A literal-block
+    # `class_eval` / `module_eval` on an unrelated constant class is allowed
+    # because its block body is still scanned by the checks below.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs ctrl_names: Set[String]
+    # @rbs owner_names: Set[String]
+    # : (Hash[String, Prism::Node], Set[String], Set[String]) -> bool
+    def self.dynamic_eval_present?: (Hash[String, Prism::Node], Set[String], Set[String]) -> bool
+
+    # Method names created dynamically via `define_method`, `alias_method`,
+    # `define_singleton_method`, or `delegate`, whose bodies are not DefNodes.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Set[Symbol]
+    def self.collect_dynamic_def_names: (Hash[String, Prism::Node]) -> Set[Symbol]
+
+    # Whether any constant assignment aliases `owner` (e.g. `C = Current`).
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs owner: String
+    # : (Hash[String, Prism::Node], String) -> bool
+    def self.slot_owner_aliased?: (Hash[String, Prism::Node], String) -> bool
+
+    # Method names that may directly or transitively mutate or reset `slot`
+    # (calling `slot.writer`, calling anything on `slot.owner` other than `slot.reader`,
+    # aliasing `slot.owner`, or calling a dynamic dispatch method).
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs slot: Slot
+    # : (Hash[String, Prism::Node], Slot) -> Set[Symbol]
+    def self.slot_mutators: (Hash[String, Prism::Node], Slot) -> Set[Symbol]
+
+    # Match `Owner.<reader>` with no arguments and no block.
+    # @rbs node: Prism::Node?
+    # @rbs owner: String
+    # @rbs reader_name: String
+    # : (Prism::Node?, String, String) -> bool
+    def self.match_slot_read?: (Prism::Node?, String, String) -> bool
+
+    # Whether a controller action may be called directly outside Rails dispatch.
+    # Unlike `called_directly?` (which is global), a bare/self call in an unrelated
+    # controller class does not disqualify this controller's action with the same name.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs controller: Facts::Controller
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs all_classes: Hash[String, Array[Prism::ClassNode]]
+    # @rbs action_name: String
+    # : (Hash[String, Prism::Node], Facts::Controller, Array[Facts::Controller], Hash[String, Array[Prism::ClassNode]], String) -> bool
+    def self.controller_action_called_directly?: (Hash[String, Prism::Node], Facts::Controller, Array[Facts::Controller], Hash[String, Array[Prism::ClassNode]], String) -> bool
+
+    # Ancestors and descendants of `ctrl_name` across `all_classes`.
+    # @rbs ctrl_name: String
+    # @rbs all_classes: Hash[String, Array[Prism::ClassNode]]
+    # : (String, Hash[String, Array[Prism::ClassNode]]) -> Set[String]
+    def self.controller_family: (String, Hash[String, Array[Prism::ClassNode]]) -> Set[String]
+
+    # Check `ctrl_name` and its direct family for bare calls or unknown receivers.
+    # @rbs node: Prism::Node
+    # @rbs scope: Array[String]
+    # @rbs controller_names: Set[String]
+    # @rbs family: Set[String]
+    # @rbs target: Symbol
+    # @rbs action_name: String
+    # : (Prism::Node, Array[String], Set[String], Set[String], Symbol, String) -> bool
+    def self.direct_action_call_in?: (Prism::Node, Array[String], Set[String], Set[String], Symbol, String) -> bool
+
     # Whether `action_name` is called directly anywhere (outside `runner.run(:action)`).
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs action_name: String
@@ -228,8 +339,9 @@ module Sigfactory
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
     # @rbs halts_safe: Set[Symbol]
     # @rbs app_defs: Set[Symbol]
-    # : (Array[Facts::ActionCallback], Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol]) -> bool
-    def self.controller_callbacks_guard?: (Array[Facts::ActionCallback], Facts::Controller, Hash[[ String, Integer ], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol]) -> bool
+    # @rbs model_names: Set[String]
+    # : (Array[Facts::ActionCallback], Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Set[String]) -> bool
+    def self.controller_callbacks_guard?: (Array[Facts::ActionCallback], Facts::Controller, Hash[[ String, Integer ], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Set[String]) -> bool
 
     # Abstract execution for Rails controller `before_action` callbacks using
     # CurrentGuard.lean's rules, with bounded 2-hop helper inlining on self.
@@ -241,9 +353,10 @@ module Sigfactory
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
     # @rbs halts_safe: Set[Symbol]
     # @rbs app_defs: Set[Symbol]
+    # @rbs model_names: Set[String]
     # @rbs hops: Integer
-    # : (Prism::Node, bool, Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Integer) -> (bool | Symbol)
-    def self.check_controller_node: (Prism::Node, bool, Facts::Controller, Hash[[ String, Integer ], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Integer) -> (bool | Symbol)
+    # : (Prism::Node, bool, Facts::Controller, Hash[[String, Integer], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Set[String], Integer) -> (bool | Symbol)
+    def self.check_controller_node: (Prism::Node, bool, Facts::Controller, Hash[[ String, Integer ], Prism::DefNode], Slot, Hash[String, Array[Prism::ClassNode]], Set[Symbol], Set[Symbol], Set[String], Integer) -> (bool | Symbol)
 
     # Thread `known` through the ordered `steps` using CurrentGuard.lean's rules.
     # @rbs steps: Array[String]
@@ -286,8 +399,9 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     # @rbs classes: Hash[String, Array[Prism::ClassNode]]
-    # : (Prism::Node?, Hash[String, Array[Prism::ClassNode]]) -> bool
-    def self.guaranteed_non_nil?: (Prism::Node?, Hash[String, Array[Prism::ClassNode]]) -> bool
+    # @rbs model_names: Set[String]
+    # : (Prism::Node?, Hash[String, Array[Prism::ClassNode]], ?model_names: Set[String]) -> bool
+    def self.guaranteed_non_nil?: (Prism::Node?, Hash[String, Array[Prism::ClassNode]], ?model_names: Set[String]) -> bool
 
     # @rbs node: Prism::Node?
     # @rbs slots: Hash[[String, String], Slot]
