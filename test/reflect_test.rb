@@ -8,6 +8,61 @@ require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  def test_a_shared_enum_method_is_known_by_its_attribute_value_and_ending
+    model = Struct.new(:defined_enums).new({ "status" => { "paid" => 0 } })
+    shared = Sigfactory::Reflect.shared_enum_methods(model, "status", "now_paid", "paid")
+    # The names that Active Record's code generator gave this enum.
+    assert_equal({ "now_paid?" => "__temp__3747164757370003?" }, shared)
+    assert_empty Sigfactory::Reflect.shared_enum_methods(model, "status", "gone", "gone")
+    assert_empty Sigfactory::Reflect.shared_enum_methods(model, "kind", "paid", "paid")
+  end
+
+  def test_a_shared_enum_method_is_replaced_only_by_another_body
+    Dir.mktmpdir do |dir|
+      folder = File.realpath(dir)
+      file = File.join(folder, "active_record", "enum.rb")
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "")
+      reflect = Sigfactory::Reflect
+      before = reflect.instance_variable_get(:@record_folders)
+      reflect.instance_variable_set(:@record_folders, [folder])
+      shared = Module.new
+      shared.module_eval(<<~RUBY, file, 1)
+        def __temp__3747164757370003? = true
+        def __temp__3747164757370003!; true; end
+        alias_method :paid?, :__temp__3747164757370003?
+        alias_method :paid!, :__temp__3747164757370003!
+      RUBY
+      build = lambda do |below = []|
+        model = Class.new do
+          include shared
+          undef_method :method_missing
+        end
+        model.define_singleton_method(:abstract_class?) { true }
+        model.define_singleton_method(:reflect_on_all_associations) { [] }
+        model.define_singleton_method(:defined_enums) { { "status" => { "paid" => 0 } } }
+        model.define_singleton_method(:descendants) { below }
+        model
+      end
+      enum = { attribute: "status", values: ["paid"], instance_methods: true, shared: true }
+      assert_equal({ "paid!" => "a module with no name" }, reflect.replaced(build.call, [], [enum]))
+
+      other = build.call
+      other.alias_method(:paid?, :paid!)
+      assert_equal({ "paid!" => "a module with no name", "paid?" => "a module with no name" }, reflect.replaced(other, [], [enum]))
+
+      # A body of Active Record's that nobody read is not taken.
+      refute reflect.shared_enum?(build.call, enum)
+      assert_equal %w[paid! paid?], reflect.replaced(build.call, [], [enum.merge(shared: false)]).keys
+
+      reader = build.call
+      reader.class_eval("def attribute_for_database(name) = 42", __FILE__, __LINE__)
+      assert_equal "a module with no name#attribute_for_database", reflect.replaced(build.call([reader]), [], [enum])["paid?"]
+    ensure
+      Sigfactory::Reflect.instance_variable_set(:@record_folders, before)
+    end
+  end
+
   def test_a_model_finds_its_parent_by_identity_even_when_classes_override_equality
     script = <<~'RUBY'
       require "sigfactory/reflect"

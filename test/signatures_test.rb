@@ -651,6 +651,16 @@ class SignaturesTest < Minitest::Test
     refute_match(/^  def (torn|tap):/, unsaved)
   end
 
+  def test_shared_enum_predicates_give_what_equality_gives
+    facts = Shop.facts.with(models: Shop.facts.models.map { |model| model.with(enums: model.enums.map { _1.with(shared: true) }) })
+    written = lambda do |answers|
+      decisions = Sigfactory::Results::NONE.with(untyped_answers: answers)
+      Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")[/^  def paid\?: .*$/].strip
+    end
+    assert_equal "def paid?: () -> bool?", written.call({ "==" => "bool?" })
+    assert_equal "def paid?: () -> untyped", written.call({})
+  end
+
   # Rails' predicate ends with `==` on a value that may be any object on a
   # new record, so it has what every value gives there, and no type where
   # that is not known or another method answers the name.

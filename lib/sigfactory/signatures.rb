@@ -10186,6 +10186,14 @@ module Sigfactory
             result = custom ? (@skeleton.equality || "untyped") : "bool"
             predicate = handler ? LATE_CALL : "() -> #{result}"
             # The bang method uses update!, which can give nil on rollback.
+            if enum.shared
+              # A default, a type, or `update_columns` may put any object in
+              # the attribute, so the predicate gives what == gives on any
+              # value of the app.
+              result = @skeleton.equality
+              @skeleton.leave_on(@model.name, "enum #{enum.attribute}", "its predicates give what == gives on the attribute's value, which is not known for every value of the app") unless result
+              predicate = "() -> #{result || "untyped"}" unless handler
+            end
             methods += names.flat_map { [define("#{_1}?", [predicate]), define("#{_1}!", ["() -> true?"])] }
           end
           methods

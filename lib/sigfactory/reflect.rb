@@ -5899,11 +5899,16 @@ def self.check_scripts = @check_scripts
       # the enum, or the prefix or suffix may have changed after Rails
       # defined the methods. In either case a concern can answer first.
       generated = Set.new #: Set[String]
+      shared = {} #: Hash[String, String]
       enums.each do |enum|
         next unless enum[:instance_methods]
 
-        enum_names(enum).each { |base| generated.merge(["#{base}?", "#{base}!"]) }
+        enum_names(enum).zip(enum[:values]).each do |base, label|
+          generated.merge(["#{base}?", "#{base}!"])
+          shared.merge!(shared_enum_methods(klass, enum[:attribute], base, label)) if enum[:shared]
+        end
       end
+      held = shared.empty? ? {} : held_enum_methods(klass, enums, shared) #: Hash[String, String]
       # The generated column reader delegates to this method. A module
       # can replace it without replacing the column reader itself.
       names << "attribute_for_database" unless generated.empty?
@@ -5928,13 +5933,121 @@ def self.check_scripts = @check_scripts
         # location, but it does not run the predicate.
         if records_own?(method)
           next unless generated.include?(name)
-          next if method.original_name == method.name && method.source_location.first.end_with?("/active_record/enum.rb")
+          own = method.original_name == method.name || shared[name] == method.original_name.to_s
+          next [name, held.fetch(name)] if own && held.key?(name)
+          next if own && method.source_location.first.end_with?("/active_record/enum.rb")
         elsif Reflect.same?(method.owner, klass) && !outside?(method, dirs)
           next
         end
 
         [name, definer(method.owner)]
       end.to_h
+    end
+
+    # The bodies of Active Record that write an enum's `?` under a
+    # shared name, as someone read them: `?` gives
+    # `self.<attribute>_for_database == value`. A later body calls other
+    # methods, so it is not taken for this one.
+    SHARED_ENUM_BODIES = {
+      "ActiveRecord::Enum::EnumMethods#define_enum_methods@0" => "c68ab9d354e30367ee33d5f4f9cdb726e01efb78ee3a7a325f400422263e04df",
+      "ActiveRecord::Enum::EnumMethods#define_enum_method@0" => "fc86474f0796257bf6694814651b6b837d64d849ee0a1bf04e54a91728ec07f3"
+    }.freeze #: Hash[String, String]
+
+    # Whether the model's enum has the shared bodies that were read.
+    # @rbs klass: untyped
+    # @rbs enum: Hash[Symbol, untyped]
+    #: (untyped, Hash[Symbol, untyped]) -> bool
+    def self.shared_enum?(klass, enum)
+      enum_names(enum).zip(enum[:values]).any? do |base, label|
+        shared_enum_methods(klass, enum[:attribute], base, label).any? do |name, body|
+          next false unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
+
+          method = Reflect.ask(klass, :instance_method, name) #: untyped
+          method = method.super_method while method && method.original_name.to_s != body
+          next false unless method && records_own?(method)
+
+          path = real(method.source_location.first) or next false
+          next false unless path.end_with?("/active_record/enum.rb")
+
+          require_relative "bodies"
+          text = Inputs.text(path)
+          SHARED_ENUM_BODIES.all? { |key, digest| Bodies.digest(text, key)&.first == digest }
+        end
+      end
+    end
+
+    # The name under which a later Active Record keeps the body of an
+    # enum's `?`, which every model with the same attribute and
+    # value shares. Such a name spells the attribute, the value, and the
+    # ending, so an alias of another enum method does not match it.
+    # The `!` beside it stays replaced: it gives what `update!` gives, and
+    # the callback chain, `self.class`, and the connection pool on that
+    # way can each decide the result.
+    # @rbs klass: untyped
+    # @rbs attribute: String
+    # @rbs base: String
+    # @rbs label: String
+    #: (untyped, String, String, String) -> Hash[String, String]
+    def self.shared_enum_methods(klass, attribute, base, label)
+      mapping = klass.defined_enums[attribute]
+      return {} unless mapping&.key?(label)
+
+      body = "__temp__#{"#{attribute}\0#{mapping[label].inspect}".unpack1("h*")}"
+      { "#{base}?" => "#{body}?" }
+    end
+
+
+    # What defines the first of the named methods that is not Active
+    # Record's own on one of the models, or nil.
+    # @rbs family: Array[untyped]
+    # @rbs names: Array[String]
+    #: (Array[untyped], Array[String]) -> String?
+    def self.other_definer(family, names)
+      family.each do |one|
+        names.each do |name|
+          next unless Reflect.ask(one, :method_defined?, name) || Reflect.ask(one, :private_method_defined?, name)
+
+          method = Reflect.ask(one, :instance_method, name) #: untyped
+          while method
+            # An alias of another method of Active Record runs that one.
+            return "#{definer(method.owner)}##{name}" unless method.original_name.to_s == name && records_own?(method)
+
+            method = method.super_method
+          end
+        end
+      end
+      nil
+    end
+
+    # The shared enum methods whose body calls a method that is not Active
+    # Record's own, on the model or on a class below it, with what defines
+    # that one.
+    # @rbs klass: untyped
+    # @rbs enums: Array[Hash[Symbol, untyped]]
+    # @rbs shared: Hash[String, String]
+    #: (untyped, Array[Hash[Symbol, untyped]], Hash[String, String]) -> Hash[String, String]
+    def self.held_enum_methods(klass, enums, shared)
+      below = klass.descendants #: Array[untyped]
+      family = [klass, *below] #: Array[untyped]
+      held = {} #: Hash[String, String]
+      enums.each do |enum|
+        next unless enum[:shared]
+
+        attribute = enum[:attribute].to_s
+        reading = if attribute == "id"
+                    # `id_for_database` reads the primary key, whatever the column.
+                    "ActiveRecord::AttributeMethods::PrimaryKey"
+                  elsif !attribute.match?(/\A[a-zA-Z_]\w*\z/)
+                    # The body then goes through `public_send`.
+                    "ActiveRecord::Enum"
+                  else
+                    other_definer(family, ["#{attribute}_for_database", "attribute_for_database"])
+                  end
+        enum_names(enum).each do |base|
+          held["#{base}?"] = reading if reading && shared.key?("#{base}?")
+        end
+      end
+      held
     end
 
     # The methods that Active Record gives a relation, an association's
@@ -7974,7 +8087,7 @@ def self.check_scripts = @check_scripts
           suffix: affix(options[:suffix], name),
           scopes: options.fetch(:scopes, true) ? true : false,
           instance_methods: options.fetch(:instance_methods, true) ? true : false
-        }
+        }.tap { |enum| enum[:shared] = true if enum[:instance_methods] && shared_enum?(klass, enum) }
       end
     end
 
