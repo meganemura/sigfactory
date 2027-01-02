@@ -728,8 +728,8 @@ module Sigfactory
     end
 
     # Whether a call of the name hands its block a record of a model, a
-    # list of them, or the definition of a table. A name that the app gives a body of its own may hand it
-    # anything.
+    # list of them, or the definition of a table. A name that the app gives a
+    # body of its own may hand it anything.
     # @rbs name: String
     #: (String) -> bool
     def records?(name)
