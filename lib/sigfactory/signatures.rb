@@ -5080,7 +5080,7 @@ module Sigfactory
               (found[method.name] ||= []) << Signatures.parameters(method.parameters)
             end
           end
-          found.sort.map { |name, shapes| [name, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)", sources.fetch(name).then { _1.first if _1.one? }] }
+          found.sort.map { |name, shapes| [name, shapes.uniq.size == 1 ? shapes.fetch(0) : "(*untyped, **untyped)", sources.fetch(name).then { _1.first if _1.size == 1 }] }
         end
       end
 
