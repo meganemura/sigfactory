@@ -25,6 +25,7 @@ require_relative "names/computed_files"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
+require_relative "partial_locals"
 require_relative "rails/late_changes"
 require_relative "rails/record_mails"
 require_relative "leaks"
@@ -246,6 +247,7 @@ module Sigfactory
     # @rbs @library_names: bool
     # @rbs @literal_constants: bool
     # @rbs @asked_classes: bool
+    # @rbs @partial_locals: bool
     # @rbs @outside_code: bool
     # @rbs @unread_premises: Set[Symbol]
     # @rbs @hypotheses: Array[String]
@@ -306,6 +308,7 @@ module Sigfactory
       @literal_constants = true #: bool
       # Whether that of ClassChecks does.
       @asked_classes = true #: bool
+      @partial_locals = true #: bool
       # Whether that of ClosedWorld::OUTSIDE does.
       @outside_code = true #: bool
       config = File.join(@root, Init::CONFIG)
@@ -318,9 +321,10 @@ module Sigfactory
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
       @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
       @asked_classes = withdrawn.none? { _1.last == ClassChecks::PREMISE }
+      @partial_locals = withdrawn.none? { _1.last == PartialLocals::PREMISE }
       @outside_code = withdrawn.none? { _1.last == ClosedWorld::OUTSIDE }
       @unread_premises = Reading::Premises.withdrawn(withdrawn.map(&:last))
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, ClosedWorld::OUTSIDE, GivenNames::PREMISE, LiteralConstants::PREMISE, ClassChecks::PREMISE, *Reading::Premises::SENTENCES.values])
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, ClosedWorld::OUTSIDE, GivenNames::PREMISE, LiteralConstants::PREMISE, ClassChecks::PREMISE, PartialLocals::PREMISE, *Reading::Premises::SENTENCES.values])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -6851,6 +6855,10 @@ module Sigfactory
       bounded = false
       earlier = nil #: Results::Decisions?
       views = nil #: ViewVariables::Decision?
+      # No controller's view runs these as the facts tell it, but a render in
+      # one counts all the same.
+      unrun = page_codes(facts).except(*facts.templates.select(&:code).map(&:path))
+      partial_locals = PartialLocals.new(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(texts), facts.models.to_set(&:name), away: apart.except(*facts.templates.map(&:path)).merge(unrun).select { |_, text| Trees.parse(text).success? })
       # The defs that give a new list of one fixed length (TupleEnds), and
       # those typed as a tuple, each with the Array type it had.
       listed = {} #: Hash[[String, Integer, String], Integer]
@@ -6969,7 +6977,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded)
+        moved_views = project.view_locals(ViewVariables.nilable(rounds.zero? ? [] : decisions.variables), guarded, passed: PartialLocals.types(rounds.zero? ? [] : decisions.parameters))
         project.reread_signatures(write_wanted(read.call(rounds.zero? && decisions.library.empty? ? reading.files : reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         project.reread if moved_views
         literal_exits = Set.new #: Set[String]
@@ -7250,7 +7258,8 @@ module Sigfactory
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: literals, kept: unshared, indexed: parameter_names) + public_rows +
-                      (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
+                      (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []) +
+                      (views && @partial_locals ? partial_locals.rows(facts.templates, reached + paged) { views.renders_of(_1) } : []),
           interfaces: [],
           blocks: decisions.blocks,
           answers: [],

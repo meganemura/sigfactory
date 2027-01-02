@@ -1399,6 +1399,11 @@ module Sigfactory
         method = "#{count(leaning.size, "parameter")} whose class a check with is_a? or nil? settles"
         @out.puts(json ? JSON.generate({ method:, assumed: ClassChecks::PREMISE }) : "#{method}: #{ClassChecks::PREMISE}")
       end
+      locals = PartialLocals.types(decisions.parameters).each_value.sum(&:size)
+      unless locals.zero?
+        method = "#{count(locals, "local")} of partials"
+        @out.puts(json ? JSON.generate({ method:, assumed: PartialLocals::PREMISE }) : "#{method}: #{PartialLocals::PREMISE}")
+      end
       if facts.infer_types && decisions.methods.any? { _1.type == "void" }
         method = "a method written -> void"
         @out.puts(json ? JSON.generate({ method:, assumed: ControllerReach::PREMISE }) : "#{method}: #{ControllerReach::PREMISE}")
@@ -2058,7 +2063,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved, files:)
       mixed_code(project, facts, declared, sources, checked: files)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources, files:)
-      project.view_locals(ViewVariables.nilable(decisions.variables), @held || {}, @loaded || {})
+      project.view_locals(ViewVariables.nilable(decisions.variables), @held || {}, @loaded || {}, passed: PartialLocals.types(decisions.parameters))
       unsaved
     end
 

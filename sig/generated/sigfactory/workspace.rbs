@@ -70,8 +70,7 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    # the pages, as the last rounds read them
-    @page_views: ViewVariables::Decision?
+    @file_pages: Set[String]
 
     @code_texts: [ Hash[String, String], Set[String] ]?
 
@@ -106,6 +105,9 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
+
     # what the last rounds read of the controllers
     @written_first: WrittenFirst?
 
@@ -128,6 +130,8 @@ module Sigfactory
 
     @asked_classes: bool
 
+    @partial_locals: bool
+
     @outside_code: bool
 
     @unread_premises: Set[Symbol]
@@ -137,8 +141,6 @@ module Sigfactory
     @closed_world_unread: Hash[String, String]?
 
     @other_texts: Hash[String, String]?
-
-    @file_pages: Set[String]
 
     # The contracts given, with those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)

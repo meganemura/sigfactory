@@ -1,0 +1,156 @@
+# Generated from lib/sigfactory/partial_locals.rb with RBS::Inline
+
+module Sigfactory
+  # The types of the locals that the renders pass to a partial with no strict
+  # locals. Action View makes such a partial a method for each set of names
+  # that a render hands it, so a local holds what one of these renders
+  # passed, and a render that leaves the name out gives the partial no such
+  # local at all.
+  #
+  # It is pure: the templates, the places that may render each, and the types
+  # that the checker gave the arguments there in, the type of each local out,
+  # or why there is none. It lists the forms of a render it reads, and a place
+  # in any other form leaves every local of the partial untyped. It knows
+  # Prism and nothing of the checker, files, or the booted app.
+  class PartialLocals
+    # What `sigfactory assumed` says of these types.
+    PREMISE: String
+
+    # The calls that hand their options to a partial as Action View's render
+    # does.
+    RENDERS: Set[Symbol]
+
+    # The relations whose elements are records of the class in front.
+    COLLECTION: Regexp
+
+    # A class, or an object of one with an interface beside it. A value that
+    # may be nil is left out: the template may have tested it in a way that
+    # the checker does not follow, and no finding may stand on that.
+    PLAIN: Regexp
+
+    # A text that may give a record the partial of another name than its
+    # class's.
+    PATHS: Regexp
+
+    # The locals that Action View makes itself beside one for an element.
+    COUNTED: Regexp
+
+    @options_named: bool?
+
+    @by_class: bool
+
+    # the paths of the texts of away
+    @unread: Set[String]
+
+    @away: PartialPlaces
+
+    @texts: Hash[String, String]
+
+    @renders: Hash[String, Hash[Integer, [ Prism::CallNode, Hash[String, Prism::Node], String? ]]]
+
+    @models: Set[String]
+
+    # texts holds the Ruby of each file and template by its own path, and
+    # models the names of the classes whose objects are records. away holds
+    # the Ruby that the checker does not read: a render there passes what
+    # nobody typed.
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Set[String]
+    # @rbs away: Hash[String, String]
+    # : (Hash[String, String], Set[String], ?away: Hash[String, String]) -> void
+    def initialize: (Hash[String, String], Set[String], ?away: Hash[String, String]) -> void
+
+    # Each local of the templates with its type. The calls are the ones the
+    # checker found, by the path of the template itself.
+    # @rbs templates: Array[Facts::Template]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &places: (Facts::Template) -> Array[PartialPlaces::Place] -- every place that may render the template
+    # : (Array[Facts::Template], Array[Parameters::Call]) { (Facts::Template) -> Array[PartialPlaces::Place] } -> Array[Parameters::Decision]
+    def rows: (Array[Facts::Template], Array[Parameters::Call]) { (Facts::Template) -> Array[PartialPlaces::Place] } -> Array[Parameters::Decision]
+
+    # The types of the locals of each template, by its path, out of the
+    # decisions about all parameters: no method has a path for its owner.
+    # @rbs rows: Array[Parameters::Decision]
+    # : (Array[Parameters::Decision]) -> Hash[String, Hash[String, String]]
+    def self.types: (Array[Parameters::Decision]) -> Hash[String, Hash[String, String]]
+
+    # The names of the template that a note can say no type of: one that it
+    # writes itself, or that a binding may.
+    # @rbs template: Facts::Template
+    # : (Facts::Template) -> Array[String]
+    def self.kept: (Facts::Template) -> Array[String]
+
+    # Whether a text writes `partial` as data that may reach a render: a key
+    # of a hash with no literal behind it, a symbol, or a string.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.names_partials?: (String) -> bool
+
+    private
+
+    # @rbs template: Facts::Template
+    # @rbs name: String
+    # @rbs places: Array[PartialPlaces::Place]
+    # @rbs calls: Hash[[String, Integer], Array[Parameters::Call]]
+    # : (Facts::Template, String, Array[PartialPlaces::Place], Hash[[String, Integer], Array[Parameters::Call]]) -> [String?, String?]
+    def decide: (Facts::Template, String, Array[PartialPlaces::Place], Hash[[ String, Integer ], Array[Parameters::Call]]) -> [ String?, String? ]
+
+    # Whether some text names a partial by a value, or writes the word in
+    # another way, outside the options written at a render.
+    # : () -> bool
+    def options_named?: () -> bool
+
+    # The models whose records a partial of that name is for.
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def named_by: (String) -> Array[String]
+
+    # The types that the render at the place passes for the name, none where
+    # it leaves the name out, or why that is not known.
+    # @rbs template: Facts::Template
+    # @rbs name: String
+    # @rbs place: PartialPlaces::Place
+    # @rbs calls: Hash[[String, Integer], Array[Parameters::Call]]
+    # : (Facts::Template, String, PartialPlaces::Place, Hash[[String, Integer], Array[Parameters::Call]]) -> [Array[String], String?]
+    def passed: (Facts::Template, String, PartialPlaces::Place, Hash[[ String, Integer ], Array[Parameters::Call]]) -> [ Array[String], String? ]
+
+    # The local that takes the record or each element, and the key that gives
+    # it: an empty pair where the render passes none, nil where the text does
+    # not show its name. Beside a name alone, Action View takes every option
+    # for a local, and Jbuilder does not.
+    # @rbs call: Prism::CallNode
+    # @rbs given: Prism::Node
+    # @rbs options: Hash[String, Prism::Node]
+    # @rbs form: String
+    # @rbs own: String
+    # : (Prism::CallNode, Prism::Node, Hash[String, Prism::Node], String, String) -> [String, Symbol | String]?
+    def element: (Prism::CallNode, Prism::Node, Hash[String, Prism::Node], String, String) -> [ String, Symbol | String ]?
+
+    # What the checker said of an argument of the renders on that line. Two
+    # of them cannot be told apart, and then each counts.
+    # @rbs path: String
+    # @rbs call: Prism::CallNode
+    # @rbs key: Symbol | String
+    # @rbs calls: Hash[[String, Integer], Array[Parameters::Call]]
+    # : (String, Prism::CallNode, Symbol | String, Hash[[String, Integer], Array[Parameters::Call]]) -> Array[String?]
+    def typed: (String, Prism::CallNode, Symbol | String, Hash[[ String, Integer ], Array[Parameters::Call]]) -> Array[String?]
+
+    # The type of a record that the value holds, or of the value itself.
+    # @rbs type: String?
+    # @rbs key: Symbol | String
+    # : (String?, Symbol | String) -> String?
+    def element_type: (String?, Symbol | String) -> String?
+
+    # Each render of a text by where the value starts that says what it
+    # renders, with its options, and "value" where that value is its first
+    # argument, so that the options are the locals.
+    # @rbs path: String
+    # : (String) -> Hash[Integer, [Prism::CallNode, Hash[String, Prism::Node], String?]]
+    def renders: (String) -> Hash[Integer, [ Prism::CallNode, Hash[String, Prism::Node], String? ]]
+
+    # The options by their names, nil where one has no name in the text.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Hash[String, Prism::Node]?
+    def keys: (Array[Prism::Node]) -> Hash[String, Prism::Node]?
+  end
+end

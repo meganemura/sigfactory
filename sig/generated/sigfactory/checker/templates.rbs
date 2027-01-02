@@ -123,6 +123,14 @@ module Sigfactory
     # : (Read, Array[String], ?Array[String], ?Hash[String, String]?) -> Read
     def self.with_locals: (Read, Array[String], ?Array[String], ?Hash[String, String]?) -> Read
 
+    # The partial with a note of the type of each local that every render
+    # passes a value of that type for (PartialLocals). A note needs a line of
+    # its own, as in with_locals.
+    # @rbs read: Read
+    # @rbs types: Hash[String, String]
+    # : (Read, Hash[String, String]) -> Read
+    def self.with_passed: (Read, Hash[String, String]) -> Read
+
     # The local that stands for the variable in the code of a template, nil
     # where the code uses that name, or asks of the variable what a local
     # answers otherwise.

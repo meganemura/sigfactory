@@ -387,6 +387,12 @@ module Sigfactory
       # : (String, String, ?dispatches: bool, ?away: Hash[String, String]) -> Hash[String, Array[Page]?]
       def pages: (String, String, ?dispatches: bool, ?away: Hash[String, String]) -> Hash[String, Array[Page]?]
 
+      # Every place that may render the partial, by the types of the round
+      # that `variables` last read.
+      # @rbs template: Facts::Template
+      # : (Facts::Template) -> Array[PartialPlaces::Place]
+      def renders_of: (Facts::Template) -> Array[PartialPlaces::Place]
+
       private
 
       # @rbs members: Array[Facts::Template]
