@@ -2875,8 +2875,10 @@ module Sigfactory
       attached = typed.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
       # Any macro of Rails may put another reader in place of an attachment's.
       unless attached.empty?
-        moved = Redefined.attachment_changes(texts).find { !held.(_1, files) }
-        changes = moved ? [] : late_changes(texts, facts, chains, attached.map(&:name).to_set).reject { held.(_1, files) } #: Array[Redefined::Definition]
+        along = mixed && Redefined.brought_along(texts, mixed)
+        kept = lambda { |change| (concern = hosted[[change.path, change.offset]]&.first) && along&.include?(concern) ? false : held.(change, files) } #: ^(Redefined::Definition) -> bool
+        moved = Redefined.attachment_changes(texts).find { !kept.(_1) }
+        changes = moved ? [] : late_changes(texts, facts, chains, attached.map(&:name).to_set).reject { kept.(_1) } #: Array[Redefined::Definition]
         attached.each do |member|
           change = moved || changes.find { (_1.names.nil? || _1.names&.include?(member.name)) && (_1.owners.nil? || _1.owners&.include?(member.owner)) }
           found[member.method_name] ||= "#{change.path}:#{change.line}" if change

@@ -680,6 +680,14 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[Definition]
     def self.attachment_changes: (Hash[String, String]) -> Array[Definition]
 
+    # The modules that come along with the ones in `mixed`, by last names,
+    # or nil for any. A concern keeps the concerns it includes apart from
+    # its ancestors until a class includes it, so the texts say which.
+    # @rbs texts: Hash[String, String]
+    # @rbs mixed: Set[String]
+    # : (Hash[String, String], Set[String]) -> Set[String]?
+    def self.brought_along: (Hash[String, String], Set[String]) -> Set[String]?
+
     # The calls of the macros on self that stand as statements of a class's
     # body.
     # @rbs node: Prism::Node

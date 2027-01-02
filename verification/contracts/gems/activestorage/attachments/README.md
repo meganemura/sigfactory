@@ -77,6 +77,10 @@ with a macro such as `has_many`, `composed_of`, or `has_rich_text`. It
 also goes where a text spells the name of an attachment macro in a
 string or a symbol, or calls one anywhere but as a statement that the
 boot ran: in the body of a class, or in the `included` block of a
-concern that no code mixes in later, directly or through another module. The proxy hands every
+concern that no code mixes in later, directly or through another module.
+The premise that no file of the application defines the reader again
+covers what these guards do not see, such as a macro that takes a
+computed name on a value whose class the text does not show.
+The proxy hands every
 other name to its attachment, so `sigfactory check` reports no unknown
 method on it.

@@ -1268,6 +1268,43 @@ module Sigfactory
       end
     end
 
+    # The modules that come along with the ones in `mixed`, by last names,
+    # or nil for any. A concern keeps the concerns it includes apart from
+    # its ancestors until a class includes it, so the texts say which.
+    # @rbs texts: Hash[String, String]
+    # @rbs mixed: Set[String]
+    #: (Hash[String, String], Set[String]) -> Set[String]?
+    def self.brought_along(texts, mixed)
+      return mixed if mixed.empty?
+
+      brings = Hash.new { |all, name| all[name] = [] } #: Hash[String, Array[String?]]
+      texts.each_value do |text|
+        next unless text.include?("module") && text.match?(/include|prepend/)
+
+        Trees.nodes(Trees.of(text).value).each do |node|
+          next unless node.is_a?(Prism::ModuleNode)
+
+          Trees.nodes(node).each do |call|
+            next unless call.is_a?(Prism::CallNode) && %i[include prepend].include?(call.name)
+
+            (call.arguments&.arguments || []).each do |one|
+              brings[node.name.to_s] << (one.name.to_s if one.is_a?(Prism::ConstantReadNode) || one.is_a?(Prism::ConstantPathNode))
+            end
+          end
+        end
+      end
+      found = mixed.dup
+      todo = mixed.to_a
+      while (name = todo.pop)
+        brings.fetch(name, []).each do |other|
+          return nil unless other
+
+          todo << other if found.add?(other)
+        end
+      end
+      found
+    end
+
     # The calls of the macros on self that stand as statements of a class's
     # body.
     # @rbs node: Prism::Node

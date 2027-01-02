@@ -72,6 +72,11 @@ class AttachmentReadersTest < Minitest::Test
       assert_equal 0, status, out
       assert_includes read.("parcel"), "def label: () -> untyped"
       assert_includes read.("envelope"), "def seal: #{ONE}"
+      File.write(File.join(dir, "app/models/outer.rb"), "module Outer\n  extend ActiveSupport::Concern\n  include Sealed\nend\n")
+      File.write(later, "class Later\n  def self.go = Parcel.include(Outer)\nend\n")
+      status, out = run_in(dir, "rbs")
+      assert_equal 0, status, out
+      assert_includes read.("envelope"), "def seal: () -> untyped"
       File.delete(later)
 
       model(dir, "Parcel", "has_one_attached :label\nhas_many_attached :photos\ndef forget = @active_storage_attached = { label: 1 }\n")
@@ -79,6 +84,12 @@ class AttachmentReadersTest < Minitest::Test
       assert_equal 0, status, out
       assert_includes read.("parcel"), "def label: () -> untyped"
     end
+  end
+
+  def test_a_concern_brings_the_concerns_it_includes
+    along = ->(text) { Sigfactory::Redefined.brought_along({ "a.rb" => text }, Set["A"]) }
+    assert_equal Set["A", "B", "C"], along.("module B\n  include X::C\nend\nmodule A\n  include B\nend\nmodule D\n  include E\nend\n")
+    assert_nil along.("module A\n  include pick\nend\n")
   end
 
   def test_only_a_macro_in_a_class_body_is_settled
