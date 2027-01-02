@@ -1092,6 +1092,8 @@ module Sigfactory
 
       @written: Hash[String, String]
 
+      @view_tests: Array[String]
+
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @routed: Set[String]
@@ -1103,8 +1105,6 @@ module Sigfactory
       @booted: Set[String]
 
       @test_lines: Raises::Lines?
-
-      @base_helpers: Array[String]
 
       @helper_views: Hash[String, Array[Facts::View]]
 
@@ -1155,6 +1155,8 @@ module Sigfactory
       @kept_models: Set[String]?
 
       @library: Hash[String, Facts::Outside]
+
+      @base_helpers: Array[String]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
 
@@ -2977,6 +2979,18 @@ module Sigfactory
       # : (String) -> Array[String]?
       def shared_implementers: (String) -> Array[String]?
 
+      # Whether the views of the app are the objects that the methods of the
+      # helper module run on, and the classes that the signatures give the
+      # module name them all: the booted app holds it in no other class, no
+      # code mixes it into one later but into a test of Action View, and no
+      # code puts a method of the interface ahead of it after the boot
+      # (ViewHolders).
+      # A tool that renames a method reads the classes from the signatures.
+      # @rbs name: String
+      # @rbs methods: Array[String]
+      # : (String, Array[String]) -> bool
+      def views_alone?: (String, Array[String]) -> bool
+
       # The one model that includes the module named, when nothing else
       # does; nil otherwise.
       # @rbs name: String
@@ -3735,6 +3749,11 @@ module Sigfactory
       # from.
       # : () -> bool
       def view_class?: () -> bool
+
+      # Whether the signatures give the views of the app classes of their own
+      # (view_classes).
+      # : () -> bool
+      def view_classes?: () -> bool
 
       # The view class of each controller and mailer, and the view of no
       # one owner, when the app compiled a template or a controller's helpers

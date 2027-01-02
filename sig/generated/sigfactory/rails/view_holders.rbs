@@ -1,0 +1,163 @@
+# Generated from lib/sigfactory/rails/view_holders.rb with RBS::Inline
+
+module Sigfactory
+  # What else than the views of the booted app may hold a helper module of
+  # theirs: a test that includes it, and a method that code which the boot did
+  # not run defines under a name that a view answers, since an object with such
+  # a method answers a call in the helper in the place of the view's own.
+  # Where nothing else does, the signatures may say that the classes behind the
+  # interface of the helper are the views alone, and a tool that renames a
+  # method follows its calls in the helpers.
+  #
+  # Boundary: pure. It reads what ClosedWorld found of the mixins and what
+  # Redefined found of the definitions, and knows nothing of files or Steep.
+  module ViewHolders
+    KEY: String
+
+    ANY: String
+
+    # The test cases of Rails that hold no helper of the app.
+    PLAIN_TESTS: Array[String]
+
+    # The words of the answer: "Host<Helper" for a module that something takes,
+    # with ANY for a host or a helper that no text shows, "::Host<Helper" with
+    # the whole name of a class or module whose own body takes it, and a plain
+    # name for a method that code may put ahead of a view's after the boot.
+    # Empty where nothing does.
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String] -- every text of the app by its path
+    # @rbs mixed: Array[[String?, String]]? -- what ClosedWorld.mixins_later gives
+    # @rbs rebound: Set[String] -- the modules whose methods code binds to another object
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs ran: Set[String] -- the files that the boot ran
+    # @rbs helped: String? -- where code may give the views another module after the boot, as `self.class.helper(Loud)` does (ViewWrites)
+    # : (Facts, Hash[String, String], mixed: Array[[String?, String]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String], ?helped: String?) -> Array[String]
+    def self.found: (Facts, Hash[String, String], mixed: Array[[ String?, String ]]?, rebound: Set[String], definitions: Array[Redefined::Definition], ran: Set[String], ?helped: String?) -> Array[String]
+
+    # The classes and modules whose objects may have a helper: what takes one
+    # in its body or by a call, a test of Action View, which Rails gives the
+    # helper of its name, and what inherits from one of these or takes one. An
+    # object of another class answers no call in a helper, whatever it has.
+    # A call whose host no text shows may give it to any of them.
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs written: Array[[String, String]] -- what calls mix in, after the host
+    # @rbs helpers: Set[String] -- the last names of the helpers and of what holds one in the booted app
+    # : (Array[Outline::Namespace], Array[[String, String]], Set[String]) -> Array[Outline::Namespace]
+    def self.holders: (Array[Outline::Namespace], Array[[ String, String ]], Set[String]) -> Array[Outline::Namespace]
+
+    # The last names of the classes and modules of the booted app that hold a
+    # helper, by themselves or from above.
+    # @rbs helpers: Set[String]
+    # @rbs spaces: Array[Facts::Namespace]
+    # @rbs whole: bool -- their whole names
+    # : (Set[String], Array[Facts::Namespace], ?whole: bool) -> Set[String]
+    def self.takers: (Set[String], Array[Facts::Namespace], ?whole: bool) -> Set[String]
+
+    # The tests that hold no helper and that nothing which may hold one
+    # inherits from. What such a test defines is on its own objects alone.
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs holding: Array[Outline::Namespace]
+    # : (Array[Outline::Namespace], Array[Outline::Namespace]) -> Set[String]
+    def self.tests: (Array[Outline::Namespace], Array[Outline::Namespace]) -> Set[String]
+
+    # The last name of a class, and the whole one for the test cases of Rails
+    # that hold no helper, which a text may open to take one.
+    # @rbs path: String
+    # : (String) -> String
+    def self.key: (String) -> String
+
+    # Each module, as written, that a call below the node mixes into something,
+    # after the last name of what takes it, but for the `include` and `extend`
+    # that stand in a body themselves, which its outline holds. A `prepend`
+    # puts the module ahead of what the signatures give the class.
+    # @rbs node: Prism::Node
+    # @rbs body: bool -- whether the node is a statement of a class or module
+    # @rbs settled: Set[Prism::Node] -- the statements whose effect the facts hold
+    # : (Prism::Node, bool, ?Set[Prism::Node]) -> Array[[String, String]]
+    def self.mixers: (Prism::Node, bool, ?Set[Prism::Node]) -> Array[[ String, String ]]
+
+    # The statements of the classes and modules of a file, which the boot ran
+    # once as they stand there, with a def that one of them hands to a macro,
+    # as `private def` does. A statement at the top of the file, in a block, or
+    # in a def is none.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.statements: (Prism::Node) -> Set[Prism::Node]
+
+    # A call on self, as `private helper_method def label`, with the calls and
+    # the def that it is handed first.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.with_handed: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the facts hold what the definition did, or it is one of a class
+    # or module of the booted app that no helper reaches.
+    # @rbs each: Redefined::Definition
+    # @rbs offsets: Set[Integer]? -- the statements of its file, for one that the boot ran
+    # @rbs booted: Set[String] -- the classes and modules of the app that hold no helper
+    # : (Redefined::Definition, Set[Integer]?, Set[String]) -> bool
+    def self.settled_definition?: (Redefined::Definition, Set[Integer]?, Set[String]) -> bool
+
+    # The last name of each helper, and of each module that holds one, with the
+    # last names of the helpers it gives to what takes it.
+    # @rbs helpers: Set[String]
+    # @rbs bodies: Array[Outline::Namespace]
+    # @rbs spaces: Array[Facts::Namespace]
+    # : (Set[String], Array[Outline::Namespace], Array[Facts::Namespace]) -> Hash[String, Set[String]]
+    def self.kits: (Set[String], Array[Outline::Namespace], Array[Facts::Namespace]) -> Hash[String, Set[String]]
+
+    # The calls that only ask a module, or that say what a test is about.
+    ASKS: Array[Symbol]
+
+    TAKES: Array[Symbol]
+
+    # The modules of the names that the code has in hand, as a value that it
+    # may give another name, copy the methods of, or mix into an object. What
+    # a body takes, what opens the module, and a call of a method of its own
+    # are no such places. A string that spells the whole name is one.
+    # @rbs node: Prism::Node
+    # @rbs names: Set[String]
+    # : (Prism::Node, Set[String]) -> Array[String]
+    def self.mentioned: (Prism::Node, Set[String]) -> Array[String]
+
+    # Whether a call on a module may give its methods, or the module, away: any
+    # of Ruby's own on Module that is not on the list of those that only ask.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.copies?: (Prism::CallNode) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
+
+    # The modules that the body takes, by their last names.
+    # @rbs body: Outline::Namespace
+    # : (Outline::Namespace) -> Array[String]
+    def self.parts: (Outline::Namespace) -> Array[String]
+
+    # The names of the methods that the classes and modules give, with what
+    # those inherit and include: a test that holds a helper may take a method
+    # of a view's name from a concern of the app. A name that a text writes
+    # may be any whose end it is, and the booted app gives the others in full.
+    # @rbs written: Array[String]
+    # @rbs spaces: Array[Facts::Namespace]
+    # : (Array[String], Array[Facts::Namespace]) -> Array[String]
+    def self.brought: (Array[String], Array[Facts::Namespace]) -> Array[String]
+
+    # Whether the views are all that may answer in the helper module's place,
+    # or the signatures show what else holds it: each object of a test that
+    # holds it answers every method of the interface with the body the views
+    # have, or not at all.
+    # @rbs words: Array[String]
+    # @rbs helper: String
+    # @rbs methods: Array[String] -- the methods of the interface
+    # @rbs tests: Array[String] -- the last names of the tests of Action View
+    # @rbs shown: ^(String) -> bool -- whether the signatures say that the class or module holds the helper
+    # : (Array[String], String, methods: Array[String], tests: Array[String], shown: ^(String) -> bool) -> bool
+    def self.views_alone?: (Array[String], String, methods: Array[String], tests: Array[String], shown: ^(String) -> bool) -> bool
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.last: (String) -> String
+  end
+end

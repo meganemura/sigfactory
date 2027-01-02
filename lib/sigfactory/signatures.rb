@@ -16,6 +16,7 @@ require_relative "rails/grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "test_helper_self"
+require_relative "rails/view_holders"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "unshared_objects"
@@ -1720,6 +1721,7 @@ module Sigfactory
       # @rbs @needs: Hash[Array[String], String]
       # @rbs @overloads: Hash[[String, String], Array[Interfaces::Overload]]
       # @rbs @written: Hash[String, String]
+      # @rbs @view_tests: Array[String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
       # @rbs @controller_tests: Set[String]
@@ -1915,6 +1917,11 @@ module Sigfactory
           end
         end
         @written = written
+        # A test of Action View by its last name, which is all that the text of
+        # a later `include` is known by, so a name that another class or module
+        # has too says nothing.
+        alike = (merged.namespaces.map(&:name) + outlines.map(&:name)).uniq.group_by { _1.split("::").last.to_s }
+        @view_tests = merged.namespaces.select { _1.superclass == VIEW_TEST_CASE }.map { _1.name.split("::").last.to_s }.select { alike.fetch(_1).one? } #: Array[String]
         @late = {} #: Hash[String, Array[[Regexp, String]]]
         written.each do |key, place|
           next unless key.start_with?(LATE)
@@ -5228,6 +5235,25 @@ module Sigfactory
         mixing(name).map { "::#{_1.name}" }.sort
       end
 
+      # Whether the views of the app are the objects that the methods of the
+      # helper module run on, and the classes that the signatures give the
+      # module name them all: the booted app holds it in no other class, no
+      # code mixes it into one later but into a test of Action View, and no
+      # code puts a method of the interface ahead of it after the boot
+      # (ViewHolders).
+      # A tool that renames a method reads the classes from the signatures.
+      # @rbs name: String
+      # @rbs methods: Array[String]
+      #: (String, Array[String]) -> bool
+      def views_alone?(name, methods)
+        return false unless view_classes? && namespace_named(name)&.self_type == VIEW
+        return false if (@facts.patches + @facts.namespaces).any? { (_1.prepends + _1.extends).include?(name) }
+        return false if @facts.patches.any? { _1.includes.include?(name) }
+
+        shown = ->(host) { !!namespace_named(host)&.includes&.include?(name) } #: ^(String) -> bool
+        ViewHolders.views_alone?(@written.fetch(ViewHolders::KEY, "").split, name, methods:, tests: @view_tests, shown:)
+      end
+
       # The one model that includes the module named, when nothing else
       # does; nil otherwise.
       # @rbs name: String
@@ -7168,6 +7194,11 @@ module Sigfactory
       #: () -> bool
       def view_class? = @declared.declared?(VIEW) || outside?(VIEW)
 
+      # Whether the signatures give the views of the app classes of their own
+      # (view_classes).
+      #: () -> bool
+      def view_classes? = view_class? && (@facts.templates.any?(&:code) || controller_helpers.any?)
+
       # The view class of each controller and mailer, and the view of no
       # one owner, when the app compiled a template or a controller's helpers
       # gives a view: the classes the checker reads the templates in
@@ -7178,7 +7209,7 @@ module Sigfactory
       # helpers and the route helpers all of them include.
       #: () -> String?
       def view_classes
-        return nil unless view_class? && (@facts.templates.any?(&:code) || controller_helpers.any?)
+        return nil unless view_classes?
 
         views = @facts.views
         any = common_view(Templates::ANY, views)
@@ -8481,7 +8512,10 @@ module Sigfactory
       #: () -> String
       def view_interface
         lines = view_lines
-        lines.empty? || !(@namespace.self_type == VIEW || @writer.mixed_helper?(@name)) ? "" : "\ninterface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
+        return "" if lines.empty? || !(@namespace.self_type == VIEW || @writer.mixed_helper?(@name))
+
+        mark = @writer.views_alone?(@name, lines.map { _1[/\Adef (.+?): /, 1].to_s }) ? "%a{implemented_by_includers}\n" : ""
+        "\n#{mark}interface ::#{@name}::_View\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The record methods the models that include the module share, when
