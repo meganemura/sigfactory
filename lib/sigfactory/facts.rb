@@ -65,6 +65,9 @@ module Sigfactory
     :other_raises, #: Array[String]
     :class_named, #: Array[Facts::ClassNamedWrite]
     :association_targets, #: Hash[String, Hash[String, String]]
+    # For each model, its polymorphic belongs_to whose reader gives nil or
+    # a record of Active Record (Reflect.polymorphic_readers).
+    :polymorphic_readers, #: Hash[String, Array[String]]
     :stand_ins, #: Array[String]
     # What a test of a class may take for granted (ClassChecks), by "apart",
     # "shadowed", "inside", and "nils". nil where no app was booted.
@@ -104,7 +107,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 150 #: Integer
+    FORMAT = 151 #: Integer
 
     # What Rails runs for the action of a route: a method of the controller, a
     # template with no method, or neither.
@@ -1366,6 +1369,7 @@ end
         other_raises: other_raises,
         class_named: class_named.map(&:to_h),
         association_targets: association_targets,
+        polymorphic_readers: polymorphic_readers,
         stand_ins: stand_ins,
         class_checks: class_checks,
         core_places: core_places&.to_h,
@@ -1517,6 +1521,7 @@ end
                                 names: row.fetch("names", Hash).to_h { |name, variable| [name, Reader.new(variable, "#{row.at}.names[#{name.inspect}]").as(String)] })
           end,
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
+          polymorphic_readers: fetch("polymorphic_readers", Hash).to_h { |model, _| [model, self["polymorphic_readers"].names(model)] },
           stand_ins: each("stand_ins") { _1.as(String) },
           class_checks: self["class_checks"].value.nil? ? nil : %w[apart shadowed inside nils].to_h { |kind| [kind, self["class_checks"].names(kind)] },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },

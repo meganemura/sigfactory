@@ -1818,7 +1818,8 @@ module Sigfactory
     # calls.json is the checker's calls over those
     # texts, read with the signatures check reads; and under `apart` the
     # calls that reach no controller, whatever they stand on
-    # (Workspace#apart_calls). A tool that runs the
+    # (Workspace#apart_calls), and the ones that stand on a record
+    # (Workspace#record_calls). A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
     # The templates command writes the compiled templates whatever
@@ -1869,6 +1870,12 @@ module Sigfactory
       project.signing(as_written)
       files = calls_for_renames(project, paths)
       files = files.each_with_index.map { |file, i| RenameCalls.past_nil(file, past_nil.fetch(i), raising) } unless past_nil.empty?
+      within = @workspace.record_calls(ruby_texts(project), facts, Signatures::Writer.new(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))) do |names|
+        # The reading with exact joins is the last one, and types less.
+        rest = (checked - paths).select { project.source(_1).match?(names) }
+        kept = all.to_h { [_1.checked, project.template_text(_1.checked)] } #: Hash[String, String]
+        [files + project.call_files(rest), (noted.keys + rest).to_h { [_1, project.source(_1)] }.merge(kept)]
+      end
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
       files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
       files.sort_by! { _1.fetch("path") }
@@ -1896,7 +1903,7 @@ module Sigfactory
       end
       writer = Signatures::Writer.new(facts, declared, sources, @workspace.contracts)
       forwards = writer.view_forwards
-      apart = @workspace.apart_calls(ruby_texts(project), facts, writer, reads)
+      apart = @workspace.apart_calls(ruby_texts(project), facts, writer, reads).merge("within" => within)
       manifest = { "version" => 1, "templates" => entries, "routes" => route_entries, "unsettled_routes" => unseen, "forwards" => forwards, "noted" => noted_entries, "apart" => apart }
       File.write(File.join(folder, Workspace::COMPILED), "#{JSON.pretty_generate(manifest)}\n")
       File.write(File.join(folder, Workspace::CALLS), "#{JSON.generate({ "version" => 1, "files" => files })}\n")

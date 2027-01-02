@@ -413,7 +413,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 150,
+        sigfactory: 151,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -518,7 +518,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(polymorphic_readers: {}, stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -536,6 +536,7 @@ def self.check_scripts = @check_scripts
     def self.facts_of_every_class(facts, asked, root, models, cache)
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      facts[:polymorphic_readers] = polymorphic_readers(models)
       facts[:class_checks] = class_checks((facts[:namespaces] || []).to_set { _1[:name] })
       facts[:other_holders] = other_holders
       facts[:odd_defaults] = odd_defaults
@@ -4450,6 +4451,44 @@ def self.check_scripts = @check_scripts
     rescue NameError, ArgumentError
       # The class it names is not there, or is no model.
       nil
+    end
+
+    # The polymorphic belongs_to associations of each model whose reader gives
+    # nil or a record of Active Record (RecordCalls), after stand_ins has
+    # loaded the classes of Rails. The writer asks the class of what it is
+    # given for its `polymorphic_name`, and a class that is no model but
+    # answers that, as one for rows of a file may, leaves none of them. The
+    # model and every model below it have to read by Active Record's own
+    # method, and to find the class of a stored name by its own too.
+    # @rbs models: Array[untyped]
+    #: (Array[untyped]) -> Hash[String, Array[String]]
+    def self.polymorphic_readers(models)
+      asked = %i[polymorphic_name polymorphic_class_for]
+      others = ObjectSpace.each_object(Class).any? do |klass|
+        !Reflect.ask(klass, :singleton_class?) && !(klass <= ActiveRecord::Base) && asked.any? { Reflect.ask(Reflect.ask(klass, :singleton_class), :method_defined?, _1) }
+      end
+      return {} if others
+
+      models.to_h do |klass|
+        names = klass.reflect_on_all_associations(:belongs_to).select(&:polymorphic?).map(&:name).select do |name|
+          [klass, *klass.descendants].all? { polymorphic_reader?(_1, name) }
+        end
+        [klass.name, names.map(&:to_s).sort]
+      end.reject { |_, names| names.empty? }
+    end
+
+    # @rbs klass: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.polymorphic_reader?(klass, name)
+      reflection = klass.reflect_on_association(name)
+      return false unless reflection&.macro == :belongs_to && reflection.polymorphic?
+
+      file, = Reflect.ask(klass, :instance_method, name).source_location
+      finder = Reflect.ask(Reflect.ask(klass, :singleton_class), :instance_method, :polymorphic_class_for)
+      file.to_s.end_with?(WRITERS) && Reflect.same?(finder.owner, ActiveRecord::Inheritance::ClassMethods)
+    rescue NameError
+      false
     end
 
     # The classes whose objects do not answer `is_a?` as Ruby's own objects

@@ -1,0 +1,71 @@
+# Generated from lib/sigfactory/rails/record_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that stand on what a polymorphic belongs_to gives, for a rename
+  # tool. Nothing types such a reader, since the row names the class, yet
+  # Active Record keeps only a record there: it finds the class of the stored
+  # name by its table, and for an object that code assigns it asks the class
+  # for `primary_key` and `polymorphic_name` before it keeps the object, which
+  # no class but a model answers. So `comment.subject.destroy` reaches no
+  # action `destroy` of a controller, and `comment.subject.title` only the
+  # `title` of some model. Which models is not asked, since any may stand
+  # there.
+  #
+  # No type comes from it. A reader typed as a bare record would have a check
+  # refuse each method that only some models have, and that code is right.
+  # PREMISE says what the list takes for granted, and the tool has to print it.
+  #
+  # Pure: the checker's calls and the texts in, the calls by name and path out.
+  # It knows Prism and nothing of files, the checker, or tydy.
+  module RecordCalls
+    # What a list takes for granted, as a rename tool prints it.
+    PREMISE: String
+
+    # What Active Record asks of an object before an association keeps it, and
+    # the methods behind that question. A text that spells one of them may keep
+    # an object of another class there.
+    ASKED: Regexp
+
+    # Names that are common elsewhere, so they count only where Ruby writes
+    # by them: `association(:subject).target = value`.
+    WRITTEN: Array[String]
+
+    # A call that gives a class, or its objects, a method_missing.
+    MISSING: Array[String]
+
+    # The first text that may keep an object of another class in an
+    # association, for which no call is listed. A class that answers every
+    # call by itself answers Active Record's question too.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.held_open: (Hash[String, String]) -> String?
+
+    # Whether some code writes what an association holds, or gives a class
+    # methods for every name: in a `class << self`, on self or a constant,
+    # in a block, or in a module, which may extend a class.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.opens?: (Prism::Node) -> bool
+
+    # The calls whose receiver is a call of one of the readers, by the name
+    # and the path, each as the line and the column it starts at, in
+    # characters. Two calls of a name may start at one place, as in
+    # `tag.subject.close.close`, and there each has to stand on a reader.
+    # @rbs files: Array[Hash[String, untyped]] -- the checker's calls of each text
+    # @rbs readers: Set[String] -- the readers as the checker names them
+    # @rbs texts: Hash[String, String] -- each text as the checker read it
+    # : (Array[Hash[String, untyped]], Set[String], Hash[String, String]) -> Hash[String, Hash[String, Array[[Integer, Integer]]]]
+    def self.found: (Array[Hash[String, untyped]], Set[String], Hash[String, String]) -> Hash[String, Hash[String, Array[[ Integer, Integer ]]]]
+
+    # Whether the call reaches nothing but the readers. A call on a value that
+    # may be nil is followed past the nil, where the call raises or is not made.
+    # @rbs call: Hash[String, untyped]
+    # @rbs readers: Set[String]
+    # : (Hash[String, untyped], Set[String]) -> bool
+    def self.reads?: (Hash[String, untyped], Set[String]) -> bool
+
+    # @rbs call: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[untyped]
+    def self.range: (Hash[String, untyped]) -> Array[untyped]
+  end
+end

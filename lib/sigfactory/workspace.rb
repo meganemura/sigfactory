@@ -25,6 +25,7 @@ require_relative "names/computed_files"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
+require_relative "rails/record_calls"
 require_relative "partial_locals"
 require_relative "rails/late_changes"
 require_relative "rails/record_mails"
@@ -1041,7 +1042,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, polymorphic_readers: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -7929,6 +7930,35 @@ module Sigfactory
     #: (Hash[String, String], Facts, Signatures::Writer, Array[Templates::Read]) -> Hash[String, untyped]
     def apart_calls(texts, facts, writer, pages)
       Redefined.from_bodies(on: @outside_code) { knowing(texts.keys, facts) { apart_rows(texts, facts, writer, pages) } }
+    end
+
+    # The calls that stand on a record of Active Record or on nil, though the
+    # checker knows no type for what they stand on (RecordCalls), as a rename
+    # tool reads them: the class, and the calls by method name and by the path
+    # that calls.json gives the text. None where a text of the app may keep
+    # another object in an association, or where a class below the model that
+    # the boot did not hold may answer the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs &calls: (Regexp) -> [Array[Hash[String, untyped]], Hash[String, String]] -- what the checker found in the texts with one of the names, and each text as it read it
+    #: (Hash[String, String], Facts, Signatures::Writer) { (Regexp) -> [Array[Hash[String, untyped]], Hash[String, String]] } -> Array[Hash[String, untyped]]
+    def record_calls(texts, facts, writer)
+      known = facts.models.to_set(&:name)
+      readers = facts.polymorphic_readers.flat_map do |model, names|
+        below = writer.below(model)
+        next [] unless known.include?(model) && below.all? { known.include?(_1) }
+
+        names.reject { |name| [model, *below].any? { writer.late(_1, false, name) } }.flat_map { ["::#{model}##{_1}", "#{Signatures.record_interface(model)}##{_1}"] }
+      end
+      return [] if readers.empty?
+
+      whole = other_texts(texts.keys).merge(facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h, texts)
+      return [] if RecordCalls.held_open(whole)
+
+      files, read = yield(Regexp.union(readers.map { _1.split("#").last.to_s }.uniq))
+      calls = RecordCalls.found(files, readers.to_set, read)
+      calls.empty? ? [] : [{ "classes" => ["::ActiveRecord::Base"], "assumes" => RecordCalls::PREMISE, "calls" => calls }]
     end
 
     # The reader of the places that name the app's methods.

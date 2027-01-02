@@ -1,0 +1,1 @@
+- `sigfactory templates` and `sigfactory checked` list, as `within` in `templates.json`, the calls on what a polymorphic `belongs_to` gives, as `comment.commentable.title`. Every object there is nil or a record, so a rename tool that reads the list need not refuse the rename of a method that no model answers. A tydy that does not know `within` refuses as before.

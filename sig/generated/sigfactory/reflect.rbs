@@ -1804,6 +1804,22 @@ module Sigfactory
     # : (untyped, Symbol) -> untyped
     def self.association_target: (untyped, Symbol) -> untyped
 
+    # The polymorphic belongs_to associations of each model whose reader gives
+    # nil or a record of Active Record (RecordCalls), after stand_ins has
+    # loaded the classes of Rails. The writer asks the class of what it is
+    # given for its `polymorphic_name`, and a class that is no model but
+    # answers that, as one for rows of a file may, leaves none of them. The
+    # model and every model below it have to read by Active Record's own
+    # method, and to find the class of a stored name by its own too.
+    # @rbs models: Array[untyped]
+    # : (Array[untyped]) -> Hash[String, Array[String]]
+    def self.polymorphic_readers: (Array[untyped]) -> Hash[String, Array[String]]
+
+    # @rbs klass: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.polymorphic_reader?: (untyped, Symbol) -> bool
+
     # The classes whose objects do not answer `is_a?` as Ruby's own objects
     # do, as a proxy that hands every call on: one may pass for an object of
     # another class. A delegator holds a copy of Ruby's method, in a module
