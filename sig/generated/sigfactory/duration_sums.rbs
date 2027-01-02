@@ -70,6 +70,12 @@ module Sigfactory
     # The operators that change neither side.
     KEEPS_NONE: Set[Symbol]
 
+    # The writers of a record of Active Record. No list or hash has one, and
+    # what a record gives back has the type of its column.
+    RECORD_WRITERS: Set[Symbol]
+
+    READS_LOCAL: Regexp
+
     # The nodes that give a local a value.
     LOCAL: Regexp
 
@@ -119,10 +125,10 @@ module Sigfactory
     def self.column?: (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
 
     # Adds the lines of a class body or of a file that may carry the value of
-    # the node. A statement there with no local of its own, as most tests are,
+    # the node. A statement there with no local of its own, as many tests are,
     # hands a value on only through what stands around the node: the calls it
-    # is given to, and the write that keeps the last of them. Any other body
-    # is held whole.
+    # is given to, and the write that keeps the last of them. One whose locals
+    # all end with a block in it is held whole, and any other body is.
     # @rbs scope: Prism::Node
     # @rbs node: Prism::Node
     # @rbs lines: Set[Integer]
@@ -139,6 +145,42 @@ module Sigfactory
     # : (Prism::Node, Prism::Node) -> bool
     def self.kept_by?: (Prism::Node, Prism::Node) -> bool
 
+    # Whether a call in the statement may hand the value, or a local that may
+    # hold it, to an object that stays (kept_by?), or to what a local holds.
+    # @rbs statement: Prism::Node
+    # @rbs value: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.kept_in?: (Prism::Node, Prism::Node) -> bool
+
+    # The names of the locals that may hold the value, or what holds it: the
+    # ones written from it, and the parameters of a block that a call on it or
+    # with it runs. They are followed until no name is new.
+    # @rbs statement: Prism::Node
+    # @rbs value: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Set[Symbol]
+    def self.holding: (Prism::Node, Prism::Node) -> Set[Symbol]
+
+    # The parameters of a block that gives them no name.
+    UNNAMED: Array[Symbol]
+
+    # The locals that stand in the node for what it takes apart.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.taken_apart: (Prism::Node) -> Array[Symbol]
+
+    # Whether the part of a statement is the value, or reads a local that may
+    # hold it.
+    # @rbs part: Prism::Node
+    # @rbs value: Prism::Node
+    # @rbs held: Set[Symbol]
+    # : (Prism::Node, Prism::Node, Set[Symbol]) -> bool
+    def self.carries?: (Prism::Node, Prism::Node, Set[Symbol]) -> bool
+
+    # Whether the call may change what a local holds.
+    # @rbs call: untyped
+    # : (untyped) -> bool
+    def self.on_local?: (untyped) -> bool
+
     # What a chain of calls starts from: `@days` of `@days.first.hours`.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Prism::Node
@@ -149,6 +191,11 @@ module Sigfactory
     # @rbs statement: Prism::Node
     # : (Prism::Node) -> bool
     def self.locals?: (Prism::Node) -> bool
+
+    # Whether the statement uses a local that the body around it holds.
+    # @rbs statement: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.outer_local?: (Prism::Node) -> bool
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.

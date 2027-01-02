@@ -43,13 +43,34 @@ class DurationSumsTest < Minitest::Test
     text = "class CartTest\n  test \"a\" do\n    Clock.stub(:now, now + 1.hour) do\n      cart.ship(user)\n    end\n    cart.pack(user)\n  end\n  test \"b\" do\n    cart.ship(user)\n  end\nend\n"
     assert_equal [2, 3], lines_of(text, 3)
     given = text.sub("Clock.stub(:now, now + 1.hour) do", "Clock.at(now + 1.hour) do |time|")
-    assert_equal [2, 3, 4, 6, 8, 9], lines_of(given, 3)
+    assert_equal [2, 3, 4, 6], lines_of(given, 3)
     kept = text.sub("cart.pack(user)", "at = now + 1.hour")
-    assert_equal [2, 3, 4, 6, 8, 9], lines_of(kept, 6)
+    assert_equal [2, 3, 4, 6], lines_of(kept, 6)
     written = text.sub("cart.pack(user)", "@at = Cart.at(\n      user,\n      now + 1.hour).then_ship(user)")
     assert_equal [2, 6, 7, 8], lines_of(written, 8)
     # A list keeps the value for a statement that comes later.
     ["@days << now + 1.hour", "days.push(now + 1.hour)", "DAYS[0] = now + 1.hour"].each { assert_equal [2, 3, 4, 6, 8, 9], lines_of(text.sub("cart.pack(user)", _1), 6), _1 }
+    assert_equal [2, 6], lines_of(text.sub("cart.pack(user)", "@cart.update!(at: now + 1.hour)"), 6)
+  end
+
+  # A local that ends with the test takes the value nowhere else, unless the
+  # test hands it to an object that stays.
+  def test_a_local_of_a_block_holds_the_statement_alone
+    text = "class CartTest\n  setup do\n    @cart = Cart.new\n  end\n  test \"a\" do\n    day = now + 1.hour\n    cart.pack(user)\n  end\n  test \"b\" do\n    cart.ship(user)\n  end\nend\n"
+    ["assert_equal day, cart.day", "@cart.update!(day: day)", "@day = day", "user.name.start_with?(\"a\")", "cart.pack(user)",
+     "body = cart.pack(user); Order.find_by(note: body[:note])", "[1, 2].each { |each| days.push(each) }"].each do |line|
+      assert_empty lines_of(text.sub("cart.pack(user)", line), 6) & [2, 3, 9, 10], line
+    end
+    ["@days << day", "days.push(day)", "DAYS[0] = day", "@days.concat([day])", "one = @days; one << day", "@days.each { |each| each << day }", "@days.each { _1 << day }",
+     "@days.each { it << day }", "@cart.day += day", "@days[0] ||= day", "@cart&.add(day: day)", "@days.first[0] = day",
+     "one = { at: day }; two = one.to_a; @days.concat(two)", "one, two = [1, day]; days.push(two)", "[day].each { |each| days.push(each) }", "[day].each { days.push(_1) }", "[day].each { days.push(it) }",
+     "for one in [day] do days.push(one) end", "case { at: day }; in { at: one } then days.push(one) end", "one ||= day; days.push(one)", "day.then { |one| two = one }; days.push(day)",
+     "keep = ->(one) { @days << one }; keep.call(day)"].each do |line|
+      assert_operator Set[2, 3], :subset?, lines_of(text.sub("cart.pack(user)", line), 6).to_set, line
+    end
+    assert_operator Set[2, 3], :subset?, lines_of(text.sub("cart.pack(user)", "one = @days; one << now + 1.hour"), 7).to_set
+    outer = text.sub("  setup do\n", "  day = nil; setup do\n")
+    assert_operator Set[2, 3], :subset?, lines_of(outer, 6).to_set
   end
 
   # The checker gives no call for `v += w`.

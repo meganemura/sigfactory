@@ -73,6 +73,10 @@ module Sigfactory
 
     # The operators that change neither side.
     KEEPS_NONE = %i[+ - * / % == != < <= > >= <=>].to_set.freeze #: Set[Symbol]
+    # The writers of a record of Active Record. No list or hash has one, and
+    # what a record gives back has the type of its column.
+    RECORD_WRITERS = %i[update! update_attribute update_column update_columns assign_attributes].to_set.freeze #: Set[Symbol]
+    READS_LOCAL = /\APrism::(?:It)?LocalVariableReadNode\z/ #: Regexp
 
     # The nodes that give a local a value.
     LOCAL = /\APrism::LocalVariable\w*(?:Write|Target)Node\z/ #: Regexp
@@ -174,10 +178,10 @@ module Sigfactory
     private_class_method :column?
 
     # Adds the lines of a class body or of a file that may carry the value of
-    # the node. A statement there with no local of its own, as most tests are,
+    # the node. A statement there with no local of its own, as many tests are,
     # hands a value on only through what stands around the node: the calls it
-    # is given to, and the write that keeps the last of them. Any other body
-    # is held whole.
+    # is given to, and the write that keeps the last of them. One whose locals
+    # all end with a block in it is held whole, and any other body is.
     # @rbs scope: Prism::Node
     # @rbs node: Prism::Node
     # @rbs lines: Set[Integer]
@@ -200,7 +204,13 @@ module Sigfactory
       end
       at = around.rindex { _1.is_a?(Prism::StatementsNode) }
       statement = around[at - 1] if at&.positive?
-      return NextValues.carriers(scope, scope, lines) if statement.nil? || locals?(statement) || around.drop(1).zip(around).any? { |outer, inner| inner && kept_by?(outer, inner) }
+      return NextValues.carriers(scope, scope, lines) if statement.nil? || around.drop(1).zip(around).any? { |outer, inner| inner && kept_by?(outer, inner) }
+
+      if locals?(statement)
+        # A local of a block in the statement, as most tests write, ends with it.
+        apart = !outer_local?(statement) && !kept_in?(statement, node)
+        return NextValues.carriers(apart ? statement : scope, scope, lines)
+      end
 
       queue = [statement] #: Array[Prism::Node]
       queue.each do |each|
@@ -229,7 +239,7 @@ module Sigfactory
 
       node = call #: untyped
       receiver = node.receiver
-      return false if receiver.nil? || receiver.equal?(part) || (node.respond_to?(:name) && KEEPS_NONE.include?(node.name))
+      return false if receiver.nil? || receiver.equal?(part) || (node.respond_to?(:name) && (KEEPS_NONE.include?(node.name) || RECORD_WRITERS.include?(node.name)))
 
       nodes = [root(receiver)] #: Array[Prism::Node]
       nodes.any? do |each|
@@ -242,6 +252,97 @@ module Sigfactory
       end
     end
     private_class_method :kept_by?
+
+    # Whether a call in the statement may hand the value, or a local that may
+    # hold it, to an object that stays (kept_by?), or to what a local holds.
+    # @rbs statement: Prism::Node
+    # @rbs value: Prism::Node
+    #: (Prism::Node, Prism::Node) -> bool
+    def self.kept_in?(statement, value)
+      held = holding(statement, value)
+      nodes = [statement] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes.reject { |child| NextValues::SCOPES.any? { child.is_a?(_1) } })
+        next false unless node.respond_to?(:receiver)
+
+        call = node #: untyped
+        given = call.respond_to?(:value) ? [call.value] : call.arguments&.arguments || []
+        given = given.select { |one| carries?(one, value, held) }
+        given.any? && (kept_by?(node, given.first) || on_local?(call))
+      end
+    end
+    private_class_method :kept_in?
+
+    # The names of the locals that may hold the value, or what holds it: the
+    # ones written from it, and the parameters of a block that a call on it or
+    # with it runs. They are followed until no name is new.
+    # @rbs statement: Prism::Node
+    # @rbs value: Prism::Node
+    #: (Prism::Node, Prism::Node) -> Set[Symbol]
+    def self.holding(statement, value)
+      held = Set.new #: Set[Symbol]
+      nodes = [statement] #: Array[Prism::Node]
+      nodes.each { |node| nodes.concat(node.compact_child_nodes.reject { |child| NextValues::SCOPES.any? { child.is_a?(_1) } }) }
+      loop do
+        before = held.size
+        nodes.each do |node|
+          call = node #: untyped
+          case node
+          when Prism::MultiWriteNode then held.merge(taken_apart(node)) if carries?(node.value, value, held)
+          when Prism::CaseMatchNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::MatchWriteNode, Prism::ForNode
+            held.merge(taken_apart(node)) if carries?(node, value, held)
+          when Prism::CallNode, Prism::SuperNode
+            block = node.block
+            next unless block.is_a?(Prism::BlockNode)
+
+            given = [(node.receiver if node.is_a?(Prism::CallNode)), node.arguments].compact #: Array[Prism::Node]
+            held.merge(block.locals | UNNAMED) if given.any? { carries?(_1, value, held) }
+          else
+            held << call.name if node.class.name.to_s.match?(/\APrism::LocalVariable\w*WriteNode\z/) && carries?(call.value, value, held)
+          end
+        end
+        return held if held.size == before
+      end
+    end
+    private_class_method :holding
+
+    # The parameters of a block that gives them no name.
+    UNNAMED = [:it, *(1..9).map { :"_#{_1}" }].freeze #: Array[Symbol]
+
+    # The locals that stand in the node for what it takes apart.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def self.taken_apart(node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableTargetNode) }
+    end
+    private_class_method :taken_apart
+
+    # Whether the part of a statement is the value, or reads a local that may
+    # hold it.
+    # @rbs part: Prism::Node
+    # @rbs value: Prism::Node
+    # @rbs held: Set[Symbol]
+    #: (Prism::Node, Prism::Node, Set[Symbol]) -> bool
+    def self.carries?(part, value, held)
+      nodes = [part] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        node.equal?(value) || (node.is_a?(Prism::LocalVariableReadNode) && held.include?(node.name)) || (node.is_a?(Prism::ItLocalVariableReadNode) && held.include?(:it))
+      end
+    end
+    private_class_method :carries?
+
+    # Whether the call may change what a local holds.
+    # @rbs call: untyped
+    #: (untyped) -> bool
+    def self.on_local?(call)
+      return false if call.receiver.nil? || (call.respond_to?(:name) && (KEEPS_NONE.include?(call.name) || RECORD_WRITERS.include?(call.name)))
+
+      root(call.receiver).class.name.to_s.match?(READS_LOCAL)
+    end
+    private_class_method :on_local?
 
     # What a chain of calls starts from: `@days` of `@days.first.hours`.
     # @rbs node: Prism::Node
@@ -261,6 +362,20 @@ module Sigfactory
       end
     end
     private_class_method :locals?
+
+    # Whether the statement uses a local that the body around it holds.
+    # @rbs statement: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.outer_local?(statement)
+      nodes = [[statement, 0]] #: Array[[Prism::Node, Integer]]
+      nodes.any? do |node, blocks|
+        within = blocks + (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) ? 1 : 0)
+        nodes.concat(node.compact_child_nodes.reject { |child| NextValues::SCOPES.any? { child.is_a?(_1) } }.map { [_1, within] })
+        local = node #: untyped
+        node.class.name.to_s.match?(/\APrism::LocalVariable/) && local.depth >= blocks
+      end
+    end
+    private_class_method :outer_local?
 
     # Whether the node adds to a variable or a reader that may hold a Date
     # what may be a Duration.
