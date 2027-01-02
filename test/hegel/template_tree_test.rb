@@ -39,15 +39,29 @@ class TemplateTreeTest < Minitest::Test
     end
   end
 
-  def test_a_layout_counts_as_a_partial_in_a_template_alone
+  # Action View takes `layout:` for a partial around a block or around a
+  # `partial:`. Beside a page it is a layout, and after a name a local.
+  def test_a_layout_counts_as_a_partial_around_a_block_or_a_partial
     reader = Sigfactory::Reflect
-    Hegel.test(test_cases: 40, seed: 11) do |tc|
-      options = { "layout" => "orders/frame", "partial" => "orders/total", "locals" => nil }.keys.select { tc.draw(booleans) }
-      names = { "layout" => "orders/frame", "partial" => "orders/total" }.slice(*options)
-      written = options.map { |key| tc.draw(booleans) ? "#{key}: #{names[key]&.inspect || "{}"}" : ":#{key} => #{names[key]&.inspect || "{}"}" }.join(", ")
-      tree = Ripper.sexp(tc.draw(booleans) ? "render(#{written})" : "render(#{written}) { 1 }")
-      assert_equal names.values, reader.partial_names(tree, bare: true)
-      assert_equal names.values_at("partial").compact, reader.partial_names(tree, bare: false)
+    Hegel.test(test_cases: 80, seed: 11) do |tc|
+      names = { "layout" => "orders/frame", "partial" => "orders/total", "template" => "orders/page" }
+      options = [*names.keys, "locals"].select { tc.draw(booleans) }
+      first = tc.draw(booleans)
+      block = tc.draw(booleans)
+      written = options.map { |key| tc.draw(booleans) ? "#{key}: #{names[key]&.inspect || "{}"}" : ":#{key} => #{names[key]&.inspect || "{}"}" }
+      written.unshift("\"orders/row\"") if first
+      call = tc.draw(booleans) ? "render(#{written.join(", ")})#{" { 1 }" if block}" : "render #{written.join(", ")}#{" do 1 end" if block}"
+      call = "@output.append= #{call}" if tc.draw(booleans)
+      partials = options.filter_map do |key|
+        names[key] if key == "partial" || (key == "layout" && !first && (block || options.include?("partial")))
+      end
+      partials.unshift("orders/row") if first
+      tree = Ripper.sexp(call)
+      assert_equal partials, reader.partial_names(tree, bare: true), call
+      assert_equal partials & ["orders/total"], reader.partial_names(tree, bare: false), call
     end
+    assert_equal ["orders/frame"], reader.partial_names(Ripper.sexp("render(layout: \"orders/frame\", &block)"), bare: true)
+    # The block belongs to the call around the render.
+    assert_empty reader.partial_names(Ripper.sexp("frame render(layout: \"orders/frame\") do 1 end"), bare: true)
   end
 end

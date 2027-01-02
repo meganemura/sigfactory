@@ -2566,16 +2566,17 @@ module Sigfactory
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a
     # string, which a template renders as a partial, and the name of a
-    # `layout:` option there. With streams, also
-    # the name of a `partial:` option of a stream action (STREAM_ACTIONS)
+    # `layout:` option there beside a `partial:` or a block. With streams,
+    # also the name of a `partial:` option of a stream action (STREAM_ACTIONS)
     # called on `turbo_stream`, whose first argument is a target and no
     # partial.
     # @rbs node: untyped
     # @rbs bare: bool
     # @rbs streams: bool
+    # @rbs block: bool
     # @rbs found: Array[String]
-    # : (untyped, bare: bool, ?streams: bool, ?found: Array[String]) -> Array[String]
-    def self.partial_names: (untyped, bare: bool, ?streams: bool, ?found: Array[String]) -> Array[String]
+    # : (untyped, bare: bool, ?streams: bool, ?block: bool, ?found: Array[String]) -> Array[String]
+    def self.partial_names: (untyped, bare: bool, ?streams: bool, ?block: bool, ?found: Array[String]) -> Array[String]
 
     # @rbs node: untyped
     # : (untyped) -> bool

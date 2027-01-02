@@ -545,18 +545,23 @@ class TemplatesTest < Minitest::Test
 
   # `render layout: "shared/frame" do` in a template renders the partial
   # around its block, and beside a `partial:` the partial around that one. A
-  # controller's `layout:` has no underscore, so it renders no partial.
+  # controller's `layout:` and one beside a page have no underscore, and one
+  # after a name is a local, so none of them renders a partial.
   def test_a_layout_that_a_template_renders_is_a_partial
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       {
         "app/controllers/orders_controller.rb" => "class OrdersController < ActionController::Base\n  helper_method :badge\n  def show = render(layout: \"shared/outer\")\n  def badge(count) = count.to_s\nend\n",
-        "app/views/orders/show.html.erb" => "<%= render layout: \"shared/frame\" do %>in<% end %>\n<%= render partial: \"row\", layout: \"shared/line\" %>\n<%= render layout: @frame do %>in<% end %>\n",
+        "app/views/orders/show.html.erb" => "<%= render layout: \"shared/frame\" do %>in<% end %>\n<%= render partial: \"row\", layout: \"shared/line\" %>\n<%= render layout: @frame do %>in<% end %>\n<%= render \"row\", layout: \"shared/named\" %>\n<%= render template: \"orders/page\", layout: \"shared/paged\" %>\n",
+        "app/views/orders/page.html.erb" => "page\n",
+        "app/views/shared/paged.html.erb" => "<%= yield %>\n",
         "app/views/orders/_row.html.erb" => "row\n",
         "app/views/shared/outer.html.erb" => "<%= yield %>\n",
         "app/views/shared/_frame.html.erb" => "<%= badge(1) %><%= yield %>\n",
         "app/views/shared/_line.html.erb" => "<%= badge(2) %><%= yield %>\n",
-        "app/views/shared/_outer.html.erb" => "<%= badge(3) %>\n"
+        "app/views/shared/_outer.html.erb" => "<%= badge(3) %>\n",
+        "app/views/shared/_named.html.erb" => "<%= badge(4) %>\n",
+        "app/views/shared/_paged.html.erb" => "<%= badge(5) %>\n"
       }.each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
@@ -568,7 +573,7 @@ class TemplatesTest < Minitest::Test
         framed = templates.fetch("app/views/shared/_#{name}.html.erb")
         assert_equal [["::OrdersController"], ["app/views/orders/show.html.erb"]], [framed.owners, framed.rendered_by], name
       end
-      assert_nil templates.fetch("app/views/shared/_outer.html.erb").code
+      %w[outer named paged].each { |name| assert_nil templates.fetch("app/views/shared/_#{name}.html.erb").code, name }
     end
   end
 
