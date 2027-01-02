@@ -1,1 +1,2 @@
 - Keep the types of a list whose store ends the block of one of Ruby's own iterators, as `rows` in `orders.each { |order| rows << order.total }`. The rule was there, and its evidence was thrown away after each round.
+- Leave the elements of an array untyped after a store such as `rows[3] = row`, which fills the places before it in a shorter array with nil.
