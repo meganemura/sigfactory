@@ -1358,6 +1358,7 @@ def self.check_scripts = @check_scripts
       "devise_mailers" => %w[above apart beside hooked listed model told],
       "delegated_types" => %w[listed model singular],
       "rich_texts" => %w[model reader text],
+      "attachment_readers" => %w[accessor model],
       "models" => %w[model],
       "sqlite_models" => %w[model],
 
@@ -1456,6 +1457,7 @@ def self.check_scripts = @check_scripts
       # model itself and declares the has_one that they read, with the
       # class of the text. The value stands where that has_one is still the
       # one that Active Record's own methods read and build.
+      "attachment_readers" => -> { Attachments.readers },
       "rich_texts" => lambda do
         next [] unless Object.const_defined?(:ActionText) && defined?(ActiveRecord::Base)
 
@@ -2055,6 +2057,31 @@ def self.check_scripts = @check_scripts
     # and where no class declares an attachment.
     module Attachments
       NAME = /\A[a-z_]\w*\z/ #: Regexp
+
+      # Each reader that has_one_attached made in a model's own module of
+      # generated methods. A model that answers the name with another
+      # method, itself or below it, is left out, and so is a name that a
+      # store gives too.
+      #: () -> Array[Hash[String, String]]
+      def self.readers
+        return [] unless names
+
+        base = ActiveRecord::Base #: untyped
+        base.descendants.select { Reflect.tabled?(_1) && _1.name }.sort_by(&:name).flat_map do |model|
+          next [] unless Reflect.ask(model, :const_defined?, :GeneratedAssociationMethods, false)
+
+          made = model.const_get(:GeneratedAssociationMethods, false) #: untyped
+          stored = model.stored_attributes.values.flatten.map(&:to_s)
+          model.attachment_reflections.sort_by { |name, _| name }.filter_map do |name, reflection|
+            next if reflection.macro != :has_one_attached || stored.include?(name) || !Reflect.ask(made, :method_defined?, name.to_sym, false)
+
+            held = [model, *model.descendants].all? { Reflect.same?(Reflect.ask(_1, :instance_method, name.to_sym).owner, made) }
+            { "model" => model.name, "accessor" => name } if held
+          end
+        end
+      rescue NameError, NoMethodError
+        [] #: Array[Hash[String, String]]
+      end
 
       #: () -> Array[String]?
       def self.names
@@ -4199,7 +4226,9 @@ def self.check_scripts = @check_scripts
         name = row["expands"] or next [row]
         (expansions&.fetch(name, nil) || []).map do |value|
           fill = value.to_h { [_1.to_sym, _2] }
-          row.reject { |key, _| key == "expands" }.merge("owner" => format(row.fetch("owner"), **fill), "name" => format(row.fetch("name"), **fill))
+          one = row.reject { |key, _| key == "expands" }.merge("owner" => format(row.fetch("owner"), **fill), "name" => format(row.fetch("name"), **fill))
+          # Active Storage defines the reader in a module of the model's own.
+          name == "attachment_readers" ? one.merge("beside" => true) : one
         end
       end #: Array[Hash[String, untyped]]
       rows.uniq

@@ -668,6 +668,24 @@ module Sigfactory
     # : (Hash[String, String], Array[String], ?Set[String]) -> Hash[[String, Integer], Array[String]]
     def self.attachment_sends: (Hash[String, String], Array[String], ?Set[String]) -> Hash[[ String, Integer ], Array[String]]
 
+    # The first place ("path:line") that may give a model an attachment
+    # after the boot, as a second macro of the same name would put another
+    # reader in place of the first: a call of a macro that is no statement
+    # of a class's or module's body or of its `included` block, and the
+    # macro's name in a string or a symbol. A macro in a concern counts
+    # where the boot ran it, and a mix-in after the boot is
+    # replaced_readers' to read. Any mention of the hash that keeps the
+    # proxies counts too, since a write of one of its keys puts another
+    # value in place of a proxy.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.late_attachment: (Hash[String, String]) -> String?
+
+    # The calls of the macros that run while the app boots.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.booted_attachments: (Prism::Node) -> Array[Prism::Node]
+
     # The reads of the hash attachment_reflections gives that change
     # nothing, so a call on it that is none of them may change its keys.
     ATTACHMENT_READS: Array[Symbol]

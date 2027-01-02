@@ -1,0 +1,69 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activestorage/attachments: %{model}#%{accessor}",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "lib/active_storage/attached/model.rb",
+          "key": "ActiveStorage::Attached::Model#has_one_attached@0",
+          "bodies": [
+            "4e8adac35b8fc9d54a9a6634373843191f48d54be1e3deeffc1768ab177cde55",
+            "8ca8b224d24ff01ec618742b7c80fb679db99a741a857b444309253fc71f3b30",
+            "e032432c4ff2df54cd11a59a6323ad7acac071da6306110e0d89d3a8e6981674"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{accessor}",
+          "gem": "activestorage",
+          "path": "lib/active_storage/attached/model.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveStorage::Attached::One",
+          "defined_by": null,
+          "statement": "def #{name}",
+          "reads": null,
+          "reaches": "@active_storage_attached",
+          "writers": [],
+          "generator": "ActiveStorage::Attached::Model#has_one_attached@0",
+          "expands": "attachment_readers",
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Attached::Model#has_one_attached"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "ActiveStorage::Attached::One"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "name_attachment and name_attachments are the associations has_one_attached and has_many_attached declare",
+        "no file of the application defines the reader again on a model that calls the macro",
+        "ActiveStorage::Attached::Model is included in the model's ancestors, as Active Record loads it",
+        "the Active Storage tables hold the columns of Active Storage's own migration, as the methods the proxies forward are read from such tables",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

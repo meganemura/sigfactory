@@ -30,9 +30,10 @@ module Sigfactory
     MISSING = "method_missing" #: String
     DELEGATES = "delegate_missing_to" #: String
 
-    # Ruby's own classes that hand every name to another object, and Active
-    # Support's Hashes that read every name as a key.
-    DELEGATORS = %w[Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
+    # Ruby's own classes that hand every name to another object, Active
+    # Support's Hashes that read every name as a key, and Active Storage's
+    # proxy, which hands every name to its attachment.
+    DELEGATORS = %w[ActiveStorage::Attached::One Delegator SimpleDelegator ActiveSupport::OrderedOptions ActiveSupport::InheritableOptions].freeze #: Array[String]
 
     # Action View's tag builder makes an element of any name, and Jbuilder a
     # key.

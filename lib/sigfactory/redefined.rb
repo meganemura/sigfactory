@@ -1236,6 +1236,57 @@ module Sigfactory
       found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
     end
 
+    # The first place ("path:line") that may give a model an attachment
+    # after the boot, as a second macro of the same name would put another
+    # reader in place of the first: a call of a macro that is no statement
+    # of a class's or module's body or of its `included` block, and the
+    # macro's name in a string or a symbol. A macro in a concern counts
+    # where the boot ran it, and a mix-in after the boot is
+    # replaced_readers' to read. Any mention of the hash that keeps the
+    # proxies counts too, since a write of one of its keys puts another
+    # value in place of a proxy.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.late_attachment(texts)
+      texts.sort.each do |path, text|
+        next unless text.include?("_attached")
+
+        kept = text.lines.index { _1.include?("active_storage_attached") }
+        return "#{path}:#{kept + 1}" if kept
+
+        root = Trees.of(text).value
+        booted = booted_attachments(root).to_set.compare_by_identity
+        Trees.nodes(root).each do |node|
+          late = case node
+                 when Prism::CallNode then ATTACHING.include?(node.name) && !booted.include?(node)
+                 when Prism::SymbolNode, Prism::StringNode then ATTACHING.any? { node.unescaped.include?(_1.to_s) }
+                 end
+          return "#{path}:#{node.location.start_line}" if late
+        end
+      end
+      nil
+    end
+
+    # The calls of the macros that run while the app boots.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.booted_attachments(node)
+      case node
+      when Prism::ProgramNode then booted_attachments(node.statements)
+      when Prism::ClassNode, Prism::ModuleNode then (body = node.body) ? booted_attachments(body) : []
+      when Prism::StatementsNode
+        node.body.flat_map do |one|
+          next [one] if one.is_a?(Prism::CallNode) && one.receiver.nil? && ATTACHING.include?(one.name)
+          next booted_attachments(one) if one.is_a?(Prism::ClassNode) || one.is_a?(Prism::ModuleNode)
+
+          block = one.block if one.is_a?(Prism::CallNode) && one.receiver.nil? && one.name == :included
+          body = block.body if block.is_a?(Prism::BlockNode)
+          body ? booted_attachments(body) : []
+        end
+      else []
+      end
+    end
+
     # The reads of the hash attachment_reflections gives that change
     # nothing, so a call on it that is none of them may change its keys.
     ATTACHMENT_READS = %i[each each_pair each_key each_value keys values key? include? [] fetch dig size length empty? any?].freeze #: Array[Symbol]

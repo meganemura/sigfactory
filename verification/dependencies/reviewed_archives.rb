@@ -74,7 +74,7 @@ module ReviewedArchives
   # The pinned Rails snapshot is a source checkout, not a RubyGems
   # release. The builder still checks each required body against its digest.
   def self.published?(id)
-    !id.match?(/\A(?:actionpack|actionview|activemodel|activerecord)-8\.2\.0\.alpha\z/)
+    !id.match?(/\A(?:actionpack|actionview|activemodel|activerecord|activestorage)-8\.2\.0\.alpha\z/)
   end
 
   def self.main(argv)

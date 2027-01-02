@@ -26,8 +26,9 @@ module Sigfactory
 
     DELEGATES: String
 
-    # Ruby's own classes that hand every name to another object, and Active
-    # Support's Hashes that read every name as a key.
+    # Ruby's own classes that hand every name to another object, Active
+    # Support's Hashes that read every name as a key, and Active Storage's
+    # proxy, which hands every name to its attachment.
     DELEGATORS: Array[String]
 
     # Action View's tag builder makes an element of any name, and Jbuilder a

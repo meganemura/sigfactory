@@ -3926,7 +3926,13 @@ module Sigfactory
       groups = reasons.map { |where, why| [where, Facts::Untyped.new(subject: "spec group", reason: why, fix: nil, library: nil)] } #: Array[[String, Facts::Untyped]]
       decisions = Results::NONE
       _, decisions, = write_signatures(project, facts, declared, sources) if facts.infer_types
-      owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
+      # Where a contract speaks of a reader of an attachment, it gives
+      # the type or the reason.
+      spoken = @workspace.contracts.any? { |contract| contract.typed.any? { _1.expands == "attachment_readers" } }
+      owned = facts.models.flat_map do |model|
+        covered = spoken ? Signatures.attachment_readers(facts, model.name).map { "attachment #{_1}" } : [] #: Array[String]
+        model.untyped.reject { covered.include?(_1.subject) }.map { [model.name, _1] }
+      end #: Array[[String, Facts::Untyped]]
       unread = facts.templates.filter_map do |template|
         reason = template.unread or next
         [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil, library: nil)]

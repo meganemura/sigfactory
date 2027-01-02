@@ -2150,10 +2150,16 @@ module Sigfactory
       # a class that nothing had made then, as the class of a view that
       # holds the app's helpers.
       booted = makers.any? && !ClosedWorld.own_delegate?(sources, definitions) ? facts.namespaces.select { _1.kind == "class" }.to_set(&:name) : Set.new #: Set[String]
+      attached = makers.select { Signatures.attachment_readers(facts, _1.owner).include?(_1.name) }
+      moved = Redefined.late_attachment(sources) unless attached.empty?
+      attached.each { found[_1.method_name] ||= moved } if moved
       makers.each do |member|
         # The name of a closed member is answered_ahead's to read, which
         # knows what each call that spells it does.
-        own = member.closed || COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
+        # The macro that makes a reader of an attachment spells its name,
+        # and so does each `permit` of it. replaced_readers asks who
+        # takes the name, and a macro that runs after the boot counts.
+        own = member.closed || attached.include?(member) || COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
         { **own, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(sources, name, held: booted)
           found[key] ||= place if place
