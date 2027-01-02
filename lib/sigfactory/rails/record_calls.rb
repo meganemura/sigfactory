@@ -3,6 +3,8 @@
 
 require "prism"
 require_relative "../closed_world"
+require_relative "../every_value"
+require_relative "../names/held_builders"
 require_relative "../redefined"
 require_relative "../stand_ins"
 require_relative "../trees"
@@ -79,8 +81,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs names: Set[String] -- the associations
     # @rbs posers: Array[String] -- the classes of the booted app whose objects may pass for a record (Reflect.posers)
-    #: (Hash[String, String], Set[String], Array[String]) -> String?
-    def self.held_open(texts, names, posers)
+    # @rbs pages: Set[String] -- the paths of the templates
+    #: (Hash[String, String], Set[String], Array[String], ?Set[String]) -> String?
+    def self.held_open(texts, names, posers, pages = texts.keys.to_set)
       found = texts.find do |_, text|
         plain = text.scrub
         next true if plain.match?(ASKED) || plain.match?(CLASS_DEF) || plain.match?(STRUCT)
@@ -90,20 +93,45 @@ module Sigfactory
         # not compile may hold any of it.
         parsed.success? ? opens?(parsed.value, names) : (MISSING + %w[.target BasicObject]).any? { plain.include?(_1) }
       end&.first
-      found || Redefined.definitions(texts).find { |each| !each.names.nil? && ClosedWorld.gives?(each, "class") }&.path || posing(texts, posers)
+      found || Redefined.definitions(texts).find { |each| !each.names.nil? && ClosedWorld.gives?(each, "class") }&.path || posing(texts, posers, pages)
     end
+
+    # The library classes of posers that a text names without keeping an
+    # object of one: the builder that Jbuilder's handler writes into each
+    # template, and an image that a test makes and only measures.
+    BUILDERS = /\AJbuilder(?:Template)?\z/ #: Regexp
+    IMAGE = "Vips::Image" #: String
 
     # The first text that names a class whose objects may pass for a record.
     # BasicObject is one of them, so a class below it is seen where a text
     # opens it.
     # @rbs texts: Hash[String, String]
     # @rbs posers: Array[String]
-    #: (Hash[String, String], Array[String]) -> String?
-    def self.posing(texts, posers)
-      return unless StandIns.named?(texts, posers)
-
-      texts.keys.find { |path| StandIns.named?(texts.slice(path), posers) } || texts.keys.first
+    # @rbs pages: Set[String]
+    #: (Hash[String, String], Array[String], Set[String]) -> String?
+    def self.posing(texts, posers, pages)
+      builders, rest = posers.partition { _1.match?(BUILDERS) }
+      images, rest = rest.partition { _1 == IMAGE }
+      unless builders.empty?
+        # A page that takes the builder from another one names no class.
+        handing = texts.find { |path, text| pages.include?(path) ? HeldBuilders.held?(text, page: true) : HeldBuilders.reaches?(text) }
+        return handing.first if handing
+      end
+      named(texts, rest) ||
+        named(texts.reject { |_, text| text.include?("Jbuilder") && !HeldBuilders.held?(text, page: true) }, builders) ||
+        named(texts.reject { |_, text| text.include?("Vips") && Trees.parse(text).success? && !EveryValue.holds_image?(text) }, images)
     end
+
+    # The first text that names one of the classes.
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Array[String]
+    #: (Hash[String, String], Array[String]) -> String?
+    def self.named(texts, classes)
+      return if classes.empty? || !StandIns.named?(texts, classes)
+
+      texts.keys.find { |path| StandIns.named?(texts.slice(path), classes) } || texts.keys.first
+    end
+    private_class_method :named
     private_class_method :posing
 
     # Whether some code writes what an association holds, gives a class

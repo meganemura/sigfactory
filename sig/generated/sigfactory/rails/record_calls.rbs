@@ -70,16 +70,31 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs names: Set[String] -- the associations
     # @rbs posers: Array[String] -- the classes of the booted app whose objects may pass for a record (Reflect.posers)
-    # : (Hash[String, String], Set[String], Array[String]) -> String?
-    def self.held_open: (Hash[String, String], Set[String], Array[String]) -> String?
+    # @rbs pages: Set[String] -- the paths of the templates
+    # : (Hash[String, String], Set[String], Array[String], ?Set[String]) -> String?
+    def self.held_open: (Hash[String, String], Set[String], Array[String], ?Set[String]) -> String?
+
+    # The library classes of posers that a text names without keeping an
+    # object of one: the builder that Jbuilder's handler writes into each
+    # template, and an image that a test makes and only measures.
+    BUILDERS: Regexp
+
+    IMAGE: String
 
     # The first text that names a class whose objects may pass for a record.
     # BasicObject is one of them, so a class below it is seen where a text
     # opens it.
     # @rbs texts: Hash[String, String]
     # @rbs posers: Array[String]
+    # @rbs pages: Set[String]
+    # : (Hash[String, String], Array[String], Set[String]) -> String?
+    def self.posing: (Hash[String, String], Array[String], Set[String]) -> String?
+
+    # The first text that names one of the classes.
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Array[String]
     # : (Hash[String, String], Array[String]) -> String?
-    def self.posing: (Hash[String, String], Array[String]) -> String?
+    def self.named: (Hash[String, String], Array[String]) -> String?
 
     # Whether some code writes what an association holds, gives a class
     # methods for every name, in a `class << self`, on self or a constant,

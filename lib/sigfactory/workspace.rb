@@ -7974,7 +7974,7 @@ module Sigfactory
 
       whole = other_texts(texts.keys).merge(facts.templates.filter_map { |page| (text = page.code) && [page.path, text] }.to_h, texts)
       names = readers.map { _1.split("#").last.to_s }.to_set #: Set[String]
-      return [] if RecordCalls.held_open(whole, names, facts.posers)
+      return [] if RecordCalls.held_open(whole, names, facts.posers, facts.templates.to_set(&:path))
 
       files, read = yield(Regexp.union(names.to_a))
       calls = RecordCalls.found(files, readers.to_set, read)
