@@ -98,9 +98,18 @@ class PartialLocalsTest < Minitest::Test
     end
   end
 
+  def test_a_render_by_a_value_that_may_pass_any_local_leaves_every_local_untyped
+    good = "render \"orders/order\", owner: @order\n"
+    ["def show_any(*args) = render(*args)", "def show_any(*) = render(*)", "def show_any(...) = render(...)", "def show_any(one, ...) = render(one, ...)", "render template: path, locals: { owner: 1 }",
+     "render action: path, locals: { owner: 1 }", "render template: \"orders/show\", layout: path, locals: { owner: 1 }", "render renderable: one", "render inline: \"<%= render path, owner: 1 %>\"", "render inline: text",
+     "render template: path, layout: \"plain\", locals: { owner: 1 }", "render template: path, json: 1, locals: { owner: 1 }"].each do |other|
+      refute_equal "::Order", decide(good + other, [call(1, { "owner" => "::Order" })], undeclared: ["owner"]).fetch("owner"), other
+    end
+  end
+
   def test_calls_that_add_nothing_keep_the_types
     good = "render \"orders/order\", owner: @order\n"
-    ["with_options(on: :create) { |v| v.validates(:title) }", "stream.replace \"card\", partial: \"orders/other\", locals: { leaf: 1 }", "render(partial: \"orders/other\", locals: { leaf: 1 })",
+    ["render template: \"orders/list\", locals: { owner: 1 }", "render action: :new, status: status", "render json: rows, include: names", "render layout: name", "render file: path, layout: false", "render inline: \"<p></p>\"", "with_options(on: :create) { |v| v.validates(:title) }", "stream.replace \"card\", partial: \"orders/other\", locals: { leaf: 1 }", "render(partial: \"orders/other\", locals: { leaf: 1 })",
      "order.broadcast_append_to \"orders\", target: \"rows\"", "printer.render(text)", "json.partial! \"orders/other\", leaf: 1"].each do |other|
       assert_equal "::Order", decide(good + other, [call(1, { "owner" => "::Order" })], undeclared: ["owner"]).fetch("owner"), other
     end

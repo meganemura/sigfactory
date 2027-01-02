@@ -314,6 +314,8 @@ module Sigfactory
     #: (Facts::Template, String, PartialPlaces::Place, Hash[[String, Integer], Array[Parameters::Call]]) -> [Array[String], String?]
     def passed(template, name, place, calls)
       given = place.given
+      # A splat may hold the path and a hash of locals beside it.
+      given = nil if given.is_a?(Prism::SplatNode) || given.is_a?(Prism::ForwardingArgumentsNode)
       call, options, form = given && renders(place.path).fetch(given.location.start_offset, nil)
       return [[], "#{place.path} may render the partial in a way that does not show what it passes"] unless given && call && options && form
       # A value in the place of the path may be a hash of options that names

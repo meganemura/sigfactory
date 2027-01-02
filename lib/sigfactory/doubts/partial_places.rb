@@ -26,6 +26,15 @@ module Sigfactory
     RENDERS = %i[render render_to_string render_to_body render_to_response partial!].to_set.freeze #: Set[Symbol]
     # The options that name a partial.
     NAMES = %w[partial layout spacer_template].to_set.freeze #: Set[String]
+    # The options of a render that say nothing of which template runs. Any
+    # other option with a value may name one: `template: path` takes a partial
+    # by its path and hands it the locals beside it.
+    # Rails hands on the text of `file:` as it is.
+    APART = %w[locals object collection as cached formats variants handlers assigns status content_type location file].to_set.freeze #: Set[String]
+    # The options that say the answer itself, with options of their own.
+    PRINTED = %w[json xml html plain body js nothing].to_set.freeze #: Set[String]
+    # A template in a string may render a partial, and nobody reads it.
+    INSIDE = /render|partial!/ #: Regexp
     # The files whose paths are addresses.
     ROUTES = %r{\Aconfig/routes(?:\.rb\z|/)} #: Regexp
     # The methods that give a view as a value.
@@ -96,9 +105,29 @@ module Sigfactory
       # Beside a page, `layout:` names a layout and no partial.
       partial = pairs.key?("partial") || !call.block.nil?
       pairs.each { |key, value| values += [value] if NAMES.include?(key) && (key == "partial" || (renders && (partial || !literal(value).nil?))) }
+      if renders && others.empty? && !pairs.key?("partial")
+        inline = pairs["inline"]
+        return if inline && literal(inline)&.match?(INSIDE) != false
+
+        values += named_by_value(pairs)
+        # Two values that may each name a template hide which one runs.
+        return if values.size > 1
+      end
       # A collection with no partial of its own asks each record for one.
       values += [pairs.fetch("collection")] if renders && values.empty? && pairs.key?("collection")
       values
+    end
+
+    # The values of a render's options that may name a template by its path. A
+    # literal path is found by its own text, and a name with no folder is a
+    # page's. What a view hands `layout:` gets the locals too.
+    # @rbs pairs: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Array[Prism::Node]
+    def self.named_by_value(pairs)
+      known = APART | NAMES
+      known -= ["layout"] if pairs.key?("locals")
+      pairs = pairs.slice("template") if pairs.keys.any? { PRINTED.include?(_1) }
+      pairs.filter_map { |key, value| value unless known.include?(key) || key == "inline" || literal(value) }
     end
 
     # What a literal names, "" where that is nothing, and nil for any other
