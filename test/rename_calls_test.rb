@@ -14,6 +14,22 @@ class RenameCallsTest < Minitest::Test
     { "path" => "app/view.rb", "status" => "typed", "calls" => calls }
   end
 
+  def test_what_a_call_is_past_nil_stands_beside_its_plain_reading
+    label = entry(10, "(::Order | nil)").merge("method_name" => "label")
+    size = entry(15, "::String")
+    length = entry(20, "::String").merge("method_name" => "length")
+    plain = file(label.except("method_decls").merge("kind" => "no_method"), size.except("method_decls").merge("kind" => "untyped", "receiver_type" => "untyped"), length)
+    told = file(label.merge("method_decls" => ["::NilClass#label", "::Order#label"]), size, length.merge("receiver_type" => "::Other"))
+    first, second, third = Sigfactory::RenameCalls.past_nil(plain, told, Set["label"]).fetch("calls")
+    assert_equal "no_method", first.fetch("kind")
+    assert_equal ["typed", "(::Order | nil)", ["::Order#label"], true], first.fetch("past_nil").values_at("kind", "receiver_type", "method_decls", "raises_on_nil")
+    assert_equal ["untyped", ["::String#size"]], [second.fetch("kind"), second.fetch("past_nil").fetch("method_decls")]
+    refute second.fetch("past_nil").key?("raises_on_nil")
+    refute third.key?("past_nil"), "the plain reading has a type"
+    unread = { "path" => "app/view.rb", "status" => "unread" }
+    assert_equal unread, Sigfactory::RenameCalls.past_nil(unread, told, Set["label"])
+  end
+
   def test_each_call_of_a_chain_needs_its_own_agreement
     list = entry(10, "::Array")
     size = entry(15, "::Integer")
